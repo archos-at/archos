@@ -1,16 +1,11 @@
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import config from '@payload-config';
 import { getPayload, type Payload } from 'payload';
-import { contentHash, fromPayload, LOCALES, pairPosts, readPosts, toRecord } from './lib/blog-posts.mjs';
-
-type Locale = 'de' | 'en';
-type Record_ = ReturnType<typeof toRecord>;
-
-const HERE = path.dirname(fileURLToPath(import.meta.url));
+import { findRecord, type PostRecord, writeRecord } from '../src/seed/posts';
+import { CONTENT, contentHash, fromPayload, importedRecords } from './lib/blog-posts.mjs';
 
 function parseArgs(argv: string[]) {
-  const args = { apply: false, overwrite: false, content: path.resolve(HERE, '../../website/src/content/blog') };
+  const args = { apply: false, overwrite: false, content: CONTENT };
   for (let i = 0; i < argv.length; i += 1) {
     const word = argv[i].replace(/^--/, '');
     if (word === 'apply') args.apply = true;
@@ -21,47 +16,22 @@ function parseArgs(argv: string[]) {
   return args;
 }
 
-async function findPost(payload: Payload, record: Record_) {
-  const ids = new Set<number>();
-  for (const [locale, fields] of Object.entries(record.locales) as [Locale, { slug: string }][]) {
-    const found = await payload.find({ collection: 'posts', locale, draft: true, where: { slug: { equals: fields.slug } }, depth: 0, limit: 2 });
-    for (const doc of found.docs) ids.add(doc.id);
-  }
-  if (ids.size > 1) throw new Error(`The slugs of one post belong to different CMS posts (${[...ids].join(', ')})`);
-  const [id] = ids;
-  return id === undefined ? undefined : payload.findByID({ collection: 'posts', id, locale: 'all', draft: true, depth: 0 });
-}
-
 type Step = { action: 'create' | 'update' | 'unchanged' | 'skip'; id?: number; reason?: string };
 
-async function plan(payload: Payload, record: Record_, overwrite: boolean): Promise<Step> {
-  const current = await findPost(payload, record);
-  if (!current) return { action: 'create' };
+async function plan(payload: Payload, record: PostRecord, overwrite: boolean): Promise<Step> {
+  const id = await findRecord(payload, record);
+  if (id === undefined) return { action: 'create' };
+  const current = await payload.findByID({ collection: 'posts', id, locale: 'all', draft: true, depth: 0 });
   const now = contentHash(fromPayload(current));
-  if (now === contentHash(record)) return { action: 'unchanged', id: current.id };
+  if (now === record.importHash) return { action: 'unchanged', id: current.id };
   const editedHere = current.importHash && current.importHash !== now;
   if (editedHere && !overwrite) return { action: 'skip', id: current.id, reason: 'edited in the CMS since the import' };
   return { action: 'update', id: current.id };
 }
 
-async function write(payload: Payload, record: Record_, id?: number) {
-  const draft = record.status === 'draft';
-  const context = { skipSocialDrafts: true };
-  const locales = LOCALES.filter((l) => l in record.locales) as Locale[];
-  let postId = id;
-  for (const [i, locale] of locales.entries()) {
-    const data = { ...(i === 0 ? record.shared : {}), ...record.locales[locale], _status: record.status, importHash: contentHash(record) };
-    if (postId === undefined) {
-      postId = (await payload.create({ collection: 'posts', locale, data: data as never, draft, context })).id;
-    } else {
-      await payload.update({ collection: 'posts', id: postId, locale, data: (i === 0 ? data : { ...data, ...record.shared }) as never, draft, context });
-    }
-  }
-}
-
 async function main() {
   const args = parseArgs(process.argv.slice(2).filter((a) => a !== '--'));
-  const records = pairPosts(readPosts(args.content)).map(toRecord);
+  const records = importedRecords(args.content) as PostRecord[];
   console.log(`${records.length} posts read from ${args.content}`);
   const payload = await getPayload({ config });
   const counts = { create: 0, update: 0, unchanged: 0, skip: 0 };
@@ -70,7 +40,7 @@ async function main() {
     counts[step.action] += 1;
     const slugs = Object.entries(record.locales).map(([l, f]) => `${l}/${(f as { slug: string }).slug}`).join(' + ');
     console.log(`  ${step.action.padEnd(9)} ${slugs}${step.reason ? ` (${step.reason})` : ''}`);
-    if (args.apply && (step.action === 'create' || step.action === 'update')) await write(payload, record, step.id);
+    if (args.apply && (step.action === 'create' || step.action === 'update')) await writeRecord(payload, record, step.id);
   }
   const summary = Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(', ');
   console.log(args.apply ? `Applied: ${summary}.` : `Dry run: ${summary}. Run again with "apply" to write.`);

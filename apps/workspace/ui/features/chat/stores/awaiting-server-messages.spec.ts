@@ -24,7 +24,6 @@ const client = vi.hoisted(() => ({
     return { messages: await this.listMessages(id) }
   }),
   createMessage: vi.fn().mockResolvedValue({}),
-  createMessages: vi.fn(),
   newestFrameAge: vi.fn().mockResolvedValue(null),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({ conversationsClient: client }))
@@ -143,7 +142,24 @@ describe('a conversation the server listed without its messages', () => {
     useChatStore.getState().selectConversation('s_open')
 
     await flush()
-    expect(client.delete).toHaveBeenCalledWith('s_srv')
+    expect(client.delete).toHaveBeenCalledWith('s_srv', { onlyIfEmpty: true })
+  })
+
+  it.each([
+    ['the thread of a task, which holds only the report', 's_task', { startedByAgent: true }],
+    ['a chat whose messages are locked for the reader', 's_locked', { contentLocked: true }],
+  ])('is kept when left: %s', async (_kind, id, row) => {
+    client.list.mockResolvedValue([{ ...serverListing[0], ...row, id }])
+    await useChatStore.getState().loadServerConversations()
+    client.listMessages.mockResolvedValue([])
+
+    useChatStore.getState().selectConversation(id)
+    await flush()
+    expect(useChatStore.getState().currentConversation?.id).toBe(id)
+    useChatStore.getState().startNewSessionDraft()
+
+    await flush()
+    expect(client.delete).not.toHaveBeenCalled()
   })
 
   it('is not discarded while its history is still being fetched', async () => {

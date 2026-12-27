@@ -1,5 +1,5 @@
 export interface Quantity {
-  value: number
+  value: number | null
   unit: string
 }
 
@@ -21,9 +21,11 @@ const LIMIT_WORDS: ReadonlyArray<readonly [RegExp, Limit['bound'], boolean]> = [
   [/^<\s*/, 'max', true],
 ]
 
+const AMBIGUOUS_GROUP = /^[+\-\u2212]?[1-9]\d{0,2},\d{3}$/
+
 export function parseNumber(raw: string): number | null {
   const text = raw.replace(/[\s  '’]/g, '').replace('−', '-')
-  if (!/^[+-]?\d[\d.,]*$/.test(text)) return null
+  if (!/^[+-]?\d[\d.,]*$/.test(text) || AMBIGUOUS_GROUP.test(text)) return null
   const dot = text.lastIndexOf('.')
   const comma = text.lastIndexOf(',')
   let normal: string
@@ -33,7 +35,7 @@ export function parseNumber(raw: string): number | null {
     if ((text.match(/,/g) ?? []).length > 1) return null
     normal = text.replace(',', '.')
   } else if (dot >= 0) {
-    normal = /^[+-]?\d{1,3}(\.\d{3})+$/.test(text) ? text.replace(/\./g, '') : text
+    normal = /^[+-]?[1-9]\d{0,2}(\.\d{3})+$/.test(text) ? text.replace(/\./g, '') : text
     if ((normal.match(/\./g) ?? []).length > 1) return null
   } else {
     normal = text
@@ -47,7 +49,8 @@ export function parseQuantity(text: string): Quantity | null {
   const match = QUANTITY.exec(text.trim())
   if (!match) return null
   const value = parseNumber(match[1])
-  return value === null ? null : { value, unit: (match[2] ?? '').trim() }
+  if (value === null && !AMBIGUOUS_GROUP.test(match[1].trim())) return null
+  return { value, unit: (match[2] ?? '').trim() }
 }
 
 export function parseLimit(text: string): Limit | null {
@@ -84,6 +87,7 @@ export function trailingLimit(text: string): { limit: Limit; text: string } | nu
 export function meetsLimit(value: Quantity, limit: Limit): boolean | null {
   if (value.unit && limit.unit && value.unit !== limit.unit) return null
   if (value.unit && !limit.unit) return null
+  if (value.value === null || limit.value === null) return null
   if (limit.bound === 'min') return limit.strict ? value.value > limit.value : value.value >= limit.value
   return limit.strict ? value.value < limit.value : value.value <= limit.value
 }

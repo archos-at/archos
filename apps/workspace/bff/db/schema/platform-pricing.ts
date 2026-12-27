@@ -18,4 +18,3 @@ export const platformPricingVersions = pgTable('platform_pricing_versions', {
 })
 
 export type PlatformPricingVersion = typeof platformPricingVersions.$inferSelect
-export type NewPlatformPricingVersion = typeof platformPricingVersions.$inferInsert

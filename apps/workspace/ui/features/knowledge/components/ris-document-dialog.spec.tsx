@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@/test-utils'
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
-import { RisDocumentDialog } from './ris-document-dialog'
+import { LawTextDialog } from './ris-document-dialog'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const TEXT = [
@@ -12,9 +12,9 @@ const TEXT = [
 const respondWith = (body: unknown, status = 200) =>
   vi.fn(async () => new Response(JSON.stringify(body), { status }))
 
-const open = (props: Partial<Parameters<typeof RisDocumentDialog>[0]> = {}) =>
+const open = (props: Partial<Parameters<typeof LawTextDialog>[0]> = {}) =>
   render(
-    <RisDocumentDialog
+    <LawTextDialog
       open
       onOpenChange={() => {}}
       url="https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrW&Gesetzesnummer=20000009"
@@ -23,7 +23,7 @@ const open = (props: Partial<Parameters<typeof RisDocumentDialog>[0]> = {}) =>
     />
   )
 
-describe('RisDocumentDialog', () => {
+describe('LawTextDialog', () => {
   beforeEach(() => {
     vi.stubGlobal(
       'fetch',

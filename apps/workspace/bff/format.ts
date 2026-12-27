@@ -1,8 +1,5 @@
 export const CLAUSE_JOIN = '\u00A0· '
 
-export const formatEur = (value: number, locale?: string): string =>
-  new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(value)
-
 export const formatUsd = (
   value: number,
   locale?: string,
@@ -171,13 +168,6 @@ export const formatTimeOfDay = (isoDate: string, locale?: string): string => {
   return new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(date)
 }
 
-export const formatCalendarDate = (isoDate: string, locale?: string): string => {
-  const date = new Date(isoDate)
-  if (Number.isNaN(date.getTime())) return isoDate
-
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date)
-}
-
 export const formatCalendarDay = (day: string, locale?: string): string => {
   const date = new Date(`${day}T00:00:00Z`)
   if (Number.isNaN(date.getTime())) return day
@@ -203,17 +193,34 @@ export const formatAbsoluteTime = (isoDate: string, locale?: string, timeZone?: 
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(date)
 }
 
-export const formatDurationShort = (seconds: number, locale?: string): string => {
-  const safe = Number.isFinite(seconds) && seconds > 0 ? seconds : 0
-  const unit: Intl.NumberFormatOptions['unit'] =
-    safe < 60 ? 'second' : safe < 3600 ? 'minute' : 'hour'
+export const formatWeekdayTime = (isoDate: string, locale?: string): string => {
+  const date = new Date(isoDate)
+  if (Number.isNaN(date.getTime())) return isoDate
+  return new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(date)
+}
 
+export const formatMoment = (isoDate: string, locale?: string): string => {
+  const time = formatTimeOfDay(isoDate, locale)
+  const day = localCalendarDay(new Date(isoDate))
+  return day === localCalendarDay() ? time : `${formatShortDay(day, locale)}, ${time}`
+}
+
+export const formatMomentNamingToday = (isoDate: string, locale?: string): string => {
+  const day = localCalendarDay(new Date(isoDate))
+  if (day !== localCalendarDay()) return formatMoment(isoDate, locale)
+  return `${new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(0, 'day')}, ${formatTimeOfDay(isoDate, locale)}`
+}
+
+const formatDuration = (
+  seconds: number,
+  locale: string | undefined,
+  roundSeconds: (value: number) => number,
+  roundMinutes: (value: number) => number
+): string => {
+  const safe = Number.isFinite(seconds) && seconds > 0 ? seconds : 0
+  const unit = safe < 60 ? 'second' : safe < 3600 ? 'minute' : 'hour'
   const value =
-    unit === 'second'
-      ? Math.max(5, Math.ceil(safe / 5) * 5)
-      : unit === 'minute'
-        ? Math.ceil(safe / 60)
-        : safe / 3600
+    unit === 'second' ? roundSeconds(safe) : unit === 'minute' ? roundMinutes(safe / 60) : safe / 3600
 
   return new Intl.NumberFormat(locale, {
     style: 'unit',
@@ -224,21 +231,11 @@ export const formatDurationShort = (seconds: number, locale?: string): string =>
   }).format(value)
 }
 
-export const formatDurationElapsed = (seconds: number, locale?: string): string => {
-  const safe = Number.isFinite(seconds) && seconds > 0 ? seconds : 0
-  const unit: Intl.NumberFormatOptions['unit'] =
-    safe < 60 ? 'second' : safe < 3600 ? 'minute' : 'hour'
-  const value =
-    unit === 'second' ? Math.round(safe) : unit === 'minute' ? Math.round(safe / 60) : safe / 3600
+export const formatDurationShort = (seconds: number, locale?: string): string =>
+  formatDuration(seconds, locale, (value) => Math.max(5, Math.ceil(value / 5) * 5), Math.ceil)
 
-  return new Intl.NumberFormat(locale, {
-    style: 'unit',
-    unit,
-    unitDisplay: 'short',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: unit === 'hour' ? 1 : 0,
-  }).format(value)
-}
+export const formatDurationElapsed = (seconds: number, locale?: string): string =>
+  formatDuration(seconds, locale, Math.round, Math.round)
 
 export const formatTransferRate = (bytesPerSecond: number, locale?: string): string =>
   `${formatBytes(bytesPerSecond, locale)}/s`
@@ -253,8 +250,21 @@ export const OFFICE_TIME_ZONE = 'Europe/Vienna'
 export const calendarDayIn = (timeZone: string, date: Date = new Date()): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone }).format(date)
 
+export const officeDay = (date: Date = new Date()): string => calendarDayIn(OFFICE_TIME_ZONE, date)
+
+export const minuteIn = (timeZone: string, date: Date): string =>
+  `${calendarDayIn(timeZone, date)} ${new Intl.DateTimeFormat('en-GB', { timeStyle: 'short', timeZone }).format(date)}`
+
 export const addCalendarDays = (day: string, days: number): string => {
   const at = new Date(`${day}T00:00:00Z`)
   at.setUTCDate(at.getUTCDate() + days)
   return at.toISOString().slice(0, 10)
+}
+
+export function countryName(countryId: string, locale: string): string {
+  try {
+    return new Intl.DisplayNames([locale], { type: 'region' }).of(countryId) ?? countryId
+  } catch {
+    return countryId
+  }
 }

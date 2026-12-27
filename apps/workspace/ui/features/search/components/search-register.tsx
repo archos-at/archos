@@ -21,7 +21,8 @@ import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
 import { useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { documentReadFamily } from '@/lib/documents/document-status'
-import type { DocumentHit } from '@/lib/search/search-wire'
+import { REGISTER_COLUMNS, type RegisterColumn } from '@/lib/search/saved-search-wire'
+import type { DocumentHit, SearchShelf } from '@/lib/search/search-wire'
 import { useSearchLabels } from '../hooks/use-search-labels'
 import { documentHitHref } from '../lib/search-hrefs'
 import { useSearchReturn } from '../hooks/use-search-return'
@@ -30,11 +31,9 @@ import {
   columnSortState,
   effectiveSort,
   FIXED_REGISTER_COLUMN,
-  REGISTER_COLUMNS,
   sortByColumn,
   toggleRegisterColumn,
   visibleRegisterColumns,
-  type RegisterColumn,
 } from '../lib/search-sort'
 import { compactFilters, type SearchUrlState } from '../lib/search-url'
 import { titleSpan } from '../lib/register-cells'
@@ -64,6 +63,8 @@ import {
 } from './search-atoms'
 
 const NUMERIC: ReadonlySet<RegisterColumn> = new Set(['pages'])
+
+const SHELF_LABELS = { office_shelf: 'where.officeShelf', personal: 'where.personalShelf' } satisfies Record<Exclude<SearchShelf, 'project'>, string>
 
 const SETTING: Readonly<Record<RegisterColumn, Exclude<CellSetting, 'header'>>> = {
   planNumber: 'code',
@@ -106,7 +107,7 @@ function useColumnFits(columns: readonly RegisterColumn[], hits: readonly Docume
       case 'author':
         return hit.author ? withoutLegalForm(hit.author) : null
       case 'project':
-        return hit.shelf === 'office_shelf' ? t('where.officeShelf') : hit.projectName
+        return hit.shelf === 'project' ? hit.projectName : t(SHELF_LABELS[hit.shelf])
       case 'folder':
         return hit.folderName
       case 'uploaded':
@@ -360,8 +361,8 @@ function RegisterLine({ hit, columns, active, id, marked }: LineProps): JSX.Elem
       case 'project':
         return (
           <RegisterCell key={column} kind="mark">
-            {hit.shelf === 'office_shelf' ? (
-              <ShelfMark shelf="office_shelf" label={t('where.officeShelf')} />
+            {hit.shelf !== 'project' ? (
+              <ShelfMark shelf={hit.shelf} label={t(SHELF_LABELS[hit.shelf])} />
             ) : hit.projectName ? (
               <ShelfMark shelf="project" label={hit.projectName} />
             ) : null}
@@ -431,8 +432,8 @@ function RegisterStackLine({ hit, columns, active, id, marked }: LineProps): JSX
       title={hit.title ?? hit.name}
       meta={columns.map(meta)}
       where={
-        !shown.has('project') ? undefined : hit.shelf === 'office_shelf' ? (
-          <ShelfMark shelf="office_shelf" label={t('where.officeShelf')} wrap />
+        !shown.has('project') ? undefined : hit.shelf !== 'project' ? (
+          <ShelfMark shelf={hit.shelf} label={t(SHELF_LABELS[hit.shelf])} wrap />
         ) : hit.projectName ? (
           <ShelfMark shelf="project" label={hit.projectName} wrap />
         ) : undefined

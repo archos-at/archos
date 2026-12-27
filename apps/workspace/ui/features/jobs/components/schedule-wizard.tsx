@@ -162,6 +162,7 @@ export function ScheduleWizard({
     const parsed = new Date(dueAtLocal)
     return Number.isNaN(parsed.getTime()) ? null : parsed
   }, [cadence, dueAtLocal])
+  const dueBlocked = cadence === 'once' && !effectiveDueAt ? t('builder.dueAtRequired') : null
 
   useEffect(() => {
     const controller = new AbortController()
@@ -201,6 +202,8 @@ export function ScheduleWizard({
     onSubmit: async ({ value }) => {
       setFormError(null)
       setScheduleError(null)
+      const runNow = runAfterSaveRef.current
+      runAfterSaveRef.current = false
 
       if (effectiveCron && !isPlausibleCron(effectiveCron)) {
         setScheduleError(t('builder.cronInvalid'))
@@ -228,7 +231,6 @@ export function ScheduleWizard({
           cadence,
           enabled,
         }
-        const runNow = runAfterSaveRef.current
         let saved: Job
         if (job) {
           saved = await updateJob(projectId, job.id, payload)
@@ -255,14 +257,17 @@ export function ScheduleWizard({
           setFormError(t('builder.saveError'))
         }
         toast.error(t('builder.saveError'))
-      } finally {
-        runAfterSaveRef.current = false
       }
     },
   })
 
   const steps = STEP_KEYS.map((key) => ({ key, label: t(`builder.steps.${key}`) }))
   const step: StepKey = STEP_KEYS[stepIndex]
+  const blockedReason = {
+    task: groundingBlocked,
+    schedule: dueBlocked,
+    review: groundingBlocked ?? dueBlocked,
+  }[step]
   const stepFrameRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => headingRef.current?.focus(), [step])
@@ -297,7 +302,8 @@ export function ScheduleWizard({
       onSubmit={(event) => {
         event.preventDefault()
         event.stopPropagation()
-        void form.handleSubmit()
+        // Enter in a text field submits the form on every step.
+        if (step === 'review') void form.handleSubmit()
       }}
       className="mx-auto flex w-full max-w-2xl flex-col gap-6"
       data-testid="schedule-wizard"
@@ -337,18 +343,6 @@ export function ScheduleWizard({
         {step === 'task' && (
           <section data-testid="wizard-step-task">
             <StepHeading ref={headingRef} title={t('builder.steps.taskTitle')} hint={t('builder.steps.taskHint')} />
-            {/* The prompt is the only required answer in the whole wizard, so
-                it gets the page: eight rows, first, and nothing above it to
-                read past.
-
-                And it is the CHAT INPUT, `/` and all. A task that should run a
-                playbook names it here the way a person would name it in a
-                message — the model reads the name and decides. The advanced
-                section used to hold a one-or-none `<Select>` instead, whose
-                body the fire prompt then pasted in front of the model: the
-                last mechanism in the product that could impose a skill on a
-                turn, which ADR-0060 says nothing may do, "not the request, not
-                the deployment, not a job". */}
             <form.AppField name="prompt">
               {(field) => (
                 <FieldShell
@@ -360,6 +354,7 @@ export function ScheduleWizard({
                 >
                   <SkillPromptField
                     id="wizard-prompt"
+                    projectId={projectId}
                     value={field.state.value}
                     onChange={(next) => field.handleChange(next)}
                     onBlur={field.handleBlur}
@@ -414,8 +409,6 @@ export function ScheduleWizard({
                   : null
               }
             >
-              {/* No skill picker: a task that should run a playbook NAMES it in
-            the prompt above, with the same `/` a chat message uses. */}
               <div>
           {/* The knowledge layer is server-guaranteed on every run, so it is a
               pinned row and never a checkbox — an unchecked box you cannot
@@ -556,8 +549,8 @@ export function ScheduleWizard({
           <WizardNav
             step={step}
             stepIndex={stepIndex}
-            blocked={step === 'task' && (values.prompt.trim().length === 0 || groundingBlocked !== null)}
-            blockedReason={step === 'task' ? groundingBlocked : null}
+            blocked={(step === 'task' && values.prompt.trim().length === 0) || blockedReason !== null}
+            blockedReason={blockedReason}
             isSubmitting={isSubmitting}
             canSubmit={canSubmit}
             onBack={() => (stepIndex === 0 ? onCancel() : goTo(stepIndex - 1))}

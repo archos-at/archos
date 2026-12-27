@@ -12,12 +12,14 @@ const titleOf = (pathname: string): unknown => {
 
 describe('the title a phone shows in the bar', () => {
   it('names the page itself, never the words of a way back', () => {
-    expect(titleOf('/app/projects/p1/files/open-points')).toBe('Documents')
+    expect(titleOf('/app/projects/p1/files/decisions')).toBe('Documents')
+    expect(titleOf('/app/projects/p1/open-points')).toBe('Open points')
     expect(titleOf('/app/projects/p1/settings/members')).toBe('Project settings')
     expect(titleOf('/app/projects/p1/members')).toBe('Project team')
     expect(titleOf('/app/organization/budgets')).toBe('Organization')
     expect(titleOf('/app/profile')).toBe('Profile')
     expect(titleOf('/app/memory')).toBe('My memory')
+    expect(titleOf('/app/profile/connectors')).toBe('My connectors')
     expect(titleOf('/app/whats-new')).toBe("What's new")
     expect(titleOf('/app/personal-shelf')).toBe('My files')
     expect(titleOf('/app/office-shelf')).toBe('Office library')
@@ -26,7 +28,7 @@ describe('the title a phone shows in the bar', () => {
   })
 
   it('offers the way back on the pages opened from anywhere, not on the places of the menu', () => {
-    expect(['/app/organization/models', '/app/profile', '/app/inbox'].every(returnsToLastPage)).toBe(true)
+    expect(['/app/organization/models', '/app/profile', '/app/profile/connectors', '/app/inbox'].every(returnsToLastPage)).toBe(true)
     expect(['/app/projects/p1/files', '/app/personal-shelf', '/app/search'].some(returnsToLastPage)).toBe(false)
   })
 })

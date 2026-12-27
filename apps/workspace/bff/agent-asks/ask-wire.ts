@@ -197,6 +197,7 @@ export interface AskAnswerEvidence {
   confidence?: AskConfidence
   confidencePending?: true
   doubts?: AskDoubt[]
+  conditionsNotMentioned?: AskDoubt[]
 }
 
 export interface AskView {

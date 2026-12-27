@@ -122,7 +122,7 @@ export function LinkQuestionLine({
       role="group"
       aria-label={words}
       data-testid="revision-link-question"
-      className="bg-card/95 rounded-control pointer-events-auto flex max-w-full flex-wrap items-center gap-2 py-1 pr-1 pl-3 text-sm shadow-sm backdrop-blur-sm"
+      className="arrives bg-card/95 rounded-control pointer-events-auto flex max-w-full flex-wrap items-center gap-2 py-1 pr-1 pl-3 text-sm shadow-sm backdrop-blur-sm"
     >
       <span className="text-foreground min-w-0 [overflow-wrap:anywhere]">{words}</span>
       <span className="flex flex-wrap items-center gap-1">
@@ -175,7 +175,7 @@ export function QuestionAnswers({
     <>
       {presses}
       {failed && (
-        <span role="alert" className="text-feedback-danger w-full pb-1 text-xs">
+        <span role="alert" className="arrives text-feedback-danger w-full pb-1 text-xs">
           {t('link.failed')}
         </span>
       )}

@@ -11,17 +11,20 @@ from deepagents.backends.protocol import GrepResult
 from deepagents.backends.protocol import LsResult
 from deepagents.backends.protocol import ReadResult
 from deepagents.backends.protocol import WriteResult
+from deepagents.backends.utils import InvalidGlobPatternError
+from deepagents.backends.utils import _glob_search_files
 from deepagents.backends.utils import create_file_data
+from deepagents.backends.utils import grep_matches_from_files
 from deepagents.backends.utils import slice_read_response
 from langgraph.store.base import BaseStore
 
 from agent.common.door_operations import FILES_BROWSE
+from agent.common.estate_paths import AGENT_FILE_ROOTS
 from agent.common.estate_paths import OFFICE_ROOTS
-from agent.skills import SKILLS_ROOT
+from agent.common.estate_paths import AgentFileMount
 from agent.tools.documents.draft_store import DRAFT_ROOT
 from agent.tools.documents.filesystem import NO_DRAFTS
 from agent.tools.documents.filesystem import _DraftRoute
-from agent.tools.documents.scratch import SCRATCH_ROOTS
 from agent.tools.documents.scratch import scratch_backend
 
 from .context import ChatTurnContext
@@ -36,7 +39,7 @@ NO_SKILLS = "This turn offers no skills: /skills/ is empty."
 NO_CONVERSATION = "This turn has no conversation, so it keeps no offloaded results or history."
 READ_ONLY = "is read-only"
 
-OWN_ROOTS = (DRAFT_ROOT, SKILLS_ROOT, CONTEXT_ROOT, *SCRATCH_ROOTS)
+OWN_ROOTS = tuple(AGENT_FILE_ROOTS.values())
 
 
 def at_the_door(path: str | None) -> str:
@@ -107,6 +110,22 @@ class ContextFiles(_Refused):
             return ReadResult(error=f"File '{CONTEXT_ROOT.rstrip('/')}{file_path}' not found")
         return slice_read_response(create_file_data(text), offset, limit)
 
+    def grep(
+        self, pattern: str, path: str | None = None, glob: str | None = None, *, max_count: int | None = None
+    ) -> GrepResult:
+        return grep_matches_from_files(self._as_files(), pattern, path or "/", glob, max_count=max_count)
+
+    def glob(self, pattern: str, path: str | None = None) -> GlobResult:
+        try:
+            found = _glob_search_files(self._as_files(), pattern, path or "/")
+        except InvalidGlobPatternError as exc:
+            return GlobResult(error=str(exc))
+        names = [] if found == "No files found" else sorted(found.split("\n"))
+        return GlobResult(matches=[{"path": name, "is_dir": False, "size": len(self._files[name])} for name in names])
+
+    def _as_files(self) -> dict[str, Any]:
+        return {name: create_file_data(text) for name, text in self._files.items()}
+
 
 def _drafts(context: ChatTurnContext | None) -> BackendProtocol:
     drafts = context.extras.get(DRAFTS_KEY) if context is not None else None
@@ -154,10 +173,14 @@ class _AtTheDoor(BackendProtocol):
 
 
 def chat_backend(store: BaseStore) -> CompositeBackend:
+    own: dict[AgentFileMount, Callable[[ChatTurnContext | None], BackendProtocol]] = {
+        "drafts": _drafts,
+        "skills": _skills,
+        "context": _context,
+        "results": _scratch(store, AGENT_FILE_ROOTS["results"]),
+        "history": _scratch(store, AGENT_FILE_ROOTS["history"]),
+    }
     routes: dict[str, BackendProtocol] = {
-        DRAFT_ROOT: TurnRouted(_drafts),
-        SKILLS_ROOT: TurnRouted(_skills),
-        CONTEXT_ROOT: TurnRouted(_context),
-        **{root: TurnRouted(_scratch(store, root)) for root in SCRATCH_ROOTS},
+        AGENT_FILE_ROOTS[mount]: TurnRouted(resolve) for mount, resolve in own.items()
     }
     return CompositeBackend(default=_AtTheDoor(), routes=routes, artifacts_root="/")

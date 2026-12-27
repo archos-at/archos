@@ -52,7 +52,8 @@ export function switcherSections(
     .filter((project): project is ProjectSwitcherProject => project !== undefined)
   const recentSet = new Set(recent.map((project) => project.id))
   const ordered = [...recent, ...offered.filter((project) => !recentSet.has(project.id))]
-  let shortlist = ordered.slice(0, SHORTLIST_SLOTS)
+  // „Show all“ for a single project more would take the row that project needs.
+  let shortlist = ordered.slice(0, ordered.length === SHORTLIST_SLOTS + 1 ? ordered.length : SHORTLIST_SLOTS)
   const current = currentId === undefined ? undefined : byId.get(currentId)
   if (current && !shortlist.includes(current))
     shortlist = [...shortlist.slice(0, SHORTLIST_SLOTS - 1), current]

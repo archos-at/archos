@@ -10,6 +10,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import ratchet
 from repo_files import repo_files
 
 BASELINE = Path("ci/nesting_baseline.json")
@@ -49,29 +50,8 @@ def findings_per_file(root: Path, paths: list[str]) -> dict[str, int]:
     return dict(counts)
 
 
-def compare(current: dict[str, int], baseline: dict[str, int]) -> list[str]:
-    findings = []
-    for path, count in sorted(current.items()):
-        allowed = baseline.get(path, 0)
-        if count > allowed:
-            findings.append(
-                f"{path}: {count} function(s) nest past two levels, {allowed} allowed. Name the inner block."
-            )
-    for path, allowed in sorted(baseline.items()):
-        if current.get(path, 0) < allowed:
-            findings.append(
-                f"{path}: down from {allowed} to {current.get(path, 0)}, so lower its entry (run --update)."
-            )
-    return findings
-
-
-def tightened(current: dict[str, int], baseline: dict[str, int]) -> dict[str, int]:
-    lowered = {path: min(allowed, current.get(path, 0)) for path, allowed in baseline.items()}
-    return {path: count for path, count in lowered.items() if count}
-
-
-def write_baseline(path: Path, counts: dict[str, int]) -> None:
-    path.write_text(json.dumps(dict(sorted(counts.items())), indent=2) + "\n", encoding="utf-8")
+def too_many(key: str, count: int, allowed: int) -> str:
+    return f"{key}: {count} function(s) nest past two levels, {allowed} allowed. Name the inner block."
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -87,18 +67,16 @@ def main(argv: list[str] | None = None) -> int:
     root = Path.cwd()
     current = findings_per_file(root, tracked_sources(root))
     baseline_path = root / BASELINE
-    baseline = json.loads(baseline_path.read_text(encoding="utf-8")) if baseline_path.exists() else {}
+    baseline = ratchet.load(baseline_path)
     if args.rebaseline:
-        write_baseline(baseline_path, current)
+        ratchet.write(baseline_path, current)
         print(f"Nesting baseline rewritten: {len(current)} file(s), {sum(current.values())} finding(s).")
         return 0
     if args.update:
-        baseline = tightened(current, baseline)
-        write_baseline(baseline_path, baseline)
+        baseline = ratchet.tightened(current, baseline)
+        ratchet.write(baseline_path, baseline)
 
-    findings = compare(current, baseline)
-    slack = [f for f in findings if "so lower its" in f or "remove its baseline entry" in f]
-    findings = [f for f in findings if f not in slack]
+    findings, slack = ratchet.compare(current, baseline, too_many)
     if findings:
         print(f"Nesting check FAILED ({len(findings)} finding(s)):", file=sys.stderr)
         for finding in findings:
@@ -106,10 +84,7 @@ def main(argv: list[str] | None = None) -> int:
         print("Return early, or name the inner block as a function.", file=sys.stderr)
         return 1
     print(f"Nesting check passed: {len(baseline)} file(s) held at baseline, every other source at two levels.")
-    if slack:
-        print(
-            f"  {len(slack)} baseline entr{'y' if len(slack) == 1 else 'ies'} can be lowered: `task baselines:tighten`."
-        )
+    ratchet.report_slack(slack)
     return 0
 
 

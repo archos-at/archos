@@ -134,16 +134,6 @@ class TestARouteIsSentAsItsMergedCall:
             {"view": "base", "params": {"id": "p1"}},
         )
 
-    def test_on_the_office_shelf_it_names_the_shelf(self):
-        assert merged_call("office-shelf-folder-list", {}) == (
-            "folder-list",
-            {"view": "folders", "shelf": "office_shelf"},
-        )
-        assert merged_call("project-folder-list", {"params": {"id": "p1"}}) == (
-            "folder-list",
-            {"view": "folders", "params": {"id": "p1"}},
-        )
-
     def test_its_value_wins_over_one_the_input_carries(self):
         assert merged_call("memory-note-create", {"act": "forget", "body": {}}) == (
             "memory-change",

@@ -101,6 +101,41 @@ describe('createProjectMemoryItem paraphrase de-duplication', () => {
     expect(txWhere).toHaveBeenCalledWith(and(eq('pm.id', 'stale-3'), supersedable))
   })
 
+  it('stores a correction that only drops a word of the entry it names, instead of merging it away', async () => {
+    const stale = makeMemoryItem({
+      id: 'stale-1',
+      kind: 'derived_fact',
+      content: 'Die Fassade im Bauteil B wird laut Beschluss der Bauherrin in Laerche und Eiche ausgefuehrt.',
+    })
+    const { values, set, txWhere } = mockSupersedeChain([[], [stale], [stale], [stale]])
+    const corrected = 'Die Fassade im Bauteil B wird laut Beschluss der Bauherrin in Laerche ausgefuehrt.'
+
+    await createProjectMemoryItem(
+      { scope: 'project', projectId: 'proj-1', organizationId: 'org-1', kind: 'derived_fact', content: corrected },
+      { supersedesContent: stale.content }
+    )
+
+    expect(set).not.toHaveBeenCalled()
+    expect(values).toHaveBeenCalledWith(expect.objectContaining({ content: corrected, supersedesId: 'stale-1' }))
+    expect(txWhere).toHaveBeenCalledWith(and(eq('pm.id', 'stale-1'), supersedable))
+  })
+
+  it('retires the entry it names also when the new text already stands word for word', async () => {
+    const standing = makeMemoryItem({ id: 'standing-1', content: 'Natural smoke extraction was approved' })
+    const stale = makeMemoryItem({ id: 'stale-1', content: 'The stairwell must be pressurised' })
+    const { values, set } = mockSupersedeChain([[standing], [standing, stale], [stale]])
+    const onSuperseded = vi.fn()
+
+    await createProjectMemoryItem(
+      { scope: 'project', projectId: 'proj-1', organizationId: 'org-1', kind: 'derived_fact', content: standing.content },
+      { supersedesContent: stale.content, onSuperseded }
+    )
+
+    expect(values).not.toHaveBeenCalled()
+    expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'superseded' }))
+    expect(onSuperseded).toHaveBeenCalledWith('stale-1')
+  })
+
   it('records a conflict instead of retiring a pinned, human-curated note', async () => {
     const human = makeMemoryItem({
       id: 'human-1',

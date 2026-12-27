@@ -9,7 +9,6 @@ vi.mock('@/lib/organizations/service', () => ({ getOrgSettings }))
 
 import { locales } from '@/i18n/config'
 import {
-  loadOrganizationBrandingOverride,
   mergeBrandingOverride,
   ORGANIZATION_BRANDING_SETTINGS_KEY,
   PLATFORM_DOCUMENT_BRANDING,
@@ -36,7 +35,7 @@ describe('the platform default', () => {
       locale: 'de',
     })
     expect(branding.headerLine).toBe(`Erstellt mit ${PRODUCT_NAME} für Musterbüro ZT GmbH`)
-    expect(branding.footerLine).toBe(`${PRODUCT_NAME} · Entwurf, nicht freigegeben`)
+    expect(branding.footerLine).toBe(`Von ${PRODUCT_NAME} erstellt`)
   })
 
   it('names the product alone when there is no organization to name', async () => {
@@ -45,17 +44,17 @@ describe('the platform default', () => {
     expect(branding.headerLine).not.toContain('{')
   })
 
-  it('says a filed document is made by the product and signed off, never a draft that nobody approved', async () => {
+  it('says nothing in a file that its approval, which keeps the bytes as reviewed, would make untrue', async () => {
     for (const locale of locales) {
       const filed = await resolveDocumentBranding({ organizationName: 'X', locale, filed: true })
       const draft = await resolveDocumentBranding({ organizationName: 'X', locale })
-      expect(filed.footerLine).not.toBe(draft.footerLine)
+      expect(filed.footerLine).toBe(draft.footerLine)
       expect(filed.prose).not.toBe(draft.prose)
       expect(filed.footerLine).toContain(PRODUCT_NAME)
-      expect(`${filed.footerLine} ${filed.prose}`).not.toMatch(/Entwurf|keine Freigabe|Draft|not an approval|not approved/)
+      for (const { footerLine, prose } of [filed, draft]) {
+        expect(`${footerLine} ${prose}`).not.toMatch(/Entwurf|Arbeitsstand|keine Freigabe|draft|not an approval|not approved/i)
+      }
     }
-    const filed = await resolveDocumentBranding({ organizationName: 'X', locale: 'de', filed: true })
-    expect(filed.footerLine).toBe(`Von ${PRODUCT_NAME} erstellt`)
   })
 
   it('leaves the marking’s generator name alone, because it is an interface', async () => {
@@ -137,7 +136,7 @@ describe('the override seam', () => {
   })
 
   it('does not read anything for a deployment with no organization', async () => {
-    expect(await loadOrganizationBrandingOverride(null)).toBeNull()
+    await resolveDocumentBranding({ organizationId: null })
     expect(getOrgSettings).not.toHaveBeenCalled()
   })
 

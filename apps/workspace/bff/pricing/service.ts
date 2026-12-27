@@ -155,7 +155,3 @@ export async function savePricing(input: SavePricingInput): Promise<PlatformPric
   await invalidateCached(PRICING_CACHE_KEY)
   return inserted
 }
-
-export async function invalidatePricingCache(): Promise<void> {
-  await invalidateCached(PRICING_CACHE_KEY)
-}

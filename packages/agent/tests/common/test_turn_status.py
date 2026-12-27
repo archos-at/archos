@@ -14,7 +14,6 @@ from agent.common import status_keys
 from agent.common import tool_calls
 from agent.common import turn_status
 from agent.common.wire_steps import StatusStep
-from agent.skills.events import ALL_SKILL_KEYS
 
 _STORED_OIB = "oib-rl-2-2023-text-80c174ce27a0.pdf"
 
@@ -44,7 +43,7 @@ def _started(emitted, prefix: str) -> list[str]:
 
 class TestDocumentsLoading:
     def test_a_shelf_of_the_readers_own_is_named(self, steps) -> None:
-        step = retrieval_status.documents_loading_step(["office_shelf"])
+        step = retrieval_status.turn_setup_step(["office_shelf"])
         assert step == StatusStep(
             id="status:documents",
             slot="documents",
@@ -54,12 +53,18 @@ class TestDocumentsLoading:
         assert steps == []
 
     def test_several_shelves_collapse_into_one_line(self) -> None:
-        assert retrieval_status.documents_loading_step(["office_shelf", "project"]).key == "status.documents.several"
+        assert retrieval_status.turn_setup_step(["office_shelf", "project"]).key == "status.documents.several"
+
+    @pytest.mark.parametrize("shelves", [["office_shelf", "project"], ["project"], ["base"], None])
+    def test_a_setup_that_reads_the_projects_open_work_says_so_and_not_only_documents(self, shelves) -> None:
+        step = retrieval_status.turn_setup_step(shelves, reads_open_work=True)
+
+        assert step is not None and step.key == "status.documents.openWork"
 
     def test_the_base_corpus_alone_says_nothing(self) -> None:
-        assert retrieval_status.documents_loading_step(["base"]) is None
-        assert retrieval_status.documents_loading_step([]) is None
-        assert retrieval_status.documents_loading_step(None) is None
+        assert retrieval_status.turn_setup_step(["base"]) is None
+        assert retrieval_status.turn_setup_step([]) is None
+        assert retrieval_status.turn_setup_step(None) is None
 
 
 class TestRetrieval:
@@ -426,10 +431,9 @@ class TestChannels:
             [{"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "q"}}}], round_index=0
         )
         retrieval_status.emit_citation_check(source_count=3)
-        retrieval_status.emit_escalation(None)
 
-        payloads = [retrieval_status.documents_loading_step(["project"]), *_live(steps)]
-        assert [payload.kind for payload in payloads] == ["status", "retrieval", "status", "status"]
+        payloads = [retrieval_status.turn_setup_step(["project"]), *_live(steps)]
+        assert [payload.kind for payload in payloads] == ["status", "retrieval", "status"]
         for payload in payloads:
             assert getattr(payload, "channel", "live") == turn_status.CHANNEL_LIVE
             assert payload.key in status_keys.all_status_keys()
@@ -442,10 +446,11 @@ _ECHOED_BACK = {"query", "skill", "document", "clause", "page", "file", "count"}
 
 def _every_live_payload(steps) -> list:
     setup = [
-        retrieval_status.documents_loading_step(["office_shelf"]),
-        retrieval_status.documents_loading_step(["project"]),
-        retrieval_status.documents_loading_step(["session"]),
-        retrieval_status.documents_loading_step(["office_shelf", "project"]),
+        retrieval_status.turn_setup_step(["office_shelf"]),
+        retrieval_status.turn_setup_step(["project"]),
+        retrieval_status.turn_setup_step(["session"]),
+        retrieval_status.turn_setup_step(["office_shelf", "project"]),
+        retrieval_status.turn_setup_step(["project"], reads_open_work=True),
         retrieval_status.documents_waiting_step(file_count=1),
     ]
     retrieval_status.emit_retrieval(
@@ -476,7 +481,6 @@ def _every_live_payload(steps) -> list:
     retrieval_status.emit_retrieval_requery(query_count=2)
     retrieval_status.emit_citation_check(source_count=3)
     retrieval_status.emit_answer_repair(quotes=1)
-    retrieval_status.emit_escalation("Shallow agent emitted insufficiency marker")
     retrieval_status.emit_synthesis()
     return [*setup, *_live(steps)]
 
@@ -532,9 +536,6 @@ class TestNothingEmittedIsLanguageSpecific:
         emitted = {payload.key for payload in _every_live_payload(steps)}
         assert emitted <= set(status_keys.all_status_keys())
         assert set(status_keys.all_status_keys()) == emitted
-
-    def test_the_two_registries_do_not_overlap(self) -> None:
-        assert not set(status_keys.all_status_keys()) & set(ALL_SKILL_KEYS)
 
 
 class TestTheRepairRecordCarriesItsCounts:
@@ -646,81 +647,11 @@ class TestTheFetchFailureMarker:
         assert _store_silent_message("OIB-Richtlinie 2, Pkt. 3.5.2").startswith(tool_calls.FETCH_FAILED_MARKER)
 
 
-class TestFetchSignature:
-    def test_a_search_folds_case_and_whitespace_in_the_query(self) -> None:
-        first = tool_calls.fetch_signature({"name": "knowledge_search", "args": {"query": "Fluchtweglänge GK4"}})
-        second = tool_calls.fetch_signature({"name": "knowledge_search", "args": {"query": "  fluchtweglänge   gk4 "}})
-        assert first is not None
-        assert first == second
-
-    def test_a_narrowing_argument_is_part_of_the_identity(self) -> None:
-        plain = tool_calls.fetch_signature({"name": "knowledge_search", "args": {"query": "Fluchtweg"}})
-        narrowed = tool_calls.fetch_signature(
-            {"name": "knowledge_search", "args": {"query": "Fluchtweg", "file_name": "Brandschutz.pdf"}}
-        )
-        foldered = tool_calls.fetch_signature(
-            {"name": "knowledge_search", "args": {"query": "Fluchtweg", "folder": "Brandschutz"}}
-        )
-        assert len({plain, narrowed, foldered}) == 3
-
-    def test_a_file_name_is_matched_case_insensitively(self) -> None:
-        upper = tool_calls.fetch_signature(
-            {"name": "knowledge_search", "args": {"query": "q", "file_name": "Brandschutz.PDF"}}
-        )
-        lower = tool_calls.fetch_signature(
-            {"name": "knowledge_search", "args": {"query": "q", "file_name": " brandschutz.pdf"}}
-        )
-        assert upper == lower
-
-    def test_filters_compare_by_content_and_not_by_key_order(self) -> None:
-        one = tool_calls.fetch_signature(
-            {"name": "knowledge_search", "args": {"query": "q", "filters": {"a": 1, "b": 2}}}
-        )
-        other = tool_calls.fetch_signature(
-            {"name": "knowledge_search", "args": {"query": "q", "filters": {"b": 2, "a": 1}}}
-        )
-        unfiltered = tool_calls.fetch_signature({"name": "knowledge_search", "args": {"query": "q"}})
-        assert one == other
-        assert one != unfiltered
-
-    def test_an_empty_narrowing_is_the_same_as_none(self) -> None:
-        blank = tool_calls.fetch_signature(
-            {"name": "knowledge_search", "args": {"query": "q", "doc_class": "  ", "filters": {}}}
-        )
-        assert blank == tool_calls.fetch_signature({"name": "knowledge_search", "args": {"query": "q"}})
-
-    def test_a_clause_is_the_same_point_with_or_without_its_trailing_dot(self) -> None:
-        dotted = tool_calls.fetch_signature(
-            {"name": "read_passage", "args": {"document": "OIB-Richtlinie 2", "clause": "3.5.2."}}
-        )
-        plain = tool_calls.fetch_signature(
-            {"name": "read_passage", "args": {"document": " oib-richtlinie 2 ", "clause": "3.5.2"}}
-        )
-        assert dotted is not None
-        assert dotted == plain
-
-    def test_another_page_of_one_document_is_another_passage(self) -> None:
-        twelve = tool_calls.fetch_signature({"name": "read_passage", "args": {"document": "plan.pdf", "page": 12}})
-        as_text = tool_calls.fetch_signature({"name": "read_passage", "args": {"document": "plan.pdf", "page": "12"}})
-        thirteen = tool_calls.fetch_signature({"name": "read_passage", "args": {"document": "plan.pdf", "page": 13}})
-        assert twelve == as_text
-        assert twelve != thirteen
-
-    def test_a_group_qualified_tool_name_still_signs(self) -> None:
-        assert tool_calls.fetch_signature(
-            {"name": "mcp__knowledge_search", "args": {"query": "q"}}
-        ) == tool_calls.fetch_signature({"name": "knowledge_search", "args": {"query": "q"}})
-
-    def test_every_other_tool_is_never_guarded(self) -> None:
-        for name in ("emit_card", "remember", "ris_search_tool", "web_search", "ifc_measure", "read_file"):
-            assert tool_calls.fetch_signature({"name": name, "args": {"query": "q"}}) is None
-
-
 def test_a_call_that_still_names_punkt_reads_as_the_same_clause():
-    old = {"name": "read_passage", "args": {"document": "OIB-Richtlinie 2", "punkt": "3.5.2."}}
-    new = {"name": "read_passage", "args": {"document": "OIB-Richtlinie 2", "clause": "3.5.2"}}
+    old = {"document": "OIB-Richtlinie 2", "punkt": "3.5.2"}
+    new = {"document": "OIB-Richtlinie 2", "clause": "3.5.2"}
 
-    assert tool_calls.fetch_signature(old) == tool_calls.fetch_signature(new)
+    assert tool_calls.locator_line(old) == tool_calls.locator_line(new)
 
 
 class TestToolBasename:

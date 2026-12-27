@@ -1,10 +1,9 @@
 import type { FileUploadConfig } from '@/shared/context'
 import { BCF_EXTENSIONS, IFC_EXTENSIONS, IFC_MIME_TYPES } from '@/lib/bim/types'
-import { BYTES_PER_MB, maxDocumentBytesFrom, maxIfcBytesFrom } from './request-body-limit'
+import { maxDocumentBytesFrom, maxIfcBytesFrom } from './request-body-limit'
 
-export const DEFAULT_ACCEPTED_TYPES = '.pdf,.docx,.txt,.md,.csv,.xlsx,.pptx,.dxf'
+const DEFAULT_ACCEPTED_TYPES = '.pdf,.docx,.txt,.md,.csv,.xlsx,.pptx,.dxf'
 const DEFAULT_MAX_FILE_COUNT = 10
-const DEFAULT_EXPIRATION_CHECK_INTERVAL_HOURS = 0
 
 const EXTENSION_TO_MIME: Record<string, string[]> = {
   '.pdf': ['application/pdf'],
@@ -83,6 +82,7 @@ export interface FileUploadConfigOptions {
   vlmAvailable?: boolean
   ifcUploadEnabled?: boolean
   maxFileSizeBytes?: number
+  projectFormats?: boolean
 }
 
 export const getFileUploadConfigFromEnv = (
@@ -107,9 +107,6 @@ export const getFileUploadConfigFromEnv = (
 
   const maxFileCount =
     parsePositiveNumber(env.FILE_UPLOAD_MAX_FILE_COUNT) ?? DEFAULT_MAX_FILE_COUNT
-  const fileExpirationCheckIntervalHours =
-    parsePositiveNumber(env.FILE_EXPIRATION_CHECK_INTERVAL_HOURS) ??
-    DEFAULT_EXPIRATION_CHECK_INTERVAL_HOURS
   const deploymentMaxBytes = maxDocumentBytesFrom(env)
   const maxSizeBytes = options.maxFileSizeBytes ?? deploymentMaxBytes
   const maxTotalBytes = Math.max(deploymentMaxBytes, maxSizeBytes)
@@ -119,13 +116,12 @@ export const getFileUploadConfigFromEnv = (
   return {
     acceptedTypes,
     acceptedMimeTypes: buildAcceptedMimeTypes(acceptedTypes),
-    maxTotalSizeMB: maxTotalBytes / BYTES_PER_MB,
     maxFileSize: maxSizeBytes,
     maxIfcFileSize,
     maxTotalSize: maxTotalBytes,
     maxFileCount,
-    fileExpirationCheckIntervalHours,
     imageUploadBlockedReason,
+    projectFormats: options.projectFormats ?? false,
   }
 }
 

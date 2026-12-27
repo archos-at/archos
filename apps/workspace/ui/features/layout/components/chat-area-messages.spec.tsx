@@ -25,7 +25,7 @@ vi.mock('@/features/runs/hooks/use-run-ledger', () => ({
   useRunLedger: (input: { message: ChatMessage }) => mockUseRunLedger(input),
 }))
 vi.mock('@/features/runs/hooks/use-project-inventory', () => ({
-  useProjectInventory: () => ({ documents: null, loading: false }),
+  useProjectInventory: () => ({ documents: null }),
 }))
 vi.mock('@/features/runs/components/RunBlock', () => ({
   RunBlock: ({ ledger, title }: { ledger: { status: string }; title?: string | null }) => (
@@ -85,6 +85,8 @@ vi.mock('@/features/chat', () => ({
   useElapsedSeconds: () => 0,
   formatElapsed: (seconds: number) => `${seconds}s`,
 }))
+
+vi.mock('@/features/chat/read-on-screen', () => ({ useReadOnScreen: () => {} }))
 
 vi.mock('@/features/chat/store', () => ({
   useChatStore: vi.fn((selector?: StoreSelector<ChatStoreWithHydration>) => {
@@ -157,7 +159,7 @@ vi.mock('@/features/collaboration/hooks/use-sharing', () => ({
   })),
 }))
 
-const GREETING_RE = /good (morning|afternoon|evening)/i
+const GREETING_RE = /hello|good (morning|afternoon|evening)/i
 
 describe('ChatArea', () => {
   beforeEach(() => {

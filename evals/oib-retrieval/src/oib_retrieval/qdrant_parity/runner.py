@@ -177,6 +177,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+    sys.path.insert(0, str(corpus.repo_root() / "packages" / "knowledge-layer" / "testing"))
 
     try:
         inputs = load_inputs(args.embedder, corpus.package_root() / ".cache" / "qdrant_parity")

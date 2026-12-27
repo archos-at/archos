@@ -2,7 +2,7 @@
 import { type FC, memo } from 'react'
 import { ArrowDown, Check, CloudOff, WifiOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { THREAD_COLUMN, THREAD_GUTTER } from '@/components/ui/thread-column'
+import { THREAD_COLUMN, THREAD_GUTTER, THREAD_SCROLL } from '@/components/ui/thread-column'
 import { PRESSABLE } from '@/components/ui/press'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { useConnectionRestoring } from '@/features/chat/connection-restoring'
@@ -56,7 +56,7 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
         <div
           ref={controller.scrollContainerRef}
           onScroll={controller.handleScroll}
-          className="scrollbar-hide flex flex-1 flex-col overflow-y-auto overscroll-contain"
+          className={THREAD_SCROLL}
           style={LIST_END_RESERVE}
           role="region"
           tabIndex={0}
@@ -99,13 +99,8 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
           </ViewAskProvider>
         </div>
 
-        {/* The status dock: one quiet line just above the composer, in the gap
-            the list always keeps there (its bottom padding is the composer's
-            height plus 1.5rem). Out of the thread's flow, so nothing in it moves
-            the thread: a colleague at a keyboard (the line used to sit at the
-            end of the list and bobbed it by its height every time someone
-            started or stopped typing) and the connection's state (the card it
-            replaces collapsed out of the thread on reconnect). */}
+        {/* The status dock stands in the gap the list always keeps above the composer,
+            out of the thread's flow, so nothing in it moves the thread. */}
         <div
           className={cn(THREAD_COLUMN, THREAD_GUTTER, 'pointer-events-none absolute inset-x-0 z-10 flex items-end')}
           style={{ bottom: 'calc(var(--composer-h, 11rem) + 0.125rem)' }}
@@ -157,9 +152,7 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
           </span>
         </div>
 
-        {/* The jump-to-latest button floats over the thread as a small sheet in a soft halo that blurs the
-            text under it; a band of the page's colour cut the answer off in a hard bar. Above the status
-            dock while it speaks; on a phone at the trailing edge, where a right thumb rests. */}
+        {/* Above the status dock while it speaks; on a phone at the trailing edge, where a right thumb rests. */}
         <AnimatePresence>
           {controller.showScrollButton && (
             <motion.div

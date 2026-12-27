@@ -83,7 +83,6 @@ export function PhoneFloatingBar({
             aria-expanded={menuOpen}
             data-testid="phone-menu-button"
             data-tour={TOUR_ANCHORS.menu}
-            data-tour-placement="below"
             className={cn(PHONE_BAR_BUTTON, 'pointer-events-auto')}
           >
             <Menu className="size-[1.375rem]" aria-hidden />

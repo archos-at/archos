@@ -8,7 +8,7 @@ import postcss from 'postcss'
 import { describe, expect, test } from 'vitest'
 
 import { PERSON_INK_HUES } from '@/lib/person-inks/wire'
-import { avatarColorStyle, avatarHue, identityInk, paperInk, personInitials } from './avatar-identity'
+import { avatarColorStyle, identityInk, paperInk, personInitials } from './avatar-identity'
 
 type Oklch = [number, number, number]
 
@@ -239,10 +239,6 @@ describe('a person’s colour, by their id', () => {
     expect(avatarColorStyle('u-anna')).toEqual(avatarColorStyle('u-anna'))
     expect(avatarColorStyle('u-anna')).not.toEqual(avatarColorStyle('u-markus'))
     expect(paperInk('a_b')).not.toBe(paperInk('a.b'))
-  })
-
-  test('has no hue on the server, which holds no office’s inks', () => {
-    expect(avatarHue('u-anna')).toBeNull()
   })
 })
 

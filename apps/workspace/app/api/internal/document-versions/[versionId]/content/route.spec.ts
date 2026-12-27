@@ -19,14 +19,13 @@ vi.mock('@/lib/documents/version-repository', () => ({
   findPublishedVersion: vi.fn(),
   insertDocumentVersion: vi.fn(),
   listDocumentVersions: vi.fn(),
-  nextVersionNumber: vi.fn(),
   promoteVersionToPublished: vi.fn(),
   setDocumentLifecycle: vi.fn(),
 }))
 
 vi.mock('@/lib/documents/repository', () => ({
   findDocumentInOrg: vi.fn(),
-  findFolderPathInProject: vi.fn(),
+  findFolderPathOnShelf: vi.fn(),
 }))
 
 vi.mock('@/lib/conversations/repository', () => ({ findConversationInOrg: vi.fn() }))

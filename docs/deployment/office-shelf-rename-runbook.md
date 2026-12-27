@@ -41,9 +41,8 @@ the points and the document rows together.
 
 Until it is done, writers keep the prefix the data has
 (`OFFICE_SHELF_COLLECTION_PREFIX = 'archiv_'`, TS and Python, held equal by
-`collection-prefix.spec.ts`). Readers and authorizers (`apps/workspace/bff/proxy/collection-authz.ts`,
-`TENANT_PREFIXES`, `apps/agent-host/src/agent_host/jobs/access.py`, `physical_for_scope`) accept both prefixes,
-so a re-tagged organization already works.
+`collection-prefix.spec.ts`). Readers and authorizers (`TENANT_PREFIXES`,
+`apps/agent-host/src/agent_host/jobs/access.py`, `physical_for_scope`) accept both prefixes, so a re-tagged organization already works.
 
 Per organization, with the app in maintenance for that organization (no upload,
 no delete):

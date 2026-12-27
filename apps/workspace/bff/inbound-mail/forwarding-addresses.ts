@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { asciiLower, isOnMailDomain, mailDomainOf } from './mail-domain'
 
 export const INBOUND_MAIL_FORWARDED_FROM_MAX = 10
 
@@ -9,19 +10,13 @@ const ADDRESS = /^[a-z0-9!#$%&'*+/=?^_`{|}~.-]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)+$/
 export type ForwardingAddressProblem = 'malformed' | 'project_address' | 'too_many'
 
 export function normalizeForwardingAddress(address: string): string {
-  return address.trim().replace(/^<|>$/g, '').replace(/[A-Z]/g, (letter) => letter.toLowerCase())
-}
-
-function isOnInboundDomain(address: string, inboundDomain: string): boolean {
-  const domain = address.slice(address.lastIndexOf('@') + 1)
-  const ours = normalizeForwardingAddress(inboundDomain)
-  return ours !== '' && (domain === ours || domain.endsWith(`.${ours}`))
+  return asciiLower(address.trim().replace(/^<|>$/g, ''))
 }
 
 export function forwardingAddressProblem(address: string, inboundDomain: string | null): ForwardingAddressProblem | null {
   const normalized = normalizeForwardingAddress(address)
   if (normalized.length > MAX_ADDRESS_LENGTH || !ADDRESS.test(normalized)) return 'malformed'
-  if (inboundDomain && isOnInboundDomain(normalized, inboundDomain)) return 'project_address'
+  if (inboundDomain && isOnMailDomain(mailDomainOf(normalized), inboundDomain)) return 'project_address'
   return null
 }
 

@@ -37,7 +37,7 @@ def _revs(base: str, head: str) -> str:
 
 
 def changed_files(base: str, head: str) -> list[str]:
-    result = _git("diff", "--name-only", *_revs(base, head).split())
+    result = _git("diff", "--name-only", "--no-renames", *_revs(base, head).split())
     if result.returncode != 0:
         print("Could not diff the pull request against its base — skipping the check.", file=sys.stderr)
         return []

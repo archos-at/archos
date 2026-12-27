@@ -6,7 +6,7 @@ import { mailThreadEntries, mailThreadEntryAttachments } from '@/lib/db/schema/m
 import { projectFolders } from '@/lib/db/schema/project-folders'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
 import type { InboundMailSenderFolderView } from './inbound-mail-wire'
-import { SENDER_FOLDERS_SHOWN, SENDER_MEMORY_ENTRIES } from './sender-memory'
+import { SENDER_MEMORY_ENTRIES } from './sender-memory'
 
 export interface SenderFoldersQuery {
   organizationId: string
@@ -55,7 +55,6 @@ export function senderFoldersQuery(query: SenderFoldersQuery) {
     )
     .groupBy(projectFolders.id, projectFolders.path)
     .orderBy(desc(newest), projectFolders.path)
-    .limit(SENDER_FOLDERS_SHOWN)
 }
 
 export async function findSenderFolders(query: SenderFoldersQuery): Promise<InboundMailSenderFolderView[]> {

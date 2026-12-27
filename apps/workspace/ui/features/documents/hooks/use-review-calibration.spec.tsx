@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import { act, renderHook, waitFor } from '@/test-utils'
 import { calibrationView, recordingClient, SHEET_DOCUMENT, SHEET_SIZE } from '@/test-utils/calibration-sheet'
-import { CalibrationRequestError, type CalibrationClient } from '@/lib/drawing-calibrations/client'
+import { RequestError } from '@/lib/api/json-client'
+import type { CalibrationClient } from '@/lib/drawing-calibrations/client'
 import { useReviewCalibration, type CalibrationHost } from './use-review-calibration'
+import { IDLE_TAPE } from './use-sheet-tape'
 
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }))
 
@@ -19,7 +21,7 @@ function mount(client: CalibrationClient, options: { load?: CalibrationHost['loa
   const { load = 'ready', tool = 'measure' } = options
   return renderHook(
     ({ tool: held }: { tool: CalibrationHost['tool'] }) =>
-      useReviewCalibration({ documentId: SHEET_DOCUMENT, load, tool: held, me: 'user_me', annotations: [] }, { client }),
+      useReviewCalibration({ documentId: SHEET_DOCUMENT, load, tool: held, me: 'user_me', annotations: [], tape: IDLE_TAPE }, { client }),
     { initialProps: { tool } }
   )
 }
@@ -147,7 +149,7 @@ describe('useReviewCalibration', () => {
   it('keeps the draft and names the scale the server says the frame overlaps', async () => {
     const other = calibrationView({ id: '66666666-6666-4666-8666-666666666666' })
     const { client, set } = recordingClient()
-    set.mockRejectedValueOnce(new CalibrationRequestError(409, 'region-overlaps', 'overlaps', other.id))
+    set.mockRejectedValueOnce(new RequestError(409, 'region-overlaps', 'overlaps', null, { overlapping: other.id }))
     const hook = mount(client)
     await complete(hook)
     await act(async () => {

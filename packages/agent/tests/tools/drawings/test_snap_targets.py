@@ -8,6 +8,7 @@ from agent_testing.file_service import stand_in_file_service
 from knowledge_layer_testing.drawing_sheets import FloorSheet
 from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
 
+from agent.common import bff_http
 from agent.common import turn_file_kinds
 from agent.tools.drawings import sheet_source
 from agent.tools.drawings import snap_targets
@@ -46,7 +47,7 @@ def stored(monkeypatch: pytest.MonkeyPatch) -> list[list[dict[str, Any]]]:
 
     monkeypatch.setattr(sheet_source, "licence_of", no_licence)
     monkeypatch.setattr(sheet_source.project_context, "get_request_envelope_from_context", lambda: ("ctx", "sig"))
-    monkeypatch.setattr(sheet_source.bff_http, "get_json", get_json)
+    monkeypatch.setattr(bff_http, "get_json", get_json)
     service = stand_in_file_service(monkeypatch)
     service.hold(data=PDF)
     monkeypatch.setattr(snap_targets, "file_service_stand_in", service, raising=False)

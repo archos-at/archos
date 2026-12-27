@@ -8,8 +8,14 @@ import sys
 
 import pytest
 import venv_state
+import xdist_workers
 
 MISSING_MODULE = "ModuleNotFoundError"
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_xdist_auto_num_workers(config: pytest.Config) -> int | None:
+    return xdist_workers.auto_workers(config.option.numprocesses, os.environ)
 
 
 def pytest_configure(config: pytest.Config) -> None:

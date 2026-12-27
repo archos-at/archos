@@ -6,10 +6,31 @@ import {
   formatByteProgress,
   formatBytes,
   formatCredits,
+  formatMomentNamingToday,
   formatDayRange,
   formatMetres,
   formatUsd,
+  officeDay,
 } from './format'
+
+describe('formatMomentNamingToday', () => {
+  test('names today, so a time alone never reads as a version of some other day', () => {
+    const now = new Date()
+    now.setHours(13, 39, 0, 0)
+    expect(formatMomentNamingToday(now.toISOString(), 'de')).toBe('heute, 13:39')
+    expect(formatMomentNamingToday(now.toISOString(), 'en')).toMatch(/^today, /)
+    const before = new Date(now.getFullYear() - 1, 2, 9, 8, 5)
+    expect(formatMomentNamingToday(before.toISOString(), 'de')).toBe(`09.03.${now.getFullYear() - 1}, 08:05`)
+  })
+})
+
+describe('officeDay', () => {
+  test('turns at midnight on the office’s wall, not at midnight UTC', () => {
+    expect(officeDay(new Date('2026-12-22T22:59:00Z'))).toBe('2026-12-22')
+    expect(officeDay(new Date('2026-12-22T23:39:00Z'))).toBe('2026-12-23')
+    expect(officeDay(new Date('2026-07-14T22:01:00Z'))).toBe('2026-07-15')
+  })
+})
 
 describe('formatUsd', () => {
   test('shows a sub-cent cost as "< $0.01", not as free', () => {

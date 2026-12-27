@@ -1,7 +1,6 @@
 import { boolean, check, foreignKey, index, pgTable, text, timestamp, unique, uuid, varchar } from 'drizzle-orm/pg-core'
-import { relations, sql } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import { projects } from './projects'
-import { documents } from './documents'
 import { FOLDER_DESCRIPTION_MAX_LENGTH } from '@/lib/projects/folders'
 
 export const FOLDER_SCOPES = ['project', 'office_shelf', 'personal'] as const
@@ -60,13 +59,3 @@ export const projectFolders = pgTable('project_folders', {
     foreignColumns: [table.id, table.projectId],
   }),
 }))
-
-export const projectFoldersRelations = relations(projectFolders, ({ one, many }) => ({
-  project: one(projects, { fields: [projectFolders.projectId], references: [projects.id] }),
-  parent: one(projectFolders, { fields: [projectFolders.parentId], references: [projectFolders.id] }),
-  children: many(projectFolders),
-  documents: many(documents),
-}))
-
-export type ProjectFolder = typeof projectFolders.$inferSelect
-export type NewProjectFolder = typeof projectFolders.$inferInsert

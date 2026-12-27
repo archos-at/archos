@@ -1,5 +1,4 @@
 import { SHELVES, SOURCE_KINDS } from '@/shared/vocabularies.generated'
-import { PRODUCT_NAME } from '@/lib/brand'
 
 export type SourceSignal = 'law' | 'project' | 'office' | 'auto' | 'model'
 
@@ -46,13 +45,6 @@ export const KIND_TO_SIGNAL: Record<SourceKind, SourceSignal> = {
   web: 'auto',
   measurement: 'model',
 }
-
-export const AGENT_AUTHORED_LANE = 'office_agent'
-export const AGENT_AUTHORED_LANE_LABEL = PRODUCT_NAME + '-Dokument'
-
-export const MAIL_LANE = 'project_mail'
-export const OFFICE_MAIL_LANE = 'office_mail'
-export const MAIL_LANE_LABEL = 'E-Mail'
 
 const LANE_KIND_PREFIXES: ReadonlyArray<readonly [string, SourceKind]> = [
   ['building_law', 'building_law'],

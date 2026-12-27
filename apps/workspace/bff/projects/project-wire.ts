@@ -3,7 +3,7 @@ import { monthSchema } from './month'
 import { PROJECT_OUTCOMES, type ProjectStatus } from './project-status'
 
 export const renameProjectSchema = z.object({
-  name: z.string().min(1).max(255).trim(),
+  name: z.string().trim().min(1).max(255),
 })
 
 export const deleteProjectSchema = z.object({

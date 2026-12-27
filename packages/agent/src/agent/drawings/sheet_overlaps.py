@@ -9,6 +9,7 @@ from agent.drawings.sheet_listing import printed
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Figure
 from agent.drawings.sheet_types import Sheet
+from agent.drawings.sheet_types import contains
 
 MIN_COVERED_SHARE = 0.25
 MIN_ACROSS_SHARE = 0.4
@@ -63,13 +64,9 @@ def _row(sheet: Sheet, hit: Overlap) -> str:
     return f"{printed(hit.first)} || {printed(hit.second)} | {hit.covered:.0%} covered | x={x:.4f} y={y:.4f}"
 
 
-def _holds(box: Box, point: tuple[float, float]) -> bool:
-    return box[0] <= point[0] <= box[2] and box[1] <= point[1] <= box[3]
-
-
 def overstruck(sheet: Sheet, figures: Sequence[Figure]) -> list[tuple[Figure, int]]:
     centres = [((box[0] + box[2]) / 2, (box[1] + box[3]) / 2) for box in sheet.overstruck]
-    counted = [(figure, sum(_holds(figure.box, centre) for centre in centres)) for figure in figures]
+    counted = [(figure, sum(contains(figure.box, centre) for centre in centres)) for figure in figures]
     return sorted(((figure, n) for figure, n in counted if n), key=lambda found: -found[1])
 
 

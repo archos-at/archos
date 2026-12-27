@@ -135,7 +135,7 @@ def _system_prompt() -> str:
     from agent.common.prompt_utils import render_prompt_template
 
     (path,) = (ROOT / "packages" / "agent" / "src" / "agent" / "agents").glob("*/prompts/chat_static.md")
-    return render_prompt_template(path.read_text(encoding="utf-8"), document_inventory="").rstrip("\n")
+    return render_prompt_template(path.read_text(encoding="utf-8")).rstrip("\n")
 
 
 def _messages(question: dict[str, Any], block: str) -> list:

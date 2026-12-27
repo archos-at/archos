@@ -79,7 +79,7 @@ not settle is marked unsettled, as the chain does once the scopes are published.
 PDF (`PASSAGE_MANIFEST`, `PASSAGE_OUT`). Embeddings are cached in `.cache/`, so
 a second run costs only the reranks (about $0.004 per 90 searches). It prints
 hit@3, hit@6, MRR and the share of questions whose answer reached the reranked
-pool, per kind; `--out` keeps every ranking. The requery judge and HyDE stay off,
+pool, per kind; `--out` keeps every ranking. The requery judge stays off,
 so a difference between two runs is the ranking's.
 
 ## The Qdrant parity harness (`qdrant_parity/`)

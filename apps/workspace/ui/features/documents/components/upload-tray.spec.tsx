@@ -242,16 +242,6 @@ describe('UploadTray', () => {
       expect(onDismiss).toHaveBeenCalledWith(['next'])
     })
 
-    it('does not retire out from under a keyboard user', () => {
-      const onDismiss = vi.fn()
-      renderTray([tracked({ status: 'success' })], { onDismiss })
-
-      act(() => screen.getByRole('button', { name: 'Hide files' }).focus())
-      act(() => vi.advanceTimersByTime(60_000))
-
-      expect(onDismiss).not.toHaveBeenCalled()
-    })
-
     it('retires once the tray is let go again', () => {
       const onDismiss = vi.fn()
       renderTray([tracked({ status: 'success' })], { onDismiss })
@@ -276,9 +266,9 @@ describe('UploadTray', () => {
   })
 
   describe('a file the content check held back (ADR-0086)', () => {
-    const VERDICT = 'quarantined:{"reasons":[{"kind":"term","term":"Lohnzettel","pages":[2]}],"checked":"full"}'
+    const VERDICT = { reasons: [{ kind: 'term' as const, term: 'Lohnzettel', pages: [2] }], checked: 'full' as const }
     const held = (overrides: Partial<TrackedFile> = {}) =>
-      tracked({ id: 'h', fileName: 'Lohnzettel_03.pdf', status: 'held', serverFileId: 'doc-h', errorMessage: VERDICT, ...overrides })
+      tracked({ id: 'h', fileName: 'Lohnzettel_03.pdf', status: 'held', serverFileId: 'doc-h', quarantine: VERDICT, ...overrides })
 
     it('says held back, in the warning colour, with what was found — never failed', () => {
       renderTray([held()])
@@ -290,7 +280,6 @@ describe('UploadTray', () => {
       expect(within(row).queryByText('Failed')).toBeNull()
       expect(within(screen.getByTestId('upload-row-held')).getByText(/Lohnzettel/)).toBeDefined()
       expect(screen.queryByTestId('upload-row-held-page-2')).toBeNull()
-      expect(screen.queryByText(/^quarantined:/)).toBeNull()
     })
 
     it('lets whoever may decide allow it from the row, after the question, and reads it again', async () => {

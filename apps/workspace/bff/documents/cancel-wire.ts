@@ -2,8 +2,6 @@ import { z } from 'zod'
 
 export const CANCEL_INGEST_OUTCOMES = ['cancelled', 'finished', 'unavailable'] as const
 
-export type CancelIngestOutcome = (typeof CANCEL_INGEST_OUTCOMES)[number]
-
 const statusAfterStop = z
   .string()
   .optional()

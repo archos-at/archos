@@ -3,24 +3,9 @@
 const fs = require('node:fs')
 const path = require('node:path')
 
+const { chromium } = require('./playwright.cjs')
+
 const WORKSPACE = path.join(__dirname, '../../apps/workspace')
-
-function load(name, candidates) {
-  for (const candidate of candidates.filter(Boolean)) {
-    try {
-      return require(candidate)
-    } catch {
-      continue
-    }
-  }
-  throw new Error(`no ${name} found; run task setup, or set PLAYWRIGHT_MODULE`)
-}
-
-const { chromium } = load('Playwright', [
-  process.env.PLAYWRIGHT_MODULE,
-  'playwright',
-  path.join(WORKSPACE, 'node_modules/playwright-core'),
-])
 const AXE = fs.readFileSync(path.join(WORKSPACE, 'node_modules/axe-core/axe.min.js'), 'utf8')
 
 const origin = process.env.LOCAL_STACK_UI_ORIGIN
@@ -50,7 +35,7 @@ const PAGES = process.argv.slice(2).length
       inProject('/chat?session=s_local_measure'),
       inProject('/files'),
       inProject('/files/mail'),
-      inProject('/files/open-points'),
+      inProject('/open-points'),
       inProject('/automation'),
       inProject('/settings'),
       inProject('/settings/members'),
@@ -68,7 +53,7 @@ const PAGES = process.argv.slice(2).length
 const WALK = [
   inProject('/files'),
   inProject('/files/mail'),
-  inProject('/files/open-points'),
+  inProject('/open-points'),
   inProject('/automation'),
   inProject('/settings'),
   inProject('/settings/members'),
@@ -152,6 +137,7 @@ async function measureWalk(context, device) {
   await devtools.send('Emulation.setCPUThrottlingRate', { rate: SLOWDOWN })
   const rows = []
   for (const route of WALK.slice(1)) {
+    errors.clear()
     const seen = await page.evaluate(() => window.__measured.shifts.length)
     await page.locator(`a[href="${route}"]:visible`).first().click()
     await page.waitForURL((url) => url.pathname.startsWith(route))

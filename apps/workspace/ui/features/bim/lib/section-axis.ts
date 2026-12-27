@@ -1,16 +1,11 @@
+import type { WorldBox } from '@/lib/annotations/view-frame'
 import type { BimCameraView, BimSection } from './viewer-camera'
-import type { Vec3 } from './viewpoint'
 
 export type CutAxis = 'x' | 'y' | 'z'
 
 export interface Extent {
   minMetres: number
   maxMetres: number
-}
-
-export interface ModelBox {
-  min: Vec3
-  max: Vec3
 }
 
 const RENDERER_AXIS = { x: 'side', y: 'down', z: 'front' } as const
@@ -27,7 +22,7 @@ export function normalOf(axis: CutAxis): [number, number, number] {
   return [axis === 'x' ? 1 : 0, axis === 'y' ? 1 : 0, axis === 'z' ? 1 : 0]
 }
 
-export function extentOf(box: ModelBox | null | undefined, axis: CutAxis): Extent | null {
+export function extentOf(box: WorldBox | null | undefined, axis: CutAxis): Extent | null {
   if (!box) return null
   const minMetres = box.min[axis]
   const maxMetres = box.max[axis]
@@ -35,7 +30,7 @@ export function extentOf(box: ModelBox | null | undefined, axis: CutAxis): Exten
 }
 
 /** The building section an elevation looks at: the plane faces the camera and hides the half in front of it. */
-export function sectionFacing(view: BimCameraView, box: ModelBox | null | undefined): BimSection | null {
+export function sectionFacing(view: BimCameraView, box: WorldBox | null | undefined): BimSection | null {
   const facing = { south: ['z', false], north: ['z', true], east: ['x', false], west: ['x', true] } as const
   if (!(view in facing)) return null
   const [axis, flipped] = facing[view as keyof typeof facing]

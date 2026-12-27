@@ -18,11 +18,10 @@ export function closedContext(kind: ContextKind, conversationId: string | null):
       otherProjects: { reach: 'none', restrictedFolders: false },
       personalMemory: false,
       personalShelf: false,
-      projectMemory: { readableFolderIds: [] },
       workspaceRead: 'none',
       features: { deepResearch: false, tasks: false },
     },
-    recorded: { folders: [], projects: [], personalShelf: false },
+    recorded: { folders: [], projects: [], personalShelf: false, connectors: false },
   }
 }
 
@@ -33,7 +32,6 @@ export function scopeWith(shelves: ScopedCollection[], projectId: string | null)
     conversationId: null,
     audience: closed.audience,
     projectId,
-    projectCollectionName: null,
     shelves,
     restrictedCollections: [],
     verifiedConversationId: null,

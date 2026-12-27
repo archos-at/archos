@@ -15,6 +15,8 @@ from ifc_spatial import stairs as st
 from ifc_spatial.model import SpatialModel
 from ifc_spatial.model import UnknownElementError
 from ifc_spatial.model import WrongKindError
+from ifc_spatial.tools import call
+from ifc_spatial.tools import create_tools
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
@@ -48,7 +50,7 @@ GOING = 0.270
 PITCH = math.atan2(RISER, GOING)
 
 
-def _build(path: Path) -> None:
+def _build(path: Path, ceiling: tuple[float, float, float] = (-2.0, 1.2, 2.6)) -> None:
     f = ifcopenshell.file(schema="IFC4")
     person = f.create_entity("IfcPerson", FamilyName="x")
     organisation = f.create_entity("IfcOrganization", Name="x")
@@ -217,7 +219,7 @@ def _build(path: Path) -> None:
         history,
         "Geschossdecke über Lauf 1",
         ObjectPlacement=placement,
-        Representation=box("Decke", -2.0, 1.2, -0.5, 1.7, 2.6, 2.9),
+        Representation=box("Decke", ceiling[0], ceiling[1], -0.5, 1.7, ceiling[2], ceiling[2] + 0.3),
         PredefinedType="FLOOR",
     )
 
@@ -301,6 +303,8 @@ def _build(path: Path) -> None:
 
     lower = flight(FLIGHT_LOWER, "Lauf UG", [RISER] * 9, GOING, 1.2, (70.0, 0.0, 0.0))
     upper = flight(FLIGHT_UPPER, "Lauf OG", [RISER] * 9, GOING, 1.2, (70.0, 0.0, 2.9))
+    for each in (lower, upper):
+        pset(each, "Pset_StairFlightCommon", {"NumberOfRiser": ("IfcInteger", 9)})
     tower = f.create_entity(
         "IfcStair", STAIR_TOWER, history, "Treppe Turm", ObjectPlacement=placement, PredefinedType="STRAIGHT_RUN_STAIR"
     )
@@ -428,6 +432,26 @@ def test_an_assembly_pools_its_flights_and_still_lists_them_separately(stairs: S
     assert all(flight["risers"] == 9 for flight in value["flights"])
 
 
+def test_a_count_declared_per_flight_is_added_up_over_the_stair(stairs: SpatialModel) -> None:
+    risers = st.stair_geometry(stairs, STAIR_TOWER).value["risers"]
+    assert risers["declared"] == risers["measured"] == risers["value"] == 18
+    assert risers["agreement"] == "agree"
+
+
+def test_a_count_on_one_flight_alone_is_not_the_count_of_the_stair(tmp_path: Path) -> None:
+    path = tmp_path / "treppenhaus.ifc"
+    _build(path)
+    file = ifcopenshell.open(str(path))
+    for relation in file.by_guid(STAIR_NORTH).IsDefinedBy:
+        file.remove(relation)
+    file.write(str(path))
+
+    risers = st.stair_geometry(SpatialModel(str(path)), STAIR_NORTH).value["risers"]
+    assert risers["declared"] is None
+    assert risers["agreement"] is None
+    assert risers["value"] == risers["measured"] == 18
+
+
 def test_a_stair_with_a_schedule_and_no_body_answers_declared_and_says_so(stairs: SpatialModel) -> None:
     answer = st.stair_geometry(stairs, STAIR_SURVEYED)
     assert answer.decidable
@@ -524,6 +548,23 @@ def test_the_exact_measurement_beats_its_own_ray_sampling(stairs: SpatialModel) 
     assert flight["headroom"] == pytest.approx(value["headroom"], abs=1e-9)
 
 
+@pytest.mark.parametrize("ceiling", [(-2.0, 10.0, 3.6), (-6.0, 14.0, 4.2)])
+def test_a_ceiling_that_runs_past_the_stair_is_measured_at_its_underside(
+    tmp_path: Path, ceiling: tuple[float, float, float]
+) -> None:
+    path = tmp_path / "treppenhaus.ifc"
+    _build(path, ceiling)
+    answer = st.headroom(SpatialModel(str(path)), FLIGHT_ONE)
+    value = answer.value
+
+    top_of_flight = ceiling[2] - 9 * RISER
+    assert value["headroom"] == pytest.approx(top_of_flight / math.cos(PITCH), abs=0.01)
+    assert value["headroom"] <= value["flights"][0]["sampledPerpendicular"]
+    assert value["obstructedBy"] == CEILING
+    assert value["vertical"] == pytest.approx(top_of_flight, abs=1e-6)
+    assert f"Lotrecht gemessen sind es nur {top_of_flight:.3f} m" in answer.caveat
+
+
 def test_a_flight_with_nothing_above_it_says_so_instead_of_measuring_zero(stairs: SpatialModel) -> None:
     answer = st.headroom(stairs, FLIGHT_TWO)
     assert answer.decidable
@@ -615,6 +656,24 @@ def test_a_stair_without_parts_reports_the_export_and_not_the_building(stairs: S
     assert "stairGeometry()" in answer.missing.remedy
 
 
+def _survey(model: SpatialModel, measure: str) -> dict[str, Any]:
+    tools = create_tools()
+    handle = call(tools, "open_model", {"path": model.path})["contentHash"]
+    return call(tools, "survey", {"model": handle, "measure": measure})
+
+
+def test_a_survey_of_steps_asks_only_what_steps_of_can_answer(stairs: SpatialModel) -> None:
+    surveyed = _survey(stairs, "stepsOf")
+    assert surveyed["scopedTo"] == ["IfcStair", "IfcRamp"]
+    assert [row["name"] for row in surveyed["results"] if "error" in row["answer"]] == []
+
+
+def test_a_survey_of_ramps_says_how_far_their_slopes_lie_apart(stairs: SpatialModel) -> None:
+    summary = _survey(stairs, "rampSlope")["summary"]
+    assert summary["spreadOf"] == "slopePercent"
+    assert (summary["min"], summary["max"]) == (pytest.approx(6.0), pytest.approx(10.0))
+
+
 def test_steps_of_on_a_flight_points_at_the_assembly_it_belongs_to(stairs: SpatialModel) -> None:
     with pytest.raises(WrongKindError) as raised:
         st.steps_of(stairs, FLIGHT_ONE)
@@ -652,7 +711,6 @@ def test_measured_answers_carry_a_tolerance_and_declared_ones_do_not(stairs: Spa
 def test_a_body_with_no_horizontal_faces_is_a_finding_and_not_an_exception(stairs: SpatialModel) -> None:
     body = st._read_body(stairs, stairs.file.by_guid(RAMP_ENTRY_FLIGHT))
     assert body.flights == []
-    assert body.levels == 0
     assert body.refusals == []
 
     answer = st.stair_geometry(stairs, STAIR_WEDGE)
@@ -844,15 +902,14 @@ def test_a_riser_no_leg_could_climb_is_refused_and_not_reported() -> None:
         )
         return (z, 0.36, np.array([0.6, y + 0.15, z]), tris.reshape(-1, 3))
 
-    element = type("E", (), {"GlobalId": "1Treppe000000000000000"})()
     impossible = [level(0.065 * i, 0.3 * i) for i in range(1, 6)]
-    flight, refusal = st._measure_run(element, impossible, base_z=0.0, landing_below=None, landing_above=None)
+    flight, refusal = st._measure_run(impossible, base_z=0.0, landing_below=None, landing_above=None)
     assert flight is None
     assert refusal is not None and "0.065 m" in refusal
     assert "gibt es nicht" in refusal
 
     ordinary = [level(0.170 * i, 0.3 * i) for i in range(1, 6)]
-    flight, refusal = st._measure_run(element, ordinary, base_z=0.0, landing_below=None, landing_above=None)
+    flight, refusal = st._measure_run(ordinary, base_z=0.0, landing_below=None, landing_above=None)
     assert refusal is None
     assert flight is not None
     assert flight.risers == pytest.approx([0.170] * 5, abs=1e-9)
@@ -867,14 +924,13 @@ def test_one_tread_alone_is_a_blockstufe_and_one_between_two_turns_is_not() -> N
         ]
     )
     step = (0.15, 0.36, np.array([0.6, 0.15, 0.15]), tris.reshape(-1, 3))
-    element = type("E", (), {"GlobalId": "1Treppe000000000000000"})()
 
-    flight, refusal = st._measure_run(element, [step], base_z=0.0, landing_below=None, landing_above=None, alone=True)
+    flight, refusal = st._measure_run([step], base_z=0.0, landing_below=None, landing_above=None, alone=True)
     assert refusal is None
     assert flight is not None
     assert flight.clear_width == pytest.approx(1.2, abs=1e-9)
     assert flight.risers == pytest.approx([0.15], abs=1e-9)
 
-    flight, refusal = st._measure_run(element, [step], base_z=0.0, landing_below=None, landing_above=None, alone=False)
+    flight, refusal = st._measure_run([step], base_z=0.0, landing_below=None, landing_above=None, alone=False)
     assert flight is None
     assert refusal is not None and "gewendelten Stufe" in refusal

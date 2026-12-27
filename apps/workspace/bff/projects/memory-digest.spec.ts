@@ -125,8 +125,10 @@ describe('formatTopicDigest', () => {
     ) as string
 
     expect(digest).not.toContain('Geheim')
-    expect(digest.split('\n')[1]).toBe(`${INDEX_HEAD} "Brandschutz" (1)`)
-    expect(digest.length).toBeLessThanOrEqual(BUDGET)
+    const [header, index, ...lines] = digest.split('\n')
+    expect(index).toBe(`${INDEX_HEAD} "Brandschutz" (1)`)
+    expect([header, index, lines[0]].join('\n').length).toBeLessThanOrEqual(BUDGET)
+    expect(lines[1]).toMatch(/^\(\+1 weitere Notizen/)
   })
 
   it('counts the index against the budget, and stays within it', () => {
@@ -146,6 +148,23 @@ describe('formatTopicDigest', () => {
     const printedTopics = new Set(printedLines.map((line) => line.slice(4, line.indexOf('" | '))))
     const unnamed = [...printedTopics].filter((topic) => !named.includes(topic))
     if (unnamed.length > 0) expect(tail?.[1]).toBe(String(unnamed.length))
+  })
+
+  it('counts the notes its length left out among those it says are not shown', () => {
+    const items = Array.from({ length: 20 }, (_, index) => note({ content: `${index} ${'y'.repeat(200)}` }))
+    const lines = (formatTopicDigest(items, 10, BUDGET) as string).split('\n')
+    const printed = lines.filter((line) => line.startsWith('- [')).length
+
+    expect(printed).toBeGreaterThan(0)
+    expect(lines.at(-1)).toMatch(new RegExp(`^\\(\\+${30 - printed} weitere Notizen`))
+    expect(lines.join('\n').length).toBeLessThanOrEqual(BUDGET)
+  })
+
+  it('still prints the one note there is room for when the notice no longer fits', () => {
+    const digest = formatTopicDigest([note({ content: 'x'.repeat(1720) }), note()], 0, BUDGET)
+
+    expect(digest).toContain('x'.repeat(1720))
+    expect(digest).toMatch(/\(\+1 weitere Notizen/)
   })
 
   it('appends the omitted-notes notice after the lines', () => {

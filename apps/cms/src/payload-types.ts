@@ -162,17 +162,17 @@ export interface PayloadMcpApiKeyAuthOperations {
 export interface Post {
   id: number;
   /**
-   * A soft hyphen (U+00AD) marks where a long compound may break in the heading.
+   * The heading of the post. The address follows it until the post is live.
    */
   title: string;
   /**
-   * One or two sentences: the listing teaser, the meta description and the feed summary.
+   * One or two sentences. They stand under the heading, in the blog list and in search results.
    */
   description: string;
   /**
-   * Text with headings, lists, links, tables and quotes; figures, images, a gallery, callouts and calls to action are blocks (+ or /).
+   * Type / on an empty line, or use +, to add an image, a chart, a figure or another block.
    */
-  body?: {
+  body: {
     root: {
       type: string;
       children: {
@@ -186,10 +186,10 @@ export interface Post {
       version: number;
     };
     [k: string]: unknown;
-  } | null;
+  };
   coverType: 'drawing' | 'image';
   /**
-   * A line drawing from apps/website/src/assets/covers. A new drawing is a pull request (packages/brand/docs/blog-covers.md).
+   * The preview shows it. A new drawing is made in the code of the website.
    */
   cover?:
     | (
@@ -199,48 +199,49 @@ export interface Post {
         | 'office-archive'
         | 'review-round'
         | 'six-questions'
+        | 'three-houses'
         | 'welcome'
       )
     | null;
   /**
-   * At least 1600 x 1067 px. Set its focal point: the website crops it to 3:2 for the post and 1200 x 630 for the share card.
+   * At least 1600 x 1067 px. The website crops it, so set its focal point on what must stay visible.
    */
   coverImage?: (number | null) | Media;
   /**
-   * What the image shows, for screen readers.
+   * One sentence for people who cannot see it.
    */
   coverAlt?: string | null;
   seo?: {
     /**
-     * Optional. The <title> and share title when the title is too long for a search result.
+     * Only if the title is too long for a search result (about 60 characters).
      */
     title?: string | null;
     /**
-     * Optional. Overrides the description in search results and share cards.
+     * Only if search results should show another text than the description.
      */
     description?: string | null;
     /**
-     * Keep this language out of search engines and the sitemap.
+     * For this language only. The post stays in the blog.
      */
     noindex?: boolean | null;
   };
   /**
-   * Slugs this post had before. Their URLs answer with a 301 to the current one.
+   * They lead to the current address. When you change the address of a live post, the old one is added here.
    */
   previousSlugs?: string[] | null;
   /**
-   * The last segment of the URL: /blog/<slug>/ or /en/blog/<slug>/.
+   * The last part of the link: /blog/address/. It comes from the title; type your own to replace it.
    */
   slug: string;
   /**
-   * The date the post shows and sorts by. A published post with a future date appears then.
+   * Shown on the post. With a date in the future, a published post appears on that day.
    */
   publishedAt: string;
   category: 'product' | 'practice' | 'technology';
   author?: (number | null) | Author;
   importHash?: string | null;
   /**
-   * Set "Ready for review" when a publisher should read it. Publishing is a publisher's.
+   * Set "Ready for review" when a publisher should read it. Publishing clears it.
    */
   stage?: ('writing' | 'in_review') | null;
   updatedAt: string;
@@ -254,11 +255,11 @@ export interface Post {
 export interface Media {
   id: number;
   /**
-   * What the image shows, for the library. A post sets its own alt text per language.
+   * For finding it here. A post says it again in each language, for readers who cannot see the image.
    */
   alt: string;
   /**
-   * Made or changed by an image model. The website then marks it, as the design system requires.
+   * An image model made or changed it. The website then marks it.
    */
   aiGenerated?: boolean | null;
   prefix?: string | null;
@@ -342,7 +343,7 @@ export interface Author {
 export interface SocialPost {
   id: number;
   /**
-   * draft -> in_review -> approved (a publisher) -> sending -> scheduled (Buffer holds it) -> published. Only a publisher approves; only the hand-off sets sending and scheduled. From sending on the text, link, image and time are locked: change or delete the post in Buffer, then set it failed here to edit it and send it again.
+   * Set it to In review when it is ready. A publisher sets Approved, and Buffer takes it from there: Sending, Scheduled, Published. From Sending on, text, link, image and time are locked. To change them, delete the post in Buffer and set it to Failed here.
    */
   status: 'draft' | 'in_review' | 'approved' | 'sending' | 'scheduled' | 'published' | 'failed' | 'archived';
   account: number | SocialAccount;
@@ -1078,14 +1079,10 @@ export interface IsoStackFigureBlock {
    */
   layers: {
     /**
-     * Upper-case label, e.g. SOURCES.
+     * One or two words, e.g. Sources.
      */
     label: string;
     sublabel?: string | null;
-    /**
-     * Where the label sits. Empty: alternating.
-     */
-    side?: ('left' | 'right') | null;
     /**
      * Emphasise this slab: tinted top face.
      */
@@ -1094,7 +1091,7 @@ export interface IsoStackFigureBlock {
     id?: string | null;
   }[];
   /**
-   * Side systems that feed a layer: dashed boxes below the stack.
+   * What joins a layer from outside: dashed boxes beside the stack.
    */
   satellites?:
     | {
@@ -1104,7 +1101,6 @@ export interface IsoStackFigureBlock {
          * The layer it feeds, 0 = top.
          */
         layer: number;
-        side: 'left' | 'right';
         id?: string | null;
       }[]
     | null;
@@ -1112,10 +1108,6 @@ export interface IsoStackFigureBlock {
    * What the drawing shows, for screen readers. Required: the text in a drawing is not enough.
    */
   alt: string;
-  /**
-   * Short tag above the figure, e.g. ABB. 01.
-   */
-  kicker?: string | null;
   title?: string | null;
   /**
    * The sentence under the figure.
@@ -1153,10 +1145,6 @@ export interface ScopeFigureBlock {
    * What the drawing shows, for screen readers. Required: the text in a drawing is not enough.
    */
   alt: string;
-  /**
-   * Short tag above the figure, e.g. ABB. 01.
-   */
-  kicker?: string | null;
   title?: string | null;
   /**
    * The sentence under the figure.
@@ -1187,10 +1175,6 @@ export interface HybridFigureBlock {
    * What the drawing shows, for screen readers. Required: the text in a drawing is not enough.
    */
   alt: string;
-  /**
-   * Short tag above the figure, e.g. ABB. 01.
-   */
-  kicker?: string | null;
   title?: string | null;
   /**
    * The sentence under the figure.
@@ -1207,7 +1191,7 @@ export interface HybridFigureBlock {
 export interface LessonLoopFigureBlock {
   labels: {
     /**
-     * Exactly six, clockwise from top left.
+     * Exactly six, in their order.
      */
     steps: {
       label: string;
@@ -1225,10 +1209,6 @@ export interface LessonLoopFigureBlock {
    * What the drawing shows, for screen readers. Required: the text in a drawing is not enough.
    */
   alt: string;
-  /**
-   * Short tag above the figure, e.g. ABB. 01.
-   */
-  kicker?: string | null;
   title?: string | null;
   /**
    * The sentence under the figure.
@@ -1237,6 +1217,24 @@ export interface LessonLoopFigureBlock {
   id?: string | null;
   blockName?: string | null;
   blockType: 'lessonLoopFigure';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "CustomFigureBlock".
+ */
+export interface CustomFigureBlock {
+  /**
+   * A figure built for one post, in the language of this text. A new one is made in the code of the website.
+   */
+  figure: 'three-houses-plan' | 'three-houses-decisions' | 'three-houses-findings';
+  title?: string | null;
+  /**
+   * The sentence under the figure.
+   */
+  caption?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'customFigure';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1266,10 +1264,6 @@ export interface ScreenshotBlock {
    * What the screenshot shows.
    */
   alt: string;
-  /**
-   * Short tag above the figure, e.g. ABB. 01.
-   */
-  kicker?: string | null;
   title?: string | null;
   /**
    * The sentence under the figure.
@@ -1285,7 +1279,7 @@ export interface ScreenshotBlock {
  */
 export interface GalleryBlock {
   /**
-   * The carousel's accessible name.
+   * What the gallery shows, for people who cannot see it.
    */
   label: string;
   items: {
@@ -1338,7 +1332,7 @@ export interface CtaBlock {
   title: string;
   text?: string | null;
   /**
-   * A page of the site, by its route key.
+   * The page the button opens.
    */
   primary?: ('demo' | 'contact' | 'security') | null;
   secondary?: ('demo' | 'contact' | 'security') | null;

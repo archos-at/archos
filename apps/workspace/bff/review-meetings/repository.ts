@@ -90,24 +90,7 @@ export async function endStaleMeetings(organizationId: string, documentIds: read
   )
 }
 
-export async function findOverlappingMeeting(organizationId: string, documentIds: readonly string[]): Promise<string | null> {
-  if (documentIds.length === 0) return null
-  const [row] = await withTenant({ organizationId }, () =>
-    getDb()
-      .select({ id: reviewMeetings.id })
-      .from(reviewMeetings)
-      .where(
-        and(
-          eq(reviewMeetings.organizationId, organizationId),
-          isNull(reviewMeetings.endedAt),
-          overlaps(documentIds)
-        )
-      )
-      .limit(1)
-  )
-  return row?.id ?? null
-}
-
+/** Starts a meeting unless one is running on any of its sheets; null means one is. */
 export async function insertMeeting(input: {
   organizationId: string
   documentId: string
@@ -117,6 +100,13 @@ export async function insertMeeting(input: {
 }): Promise<string | null> {
   return withTenant({ organizationId: input.organizationId }, () =>
     getDb().transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`review_meetings:${input.organizationId}`}, 0))`)
+      const [running] = await tx
+        .select({ id: reviewMeetings.id })
+        .from(reviewMeetings)
+        .where(and(eq(reviewMeetings.organizationId, input.organizationId), isNull(reviewMeetings.endedAt), overlaps(input.documentIds)))
+        .limit(1)
+      if (running) return null
       const [meeting] = await tx
         .insert(reviewMeetings)
         .values({
@@ -302,7 +292,6 @@ export async function insertMinutes(input: {
   content: Record<string, unknown>
   distribution: readonly string[]
   createdBy: string
-  sent: boolean
 }): Promise<ReviewMinutesRow> {
   const [row] = await withTenant({ organizationId: input.organizationId }, () =>
     getDb()
@@ -316,11 +305,25 @@ export async function insertMinutes(input: {
         content: input.content,
         distribution: [...input.distribution],
         createdBy: input.createdBy,
-        ...(input.sent && { sentBy: input.createdBy, sentAt: input.asOf }),
       })
       .returning()
   )
   return row
+}
+
+export async function markMinutesSent(
+  organizationId: string,
+  minutesId: string,
+  sent: { by: string; at: Date }
+): Promise<ReviewMinutesRow | null> {
+  const [row] = await withTenant({ organizationId }, () =>
+    getDb()
+      .update(reviewMinutes)
+      .set({ sentBy: sent.by, sentAt: sent.at })
+      .where(and(eq(reviewMinutes.organizationId, organizationId), eq(reviewMinutes.id, minutesId)))
+      .returning()
+  )
+  return row ?? null
 }
 
 export async function listMinutes(organizationId: string, documentId: string): Promise<Omit<ReviewMinutesRow, 'content'>[]> {

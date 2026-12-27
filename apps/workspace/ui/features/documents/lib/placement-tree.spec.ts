@@ -189,7 +189,7 @@ describe('exclusions', () => {
     const data = input({
       documents: [doc('d1'), doc('d2')],
       placements: [],
-      newFolders: [proposal('Neu/Unter', ['d1', 'd2'])],
+      newFolders: [proposal('Neu', ['d1', 'd2'])],
     })
     const state: PlacementState = { ...NO_CHANGES, excludedNewFolders: new Set(['Neu']) }
     const tree = buildPlacementTree(data, state)

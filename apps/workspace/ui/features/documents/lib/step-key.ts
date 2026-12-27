@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from 'react'
-import { typing } from './typing-target'
+import { typing } from '@/components/ui/typing-target'
 
 export type StepDirection = 'previous' | 'next'
 

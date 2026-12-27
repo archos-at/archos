@@ -12,6 +12,7 @@ import {
   updateOwnSavedSearch,
   type SavedSearchOwner,
 } from './saved-search-repository'
+import { withUploadersNamed } from './filter-values'
 import {
   SAVED_SEARCHES_PER_PERSON_MAX,
   type CreateSavedSearchInput,
@@ -25,11 +26,13 @@ const NAME_CONSTRAINT = 'saved_searches_owner_name_key'
 
 export function toSavedSearchView(row: SavedSearchRow, readerUserId: string, ownerName: string | null = null): SavedSearchView {
   const ownedByMe = row.ownerUserId === readerUserId
+  const { display, ...query } = row.query
   return {
     id: row.id,
     name: row.name,
     scope: row.scope,
-    query: row.query,
+    query,
+    ...(display ? { display } : {}),
     shared: row.shared,
     ownedByMe,
     ownerName: ownedByMe ? null : ownerName,
@@ -74,12 +77,13 @@ export async function listSavedSearches(
   }
 }
 
-export async function createSavedSearch(owner: SavedSearchOwner, input: CreateSavedSearchInput): Promise<SavedSearchView> {
+export async function createSavedSearch(owner: SavedSearchOwner, { display, ...input }: CreateSavedSearchInput): Promise<SavedSearchView> {
   if ((await countOwnedSavedSearches(owner)) >= SAVED_SEARCHES_PER_PERSON_MAX) {
     throw new UnprocessableError(`You already keep ${SAVED_SEARCHES_PER_PERSON_MAX} saved searches; delete one first.`)
   }
   try {
-    const row = await insertSavedSearch(owner, input)
+    const filters = withUploadersNamed(input.query.filters, owner)
+    const row = await insertSavedSearch(owner, { ...input, query: { ...input.query, filters, ...(display ? { display } : {}) } })
     return toSavedSearchView(row, owner.userId)
   } catch (error) {
     if (isUniqueViolation(error, NAME_CONSTRAINT)) throw duplicateName(input.name)

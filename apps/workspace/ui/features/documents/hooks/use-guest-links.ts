@@ -7,14 +7,21 @@ import type { GuestLinkView, InviteGuestRequest, InviteGuestResponse } from '@/l
 /** The guest links of one sheet, for whoever may change its round: list, invite, withdraw. */
 export function useGuestLinks(documentId: string, enabled: boolean) {
   const [links, setLinks] = useState<GuestLinkView[]>([])
+  const [unread, setUnread] = useState(false)
 
   const reload = useCallback(async () => {
-    setLinks(await listGuestLinks(documentId))
+    try {
+      setLinks(await listGuestLinks(documentId))
+      setUnread(false)
+    } catch (error) {
+      setUnread(true)
+      throw error
+    }
   }, [documentId])
 
   useEffect(() => {
     if (!enabled) return
-    void reload().catch(() => setLinks([]))
+    void reload().catch(() => {})
   }, [enabled, reload])
 
   const invite = useCallback(
@@ -34,7 +41,7 @@ export function useGuestLinks(documentId: string, enabled: boolean) {
     [documentId, reload]
   )
 
-  return { links, invite, revoke, reload }
+  return { links, unread, invite, revoke, reload }
 }
 
 export type GuestLinks = ReturnType<typeof useGuestLinks>

@@ -25,8 +25,7 @@ import {
   type PhotoRefusal,
   type PhotoSize,
 } from './wire'
-
-const PHOTO_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { isUuid } from '@/lib/ids'
 
 const IMAGE_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -139,12 +138,12 @@ export async function readableAnnotationPhoto(
   reader: PhotoReader,
   photoId: string
 ): Promise<AnnotationPhotoRow | null> {
-  if (!PHOTO_ID.test(photoId)) return null
+  if (!isUuid(photoId)) return null
   return withTenant({ organizationId: doc.organizationId }, async () => {
     const found = await findPhotoWithItem(doc.organizationId, doc.id, photoId.toLowerCase())
     if (!found) return null
     if (reader.kind === 'guest' && !(await isRoundGuest(doc, reader.guestId, { open: false }))) return null
-    return mayReadAnnotationPhoto(reader, { addedBy: found.photo.addedBy, sharedWith: found.sharedWith }) ? found.photo : null
+    return mayReadAnnotationPhoto(reader, { addedBy: found.photo.addedBy, item: found.item }) ? found.photo : null
   })
 }
 
@@ -184,7 +183,7 @@ export async function guestAnnotationPhotoResponse(guest: PhotoGuest, photoId: s
 }
 
 async function removeOwn(doc: PhotoDocument, addedBy: string, photoId: string): Promise<AnnotationPhotoRow> {
-  if (!PHOTO_ID.test(photoId)) throw unknownPhoto()
+  if (!isUuid(photoId)) throw unknownPhoto()
   const found = await findPhotoWithItem(doc.organizationId, doc.id, photoId.toLowerCase())
   if (!found) throw unknownPhoto()
   if (found.photo.addedBy !== addedBy) throw new ForbiddenError('Only who added a photo can remove it.')

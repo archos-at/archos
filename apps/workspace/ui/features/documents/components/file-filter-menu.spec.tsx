@@ -79,7 +79,8 @@ describe('FileFilterMenu', () => {
   test('a new sort column takes its own default direction', async () => {
     const { onSortChange } = renderMenu({ sort: { key: 'added', direction: 'desc' } })
     await open()
-    await userEvent.click(await screen.findByRole('radio', { name: 'Name' }))
+    await userEvent.click(await screen.findByTestId('file-filter-sort'))
+    await userEvent.click(await screen.findByRole('option', { name: 'Name' }))
     expect(onSortChange).toHaveBeenCalledWith({ key: 'name', direction: 'asc' })
   })
 

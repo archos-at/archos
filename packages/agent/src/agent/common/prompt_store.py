@@ -74,7 +74,7 @@ def configured_cache_ttl_seconds() -> int:
         return DEFAULT_CACHE_TTL_SECONDS
 
 
-def build_langfuse_client() -> PromptFetcher | None:
+def build_langfuse_client(timeout: int | None = FETCH_TIMEOUT_SECONDS) -> PromptFetcher | None:
     public_key = os.environ.get(PUBLIC_KEY_ENV, "").strip()
     secret_key = os.environ.get(SECRET_KEY_ENV, "").strip()
     if not public_key or not secret_key:
@@ -86,7 +86,7 @@ def build_langfuse_client() -> PromptFetcher | None:
         secret_key=secret_key,
         host=os.environ.get(HOST_ENV, "").strip() or None,
         tracing_enabled=False,
-        timeout=FETCH_TIMEOUT_SECONDS,
+        timeout=timeout,
     )
 
 

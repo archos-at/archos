@@ -117,3 +117,15 @@ export function composeCollectorConfig(
 export function renderCollectorConfig(config: CollectorConfig): string {
   return dump(config, { lineWidth: -1, noRefs: true, sortKeys: false });
 }
+
+export function collectorContainer(image: string) {
+  const health = { path: "/", port: HEALTH_PORT };
+  return {
+    name: "collector",
+    image,
+    imagePullPolicy: "IfNotPresent",
+    args: ["--config=/etc/otelcol/collector.yaml"],
+    readinessProbe: { httpGet: health, periodSeconds: 10, timeoutSeconds: 5 },
+    livenessProbe: { httpGet: health, periodSeconds: 20, timeoutSeconds: 5, failureThreshold: 6 },
+  };
+}

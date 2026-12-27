@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import functools
 import io
 import re
 import sys
@@ -23,7 +24,8 @@ HARNESS_TASK = ROOT / "taskfiles" / "backend.yml"
 BEGIN = "  # Read as source by this tier's tests (ci/checks/check_ci_filter_reads.py --fix writes it):"
 END = "  # End of the files this tier's tests read."
 TEST_NAME = re.compile(r"(^test_.*\.py$|_test\.py$|\.(spec|test)\.[cm]?[jt]sx?$)")
-TOKEN = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'|`[^`\n]*`|[/,]|\S")
+PLAIN = re.compile(r"[^/`\"'\\]+")
+TOKEN = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'|`[^`\n]*`|[/,]|[^\s\"'`/,]+|\S")
 
 
 def tracked() -> list[str]:
@@ -32,11 +34,6 @@ def tracked() -> list[str]:
 
 def harness_tests() -> set[str]:
     return set(yaml.safe_load(HARNESS_TASK.read_text(encoding="utf-8"))["vars"]["HARNESS_TESTS"].split())
-
-
-def tier_patterns() -> dict[str, list[str]]:
-    filters = yaml.safe_load(FILTERS.read_text(encoding="utf-8"))
-    return {tier: filters[tier] for tier in TIERS}
 
 
 def python_tokens(source: str) -> list[str]:
@@ -66,6 +63,10 @@ def script_tokens(source: str) -> list[str]:
     code: list[str] = []
     index, quote = 0, ""
     while index < len(source):
+        if run := PLAIN.match(source, index):
+            code.append(run.group())
+            index = run.end()
+            continue
         char = source[index]
         if quote:
             code.append(char)
@@ -74,7 +75,7 @@ def script_tokens(source: str) -> list[str]:
                 index += 1
             elif char == quote:
                 quote = ""
-        elif char == "`" or char in "\"'" and opens_string("".join(code[-80:])):
+        elif char == "`" or char in "\"'" and opens_string("".join(code[-80:])[-80:]):
             quote = char
             code.append(char)
         elif source.startswith("//", index):
@@ -88,7 +89,7 @@ def script_tokens(source: str) -> list[str]:
         else:
             code.append(char)
         index += 1
-    return [match.group() for match in TOKEN.finditer("".join(code))]
+    return TOKEN.findall("".join(code))
 
 
 def chains(tokens: list[str]) -> list[str]:
@@ -132,11 +133,20 @@ def files_read(test: str, source: str, files: set[str], directories: set[str]) -
     return read
 
 
+@functools.cache
+def _matcher(globs: tuple[str, ...]) -> glob.WcMatcher[str]:
+    return glob.compile(globs, flags=FLAGS)
+
+
+def watches(globs: list[str], path: str) -> bool:
+    return _matcher(tuple(globs)).match(path)
+
+
 def tiers_running(test: str, patterns: dict[str, list[str]]) -> list[str]:
     return [
         tier
         for tier, globs in patterns.items()
-        if glob.globmatch(test, globs, flags=FLAGS) and (test.endswith(".py") or tier not in PYTHON_ONLY)
+        if (test.endswith(".py") or tier not in PYTHON_ONLY) and watches(globs, test)
     ]
 
 
@@ -160,7 +170,7 @@ def missing(patterns: dict[str, list[str]]) -> dict[str, dict[str, str]]:
     gaps: dict[str, dict[str, str]] = {}
     for test, (tiers, reads) in sorted(reads_by_test(patterns).items()):
         for path in sorted(reads):
-            if not any(glob.globmatch(path, patterns[tier], flags=FLAGS) for tier in tiers):
+            if not any(watches(patterns[tier], path) for tier in tiers):
                 gaps.setdefault(tiers[0], {}).setdefault(path, test)
     return gaps
 

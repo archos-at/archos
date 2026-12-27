@@ -1,10 +1,11 @@
-import { Copy, CopyPlus, Download, ExternalLink, FolderInput, FolderPlus, Link2, Lock, Pencil, Trash2, Eye, Text, Upload } from 'lucide-react'
+import { Copy, CopyPlus, Download, ExternalLink, FolderInput, FolderPlus, Link2, Lock, NotebookText, Pencil, Trash2, Eye, Text, Upload } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import type { PathFolder } from '../lib/folder-path-label'
 
 export interface FolderActionLabels {
   open: string
   newInside: string
+  newPageInside?: string
   rename: string
   move: string
   delete: string
@@ -16,6 +17,7 @@ export interface FolderActionLabels {
   duplicate?: string
   copyTo?: string
   copyLink?: string
+  linkOpensFor?: string
   openNewTab?: string
 }
 
@@ -24,7 +26,9 @@ export interface FolderActionEntriesInput {
   labels: FolderActionLabels
   folders?: readonly PathFolder[]
   isMoving?: boolean
+  isCreatingPage?: boolean
   onOpen: () => void
+  onNewPageInside?: () => void
   onNewInside?: () => void
   onRename: () => void
   onDescribe?: () => void
@@ -46,7 +50,9 @@ export function folderActionEntries({
   labels,
   folders,
   isMoving = false,
+  isCreatingPage = false,
   onOpen,
+  onNewPageInside,
   onNewInside,
   onRename,
   onDescribe,
@@ -113,6 +119,7 @@ export function folderActionEntries({
       type: 'item',
       id: 'copy-link',
       label: labels.copyLink,
+      hint: labels.linkOpensFor,
       icon: Link2,
       onSelect: onCopyLink,
       testId: `folder-action-copy-link-${folder.id}`,
@@ -130,6 +137,19 @@ export function folderActionEntries({
       testId: `folder-action-read-only-${folder.id}`,
     })
     return entries
+  }
+
+  if (onNewPageInside && labels.newPageInside) {
+    entries.push({
+      type: 'item',
+      id: 'new-page-inside',
+      label: labels.newPageInside,
+      icon: NotebookText,
+      disabled: isCreatingPage,
+      onSelect: onNewPageInside,
+      testId: `folder-action-new-page-${folder.id}`,
+      attr: 'folder-new-page',
+    })
   }
 
   if (onUploadInto && labels.uploadInto) {

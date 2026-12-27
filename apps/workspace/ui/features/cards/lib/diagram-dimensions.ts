@@ -15,5 +15,14 @@ export const pick = (
 
 export const label = (d: DimensionCheckData, t: Translator): string => fmtDim(d.value, d.unit ?? 'cm', t)
 
-export const toMetres = (d: DimensionCheckData | undefined): number | null =>
-  d?.value == null ? null : (d.unit ?? 'cm') === 'cm' ? d.value / 100 : d.value
+const CENTIMETRES_PER: Record<string, number> = { mm: 0.1, cm: 1, m: 100 }
+
+const inCentimetres = (d: DimensionCheckData | null | undefined, unitUnknown: number): number | null =>
+  d?.value == null ? null : d.value * (CENTIMETRES_PER[d.unit ?? 'cm'] ?? unitUnknown)
+
+export const toCentimetres = (d: DimensionCheckData | null | undefined): number | null => inCentimetres(d, 1)
+
+export const toMetres = (d: DimensionCheckData | undefined): number | null => {
+  const centimetres = inCentimetres(d, 100)
+  return centimetres === null ? null : centimetres / 100
+}

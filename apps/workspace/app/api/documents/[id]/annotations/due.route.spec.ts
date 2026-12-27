@@ -90,6 +90,7 @@ const run = async (path: string, init?: RequestInit) => {
 const DOC = {
   id: 'doc_1',
   organizationId: 'org_1',
+  filename: 'Plan.pdf',
   scope: 'project',
   projectId: 'proj_1',
   publishedVersionId: 'ver_2',
@@ -170,6 +171,14 @@ describe('a mark’s date and its Zuständige', () => {
     expect(sent.map((row) => [row.type, row.recipientUserId, row.payload?.variant, row.payload?.dueOn])).toEqual([
       ['annotation.assigned_to_you', 'user_anna', 'person', '2026-10-24'],
     ])
+  })
+
+  it('reads the assignee "me" as the person who sets or changes the mark', async () => {
+    await createAnnotation('doc_1', { page: 1, shape: 'point', x: 0.5, y: 0.5, kind: 'defect', body: 'Brüstung', assigneeUserId: 'me' }, { run })
+    expect(vi.mocked(insertDocumentAnnotations).mock.calls[0]?.[0].marks[0]).toMatchObject({ assigneeUserId: 'user_me' })
+
+    await updateAnnotation('doc_1', 'ann_1', { assigneeUserId: 'me' }, { run })
+    expect(vi.mocked(updateDocumentAnnotation).mock.calls[0]?.[4]).toMatchObject({ assigneeUserId: 'user_me' })
   })
 
   it('tells the Zuständige who stays that the date moved, in the row they have for the mark', async () => {

@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { useShallow } from 'zustand/react/shallow'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import { connectorChatCopy } from '@/i18n/namespaces/connector-chat'
 import { useAuth } from '@/adapters/auth'
 import { checkBackendHealthCached } from '@/shared/hooks/use-backend-health'
 import { useThreadSharing } from '@/shared/collaboration/thread-sharing'
@@ -12,13 +13,15 @@ import type { AddresseeSet } from '@/lib/mentions/types'
 import { useChatStore } from '../store'
 import { isTransientConnectionError } from '@/features/layout/lib/thread-phase'
 import { registerStopStreamingHandler, runningTurnIn } from '../stores/messages-store'
-import { openQuestionIn, replyTurnId } from '../lib/turn-selectors'
+import type { RespondToInteraction } from '../stores/interaction-store'
+import { answerTo, openQuestionIn, replyTurnId } from '../lib/turn-selectors'
 import { useConnectionRecovery } from './use-connection-recovery'
 import { useEffortStore } from '../stores/effort-store'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import type { ChatEffort } from '@/lib/reasoning-settings/catalog'
 import { getPosthogSessionId } from '@/lib/analytics/posthog'
 import { afterTemporarySettled } from '../lib/temporary-conversation'
+import { afterConnectorChoicesSaved } from '../lib/connector-choices'
 import {
   focusElementOf,
   focusPassageOf,
@@ -26,8 +29,8 @@ import {
   openCanvasFocus,
   registerCanvasChatSender,
   registerCanvasChatSteerer,
+  type CanvasChatSteer,
   type CanvasFocus,
-  type CanvasFocusRegion,
 } from '../lib/canvas-bridge'
 import { askContextOf, chatInStore, isOpenChat, sendMetadataOf } from '../lib/ask-context'
 import { takeAskFrame } from '../ask-frame'
@@ -35,7 +38,7 @@ import { keepAskedArea } from '../asked-area'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import type { AnswerExcerpt, ChatMessage, Conversation, PendingInteraction } from '../types'
 import { focusShelfOf } from '../composer-types'
-import { createTurnDriver, type ConnectionFailure, type DriverHooks, type TurnDriver, type UserMessage } from '../lib/turn-driver'
+import { createTurnDriver, notAskedYet, type ConnectionFailure, type DriverHooks, type TurnDriver, type UserMessage } from '../lib/turn-driver'
 import { createDriverPool, type DriverPool } from '../lib/turn-driver-pool'
 import type { TurnView } from '@/lib/turns/turn-fold'
 import {
@@ -48,15 +51,12 @@ import {
 import { discoverBudgetFailureMessage } from '../lib/budget-failure-message'
 import { ownsUnansweredTurnIn } from '../lib/turn-ownership'
 import { viewerClientTools } from '../lib/viewer-actions'
+import { answerReadIn } from '@/shared/answer-read-in'
+import { askedOnComputer } from '@/shared/asked-on-computer'
 import { ownProjectOf } from '../lib/own-project'
 import { titledByFirstMessage } from '../lib/conversation-title'
 
-export type {
-  SendMessageFailure,
-  SendMessageMention,
-  SendMessageOptions,
-  SendMessageOutcome,
-} from '../lib/send-message-result'
+export type { SendMessageOutcome } from '../lib/send-message-result'
 export { ACK_TIMEOUT_MS, DELTA_FLUSH_MS, type SteerOptions, type TurnDriver } from '../lib/turn-driver'
 
 type LocalConversations = {
@@ -122,19 +122,13 @@ interface UseWebSocketChatOptions {
   canCollaborate?: boolean
 }
 
-export interface SteerRequest {
-  text: string
-  focusRegion?: CanvasFocusRegion | null
-  onLeftover?: (text: string) => void
-}
-
 interface UseWebSocketChatReturn {
   sendMessage: (content: string, options?: SendMessageOptions) => boolean | Promise<SendMessageOutcome>
-  respondToInteraction: (response: string) => void
+  respondToInteraction: RespondToInteraction
   noteSendIntent: () => void
   isLoading: boolean
   pendingInteraction: PendingInteraction | null
-  steer: (request: SteerRequest) => boolean
+  steer: (request: CanvasChatSteer) => boolean
   canSteer: boolean
 }
 
@@ -142,6 +136,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
   const { autoConnect = true, canCollaborate = false } = options
   const { user, authRequired, isLoading: authLoading, getAccessToken } = useAuth()
   const tChat = useTranslations(chatCopy)
+  const tConnectors = useTranslations(connectorChatCopy)
 
   const { currentConversationId, ownsUnansweredTurn, isLoading, pendingInteraction, resumableTurn } =
     useChatStore(
@@ -208,11 +203,9 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
       if (useChatStore.getState().currentConversation?.messages.some(isTransientConnectionError)) return
       addErrorCard('connection.lost')
     },
-    onQueueFull: (conversationId: string, text: string, retryAfter: number | null) => {
-      const message = retryAfter
-        ? `${tChat('errorRegistry.researchQueueFull.full')} ${tChat('errorRegistry.researchQueueFull.retryHint', { seconds: retryAfter })}`
-        : tChat('errorRegistry.researchQueueFull.message')
-      addErrorCard('research.queue_full', message, text.trim() || undefined, conversationId)
+    onConnectorsNotSaved: (conversationId: string, turnId: string) => {
+      useChatStore.getState().failTurn(turnId)
+      addErrorCard('system.unknown', tConnectors('menu.turnHeld'), undefined, conversationId)
     },
   }
   const hooksRef = useRef(hooks)
@@ -263,7 +256,6 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
             return hooksRef.current.onGaveUp(conversationId)
           },
           onOffline: () => hooksRef.current.onOffline(conversationId),
-          onQueueFull: (text, retryAfter) => hooksRef.current.onQueueFull(conversationId, text, retryAfter),
         }
         return createTurnDriver(conversationId, projectId, driverHooks)
       },
@@ -374,11 +366,12 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         addErrorCard('system.unknown', 'No active conversation')
         return false
       }
-      const { canvas, subject, beside, sourcePreset } = askContextOf(conversationId, asked)
+      const { canvas, subject, beside } = askContextOf(conversationId, asked)
       if (isOpenChat(conversationId)) keepAskedArea(messageId, !asked && canvas ? takeAskFrame(canvas.documentId) : null)
       const subjectName = subject?.filename?.trim() || subject?.title?.trim() || undefined
       const effort = reasoningEffort ?? useEffortStore.getState().levelForSend(conversationId)
       const posthogSessionId = getPosthogSessionId()
+      notAskedYet.add(messageId)
       useChatStore.getState().beginTurn(conversationId, messageId, effort)
       capturePosthog('chat_message_sent', {
         has_attachments: sendMetadataOf(conversationId).messageFiles.length > 0,
@@ -386,6 +379,8 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         data_source_count: dataSourcesForMessage?.length ?? null,
       })
       const clientTools = viewerClientTools()
+      const readIn = answerReadIn()
+      const computer = askedOnComputer()
       const question: UserMessage = {
         type: 'user_message',
         conversation_id: conversationId,
@@ -401,14 +396,23 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         ...(canvas?.element ? { focus_element: focusElementOf(canvas.element) } : {}),
         ...(canvas?.passage ? { focus_passage: focusPassageOf(canvas.passage) } : {}),
         ...(canvas?.replyInThread ? { reply_in_thread: true } : {}),
-        source_preset: sourcePreset,
         reasoning_effort: effort,
         ...(posthogSessionId ? { posthog_session_id: posthogSessionId } : {}),
         ...(clientTools.length ? { client_tools: clientTools } : {}),
         ...(answerExcerpt ? { answer_excerpt: answerExcerpt.text } : {}),
         ...(beside ? { beside_document_id: beside.documentId, beside_file_name: beside.fileName } : {}),
+        ...(readIn ? { answer_read_in: readIn } : {}),
+        ...(computer ? { asked_on_computer: computer } : {}),
       }
-      afterTemporarySettled(conversationId, () => ensureDriver(conversationId).ask(question))
+      const isWanted = () => useChatStore.getState().turns[messageId]?.phase === 'running'
+      afterTemporarySettled(conversationId, () => {
+        if (!isWanted()) return
+        afterConnectorChoicesSaved(conversationId, {
+          isWanted,
+          start: () => ensureDriver(conversationId).ask(question),
+          hold: () => hooksRef.current.onConnectorsNotSaved(conversationId, messageId),
+        })
+      })
       return true
     },
     [addErrorCard, ensureDriver]
@@ -424,7 +428,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         return { ok: false }
       }
 
-      const { dataSourcesForMessage, dataSourcesOnWire, messageFiles } = sendMetadataOf(conversationId)
+      const { dataSourcesOnWire, messageFiles } = sendMetadataOf(conversationId)
       const messageId = uuidv4()
 
       const ensured = store._ensureConversationExists?.()
@@ -434,7 +438,6 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         content,
         timestamp: new Date(),
         messageType: 'user',
-        enabledDataSources: dataSourcesForMessage,
         messageFiles: messageFiles.length > 0 ? messageFiles : undefined,
         ...(options.answerExcerpt ? { answerExcerpt: options.answerExcerpt } : {}),
         mentions: mentions.map((mention) => ({ ...mention })),
@@ -459,11 +462,9 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
               content,
               messageType: 'user',
               metadata: {
-                enabledDataSources: dataSourcesForMessage,
                 ...(messageFiles.length > 0 ? { messageFiles } : {}),
                 ...(options.answerExcerpt ? { answerExcerpt: options.answerExcerpt } : {}),
               },
-              createdAt: new Date().toISOString(),
               mentions: mentions.map((mention) => ({ targetId: mention.targetId })),
               ...(options.mentionNote ? { mentionNote: options.mentionNote } : {}),
             }),
@@ -501,13 +502,12 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
 
   const ask = useCallback(
     (content: string, options?: SendMessageOptions, askedIn?: string): boolean => {
-      const { dataSourcesForMessage, dataSourcesOnWire, messageFiles } = sendMetadataOf(
+      const { dataSourcesOnWire, messageFiles } = sendMetadataOf(
         askedIn ?? useChatStore.getState().currentConversation?.id
       )
       const message = addUserMessage(
         content,
         {
-          enabledDataSources: dataSourcesForMessage,
           messageFiles,
           answerExcerpt: options?.answerExcerpt,
           replacesMessageId: options?.replacesMessageId,
@@ -537,7 +537,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
   )
 
   const steer = useCallback(
-    ({ text, focusRegion, onLeftover }: SteerRequest): boolean => {
+    ({ text, focusRegion, onLeftover }: CanvasChatSteer): boolean => {
       const { currentConversation, turns } = useChatStore.getState()
       const running = runningTurnIn(turns, currentConversation?.id)
       const driver = pool.get(running?.conversationId)
@@ -566,23 +566,21 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
     [sendMessage]
   )
 
-  const respondToInteraction = useCallback(
-    (response: string) => {
+  const respondToInteraction = useCallback<RespondToInteraction>(
+    (response, to) => {
       const { pendingInteraction: waiting, currentConversation, beginTurn } = useChatStore.getState()
-      const pending = waiting ?? openQuestionIn(currentConversation?.messages)
+      const pending = to ?? waiting ?? openQuestionIn(currentConversation?.messages)
       if (!pending || !currentConversation) return
       const prompt = currentConversation.messages.findLast(
         (m) => m.messageType === 'prompt' && m.promptId === pending.interactionId
       )
       if (prompt) respondToPrompt(prompt.id, response)
-      if (!waiting) beginTurn(currentConversation.id, replyTurnId(currentConversation.id, pending))
-      ensureDriver(currentConversation.id).deliver({
-        type: 'interaction_response',
-        conversation_id: currentConversation.id,
-        turn_id: pending.turnId,
-        interaction_id: pending.interactionId,
-        answer: pending.input === 'choice' ? { option_id: response } : { text: response },
-      })
+      const answer = answerTo(pending, currentConversation.id, response)
+      const driver = ensureDriver(currentConversation.id)
+      if (waiting) return driver.deliver(answer)
+      const turnId = replyTurnId(currentConversation.id, pending)
+      beginTurn(currentConversation.id, turnId)
+      driver.reply(turnId, answer)
     },
     [respondToPrompt, ensureDriver]
   )

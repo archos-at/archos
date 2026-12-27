@@ -200,12 +200,19 @@ async def _socket_run(url: str, payload: dict[str, Any], on_tool_call: ToolCalle
 
 
 async def _socket_run_until_free(url: str, body: dict[str, Any], on_tool_call: ToolCaller) -> tuple[int, dict]:
-    status, answer = await _socket_run(url, body, on_tool_call)
+    called = False
+
+    async def counted(name: str, args: Any) -> dict[str, Any]:
+        nonlocal called
+        called = True
+        return await on_tool_call(name, args)
+
+    status, answer = await _socket_run(url, body, counted)
     for attempt in range(BUSY_RETRIES):
-        if status != 503:
+        if status != 503 or called:
             return status, answer
         await asyncio.sleep(BUSY_BACKOFF_S * (attempt + 1))
-        status, answer = await _socket_run(url, body, on_tool_call)
+        status, answer = await _socket_run(url, body, counted)
     return status, answer
 
 

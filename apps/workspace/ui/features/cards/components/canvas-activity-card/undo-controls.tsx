@@ -1,6 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { StackedLabel } from '@/components/ui/stacked-label'
 import { useTranslations } from '@/i18n'
@@ -24,6 +25,15 @@ export function UndoButton({ number, busy, onClick }: { number: number; busy: bo
   )
 }
 
+export function ShowButton({ label, onClick }: { label: string; onClick: () => void }): JSX.Element {
+  const t = useTranslations(chatCopy)
+  return (
+    <Button type="button" variant="ghost" size="sm" onClick={onClick} aria-label={label} data-attr="agent-mark-show">
+      {t('cards.canvasActivity.show')}
+    </Button>
+  )
+}
+
 export function UndoMessages({ notice, error }: { notice: string | null; error: string | null }): JSX.Element {
   return (
     <>
@@ -32,11 +42,13 @@ export function UndoMessages({ notice, error }: { notice: string | null; error: 
           {notice}
         </p>
       )}
-      {error && (
-        <p className="card-caption text-destructive" role="alert">
-          {error}
-        </p>
-      )}
+      <Arrival>
+        {error && (
+          <p className="card-caption text-destructive" role="alert">
+            {error}
+          </p>
+        )}
+      </Arrival>
     </>
   )
 }

@@ -1,4 +1,5 @@
 import 'server-only'
+import { officeDay } from '@/lib/format'
 import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { getProjectProfile } from '@/lib/project-profile/profile-service'
@@ -64,7 +65,7 @@ export async function editionAsOfForSession(
   const procedure = await procedureOf(session, query)
   const [read, chain] = await Promise.all([
     readWorkInTime(organizationId, query.workId),
-    readTerritoryChain(organizationId, query.territoryId, query.asOf ?? now.toISOString().slice(0, 10)),
+    readTerritoryChain(organizationId, query.territoryId, query.asOf ?? officeDay(now)),
   ])
   if (!read) throw new NotFoundError(await unknownWork(organizationId, query))
   const base = { workId: query.workId, territoryChain: chain, asOf: query.asOf ?? null, procedure }

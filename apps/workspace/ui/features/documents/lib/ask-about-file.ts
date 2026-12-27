@@ -1,12 +1,10 @@
 import { useChatStore } from '@/features/chat/store'
 import type { ComposerSubject } from '@/features/chat/composer-types'
 import type { DraftMention } from '@/lib/mentions/mention-text'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import type { FileItem } from '../components/project-file-workspace'
-import { documentAskQuestion, documentQuestionHref, type DocumentShelfPlace } from './document-question'
+import { documentQuestionHref, type DocumentShelfPlace } from './document-question'
 import { useFilePreviewStore, type FilePreviewContext } from '../stores/file-preview-store'
-
-export { documentAskQuestion }
 
 export type AskAboutFileOptions = DocumentShelfPlace & {
   file: FileItem
@@ -25,7 +23,7 @@ function peekContextOf(place: DocumentShelfPlace): FilePreviewContext {
 export function askAboutFile(options: AskAboutFileOptions): void {
   const place: DocumentShelfPlace =
     options.projectId !== null ? { projectId: options.projectId } : { projectId: null, shelf: options.shelf }
-  const name = documentDisplayName(options.file)
+  const name = documentTitle(options.file)
   const ask = options.ask?.trim() ?? ''
   const preview = useFilePreviewStore.getState()
   if (preview.file?.id === options.file.id) {

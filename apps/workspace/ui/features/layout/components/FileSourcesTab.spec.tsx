@@ -26,7 +26,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -108,8 +107,8 @@ vi.mock('@/features/documents/components/file-preview-dialog', () => ({
     file ? <div data-testid="file-preview">{file.filename}</div> : null,
 }))
 
-vi.mock('./DeleteFileConfirmationModal', () => ({
-  DeleteFileConfirmationModal: ({
+vi.mock('./DeleteConfirmationModal', () => ({
+  DeleteConfirmationModal: ({
     open,
     onConfirm,
     onOpenChange,
@@ -246,7 +245,6 @@ describe('FileSourcesTab', () => {
   })
 
   test('shows why a held file is held, never its stored message', () => {
-    const legacy = 'quarantined:{"reasons":[{"kind":"term","term":"Altbegriff","count":1,"pages":[9]}],"checked":"full"}'
     vi.mocked(useFileUpload).mockReturnValue({
       uploadFiles: mockUploadFiles,
       deleteFile: mockDeleteFile,
@@ -256,7 +254,7 @@ describe('FileSourcesTab', () => {
           fileName: 'Lohn.pdf',
           status: 'held',
           collectionName: 'session-1',
-          errorMessage: legacy,
+          errorMessage: 'held by the content check',
           quarantine: { reasons: [{ kind: 'term', term: 'Lohnzettel', count: 1, pages: [2] }], checked: 'full' },
         },
       ],
@@ -269,8 +267,7 @@ describe('FileSourcesTab', () => {
 
     const card = screen.getByTestId('file-card-file-h')
     expect(card).toHaveTextContent('Lohnzettel')
-    expect(card).not.toHaveTextContent('Altbegriff')
-    expect(card).not.toHaveTextContent('quarantined:')
+    expect(card).not.toHaveTextContent('held by the content check')
   })
 
   test('shows processing spinner when uploading but sessionFiles is empty', () => {
@@ -310,5 +307,25 @@ describe('FileSourcesTab', () => {
 
     expect(screen.queryByText('Checking for files...')).not.toBeInTheDocument()
     expect(screen.getByText('No Attached Files')).toBeInTheDocument()
+  })
+
+  test('offers uploading to a project one has uploaded to before, whatever the chat’s files are doing', async () => {
+    mockProjectId = 'project-1'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ collectionName: 'proj_1' }) })
+    )
+    localStorage.setItem('documents_sessions_with_collections', JSON.stringify(['proj_1']))
+    vi.mocked(useDocumentsStore).mockImplementation((selector) => {
+      const state = { currentCollectionName: null, loadedSessionId: 'session-1', isLoadingFiles: true }
+      return (selector as unknown as (s: typeof state) => unknown)(state)
+    })
+
+    render(<FileSourcesTab />)
+
+    expect(await screen.findByText('Upload Zone')).toBeInTheDocument()
+    expect(screen.queryByText('Checking for files...')).not.toBeInTheDocument()
+    localStorage.clear()
+    vi.unstubAllGlobals()
   })
 })

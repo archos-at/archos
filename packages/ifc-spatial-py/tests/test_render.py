@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import io
+import math
 from pathlib import Path
 
+import ifcopenshell
 import pytest
 from ifc_spatial import render
 from ifc_spatial.model import SpatialModel
@@ -40,7 +42,6 @@ def _red_pixels(png: bytes) -> int:
 def test_the_caption_facts_are_true_of_the_image(drawn) -> None:
     assert drawn.storey == "Ground Floor"
     assert drawn.cut_z == pytest.approx(0.0 + render.CUT_ABOVE_STOREY)
-    assert drawn.scale_px_per_m > 0
     assert drawn.drawn > 0
     assert sorted(drawn.rooms) == ["Bedroom", "Entrance hall", "Living room"]
     assert drawn.north_deg is not None
@@ -88,9 +89,14 @@ def test_a_storey_with_nothing_drawable_is_none_not_a_blank_page(house: SpatialM
     assert render.plan(empty, only=["nicht-vorhanden"]) is None
 
 
-def test_north_is_declared_or_absent_never_invented(house: SpatialModel) -> None:
-    assert render._true_north_degrees(house) is not None
-    assert render._true_north_degrees(SpatialModel(str(FIXTURES / "house-with-rooms.ifc"))) is None
+def test_north_is_declared_or_absent_never_invented(house: SpatialModel, drawn, tmp_path: Path) -> None:
+    assert drawn.north_deg == pytest.approx(math.degrees(house.true_north))
+
+    file = ifcopenshell.open(house.path)
+    for context in file.by_type("IfcGeometricRepresentationContext", include_subtypes=False):
+        context.TrueNorth = None
+    file.write(str(tmp_path / "ohne-nordrichtung.ifc"))
+    assert render.plan(SpatialModel(str(tmp_path / "ohne-nordrichtung.ifc"))).north_deg is None
 
 
 def test_only_may_not_pull_an_element_out_of_another_storey(house: SpatialModel) -> None:

@@ -27,9 +27,6 @@ from agent.common.files_contract import RefusalCode
 from agent.common.files_contract import Refused
 
 URL_ENV = "FILES_URL"
-TOKEN_ENV = "FILES_TOKEN"
-TOKEN_HEADER = "x-internal-token"
-ORGANISATION_HEADER = "x-organization-id"
 AUTHORIZATION_HEADER = "authorization"
 
 PAGES_AT_ONCE = 200
@@ -75,13 +72,10 @@ def base_url() -> str | None:
 
 
 def _credentials(organization_id: str) -> dict[str, str]:
-    token, retiring = files_grant.granted(organization_id), os.environ.get(TOKEN_ENV) or None
-    if token is None and retiring is None:
-        raise FileServiceNotConfiguredError(f"the BFF granted no file service grant and {TOKEN_ENV} is not configured")
-    headers = {TOKEN_HEADER: retiring, ORGANISATION_HEADER: organization_id} if retiring else {}
-    if token is not None:
-        headers[AUTHORIZATION_HEADER] = f"Bearer {token}"
-    return headers
+    token = files_grant.granted(organization_id)
+    if token is None:
+        raise FileServiceUnreachableError("the BFF granted no file service grant")
+    return {AUTHORIZATION_HEADER: f"Bearer {token}"}
 
 
 def _configured() -> str:
@@ -129,7 +123,7 @@ class _Asking:
         return {**self._headers, **(headers or {})}
 
     def _renewed(self, response: httpx.Response) -> bool:
-        if response.status_code != httpx.codes.UNAUTHORIZED or AUTHORIZATION_HEADER not in self._headers:
+        if response.status_code != httpx.codes.UNAUTHORIZED:
             return False
         files_grant.forget(self._organization_id)
         self._headers = _credentials(self._organization_id)

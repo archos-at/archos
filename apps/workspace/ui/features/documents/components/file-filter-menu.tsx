@@ -10,6 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { CountPill } from '@/components/ui/count-pill'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { SectionLabel } from '@/components/ui/section-label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslations } from '@/i18n'
@@ -36,12 +37,11 @@ export interface FileFilterMenuProps {
   onSortChange: (next: FileSort) => void
   sortDisabled?: boolean
   tagOptions?: readonly TagOption[]
-  compact?: boolean
   defaultOpen?: boolean
   anchored?: { anchor: ReactNode; open: boolean; onOpenChange: (open: boolean) => void }
 }
 
-const SORT_KEYS: readonly FileSortKey[] = ['added', 'name', 'type', 'status', 'size']
+const SORT_KEYS: readonly FileSortKey[] = ['edited', 'added', 'name', 'type', 'status', 'size']
 
 const ASSIGNMENT_FILTERS: readonly AssignmentFilter[] = ['all', 'mine', 'unassigned']
 
@@ -59,7 +59,6 @@ export function FileFilterMenu({
   onSortChange,
   sortDisabled = false,
   tagOptions = [],
-  compact = false,
   defaultOpen,
   anchored,
 }: FileFilterMenuProps): JSX.Element {
@@ -93,18 +92,17 @@ export function FileFilterMenu({
         <Button
           type="button"
           variant="secondary"
-          size={compact ? 'icon' : 'sm'}
-          className={compact ? 'relative shrink-0' : 'gap-2'}
+          size="icon"
+          className="relative shrink-0"
           data-testid="file-filter-menu-trigger"
           aria-label={count > 0 ? t('filters.labelActive', { count }) : t('filters.label')}
         >
           <SlidersHorizontal className="size-4" aria-hidden />
-          {!compact && t('filters.label')}
           {count > 0 && (
             <CountPill
               tone="attention"
               aria-hidden
-              className={compact ? 'absolute -right-1.5 -top-1.5' : undefined}
+              className="absolute -right-1.5 -top-1.5"
               data-testid="file-filter-count"
               count={count}
             />
@@ -112,9 +110,7 @@ export function FileFilterMenu({
         </Button>
       </PopoverTrigger>
       )}
-      {/* Five sections is taller than a short laptop's viewport with the
-          header above it, and a popover that runs off the bottom of the screen
-          hides the reset. It scrolls inside itself rather than growing. */}
+      {/* Scrolls inside itself: on a short screen a popover of full height would hide the reset. */}
       <PopoverContent
         align="end"
         collisionPadding={16}
@@ -124,27 +120,24 @@ export function FileFilterMenu({
       >
         {!sortDisabled && (
           <FilterSection label={t('filters.sortLabel')}>
-            <div className="flex items-center gap-1.5">
-              <ToggleGroup
-                type="single"
-                value={sort.key}
-                onValueChange={(value) => {
-                  if (SORT_KEYS.includes(value as FileSortKey)) {
-                    const key = value as FileSortKey
-                    onSortChange({ key, direction: defaultDirectionFor(key) })
-                  }
-                }}
-                segmented
-                size="sm"
-                aria-label={t('filters.sortLabel')}
-              >
+            <Select
+              value={sort.key}
+              onValueChange={(value) => {
+                const key = SORT_KEYS.find((known) => known === value)
+                if (key) onSortChange({ key, direction: defaultDirectionFor(key) })
+              }}
+            >
+              <SelectTrigger aria-label={t('filters.sortLabel')} data-testid="file-filter-sort" data-attr="files-sort-key">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
                 {SORT_KEYS.map((key) => (
-                  <ToggleGroupItem key={key} value={key} className="px-2 text-xs whitespace-nowrap">
+                  <SelectItem key={key} value={key}>
                     {t(`list.columns.${key}`)}
-                  </ToggleGroupItem>
+                  </SelectItem>
                 ))}
-              </ToggleGroup>
-            </div>
+              </SelectContent>
+            </Select>
             <Button
               type="button"
               variant="ghost"
@@ -188,11 +181,7 @@ export function FileFilterMenu({
         )}
 
         <Separator />
-        {/* Provenance, and deliberately its own section rather than an eighth
-            Dateityp. The authorship filter answers who WROTE the file, which ANDs with
-            every other filter here — the lead looking for the reports nobody
-            has taken on yet needs `Unvergeben` and the authorship filter at once, and a
-            value inside the kind list would have made that unaskable. */}
+        {/* Who wrote the file is its own section, not a file kind, so it combines with every other filter. */}
         <FilterSection label={t('filters.originLabel')}>
           <CheckRow
             id="file-filter-agent-authored"
@@ -223,9 +212,7 @@ export function FileFilterMenu({
             „Auch zeigen" so nobody reads either as a narrowing. A retired
             document is not in the listing at all (`lifecycle = 'active'` is in
             the query), so this is the only way back to one. An older Fassung is
-            one entry with its current one (ADR-0099) and comes back beside it.
-            Each used to sit in a different section, one of them a heading and a
-            separator spent on a single checkbox. */}
+            one entry with its current one (ADR-0099) and comes back beside it. */}
         <FilterSection label={t('filters.alsoShowLabel')}>
           <CheckRow
             id="file-filter-include-archived"

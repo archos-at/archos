@@ -2,7 +2,7 @@ import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { ProjectPersonView, ProjectRecordView } from '@/lib/projects/project-record-types'
-import { ProjectRecord } from './project-record'
+import { ProjectRecordRows } from './project-record'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const refresh = vi.fn()
@@ -36,55 +36,53 @@ const view = (overrides: Partial<ProjectRecordView> = {}): ProjectRecordView => 
   ...overrides,
 })
 
-const openEditor = async (name = 'Edit'): Promise<HTMLElement> => {
-  await userEvent.click(screen.getByRole('button', { name }))
+const openEditor = async (): Promise<HTMLElement> => {
+  await userEvent.click(screen.getByTestId('project-record-people'))
   return screen.findByTestId('project-record-dialog')
 }
 
-describe('ProjectRecord', () => {
+describe('ProjectRecordRows', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     refresh.mockClear()
   })
 
-  test('the tile: the period as its figure, the address, and who was involved, former members marked', () => {
-    render(<ProjectRecord projectId="p1" projectRecord={view()} />)
+  test('the address, the period and who was involved, a line each', () => {
+    render(<ProjectRecordRows projectId="p1" projectRecord={view()} addressHref="/app/projects/p1/intake" />)
+    expect(screen.getByRole('link', { name: 'Address Seestadtstraße 12, 1220 Wien' })).toHaveAttribute('href', '/app/projects/p1/intake')
     expect(screen.getByTestId('project-record-period')).toHaveTextContent('since Mar 2023')
-    expect(screen.getByTestId('project-record-address')).toHaveTextContent('Seestadtstraße 12, 1220 Wien')
-    const people = screen.getByRole('region', { name: 'People involved' })
-    expect(within(people).getByText('Andreas Berger')).toBeInTheDocument()
-    expect(within(people).getByText('Statik · Huber ZT GmbH')).toBeInTheDocument()
-    expect(within(people).getByText('former')).toBeInTheDocument()
-    expect(screen.getByText('3 people · 1 former')).toBeInTheDocument()
+    expect(screen.getByTestId('project-record-people')).toHaveTextContent('Andreas Berger, DI Maria Huber+1')
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
 
   test('a closed project reads its whole period', () => {
-    render(<ProjectRecord projectId="p1" projectRecord={view({ endedOn: '2026-10', canEdit: false })} />)
+    render(<ProjectRecordRows projectId="p1" projectRecord={view({ endedOn: '2026-10', canEdit: false })} />)
     expect(screen.getByTestId('project-record-period')).toHaveTextContent('Mar 2023 – Oct 2026')
   })
 
-  test('a reader who may change nothing gets no control, unless the tile cannot name everyone', () => {
-    const { unmount } = render(<ProjectRecord projectId="p1" projectRecord={view({ canEdit: false, canErase: false })} />)
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  test('a reader who may change nothing can still see everyone, and opens nothing where nobody is entered', async () => {
+    const { unmount } = render(<ProjectRecordRows projectId="p1" projectRecord={view({ canEdit: false, canErase: false })} />)
+    const dialog = await openEditor()
+    expect(within(dialog).getByText('Lukas Steiner')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Add person' })).not.toBeInTheDocument()
     unmount()
 
-    const many = Array.from({ length: 8 }, (_, index) => person({ id: `p${index}`, name: `Person ${index}` }))
-    render(<ProjectRecord projectId="p1" projectRecord={view({ people: many, canEdit: false, canErase: false })} />)
-    expect(screen.getByText('2 more people')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Show all' })).toBeInTheDocument()
+    render(<ProjectRecordRows projectId="p1" projectRecord={view({ address: null, people: [], canEdit: false, canErase: false })} />)
+    expect(screen.getByTestId('project-record-address')).toHaveTextContent('Not recorded')
+    expect(screen.getByTestId('project-record-people')).toHaveTextContent('Nobody entered')
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
   test('a closed project: nothing to add or edit, but a manager may still erase a person', async () => {
-    render(<ProjectRecord projectId="p1" projectRecord={view({ canEdit: false, canErase: true })} />)
-    const dialog = await openEditor('Show all')
+    render(<ProjectRecordRows projectId="p1" projectRecord={view({ canEdit: false, canErase: true })} />)
+    const dialog = await openEditor()
     expect(within(dialog).queryByRole('button', { name: 'Add person' })).not.toBeInTheDocument()
     expect(within(dialog).queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Remove DI Maria Huber' })).toBeInTheDocument()
   })
 
   test('a member is listed on their own and cannot be removed from the record; their Funktion is open until set', async () => {
-    render(<ProjectRecord projectId="p1" projectRecord={view()} />)
+    render(<ProjectRecordRows projectId="p1" projectRecord={view()} />)
     const dialog = await openEditor()
     const member = within(dialog).getAllByTestId('project-record-person')[0]
     expect(within(member).getByText('Member')).toBeInTheDocument()
@@ -96,7 +94,7 @@ describe('ProjectRecord', () => {
   test('describing a member writes their first row, keyed by their account, with the name their account has', async () => {
     const fetchMock = vi.fn(async () => new Response('{}', { status: 201 }))
     vi.stubGlobal('fetch', fetchMock)
-    render(<ProjectRecord projectId="p1" projectRecord={view()} />)
+    render(<ProjectRecordRows projectId="p1" projectRecord={view()} />)
     const dialog = await openEditor()
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Edit Andreas Berger' }))
@@ -125,7 +123,7 @@ describe('ProjectRecord', () => {
     const user = userEvent.setup()
     const fetchMock = vi.fn(async () => new Response('{}', { status: 201 }))
     vi.stubGlobal('fetch', fetchMock)
-    render(<ProjectRecord projectId="p1" projectRecord={view({ people: [] })} />)
+    render(<ProjectRecordRows projectId="p1" projectRecord={view({ people: [] })} />)
     const dialog = await openEditor()
 
     await user.click(within(dialog).getByRole('button', { name: 'Add person' }))
@@ -157,7 +155,7 @@ describe('ProjectRecord', () => {
   test('erases a person after one confirmation', async () => {
     const fetchMock = vi.fn(async () => new Response(null, { status: 204 }))
     vi.stubGlobal('fetch', fetchMock)
-    render(<ProjectRecord projectId="p1" projectRecord={view()} />)
+    render(<ProjectRecordRows projectId="p1" projectRecord={view()} />)
     const dialog = await openEditor()
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove DI Maria Huber' }))
@@ -170,7 +168,7 @@ describe('ProjectRecord', () => {
     const user = userEvent.setup()
     const fetchMock = vi.fn(async () => Response.json({ startedOn: '2023-01' }))
     vi.stubGlobal('fetch', fetchMock)
-    render(<ProjectRecord projectId="p1" projectRecord={view({ startedOnIsDefault: true })} />)
+    render(<ProjectRecordRows projectId="p1" projectRecord={view({ startedOnIsDefault: true })} />)
     const dialog = await openEditor()
 
     expect(within(dialog).getByText(new RegExp(String.raw`The month the project was created in ${PRODUCT_NAME}`))).toBeInTheDocument()
@@ -184,7 +182,7 @@ describe('ProjectRecord', () => {
   })
 
   test('says when the roster could not be read, rather than calling anyone former', async () => {
-    render(<ProjectRecord projectId="p1" projectRecord={view({ rosterKnown: false })} />)
+    render(<ProjectRecordRows projectId="p1" projectRecord={view({ rosterKnown: false })} />)
     const dialog = await openEditor()
     expect(within(dialog).getByText(/could not be loaded just now/)).toBeInTheDocument()
   })

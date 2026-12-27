@@ -21,6 +21,7 @@ import {
 } from './exposure-presets'
 import { MAIL_EXPOSURE } from './exposure-mail'
 import { BASE_KNOWLEDGE_EXPOSURE } from './exposure-base-knowledge'
+import { CONNECTOR_EXPOSURE } from './exposure-connectors'
 import { PLATFORM_EXPOSURE } from './exposure/platform'
 import { PLATFORM_KNOWLEDGE_EXPOSURE } from './exposure/platform-knowledge'
 import { PLATFORM_SKILL_EXPOSURE } from './exposure/platform-skills'
@@ -109,6 +110,14 @@ export const EXPOSURE = {
   'cross-project-search': { reason: CROSS_PROJECT },
   'project-update#status': OFFERED,
   'project-update#summary': OFFERED,
+  'memory-change#decision-record': OFFERED,
+  'memory-change#decision-correct': OFFERED,
+  'memory-change#decision-decide': OFFERED,
+  'memory-change#decision-replaces': OFFERED,
+  'memory-change#decision-answer': OFFERED,
+  'memory-change#decision-attach': OFFERED,
+  'memory-get#decision-folders': OFFERED,
+  'project-update#decision-folder': OFFERED,
   'organization-settings-get#project-upload-screening': withheld('product-config', 'a project’s upload screening override; how the agent treats uploads, set by a person'),
   'control-change#project-upload-screening': withheld('product-config', 'a project’s upload screening override; how the agent treats uploads, set by a person'),
 
@@ -125,6 +134,7 @@ export const EXPOSURE = {
   'document-reingest#cancel': OFFERED,
   'document-read#model': OFFERED,
   'document-update#move': OFFERED,
+  'document-update#arrange-page': OFFERED,
   'document-find#name-match': OFFERED,
   'document-get#preview': OFFERED,
   'document-reingest#reingest': OFFERED,
@@ -134,6 +144,8 @@ export const EXPOSURE = {
   'document-update#role': OFFERED,
   'project-get#document-roles': OFFERED,
   'project-get#findings': OFFERED,
+  'project-get#decisions': OFFERED,
+  'project-get#decision': OFFERED,
   'document-list#sheets': OFFERED,
   'workspace-search': OFFERED,
   'document-find#suggest': OFFERED,
@@ -142,6 +154,9 @@ export const EXPOSURE = {
   'document-list#summary': OFFERED,
   'document-update#tags': OFFERED,
   'document-read#text': OFFERED,
+  'document-read#page': OFFERED,
+  'document-read#page-sources': OFFERED,
+  'document-get#page-rendition': OFFERED,
   'document-get#page-picture': {
     needs: NO_TURN,
     reason: 'a page for a program that shows it, such as the plan comparison in a person’s own assistant; our agent looks at a page with document-look, which counts its looks',
@@ -154,6 +169,16 @@ export const EXPOSURE = {
   },
   'document-update#unarchive': OFFERED,
   'document-upload#file': OFFERED,
+  'document-upload#page': {
+    agentWrites: 'direct',
+    reason:
+      'A new page is marked as written by the agent until a person edits it, and is deleted like any document; the route holds the agent to its filing confinement',
+  },
+  'document-upload#page-copy': {
+    agentWrites: 'direct',
+    reason:
+      'The copy of a page a person wrote stays theirs; of any other page its text is marked as written by the agent; the route holds the agent to its filing confinement',
+  },
   'document-read#visual': OFFERED,
   'organization-change#hold-place': OFFERED,
   'organization-get#holds': OFFERED,
@@ -167,6 +192,7 @@ export const EXPOSURE = {
       'a URL the caller PUTs a file to from its own disk, too large for base64: a turn has no disk to PUT from, and the URL is a credential a shared conversation must not carry',
   },
   'document-list#upload-batch': OFFERED,
+  'document-list#arriving': OFFERED,
   'document-upload-batch#open': OFFERED,
   'document-upload-batch#seal': OFFERED,
   'preference-change#saved-search-create': OFFERED,
@@ -209,6 +235,7 @@ export const EXPOSURE = {
 
   ...MAIL_EXPOSURE,
   ...BASE_KNOWLEDGE_EXPOSURE,
+  ...CONNECTOR_EXPOSURE,
 
   'issue-import#list': { agentWrites: 'direct', reason: CANVAS },
   'annotation-create': { agentWrites: 'direct', reason: CANVAS },
@@ -282,6 +309,11 @@ export const EXPOSURE = {
     agentWrites: 'direct',
     reason:
       'A draft is work in progress that only filing or approval makes current; the route lets the agent write only into a draft it made in the same conversation (agent_own), always over the ifMatch it read, and any other draft turns the call into a proposal, so the person decides once, on filing or review',
+  },
+  'document-version-change#edit-page': {
+    agentWrites: 'direct',
+    reason:
+      'What an agent writes in a page is a version of its own, screened like a person’s and indexed as written by the agent, never as a source for a normative value, and a person undoes it with one click, also later; a proposal would show the person a card instead of the page they are both writing in',
   },
   'document-version-change#discard': {
     agentWrites: 'direct',
@@ -362,6 +394,7 @@ export const EXPOSURE = {
   'people-list#assignee-candidates': OFFERED,
   'people-list#assignees': OFFERED,
   'assignment-change#remove': OFFERED,
+  'assignment-change#remind': OFFERED,
   'conversation-get#awaiting': OFFERED,
   'people-list#mention-candidates': OFFERED,
   'inbox-change#archive-all': withheld('ui-state', 'empties the person\'s inbox, open requests included; an agent doing it hides from them what waits on them'),
@@ -370,8 +403,11 @@ export const EXPOSURE = {
   'inbox-change#mark-unread': withheld('ui-state', 'what the person has seen; theirs to mark'),
   'inbox-change#restore': withheld('ui-state', 'the reverse of archive, which an agent cannot do; what the person put away is theirs to bring back'),
   'inbox-change#restore-all': withheld('ui-state', 'the undo of inbox-archive-all, which an agent cannot do'),
+  'inbox-change#snooze': withheld('ui-state', 'takes a request out of the person\'s sight until a later time; the same reason archive is withheld'),
+  'inbox-change#unsnooze': withheld('ui-state', 'the reverse of snooze, which an agent cannot do; what the person put off is theirs to bring back'),
   'inbox-get#list': OFFERED,
   'inbox-get#summary': OFFERED,
+  'inbox-get#waiting-on': OFFERED,
   'issue-get#unread-anchors': withheld('ui-state', 'the unread markers the document viewer draws; screen state'),
   'conversation-change#release-mention': OFFERED,
   'proposal-change#undo-change': DECISION,
@@ -410,11 +446,9 @@ export const EXPOSURE = {
   'task-get#one': OFFERED,
   'task-get#list': OFFERED,
   'task-change#run-cancel': OFFERED,
-  'task-change#run-add-document': OFFERED,
   'task-get#run': OFFERED,
   'task-change#run-review': OFFERED,
   'task-change#run': OFFERED,
-  'task-change#run-write-now': OFFERED,
   'task-change#update': OFFERED,
   'task-get#templates': OFFERED,
   'task-change#template-save': OFFERED,
@@ -455,6 +489,25 @@ export const EXPOSURE = {
   'bim-model-query': { reason: DOOR_READ },
   'bim-model-get#source': OFFERED,
   'bim-model-get#shape': { needs: NO_TURN, reason: 'triangles for a program that draws the building; a turn has the office’s own viewer beside it' },
+  'cad-read': { reason: DOOR_READ },
+  'cad-change#preview': OFFERED,
+  'cad-change#apply': OFFERED,
+  'cad-change#revert': OFFERED,
+  'cad-change#withdraw': OFFERED,
+  'cad-change#check': OFFERED,
+  'cad-change#show': OFFERED,
+  'cad-change#publish': OFFERED,
+  'cad-change#link': OFFERED,
+  'cad-change#unlink': OFFERED,
+  'cad-change#sharing': OFFERED,
+  'cad-change#copies-delete': OFFERED,
+  'organization-get#computers': OFFERED,
+  'organization-get#model-copies': OFFERED,
+  'organization-change#computer-end': OFFERED,
+  'organization-get#cad-updates': OFFERED,
+  'organization-change#cad-updates': OFFERED,
+  'organization-get#cad-reports': OFFERED,
+  'organization-change#cad-reports': OFFERED,
   'document-upload#diagram': OFFERED,
 
   'organization-secret-change#audit-portal-link': withheld('external-service', 'a link into the identity provider’s audit-log portal, not the office’s workspace'),
@@ -462,6 +515,8 @@ export const EXPOSURE = {
   'organization-change#budget-remove': withheld('product-config', 'spend limits on the agent itself; product configuration'),
   'organization-change#budget-set': withheld('product-config', 'spend limits on the agent itself; product configuration'),
   'organization-settings-get#confidential-release': withheld('product-config', 'whether a member may release a confidential draft; a policy a person sets'),
+  'organization-settings-get#model-sharing': withheld('product-config', 'whether open CAD models share their state; a privacy policy a person sets'),
+  'control-change#model-sharing': withheld('product-config', 'whether open CAD models share their state; a privacy policy a person sets'),
   'control-change#confidential-release': withheld('product-config', 'whether a member may release a confidential draft; a policy a person sets'),
   'organization-settings-get#deleted-folder-content': withheld('product-config', 'what the agent keeps of a purged folder; a retention policy a person sets'),
   'control-change#deleted-folder-content': withheld('product-config', 'what the agent keeps of a purged folder; a retention policy a person sets'),
@@ -478,6 +533,7 @@ export const EXPOSURE = {
   'design-system-get#import': OFFERED,
   'design-system-get#list': OFFERED,
   'design-system-get#preview': OFFERED,
+  'design-system-get#draft-preview': OFFERED,
   'design-system-get#resolved': OFFERED,
   'design-system-change#update': OFFERED,
   'design-system-change#use-for-project': OFFERED,
@@ -514,10 +570,11 @@ export const EXPOSURE = {
   'control-change#web-search': withheld('external-service', 'switches the web search provider the agent answers with; a calling agent has its own web search'),
   'control-change#zdr': withheld('product-config', 'whether model providers may keep data; a product privacy setting a person decides'),
   'preference-get#release-notes': OFFERED,
-  'preference-get#release-notice': withheld('ui-state', 'whether the person wants the weekly summary notice; their own setting'),
-  'preference-change#release-notice': withheld('ui-state', 'whether the person wants the weekly summary notice; theirs to set'),
-  'preference-change#release-seen': withheld('ui-state', 'whether this person has closed the weekly summary notice; their own screen'),
-  'preference-get#release-unseen': withheld('ui-state', 'which summary the notice still owes this person; preference-get `view: release-notes` reads them'),
+  'preference-get#help': OFFERED,
+  'preference-get#release-notice': withheld('ui-state', 'whether the person wants a mark on the weekly summary; their own setting'),
+  'preference-change#release-notice': withheld('ui-state', 'whether the person wants a mark on the weekly summary; theirs to set'),
+  'preference-change#release-seen': withheld('ui-state', 'whether this person has closed the mark on the weekly summary; their own screen'),
+  'preference-get#release-unseen': withheld('ui-state', 'which summary this person has not opened yet; preference-get `view: release-notes` reads them'),
 
   ...PLATFORM_EXPOSURE,
   ...PLATFORM_KNOWLEDGE_EXPOSURE,

@@ -54,7 +54,6 @@ export const LevelFolder = memo(function LevelFolder({
     onOpen,
     onDropFolder,
     onRenameFolder: folderNav.onRenameFolder,
-    onDeleteFolder: folderNav.onDeleteFolder,
     actions: <FolderActionsTrigger />,
     onEditingChange: (next: boolean) => onEditFolder(next ? folder.id : null),
     readOnly: folder.access === 'read',

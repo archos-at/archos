@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import type { ReactElement } from 'react'
 import { render as renderPlain, screen, within } from '@/test-utils'
 import { I18nProvider } from '@/i18n/context'
@@ -35,7 +36,7 @@ vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(state))
 
 const render = (ui: ReactElement) =>
   renderPlain(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {ui}
     </I18nProvider>
   )
@@ -213,7 +214,7 @@ describe('RoundCalls', () => {
     await userEvent.click(button)
     expect(onSelect).toHaveBeenCalledWith({ key: 'call:c1', callIds: ['call:c1'] })
     rerender(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <RoundCalls
           round={first}
           linking={{ selection: { key: 'call:c1', callIds: ['call:c1'] }, onSelect }}

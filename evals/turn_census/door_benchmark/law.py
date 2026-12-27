@@ -31,7 +31,8 @@ def released_texts(releases: Path = RELEASES) -> dict[str, dict[str, str]]:
 def index_as_released(backend: str, marks: dict[str, dict[str, str]]) -> None:
     waiting = dict(marks)
     deadline = time.monotonic() + PATIENCE_SECONDS
-    with httpx.Client(base_url=backend, timeout=120, trust_env=False) as client:
+    headers = {"X-Internal-Token": os.environ["INTERNAL_API_TOKEN"]}
+    with httpx.Client(base_url=backend, headers=headers, timeout=120, trust_env=False) as client:
         while waiting and time.monotonic() < deadline:
             time.sleep(PAUSE_SECONDS)
             answer = client.post("/v1/admin/oib/reingest", json={"file_names": sorted(waiting), "marks": waiting})

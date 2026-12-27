@@ -1,6 +1,6 @@
 'use client'
 
-import { useLayoutEffect, useMemo, useRef, useState, type JSX, type PointerEvent, type RefObject } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type JSX, type PointerEvent } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslations } from '@/i18n'
@@ -9,6 +9,7 @@ import type { AnnotationView } from '@/lib/annotations/types'
 import type { ChangeView, RevisionFactsView } from '@/lib/drawing-reviews/changes-wire'
 import { cn } from '@/lib/utils'
 import { FOLD_COUNT_PX, layOutChangeLabels, PATCH_MIN_PX, type LabelLayout, type LabelSpot, type PxBox } from '../../lib/change-mark-layout'
+import { useElementSize, type ElementSize } from '../../hooks/use-element-size'
 import { drawnPins, type PinView } from '../../lib/drawn-pins'
 import { marksOn, WORDS_FROM_PX, type ChangePage } from '../../lib/revision-change-list'
 import { useReasonWords } from '../review/revision-changes/reason-words'
@@ -18,28 +19,11 @@ const INK_SPAN = 10_000
 const DRAG_PX = 4
 const SETTLE_MS = 160
 
-type Size = { width: number; height: number }
 type MarkPin = { page: number; x: number; y: number }
 
 export const markPins = (annotations: readonly AnnotationView[], view: Omit<PinView, 'page'>): MarkPin[] => {
   const { pins, ghosts } = drawnPins(annotations, { ...view, page: null })
   return [...pins, ...ghosts].map(({ page, x, y }) => ({ page, x, y }))
-}
-
-function useLayerSize(): [RefObject<HTMLDivElement | null>, Size] {
-  const ref = useRef<HTMLDivElement | null>(null)
-  const [size, setSize] = useState<Size>({ width: 0, height: 0 })
-  useLayoutEffect(() => {
-    const node = ref.current
-    if (!node) return
-    const rect = node.getBoundingClientRect()
-    setSize({ width: rect.width, height: rect.height })
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(([entry]) => setSize({ width: entry.contentRect.width, height: entry.contentRect.height || 0 }))
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [])
-  return [ref, size]
 }
 
 /** One page's change marks: a patch over each change, its earlier ink once opened, or on a redrawn page why it shows none. */
@@ -93,7 +77,8 @@ function PageMarks({
   select: PlanChanges['select']
   inert: boolean
 }): JSX.Element {
-  const [ref, size] = useLayerSize()
+  const ref = useRef<HTMLDivElement | null>(null)
+  const size = useElementSize(ref)
   const wordy = size.width >= WORDS_FROM_PX
   const opened = selected?.page === page ? selected : null
   const pagePins = useMemo(() => pins.filter((pin) => pin.page === page), [pins, page])
@@ -139,7 +124,7 @@ function useSettledLabels({
 }: {
   marks: readonly ChangeView[]
   pins: readonly MarkPin[]
-  size: Size
+  size: ElementSize
   wordy: boolean
   touch: boolean
 }): LabelLayout | null {

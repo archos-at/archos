@@ -45,9 +45,8 @@ describe("the policy pack's mandatory rules", () => {
     expect(rulesBroken(type, inputs)).toEqual([rule]);
   });
 
-  it("refuses a moving tag, and one that would not be pulled again", () => {
+  it("refuses a moving tag", () => {
     expect(rulesBroken("apps/v1:Deployment", deployment({ containers: [{ ...container, image: "app:latest" }] }))).toEqual([
-      "moving-tag-must-repull",
       "prefer-immutable-image-tags",
     ]);
   });

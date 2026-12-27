@@ -27,7 +27,6 @@ vi.mock('@/lib/authz/folder-access', async () => ({
   })),
 }))
 vi.mock('@/lib/authz/folder-access-repository', () => ({
-  listProjectDocumentCollections: vi.fn(async () => []),
 }))
 vi.mock('./collection-placement', () => ({
   placeProjectDocuments: vi.fn(async () => ({ moved: 0, failed: [] })),

@@ -7,7 +7,7 @@ import { isZdrPolicyRefusal, runErrorCard } from './run-error'
 
 const OPENROUTER_REFUSAL = 'No endpoints found matching your data policy (Zero data retention). Visit https://openrouter.ai/settings/privacy'
 const CANNED_REFUSAL =
-  'Diese Frage konnte nicht beantwortet werden, weil das eingestellte Modell keinen Anbieter ohne Datenspeicherung hat und Ihre Organisation Zero Data Retention verlangt. Eine Administratorin oder ein Administrator muss unter Organisation → Modelle ein Modell mit Zero-Data-Retention-Anbieter wählen.'
+  'Diese Frage konnte nicht beantwortet werden, weil das eingestellte Modell keinen Anbieter ohne Datenspeicherung hat und Ihre Organisation Zero Data Retention verlangt. Eine Administratorin oder ein Administrator muss unter Organisation → Künstliche Intelligenz ein Modell mit Zero-Data-Retention-Anbieter wählen.'
 
 describe('isZdrPolicyRefusal', () => {
   it.each([
@@ -54,7 +54,7 @@ describe('runErrorCard', () => {
       message: 'boom',
     })
     expect(getErrorMeta('agent.workflow_error').retryable).not.toBe(false)
-    expect(runErrorCard({ code: 'interaction_expired', message: 'late' }).code).toBe('agent.response_interrupted')
+    expect(runErrorCard({ code: null, message: 'late' }).code).toBe('agent.response_failed')
     expect(runErrorCard({ code: 'something_new', message: 'x' }).code).toBe('agent.response_failed')
     expect(runErrorCard(undefined)).toEqual({ code: 'agent.response_failed' })
   })
@@ -66,5 +66,13 @@ describe('runErrorCard', () => {
     })
     const general = 'The assistant hit an unexpected error while handling your request. Please try again.'
     expect(runErrorCard({ code: 'workflow_error', message: general })).toEqual({ code: 'agent.workflow_error' })
+  })
+
+  it.each([
+    ['The answer took too long and was stopped. Please ask again, perhaps more narrowly.', 'agent.answer_timed_out'],
+    ['The AI provider is temporarily at capacity, so no answer could be produced. Please ask again in a minute.', 'agent.provider_busy'],
+    ['The turn ended without a result.', 'agent.response_interrupted'],
+  ])('says %s from the dictionary', (message, code) => {
+    expect(runErrorCard({ code: 'workflow_error', message })).toEqual({ code })
   })
 })

@@ -111,7 +111,7 @@ def _project_file(passages: Sequence[ProjectPassage]) -> IndexedFile:
         )
         for page, passage in enumerate(passages, start=1)
     )
-    return IndexedFile(PROJECT, first.file_name, None, first.document_type, {"organization_id": OFFICE}, cut)
+    return IndexedFile(PROJECT, first.file_name, None, first.document_type, {"office_id": OFFICE}, cut)
 
 
 @contextmanager
@@ -146,16 +146,17 @@ def known_documents(files: Sequence[IndexedFile]) -> Iterator[None]:
 
 
 def write(files: Sequence[IndexedFile], vectors: dict[str, list[float]], identity: dict[str, str]) -> None:
-    from knowledge_layer.vector_store import ChunkRecord
-    from knowledge_layer.vector_store import write_chunks
+    from knowledge_layer.vector_store import get_store
+    from knowledge_layer_testing.chunk_writer import ChunkRecord
+    from knowledge_layer_testing.chunk_writer import upsert
 
-    with known_documents(files):
-        for file in files:
-            records = [
-                ChunkRecord(passage.chunk_id, passage.text, vectors[passage.embedded], passage.metadata, ordinal)
-                for ordinal, passage in enumerate(file.passages)
-            ]
-            write_chunks(file.scope, file.file_name, records, identity=identity, config=file.mark)
+    store = get_store(identity)
+    for file in files:
+        records = [
+            ChunkRecord(passage.chunk_id, passage.text, vectors[passage.embedded], passage.metadata, ordinal)
+            for ordinal, passage in enumerate(file.passages)
+        ]
+        upsert(store, file.scope, records, {**file.mark, "document_type": file.document_type})
 
 
 def keys_by_chunk(files: Sequence[IndexedFile]) -> dict[str, str]:

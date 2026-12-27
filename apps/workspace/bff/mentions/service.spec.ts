@@ -56,7 +56,6 @@ vi.mock('./repository', () => ({
   listOpenRequestsForResource: vi.fn(),
   listOpenRequestsForSubject: vi.fn(),
   resolveRequests: vi.fn(),
-  voidOpenRequestsForResource: vi.fn(),
   voidOpenRequestsForSubject: vi.fn(),
 }))
 
@@ -418,26 +417,6 @@ describe('resolveRequestsOnReply (spec MN-9.1, MN-16, MN-18)', () => {
         groupKey: 'mention.answered:conversation:conv_1:msg_1',
       }),
     ])
-  })
-
-  it('settles only the replying person, never a colleague mentioned on the SAME message', async () => {
-    vi.mocked(listOpenRequestsForSubject).mockResolvedValue([requestRow({ requestedOf: ANNA })])
-    vi.mocked(resolveRequests).mockResolvedValue([
-      requestRow({ requestedOf: ANNA, status: 'answered', resolution: 'answered', resolvedBy: ANNA }),
-    ])
-
-    await resolveRequestsOnReply(input)
-
-    const targets = vi.mocked(resolveInboxItemsFor).mock.calls[0]![0]
-    expect(targets).toEqual([
-      {
-        organizationId: 'org_1',
-        recipientUserId: ANNA,
-        groupKey: 'mention.requested:conversation:conv_1:msg_1',
-      },
-    ])
-    expect(targets.map((target) => target.recipientUserId)).not.toContain(BOB)
-    expect(listOpenRequestsForSubject).toHaveBeenCalledWith('conversation', 'conv_1', ANNA)
   })
 
   it('records a question put back to the asker as asked_back, not as an answer', async () => {

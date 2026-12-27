@@ -1,6 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
+import { toast } from 'sonner'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { motion, motionEntrance, motionInstant } from '@/components/motion'
 import type { ChatMessage } from '@/features/chat/types'
@@ -11,7 +12,6 @@ import type { RunStatus } from '@/lib/runs/run-ledger-types'
 import { runDisplayStatus } from '@/lib/runs/run-vocabulary'
 import { useRunLedger } from '../hooks/use-run-ledger'
 import { useProjectInventory } from '../hooks/use-project-inventory'
-import { DocumentsDialog } from './DocumentsDialog'
 import { openFilePeek } from '@/features/documents/lib/open-file-peek'
 import type { RunLedgerDoc } from '@/lib/runs/run-ledger-types'
 import { landingDelays } from '../lib/choreography'
@@ -32,17 +32,20 @@ export function RunBlockMessage({
   conversationId,
   answer,
 }: RunBlockMessageProps): JSX.Element | null {
-  const t = useTranslations(runsCopy)
-  const { ledger, cancel, writeNow, addDocument, addDocumentFailure } = useRunLedger({
+  const { ledger, cancel } = useRunLedger({
     message,
     projectId,
     conversationId,
   })
   const reduced = useReducedMotion()
-  const [picking, setPicking] = useState(false)
   const [wantsInventory, setWantsInventory] = useState(false)
-  const inventory = useProjectInventory(projectId ?? null, wantsInventory)
   const [pendingDoc, setPendingDoc] = useState<RunLedgerDoc | null>(null)
+  const t = useTranslations(runsCopy)
+  const inventory = useProjectInventory(projectId ?? null, wantsInventory, () => {
+    setWantsInventory(false)
+    setPendingDoc(null)
+    toast.error(t('documents.listFailed'))
+  })
   const openDocument = useCallback((doc: RunLedgerDoc): void => {
     setWantsInventory(true)
     setPendingDoc(doc)
@@ -79,31 +82,8 @@ export function RunBlockMessage({
         title={message.runTitle ?? null}
         projectId={projectId ?? null}
         onCancel={cancel}
-        onWriteNow={writeNow}
-        onAddDocument={
-          addDocument
-            ? () => {
-                setWantsInventory(true)
-                setPicking(true)
-              }
-            : null
-        }
-        addDocumentFailure={
-          addDocumentFailure ? (addDocumentFailure.message ?? t('documents.addFailed')) : null
-        }
         onOpenDocument={projectId ? openDocument : null}
       />
-      {addDocument && (
-        <DocumentsDialog
-          mode="add"
-          open={picking}
-          onOpenChange={setPicking}
-          documents={inventory.documents ?? []}
-          loading={inventory.loading}
-          named={(ledger.basis ?? []).map((doc) => doc.name)}
-          onAdd={(doc) => addDocument(doc)}
-        />
-      )}
       {showAnswer ? (
         <motion.div
           initial={rises ? { opacity: 0, y: 6 } : false}

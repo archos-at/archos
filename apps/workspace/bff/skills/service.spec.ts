@@ -215,7 +215,7 @@ beforeEach(() => {
   vi.mocked(repository.findSkill).mockResolvedValue(null)
   vi.mocked(repository.findSkillByNameInReach).mockResolvedValue([])
   vi.mocked(repository.findSkillByNameForHolder).mockResolvedValue(null)
-  vi.mocked(authorize).mockResolvedValue({ allowed: true, rule: 'resource-role', permission: 'project:view', tier: 'project' })
+  vi.mocked(authorize).mockResolvedValue()
   vi.mocked(can).mockResolvedValue(true)
   vi.mocked(categoryRepository.listCategoriesForOrg).mockResolvedValue([])
   vi.mocked(categoryRepository.listOrgCategories).mockResolvedValue([])
@@ -851,6 +851,22 @@ describe('a switched-off skill shadows nothing (ADR-0203)', () => {
     expect((await resolveSkillSnapshot('shared', 'org_1', reach)).body).toBe('office')
   })
 
+  it('pins no switched-off skill: a task asking for one by name is told it does not exist', async () => {
+    vi.mocked(repository.findSkillByNameInReach).mockResolvedValue([makeSkill({ name: 'shared', enabled: false })])
+    await expect(resolveSkillSnapshot('shared', 'org_1')).rejects.toBeInstanceOf(NotFoundError)
+  })
+
+  it('lists the platform offer beside a switched-off office skill of the same name', async () => {
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
+      makeSkill({ id: 'o', name: 'oib-fire-check', scope: 'organization', enabled: false }),
+    ])
+    const { skills } = await listSkills(session)
+    expect(skills.filter((skill) => skill.name === 'oib-fire-check').map((skill) => skill.scope).sort()).toEqual([
+      'organization',
+      'platform',
+    ])
+  })
+
   it('keeps a platform offer switchable when only a person or a project shadows it', async () => {
     vi.mocked(repository.listSkillsInReach).mockResolvedValue([
       makeSkill({ id: 'u', name: 'oib-fire-check', scope: 'user', ownerUserId: 'user_1' }),
@@ -919,11 +935,6 @@ describe('a platform skill every office has: delivery always (ADR-0206)', () => 
 
   it('cannot be switched off', async () => {
     await expect(setCuratedSkillEnabled(session, 'house-citation-style', false)).rejects.toBeInstanceOf(NotFoundError)
-  })
-
-  it('is not in the picker', async () => {
-    const { skills } = await listInvocableSkills(session)
-    expect(skills.map((s) => s.name)).not.toContain('house-citation-style')
   })
 
   it('is what a job pins under its name, ahead of the office row', async () => {

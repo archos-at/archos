@@ -4,11 +4,12 @@
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 from pathlib import Path
 from typing import Any
 from typing import Protocol
+
+from agent.common.prompt_store import build_langfuse_client
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FALLBACK_FILE = REPO_ROOT / "packages/agent/src/agent/core/prompts/chat_static_deep.md"
@@ -46,32 +47,13 @@ def write_fallback(text: str, path: Path | None = None) -> bool:
     return True
 
 
-def build_client() -> PromptApi | None:
-    from agent.common.prompt_store import HOST_ENV
-    from agent.common.prompt_store import PUBLIC_KEY_ENV
-    from agent.common.prompt_store import SECRET_KEY_ENV
-
-    public_key = os.environ.get(PUBLIC_KEY_ENV, "").strip()
-    secret_key = os.environ.get(SECRET_KEY_ENV, "").strip()
-    if not public_key or not secret_key:
-        return None
-    from langfuse import Langfuse
-
-    return Langfuse(
-        public_key=public_key,
-        secret_key=secret_key,
-        host=os.environ.get(HOST_ENV, "").strip() or None,
-        tracing_enabled=False,
-    )
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Bring a Langfuse version of the platform prompt into review.")
     parser.add_argument("--label", default="production", help="the Langfuse label to pull (default: production)")
     parser.add_argument("--name", default=PROMPT_NAME, help="the Langfuse prompt name")
     args = parser.parse_args(argv)
 
-    client = build_client()
+    client = build_langfuse_client(timeout=None)
     if client is None:
         print(
             "prompts_pull: LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY are not set; the prompt file was not touched.",

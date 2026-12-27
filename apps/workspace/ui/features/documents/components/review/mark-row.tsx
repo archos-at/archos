@@ -88,7 +88,8 @@ export function MarkRowContent({
       {formatRounded(annotation.reading, locale)}
     </span>
   ) : null
-  const page = showPage || measured ? <span className="whitespace-nowrap">{t('review.page', { page: annotation.page })}</span> : null
+  const quoted = showPage ? (annotation.passage?.exact ?? null) : null
+  const page = (showPage && !annotation.passage) || measured ? <span className="whitespace-nowrap">{t('review.page', { page: annotation.page })}</span> : null
   const setBy = <span className="min-w-0 truncate">{author}</span>
   const replies =
     annotation.replies.length > 0 ? (
@@ -133,6 +134,11 @@ export function MarkRowContent({
             </>
           )}
         </span>
+        {quoted && (
+          <span className="text-muted-foreground line-clamp-1 text-xs leading-4" data-testid="mark-row-words">
+            {quoted}
+          </span>
+        )}
         {annotation.finding && annotation.basis && (
           <span className="text-muted-foreground line-clamp-2 text-xs leading-4 whitespace-pre-line" data-testid="mark-row-evidence">
             <span className="sr-only">{t('review.finding.evidence')}: </span>
@@ -148,11 +154,7 @@ export function MarkRowContent({
             })}
           </span>
         )}
-        {/* Items apart by „·“ as every meta line of the surface (the tile's, the mail row's), the dot after an item
-            so a wrapped line never starts with one; each item keeps to one line. 4px each side: a glyph clause's own
-            2px gap counts toward its dot's margin. In columns (Offene Punkte) the line does not wrap at all: who has
-            it and by when stand in their own column at desk width, and a phone has a line of its own (below), so a
-            line never ends on a dot (round 3: „Bernd Huber ·“ at a line's end, four-line rows). */}
+        {/* The dot follows its item, so a wrapped line never starts with one; in columns the line does not wrap, so it never ends on one. */}
         <span className={cn(META_LINE, columns ? 'flex-nowrap overflow-hidden max-sm:hidden' : 'flex-wrap gap-y-0.5')} data-testid="review-row-meta">
           {finding}
           {(measured || !reading) && kind}

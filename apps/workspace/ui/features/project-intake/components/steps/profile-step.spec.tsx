@@ -42,12 +42,12 @@ function Framed(props: ProfileStepProps): JSX.Element {
 
 function setup(view: IntakeView, { busy = false, locale = 'en' }: { busy?: boolean; locale?: Locale } = {}) {
   return render(
-    <I18nProvider initialLocale={locale} fixedLocale>
+    <I18nProvider initialLocale={locale}>
     <Framed
       view={view}
       projectId={view.projectId}
       busy={busy}
-      canDecide={view.canDecide && view.status !== 'completed'}
+      canDecide={view.canDecide}
       canUpload
       uploading={false}
       onDecide={onDecide}
@@ -248,8 +248,7 @@ describe('ProfileStep', () => {
       expect(within(card).getByTestId('profile-class-title')).toHaveTextContent('Gebäudeklasse still open')
       expect(within(card).getByTestId('profile-class-reason')).toHaveTextContent('Still missing:')
       await userEvent.click(within(card).getByRole('button', { name: 'Add what is missing' }))
-      expect(within(screen.getByTestId('profile-gaps')).getAllByRole('button', { name: /^Enter / }).length).toBeGreaterThan(0)
-      expect(onGoTo).not.toHaveBeenCalled()
+      expect(onGoTo).toHaveBeenCalledWith('questions')
     })
 
     it('says a confirmed class is confirmed, and offers no confirm again', () => {
@@ -343,7 +342,7 @@ describe('ProfileStep', () => {
       expect(chip).toHaveTextContent('OIB-RL 2.3 2023, binding, to check')
       chip.focus()
       expect(await screen.findByTestId('profile-rule-applicability')).toHaveTextContent(
-        'Whether it applies to this project depends on: Fluchtniveau. Once that is known, it shows here.',
+        'Whether it applies to this project depends on: Fluchtniveau. Once that is confirmed, it shows here.',
       )
     })
 
@@ -388,7 +387,7 @@ describe('ProfileStep', () => {
         'use_units@bldg1',
         'building_type@bldg1',
         'building_position@bldg1',
-        'oib_edition',
+        'filed_on@p1',
       ])
       expect(screen.queryByTestId('profile-finding-storeys_above_ground@bldg1')).toBeNull()
       expect(screen.getByTestId('profile-findings-counts')).toHaveTextContent('7 values · 2 confirmed')
@@ -428,8 +427,8 @@ describe('ProfileStep', () => {
     it('asks nothing to be approved row by row: a value is changed or struck out', async () => {
       setup(PROFILE_REVIEW)
       expect(screen.queryByRole('button', { name: /^Use / })).toBeNull()
-      await userEvent.click(screen.getByRole('button', { name: '2023 for OIB-Ausgabe is not right: discard' }))
-      expect(onDecide).toHaveBeenLastCalledWith([{ key: 'oib_edition', action: 'dismiss' }])
+      await userEvent.click(screen.getByRole('button', { name: '12.04.2023 for Eingereicht am is not right: discard' }))
+      expect(onDecide).toHaveBeenLastCalledWith([{ key: 'filed_on@p1', action: 'dismiss' }])
     })
 
     it('changes a value with the wizard’s own control, written as the person’s answer', async () => {
@@ -473,16 +472,20 @@ describe('ProfileStep', () => {
     })
   })
 
-  it('asks a past project’s contradictions in the question round', async () => {
-    setup({ ...PROFILE_REVIEW, mode: 'closing' })
+  it.each(['active', 'closing'] as const)('sends a contradiction to the question round while the setup of an %s project runs', async (mode) => {
+    setup({ ...PROFILE_REVIEW, mode })
+    expect(screen.queryByTestId('profile-contested')).toBeNull()
+    expect(screen.queryByTestId('profile-gaps')).toBeNull()
     expect(screen.getByTestId('profile-contradictions')).toHaveTextContent('1 contradiction is still open.')
     await userEvent.click(screen.getByRole('button', { name: 'Resolve it in the questions' }))
     expect(onGoTo).toHaveBeenCalledWith('questions')
   })
 
-  describe('contradictions and gaps', () => {
+  describe('contradictions and gaps of a finished setup', () => {
+    const FINISHED: IntakeView = { ...PROFILE_REVIEW, status: 'completed' }
+
     it('settles a contradiction where it stands, with the value the person picks', async () => {
-      setup(PROFILE_REVIEW)
+      setup(FINISHED)
       const [item] = PROFILE_REVIEW.contradictions
       const asked = within(screen.getByTestId(`profile-contested-${item.key}`))
       expect(asked.queryByRole('button', { name: /^Use the choice/ })).toBeNull()
@@ -502,7 +505,7 @@ describe('ProfileStep', () => {
       const keys = new Set(values.map((item) => item.key))
       const groups = PROFILE_REVIEW.groups.map((group) => ({ ...group, items: group.items.map((item) => (keys.has(item.key) ? contest(item) : item)) }))
       const contradictions = groups.flatMap((group) => group.items).filter((item) => item.state === 'contested').reverse()
-      setup({ ...PROFILE_REVIEW, groups, contradictions })
+      setup({ ...FINISHED, groups, contradictions })
       const card = screen.getByTestId('profile-contested')
       const asked = [...card.querySelectorAll('[data-testid^="profile-contested-"]')].map((row) => row.getAttribute('data-testid'))
       expect(asked).toHaveLength(3)
@@ -513,7 +516,7 @@ describe('ProfileStep', () => {
     })
 
     it('keeps the gaps folded, and answers one in place', async () => {
-      setup(PROFILE_REVIEW)
+      setup(FINISHED)
       const gaps = within(screen.getByTestId('profile-gaps'))
       expect(gaps.queryByRole('listitem')).toBeNull()
       await userEvent.click(gaps.getByRole('button', { name: 'View' }))
@@ -522,7 +525,7 @@ describe('ProfileStep', () => {
     })
 
     it('confirms all values only when asked to, and finishes nothing by it', async () => {
-      setup(PROFILE_REVIEW)
+      setup(FINISHED)
       await userEvent.click(screen.getByTestId('profile-take-all'))
       expect(onDecide).toHaveBeenCalledTimes(1)
       expect(onComplete).not.toHaveBeenCalled()
@@ -538,12 +541,12 @@ describe('ProfileStep', () => {
 
   it('holds every control while a call is in flight, without ever disabling one', async () => {
     setup(PROFILE_REVIEW, { busy: true })
-    for (const name of ['2023 for OIB-Ausgabe is not right: discard', 'Take everything and finish']) {
+    for (const name of ['12.04.2023 for Eingereicht am is not right: discard', 'Take everything and finish']) {
       const control = screen.getByRole('button', { name })
       expect(control).toHaveAttribute('aria-disabled', 'true')
       expect(control).not.toBeDisabled()
     }
-    await userEvent.click(screen.getByRole('button', { name: '2023 for OIB-Ausgabe is not right: discard' }))
+    await userEvent.click(screen.getByRole('button', { name: '12.04.2023 for Eingereicht am is not right: discard' }))
     await userEvent.click(screen.getByRole('button', { name: 'Take everything and finish' }))
     expect(onDecide).not.toHaveBeenCalled()
     expect(onComplete).not.toHaveBeenCalled()
@@ -557,7 +560,7 @@ describe('ProfileStep', () => {
       expect(footer()).toHaveTextContent(`What you did not change, ${PRODUCT_NAME} takes as it is, with its source.`)
       await userEvent.click(within(footer()).getByRole('button', { name: 'Take everything and finish' }))
       expect(onDecide).toHaveBeenCalledWith([
-        { key: 'oib_edition', action: 'confirm' },
+        { key: 'filed_on@p1', action: 'confirm' },
         { key: 'building_type@bldg1', action: 'confirm' },
         { key: 'escape_level_m@bldg1', action: 'confirm' },
         { key: 'building_position@bldg1', action: 'confirm' },

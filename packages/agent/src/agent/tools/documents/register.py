@@ -15,12 +15,9 @@ from nat.plugin_api import register_function
 from .draft_store import DRAFT_ROOT
 from .draft_store import draft_path
 from .draft_store import get_draft_backend
+from .filing_door import _clean
 
 MAX_TITLE_CHARS = 200
-
-
-def _clean(text: str | None, limit: int) -> str:
-    return " ".join((text or "").split())[:limit]
 
 
 _PRESENT_DRAFT_DESCRIPTION = (

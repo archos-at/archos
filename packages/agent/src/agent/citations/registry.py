@@ -5,8 +5,6 @@ import hashlib
 import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC
-from datetime import datetime
 from urllib.parse import parse_qs
 
 from agent.citations.citation_keys import ParsedURL
@@ -17,7 +15,9 @@ from agent.citations.citation_keys import parse_citation_ref
 from agent.citations.entries import SourceEntry
 from agent.citations.entries import normalize_url
 from agent.citations.entries import split_url
+from agent.citations.handed_links import HandedLinks
 from agent.common.grounding_block import SourceRegion
+from agent.common.office_day import office_today
 from agent.common.source_kinds import TOOL_RESULT_SOURCE_TYPE
 
 logger = logging.getLogger(__name__)
@@ -114,6 +114,7 @@ def bare_file_name(entry: SourceEntry) -> str:
 
 class SourceRegistry:
     def __init__(self) -> None:
+        self.handed_links = HandedLinks()
         self._urls: dict[str, SourceEntry] = {}
         self._parsed_urls: dict[str, ParsedURL] = {}
         self._citation_keys: list[SourceEntry] = []
@@ -165,7 +166,7 @@ class SourceRegistry:
         held_by_url: SourceEntry | None = None
         held_by_key: SourceEntry | None = None
         if entry.retrieved_at is None and (entry.url or entry.public_url):
-            entry.retrieved_at = datetime.now(UTC).date().isoformat()
+            entry.retrieved_at = office_today().isoformat()
         if entry.url:
             raw = entry.url
             normalized = normalize_url(raw)
@@ -369,17 +370,6 @@ class SourceRegistry:
 
     def all_sources(self) -> list[SourceEntry]:
         return list(self._all)
-
-    def clear(self) -> None:
-        self._urls.clear()
-        self._parsed_urls.clear()
-        self._citation_keys.clear()
-        self._by_name.clear()
-        self._by_document.clear()
-        self._all.clear()
-        self._passages.clear()
-        self._passage_keys.clear()
-        self._last_passage = 0
 
 
 def _page_distance(entry: SourceEntry, target_page: int) -> tuple[bool, int]:

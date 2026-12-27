@@ -8,6 +8,7 @@ import { screenUploadName, type NameMatch } from '@/lib/upload-screening/name-sc
 import type { UploadScreeningPolicy } from '@/lib/upload-screening/policy'
 import { nextFreeDocumentName } from '@/lib/documents/next-free-name'
 import type { ConflictChoice, SentConflictChoice } from './name-conflict'
+import { isFiledUnread } from '@/shared/config/project-formats'
 import type { UploadRefusal } from '../validation'
 
 export type PlannedAction = 'new' | 'update' | 'unchanged' | 'collision' | 'excluded' | 'refused'
@@ -97,7 +98,7 @@ export interface FolderUploadPlanInput {
   currentFolderId: string | null
   digests?: ReadonlyMap<File, string>
   screening?: PlanScreening
-  revisionOffers?: ReadonlyMap<string, RevisionCandidateMatch>
+  revisionOffers?: ReadonlyMap<File, RevisionCandidateMatch>
   revisionChoices?: ReadonlyMap<File, RevisionChoice>
   conflictChoices?: ReadonlyMap<File, ConflictChoice>
   refusalOf?: (file: File) => UploadRefusal | null
@@ -315,7 +316,7 @@ export function buildFolderUploadPlan(input: FolderUploadPlanInput): FolderUploa
     const storedDigest = existing.contentHash ?? null
 
     const family = documentReadFamily(existing.status)
-    const retries = family === 'failed' || family === 'unindexed'
+    const retries = family === 'failed' || (family === 'unindexed' && !isFiledUnread(existing.filename))
 
     if (sameSize && storedDigest && !retries) {
       const digest = digests?.get(file)
@@ -348,13 +349,13 @@ export function buildFolderUploadPlan(input: FolderUploadPlanInput): FolderUploa
 
 function contestedOffers(
   files: readonly File[],
-  offers: ReadonlyMap<string, RevisionCandidateMatch> | undefined,
+  offers: ReadonlyMap<File, RevisionCandidateMatch> | undefined,
 ): ReadonlySet<File> {
   const contested = new Set<File>()
   if (!offers) return contested
   const byDocument = new Map<string, File[]>()
   for (const file of files) {
-    const offer = offers.get(file.name)
+    const offer = offers.get(file)
     if (offer) byDocument.set(offer.candidates[0].id, [...(byDocument.get(offer.candidates[0].id) ?? []), file])
   }
   for (const group of byDocument.values()) {
@@ -368,7 +369,7 @@ function contestedOffers(
 }
 
 function withRevision(planned: PlannedFile, input: FolderUploadPlanInput, contested: ReadonlySet<File>): PlannedFile {
-  const offer = planned.action === 'new' ? input.revisionOffers?.get(planned.file.name) : undefined
+  const offer = planned.action === 'new' ? input.revisionOffers?.get(planned.file) : undefined
   if (!offer) return planned
   const candidates: RevisionTarget[] = offer.candidates.map((candidate) => ({
     id: candidate.id,
@@ -424,16 +425,17 @@ export function needsUploadDecision(plan: Pick<FolderUploadPlan, 'files'>): bool
   return plan.files.some((file) => (file.action !== 'new' && file.action !== 'refused') || file.revisionOf !== undefined)
 }
 
+/** A folder whose files are new, already here or screened out: nothing in it is the person's to settle. */
+export function settlesItself(plan: Pick<FolderUploadPlan, 'files'>): boolean {
+  return filesToUpload(plan).length > 0 && plan.files.every((file) => file.conflict === undefined && file.revisionOf === undefined)
+}
+
 export function admittedFiles(plan: Pick<FolderUploadPlan, 'files'>): File[] {
   return plan.files.filter((file) => file.action !== 'excluded' && file.action !== 'refused').map((file) => file.file)
 }
 
 export function filesToUpload(plan: Pick<FolderUploadPlan, 'files'>): PlannedFile[] {
   return plan.files.filter((file) => file.action === 'new' || (file.conflict !== undefined && file.conflict.choice !== 'skip'))
-}
-
-export function conflictedFiles(plan: Pick<FolderUploadPlan, 'files'>): PlannedFile[] {
-  return plan.files.filter((file) => file.conflict !== undefined)
 }
 
 export function samePlanOutcome(a: FolderUploadPlan, b: FolderUploadPlan): boolean {

@@ -81,7 +81,7 @@ export const projectIssueOperations = [
     name: 'project-issue-assignee-list',
     domain: 'collaboration',
     summary: 'List who can settle an open point in a project',
-    description: 'The people who may work on the project (`id`, a project id) and so can be the assignee of an open point; `you` marks the person themselves.',
+    description: 'The people who may work on the project (`projectId`) and so can be the assignee of an open point; `you` marks the person themselves.',
     method: 'GET',
     path: '/api/projects/[id]/issues/assignees',
     params: projectParams,

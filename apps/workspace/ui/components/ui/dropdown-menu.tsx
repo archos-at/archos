@@ -8,13 +8,47 @@ import { cn } from '@/lib/utils'
 import { OVERLAY_MOTION } from '@/components/ui/overlay-motion'
 import { phoneSheet } from '@/components/ui/phone-sheet'
 
-const DropdownMenu = DropdownMenuPrimitive.Root
+const ToggleContext = React.createContext<() => void>(() => undefined)
 
-const DropdownMenuPortal = DropdownMenuPrimitive.Portal
+function DropdownMenu({ open, defaultOpen = false, onOpenChange, ...props }: React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Root>) {
+  const [ownOpen, setOwnOpen] = React.useState(defaultOpen)
+  const isOpen = open ?? ownOpen
+  const change = (next: boolean): void => {
+    setOwnOpen(next)
+    onOpenChange?.(next)
+  }
+  return (
+    <ToggleContext.Provider value={() => change(!isOpen)}>
+      <DropdownMenuPrimitive.Root open={isOpen} onOpenChange={change} {...props} />
+    </ToggleContext.Provider>
+  )
+}
 
-const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
-
-const DropdownMenuGroup = DropdownMenuPrimitive.Group
+/** A mouse opens the menu when its button goes down. A finger opens it with the whole tap: a sheet that slides in under a finger still down would take the rest of the tap for a choice. */
+const DropdownMenuTrigger = React.forwardRef<
+  React.ElementRef<typeof DropdownMenuPrimitive.Trigger>,
+  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Trigger>
+>(({ onPointerDown, onClick, ...props }, ref) => {
+  const toggle = React.useContext(ToggleContext)
+  const isPressEnough = React.useRef(false)
+  return (
+    <DropdownMenuPrimitive.Trigger
+      ref={ref}
+      onPointerDown={(event) => {
+        onPointerDown?.(event)
+        isPressEnough.current = event.pointerType !== 'touch'
+        if (!isPressEnough.current) event.preventDefault()
+      }}
+      onClick={(event) => {
+        onClick?.(event)
+        if (!isPressEnough.current) toggle()
+        isPressEnough.current = false
+      }}
+      {...props}
+    />
+  )
+})
+DropdownMenuTrigger.displayName = DropdownMenuPrimitive.Trigger.displayName
 
 const DropdownMenuSub = DropdownMenuPrimitive.Sub
 
@@ -145,7 +179,7 @@ function DropdownMenuShortcut({ className, ...props }: React.HTMLAttributes<HTML
   return (
     <span
       data-slot="dropdown-menu-shortcut"
-      className={cn('text-muted-foreground ml-auto text-xs tracking-widest', className)}
+      className={cn('text-muted-foreground ml-auto text-xs tracking-widest pointer-coarse:hidden', className)}
       {...props}
     />
   )
@@ -211,10 +245,8 @@ DropdownMenuSubContent.displayName = DropdownMenuPrimitive.SubContent.displayNam
 
 export {
   DropdownMenu,
-  DropdownMenuPortal,
   DropdownMenuTrigger,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuItem,
   DropdownMenuItemText,

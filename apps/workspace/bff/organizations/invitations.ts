@@ -1,4 +1,5 @@
 import 'server-only'
+import { getLocale } from '@/i18n/server'
 import { BadRequestError, ConflictError, ForbiddenError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -65,13 +66,12 @@ export async function inviteToOrganization(
   if (known.data.length > 0) throw new ConflictError('This person is already in the office.', refusal('already-member'))
   if (pending.length > 0) throw new ConflictError('This person already has an open invitation.', refusal('already-invited'))
 
-  const mailLocale = settings.defaultLocale ?? locale
   const sent = await userManagement.sendInvitation({
     email,
     organizationId,
     inviterUserId: userId,
     roleSlug,
-    ...(mailLocale ? { locale: mailLocale } : {}),
+    locale: locale ?? settings.defaultLocale ?? (await getLocale()),
   })
   await recordAuditEvent({
     organizationId,

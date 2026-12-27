@@ -1,15 +1,17 @@
 import { buildCitationModel } from '@/features/chat/lib/citations/build'
 import { CITATION_PARAM, encodeCitationLink } from '@/features/chat/lib/citations/deep-link'
 import { citedLoci, isHttpUrl, locusNumbers } from '@/features/chat/lib/citations/model'
+import { isTextFileName } from '@/lib/documents/text-file-name'
 import { sourceLabel, sourceTitle } from '@/shared/citation-sources'
 import { decodeCitations } from '@/features/chat/lib/citations/persistence'
 import { describeResource } from '@/lib/sharing/registry'
-import { gradeMayStillLand } from '@/lib/conversations/confidence-check'
+import { gradeMayStillLand, isDoubt, type ConfidenceFinding } from '@/lib/conversations/confidence-check'
 import { sanitizeProvenance } from '@/lib/conversations/message-provenance'
 import { sanitizeStages } from '@/lib/conversations/message-stages'
 import { type CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
 import { FALLBACK_CITATION_STYLES } from '@/shared/citation-style-fallback'
 import type { AskAnswerEvidence } from './ask-wire'
+import { isRecord } from '@/lib/agent-api/json-record'
 
 interface EvidenceMessage {
   metadata: unknown
@@ -17,9 +19,6 @@ interface EvidenceMessage {
 }
 
 const UNTITLED_SOURCE = 'Untitled source'
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function threadPath(conversationId: string, projectId: string | null, origin: string | null): string {
   const path = describeResource('conversation').deepLink(conversationId, { projectId: projectId ?? undefined })
@@ -43,7 +42,7 @@ function sourcesOf(
     const mayQuote = document.storedDocumentId !== undefined || document.kind !== 'building_law' || document.line?.public_url !== undefined
     const places = new Map<string, NonNullable<AskAnswerEvidence['sources']>[number]>()
     for (const locus of loci) {
-      const place = `${locus.page ?? ''}|${locus.clause ?? ''}`
+      const place = isTextFileName(document.fileName) ? locus.key : `${locus.page ?? ''}|${locus.clause ?? ''}`
       const numbers = [...locusNumbers(locus)]
       const held = places.get(place)
       if (held) {
@@ -78,7 +77,13 @@ function sourcesOf(
   return sources
 }
 
-function confidenceOf(message: EvidenceMessage, now: Date): Pick<AskAnswerEvidence, 'confidence' | 'confidencePending' | 'doubts'> {
+const withReasons = (findings: ConfidenceFinding[]): NonNullable<AskAnswerEvidence['doubts']> =>
+  findings.flatMap(({ statement, reason }) => (statement && reason ? [{ statement, reason }] : []))
+
+function confidenceOf(
+  message: EvidenceMessage,
+  now: Date,
+): Pick<AskAnswerEvidence, 'confidence' | 'confidencePending' | 'doubts' | 'conditionsNotMentioned'> {
   const metadata = isRecord(message.metadata) ? message.metadata : {}
   const provenance = sanitizeProvenance(metadata.provenance)
   const stage = sanitizeStages(metadata.stages)?.confidence
@@ -86,11 +91,15 @@ function confidenceOf(message: EvidenceMessage, now: Date): Pick<AskAnswerEviden
     const mayStillLand = gradeMayStillLand(new Date(message.createdAt), now.getTime())
     return provenance?.confidencePending && mayStillLand ? { confidencePending: true } : {}
   }
-  const doubts = stage.confidenceCheck.findings.flatMap(({ statement, reason }) => (statement && reason ? [{ statement, reason }] : []))
   if (!stage.answerConfidence) return {}
-  const reason = stage.confidenceCheck.findings.map((finding) => finding.reason || finding.statement).join(' ')
+  const { findings } = stage.confidenceCheck
+  const doubted = findings.filter(isDoubt)
+  const doubts = withReasons(doubted)
+  const conditionsNotMentioned = withReasons(findings.filter((finding) => !isDoubt(finding)))
+  const reason = doubted.map((finding) => finding.reason || finding.statement).join(' ')
   return {
     ...(doubts.length > 0 && { doubts }),
+    ...(conditionsNotMentioned.length > 0 && { conditionsNotMentioned }),
     confidence: {
       level: stage.answerConfidence,
       ...(reason && { reason }),

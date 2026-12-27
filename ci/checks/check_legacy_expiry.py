@@ -11,9 +11,11 @@ from datetime import timedelta
 from pathlib import Path
 from pathlib import PurePosixPath
 
+from repo_files import named_files
 from repo_files import repo_files
 
 MARKER = "drop after release"
+SHARED = ("ci/checks/check_legacy_expiry.py",)
 OCCURRENCE = re.compile(MARKER + r"\W*")
 COMMENT = re.compile(r"(?:^|\s)(?:#|//)")
 YEAR_WEEK = re.compile(r"(\d{4})-W(\d{2})")
@@ -21,8 +23,8 @@ PLACEHOLDER = re.compile(r"N\b")
 FIX = "delete this legacy name and everything that reads it, or move the marker to the release that will drop it."
 
 
-def tracked_text(root: Path) -> Iterator[tuple[str, list[str]]]:
-    for path in repo_files(root):
+def tracked_text(root: Path, named: list[str] | None = None) -> Iterator[tuple[str, list[str]]]:
+    for path in repo_files(root) if named is None else named:
         if "node_modules" in PurePosixPath(path).parts:
             continue
         data = (root / path).read_bytes()
@@ -85,11 +87,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--within", type=int, default=0, metavar="DAYS", help="Also fail a marker that expires within DAYS days."
     )
+    parser.add_argument("paths", nargs="*", help="Judge only these files; the whole tree when none is named.")
     args = parser.parse_args(argv)
     today = args.today or date.today()
 
+    root = Path.cwd()
     markers, findings = 0, []
-    for path, lines in tracked_text(Path.cwd()):
+    for path, lines in tracked_text(root, named_files(root, args.paths, SHARED)):
         count, found = scan(path, lines, today, args.within)
         markers += count
         findings += found

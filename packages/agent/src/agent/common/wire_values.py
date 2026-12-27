@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import re
+from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfoNotFoundError
 
 
 def strings_of(value: object) -> tuple[str, ...]:
@@ -16,6 +18,13 @@ _ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 def day_of(value: object) -> str | None:
     return value if isinstance(value, str) and _ISO_DAY.fullmatch(value) else None
+
+
+def time_zone_of(value: object) -> ZoneInfo | None:
+    try:
+        return ZoneInfo(value) if isinstance(value, str) and value else None
+    except ZoneInfoNotFoundError, ValueError, OSError:
+        return None
 
 
 def public_url_of(value: object) -> str | None:

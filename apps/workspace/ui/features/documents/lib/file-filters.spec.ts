@@ -53,6 +53,7 @@ describe('statusGroupOf', () => {
 describe('FILE_KIND_FILTERS', () => {
   test('offers every kind inferDocumentKind can return', () => {
     const everyKind: Record<DocumentKind, true> = {
+      page: true,
       floorplan: true,
       section: true,
       siteplan: true,
@@ -121,6 +122,17 @@ describe('applyFileFilters', () => {
     expect(
       applyFileFilters(notes, { ...NO_FILE_FILTERS, kinds: ['text'] }, ctx).map((f) => f.id)
     ).toEqual(['note'])
+  })
+
+  test('a page the office wrote is found as a page, a Markdown file of the agent as a text', () => {
+    const written = [
+      file({ id: 'page', filename: 'Protokoll.md', contentType: 'text/markdown', authoredBy: 'user' }),
+      file({ id: 'made', filename: 'Auszug.md', contentType: 'text/markdown', authoredBy: 'agent' }),
+    ]
+    const ctx = { canCollaborate: true }
+
+    expect(applyFileFilters(written, { ...NO_FILE_FILTERS, kinds: ['page'] }, ctx).map((f) => f.id)).toEqual(['page'])
+    expect(applyFileFilters(written, { ...NO_FILE_FILTERS, kinds: ['text'] }, ctx).map((f) => f.id)).toEqual(['made'])
   })
 
   test('ANDs the dimensions', () => {

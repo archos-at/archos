@@ -43,6 +43,13 @@ export function slipsToBeginningOf(typed: string, known: string, giveUpPast = In
   return fewest
 }
 
+export function slipsWithin(typed: string, known: string): number | null {
+  const allowed = slipsAllowed(typed)
+  if (allowed === 0 || known[0] !== typed[0] || known.length < typed.length - allowed) return null
+  const slips = slipsToBeginningOf(typed, known, allowed)
+  return slips <= allowed ? slips : null
+}
+
 export function correctedText(text: string, names: Iterable<string>): string | null {
   const typedWords = shortQueryWords(text)
   if (typedWords.length === 0) return null
@@ -54,12 +61,12 @@ export function correctedText(text: string, names: Iterable<string>): string | n
   let changed = false
   const words = typedWords.map((word) => {
       const typed = nameKey(word)
-      const allowed = slipsAllowed(typed)
-      if (allowed === 0 || typed.includes(' ') || [...known.keys()].some((key) => key.includes(typed))) return word
+      if (slipsAllowed(typed) === 0 || typed.includes(' ') || [...known.keys()].some((key) => key.includes(typed))) return word
       const [best] = [...known]
-        .filter(([key]) => key[0] === typed[0] && key.length >= typed.length - allowed)
-        .map(([key, spelled]) => ({ key, spelled, slips: slipsToBeginningOf(typed, key, allowed) }))
-        .filter(({ slips }) => slips <= allowed)
+        .flatMap(([key, spelled]) => {
+          const slips = slipsWithin(typed, key)
+          return slips === null ? [] : [{ key, spelled, slips }]
+        })
         .sort((a, b) => a.slips - b.slips || Math.abs(a.key.length - typed.length) - Math.abs(b.key.length - typed.length) || a.key.localeCompare(b.key))
       if (!best) return word
       changed = true

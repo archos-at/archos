@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useDocumentReview, type DocumentReview, type ReviewDraft } from '@/features/documents'
+import { useCopyText, useDocumentReview, type DocumentReview, type ReviewDraft } from '@/features/documents'
 import { isLive, type AnnotationView } from '@/lib/annotations/types'
 import type { ViewpointInput, ViewpointView } from '@/lib/annotations/viewpoint-wire'
 import { ModelPins } from '../components/model-pins'
@@ -83,6 +83,9 @@ export function useModelMarks(stage: ModelMarksStage) {
   const reached = useRef<string | null>(null)
   const restoreNonce = useRef(0)
   const pending = useRef<ViewpointInput | null>(null)
+  const awaitedMark = useRef<string | null>(null)
+  /** The capture somebody still waits for, with the words that belong to it. */
+  const wantedCapture = useRef<{ words?: string } | null>(null)
 
   const dropDraft = useCallback(() => {
     setDraftState((current) => {
@@ -101,6 +104,7 @@ export function useModelMarks(stage: ModelMarksStage) {
   useEffect(() => {
     opened.current = null
     linked.current = null
+    awaitedMark.current = null
     setPictures(new Map())
     setOpen(false)
     setCapturing(false)
@@ -165,18 +169,29 @@ export function useModelMarks(stage: ModelMarksStage) {
     [pinned, viewpoints]
   )
 
+  const byElement = useMemo(() => {
+    const found = new Map<string, AnnotationView>()
+    for (const mark of pinned) {
+      const viewpoint = mark.viewpoint ? viewpoints.get(markViewKey({ annotationId: mark.id, viewpointId: mark.viewpoint.id })) : undefined
+      if (viewpoint?.pin?.globalId) found.set(viewpoint.pin.globalId, mark)
+    }
+    return found
+  }, [pinned, viewpoints])
+
   const jump = useCallback(
     async (annotationId: string) => {
+      awaitedMark.current = annotationId
       if (!canJump) return
       setNotice(null)
       try {
         const viewpointId = marks.find((mark) => mark.id === annotationId)?.viewpoint?.id
         const viewpoint = asInput(await read(annotationId, viewpointId))
+        if (awaitedMark.current !== annotationId) return
         pending.current = viewpoint
         restoreNonce.current += 1
         setRestore({ nonce: restoreNonce.current, viewpoint })
       } catch {
-        setNotice({ kind: 'jumpFailed' })
+        if (awaitedMark.current === annotationId) setNotice({ kind: 'jumpFailed' })
       }
     },
     [read, canJump, marks]
@@ -219,7 +234,9 @@ export function useModelMarks(stage: ModelMarksStage) {
 
   const openMark = useCallback(
     (annotationId: string | null) => {
+      wantedCapture.current = null
       review.select(annotationId)
+      awaitedMark.current = annotationId
       if (!annotationId) return
       setOpen(true)
       dropDraft()
@@ -228,7 +245,9 @@ export function useModelMarks(stage: ModelMarksStage) {
     [review, dropDraft, jump]
   )
 
-  const startMark = useCallback(() => {
+  const startMark = useCallback((words?: string) => {
+    wantedCapture.current = { words }
+    awaitedMark.current = null
     setOpen(true)
     setNotice(null)
     review.select(null)
@@ -239,7 +258,10 @@ export function useModelMarks(stage: ModelMarksStage) {
 
   const onViewpoint = useCallback(
     (capture: ViewpointCapture | null) => {
+      const wanted = wantedCapture.current
+      wantedCapture.current = null
       setCapturing(false)
+      if (!wanted) return
       if (!capture) {
         setNotice({ kind: 'captureFailed' })
         return
@@ -252,6 +274,7 @@ export function useModelMarks(stage: ModelMarksStage) {
         w: null,
         h: null,
         viewpoint: capture.viewpoint,
+        ...(wanted.words ? { body: wanted.words } : {}),
       }
       setDraftState({
         place,
@@ -259,9 +282,8 @@ export function useModelMarks(stage: ModelMarksStage) {
         pictureUrl: capture.snapshot ? URL.createObjectURL(capture.snapshot) : null,
       })
       base.setDraft(place)
-      const { selectionCut, visibilityDropped, noSnapshot } = capture.notices
       setNotice(
-        selectionCut || visibilityDropped || noSnapshot
+        Object.values(capture.notices).some(Boolean)
           ? { kind: 'cut', notices: capture.notices }
           : null
       )
@@ -290,6 +312,8 @@ export function useModelMarks(stage: ModelMarksStage) {
   }, [markInLink, documentId, canJump])
 
   const close = useCallback(() => {
+    wantedCapture.current = null
+    awaitedMark.current = null
     setOpen(false)
     setCapturing(false)
     dropDraft()
@@ -328,13 +352,14 @@ export function useModelMarks(stage: ModelMarksStage) {
       : null
 
   const hrefOf = stage.hrefOf
+  const copyText = useCopyText()
   const copyMarkLink = useCallback(
     (annotation: AnnotationView) => {
       if (!hrefOf) return
       const href = hrefOf({ ...(view.model ? { model: view.model } : {}), mark: annotation.id })
-      void navigator.clipboard?.writeText(`${window.location.origin}${href}`).catch(() => undefined)
+      copyText(`${window.location.origin}${href}`)
     },
-    [view.model, hrefOf]
+    [view.model, hrefOf, copyText]
   )
   const copyLink = hrefOf ? copyMarkLink : undefined
 
@@ -349,6 +374,7 @@ export function useModelMarks(stage: ModelMarksStage) {
     documentId,
     review,
     marks,
+    byElement,
     listed,
     counts,
     filter,

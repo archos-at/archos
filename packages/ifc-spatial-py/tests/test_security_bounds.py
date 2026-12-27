@@ -13,7 +13,6 @@ import pytest
 from ifc_spatial import render
 from ifc_spatial.model import SpatialModel
 from ifc_spatial.project_units import MAX_UNIT_STEPS
-from ifc_spatial.tools import ToolError
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 HOUSE = FIXTURES / "Ifc4_SampleHouse.ifc"
@@ -167,67 +166,6 @@ def test_an_ordinary_plan_is_untouched_by_the_bound() -> None:
     assert drawn is not None
     assert drawn.width == 1400
     assert drawn.width * drawn.height < render.MAX_RASTER_PIXELS // 10
-
-
-class _Empty:
-    class ids:  # noqa: N801 — mirrors the attribute name on IdsShoppingList
-        specifications: list[Any] = []
-
-    exported: list[str] = []
-    not_exportable: list[Any] = []
-
-    def summary(self) -> str:
-        return "Keine Befunde."
-
-
-@pytest.mark.parametrize(
-    "name",
-    [
-        "../../../etc/cron.d/ifc",
-        "../nebenan.ids",
-        "/etc/cron.d/ifc",
-        "unterordner/haus.ids",
-        "..\\..\\haus.ids",
-        "..",
-        ".",
-        "",
-        "haus\x00.ids",
-    ],
-)
-def test_a_name_that_leaves_the_target_directory_is_refused(name: str, tmp_path: Path) -> None:
-    from ifc_spatial.ids_export import write_ids
-
-    before = sorted(p.name for p in tmp_path.iterdir())
-    with pytest.raises(ToolError):
-        write_ids(_Empty(), directory=str(tmp_path), name=name)
-    assert sorted(p.name for p in tmp_path.iterdir()) == before
-
-
-def test_a_nested_name_is_refused_and_not_silently_renamed(tmp_path: Path) -> None:
-    from ifc_spatial.ids_export import write_ids
-
-    with pytest.raises(ToolError):
-        write_ids(_Empty(), directory=str(tmp_path), name="befunde/haus.ids")
-    assert not (tmp_path / "haus.ids").exists()
-    assert list(tmp_path.iterdir()) == []
-
-
-def test_a_plain_file_name_is_still_accepted(tmp_path: Path) -> None:
-    from ifc_spatial.ids_export import _checked_name
-
-    assert _checked_name("fehlt-a1b2c3d4.ids") == "fehlt-a1b2c3d4.ids"
-    assert _checked_name("Haus 42 — Befunde.ids") == "Haus 42 — Befunde.ids"
-
-
-def test_a_real_document_still_lands_under_the_given_name(tmp_path: Path) -> None:
-    from ifc_spatial.ids_export import blind_spots_as_ids
-    from ifc_spatial.ids_export import write_ids
-
-    document = blind_spots_as_ids(SpatialModel(str(HOUSE)))
-    facts = write_ids(document, directory=str(tmp_path), name="haus.ids")
-
-    assert facts["path"] == str(tmp_path / "haus.ids")
-    assert (tmp_path / "haus.ids").is_file()
 
 
 UNITS_FEET = FIXTURES / "units-feet.ifc"

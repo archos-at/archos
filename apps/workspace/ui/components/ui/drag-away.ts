@@ -1,5 +1,6 @@
 import type { TouchEvent as ReactTouchEvent } from 'react'
 
+import { asWebAnimation, motionBase, prefersReducedMotion } from '@/components/motion'
 import { pullDismisses } from './sheet-pull'
 
 export type DragAwayDirection = 'down' | 'left'
@@ -42,8 +43,8 @@ export function dragAway(event: ReactTouchEvent<HTMLElement>, direction: DragAwa
   const settle = (): void => {
     const from = panel.style.transform
     panel.style.transform = ''
-    if (from && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      panel.animate?.([{ transform: from }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' })
+    if (from && !prefersReducedMotion()) {
+      panel.animate?.([{ transform: from }, { transform: 'none' }], asWebAnimation(motionBase))
     }
   }
   const move = (moved: TouchEvent): void => {

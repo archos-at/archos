@@ -13,12 +13,7 @@ vi.mock('./platform', () => ({
   hasPlatformPermission: (...args: unknown[]) => hasPlatformPermission(...args),
 }))
 
-const findProjectTenancy = vi.fn()
-vi.mock('@/lib/projects/repository', () => ({
-  findProjectTenancy: (...args: unknown[]) => findProjectTenancy(...args),
-}))
-
-import { authorize, can, decide } from './decide'
+import { authorize, can } from './decide'
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { UserSession } from '@/lib/auth/types'
 
@@ -42,19 +37,16 @@ beforeEach(() => {
   vi.clearAllMocks()
   requireProjectAccess.mockResolvedValue({ role: 'project-viewer' })
   hasPlatformPermission.mockResolvedValue(false)
-  findProjectTenancy.mockResolvedValue({ organizationId: 'org_1', deletedAt: null })
 })
 
-describe('rule 1 — no session, no decision', () => {
+describe('rule 1 — no session, no permission', () => {
   it('never falls through to allow, on any tier', async () => {
     for (const [permission, resource] of [
       ['org:settings:manage', undefined],
       ['platform:settings:manage', undefined],
       ['project:view', PROJECT],
     ] as const) {
-      const decision = await decide(null, permission, resource)
-      expect(decision.allowed).toBe(false)
-      expect(decision.rule).toBe('no-session')
+      await expect(can(null, permission, resource)).resolves.toBe(false)
     }
   })
 })
@@ -63,31 +55,26 @@ describe('unknown permissions fail closed', () => {
   it('throws rather than guessing a tier from the slug prefix', async () => {
     await expect(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      decide(session(), 'project:invented' as any, PROJECT)
+      can(session(), 'project:invented' as any, PROJECT)
     ).rejects.toThrow(/not in the catalog/)
   })
 
   it('refuses a resource tier called without a resource', async () => {
-    await expect(decide(session(), 'project:view')).rejects.toThrow(/requires a resource/)
+    await expect(can(session(), 'project:view')).rejects.toThrow(/requires a resource/)
   })
 
   it('refuses a tier it does not decide rather than answering it', async () => {
-    await expect(decide(session(), 'folder:read' as never, PROJECT)).rejects.toThrow(/does not decide/)
+    await expect(can(session(), 'folder:read' as never, PROJECT)).rejects.toThrow(/does not decide/)
   })
 })
 
 describe('claims tiers', () => {
-  it('allows from the JWT claim, naming the rule', async () => {
-    const decision = await decide(
-      session({ permissions: ['org:models:manage'] }),
-      'org:models:manage'
-    )
-    expect(decision).toMatchObject({ allowed: true, rule: 'jwt-permission', tier: 'org' })
+  it('allows from the JWT claim', async () => {
+    await expect(can(session({ permissions: ['org:models:manage'] }), 'org:models:manage')).resolves.toBe(true)
   })
 
   it('denies a role named admin whose token does not carry the permission', async () => {
-    const decision = await decide(session({ role: 'admin', permissions: [] }), 'org:models:manage')
-    expect(decision).toMatchObject({ allowed: false, rule: 'no-grant' })
+    await expect(can(session({ role: 'admin', permissions: [] }), 'org:models:manage')).resolves.toBe(false)
   })
 
   it('routes the platform tier through the PER-PERMISSION check', async () => {
@@ -110,46 +97,29 @@ describe('claims tiers', () => {
 
 describe('project tier', () => {
   it('delegates to requireProjectAccess rather than reimplementing it', async () => {
-    const decision = await decide(session(), 'project:view', PROJECT)
+    await expect(can(session(), 'project:view', PROJECT)).resolves.toBe(true)
     expect(requireProjectAccess).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: 'org_1' }),
       'proj_1',
       'project:view'
     )
-    expect(decision).toMatchObject({ allowed: true, rule: 'resource-role', tier: 'project' })
   })
 
-  it('names the bypass by PERMISSION, not by the role slug', async () => {
-    const decision = await decide(
-      session({ role: 'custom-owner', permissions: ['org:projects:administer'] }),
-      'project:manage',
-      PROJECT
-    )
-    expect(decision).toMatchObject({ allowed: true, rule: 'org-admin-bypass' })
-  })
-
-  it('distinguishes a tenancy mismatch from a missing grant', async () => {
+  it('reads a missing grant as no', async () => {
     requireProjectAccess.mockRejectedValue(new NotFoundError())
-
-    findProjectTenancy.mockResolvedValue({ organizationId: 'org_other', deletedAt: null })
-    expect((await decide(session(), 'project:view', PROJECT)).rule).toBe('tenancy-mismatch')
-
-    findProjectTenancy.mockResolvedValue({ organizationId: 'org_1', deletedAt: null })
-    expect((await decide(session(), 'project:view', PROJECT)).rule).toBe('no-grant')
+    await expect(can(session(), 'project:view', PROJECT)).resolves.toBe(false)
   })
 
   it('denies a session with no active organization', async () => {
-    const decision = await decide(
-      session({ organizationId: null } as Partial<UserSession>),
-      'project:view',
-      PROJECT
-    )
-    expect(decision).toMatchObject({ allowed: false, rule: 'no-organization' })
+    await expect(
+      can(session({ organizationId: null } as Partial<UserSession>), 'project:view', PROJECT)
+    ).resolves.toBe(false)
+    expect(requireProjectAccess).not.toHaveBeenCalled()
   })
 
   it('propagates a non-authorization error instead of swallowing it as a denial', async () => {
     requireProjectAccess.mockRejectedValue(new Error('database down'))
-    await expect(decide(session(), 'project:view', PROJECT)).rejects.toThrow('database down')
+    await expect(can(session(), 'project:view', PROJECT)).rejects.toThrow('database down')
   })
 })
 
@@ -167,17 +137,10 @@ describe('authorize() denial shapes', () => {
 })
 
 describe('a closed project (ADR-0090)', () => {
-  it('a write is a named denial, not an error, so a capability flag reads false', async () => {
+  it('a write is a denial, not an error, so a capability flag reads false', async () => {
     const { projectClosedError } = await import('@/lib/projects/project-status')
     requireProjectAccess.mockRejectedValue(projectClosedError())
-    const decision = await decide(session(), 'project:documents:write', PROJECT)
-    expect(decision).toMatchObject({ allowed: false, rule: 'project-closed' })
     expect(await can(session(), 'project:documents:write', PROJECT)).toBe(false)
     await expect(authorize(session(), 'project:documents:write', PROJECT)).rejects.toBeInstanceOf(NotFoundError)
-  })
-
-  it('names the rule that lets a non-member read a closed project', async () => {
-    requireProjectAccess.mockResolvedValue({ role: 'project-viewer', closed: true, readsBecauseClosed: true })
-    expect(await decide(session(), 'project:view', PROJECT)).toMatchObject({ allowed: true, rule: 'closed-project-open' })
   })
 })

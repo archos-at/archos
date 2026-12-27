@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Check, Copy, ExternalLink } from 'lucide-react'
+import { Copy, ExternalLink } from 'lucide-react'
+import { ReceiptGlyph, ReceiptWord } from '@/components/motion/swap'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { mcpAppsCopy } from '@/i18n/namespaces/mcp-apps'
@@ -137,8 +138,10 @@ function CopyCitation({ text }: { text: string }) {
   const done = taken === text
   return (
     <Button variant="secondary" size="sm" data-testid="answer-evidence-copy" onClick={() => void copied(text).then((ok) => ok && setTaken(text))}>
-      {done ? <Check aria-hidden /> : <Copy aria-hidden />}
-      {t(done ? 'answerEvidence.copied' : 'answerEvidence.copy')}
+      <ReceiptGlyph done={done}>
+        <Copy aria-hidden />
+      </ReceiptGlyph>
+      <ReceiptWord done={done} word={t('answerEvidence.copy')} doneWord={t('answerEvidence.copied')} />
     </Button>
   )
 }

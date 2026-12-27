@@ -4,7 +4,7 @@ import { useLayoutStore } from '@/features/layout/store'
 
 const renderer = vi.fn()
 vi.mock('./render-diagram', () => ({
-  diagramRendererFor: () => renderer,
+  renderMermaid: (request: unknown) => renderer(request),
 }))
 
 import { useRenderedDiagram } from './use-rendered-diagram'

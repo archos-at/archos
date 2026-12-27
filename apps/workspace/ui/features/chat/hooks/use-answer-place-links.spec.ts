@@ -66,7 +66,7 @@ describe('useAnswerPlaceLinks', () => {
 
     await act(async () => view.result.current.links?.open?.('B', chip()))
 
-    expect(view.result.current.revisionPlace).toEqual({
+    expect(view.result.current.revision?.place).toEqual({
       document: { id: PLAN, name: 'Grundriss EG.pdf', shelf: 'stored' },
       page: 2,
       frame: 'page',
@@ -76,7 +76,7 @@ describe('useAnswerPlaceLinks', () => {
       label: 'B',
     })
     act(() => view.result.current.closeRevisionPlace())
-    expect(view.result.current.revisionPlace).toBeNull()
+    expect(view.result.current.revision).toBeNull()
   })
 
   it('gives the dialog the letter that was pressed, for focus to return to when it closes, though Safari never focused it', async () => {
@@ -89,9 +89,9 @@ describe('useAnswerPlaceLinks', () => {
 
     await act(async () => view.result.current.links?.open?.('B', letter))
 
-    expect(view.result.current.revisionOpener).toBe(letter)
+    expect(view.result.current.revision?.opener).toBe(letter)
     act(() => view.result.current.closeRevisionPlace())
-    expect(view.result.current.revisionOpener).toBeNull()
+    expect(view.result.current.revision).toBeNull()
     letter.remove()
     composer.remove()
   })

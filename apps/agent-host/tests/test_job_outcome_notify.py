@@ -27,7 +27,7 @@ class _Client:
     async def __aexit__(self, *exc) -> None:
         return None
 
-    async def post(self, url, *, json, headers):
+    async def request(self, _method, url, *, json, headers):
         type(self).calls.append({"url": url, "json": json, "headers": headers})
         return _Response(type(self).status_code)
 
@@ -42,7 +42,7 @@ def _configured(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_posts_the_outcome_by_backend_job_id() -> None:
-    with mock.patch("agent_host.jobs.outcome_notify.httpx.AsyncClient", _Client):
+    with mock.patch("agent_host.internal_api.httpx.AsyncClient", _Client):
         accepted = await notify_job_outcome(job_id="job-1", usage_context=USAGE, status="failure", error="boom")
 
     assert accepted is True
@@ -55,7 +55,7 @@ async def test_posts_the_outcome_by_backend_job_id() -> None:
 
 @pytest.mark.asyncio
 async def test_skips_without_a_tenant_or_a_token(monkeypatch) -> None:
-    with mock.patch("agent_host.jobs.outcome_notify.httpx.AsyncClient", _Client):
+    with mock.patch("agent_host.internal_api.httpx.AsyncClient", _Client):
         assert await notify_job_outcome(job_id="job-3", usage_context={}, status="success") is False
         monkeypatch.delenv("INTERNAL_API_TOKEN")
         assert await notify_job_outcome(job_id="job-3", usage_context=USAGE, status="success") is False
@@ -65,36 +65,32 @@ async def test_skips_without_a_tenant_or_a_token(monkeypatch) -> None:
 @pytest.mark.asyncio
 async def test_never_raises_when_the_bff_is_unreachable() -> None:
     class _Broken(_Client):
-        async def post(self, url, *, json, headers):
+        async def request(self, _method, url, *, json, headers):
             raise ConnectionError("frontend down")
 
-    with mock.patch("agent_host.jobs.outcome_notify.httpx.AsyncClient", _Broken):
+    with mock.patch("agent_host.internal_api.httpx.AsyncClient", _Broken):
         assert await notify_job_outcome(job_id="job-4", usage_context=USAGE, status="interrupted") is False
 
 
 @pytest.mark.asyncio
 async def test_a_finished_report_rides_along_for_filing_as_the_requester() -> None:
-    with mock.patch("agent_host.jobs.outcome_notify.httpx.AsyncClient", _Client):
+    with mock.patch("agent_host.internal_api.httpx.AsyncClient", _Client):
         await notify_job_outcome(
             job_id="job-1",
             usage_context=USAGE,
             status="success",
             report="# Bericht",
-            cards=[{"type": "legal_basis", "title": "OIB-RL 2"}],
         )
 
-    call = _Client.calls[0]
-    assert call["json"]["report"] == "# Bericht"
-    assert call["json"]["cards"] == [{"type": "legal_basis", "title": "OIB-RL 2"}]
+    assert _Client.calls[0]["json"]["report"] == "# Bericht"
 
 
 @pytest.mark.asyncio
 async def test_no_report_means_no_report_key() -> None:
-    with mock.patch("agent_host.jobs.outcome_notify.httpx.AsyncClient", _Client):
-        await notify_job_outcome(job_id="job-1", usage_context=USAGE, status="interrupted", cards=[{"x": 1}])
+    with mock.patch("agent_host.internal_api.httpx.AsyncClient", _Client):
+        await notify_job_outcome(job_id="job-1", usage_context=USAGE, status="interrupted")
 
     assert "report" not in _Client.calls[0]["json"]
-    assert "cards" not in _Client.calls[0]["json"]
 
 
 @pytest.fixture
@@ -114,7 +110,7 @@ async def test_a_writer_without_the_run_context_reports_under_the_submit_tenant(
 
     create_job_access("job-1", Principal(type="jwt", sub="user-1"), access_db_url, None, None, "org-1")
 
-    with mock.patch("agent_host.jobs.outcome_notify.httpx.AsyncClient", _Client):
+    with mock.patch("agent_host.internal_api.httpx.AsyncClient", _Client):
         accepted = await notify_job_outcome_from_access(job_id="job-1", db_url=access_db_url, status="interrupted")
 
     assert accepted is True
@@ -130,7 +126,7 @@ async def test_no_tenant_on_record_reports_nothing(access_db_url) -> None:
 
     create_job_access("job-1", Principal(type="jwt", sub="user-1"), access_db_url)
 
-    with mock.patch("agent_host.jobs.outcome_notify.httpx.AsyncClient", _Client):
+    with mock.patch("agent_host.internal_api.httpx.AsyncClient", _Client):
         assert await notify_job_outcome_from_access(job_id="job-1", db_url=access_db_url, status="failure") is False
         assert await notify_job_outcome_from_access(job_id="nope", db_url=access_db_url, status="failure") is False
 
@@ -140,7 +136,7 @@ async def test_no_tenant_on_record_reports_nothing(access_db_url) -> None:
 class _Sequence(_Client):
     statuses: list = []
 
-    async def post(self, url, *, json, headers):
+    async def request(self, _method, url, *, json, headers):
         type(self).calls.append({"url": url, "json": json, "headers": headers})
         answer = type(self).statuses.pop(0)
         if isinstance(answer, BaseException):
@@ -152,7 +148,7 @@ class TestTheReportIsRetriedBriefly:
     @pytest.mark.asyncio
     async def test_a_restarting_bff_is_asked_again_until_it_answers(self) -> None:
         _Sequence.statuses = [ConnectionError("frontend restarting"), 503, 200]
-        with mock.patch("agent_host.jobs.outcome_notify.httpx.AsyncClient", _Sequence):
+        with mock.patch("agent_host.internal_api.httpx.AsyncClient", _Sequence):
             accepted = await notify_job_outcome(job_id="job-1", usage_context=USAGE, status="success")
 
         assert accepted is True
@@ -162,14 +158,14 @@ class TestTheReportIsRetriedBriefly:
     @pytest.mark.asyncio
     async def test_the_attempts_are_bounded(self) -> None:
         _Sequence.statuses = [500, 502, 503]
-        with mock.patch("agent_host.jobs.outcome_notify.httpx.AsyncClient", _Sequence):
+        with mock.patch("agent_host.internal_api.httpx.AsyncClient", _Sequence):
             assert await notify_job_outcome(job_id="job-1", usage_context=USAGE, status="failure") is False
         assert len(_Sequence.calls) == 3
 
     @pytest.mark.asyncio
     async def test_a_run_not_recorded_yet_is_retried_when_the_job_has_a_run(self) -> None:
         _Sequence.statuses = [404, 404, 200]
-        with mock.patch("agent_host.jobs.outcome_notify.httpx.AsyncClient", _Sequence):
+        with mock.patch("agent_host.internal_api.httpx.AsyncClient", _Sequence):
             accepted = await notify_job_outcome(job_id="job-1", usage_context=USAGE, status="success", expect_run=True)
         assert accepted is True
         assert len(_Sequence.calls) == 3
@@ -177,14 +173,14 @@ class TestTheReportIsRetriedBriefly:
     @pytest.mark.asyncio
     async def test_a_job_without_a_run_takes_the_first_404_as_the_answer(self) -> None:
         _Sequence.statuses = [404]
-        with mock.patch("agent_host.jobs.outcome_notify.httpx.AsyncClient", _Sequence):
+        with mock.patch("agent_host.internal_api.httpx.AsyncClient", _Sequence):
             assert await notify_job_outcome(job_id="job-2", usage_context=USAGE, status="success") is False
         assert len(_Sequence.calls) == 1
 
     @pytest.mark.asyncio
     async def test_a_refusal_is_not_asked_twice(self) -> None:
         _Sequence.statuses = [400]
-        with mock.patch("agent_host.jobs.outcome_notify.httpx.AsyncClient", _Sequence):
+        with mock.patch("agent_host.internal_api.httpx.AsyncClient", _Sequence):
             accepted = await notify_job_outcome(job_id="job-1", usage_context=USAGE, status="success", expect_run=True)
         assert accepted is False
         assert len(_Sequence.calls) == 1

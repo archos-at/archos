@@ -1,17 +1,27 @@
 import { act, render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
 import { RAIL_CHAT_LIMIT, useRailChats } from '@/components/shell/rail-chats'
-import { useRailSide } from '@/components/shell/rail-side'
+import { useRailSide, type RailSide } from '@/components/shell/rail-side'
 import { recordRecentProject } from '@/components/shell/recent-projects'
 import { useChatStore } from '@/features/chat/store'
 import type { Conversation } from '@/features/chat/types'
 import { useLayoutStore } from '../store'
+import type { ConversationActivity } from '@/lib/turns/conversation-activity'
+import type { CollaborationEvent } from '@/lib/events/types'
 import { RailChatsProvider } from './rail-chats-provider'
 
 const replace = vi.fn()
 vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }))
 vi.mock('next/navigation', () => ({ usePathname: () => '', useRouter: () => ({ replace }) }))
+
+let live: { onEvent?: (event: CollaborationEvent) => void; onRefresh?: () => void } = {}
+vi.mock('@/features/collaboration/live-events', () => ({
+  useLiveEvents: (options: typeof live) => {
+    live = options
+    return { connected: true }
+  },
+}))
 
 const day = (n: number): Date => new Date(2026, 10, n)
 
@@ -38,10 +48,10 @@ const confirmEverySide = (): void => {
   useChatStore.setState({ serverSides: { 'personal:': listing, 'project:p1': listing, 'project:p2': listing } })
 }
 
-const show = (pathname: string, { confirmed = true }: { confirmed?: boolean } = {}) => {
+const show = (pathname: string, { confirmed = true, lastSide }: { confirmed?: boolean; lastSide?: RailSide } = {}) => {
   if (confirmed) confirmEverySide()
   return render(
-    <RailChatsProvider projectIds={['p1', 'p2']} pathname={pathname}>
+    <RailChatsProvider projectIds={['p1', 'p2']} lastSide={lastSide} pathname={pathname}>
       <Probe />
     </RailChatsProvider>
   )
@@ -89,7 +99,7 @@ describe('RailChatsProvider', () => {
       conversations: [...useChatStore.getState().conversations, conversation('alone', day(10), { projectId: null })],
     })
     show('/app/projects/p1/files')
-    expect(captured?.items.map((item) => item.id)).toEqual(['untitled', 'c7', 'c6', 'c5', 'c4', 'c3', 'c2', 'c1'])
+    expect(captured?.items.map((item) => item.id)).toEqual(['untitled', 'c7', 'c6', 'c5', 'c4'])
     expect(captured?.items.find((item) => item.id === 'untitled')?.title).toBe('Untitled chat')
     expect(captured?.items.find((item) => item.id === 'c7')?.href).toBe('/app/projects/p1/chat?session=c7')
     expect(captured?.allHref).toBe('/app/projects/p1/chat')
@@ -161,20 +171,21 @@ describe('RailChatsProvider', () => {
     expect(selectConversation).toHaveBeenCalledWith('c4')
   })
 
-  test('outside a project there is no source', () => {
-    show('/app/projects')
-    expect(captured).toBeNull()
-    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+  test('on a page of the office the chats of the side they came from stay, none of them open', () => {
+    show('/app/inbox', { lastSide: { mode: 'project', projectId: 'p1' } })
+    expect(captured?.allHref).toBe('/app/projects/p1/chat')
+    expect(captured?.items.map((item) => item.id)).toContain('c4')
+    expect(captured?.items.some((item) => item.current)).toBe(false)
   })
 
   test('a row carries what its chat is doing, so the rail can show it from any page', () => {
-    useChatStore.setState({ turns: {}, unseenAnswers: { c2: 'answered' } })
+    useChatStore.setState({ turns: {}, unseenAnswers: { c5: 'answered' } })
     useChatStore.getState().beginTurn('c4', 'turn-1')
     show('/app/projects/p1/files')
     const activityOf = (id: string) => captured?.items.find((item) => item.id === id)?.activity
     expect(activityOf('c4')).toBe('working')
-    expect(activityOf('c2')).toBe('answered')
-    expect(activityOf('c3')).toBeNull()
+    expect(activityOf('c5')).toBe('answered')
+    expect(activityOf('c6')).toBeNull()
   })
 
   test('a row renames its chat, and deletes it only after the question, leaving the chat page when it was open', async () => {
@@ -195,31 +206,100 @@ describe('RailChatsProvider', () => {
     expect(replace).toHaveBeenCalledWith('/app/projects/p1/chat')
   })
 
-  describe('at most eight chats a side, the open one always among them', () => {
-    const many = (count: number) => Array.from({ length: count }, (_, i) => conversation(`m${i}`, day(30 - i)))
+  describe('five chats a side: those that need the person first, then the newest', () => {
+    const many = (count: number, calling: Record<string, ConversationActivity> = {}) => {
+      useChatStore.setState({ turns: {}, unseenAnswers: {}, chatOnScreen: null })
+      return Array.from({ length: count }, (_, i) =>
+        conversation(`m${i}`, day(30 - i), {
+          attention: calling[`m${i}`]
+            ? {
+                messageId: `m${i}-last`,
+                saidAt: new Date(),
+                waits: calling[`m${i}`] === 'waiting',
+                unread: calling[`m${i}`] === 'failed' ? 'failed' : calling[`m${i}`] === 'answered' ? 'answered' : null,
+              }
+            : null,
+        })
+      )
+    }
+    const listed = () => captured?.items.map((item) => item.id)
 
-    test('eight at most, the newest, and „Alle Chats“ while there are more', () => {
+    test('the five newest when none calls', () => {
       useChatStore.setState({ conversations: many(12), currentConversation: null })
       show('/app/projects/p1/files')
-      expect(RAIL_CHAT_LIMIT).toBe(8)
-      expect(captured?.items.map((item) => item.id)).toEqual(['m0', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7'])
-      expect(captured?.more).toBe(true)
+      expect(RAIL_CHAT_LIMIT).toBe(5)
+      expect(listed()).toEqual(['m0', 'm1', 'm2', 'm3', 'm4'])
     })
 
-    test('the open chat stays when it is older than the eighth: the seven newest and it', () => {
+    test('an old chat that waits or whose answer broke off stands on top; an unread answer keeps its place in time', () => {
+      useChatStore.setState({ conversations: many(12, { m9: 'waiting', m7: 'failed', m2: 'answered' }), currentConversation: null })
+      show('/app/projects/p1/files')
+      expect(listed()).toEqual(['m7', 'm9', 'm0', 'm1', 'm2'])
+      expect(captured?.items.map((item) => item.activity)).toEqual(['failed', 'waiting', null, null, 'answered'])
+    })
+
+    test('more than five that need the person are all listed', () => {
+      const all: Record<string, ConversationActivity> = Object.fromEntries([3, 4, 5, 6, 7, 8].map((n) => [`m${n}`, 'waiting']))
+      useChatStore.setState({ conversations: many(12, all), currentConversation: null })
+      show('/app/projects/p1/files')
+      expect(listed()).toEqual(['m3', 'm4', 'm5', 'm6', 'm7', 'm8'])
+    })
+
+    test('the open chat stays when it is older: the four newest and it', () => {
       const chats = many(12)
       useChatStore.setState({ conversations: chats, currentConversation: chats[10]! })
       show('/app/projects/p1/chat')
-      const ids = captured?.items.map((item) => item.id)
-      expect(ids).toEqual(['m0', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm10'])
+      expect(listed()).toEqual(['m0', 'm1', 'm2', 'm3', 'm10'])
       expect(captured?.items.at(-1)?.current).toBe(true)
     })
+  })
 
-    test('no „Alle Chats“ when every chat is listed', () => {
-      useChatStore.setState({ conversations: many(5), currentConversation: null })
+  describe('news from elsewhere', () => {
+    const waiting = { messageId: 'last', saidAt: new Date(), waits: true, unread: null }
+
+    test('the switch learns how many of the person’s own chats wait on the side it leads to', () => {
+      recordRecentProject('p1')
+      useChatStore.setState({
+        turns: {},
+        conversations: [
+          conversation('mine', day(9), { attention: waiting }),
+          conversation('by-the-agent', day(9), { attention: waiting, startedByAgent: true }),
+          conversation('other-project', day(9), { projectId: 'p2', attention: waiting }),
+          conversation('personal', day(9), { projectId: null, attention: waiting }),
+          conversation('quiet', day(9)),
+        ],
+      })
+      show('/app/personal-shelf')
+      expect(captured?.callingOnOtherSide).toBe(1)
+      show('/app/projects/p2/files')
+      expect(captured?.callingOnOtherSide).toBe(1)
+    })
+
+    test('something said on another device loads both sides again, once for several events, and never for the chat being read', async () => {
+      vi.useFakeTimers()
+      onTestFinished(() => void vi.useRealTimers())
+      const expireServerSides = vi.fn()
+      useChatStore.setState({ expireServerSides, chatOnScreen: 'c1' })
+      const said = (conversationId: string): CollaborationEvent => ({ kind: 'conversation.message', conversationId, authorUserId: null, messageId: 'm' })
+      recordRecentProject('p1')
       show('/app/projects/p1/files')
-      expect(captured?.items).toHaveLength(5)
-      expect(captured?.more).toBe(false)
+      loadServerConversations.mockClear()
+
+      act(() => live.onEvent?.(said('c1')))
+      act(() => void vi.advanceTimersByTime(2_000))
+      expect(loadServerConversations).not.toHaveBeenCalled()
+
+      act(() => {
+        live.onEvent?.(said('c2'))
+        live.onEvent?.(said('c3'))
+        live.onRefresh?.()
+      })
+      act(() => void vi.advanceTimersByTime(2_000))
+      expect(expireServerSides).toHaveBeenCalledOnce()
+      expect(loadServerConversations.mock.calls).toEqual([
+        ['p1', 'project'],
+        [undefined, 'personal'],
+      ])
     })
   })
 
@@ -276,7 +356,7 @@ describe('RailChatsProvider', () => {
       show('/app/personal-shelf')
       expect(captured?.items.map((item) => item.id)).toEqual(['mine-personal'])
 
-      act(() => useRailSide.getState().begin({ mode: 'project', projectId: 'p1' }))
+      act(() => useRailSide.getState().begin({ mode: 'project', projectId: 'p1', path: '/app/projects/p1/chat' }))
 
       expect(captured?.items.map((item) => item.id)).toEqual(['in-p1'])
       expect(captured?.allHref).toBe('/app/projects/p1/chat')

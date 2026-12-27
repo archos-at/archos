@@ -39,7 +39,7 @@ function reviewWithMeasuring() {
 }
 
 const wrapper = ({ children }: { children: ReactNode }) => (
-  <I18nProvider initialLocale="en" fixedLocale>
+  <I18nProvider initialLocale="en">
     {children}
   </I18nProvider>
 )

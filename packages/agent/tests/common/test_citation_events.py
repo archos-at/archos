@@ -126,16 +126,15 @@ class TestBuildTurnEvents:
         assert ungrounded.to_payload()["severity"] == "error"
         assert ungrounded.detail["source_count"] == 5
 
-    def test_fallback_and_capped_confidence_are_informational(self) -> None:
+    def test_capped_confidence_is_informational(self) -> None:
         events = build_turn_events(
             source_count=1,
             cited_count=1,
-            fallback_used=True,
             confidence_capped_reason="quote_unverified",
         )
-        by_kind = {event.kind: event for event in events}
-        assert by_kind["citation_fallback"].to_payload()["severity"] == "info"
-        assert by_kind["confidence_capped"].reasons == {"quote_unverified": 1}
+        capped = next(event for event in events if event.kind == "confidence_capped")
+        assert capped.to_payload()["severity"] == "info"
+        assert capped.reasons == {"quote_unverified": 1}
 
     def test_a_bad_turn_emits_every_applicable_row_once(self) -> None:
         events = build_turn_events(
@@ -144,7 +143,6 @@ class TestBuildTurnEvents:
             removed_citations=[{"reason": "unverifiable"}],
             unverified_quote_count=1,
             grounded=False,
-            fallback_used=False,
             confidence_capped_reason="ungrounded",
         )
         assert _kinds(events) == [
@@ -169,21 +167,21 @@ class TestBuildTurnEvents:
         assert detail["tools"] == {"base_corpus_search": 1, "ris_search_tool": 1}
 
 
+def _identity(monkeypatch: pytest.MonkeyPatch, organization_id: str | None, conversation_id: str | None) -> None:
+    identity = {"organization_id": organization_id, "conversation_id": conversation_id}
+    monkeypatch.setattr(citation_events, "_read_identity", lambda: dict(identity))
+
+
 class TestEmission:
     @pytest.fixture(autouse=True)
     def _no_context(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("INTERNAL_API_TOKEN", "test-token")
         monkeypatch.delenv("CITATION_EVENTS_ENABLED", raising=False)
 
-    def test_record_turn_posts_one_batch_with_every_event(self) -> None:
+    def test_record_turn_posts_one_batch_with_every_event(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        _identity(monkeypatch, "org_1", "conv_1")
         with patch.object(citation_events._post_executor, "submit") as submit:
-            payload = record_turn(
-                agent="shallow",
-                source_count=2,
-                cited_count=0,
-                grounded=False,
-                identity={"organization_id": "org_1", "conversation_id": "conv_1"},
-            )
+            payload = record_turn(agent="shallow", source_count=2, cited_count=0, grounded=False)
         assert payload is not None
         assert payload["organizationId"] == "org_1"
         assert payload["conversationId"] == "conv_1"
@@ -210,40 +208,31 @@ class TestEmission:
         assert payload["jobId"] == "job-xyz"
         assert payload["organizationId"] == "org_from_profiler"
 
-    def test_explicit_identity_wins_over_the_profiler(self) -> None:
+    def test_the_identity_of_the_request_wins_over_the_profiler(self, monkeypatch: pytest.MonkeyPatch) -> None:
         class _FakeProfiler:
             organization_id = "org_from_profiler"
             conversation_id = None
             turn_id = "turn-abc"
             job_id = None
 
+        _identity(monkeypatch, "org_request", None)
         with patch.object(citation_events, "_active_profiler", return_value=_FakeProfiler()):
-            payload = record_turn(
-                agent="deep",
-                source_count=1,
-                cited_count=1,
-                identity={"organization_id": "org_explicit", "conversation_id": None},
-            )
+            payload = record_turn(agent="deep", source_count=1, cited_count=1)
         assert payload is not None
-        assert payload["organizationId"] == "org_explicit"
+        assert payload["organizationId"] == "org_request"
 
     def test_turn_id_falls_back_to_a_uuid_without_a_profiler(self) -> None:
         with patch.object(citation_events, "_active_profiler", return_value=None):
-            payload = record_turn(agent="shallow", source_count=1, cited_count=1, identity={})
+            payload = record_turn(agent="shallow", source_count=1, cited_count=1)
         assert payload is not None
         assert len(payload["turnId"]) == 36
 
     def test_disabling_the_flag_emits_nothing(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("CITATION_EVENTS_ENABLED", "false")
-        assert record_turn(agent="shallow", source_count=1, cited_count=1, identity={}) is None
+        assert record_turn(agent="shallow", source_count=1, cited_count=1) is None
 
     def test_record_empty_registry_emits_the_error_row(self) -> None:
-        payload = record_empty_registry(
-            agent="deep",
-            unavailable_tools=["ris_search_tool"],
-            available_count=0,
-            identity={},
-        )
+        payload = record_empty_registry(agent="deep", unavailable_tools=["ris_search_tool"], available_count=0)
         assert payload is not None
         assert [event["kind"] for event in payload["events"]] == ["registry_empty"]
         event = payload["events"][0]
@@ -252,7 +241,7 @@ class TestEmission:
 
     def test_a_broken_event_build_never_reaches_the_answer_path(self) -> None:
         with patch.object(citation_events, "build_turn_events", side_effect=RuntimeError("boom")):
-            assert record_turn(agent="shallow", source_count=1, cited_count=1, identity={}) is None
+            assert record_turn(agent="shallow", source_count=1, cited_count=1) is None
 
     def test_a_failing_post_never_raises(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("INTERNAL_API_TOKEN", raising=False)
@@ -321,4 +310,4 @@ class TestTransportHardening:
 
     def test_record_empty_registry_never_raises_on_a_build_failure(self) -> None:
         with patch.object(citation_events, "CitationEvent", side_effect=RuntimeError("boom")):
-            assert record_empty_registry(agent="deep", available_count=0, identity={}) is None
+            assert record_empty_registry(agent="deep", available_count=0) is None

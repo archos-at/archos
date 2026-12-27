@@ -109,6 +109,19 @@ describe('EffortDial', () => {
     expect(screen.getByTestId('effort-dial-trigger')).toHaveTextContent('Medium')
   })
 
+  it('asks for the organization default again after a read that failed', async () => {
+    const fetchMock = vi.fn(async () => new Response('nope', { status: 500 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const first = render(<EffortDial conversationId="c1" />)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    first.unmount()
+
+    mockOrgSettings({ chatReasoningEffort: 'low' })
+    render(<EffortDial conversationId="c1" />)
+
+    await waitFor(() => expect(screen.getByTestId('effort-dial-trigger')).toHaveAccessibleName(expect.stringContaining('Low')))
+  })
+
   it('hands the focus to the field it is given when it hides while focused', async () => {
     mockOrgSettings({})
     const field = { current: null as HTMLTextAreaElement | null }

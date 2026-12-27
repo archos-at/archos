@@ -45,12 +45,10 @@ const baseProps = {
   projects: [project('p1'), project('p2')],
   authRequired: false,
   canManageOrganization: false,
-  canViewOrganization: false,
   canManagePlatform: false,
   canAccessOfficeShelf: true,
   canAccessInbox: true,
   showAutomation: false,
-  showModels: false,
   tours: { welcome: false, project: false },
   overlay: null,
 }

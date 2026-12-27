@@ -5,6 +5,9 @@ import { toast } from 'sonner'
 import { server } from '@/mocks/server'
 import { onDocumentsChanged } from '@/lib/documents/document-changes'
 import { INGEST_ALREADY_DONE, INGEST_RUNNING } from '@/lib/documents/reingest-codes'
+import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
+import { NAME_TAKEN_REASON } from '@/lib/documents/name-taken'
+import { FOLDER_DELETED_REASON, IFC_IN_RESTRICTED_FOLDER } from '@/lib/projects/folder-bin-codes'
 import { useDocumentActions } from './use-document-actions'
 
 const DOCUMENT = { id: 'doc-1', filename: 'Einreichplan_EG.pdf', displayName: null, status: 'processing' }
@@ -84,24 +87,28 @@ describe('useDocumentActions — reingest refusals', () => {
 })
 
 describe('useDocumentActions — move refusals', () => {
-  it('says why an IFC model cannot go into a restricted folder, instead of "try again" (ADR-0087)', async () => {
-    server.use(
-      http.patch('/api/documents/doc-1/folder', () =>
-        HttpResponse.json({ error: 'IFC models cannot be filed in a restricted folder yet', code: 'CONFLICT' }, { status: 409 })
-      )
-    )
+  const refusedMove = async (details: Record<string, unknown>) => {
+    server.use(http.patch('/api/documents/doc-1/folder', () => HttpResponse.json({ error: 'refused', code: 'CONFLICT', details }, { status: 409 })))
     const error = vi.spyOn(toast, 'error')
     const onMoved = vi.fn()
     const hook = renderHook(() => useDocumentActions({ document: DOCUMENT, scope: 'files', onMoved }))
-
     let moved: boolean | null = null
     await act(async () => {
       moved = await hook.result.current.move('f-restricted', 'Verwaltung')
     })
-
     expect(moved).toBe(false)
-    expect(error).toHaveBeenCalledWith(expect.stringMatching(/not everyone may read yet|den nicht alle lesen dürfen/))
     expect(onMoved).not.toHaveBeenCalled()
+    return error.mock.lastCall?.[0]
+  }
+
+  it.each([
+    ['an IFC model cannot go into a restricted folder (ADR-0087)', { code: IFC_IN_RESTRICTED_FOLDER }, /not everyone may read yet/],
+    ['the folder holds a document of that name the person may not see', { reason: NAME_TAKEN_REASON }, '“Verwaltung” already has a document named “Einreichplan_EG.pdf”.'],
+    ['a legal hold keeps it from becoming a revision of another', { reason: LEGAL_HOLD_REASON }, /“Einreichplan_EG\.pdf” is under a legal hold/],
+    ['the folder was deleted', { reason: FOLDER_DELETED_REASON }, /that folder no longer exists/],
+    ['something it has no words for', {}, 'The document could not be moved. Please try again.'],
+  ])('says so when %s', async (_why, details, words) => {
+    expect(await refusedMove(details)).toEqual(typeof words === 'string' ? expect.stringContaining(words) : expect.stringMatching(words))
   })
 })
 

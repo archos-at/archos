@@ -313,6 +313,25 @@ describe.skipIf(!url)('texts attached in the change request (ADR-0165)', () => {
       expect(corpus.titles.get(name)).toBe('OIB-Richtlinie 1, April 2019')
     })
 
+    it('takes a replaced text out of the corpus, and brings it back when the replacement is rolled back', async () => {
+      const first = await draft('replaced')
+      await service.proposePlatformRecords(AUTHOR, first.id, { records: [...first.records, first.manifestation], dryRun: false })
+      const upload = async (id: string, print: string) => (await texts.uploadPlatformText(AUTHOR, id, first.manifestationKey, pdf(`${print}.pdf`, print))).text.corpusFile
+      const old = await upload(first.id, 'first print')
+      expect((await publish(first.id)).unreleasedFiles).toEqual([])
+
+      const second = await redraft(first)
+      const next = await upload(second, 'second print')
+      expect((await publish(second)).unreleasedFiles).toEqual([old])
+
+      const back = await release.rollbackChangeRequest(second, 'the first print was right', { by: EXPERT.userId, decisionSource: 'app' })
+      expect(back.unreleasedFiles).toEqual([next])
+      expect(back.indexRuns).toHaveLength(1)
+      await indexing.runPlatformTextIndex(fixed.platformOrg, { runId: back.indexRuns[0] as string }, { last: true })
+      expect(corpus.reingested.at(-1)).toBe(old)
+      expect(corpus.reingested).not.toContain(next)
+    })
+
     it('retries a run whose text the corpus keeps no row for yet, and titles it then', async () => {
       const { id, records, manifestation, manifestationKey } = await draft('untitled')
       await service.proposePlatformRecords(AUTHOR, id, { records: [...records, manifestation], dryRun: false })

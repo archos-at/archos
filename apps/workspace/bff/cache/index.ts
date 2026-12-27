@@ -15,24 +15,6 @@ if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
 if ARGV[3] then redis.call('SET', KEYS[1], ARGV[3], 'PX', ARGV[2]) else redis.call('DEL', KEYS[1]) end
 return 1`
 
-export interface CacheCounters {
-  hits: number
-  misses: number
-  errors: number
-}
-
-const counters: CacheCounters = { hits: 0, misses: 0, errors: 0 }
-
-export function readCacheCounters(): CacheCounters {
-  return { ...counters }
-}
-
-export function resetCacheCounters(): void {
-  counters.hits = 0
-  counters.misses = 0
-  counters.errors = 0
-}
-
 const MAX_LOCAL_ENTRIES = 5000
 
 interface LocalEntry {
@@ -179,25 +161,17 @@ export async function getCached<T>(
 ): Promise<T> {
   try {
     const hit = await store.get(key)
-    if (hit !== null) {
-      const parsed = JSON.parse(hit) as T
-      counters.hits += 1
-      return parsed
-    }
+    if (hit !== null) return JSON.parse(hit) as T
   } catch (error) {
-    counters.errors += 1
-    counters.misses += 1
     console.warn(`[cache] read failed for ${key}:`, error)
     return loader()
   }
 
-  counters.misses += 1
   const value = await loader()
   const ttl = value === null || value === undefined ? (options?.negativeTtlMs ?? ttlMs) : ttlMs
   try {
     await store.set(key, JSON.stringify(value ?? null), ttl)
   } catch (error) {
-    counters.errors += 1
     console.warn(`[cache] write failed for ${key}:`, error)
   }
   return value
@@ -207,7 +181,6 @@ export async function setCached<T>(key: string, value: T, ttlMs: number): Promis
   try {
     await store.set(key, JSON.stringify(value ?? null), ttlMs)
   } catch (error) {
-    counters.errors += 1
     console.warn(`[cache] direct write failed for ${key}:`, error)
   }
 }
@@ -216,7 +189,6 @@ export async function setCachedOrRefuse<T>(key: string, value: T, ttlMs: number)
   try {
     await store.set(key, JSON.stringify(value ?? null), ttlMs)
   } catch (error) {
-    counters.errors += 1
     throw new CacheUnavailableError(key, error)
   }
 }
@@ -227,7 +199,6 @@ export async function incrementCounter(key: string, by: number, ttlMs: number): 
     const total = await store.increment(key, by, ttlMs)
     return Number.isFinite(total) ? total : null
   } catch (error) {
-    counters.errors += 1
     console.warn(`[cache] counter increment failed for ${key}:`, error)
     return null
   }
@@ -237,7 +208,6 @@ export async function invalidateCached(key: string): Promise<void> {
   try {
     await store.delete(key)
   } catch (error) {
-    counters.errors += 1
     console.warn(`[cache] invalidate failed for ${key}:`, error)
   }
 }
@@ -247,7 +217,6 @@ export async function invalidateCachedPrefix(prefix: string): Promise<boolean> {
     await store.deletePrefix(prefix)
     return true
   } catch (error) {
-    counters.errors += 1
     console.warn(`[cache] prefix invalidate failed for ${prefix}:`, error)
     return false
   }
@@ -265,7 +234,6 @@ export async function claimOrRefuse(key: string, owner: string, ttlMs: number): 
     if (!store.setIfAbsent) throw new Error('the store cannot hold a claim')
     return await store.setIfAbsent(key, owner, ttlMs)
   } catch (error) {
-    counters.errors += 1
     const holder = await store.get(key).catch(() => null)
     if (holder === null) throw new CacheUnavailableError(key, error)
     return holder === owner
@@ -288,7 +256,6 @@ export async function changeCachedOrRefuse<T>(key: string, ttlMs: number, change
     }
     throw new Error('the value kept changing')
   } catch (error) {
-    counters.errors += 1
     throw new CacheUnavailableError(key, error)
   }
 }
@@ -299,7 +266,6 @@ export async function releaseClaim(key: string, owner: string): Promise<boolean>
     await store.swap(key, owner, null, 1)
     return true
   } catch (error) {
-    counters.errors += 1
     console.warn(`[cache] a claim was not released for ${key}:`, error)
     return false
   }
@@ -310,20 +276,14 @@ export async function getCachedOrRefuse<T>(key: string, ttlMs: number, loader: (
   try {
     hit = await store.get(key)
   } catch (error) {
-    counters.errors += 1
     throw new CacheUnavailableError(key, error)
   }
-  if (hit !== null) {
-    counters.hits += 1
-    return JSON.parse(hit) as T
-  }
-  counters.misses += 1
+  if (hit !== null) return JSON.parse(hit) as T
   const value = await loader()
   if (!keep(value)) return value
   try {
     await store.set(key, JSON.stringify(value ?? null), ttlMs)
   } catch (error) {
-    counters.errors += 1
     console.warn(`[cache] write failed for ${key}:`, error)
   }
   return value

@@ -8,23 +8,22 @@
  * said earlier, and shares no key with a case of any other pack.
  */
 
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { graphFromProposals } from '../chain/from-proposals'
 import { recordIdOf } from '../platform/records'
+import { packRecords } from '../platform/testing/packs'
 import { validateProposal, type KnownRecord } from '../platform/validate'
-import { proposedRecordSchema, type ProposedRecord } from '../platform/wire'
+import type { ProposedRecord } from '../platform/wire'
 import { scoreGoldenCase, scoreGoldenConversation, turnsOf } from './score'
 import type { GoldenCase } from '../wire/golden-case'
 
 const ROOT = join(process.cwd(), '..', '..')
-const pack = (name: string): ProposedRecord[] =>
-  proposedRecordSchema.array().parse(JSON.parse(readFileSync(join(ROOT, 'configs', 'knowledge-packs', name), 'utf8')).records)
 
 type GoldenRecord = Extract<ProposedRecord, { type: 'golden_case' }>
-const lawRecords = [...pack('eu.json'), ...pack('at.json')]
-const cases = pack('at-project-work-golden-cases.json') as GoldenRecord[]
+const lawRecords = [...packRecords('eu.json'), ...packRecords('at.json')]
+const cases = packRecords('at-project-work-golden-cases.json') as GoldenRecord[]
 
 const asCase = (record: GoldenRecord): GoldenCase => record as unknown as GoldenCase
 
@@ -32,7 +31,7 @@ describe('the project-work golden cases', () => {
   it('are golden cases under keys no two packs share', () => {
     const packs = readdirSync(join(ROOT, 'configs', 'knowledge-packs')).filter((name) => name.endsWith('golden-cases.json'))
     expect(packs).toContain('at-project-work-golden-cases.json')
-    const records = packs.flatMap(pack)
+    const records = packs.flatMap(packRecords)
     expect(records.filter((record) => record.type !== 'golden_case')).toEqual([])
     const keys = records.map((record) => (record as GoldenRecord).key)
     expect(keys.filter((key, index) => keys.indexOf(key) !== index)).toEqual([])

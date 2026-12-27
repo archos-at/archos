@@ -9,10 +9,7 @@ import {
   updateReviewRequestSchema,
 } from '@/lib/drawing-reviews/wire'
 import type { AgentOperation } from '../operation'
-
-const documentParams = z.object({
-  id: z.string().describe('The document id, from a project document listing or workspace-search.'),
-})
+import { documentParams } from './document-params'
 
 export const drawingReviewOperations = [
   {
@@ -71,7 +68,7 @@ export const drawingReviewOperations = [
     name: 'annotation-remind',
     domain: 'review',
     summary: 'Remind whoever holds an item to move it',
-    description: 'Tells the person the item waits on now. Refused when it waits on nobody else.',
+    description: 'Tells the person the item waits on now. Refused when it waits on nobody else, or on a guest of the review, who has no inbox.',
     method: 'POST',
     path: '/api/documents/[id]/annotations/[annotationId]/remind',
     params: documentParams.extend({ annotationId: z.string().describe('The issue (annotation) id, from issue-get.') }),

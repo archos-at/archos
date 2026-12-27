@@ -58,6 +58,21 @@ describe('AddDocumentDialog', () => {
     expect(guessFromName('fire_guide.pdf', works)).toEqual({ workKey: null, label: null, title: 'fire guide' })
   })
 
+  test('a percent sign in a file name or an address is part of the name', async () => {
+    serve(undefined, { works: [] })
+    const user = userEvent.setup()
+    renderDialog()
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    await user.type(screen.getByLabelText('URL of the PDF'), 'https://publisher.example/a%b-2019.pdf')
+    await user.tab()
+    expect(screen.getByLabelText('Title of the work')).toHaveValue('a%b 2019')
+    await user.clear(screen.getByLabelText('Title of the work'))
+    await user.click(screen.getByRole('radio', { name: 'Upload a file' }))
+    await user.upload(screen.getByLabelText('PDF file'), new File(['%PDF-1.7'], 'Funding 50%.pdf', { type: 'application/pdf' }))
+    expect(screen.getByLabelText('Title of the work')).toHaveValue('Funding 50%')
+    expect(guessFromName('https://publisher.example/fire%20guide.pdf', [])).toMatchObject({ title: 'fire guide' })
+  })
+
   test('an upload of a new work (the country has none yet) sends the file, the work as JSON and the title lines', async () => {
     serve(() => Response.json({ ...ADDED, opened: false, changeRequestTitle: 'Open draft' }, { status: 201 }), { works: [] })
     const user = userEvent.setup()
@@ -80,6 +95,34 @@ describe('AddDocumentDialog', () => {
     expect(JSON.parse(String(form.get('work')))).toEqual({ title: 'Fire safety guide', designation: null, kind: 'statute' })
     expect(form.get('titleText')).toBe('Fire safety guide, edition 2024')
     expect(await screen.findByTestId('add-document-done')).toHaveTextContent('Added to the change request “Open draft”')
+  })
+
+  test('a list of works that cannot be read is said, and never taken for a country without works', async () => {
+    let reachable = false
+    fetchMock.mockImplementation(async () => (reachable ? Response.json(WORKS) : new Response('{}', { status: 503 })))
+    const user = userEvent.setup()
+    renderDialog()
+    await user.type(screen.getByLabelText('URL of the PDF'), 'https://publisher.example/files/rl-1-2019.pdf')
+    await user.tab()
+    expect(await screen.findByText('The works of this country could not be loaded.')).toBeInTheDocument()
+    expect(screen.queryByTestId('add-document-work')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Title of the work')).not.toBeInTheDocument()
+    reachable = true
+    await user.click(screen.getByTestId('load-error-retry'))
+    await waitFor(() => expect(screen.getByTestId('add-document-work')).toHaveTextContent('RL 1 – Mechanical resistance'))
+  })
+
+  test('a list of works that arrives after the address was entered still names the work', async () => {
+    let arrive: (response: Response) => void = () => undefined
+    fetchMock.mockImplementation(() => new Promise<Response>((resolve) => (arrive = resolve)))
+    const user = userEvent.setup()
+    renderDialog()
+    await user.type(screen.getByLabelText('URL of the PDF'), 'https://publisher.example/files/rl-1-2019.pdf')
+    await user.tab()
+    expect(screen.getByLabelText('Edition, as printed')).toHaveValue('2019')
+    expect(screen.queryByLabelText('Title of the work')).not.toBeInTheDocument()
+    arrive(Response.json(WORKS))
+    await waitFor(() => expect(screen.getByTestId('add-document-work')).toHaveTextContent('RL 1 – Mechanical resistance'))
   })
 
   test('a file that is not a PDF is refused before anything is sent', async () => {

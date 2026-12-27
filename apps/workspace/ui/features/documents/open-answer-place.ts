@@ -1,7 +1,7 @@
 import { answersShownOn, pointAnswerPlace, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import { readsOn, type AnswerLetter, type PlanRevision } from '@/shared/cards/answer-places'
 import { openDocumentPeek, type DocumentStatusRow } from './lib/open-filed-document'
-import { isDocumentShown } from './lib/open-subject-file'
+import { isDocumentShown, presentationForAnswerPlace } from './lib/open-subject-file'
 
 export interface AnswerPlaceTarget {
   messageId: string
@@ -81,7 +81,7 @@ export async function openAnswerPlace(
           return false
         }
       : undefined
-  const opened = await open({ documentId, projectId, source: projectId ? 'project' : 'session', stillWanted, beforeOpen })
+  const opened = await open({ documentId, projectId, source: projectId ? 'project' : 'session', stillWanted, beforeOpen, presentation: presentationForAnswerPlace() })
   if (opened || !stillWanted()) return null
   giveBack()
   return 'notOpened'

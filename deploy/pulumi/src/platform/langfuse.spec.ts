@@ -633,11 +633,6 @@ describe("config gating", () => {
     }
   }
 
-  it("refuses a stack that still sets the removed v4 write mode", () => {
-    const error = loadWith({ "grid-oib:langfuseV4WriteMode": "dual" });
-    expect(error?.message).toMatch(/langfuseV4WriteMode was removed/);
-  });
-
   it.each(["OWNER", "ADMIN", "MEMBER", "VIEWER", "NONE"])("accepts %s as the default role", (role) => {
     expect(loadWith({ "grid-oib:langfuseDefaultRole": role })).toBeNull();
     expect(loadConfig().langfuse.defaultRole).toBe(role);

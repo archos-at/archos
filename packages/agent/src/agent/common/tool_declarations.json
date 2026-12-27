@@ -270,6 +270,26 @@
     "members": []
   },
   {
+    "name": "read_web_page",
+    "nat_type": "tavily_web_page",
+    "chat": true,
+    "evidence": {
+      "source": "web_search",
+      "records": false
+    },
+    "corpus": "web",
+    "status": null,
+    "step": "webSearch",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "external",
+      "proof": "the web"
+    },
+    "members": []
+  },
+  {
     "name": "show_in_viewer",
     "nat_type": "show_in_viewer",
     "chat": true,

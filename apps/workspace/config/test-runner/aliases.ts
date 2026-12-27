@@ -2,8 +2,6 @@ import { readFileSync } from 'node:fs'
 import { expect, mock } from 'bun:test'
 
 void mock.module('server-only', () => ({}))
-void mock.module('external-svg-loader', () => ({}))
-void mock.module('external-svg-loader/dist/svg-loader.min.js', () => ({}))
 
 void mock.module('@tailwindcss/postcss', () => {
   throw new Error(

@@ -7,7 +7,6 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from agent_testing.file_service import TOKEN
 from agent_testing.file_service import stand_in_file_service
 from fastapi import APIRouter
 from fastapi import FastAPI
@@ -27,6 +26,7 @@ from tests.corpus_fakes import install
 from tests.file_service_fakes import install as install_file_service
 
 _COLLECTION = "base_corpus"
+_INTERNAL_TOKEN = "internal-token"
 
 
 def _job_done(name: str, sha256: str, corpus_round: int) -> bool:
@@ -68,7 +68,7 @@ def kept(service):
 
 @pytest.fixture
 def files(monkeypatch, listed):
-    monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
+    monkeypatch.setenv("INTERNAL_API_TOKEN", _INTERNAL_TOKEN)
     return stand_in_file_service(monkeypatch)
 
 
@@ -722,7 +722,7 @@ async def test_a_listed_document_is_served_from_the_file_service_as_the_platform
     assert res.headers["content-disposition"] == 'inline; filename="elsewhere.pdf"'
     (asked,) = files.asked
     assert (asked.route, asked.path) == ("GET /v1/files/{id}/bytes", f"/v1/files/{row.file_id}/bytes")
-    assert asked.headers["x-organization-id"] == "platform"
+    assert asked.organization == "platform"
     assert files.off_contract == []
 
 
@@ -788,7 +788,7 @@ class TestCorpusExport:
         with tarfile.open(fileobj=io.BytesIO(res.content), mode="r:gz") as archive:
             assert sorted(archive.getnames()) == ["oib-rl_2_ausgabe_mai_2023.pdf", "oib-rl_4_ausgabe_mai_2023.pdf"]
             assert archive.extractfile("oib-rl_4_ausgabe_mai_2023.pdf").read() == b"%PDF second"
-        assert {asked.headers["x-organization-id"] for asked in corpus.asked} == {"platform"}
+        assert {asked.organization for asked in corpus.asked} == {"platform"}
         assert sorted(corpus.routes) == ["GET /v1/files/{id}/bytes"] * 2
 
     @pytest.mark.asyncio
@@ -848,7 +848,6 @@ class TestCorpusExport:
         assert list(scratch.iterdir()) == []
 
 
-_INTERNAL_TOKEN = TOKEN
 _INTERNAL = {"x-internal-token": _INTERNAL_TOKEN}
 
 _RELEASED_HERE = "released-here.pdf"

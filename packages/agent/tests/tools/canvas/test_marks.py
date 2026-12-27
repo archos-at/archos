@@ -12,6 +12,7 @@ from agent_testing.canvas import listed
 
 from agent import project_context
 from agent.tools.canvas import calls as canvas_calls
+from agent.tools.canvas import marks
 from agent.tools.canvas.client import CanvasRequestError
 from agent.tools.canvas.register import run_marks
 
@@ -132,6 +133,20 @@ class TestWhatItSays:
         answering(monkeypatch, calls, {**LIST_BODY, "annotations": [{**mark, "onCurrentFassung": False}]})
 
         assert "earlier Fassung" in await run_marks()
+
+
+class TestWhatIsLeftOut:
+    def test_open_proposals_past_the_cap_are_not_called_settled(self) -> None:
+        items = [{"status": "proposed", "number": n, "page": 1} for n in range(marks.MAX_LISTED + 50)]
+
+        text = marks.render_list({"annotations": items})
+
+        assert text.endswith("[50 more not listed, 50 of them still open or proposed.]")
+
+    def test_settled_ones_past_the_cap_are_named_as_settled(self) -> None:
+        items = [{"status": "resolved", "number": n, "page": 1} for n in range(marks.MAX_LISTED + 2)]
+
+        assert marks.render_list({"annotations": items}).endswith("[2 more, resolved or dismissed, not listed.]")
 
 
 class TestObservability:

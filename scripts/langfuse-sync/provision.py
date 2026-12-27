@@ -4,11 +4,13 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from dataclasses import dataclass
 from dataclasses import field
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from agent.common.residency import active_cell
@@ -86,6 +88,63 @@ def config_drift(definition: ScoreDefinition, config: Any) -> str | None:
     return None
 
 
+def judge_drift(judge: JudgeDefinition, evaluator: Any) -> list[str]:
+    differs = []
+    if [message.content for message in getattr(evaluator, "prompt", None) or []] != [judge.prompt]:
+        differs.append("prompt")
+    mapped = {row.variable: (row.source, row.json_path) for row in getattr(evaluator, "variable_mapping", None) or []}
+    if mapped != judge.variables:
+        differs.append("variables")
+    declared = _output_definition(_DEFINITIONS[judge.name])
+    scale = ("data_type", "categories", "min_value", "max_value")
+    found = getattr(evaluator, "output_definition", None)
+    if any(getattr(found, key, None) != getattr(declared, key, None) for key in scale):
+        differs.append("output")
+    return [f"evaluator {judge.name}: {what} differs from the declared one" for what in differs]
+
+
+def _condition(condition: Any) -> str:
+    parts = {key: getattr(condition, key, None) for key in ("type", "column", "operator", "value")}
+    if isinstance(parts["value"], list):
+        parts["value"] = sorted(parts["value"])
+    return json.dumps(parts, sort_keys=True)
+
+
+def rule_drift(rule: RuleDefinition, found: Any, evaluator_names: dict[str, str]) -> list[str]:
+    differs = []
+    declared = sorted(_condition(SimpleNamespace(**condition)) for condition in rule.filter)
+    if sorted(map(_condition, found.filter)) != declared:
+        differs.append("filter")
+    if found.sampling != rule.sampling:
+        differs.append("sampling")
+    assigned = {evaluator_names.get(assignment.evaluator_id) for assignment in found.evaluator_assignments}
+    if assigned != set(rule.judge_names):
+        differs.append("judges")
+    return [f"rule {rule.name}: {what} differs from the declared one" for what in differs]
+
+
+def _queue_drift(state: dict[str, Any]) -> list[str]:
+    score_names = {config.id: config.name for config in state["score_configs"]}
+    found = {queue.name: queue for queue in state["queues"]}
+    return [
+        f"annotation queue {queue.name}: scores differ from the declared ones"
+        for queue in QUEUES
+        if queue.name in found
+        and {score_names.get(key) for key in found[queue.name].score_config_ids} != set(queue.score_names)
+    ]
+
+
+def _dataset_drift(items: list[dict[str, Any]], state: dict[str, Any]) -> list[str]:
+    found = {item.id: item for item in state["dataset_items"]}
+    return [
+        f"dataset item {item['id']} in {GOLDEN_DATASET_NAME}: {key} differs from the declared one"
+        for item in items
+        if item["id"] in found
+        for key in ("input", "expected_output", "metadata")
+        if getattr(found[item["id"]], key) != item[key]
+    ]
+
+
 def plan_against(state: dict[str, Any]) -> Plan:
     plan = Plan()
     configs = {config.name: config for config in state["score_configs"]}
@@ -99,18 +158,30 @@ def plan_against(state: dict[str, Any]) -> Plan:
             plan.drift.append(drift)
     queue_names = {queue.name for queue in state["queues"]}
     plan.queues = [queue.name for queue in QUEUES if queue.name not in queue_names]
-    evaluator_names = {evaluator.name for evaluator in state["evaluators"]}
-    plan.judges = [judge.name for judge in JUDGES if judge.name not in evaluator_names]
-    rule_names = {rule.name for rule in state["rules"]}
-    plan.rules = [rule.name for rule in _rules() if rule.name not in rule_names]
+    plan.drift += _queue_drift(state)
+    evaluators = {evaluator.name: evaluator for evaluator in state["evaluators"]}
+    for judge in JUDGES:
+        if judge.name not in evaluators:
+            plan.judges.append(judge.name)
+        else:
+            plan.drift += judge_drift(judge, evaluators[judge.name])
+    rules = {rule.name: rule for rule in state["rules"]}
+    evaluator_names = {evaluator.id: evaluator.name for evaluator in state["evaluators"]}
+    for rule in _rules():
+        if rule.name not in rules:
+            plan.rules.append(rule.name)
+        else:
+            plan.drift += rule_drift(rule, rules[rule.name], evaluator_names)
     if not state["llm_connections"] and (plan.judges or plan.rules):
         plan.notes.append(
             "No LLM connection in this project: the judges are created but cannot run until one is added "
             "(Project Settings > LLM Connections), on a zero-data-retention endpoint."
         )
     plan.dataset = not state["dataset"]
-    known = set(state["dataset_item_ids"])
-    plan.dataset_items = [item for item in golden_dataset_items(REPO_ROOT) if item["id"] not in known]
+    items = golden_dataset_items(REPO_ROOT)
+    known = {item.id for item in state["dataset_items"]}
+    plan.dataset_items = [item for item in items if item["id"] not in known]
+    plan.drift += _dataset_drift(items, state)
     return plan
 
 
@@ -119,13 +190,11 @@ def read_state(api: Any) -> dict[str, Any]:
 
     try:
         dataset = api.datasets.get(GOLDEN_DATASET_NAME) is not None
-        item_ids = [
-            item.id for item in _paged(lambda **page: api.dataset_items.list(dataset_name=GOLDEN_DATASET_NAME, **page))
-        ]
+        items = _paged(lambda **page: api.dataset_items.list(dataset_name=GOLDEN_DATASET_NAME, **page))
     except ApiError as error:
         if error.status_code != 404:
             raise
-        dataset, item_ids = False, []
+        dataset, items = False, []
     return {
         "score_configs": _paged(api.score_configs.get),
         "queues": _paged(api.annotation_queues.list_queues),
@@ -133,7 +202,7 @@ def read_state(api: Any) -> dict[str, Any]:
         "rules": _cursored(api.evaluation_rules.list),
         "llm_connections": len(_paged(api.llm_connections.list)),
         "dataset": dataset,
-        "dataset_item_ids": item_ids,
+        "dataset_items": items,
     }
 
 

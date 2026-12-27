@@ -41,5 +41,31 @@ describe('ChatThinking', () => {
       expect(open).not.toHaveTextContent(/OIB.RL 2/)
       expect(document.body).not.toHaveTextContent(/proven|No information found/i)
     })
+
+    test('a document cited fourteen times wraps its numbers and keeps its name readable', () => {
+      const [law] = mockupCitations()
+      render(
+        <ChatThinking
+          steps={foldScene(mockupScene())}
+          citations={Array.from({ length: 14 }, (_, i) => ({
+            ...law!,
+            id: `law-${i + 1}`,
+            citationKey: `${law!.fileName}, p.${i + 1}`,
+            page: i + 1,
+            number: i + 1,
+          }))}
+          isThinking={false}
+          defaultOpen
+          userQuestion={MOCKUP_QUESTION}
+        />
+      )
+      const line = within(screen.getAllByTestId('basis-group')[0]!)
+      const markers = line.getAllByRole('button', { name: /^Source \d+:/ })
+      expect(markers.map((marker) => marker.textContent)).toEqual(Array.from({ length: 14 }, (_, i) => String(i + 1)))
+      const numbers = markers[0]!.closest('[data-citation-markers]')!
+      expect(numbers).toHaveClass('flex-wrap', 'max-w-full')
+      expect(numbers.parentElement).toHaveClass('flex-wrap')
+      expect(line.getByText(/^OIB-Richtlinie 2, Ausgabe Mai 2023/)).toHaveClass('basis-48', 'grow')
+    })
   })
 })

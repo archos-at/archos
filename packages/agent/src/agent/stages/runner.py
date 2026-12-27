@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-import time
 import weakref
 from collections import OrderedDict
 from collections.abc import Mapping
@@ -66,9 +65,10 @@ def resolve_group_llm(base: Any, agent_group: AgentGroup, *, label: str) -> Any:
     from agent.common import apply_model_override
     from agent.common import apply_org_credential
     from agent.common import apply_zdr_routing
+    from agent.common import get_org_llm_credential_from_context
 
     try:
-        return apply_model_override(apply_org_credential(base), agent_group)
+        return apply_model_override(apply_org_credential(base, get_org_llm_credential_from_context()), agent_group)
     except Exception:
         logger.warning("%s: model override/credential swap failed; using the configured model", label)
     try:
@@ -194,7 +194,6 @@ async def _emit_span(spec: StageSpec, facts: TurnFacts, outcome: StageOutcome) -
 
 async def _run_stage(spec: StageSpec, ctx: StageContext) -> StageOutcome:
     facts = ctx.facts
-    started = time.monotonic()
     payload: dict[str, Any] | None = None
     status = "failed"
     reason: str | None = "unknown"
@@ -246,7 +245,6 @@ async def _run_stage(spec: StageSpec, ctx: StageContext) -> StageOutcome:
         status=status,  # type: ignore[arg-type]
         reason=reason if status in {"skipped", "failed", "disabled", "empty"} else None,
         payload=payload if status == "ready" else None,
-        duration_ms=max(0, round((time.monotonic() - started) * 1000)),
     )
     if spec.delivery == "frame" and status in {"ready", "empty", "failed", "timeout"}:
         await deliver_stage_frame(facts.conversation_id, facts.ws_parent_id, stage_value(spec, outcome))

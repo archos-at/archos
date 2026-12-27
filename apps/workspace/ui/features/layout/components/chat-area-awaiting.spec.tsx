@@ -61,6 +61,8 @@ vi.mock('@/features/chat', () => ({
   formatElapsed: (seconds: number) => `${seconds}s`,
 }))
 
+vi.mock('@/features/chat/read-on-screen', () => ({ useReadOnScreen: () => {} }))
+
 vi.mock('@/features/chat/store', () => ({
   useChatStore: vi.fn((selector?: StoreSelector<ChatStoreWithHydration>) => {
     const state: ChatStoreFixture = {
@@ -246,6 +248,11 @@ describe('ChatArea — the hand-back offer', () => {
         return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
       }
     )
+    useChatStore.getState = () =>
+      asStoreState<ChatStoreWithHydration>({
+        currentConversation: { id: 's_conv_1', messages },
+        getComposerDraft: () => '',
+      })
   }
 
   const userMessage = (

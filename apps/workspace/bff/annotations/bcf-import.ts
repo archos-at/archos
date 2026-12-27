@@ -97,19 +97,21 @@ interface ReplyValues {
   sourceCommentGuid: string
   sourceAuthor: string | null
   sourceDate: Date | null
+  cut: boolean
 }
 
 /** `before` places the reply that many milliseconds before the import's clock, so a thread keeps the file's order and nothing is dated ahead of now. */
 function replyOf(comment: BcfComment, context: Context, before: number): ReplyValues | null {
-  const text = comment.text.trim()
+  const { text, cut } = clip(comment.text, MAX_ANNOTATION_BODY)
   if (!text) return null
   return {
-    body: clip(text, MAX_ANNOTATION_BODY).text,
+    body: text,
     createdBy: context.session.userId,
     createdAt: new Date(context.now + before),
     sourceCommentGuid: topicKey(comment.guid),
     sourceAuthor: comment.author?.trim().slice(0, 255) || null,
     sourceDate: comment.date,
+    cut,
   }
 }
 
@@ -180,6 +182,20 @@ function newestViews(viewpoints: readonly BcfViewpointRead[]): BcfViewpointRead[
   return once.slice(-MAX_IMPORTED_VIEWS_PER_TOPIC)
 }
 
+function notesOnLostViewParts(viewpoints: readonly BcfViewpointRead[]): BcfImportNote[] {
+  const cuts = viewpoints.map((viewpoint) => viewpoint.cuts)
+  const total = (what: 'selection' | 'planes' | 'coloring') => cuts.reduce((sum, cut) => sum + cut[what], 0)
+  const notes: BcfImportNote[] = []
+  if (total('selection') > 0) notes.push({ key: 'selectionCut', count: total('selection') })
+  if (total('planes') > 0) notes.push({ key: 'planesCut', count: total('planes') })
+  if (total('coloring') > 0) notes.push({ key: 'cut', value: 'coloring', count: total('coloring') })
+  if (cuts.some((cut) => cut.visibility)) notes.push({ key: 'cut', value: 'visibility' })
+  if (cuts.some((cut) => cut.camera)) notes.push({ key: 'cut', value: 'camera' })
+  const snapshot = cuts.findLast((cut) => cut.snapshot)?.snapshot
+  if (snapshot) notes.push({ key: 'snapshot', value: snapshot })
+  return notes
+}
+
 function notesOf(topic: BcfTopicRead, assigned: boolean, missing: number, cut: boolean): BcfImportNote[] {
   const notes: BcfImportNote[] = []
   if (topic.topicType && !kindOf(topic.topicType).exact) notes.push({ key: 'type', value: topic.topicType })
@@ -188,10 +204,7 @@ function notesOf(topic: BcfTopicRead, assigned: boolean, missing: number, cut: b
   if (topic.dueDate && !dueOnOf(topic.dueDate, OFFICE_TIME_ZONE)) notes.push({ key: 'due', value: topic.dueDate })
   if (missing > 0) notes.push({ key: 'missing', count: missing })
   if (cut) notes.push({ key: 'cut' })
-  const cuts = topic.viewpoints.at(-1)?.cuts
-  if (cuts?.selection) notes.push({ key: 'selectionCut', count: cuts.selection })
-  if (cuts?.planes) notes.push({ key: 'planesCut', count: cuts.planes })
-  if (cuts?.snapshot) notes.push({ key: 'snapshot', value: cuts.snapshot })
+  if (topic.comments.length > MAX_REPLIES_PER_ANNOTATION) notes.push({ key: 'repliesCut', count: topic.comments.length - MAX_REPLIES_PER_ANNOTATION })
   return notes
 }
 
@@ -213,9 +226,12 @@ async function createMark(topic: BcfTopicRead, context: Context): Promise<BcfImp
   const { title, body, cut } = textOf(topic.title, topic.description, 'BCF topic')
   const status = statusOf(topic.topicStatus).value
   const kind = kindOf(topic.topicType).value
-  const notes = notesOf(topic, assignee !== null, ids.length - present.size, cut)
   const comments = topic.comments.slice(0, MAX_REPLIES_PER_ANNOTATION)
   const replies = comments.flatMap((comment, index) => replyOf(comment, context, index - comments.length) ?? [])
+  const notes = [
+    ...notesOf(topic, assignee !== null, ids.length - present.size, cut || replies.some((reply) => reply.cut)),
+    ...notesOnLostViewParts(viewpoints),
+  ]
   const guid = topicKey(topic.guid)
   const closing = { status, closedBy: session.userId, closedAt: new Date(context.now) }
 
@@ -263,7 +279,8 @@ async function createMark(topic: BcfTopicRead, context: Context): Promise<BcfImp
   )
   const refused = await storeSnapshots(context, stored)
   if (refused > 0 && !notes.some((note) => note.key === 'snapshot')) notes.push({ key: 'snapshot', value: 'not_an_image' })
-  if (topic.viewpoints.length > kept.length) notes.push({ key: 'viewsCut', count: topic.viewpoints.length - kept.length })
+  const viewsLeftOut = topic.viewpoints.length - viewpoints.length + topic.viewpointsWithoutCamera
+  if (viewsLeftOut > 0) notes.push({ key: 'viewsCut', count: viewsLeftOut })
   const closed = status === 'open' ? row : { ...row, ...closing }
   return { guid: topic.guid, outcome: 'created', annotationId: row.id, number: row.number, notes, assigneeUserId: row.assigneeUserId, row: closed }
 }
@@ -274,20 +291,20 @@ async function updateMark(topic: BcfTopicRead, mark: AnnotationRecord, context: 
   const room = Math.max(0, MAX_REPLIES_PER_ANNOTATION - mark.replies.length)
   const taken = news.comments.slice(0, room)
   const replies = taken.flatMap((comment, index) => replyOf(comment, context, index - taken.length) ?? [])
-  const notes: BcfImportNote[] = []
-
   const fresh = newestViews(news.viewpoints)
+  const notes: BcfImportNote[] = replies.some((reply) => reply.cut) ? [{ key: 'cut' }] : []
   let stored: Awaited<ReturnType<typeof insertViews>> = []
   if (replies.length > 0 || fresh.length > 0) {
     const present = await presentIn(context, [...new Set(fresh.flatMap(viewIds))])
     const placed = await placedViews(context, fresh, present)
+    notes.push(...notesOnLostViewParts(placed))
     await withTenant({ organizationId: session.organizationId }, () =>
       getDb().transaction(async (tx) => {
         await insertReplies(tx, context, mark.id, replies)
         if (placed.length > 0) stored = await insertViews(tx, context, mark.id, placed)
       })
     )
-    if ((await storeSnapshots(context, stored)) > 0) notes.push({ key: 'snapshot', value: 'not_an_image' })
+    if ((await storeSnapshots(context, stored)) > 0 && !notes.some((note) => note.key === 'snapshot')) notes.push({ key: 'snapshot', value: 'not_an_image' })
   }
   if (news.viewpoints.length > fresh.length) notes.push({ key: 'viewsCut', count: news.viewpoints.length - fresh.length })
   if (news.comments.length > room) notes.push({ key: 'repliesCut', count: news.comments.length - room })
@@ -295,7 +312,7 @@ async function updateMark(topic: BcfTopicRead, mark: AnnotationRecord, context: 
   let statusChanged: Exclude<AnnotationStatus, 'proposed'> | null = null
   if (news.status && 'to' in news.status) {
     const to = news.status.to
-    statusChanged = await updateAnnotation(session, doc.id, mark.id, { status: to, expectedStatus: mark.status }).then(
+    statusChanged = await updateAnnotation(session, doc.id, mark.id, { status: to, expectedStatus: mark.status }, { ...PERSON, fromBcfFile: true }).then(
       () => to,
       (error: unknown) => {
         console.warn('[bcf import] a status was not applied:', error)

@@ -5,14 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from agent.common.brand import PRODUCT_NAME
 from agent.common.source_kinds import _LANE_KIND_PREFIXES
-from agent.common.source_kinds import AGENT_AUTHORED_LANE
-from agent.common.source_kinds import AGENT_AUTHORED_LANE_LABEL
 from agent.common.source_kinds import DEFAULT_SOURCE_KIND
-from agent.common.source_kinds import MAIL_LANE
-from agent.common.source_kinds import MAIL_LANE_LABEL
-from agent.common.source_kinds import OFFICE_MAIL_LANE
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import shelf_for_qualifier
 
@@ -55,25 +49,6 @@ def test_the_lane_kind_prefixes_match(mirror_source: str):
     assert block, "LANE_KIND_PREFIXES not found in the frontend mirror"
     mirrored = tuple(re.findall(r"\['([^']*)',\s*'([^']*)'\]", block.group(1)))
     assert mirrored == _LANE_KIND_PREFIXES
-
-
-def test_the_agent_authored_lane_matches(mirror_source: str):
-    key = re.search(r"AGENT_AUTHORED_LANE = '([^']+)'", mirror_source)
-    label = re.search(r"AGENT_AUTHORED_LANE_LABEL = PRODUCT_NAME \+ '([^']+)'", mirror_source)
-    assert key and label, "the agent-authored lane was not found in the frontend mirror"
-    assert key.group(1) == AGENT_AUTHORED_LANE
-    assert PRODUCT_NAME + label.group(1) == AGENT_AUTHORED_LANE_LABEL
-    assert AGENT_AUTHORED_LANE.startswith("office_")
-
-
-def test_the_mail_lanes_match(mirror_source: str):
-    for name, value in (("MAIL_LANE", MAIL_LANE), ("OFFICE_MAIL_LANE", OFFICE_MAIL_LANE)):
-        found = re.search(rf"export const {name} = '([^']+)'", mirror_source)
-        assert found, f"{name} was not found in the frontend mirror"
-        assert found.group(1) == value
-    label = re.search(r"export const MAIL_LANE_LABEL = '([^']+)'", mirror_source)
-    assert label and label.group(1) == MAIL_LANE_LABEL
-    assert MAIL_LANE.startswith("project_") and OFFICE_MAIL_LANE.startswith("office_")
 
 
 def test_the_lane_fallback_kinds_match(mirror_source: str):

@@ -27,9 +27,9 @@ const BEFORE_ADR_0222 = [
   { was: 'changes_requested:update', now: ['draft', 'none', 'update'], to: 'draft', actor: 'either', permission: WRITE_OR_EDIT, alsoRequires: 'project:documents:generate', effects: ['audit', 'eventHint'] },
   { was: 'draft:submit', now: ['draft', 'none', 'submit'], to: 'draft', actor: 'either', permission: ['project:edit', 'project:documents:write'], alsoRequires: undefined, effects: ['openReviewInbox', 'audit', 'eventHint'] },
   { was: 'changes_requested:submit', now: ['draft', 'none', 'submit'], to: 'draft', actor: 'either', permission: ['project:edit', 'project:documents:write'], alsoRequires: undefined, effects: ['openReviewInbox', 'audit', 'eventHint'] },
-  { was: 'in_review:approve', now: ['draft', 'open', 'approve'], to: 'published', actor: 'human', permission: ['project:edit'], alsoRequires: undefined, effects: ['resolveReviewInbox', 'ingestPublished', 'audit', 'eventHint', 'announceNewRevision'] },
-  { was: 'in_review:request_changes', now: ['draft', 'open', 'request_changes'], to: 'draft', actor: 'human', permission: ['project:edit'], alsoRequires: undefined, effects: ['resolveReviewInbox', 'openRevisionTask', 'audit', 'eventHint'] },
-  { was: 'in_review:reject', now: ['draft', 'open', 'reject'], to: 'discarded', actor: 'human', permission: ['project:edit'], alsoRequires: undefined, effects: ['resolveReviewInbox', 'audit', 'eventHint'] },
+  { was: 'in_review:approve', now: ['draft', 'open', 'approve'], to: 'published', actor: 'human', permission: ['project:edit'], alsoRequires: undefined, effects: ['resolveReviewInbox', 'tellSubmitter', 'ingestPublished', 'audit', 'eventHint', 'announceNewRevision'] },
+  { was: 'in_review:request_changes', now: ['draft', 'open', 'request_changes'], to: 'draft', actor: 'human', permission: ['project:edit'], alsoRequires: undefined, effects: ['resolveReviewInbox', 'tellSubmitter', 'openRevisionTask', 'audit', 'eventHint'] },
+  { was: 'in_review:reject', now: ['draft', 'open', 'reject'], to: 'discarded', actor: 'human', permission: ['project:edit'], alsoRequires: undefined, effects: ['resolveReviewInbox', 'tellSubmitter', 'audit', 'eventHint'] },
 ] as const
 
 describe('the transition table is coherent', () => {

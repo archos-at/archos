@@ -27,6 +27,7 @@ export function DiagramFilingControls({ filing, className }: { filing: DiagramFi
           says the smaller true thing rather than „abgelegt". */}
       {state.kind === 'filed' ? <span>{t('file.done')}</span> : null}
       {state.kind === 'partial' ? <span>{t('file.partial')}</span> : null}
+      {state.kind === 'failed' ? <span className="text-destructive">{state.message}</span> : null}
       {href && documentId ? (
         <a
           href={href}
@@ -49,9 +50,9 @@ export function DiagramFilingControls({ filing, className }: { filing: DiagramFi
           „PDF ergänzen" and not „nochmals ablegen" — the button does the smaller
           thing, and saying otherwise would invite the reader to expect a second
           copy of the drawing.
-          A `failed` state offers no retry: a refusal is a 400 about the bytes
-          themselves, and the same bytes will be refused again. */}
-      {state.kind === 'idle' || state.kind === 'partial' ? (
+          A refusal of the bytes themselves offers no retry: the same bytes will
+          be refused again. */}
+      {state.kind === 'idle' || state.kind === 'partial' || (state.kind === 'failed' && !state.refused) ? (
         <button
           type="button"
           onClick={() => void filing.file()}
@@ -61,7 +62,6 @@ export function DiagramFilingControls({ filing, className }: { filing: DiagramFi
           {state.kind === 'partial' ? t('file.completePdf') : t('file.action')}
         </button>
       ) : null}
-      {state.kind === 'failed' ? <span className="text-destructive">{state.message}</span> : null}
     </span>
   )
 }

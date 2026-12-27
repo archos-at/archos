@@ -19,22 +19,9 @@ export const PROJECT_LIFECYCLE = defineLifecycle<ProjectStatus, 'pause' | 'resum
   },
 })
 
-export const PROJECT_TRANSITIONS: Readonly<Record<ProjectStatus, readonly ProjectStatus[]>> = {
-  active: PROJECT_STATUSES.filter((to) => PROJECT_LIFECYCLE.canTransition('active', to)),
-  paused: PROJECT_STATUSES.filter((to) => PROJECT_LIFECYCLE.canTransition('paused', to)),
-  closed: PROJECT_STATUSES.filter((to) => PROJECT_LIFECYCLE.canTransition('closed', to)),
-}
-
-export function canTransition(from: ProjectStatus, to: ProjectStatus): boolean {
-  return PROJECT_LIFECYCLE.canTransition(from, to)
-}
-
 export function invalidTransition(from: ProjectStatus, to: ProjectStatus) {
-  return { reason: 'invalid-transition', from, to, allowed: PROJECT_TRANSITIONS[from] } as const
-}
-
-export function statusesThatMayBecome(to: ProjectStatus): ProjectStatus[] {
-  return [...PROJECT_LIFECYCLE.statesThatMayBecome(to)]
+  const allowed = PROJECT_STATUSES.filter((status) => PROJECT_LIFECYCLE.canTransition(from, status))
+  return { reason: 'invalid-transition', from, to, allowed } as const
 }
 
 export function isProjectStatus(value: unknown): value is ProjectStatus {

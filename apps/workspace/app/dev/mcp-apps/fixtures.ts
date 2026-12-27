@@ -156,6 +156,10 @@ export const OPEN_POINTS = [
   point(4, { x: 0.248, y: 0.850, body: 'Maßkette an der Südfassade nachziehen.', status: 'resolved' }),
 ]
 
+export const OPEN_ISSUES = [
+  { id: 'i-1', number: 1, body: 'Auflagen aus dem Bescheid mit der Bauherrschaft klären.', status: 'open', assigneeName: 'Anna Berger', dueOn: '2027-01-20', url: 'https://app.example.test/issue/1' },
+]
+
 const folder = (id: string, name: string, parentId: string | null, access = 'write') => ({ id, name, parentId, access })
 
 export const PROJECT_FOLDERS = {

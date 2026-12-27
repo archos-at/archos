@@ -9,6 +9,7 @@ import { taskDefinitions, type TaskDefinition, type TaskPlan } from '@/lib/db/sc
 import type { TaskTemplateLink } from '@/lib/tasks/task-wire'
 import { BUILTIN_TEMPLATES } from './catalog'
 import type { TemplateSource } from './wire'
+import { isUuid } from '@/lib/ids'
 
 export interface FollowedTemplate {
   id: string
@@ -19,15 +20,13 @@ export interface FollowedTemplate {
 
 export type FollowedTemplates = Map<string, FollowedTemplate>
 
-export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
 export async function templatesFor(organizationId: string, plans: Pick<TaskPlan, 'templateId'>[]): Promise<FollowedTemplates> {
   const ids = [...new Set(plans.map((plan) => plan.templateId).filter((id): id is string => Boolean(id)))]
   const found: FollowedTemplates = new Map()
   for (const template of BUILTIN_TEMPLATES) {
     if (ids.includes(template.id)) found.set(template.id, { id: template.id, name: template.name, source: 'builtin', prompt: template.prompt })
   }
-  const office = ids.filter((id) => UUID.test(id))
+  const office = ids.filter((id) => isUuid(id))
   if (office.length === 0) return found
   const rows = await getDb()
     .select({ id: taskTemplates.id, name: taskTemplates.name, prompt: taskTemplates.prompt })

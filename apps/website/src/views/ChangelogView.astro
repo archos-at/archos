@@ -33,11 +33,7 @@ const releases = getReleases();
       releases.map((release) => (
         <article id={releaseAnchor(release)} class="ui-rows">
           <h2 class="heading-2">
-            {release.date ? (
-              <time datetime={release.date}>{releaseTitle(release, locale, c.unreleased)}</time>
-            ) : (
-              releaseTitle(release, locale, c.unreleased)
-            )}
+            <time datetime={release.date}>{releaseTitle(release, locale)}</time>
           </h2>
           <div class="ui-faq body">
             <p>{release.summary[locale]}</p>

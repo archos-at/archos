@@ -89,7 +89,7 @@ export default function TemporarySwitchPreview(): JSX.Element | null {
 
   if (!ready) return null
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AppConfigProvider config={config}>
         <div className="bg-background text-foreground flex h-dvh flex-col overflow-hidden md:flex-row">
           <main

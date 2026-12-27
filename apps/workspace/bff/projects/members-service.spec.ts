@@ -113,6 +113,8 @@ const editor = (id: string, membershipId: string): Assignment => ({
   createdAt: UNDATED,
 })
 
+const throughGroup = (assignment: Assignment): Assignment => ({ ...assignment, source: { type: 'group' } })
+
 beforeEach(() => {
   listRoleAssignmentsForResource.mockReset()
   rolePermissions.mockReset().mockResolvedValue(new Set())
@@ -210,9 +212,23 @@ describe('setProjectMemberRole — last-admin guard', () => {
     ).resolves.toBeUndefined()
     expect(writes).toEqual([])
   })
+
+  it('lets the direct role of the only admin go when a group keeps them admin', async () => {
+    stubAssignments([throughGroup(admin('ra_1', 'om_admin')), editor('ra_2', 'om_admin')])
+
+    await setProjectMemberRole(session, 'p1', { organizationMembershipId: 'om_admin', roleSlug: '' }, request)
+    expect(removeRoleAssignment).toHaveBeenCalledWith(expect.objectContaining({ roleAssignmentId: 'ra_2' }))
+  })
 })
 
 describe('removeProjectRoleAssignment — last-admin guard', () => {
+  it('lets another role of the only admin go: the admin role stays', async () => {
+    stubAssignments([throughGroup(admin('ra_1', 'om_admin')), editor('ra_2', 'om_admin')])
+
+    await removeProjectRoleAssignment(session, 'p1', 'ra_2', request)
+    expect(removeRoleAssignment).toHaveBeenCalledWith(expect.objectContaining({ roleAssignmentId: 'ra_2' }))
+  })
+
   it('rejects removing the only admin assignment', async () => {
     stubAssignments([admin('ra_1', 'om_admin')])
 

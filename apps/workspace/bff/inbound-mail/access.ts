@@ -21,22 +21,6 @@ export async function requireMailReviewer(session: AuthorizedSession, projectId:
   return { closed: access.closed }
 }
 
-export async function mailReviewerProjectIds(session: AuthorizedSession, projectIds: readonly string[]): Promise<string[]> {
-  if (!isInboundMailEnabled(session)) return []
-  const allowed = await Promise.all(
-    projectIds.map((projectId) =>
-      requireMailReviewer(session, projectId).then(
-        () => true,
-        (error: unknown) => {
-          if (error instanceof NotFoundError) return false
-          throw error
-        },
-      ),
-    ),
-  )
-  return projectIds.filter((_, index) => allowed[index])
-}
-
 export async function requireAddressManager(session: AuthorizedSession, projectId: string): Promise<void> {
   requireInboundMailEnabled(session)
   await requireProjectAccess(session, projectId, 'project:manage')

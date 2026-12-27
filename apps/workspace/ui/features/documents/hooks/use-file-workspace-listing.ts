@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
-import { createDocumentByNameClient } from '@/lib/documents/by-name-client'
+import { createDocumentByNameClient } from '@/features/documents/lib/document-lookup-client'
 import { shelfSummaryUrl, type LevelPageRequest } from '@/lib/documents/level-client'
 import type { FileItem, FolderItem } from '../file-types'
 import type { DocumentWireRow } from '../lib/file-item'
@@ -25,6 +25,14 @@ import { useFolderParam } from './use-folder-param'
 import { useSortPreference } from './use-sort-preference'
 import { useViewPreference } from './use-view-preference'
 import { useSearchWithin } from './use-search-within'
+import { usePagesLeft } from './use-pages-left'
+import { useNewPagesLeft } from '../lib/new-pages-left'
+
+function useWithoutPagesLeft<Listing extends { files: FileItem[] }>(listing: Listing): Listing {
+  const leaving = useNewPagesLeft((state) => state.leaving)
+  const files = useMemo(() => (leaving.size === 0 ? listing.files : listing.files.filter(({ id }) => !leaving.has(id))), [leaving, listing.files])
+  return { ...listing, files }
+}
 
 export function useFileWorkspaceListing({
   shelf,
@@ -55,12 +63,13 @@ export function useFileWorkspaceListing({
   const [detailsWanted, setDetailsWanted] = useState(false)
   const pagedView = !wholeShelf
 
-  const listing = useFileListing({
+  const wholeListing = useFileListing({
     endpoints: shelf.endpoints,
     agentAuthoredOnly: filters.agentAuthoredOnly,
     includeArchived: filters.includeArchived,
     enabled: wholeShelf || detailsWanted,
   })
+  const listing = useWithoutPagesLeft(wholeListing)
   const shelfSummary = useShelfSummary({
     url: shelfSummaryUrl(shelf.endpoints, {
       agentAuthoredOnly: filters.agentAuthoredOnly,
@@ -119,7 +128,7 @@ export function useFileWorkspaceListing({
       ? { rows: initialFiles, nextCursor: initialNextCursor }
       : undefined
   )
-  const level = useLevelListing({
+  const levelListing = useLevelListing({
     request: levelRequest,
     resetKey: searchingServer ? `search:${searchFolderId ?? 'shelf'}` : levelFolderId === undefined ? 'shelf' : `folder:${levelFolderId ?? 'root'}`,
     initialPage: levelSeed,
@@ -128,6 +137,7 @@ export function useFileWorkspaceListing({
       toast.error(t('workspace.sortError'))
     },
   })
+  const level = useWithoutPagesLeft(levelListing)
   const { orderWhileSorting } = level
   const isSorting = pagedView && orderWhileSorting !== null
   const rowSort = useMemo(() => (isSorting ? fileSortOf(orderWhileSorting) : sort), [isSorting, orderWhileSorting, sort])
@@ -183,6 +193,12 @@ export function useFileWorkspaceListing({
   useEffect(() => {
     reloadFilesRef.current = reloadAll
   }, [reloadAll])
+  usePagesLeft({ openId: searchParams?.get('doc') ?? null, setFiles, reload: reloadAll })
+  const listNew = (file: FileItem): void => {
+    const added = (held: FileItem[]): FileItem[] => (held.some(({ id }) => id === file.id) ? held : [file, ...held])
+    if (!searchingServer && (levelFolderId === undefined || levelFolderId === file.folderId)) setLevelFiles(added)
+    if (listing.files.length > 0) setListingFiles(added)
+  }
   return {
     chosenView,
     selectView,
@@ -212,6 +228,7 @@ export function useFileWorkspaceListing({
     paneFiles,
     collectionName,
     linked,
+    listNew,
     files,
     setFiles,
   }

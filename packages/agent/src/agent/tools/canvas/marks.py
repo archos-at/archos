@@ -127,6 +127,13 @@ def _annotations(body: dict[str, Any]) -> list[dict[str, Any]]:
     return sorted((item for item in raw if isinstance(item, dict) and item.get("kind") != "change"), key=_sort_key)
 
 
+def _not_listed(rest: list[dict[str, Any]]) -> str:
+    live = sum(1 for item in rest if item.get("status") in _LIVE)
+    if not live:
+        return f"[{len(rest)} more, resolved or dismissed, not listed.]"
+    return f"[{len(rest)} more not listed, {live} of them still open or proposed.]"
+
+
 def render_list(body: dict[str, Any]) -> str:
     items = _annotations(body)
     named = f"„{body['documentName']}“" if body.get("documentName") else "this document"
@@ -143,7 +150,7 @@ def render_list(body: dict[str, Any]) -> str:
     for item in items[:MAX_LISTED]:
         lines.extend(_annotation_lines(item))
     if len(items) > MAX_LISTED:
-        lines.append(f"[{len(items) - MAX_LISTED} more, resolved or dismissed, not listed.]")
+        lines.append(_not_listed(items[MAX_LISTED:]))
     return "\n".join(lines)
 
 

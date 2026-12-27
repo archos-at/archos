@@ -93,7 +93,7 @@ describe('POST /api/projects/[id]/tasks/delegate', () => {
   })
 
   it('hands the conversation of the agent’s turn, and none for a person', async () => {
-    vi.mocked(actingTurn).mockReturnValue({ conversationId: 's_conv_1', answerMessageId: null, focus: null })
+    vi.mocked(actingTurn).mockReturnValue({ conversationId: 's_conv_1', answerMessageId: null, focus: null, kind: 'chat' })
     await post()
     expect(vi.mocked(delegateTask).mock.calls[0][1]).toMatchObject({ conversationId: 's_conv_1' })
 
@@ -142,6 +142,7 @@ describe('POST /api/projects/[id]/tasks/delegate', () => {
     for (const body of [
       { ...CREATE, kind: 'deep-research' },
       { ...CREATE, goal: '   ' },
+      { ...CREATE, goal: 'x'.repeat(501) },
       { ...CREATE, cadence: '   ' },
       { ...CREATE, projectId: '99999999-9999-4999-8999-999999999999' },
     ]) {
@@ -186,6 +187,8 @@ describe('parseTaskDue', () => {
 
   it('keeps a full instant as it is, and reads nothing from what is no date', () => {
     expect(parseTaskDue('2026-09-18T09:00:00.000Z', 'Europe/Vienna')?.toISOString()).toBe('2026-09-18T09:00:00.000Z')
+    expect(parseTaskDue('2026-12-28T17:00', 'Europe/Vienna')?.toISOString()).toBe('2026-12-28T16:00:00.000Z')
+    expect(parseTaskDue('2026-12-28T17:00+01:00', 'UTC')?.toISOString()).toBe('2026-12-28T16:00:00.000Z')
     expect(parseTaskDue('bis Freitag', 'Europe/Vienna')).toBeNull()
     expect(parseTaskDue(undefined, 'Europe/Vienna')).toBeNull()
   })

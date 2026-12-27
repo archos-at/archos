@@ -60,7 +60,7 @@ export function installSingleNodeSeaweedFS(
             annotations: { ...secretChecksumAnnotations(configChecksum), ...scrapeAnnotations(PORT.seaweedMetrics) },
           },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             securityContext: { fsGroup: 1000 },
             terminationGracePeriodSeconds:
               gracefulShutdown(ROLLOUT.dataPlane).terminationGracePeriodSeconds,

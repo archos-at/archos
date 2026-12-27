@@ -106,15 +106,14 @@ class TestPlatformMaxResultsOverride:
         hrefs = re.findall(r'href="([^"]+)"', output)
         assert [urlparse(h).hostname for h in hrefs] == ["a.example.org"]
 
-    async def test_advanced_search_uses_the_advanced_key(self, fake_langchain_tavily, monkeypatch):
-        _override_setting(monkeypatch, {"web.advanced_max_results": 4})
+    async def test_advanced_search_keeps_its_configured_count(self, fake_langchain_tavily, monkeypatch):
+        _override_setting(monkeypatch, {"web.max_results": 7})
 
         await _run_search(TavilyWebSearchToolConfig(max_results=2, advanced_search=True))
 
-        assert fake_langchain_tavily.call_count == 2
-        _, second_kwargs = fake_langchain_tavily.call_args_list[1]
-        assert second_kwargs["max_results"] == 4
-        assert second_kwargs["search_depth"] == "advanced"
+        kwargs = _construction_kwargs(fake_langchain_tavily)
+        assert kwargs["max_results"] == 2
+        assert kwargs["search_depth"] == "advanced"
 
     async def test_bff_outage_falls_back_to_config(self, fake_langchain_tavily, monkeypatch):
         from agent.common import retrieval_settings

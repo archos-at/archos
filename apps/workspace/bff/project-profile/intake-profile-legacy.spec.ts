@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { modeKeyFor } from './intake-building-keys'
-import { answersFromProfile, buildIntakeProfile } from './intake-profile'
+import { answersFromProfile, buildIntakeProfile, mergeIntakeProfile } from './intake-profile'
 import type { ProjectPrimitiveValue, ProjectProfile } from './types'
 import { definition } from './intake-definition.fixtures'
 
@@ -238,5 +238,49 @@ describe('v1.0 → v1.2 bridges — the second review pass', () => {
       definition
     )
     expect(reopened.answers['G1']).toBe('Ein Wohnhaus.\n\nHanglage.')
+  })
+
+  describe('what somebody takes out of a question stays out', () => {
+    const old: ProjectProfile = {
+      ...empty,
+      facts: {
+        hazard_zones: fact(['landslide']),
+        tree_stock: fact(true),
+        contaminated_land: fact(false),
+        funding: fact(['housing_subsidy']),
+        certification: fact('klimaaktiv'),
+        context_description: fact('Ein Wohnhaus.'),
+        context_plot: fact('Hanglage.'),
+        context_other: fact('Noch etwas.'),
+        district_heating: fact(true),
+        sewer: fact(true),
+        'building_type@bldg1': fact('building'),
+        'pv@bldg1': fact(true),
+      },
+    }
+    const saved = (changes: Record<string, ProjectPrimitiveValue>) => {
+      const { answers, buildings } = answersFromProfile(old, definition)
+      const built = buildIntakeProfile({ ...answers, ...changes }, definition, { buildings })
+      return mergeIntakeProfile(built, old, definition, { buildings })
+    }
+
+    it('when the older facts it came from are still in the profile', () => {
+      const changes = { B4: ['landslide'], B7: '', F4: ['housing_subsidy'], G1: 'Ein Wohnhaus.', G4: '', 'E2@bldg1': [] }
+
+      const { answers } = answersFromProfile(saved(changes), definition)
+
+      expect(answers).toMatchObject({ B4: ['landslide'], F4: ['housing_subsidy'], G1: 'Ein Wohnhaus.' })
+      for (const key of ['B7', 'G4', 'E2@bldg1']) expect(answers[key], key).toBeUndefined()
+    })
+
+    it('and what nobody took out is kept with the answer', () => {
+      const profile = saved({})
+
+      expect(profile.facts.hazard_zones?.value).toEqual(['landslide', 'tree_stock'])
+      expect(profile.facts.context_description?.value).toBe('Ein Wohnhaus.\n\nHanglage.')
+      expect(profile.facts['further_technology@bldg1']?.value).toEqual(['pv'])
+      expect(profile.facts.sewer?.value).toBe(true)
+      expect(Object.keys(profile.facts)).not.toContain('tree_stock')
+    })
   })
 })

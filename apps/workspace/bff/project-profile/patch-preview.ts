@@ -1,8 +1,8 @@
-import { flattenIntakeQuestions } from './intake-conditions'
 import { projectIntakeDefinitionV1 } from './intake-definition'
-import { formatIntakeAnswer, humanizeProfileKey, labelForProfileKey } from './intake-vocabulary'
-import type { ProjectIntakeDefinition, ProjectIntakeQuestion } from './intake-types'
+import { formatIntakeAnswer, humanizeProfileKey, labelForProfileKey, questionForProfileKey } from './intake-vocabulary'
+import type { ProjectIntakeDefinition } from './intake-types'
 import { formatBareValue } from './brief-view'
+import { decodePointerSegment } from './json-pointer'
 import { normalizeProfilePatchOperation } from './legacy-names'
 import type { ProjectPrimitiveValue, ProjectProfile, ProjectProfilePatchOperation } from './types'
 
@@ -66,16 +66,16 @@ function extractTarget(
 
   if (section === 'facts' || section === 'assumptions') {
     if (parts.length === 3 && parts[2] && parts[2] !== '-')
-      return { section, key: decodeSegment(parts[2]) }
+      return { section, key: decodePointerSegment(parts[2]) }
     if (parts.length === 4 && parts[3] === 'value' && parts[2] && parts[2] !== '-') {
-      return { section, key: decodeSegment(parts[2]) }
+      return { section, key: decodePointerSegment(parts[2]) }
     }
     return null
   }
 
   if (section === 'goals') {
     if (parts.length === 3 && parts[2] && parts[2] !== '-')
-      return { section, key: decodeSegment(parts[2]) }
+      return { section, key: decodePointerSegment(parts[2]) }
     return null
   }
 
@@ -107,18 +107,7 @@ function formatBefore(
 }
 
 function formatValue(definition: ProjectIntakeDefinition, key: string, value: unknown): string {
-  const question = questionForKey(definition, key)
+  const question = questionForProfileKey(definition, key)
   if (question) return formatIntakeAnswer(question, value as ProjectPrimitiveValue | undefined)
   return formatBareValue(value as ProjectPrimitiveValue)
-}
-
-function questionForKey(definition: ProjectIntakeDefinition, key: string): ProjectIntakeQuestion | undefined {
-  return flattenIntakeQuestions(definition).find((question) => {
-    const match = question.writesTo?.match(/^\/(?:facts|goals|assumptions)\/([^/]+)/)
-    return match?.[1] === key
-  })
-}
-
-function decodeSegment(segment: string): string {
-  return segment.replaceAll('~1', '/').replaceAll('~0', '~')
 }

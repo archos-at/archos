@@ -7,7 +7,6 @@ export interface HealthContentProps {
   busy: boolean
   digestSearch: string
   narrowed: boolean
-  filtered: boolean
   filters: RatingsFilters
   organizationIds: readonly string[]
   locale: string

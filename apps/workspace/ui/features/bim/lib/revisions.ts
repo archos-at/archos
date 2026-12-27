@@ -79,7 +79,8 @@ export function groupModelRevisions(
   for (const [key, bucket] of buckets) {
     const ordered = [...bucket].sort(
       (a, b) =>
-        Date.parse(a.updatedAt) - Date.parse(b.updatedAt) || a.filename.localeCompare(b.filename)
+        Date.parse(a.arrivedAt) - Date.parse(b.arrivedAt) ||
+        a.filename.localeCompare(b.filename, undefined, { numeric: true })
     )
     series.push({
       key,
@@ -95,7 +96,7 @@ export function groupModelRevisions(
 
   return series.sort((a, b) => {
     const latest = (entry: BimRevisionSeries): number =>
-      Date.parse(entry.revisions[entry.revisions.length - 1].model.updatedAt)
+      Date.parse(entry.revisions[entry.revisions.length - 1].model.arrivedAt)
     return latest(b) - latest(a) || a.label.localeCompare(b.label)
   })
 }

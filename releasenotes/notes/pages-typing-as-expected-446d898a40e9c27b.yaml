@@ -1,0 +1,30 @@
+---
+# area: documents
+# date: 2026-12-23
+improvements:
+  - >
+    Resting the mouse on a link in a page shows where it goes and lets you copy,
+    change or remove it. A click opens the link, a double click selects the word.
+  - >
+    Ctrl+Enter, or Cmd+Enter on a Mac, ticks a to-do and opens or closes a
+    toggle.
+  - >
+    The "/" menu finds every block by its everyday name, such as bullet, to-do
+    or divider.
+fixes:
+  - >
+    A page handed in for review can no longer be typed in from that moment, and
+    can be edited again as soon as it comes back.
+  - >
+    Turning selected text into a heading or a list works from the bar above the
+    text again, on phones and tablets too, and adding a link no longer makes the
+    page jump.
+  - >
+    Choosing a block with "/" inside a list turns that entry into the block
+    instead of repeating its text.
+  - >
+    "3 * 4 * 2.5 m" stays as you typed it and no longer turns into italics.
+  - >
+    Delete at the end of a line joins the next one, Backspace at the start of a
+    heading, quote or code block first makes it plain text, and a repaired list
+    counts on correctly.

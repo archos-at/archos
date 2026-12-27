@@ -1,0 +1,11 @@
+---
+# area: projects
+# date: 2026-12-25
+fixes:
+  - >
+    The project brief no longer loses answers when it fails to load, when a
+    colleague saved in the meantime or when you remove a building, and a note
+    that could not be saved stays in the editor.
+  - >
+    Automation keeps up with running and new runs, says when the task list
+    could not be loaded, and a double click no longer starts a task twice.

@@ -95,13 +95,3 @@ export const INBOUND_MAIL_AUDIT_SCHEMAS = /** @type {const} */ ({
     metadata: { projectId: 'string', scan: 'string' },
   },
 })
-
-/**
- * Actions registered ahead of their emitter, while the change that adds them is
- * assembled from several work packages (PR-D of ADR-0137: the schemas land
- * first, so every package emits against one registry). `schemas.spec.ts` holds
- * both halves: none of them counts as an orphan, and an action that HAS an
- * emitter fails until it is taken off this list, so the list only shrinks. It
- * must be empty before the change merges (the integrator's checklist).
- */
-export const AWAITING_EMITTER_AUDIT_ACTIONS = /** @type {const} */ ([])

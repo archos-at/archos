@@ -13,6 +13,8 @@ from typing import Literal
 from pydantic import BaseModel
 from pydantic import ConfigDict
 
+from public_sources.routing import final_url
+
 _PLACEHOLDER_RE = re.compile(r"\{(\w+)(?:\[(\w+)\])?\}")
 
 
@@ -68,7 +70,6 @@ class Fetched:
     body: bytes
     etag: str = ""
     version: str = ""
-    extra: dict[str, str] = field(default_factory=dict)
 
     @property
     def sha256(self) -> str:
@@ -77,6 +78,27 @@ class Fetched:
     @property
     def text(self) -> str:
         return self.body.decode("utf-8", errors="replace")
+
+
+@dataclass(frozen=True)
+class SearchHit:
+    title: str = ""
+    application: str = ""
+    document_number: str = ""
+    citation_url: str = ""
+    fetch_url: str = ""
+    full_law_url: str = ""
+    metadata: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    hits: tuple[SearchHit, ...] = ()
+
+
+def if_changed_since(args: Mapping[str, Any]) -> dict[str, str] | None:
+    etag = str(args.get("etag") or "")
+    return {"If-None-Match": etag} if etag else None
 
 
 class AccessConfig(Strict):
@@ -101,13 +123,19 @@ class AccessType:
     async def fetch(self, client, operation: str, args: Mapping[str, Any]) -> Fetched:
         raise NotImplementedError
 
+    def operation(self, operation: str) -> Any:
+        return None
+
+    def hits(self, payload: Any, engine) -> Any:
+        return engine.search(payload)
+
     async def _get(self, client, url: str, *, params: Mapping[str, str] | None = None, headers=None) -> Fetched:
         self.source.require_allowed(url)
         response = await client.get(url, params=params, headers=headers)
         if response.status_code >= 400:
             raise AccessError(f"{self.source.id}: HTTP {response.status_code} for {response.url}")
         return Fetched(
-            url=str(response.url),
+            url=final_url(response),
             status=response.status_code,
             content_type=response.headers.get("content-type", ""),
             body=response.content,

@@ -2,6 +2,7 @@ import { clip } from './cell'
 
 export const PAGE_CHARS = 20_000
 export const LIMITED_PAGE_CHARS = 50_000
+export const OUTSIDE_PAGE_CHARS = 40_000
 
 export interface Section {
   readonly lead?: string

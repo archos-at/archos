@@ -1,5 +1,6 @@
 import httpx
 import pytest
+from agent_testing.bff import fake_bff
 
 from agent.common import reasoning_settings
 from agent.common.model_overrides import AgentGroup
@@ -19,29 +20,6 @@ def _clean_cache(monkeypatch):
     reset_reasoning_settings_cache()
 
 
-def _mock_bff(monkeypatch, payload: object = None, error: Exception | None = None) -> dict:
-    calls = {"n": 0}
-
-    class FakeResponse:
-        def __init__(self, body: object) -> None:
-            self._body = body
-
-        def raise_for_status(self) -> None:
-            return None
-
-        def json(self) -> object:
-            return self._body
-
-    def fake_get(url, **kwargs):
-        calls["n"] += 1
-        if error is not None:
-            raise error
-        return FakeResponse(payload)
-
-    monkeypatch.setattr(httpx, "get", fake_get)
-    return calls
-
-
 class TestSanitize:
     def test_non_object_fails_open(self):
         assert sanitize_reasoning_efforts([1, 2]) == {}
@@ -58,38 +36,38 @@ class TestSanitize:
 
 class TestResolution:
     def test_no_token_means_no_network_call(self, monkeypatch):
-        calls = _mock_bff(monkeypatch, {"efforts": {"agent": "high"}})
+        calls = fake_bff(monkeypatch, {"efforts": {"agent": "high"}})
         assert get_reasoning_effort("agent") is None
-        assert calls["n"] == 0
+        assert calls.n == 0
 
     def test_resolves_and_caches(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        calls = _mock_bff(monkeypatch, {"efforts": {"agent": "high", "vision": "low"}})
+        calls = fake_bff(monkeypatch, {"efforts": {"agent": "high", "vision": "low"}})
 
         assert get_reasoning_effort("agent") == "high"
         assert get_reasoning_effort("vision") == "low"
-        assert calls["n"] == 1
+        assert calls.n == 1
 
     def test_unpinned_group_is_none_not_a_level(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        _mock_bff(monkeypatch, {"efforts": {"agent": "none"}})
+        fake_bff(monkeypatch, {"efforts": {"agent": "none"}})
 
         assert get_reasoning_effort("agent") == "none"
         assert get_reasoning_effort("vision") is None
 
     def test_the_whole_map_is_one_round_trip_and_a_copy(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        calls = _mock_bff(monkeypatch, {"efforts": {"agent": "high", "vision": "low"}})
+        calls = fake_bff(monkeypatch, {"efforts": {"agent": "high", "vision": "low"}})
 
         efforts = get_reasoning_efforts()
         assert efforts == {"agent": "high", "vision": "low"}
         efforts["agent"] = "none"
         assert get_reasoning_effort("agent") == "high"
-        assert calls["n"] == 1
+        assert calls.n == 1
 
     def test_bff_failure_fails_open(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        _mock_bff(monkeypatch, error=httpx.ConnectError("boom"))
+        fake_bff(monkeypatch, error=httpx.ConnectError("boom"))
         assert get_reasoning_effort("agent") is None
 
 
@@ -126,7 +104,7 @@ class TestApplyModelOverride:
 
     def test_unpinned_effort_leaves_the_configured_value(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        _mock_bff(monkeypatch, {"efforts": {}})
+        fake_bff(monkeypatch, {"efforts": {}})
         llm = _FakeLlm(reasoning_effort="medium")
 
         result = apply_model_override(llm, AgentGroup.AGENT, overrides={}, zdr_only=False)
@@ -135,7 +113,7 @@ class TestApplyModelOverride:
 
     def test_resolves_from_the_platform_when_not_passed(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        _mock_bff(monkeypatch, {"efforts": {"agent": "xhigh"}})
+        fake_bff(monkeypatch, {"efforts": {"agent": "xhigh"}})
         llm = _FakeLlm(reasoning_effort="none")
 
         result = apply_model_override(llm, AgentGroup.AGENT, overrides={}, zdr_only=False)

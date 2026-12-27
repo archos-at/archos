@@ -81,8 +81,11 @@ describe('search mode', () => {
     expect((await listTools(everyFlag)).map((tool) => tool.name)).toEqual([
       'search-operations',
       'describe-operation',
-      'call-operation',
+      'read-operation',
+      'change-operation',
+      'delete-operation',
       'report-missing-operation',
+      'ask-person',
       ...APP_VIEWS.flatMap((view) => view.drawsResultOf),
       ...APP_TOOLS.map((tool) => tool.name),
     ])
@@ -100,7 +103,7 @@ describe('work of more than one call', () => {
     vi.stubEnv('CODE_RUNNER_URL', 'https://runner.example.test')
     const scriptRun = (await listTools()).find((tool) => tool.name === 'script-run')
     expect(scriptRun?._meta).toMatchObject({ 'anthropic/alwaysLoad': true })
-    expect(await search()).toContain('put them all in one script-run script')
+    expect(await search()).toContain('script-run to also change')
   })
 
   it('is not sent to a script where none can run', async () => {
@@ -118,6 +121,11 @@ describe('the office door’s instructions', () => {
     for (const line of lines) expect(MCP_INSTRUCTIONS).toContain(line)
     expect(lines.map((line) => line.slice(2, line.indexOf(':')))).toContain('documents')
     expect(`${CODE_MODE_FIRST}\n\n${MCP_INSTRUCTIONS}`.length).toBeLessThan(MAX_INSTRUCTION_CHARS)
+  })
+
+  it('say before anything about files that a Notion page moves over as a page', () => {
+    expect(MCP_INSTRUCTIONS).toMatch(/A Notion page moves over as a page, never a file: .*`as: page`/)
+    expect(MCP_INSTRUCTIONS.indexOf('Notion')).toBeLessThan(MCP_INSTRUCTIONS.indexOf('Word'))
   })
 
   it('name no domain of the platform door', () => {
@@ -142,7 +150,7 @@ describe('the agent door handler', () => {
       expect(response.status).toBe(200)
       expect(response.headers.get('content-type')).toMatch(/^application\/json/)
       const message = (await response.json()) as { result: { tools: { name: string }[] } }
-      expect(message.result.tools.map((tool) => tool.name)).toContain('call-operation')
+      expect(message.result.tools.map((tool) => tool.name)).toContain('read-operation')
     },
   )
 
@@ -168,7 +176,7 @@ describe('the agent door handler', () => {
 describe('what a client loads up front', () => {
   it('marks only the entry points to load although a Claude client defers MCP tools', async () => {
     const loaded = (await listTools()).filter((tool) => tool._meta?.['anthropic/alwaysLoad']).map((tool) => tool.name)
-    expect(loaded).toEqual(['search-operations', 'describe-operation', 'call-operation', 'report-missing-operation'])
+    expect(loaded).toEqual(['search-operations', 'describe-operation', 'read-operation', 'change-operation', 'delete-operation', 'report-missing-operation'])
     for (const tool of (await listTools()).filter((listed) => loaded.includes(listed.name))) {
       expect(tool._meta).toEqual({ 'anthropic/alwaysLoad': true })
     }

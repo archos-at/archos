@@ -1,0 +1,9 @@
+---
+# area: answers
+# date: 2026-12-24
+fixes:
+  - >
+    A warning that steps failed now says which: one failed step is named as its
+    row in the derivation names it, several are counted by kind, and the step
+    that holds a failure is open when the derivation opens. Long words in a
+    narrow answer table break at syllables instead of at any letter.

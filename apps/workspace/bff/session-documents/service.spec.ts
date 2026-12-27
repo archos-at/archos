@@ -241,7 +241,7 @@ describe('uploadSessionDocument, a file already attached under that name', () =>
   it('keeps the document id and replaces the file of the row instead of inserting a second one', async () => {
     const result = await upload()
 
-    expect(result.documentId).toBe('doc-existing')
+    expect(result).toMatchObject({ documentId: 'doc-existing', replaced: true })
     expect(insertDocument).not.toHaveBeenCalled()
     expect(replaceDocumentFile).toHaveBeenCalledWith(
       ORG_ID,
@@ -447,6 +447,27 @@ describe('listSessionDocuments and a quarantined attachment (ADR-0086)', () => {
 
     expect(documents.map((doc) => doc.id)).toEqual(['mine'])
     expect(documents[0]).not.toHaveProperty('createdBy')
+  })
+
+  it('answers what a chat shows of an attachment, not who holds it or how its reading failed', async () => {
+    const row = {
+      id: 'once',
+      filename: 'once.pdf',
+      status: 'failed',
+      createdBy: USER_ID,
+      createdAt: new Date('2026-12-01T08:00:00Z'),
+      metadata: null,
+      scope: 'session',
+      projectId: null,
+      ownerUserId: USER_ID,
+      ingestFailureCategory: 'service_down',
+      ingestRetryable: true,
+    }
+    vi.mocked(reconcileDocumentStatuses).mockResolvedValue([row as never])
+
+    const { documents } = await listSessionDocuments(session, 'conv_1')
+
+    expect(Object.keys(documents[0]!).sort()).toEqual(['createdAt', 'filename', 'id', 'quarantine', 'status', 'uploadedAt'])
   })
 
   it('dates an attachment by its last upload, so the newest stays the newest after a reload', async () => {

@@ -2,7 +2,7 @@
 
 import { useState, type FC } from 'react'
 import Image from 'next/image'
-import { FileCode, FileImage, FileSpreadsheet, FileText, Presentation, Sheet, type LucideIcon } from 'lucide-react'
+import { DraftingCompass, FileCode, FileImage, FileSpreadsheet, FileText, Presentation, Sheet, type LucideIcon } from 'lucide-react'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { useFileThumbnailState } from '@/features/knowledge/file-preview'
 import { useSeenOnce } from '@/hooks/use-seen-once'
@@ -20,6 +20,7 @@ const FORMAT_GLYPH: Record<DraftFileFormat, LucideIcon> = {
   powerpoint: Presentation,
   pdf: FileText,
   image: FileImage,
+  drawing: DraftingCompass,
   csv: Sheet,
   markdown: FileText,
   html: FileCode,
@@ -30,13 +31,12 @@ interface FileDraftThumbnailProps {
   type: DraftFileType
   name: string
   urls: DraftFileUrls | null
-  onOpen: () => void
-  className?: string
+  onOpen: (() => void) | null
 }
 
-export const FileDraftThumbnail: FC<FileDraftThumbnailProps> = ({ type, name, urls, onOpen, className }) => {
+export const FileDraftThumbnail: FC<FileDraftThumbnailProps> = ({ type, name, urls, onOpen }) => {
   const t = useTranslations(chatCopy)
-  const [ref, seen] = useSeenOnce<HTMLButtonElement>()
+  const [ref, seen] = useSeenOnce<HTMLElement>()
   const [imageFailed, setImageFailed] = useState(false)
   const wantsPage = type.preview === 'office' || type.preview === 'pdf'
   const page = useFileThumbnailState(seen && wantsPage && urls ? urls.rendition : null, 'application/pdf', PAGE_EDGE)
@@ -44,24 +44,22 @@ export const FileDraftThumbnail: FC<FileDraftThumbnailProps> = ({ type, name, ur
   const pageSource = page.state === 'drawn' ? page.source : null
   const Glyph = FORMAT_GLYPH[type.format]
   const drawn = Boolean(pageSource || imageSource)
-
-  return (
-    <button
-      ref={ref}
-      type="button"
-      onClick={onOpen}
-      aria-label={t('cards.fileDraft.openName', { name })}
-      data-testid="file-draft-thumbnail"
-      data-drawn={drawn ? 'true' : undefined}
-      data-state={wantsPage ? page.state : undefined}
-      className={cn(
-        'relative flex h-[124px] w-24 shrink-0 phone:h-[72px] phone:w-14 phone:gap-0.5 flex-col items-center justify-center gap-1.5 overflow-hidden',
-        'rounded-surface bg-sheet shadow-sm transition-shadow duration-quick ease-out hover:shadow-sheet-pointer',
-        'motion-reduce:transition-none',
+  const frame = {
+    ref,
+    'data-testid': 'file-draft-thumbnail',
+    'data-drawn': drawn ? 'true' : undefined,
+    'data-state': wantsPage ? page.state : undefined,
+    className: cn(
+      'relative flex h-[124px] w-24 shrink-0 phone:h-[72px] phone:w-14 phone:gap-0.5 flex-col items-center justify-center gap-1.5 overflow-hidden',
+      'rounded-surface bg-sheet shadow-sm',
+      onOpen && [
+        'transition-shadow duration-quick ease-out hover:shadow-sheet-pointer motion-reduce:transition-none',
         FOCUS_RING,
-        className,
-      )}
-    >
+      ],
+    ),
+  }
+  const picture = (
+    <>
       {pageSource ? (
         <Image
           src={pageSource}
@@ -94,6 +92,13 @@ export const FileDraftThumbnail: FC<FileDraftThumbnailProps> = ({ type, name, ur
           )}
         </>
       )}
+    </>
+  )
+
+  if (!onOpen) return <div {...frame}>{picture}</div>
+  return (
+    <button type="button" onClick={onOpen} aria-label={t('cards.fileDraft.openName', { name })} {...frame}>
+      {picture}
     </button>
   )
 }

@@ -16,7 +16,7 @@ const STATUS_BODY = {
 
 function renderBar(subject: ComposerSubject, onResolved = vi.fn()) {
   const view = render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <ComposerSubjectBar
         subject={subject}
         projectId="proj-1"
@@ -27,7 +27,7 @@ function renderBar(subject: ComposerSubject, onResolved = vi.fn()) {
   )
   const rerenderWithFreshHandler = (): void => {
     view.rerender(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <ComposerSubjectBar
           subject={subject}
           projectId="proj-1"
@@ -64,6 +64,15 @@ describe('ComposerSubjectBar identity recovery', () => {
         versionId: null,
         versionState: null,
       })
+    )
+  })
+
+  test('names the copy of a model as the project does, not after its file', async () => {
+    const copied = { ...STATUS_BODY, filename: 'Haus v2.9 2.ifc', displayName: null, modelCopy: { name: 'Haus v2.9' } }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => copied }))
+    const onResolved = renderBar({ resourceType: 'document', resourceId: 'doc-aufsicht', title: null })
+    await waitFor(() =>
+      expect(onResolved).toHaveBeenCalledWith(expect.objectContaining({ title: 'Haus v2.9', filename: 'Haus v2.9 2.ifc' }))
     )
   })
 

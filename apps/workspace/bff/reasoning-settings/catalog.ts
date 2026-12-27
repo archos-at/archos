@@ -7,13 +7,6 @@ export function isReasoningEffort(value: unknown): value is ReasoningEffort {
   return typeof value === 'string' && (REASONING_EFFORTS as readonly string[]).includes(value)
 }
 
-export function validateReasoningEffort(effort: unknown): string | null {
-  if (!isReasoningEffort(effort)) {
-    return `not a reasoning effort (expected one of: ${REASONING_EFFORTS.join(', ')})`
-  }
-  return null
-}
-
 export const CHAT_EFFORTS = ['minimal', 'low', 'medium', 'high', 'xhigh'] as const
 
 export type ChatEffort = (typeof CHAT_EFFORTS)[number]

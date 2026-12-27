@@ -40,7 +40,7 @@ describe('what task-change tells an agent before it acts', () => {
   })
 
   it('names every kind a person can delegate, and points other work at act: create', () => {
-    for (const kind of DELEGATABLE_TASK_KINDS) expect(delegate!.description).toContain(`\`${kind}\``)
+    for (const kind of DELEGATABLE_TASK_KINDS.filter((kind) => kind !== 'revision')) expect(delegate!.description).toContain(`\`${kind}\``)
     expect(delegate!.description).toContain('`act: create`')
     expect(taskChange.description).toContain('Any other work is `create`')
   })

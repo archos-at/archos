@@ -1,7 +1,7 @@
 'use client'
 
 import { type FC } from 'react'
-import { CornerDownRight, type LucideIcon } from 'lucide-react'
+import { CornerDownRight } from 'lucide-react'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
@@ -9,18 +9,8 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
 import type { StoredFollowUp } from '@/lib/conversations/message-stages'
 
-export interface FollowUpAction {
-  key: string
-  label: string
-  prefill: string
-  icon?: LucideIcon
-}
-
 interface FollowUpChipsProps {
-  title?: string | null
   items: StoredFollowUp[]
-  actions?: FollowUpAction[]
-  className?: string
 }
 
 const CHIP = cn(
@@ -35,61 +25,38 @@ const CHIP = cn(
 export const usableFollowUps = (items: StoredFollowUp[]): StoredFollowUp[] =>
   items.filter((item) => Boolean(item?.question))
 
-export const FollowUpChips: FC<FollowUpChipsProps> = ({
-  title,
-  items,
-  actions = [],
-  className,
-}) => {
+export const FollowUpChips: FC<FollowUpChipsProps> = ({ items }) => {
   const t = useTranslations(chatCopy)
   const setComposerPrefill = useChatStore((s) => s.setComposerPrefill)
-  const questions = usableFollowUps(items)
+  const chips = usableFollowUps(items)
 
-  if (questions.length === 0 && actions.length === 0) return null
+  if (chips.length === 0) return null
 
   return (
-    <div className={cn('flex flex-col gap-2.5', className)}>
+    <div className="flex flex-col gap-2.5">
       <SectionLabel>{t('cards.followUps.eyebrow')}</SectionLabel>
-      {title && <p className="card-title text-foreground">{title}</p>}
 
       <div
         className="flex flex-wrap items-center gap-2"
         role="group"
         aria-label={t('cards.followUps.groupAria')}
       >
-        {questions.map((item, index) => (
+        {chips.map(({ question, hint }, index) => (
           <button
-            key={`${item.question}-${index}`}
+            key={`${question}-${index}`}
             type="button"
-            title={item.hint ? `${item.question} — ${item.hint}` : item.question}
-            onClick={() => setComposerPrefill(item.question)}
+            data-attr="follow-up-ask"
+            title={hint ? `${question} — ${hint}` : question}
+            onClick={() => setComposerPrefill(question)}
             className={CHIP}
           >
             <CornerDownRight
               className="text-subtle group-hover:text-foreground size-3.5 shrink-0 transition-colors duration-quick ease-out motion-reduce:transition-none"
               aria-hidden="true"
             />
-            <span className="max-sm:text-left sm:truncate">{item.question}</span>
+            <span className="max-sm:text-left sm:truncate">{question}</span>
           </button>
         ))}
-        {actions.map((action) => {
-          const Icon = action.icon ?? CornerDownRight
-          return (
-            <button
-              key={action.key}
-              type="button"
-              data-testid={`follow-up-action-${action.key}`}
-              onClick={() => setComposerPrefill(action.prefill)}
-              className={CHIP}
-            >
-              <Icon
-                className="text-subtle group-hover:text-foreground size-3.5 shrink-0 transition-colors duration-quick ease-out motion-reduce:transition-none"
-                aria-hidden="true"
-              />
-              <span className="max-sm:text-left sm:truncate">{action.label}</span>
-            </button>
-          )
-        })}
       </div>
     </div>
   )

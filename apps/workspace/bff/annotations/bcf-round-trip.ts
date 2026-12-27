@@ -1,7 +1,7 @@
 import type { BcfComment, BcfTopic, BcfTopicRead, BcfViewpoint, BcfViewpointRead } from '@/lib/bcf/model'
 import type { AnnotationViewpointRow } from '@/lib/db/schema/annotation-viewpoints'
 import type { DocumentAnnotationReplyRow } from '@/lib/db/schema/document-annotations'
-import type { DirectoryPerson } from '@/lib/sharing/directory'
+import type { DirectoryPerson } from '@/lib/sharing/types'
 import { isAgentKind } from '@/lib/agent-kind'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { statusOf, TOPIC_STATUS_OF, TOPIC_TYPE_OF, titleOf, topicKey } from './bcf-map'
@@ -10,7 +10,7 @@ import type { AnnotationStatus } from './types'
 
 type People = ReadonlyMap<string, DirectoryPerson>
 
-const personOf = (people: People, userId: string | null): string | null => {
+export const personOf = (people: People, userId: string | null): string | null => {
   if (!userId) return null
   const person = people.get(userId)
   return person?.email ?? person?.name ?? null

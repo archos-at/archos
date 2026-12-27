@@ -1,5 +1,4 @@
 import { directoryNames } from '@/lib/annotations/annotation-views'
-import { normalizeProfileKey, normalizeProfileValue } from '@/lib/project-profile/legacy-names'
 import 'server-only'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { projectLawFor } from '@/lib/base-knowledge/context/project-law'
@@ -8,10 +7,10 @@ import { ConflictError, ForbiddenError, NotFoundError, ServiceUnavailableError }
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
 import type { ProjectIntakeRow } from '@/lib/db/schema/project-intakes'
-import { withTenant } from '@/lib/db/tenant-context'
 import { fetchBackendJobOutcome, JobProbeError } from '@/lib/jobs/backend-client'
 import { recordDecisionScore } from '@/lib/langfuse/decision-score'
-import { extractableDocuments, type ExtractableDocument } from '@/lib/project-experience/readable-files'
+import type { ExtractableDocument } from '@/lib/project-experience/readable-files'
+import { filedDocuments, readableDocuments } from './filed-documents'
 import { withUnreadableSources } from './source-documents'
 import { getLocale } from '@/i18n/server'
 import type { ProjectIntakeDefinition } from '@/lib/project-profile/intake-types'
@@ -79,7 +78,7 @@ const PROFILE_WRITE: readonly ProjectPermission[] = ['project:memory:write', 'pr
 
 export const STALE_READING_AFTER_MS = 30 * 60 * 1000
 
-export const MAX_WRITE_ATTEMPTS = 3
+export const MAX_WRITE_ATTEMPTS = 8
 
 export const definition = projectIntakeDefinitionV1
 
@@ -89,21 +88,20 @@ async function requireIntake(organizationId: string, projectId: string): Promise
   return row
 }
 
-export async function loadProfile(organizationId: string, projectId: string): Promise<ProjectProfile> {
+async function loadProfileState(organizationId: string, projectId: string): Promise<{ profile: ProjectProfile; version: number }> {
   const state = await findProjectProfileInOrg(projectId, organizationId)
   if (!state) throw new NotFoundError()
-  return salvageProjectProfile(state.profile).profile ?? emptyProjectProfile()
+  return { profile: salvageProjectProfile(state.profile).profile ?? emptyProjectProfile(), version: state.profileVersion }
+}
+
+export async function loadProfile(organizationId: string, projectId: string): Promise<ProjectProfile> {
+  return (await loadProfileState(organizationId, projectId)).profile
 }
 
 async function requireProject(organizationId: string, projectId: string) {
   const project = await findProjectInOrg(projectId, organizationId)
   if (!project) throw new NotFoundError()
   return project
-}
-
-export async function readableDocuments(organizationId: string, projectId: string): Promise<ExtractableDocument[]> {
-  const project = await requireProject(organizationId, projectId)
-  return withTenant({ organizationId }, () => extractableDocuments(organizationId, projectId, project.collectionName))
 }
 
 export function contentKeyOf(document: Pick<ExtractableDocument, 'contentHash' | 'updatedAt'>): string {
@@ -175,9 +173,9 @@ const intakeCompleted = () =>
 
 export async function viewOf(session: AuthorizedSession, row: ProjectIntakeRow): Promise<IntakeView> {
   const { organizationId } = session
-  const [profile, documents, canDecide, canManage, applicableLaw, records, names] = await Promise.all([
+  const [profile, { readable: documents, filedUnread }, canDecide, canManage, applicableLaw, records, names] = await Promise.all([
     loadProfile(organizationId, row.projectId),
-    readableDocuments(organizationId, row.projectId),
+    filedDocuments(organizationId, row.projectId),
     holds(session, row.projectId, PROFILE_WRITE),
     row.mode === 'closing' ? holds(session, row.projectId, 'project:manage') : Promise.resolve(false),
     projectLawFor(organizationId, row.projectId), readSetupRecords(organizationId),
@@ -190,6 +188,7 @@ export async function viewOf(session: AuthorizedSession, row: ProjectIntakeRow):
     row, profile, definition: shown, applicableLaw,
     needs: withUnreadableSources(needsOf(profile, row, records, shown), documents), records,
     unreadDocuments: unread.length,
+    filedUnread,
     readingDocuments: { readable: documents, unread },
     reader: { userId: session.userId, names },
     canDecide,
@@ -197,26 +196,36 @@ export async function viewOf(session: AuthorizedSession, row: ProjectIntakeRow):
   })
 }
 
-async function reconcileStaleReading(row: ProjectIntakeRow, now: Date): Promise<ProjectIntakeRow> {
-  if (!isBeingRead(row) || !row.jobId || !row.startedAt) return row
-  if (now.getTime() - new Date(row.startedAt).getTime() < STALE_READING_AFTER_MS) return row
+async function reconcileStaleReading(row: ProjectIntakeRow, now: Date): Promise<{ row: ProjectIntakeRow; ended: boolean }> {
+  const asItIs = { row, ended: false }
+  if (!isBeingRead(row) || !row.jobId || !row.startedAt) return asItIs
+  if (now.getTime() - new Date(row.startedAt).getTime() < STALE_READING_AFTER_MS) return asItIs
   let outcome: Awaited<ReturnType<typeof fetchBackendJobOutcome>>
   try {
     outcome = await fetchBackendJobOutcome(row.jobId, row.organizationId)
   } catch (error) {
-    if (error instanceof JobProbeError) return row
+    if (error instanceof JobProbeError) return asItIs
     throw error
   }
-  if (outcome && (outcome.status === 'submitted' || outcome.status === 'running')) return row
+  if (outcome && (outcome.status === 'submitted' || outcome.status === 'running')) return asItIs
   const status = outcome?.status === 'success' ? 'ready' : 'failed'
   const ended = await endIntakeReading(row.organizationId, row.projectId, row.jobId, { status, now })
-  if (ended) await tellRequester(ended)
-  return ended ?? (await requireIntake(row.organizationId, row.projectId))
+  if (!ended) return { row: await requireIntake(row.organizationId, row.projectId), ended: false }
+  await tellRequester(ended)
+  return { row: ended, ended: true }
+}
+
+async function queueRequestedRerun(ended: ProjectIntakeRow): Promise<void> {
+  if (!ended.rerunRequested || !ended.requestedBy) return
+  await enqueueIntakeRead(ended.organizationId, ended.projectId, ended.requestedBy).catch((error: unknown) =>
+    console.warn(`[project-intake] the rerun of ${ended.projectId} could not be queued:`, error)
+  )
 }
 
 export async function getIntakeView(session: AuthorizedSession, projectId: string): Promise<IntakeView> {
   await requireProjectAccess(session, projectId, 'project:view')
-  const row = await reconcileStaleReading(await requireIntake(session.organizationId, projectId), new Date())
+  const { row, ended } = await reconcileStaleReading(await requireIntake(session.organizationId, projectId), new Date())
+  if (ended) await queueRequestedRerun(row)
   return viewOf(session, row)
 }
 
@@ -270,7 +279,7 @@ async function startReading(
   trigger: IntakeTrigger
 ): Promise<ProjectIntakeRow> {
   await requireProfileWriter(session, projectId)
-  const row = await reconcileStaleReading(await requireIntake(session.organizationId, projectId), new Date())
+  const { row } = await reconcileStaleReading(await requireIntake(session.organizationId, projectId), new Date())
   if (row.status === 'completed' && row.mode === 'closing') throw intakeCompleted()
   if (isBeingRead(row)) {
     return (await requestIntakeRerun(session.organizationId, projectId)) ?? (await requireIntake(session.organizationId, projectId))
@@ -307,12 +316,12 @@ export async function writeProfile<TPlan>(
   plan: (profile: ProjectProfile) => { value: TPlan; before: ProjectProfile; after: ProjectProfile; keys: string[] }
 ): Promise<TPlan> {
   for (let attempt = 1; ; attempt += 1) {
-    const profile = await loadProfile(session.organizationId, projectId)
+    const { profile, version } = await loadProfileState(session.organizationId, projectId)
     const planned = plan(profile)
     const operations = patchForKeys(planned.before, planned.after, planned.keys)
     if (operations.length === 0) return planned.value
     try {
-      await patchProjectProfile(session, projectId, operations)
+      await patchProjectProfile(session, projectId, operations, undefined, { expectedVersion: version })
       return planned.value
     } catch (error) {
       if (!(error instanceof ConflictError) || attempt >= MAX_WRITE_ATTEMPTS) throw error
@@ -345,17 +354,17 @@ function scoreDecisions(
 export async function applyIntakeDecisions(
   session: AuthorizedSession,
   projectId: string,
-  sentDecisions: readonly IntakeDecision[]
+  decisions: readonly IntakeDecision[]
 ): Promise<{ results: IntakeDecisionResult[]; intake: IntakeView }> {
-  const decisions = sentDecisions.map((decision) =>
-    decision.action === 'answer'
-      ? { ...decision, key: normalizeProfileKey(decision.key), value: normalizeProfileValue(decision.key, decision.value) }
-      : { ...decision, key: normalizeProfileKey(decision.key) }
-  )
   await requireProfileWriter(session, projectId)
-  const row = await requireIntake(session.organizationId, projectId)
+  const [row, lawWithheld, records] = await Promise.all([
+    requireIntake(session.organizationId, projectId),
+    lawWithheldAt(session.organizationId, projectId),
+    readSetupRecords(session.organizationId),
+  ])
   const plan = await writeProfile(session, projectId, (profile) => {
-    const planned = planDecisions(profile, decisions, { userId: session.userId, now: new Date().toISOString() })
+    const context = { userId: session.userId, now: new Date().toISOString(), definition, lawWithheld, records, dismissed: row.dismissed }
+    const planned = planDecisions(profile, decisions, context)
     return { value: planned, before: profile, after: planned.profile, keys: planned.changedKeys }
   })
   const updated = plan.dismissed.length > 0 ? await addIntakeDismissed(session.organizationId, projectId, plan.dismissed) : null
@@ -479,14 +488,9 @@ export async function recordIntakeValues(
   session: AuthorizedSession,
   projectId: string,
   jobId: string,
-  sentValues: readonly RecordValue[]
+  values: readonly RecordValue[]
 ): Promise<InternalIntakeRecordResponse> {
   const { organizationId } = session
-  const values = sentValues.map((value) => ({
-    ...value,
-    key: normalizeProfileKey(value.key),
-    value: normalizeProfileValue(value.key, value.value),
-  }))
   const row = await requireCurrentReading(session, projectId, jobId)
   const [documents, lawWithheld, records] = await Promise.all([readableDocuments(organizationId, projectId), lawWithheldAt(organizationId, projectId), readSetupRecords(organizationId)])
   const readableFiles = new Set(documents.map((document) => document.fileName))
@@ -502,13 +506,12 @@ export async function withdrawIntakeValues(
   session: AuthorizedSession,
   projectId: string,
   jobId: string,
-  sentKeys: readonly string[]
+  keys: readonly string[]
 ): Promise<InternalIntakeWithdrawResponse> {
-  const keys = sentKeys.map(normalizeProfileKey)
-  await requireCurrentReading(session, projectId, jobId)
+  const { dismissed } = await requireCurrentReading(session, projectId, jobId)
   const [lawWithheld, records] = await Promise.all([lawWithheldAt(session.organizationId, projectId), readSetupRecords(session.organizationId)])
   const results = await writeProfile(session, projectId, (current) => {
-    const plan = planWithdraw(current, definition, keys, { now: new Date().toISOString(), readingId: jobId, lawWithheld, records })
+    const plan = planWithdraw(current, definition, keys, { now: new Date().toISOString(), readingId: jobId, lawWithheld, records, dismissed })
     return { value: plan.results, before: current, after: plan.profile, keys: plan.changedKeys }
   })
   return { results }
@@ -600,11 +603,8 @@ export async function settleIntakeOutcome(
     status: status === 'success' ? 'ready' : 'failed',
     now: new Date(),
   })
-  if (ended) await tellRequester(ended)
-  if (ended?.rerunRequested && ended.requestedBy) {
-    await enqueueIntakeRead(organizationId, ended.projectId, ended.requestedBy).catch((error: unknown) =>
-      console.warn(`[project-intake] the rerun of ${ended.projectId} could not be queued:`, error)
-    )
-  }
-  return ended ?? row
+  if (!ended) return row
+  await tellRequester(ended)
+  await queueRequestedRerun(ended)
+  return ended
 }

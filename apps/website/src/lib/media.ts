@@ -10,8 +10,7 @@ import demoPanelBackground from '../assets/media/demo-panel-background.webp';
 import jonathanUhlemann from '../assets/media/jonathan-uhlemann.webp';
 import matthiasBigl from '../assets/media/matthias-bigl.webp';
 import ferdinandRubenbauer from '../assets/media/ferdinand-rubenbauer.webp';
-import knowledgeVideoPoster from '../assets/media/knowledge-video-poster.webp';
-import knowledgeVideoMp4 from '../assets/media/knowledge-video.mp4?url';
+import footerViaduct from '../assets/media/footer-viaduct.webp';
 
 export const productImages = {
   planRevisionChanges,
@@ -28,12 +27,9 @@ export const photos = {
   demoPanelBackground,
 };
 
-export const founderPortraits = [jonathanUhlemann, matthiasBigl, ferdinandRubenbauer];
+export { footerViaduct };
 
-export const knowledgeVideo = {
-  poster: knowledgeVideoPoster,
-  sources: [{ src: knowledgeVideoMp4, type: 'video/mp4' }],
-};
+export const founderPortraits = [jonathanUhlemann, matthiasBigl, ferdinandRubenbauer];
 
 export const SCREENSHOT_WIDTHS = [640, 960, 1280, 1920, 2560, 3200, 3840];
 
@@ -46,6 +42,7 @@ export const PHOTO_QUALITY = 85;
 export const SIZES = {
   hero: '(max-width: 767px) calc(100vw - 32px), calc(100vw - 128px)',
   container: '(max-width: 767px) calc(100vw - 32px), (max-width: 1280px) calc(100vw - 64px), 1216px',
+  wide: '(max-width: 767px) calc(100vw - 32px), (max-width: 1103px) calc(100vw - 64px), 1040px',
   gallery: '(max-width: 1023px) 1250px, min(1216px, calc(100vw - 96px))',
   duo: '(max-width: 767px) 600px, (max-width: 1023px) calc(100vw - 64px), 750px',
   portrait: '(max-width: 767px) calc(100vw - 32px), 440px',

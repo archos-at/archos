@@ -6,6 +6,8 @@ import type {
   AnswerConfidenceCappedReason,
   StoredThinkingStep,
 } from '@/lib/conversations/message-provenance'
+import type { ChatReadingSlice } from './stores/chat-reading'
+import type { ChatAttention } from '@/lib/conversations/chat-attention'
 import type { AnswerMeta } from '@/lib/conversations/message-answer-meta'
 import type { Findings } from '@/lib/conversations/message-findings'
 import type { RetrievalLedger } from '@/lib/conversations/message-retrieval-ledger'
@@ -13,7 +15,7 @@ import type { QuoteStamp } from '@/lib/conversations/message-quote-stamps'
 import type { ConfidenceCheck } from '@/lib/conversations/confidence-check'
 import type { RunLedger } from '@/lib/runs/run-ledger-types'
 import type { MessageStages } from '@/lib/conversations/message-stages'
-import type { StoredPromptOption } from '@/lib/conversations/message-prompt'
+import type { StoredQuestion, StoredPromptOption } from '@/lib/conversations/message-prompt'
 import type { MessagesSlice } from './stores/messages-store'
 import type { SessionsSlice } from './stores/sessions-store'
 import type { InteractionSlice } from './stores/interaction-store'
@@ -34,12 +36,7 @@ export type MessageType =
   | 'status'
   | 'prompt'
   | 'agent_response'
-  | 'file'
   | 'error'
-
-export type FileUploadStatusType = 'uploaded' | 'pending_warning'
-
-export type FileStatus = 'uploading' | 'ingesting' | 'success' | 'deleted' | 'error'
 
 export type ErrorCode =
   | 'connection.lost'
@@ -53,6 +50,8 @@ export type ErrorCode =
   | 'agent.response_failed'
   | 'agent.response_interrupted'
   | 'agent.no_response'
+  | 'agent.answer_timed_out'
+  | 'agent.provider_busy'
   | 'agent.workflow_error'
   | 'agent.zdr_refused'
   | 'research.queue_full'
@@ -66,24 +65,10 @@ export interface ResumableTurn {
   turnId: string
 }
 
-export interface FileCardData {
-  fileName: string
-  fileSize?: number
-  fileStatus: FileStatus
-  progress?: number
-  errorMessage?: string
-}
-
 export interface ErrorCardData {
   errorCode: ErrorCode
   errorMessage?: string
   errorDetails?: string
-}
-
-export interface FileUploadStatusData {
-  type: FileUploadStatusType
-  fileCount: number
-  jobId: string
 }
 
 export interface ChatMessage {
@@ -98,23 +83,24 @@ export interface ChatMessage {
   promptParentId?: string
   promptInputType?: 'text' | 'choice'
   promptOptions?: StoredPromptOption[]
+  promptQuestions?: StoredQuestion[]
   promptPlaceholder?: string
+  promptProposalId?: string
   promptResponse?: string
+  promptRespondedAt?: string
   isPromptResponded?: boolean
   promptFor?: string
-  fileData?: FileCardData
   errorData?: ErrorCardData
-  fileUploadStatusData?: FileUploadStatusData
 
   thinkingSteps?: StoredThinkingStep[]
   citations?: CitationSource[]
   deepResearchJobId?: string
-  enabledDataSources?: string[]
   messageFiles?: Array<{ id: string; fileName: string }>
   answerExcerpt?: AnswerExcerpt
   replacesMessageId?: string
   cards?: (AnswerCard | undefined)[]
   cardInteractions?: CardInteractions
+  sentAutomatically?: true
   authorUserId?: string | null
   authorName?: string | null
   authorAvatarUrl?: string | null
@@ -169,6 +155,8 @@ export interface Conversation {
   temporary?: boolean
   startedByAgent?: boolean
   shared?: boolean
+  /** How the chat stood towards this person when the server last listed it. */
+  attention?: ChatAttention | null
   enabledDataSourceIds?: string[]
 }
 
@@ -218,4 +206,4 @@ export interface CitationSource {
 
 export type { WireCitationSource } from './wire-citation-source'
 
-export type ChatStore = MessagesSlice & SessionsSlice & InteractionSlice
+export type ChatStore = MessagesSlice & SessionsSlice & InteractionSlice & ChatReadingSlice

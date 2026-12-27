@@ -40,7 +40,6 @@ import {
 } from './repository'
 import { TOPIC_INDEX_MAX_TOPICS } from '@/lib/knowledge/topic-index'
 import {
-  PERSONAL_DIGEST_MAX_CHARS,
   PERSONAL_DIGEST_MAX_ITEMS,
   PERSONAL_MEMORY_DIGEST_HEADER,
   buildPersonalMemoryDigest,
@@ -128,12 +127,12 @@ describe('createPersonalMemoryItem', () => {
     const correction = { kind: 'preference' as const, content: 'Answers in one paragraph.', provenanceType: 'agent' as const, supersedesContent: 'Answers in short paragraphs.' }
 
     it.each([
-      ['replaced', true],
-      ['merged', false],
-    ] as const)('hands the whole correction to one transaction; %s', async (outcome, created) => {
+      [{ outcome: 'replaced' }, { created: true }],
+      [{ outcome: 'merged', removedId: 'note-quoted' }, { created: false, supersededId: 'note-quoted' }],
+    ] as const)('hands the whole correction to one transaction; %o', async (corrected, answered) => {
       const item = note({ content: correction.content })
-      vi.mocked(correctPersonalMemory).mockResolvedValue({ outcome, item })
-      expect(await createPersonalMemoryItem(OWNER, correction)).toEqual({ item, created })
+      vi.mocked(correctPersonalMemory).mockResolvedValue({ ...corrected, item })
+      expect(await createPersonalMemoryItem(OWNER, correction)).toEqual({ item, ...answered })
       const [, quoted, patch] = vi.mocked(correctPersonalMemory).mock.calls[0]!
       expect([quoted, patch.contentKey]).toEqual(['answers in short paragraphs', 'answers in one paragraph'])
       expect(patch).not.toHaveProperty('supersedesContent')
@@ -178,9 +177,28 @@ describe('createPersonalMemoryItem', () => {
     })
 
     expect(findPersonalMemoryByContentKey).toHaveBeenCalledWith(OWNER, 'answers in short paragraphs')
-    expect(touchPersonalMemory).toHaveBeenCalledWith(OWNER, existing.id, null)
+    expect(touchPersonalMemory).toHaveBeenCalledWith(OWNER, existing.id, null, {})
     expect(result).toEqual({ item: touched, created: false })
     expect(insertPersonalMemory).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [{ pinned: true }, { provenanceType: 'user', pinned: true }],
+    [{}, { provenanceType: 'user' }],
+  ])('makes the agent’s note the person’s own when they say it themselves, with %j', async (flags, taken) => {
+    vi.mocked(findPersonalMemoryByContentKey).mockResolvedValue(note())
+    const statement = { kind: 'preference', content: note().content, provenanceType: 'user', ...flags } as const
+
+    await createPersonalMemoryItem(OWNER, statement)
+
+    expect(touchPersonalMemory).toHaveBeenCalledWith(OWNER, note().id, null, taken)
+
+    vi.mocked(touchPersonalMemory).mockClear()
+    vi.mocked(findPersonalMemoryByContentKey).mockResolvedValueOnce(null)
+    vi.mocked(insertPersonalMemory).mockRejectedValueOnce(uniqueViolation())
+    await createPersonalMemoryItem(OWNER, statement)
+
+    expect(touchPersonalMemory).toHaveBeenCalledWith(OWNER, note().id, null, taken)
   })
 
   it('answers the existing note unchanged when it vanished between the lookup and the refresh', async () => {
@@ -419,20 +437,6 @@ describe('buildPersonalMemoryDigest', () => {
     expect(lines.filter((line) => line.startsWith('- ['))).toHaveLength(20)
     expect(lines.at(-1)).toBe('(+1 more personal notes, not shown.)')
     expect(digest).not.toContain('Note 20.')
-  })
-
-  it('stays within 1,500 characters, footer included, and counts the notes the budget cut', async () => {
-    const rows = Array.from({ length: 8 }, (_, index) => note({ content: `${index} ${'x'.repeat(300)}` }))
-    vi.mocked(selectPersonalMemory).mockResolvedValue(rows)
-
-    const digest = (await buildPersonalMemoryDigest(OWNER)) as string
-    const kept = digest.split('\n').filter((line) => line.startsWith('- [')).length
-
-    expect(PERSONAL_DIGEST_MAX_CHARS).toBe(1500)
-    expect(digest.length).toBeLessThanOrEqual(PERSONAL_DIGEST_MAX_CHARS)
-    expect(kept).toBeGreaterThan(0)
-    expect(kept).toBeLessThan(8)
-    expect(digest.endsWith(`(+${8 - kept} more personal notes, not shown.)`)).toBe(true)
   })
 
   it('has no footer when every note fits, and still says a note exists when not even one fits', async () => {

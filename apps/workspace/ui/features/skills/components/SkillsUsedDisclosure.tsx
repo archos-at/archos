@@ -14,14 +14,12 @@ import { findSkillNamed } from '@/lib/skills/legacy-names'
 export interface SkillsUsedDisclosureProps {
   skillsActivated?: string[]
   hiddenSkills?: string[]
-  showReasoning?: boolean
   className?: string
 }
 
 export const SkillsUsedDisclosure: FC<SkillsUsedDisclosureProps> = ({
   skillsActivated,
   hiddenSkills,
-  showReasoning = false,
   className,
 }) => {
   const t = useTranslations(skillsCopy)
@@ -69,13 +67,12 @@ export const SkillsUsedDisclosure: FC<SkillsUsedDisclosureProps> = ({
               const label = skillLabel({ name })
               if (!label) return null
               const hidden = hiddenSet.has(name)
-              const deEmphasised = hidden && !showReasoning
               return (
                 <li
                   key={name}
                   className={cn(
                     'flex flex-col gap-0.5 transition-opacity duration-quick ease-out',
-                    deEmphasised && 'opacity-60',
+                    hidden && 'opacity-60',
                   )}
                   data-hidden={hidden ? 'true' : undefined}
                   data-testid={hidden ? 'skills-used-hidden-row' : undefined}

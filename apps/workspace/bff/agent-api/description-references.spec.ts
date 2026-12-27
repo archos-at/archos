@@ -55,9 +55,7 @@ function brokenReferences(): string[] {
   return [...broken].sort()
 }
 
-const BASELINE: readonly string[] = [
-  'turn: project-folder-access-get → project-folder-access-set',
-]
+const BASELINE: readonly string[] = []
 
 describe('descriptions and schemas name only operations the door offers', () => {
   it('has no reference beyond the baseline, and the baseline holds no fixed one', () => {

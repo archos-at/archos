@@ -1,0 +1,102 @@
+---
+title: 'Ten sentences, three houses: three AIs change the same BIM model'
+description: Three AIs got the same building model and the same ten changes. Each built a different house. What brought them together was one page of office knowledge and a check.
+pubDate: 2026-12-23
+draft: false
+category: technology
+cover: three-houses
+translationSlug: zehn-saetze-drei-haeuser
+---
+
+import CustomFigure from '../../../components/figures/CustomFigure.astro';
+
+“Move the wall one metre to the west.” Sentences like this pass through an office every day, and the team knows what is meant. We wanted to find out whether AI knows it too. So we gave three AIs the same house as an IFC model and the same ten changes, and laid the results on top of each other.
+
+<CustomFigure figure="three-houses-plan" />
+
+With the order alone they built 23 of 58 elements and rooms differently. With the knowledge of the office it was still 13, and after the second check one was left. Use the switch above to see which.
+
+## The order sounds clear
+
+These are the ten changes:
+
+1. On the ground floor, move the wall between living room and study 1.00 m to the west so that the study gets bigger.
+2. Widen the door from the stairwell to the bathroom on the ground floor to 1.00 m.
+3. Raise the storey height of the ground floor from 3.00 m to 3.20 m.
+4. On the upper floor, turn room 1 and room 2 into one room. The door of room 2 goes.
+5. The north window in the bedroom goes.
+6. Move the stair 20 cm to the west.
+7. Extend the house 1.20 m to the east.
+8. The windows on the upper floor get a sill height of 1.00 m, the lintel stays where it is.
+9. Move the ventilation shaft 40 cm to the east.
+10. Bring the stairwell to REI 90 on both floors and its inner doors to EI2 30-C.
+
+## What lies between them, only the office knows
+
+Where the order ends, each AI decides for itself. Five places where they went apart, and how the office does it:
+
+<CustomFigure figure="three-houses-decisions" />
+
+## One page from the office
+
+We wrote these answers down, twelve rules on one page, as if for a new colleague. Here they are in English, the AIs read them in German:
+
+- Partitions meet the façade at a pier, never in a window. At least 20 cm from the window reveal. If it does not fit, the window moves, not the wall.
+- We change the window layout on the upper floor only when it is ordered.
+- Pipes and shafts never stand in front of a window. At least 10 cm away. If it does not fit, the window moves.
+- Inside an entrance door the full width stays clear. If the stair is in the way, the door moves, not the stair. 5 cm to the corner of the wall is enough for us.
+- Stairs: tread 27 cm, riser 18 cm at most. If a storey gets higher, the stair gets more risers and keeps its footprint.
+- Doors get wider towards the middle of the room, the reveal at the corner stays.
+- Fire protection in the stairwell means the inner walls and inner doors around it. We do not touch outer walls or the stair itself for that.
+- Walls that carry nothing get EI, never REI. Our EI 90 partition of 12 cm is called “IW 12 EI 90” and has 2 × 12.5 mm of fire board on each side and 7 cm of studs with insulation.
+- Our fire doors are always self-closing.
+- If a gap of more than 10 cm stays open beside a stair, the upper floor gets a railing there, 5 cm thick and 1.00 m high, at the edge of the slab opening.
+- Merged rooms keep the smaller number and the name of the first room.
+- Windows and doors keep their names, even when the room is called something else.
+
+At the bathroom window two of these rules do not go together, 7 cm are missing there. All three AIs reported it. The office has to decide.
+
+## First they agree, then it is right
+
+With the page all three made almost the same decisions. That did not make every house clean. In the house of AI A four doors opened into the wall, and six windows carried the wrong size. So we wrote the twelve rules as a program. It measures every house after every round, and the AIs do the correcting themselves.
+
+<CustomFigure
+  figure="three-houses-findings"
+  caption="Breaks of the office rules and contradictions in the model, per house. In the first column the AIs did not know the rules yet."
+/>
+
+### “Corrected” did not mean corrected
+
+After the first round AI A wrote that the wall build-up now followed the office standard. It had entered ordinary plasterboard instead of fire-rated board. Only the second measurement found it.
+
+### Two questions stayed with the office
+
+How wide is the bathroom window when 7 cm are missing? All three asked that. Does the lintel move up when the storey gets higher? Only AI A asked, the smallest of the three. We decided both, and AI B showed us that the window now sits 2 cm too close to the shaft.
+
+### One step is still missing
+
+AI A counts one step fewer in the stair than the other two. Before it changes anything, it wants to see a section. Apart from that the three houses are the same.
+
+## A new order, the same page
+
+The rules were written after the first three houses. The test is only fair with an order the AIs do not know. So AI B and AI C got seven other changes, and we did not change a word on the page.
+
+Without the page the program found 24 breaks, 13 from AI B and 11 from AI C. In both houses the shaft stood in front of a window, and the stair reached into the entrance door. With the page it found none. Only the entrance door still differed. One AI moved it by 5 cm, the other by 10 cm, and under the rules both are right.
+
+## What we take from it
+
+AI can build. You know how your office builds.
+
+ARCHOS keeps how your office decides, and brings it along when AI works on your projects. Every rule becomes a check that runs after every change. How the knowledge grows is on the page about the [company brain](/en/ai-for-architecture-firms/), how the checks run is under [AI in the model](/en/ai-in-the-bim-model/).
+
+## How we measured
+
+- **House.** A house of our own with two storeys and eleven rooms, as an IFC4 file.
+- **AIs.** Three models of different size from the same provider. Each worked alone, with the same programs and without asking back. Every step ran once.
+- **Different.** An element counts as soon as it differs in place, size, opening direction, build-up, fire protection, area, type or name, or is missing in one of the houses.
+- **Measured.** A program checks the twelve rules and looks for contradictions, such as a window whose label differs from what was built. The AIs got the findings, never the program.
+- **Limits.** The house is small and cleanly modelled, and a second run would give other numbers. We did not judge structure, building law or design.
+
+[All models, orders and answers of the AIs](/media/ten-sentences-three-houses.zip) are there as a ZIP file (in German) to measure yourself.
+
+What would be on the page of your office? In the [demo](/en/demo/) you see how your decisions become knowledge that AI can work with too.

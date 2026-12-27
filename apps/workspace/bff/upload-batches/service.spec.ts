@@ -2,10 +2,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./repository', () => ({
+  markUploadBatchActive: vi.fn(),
   addUploadBatchExclusions: vi.fn().mockResolvedValue(true),
   countBatchDocumentsByStatus: vi.fn(),
   findUploadBatch: vi.fn(),
+  listOwnOpenBatches: vi.fn(),
   insertUploadBatch: vi.fn().mockResolvedValue(undefined),
+  listFirstBatchFiles: vi.fn().mockResolvedValue([]),
   listBatchDocuments: vi.fn(),
   listProjectUploadBatchPage: vi.fn(),
   sealUploadBatch: vi.fn(),
@@ -40,19 +43,23 @@ import { findFolderPathsInProject } from '@/lib/documents/repository'
 import { encodeDocumentListCursor } from '@/lib/documents/list-cursor'
 import { makeDocument, makeProject } from '@/test-utils/db-fixtures'
 import {
+  markUploadBatchActive,
   addUploadBatchExclusions,
   countBatchDocumentsByStatus,
   findUploadBatch,
   insertUploadBatch,
   listBatchDocuments,
+  listFirstBatchFiles,
   listProjectUploadBatchPage,
   sealUploadBatch,
+  listOwnOpenBatches,
 } from './repository'
 import {
   acceptedUploadBatchId,
   findJobUploadBatch,
   sealJobUploadBatch,
   getUploadSummary,
+  listArrivingUploads,
   listProjectUploadHistory,
   openUploadBatch,
   readUploadBatchId,
@@ -89,6 +96,7 @@ const batch = (overrides: Partial<UploadBatch> = {}): UploadBatch => ({
   sealedAt: null,
   completedAt: null,
   createdAt: new Date('2026-10-01T10:00:00Z'),
+  lastActivityAt: null,
   ...DEFAULT_UPLOAD_BATCH_EFFECTS,
   ...overrides,
 })
@@ -127,6 +135,25 @@ beforeEach(() => {
   vi.mocked(loadCustomFolderTree).mockResolvedValue(null)
   asMember()
   vi.mocked(loadOrganizationDirectory).mockResolvedValue(new Map())
+})
+
+describe('listArrivingUploads', () => {
+  const status = (value: string, count: number) => ({ batchId: BATCH_ID, status: value, count }) as never
+
+  it('says how far each of the person’s own unfinished uploads is', async () => {
+    vi.mocked(listOwnOpenBatches).mockResolvedValue([batch({ expectedCount: 46, unchangedCount: 0, sealedAt: new Date() })])
+    vi.mocked(countBatchDocumentsByStatus).mockResolvedValue([status('completed', 31), status('processing', 13), status('failed', 2)])
+    const { arriving } = await listArrivingUploads(session)
+    expect(listOwnOpenBatches).toHaveBeenCalledWith('org-1', 'uploader', expect.any(Date), expect.any(Number))
+    expect(arriving).toMatchObject([{ id: BATCH_ID, sending: false, expected: 46, read: 31, failed: 2, held: 0 }])
+    expect(countBatchDocumentsByStatus).toHaveBeenCalledWith('org-1', [BATCH_ID], expect.objectContaining({ reader: { kind: 'member', userId: 'uploader' } }))
+  })
+
+  it('leaves out an upload into a project the person can no longer open', async () => {
+    vi.mocked(listOwnOpenBatches).mockResolvedValue([batch()])
+    vi.mocked(requireProjectAccess).mockRejectedValueOnce(new NotFoundError())
+    expect(await listArrivingUploads(session)).toEqual({ arriving: [] })
+  })
 })
 
 describe('openUploadBatch', () => {
@@ -176,6 +203,11 @@ describe('acceptedUploadBatchId', () => {
 
   it("accepts the uploader's own open batch for this shelf", async () => {
     expect(await acceptedUploadBatchId(session, BATCH_ID, project)).toBe(BATCH_ID)
+  })
+
+  it('keeps the batch from counting as abandoned with every file sent to it, whatever becomes of the file', async () => {
+    await acceptedUploadBatchId(session, BATCH_ID, project)
+    expect(markUploadBatchActive).toHaveBeenCalledWith(batch().organizationId, BATCH_ID, expect.any(Date))
   })
 
   it.each([
@@ -273,7 +305,8 @@ describe('getUploadSummary', () => {
         filename: 'Lohn.pdf',
         status: 'quarantined' as const,
         screeningOutcome: 'quarantined',
-        errorMessage: 'quarantined:{"reasons":[{"kind":"term","term":"Lohnzettel","count":1}],"checked":"full"}',
+        errorMessage: 'held by the content check',
+        quarantine: { reasons: [{ kind: 'term', term: 'Lohnzettel', count: 1 }], checked: 'full' },
       }),
       makeDocument({ id: 'c', filename: 'Scan.pdf', status: 'pending' as const }),
       makeDocument({ id: 'd', filename: 'Kaputt.pdf', status: 'failed' as const, errorMessage: 'pdf_pages_unreadable: 3 of 3 pages' }),
@@ -584,11 +617,54 @@ describe('listProjectUploadHistory', () => {
 
     const page = await listProjectUploadHistory(session, 'proj-1', { cursor })
 
-    expect(listProjectUploadBatchPage).toHaveBeenCalledWith('org-1', 'proj-1', { cursor })
+    expect(listProjectUploadBatchPage).toHaveBeenCalledWith('org-1', 'proj-1', { cursor, since: null })
     expect(page.uploads).toHaveLength(1)
     expect(page.nextCursor).toBe(
       encodeDocumentListCursor({ createdAt: '2026-09-30T08:00:00.000001', id: BATCH_ID })
     )
+  })
+
+  it('names the files of each upload with their folder, and how many more there are', async () => {
+    const OTHER = '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f'
+    vi.mocked(loadCustomFolderTree).mockResolvedValue([inherit('f-open'), gfOnly('f-hidden')])
+    vi.mocked(listProjectUploadBatchPage).mockResolvedValue({ batches: [batch(), batch({ id: OTHER })], nextCursor: null })
+    vi.mocked(countBatchDocumentsByStatus).mockResolvedValue([
+      { batchId: BATCH_ID, status: 'completed' as const, count: 5 },
+      { batchId: OTHER, status: 'completed' as const, count: 1 },
+    ])
+    vi.mocked(listFirstBatchFiles).mockResolvedValueOnce([
+      { batchId: BATCH_ID, id: 'd1', name: 'Grundriss EG.pdf', folderId: 'f-open' },
+      { batchId: BATCH_ID, id: 'd2', name: 'Schnitt.pdf', folderId: null },
+      { batchId: OTHER, id: 'd3', name: 'Lageplan.pdf', folderId: null },
+    ])
+    vi.mocked(findFolderPathsInProject).mockResolvedValueOnce(new Map([['f-open', 'Einreichung/Pläne']]))
+
+    const { uploads } = await listProjectUploadHistory(session, 'proj-1')
+
+    expect(uploads.map(({ files, moreFiles }) => ({ files, moreFiles }))).toEqual([
+      {
+        files: [
+          { id: 'd1', name: 'Grundriss EG.pdf', folder: 'Einreichung/Pläne', href: '/app/projects/proj-1/files?doc=d1' },
+          { id: 'd2', name: 'Schnitt.pdf', folder: null, href: '/app/projects/proj-1/files?doc=d2' },
+        ],
+        moreFiles: 3,
+      },
+      { files: [{ id: 'd3', name: 'Lageplan.pdf', folder: null, href: '/app/projects/proj-1/files?doc=d3' }], moreFiles: 0 },
+    ])
+    expect(listFirstBatchFiles).toHaveBeenLastCalledWith('org-1', [BATCH_ID, OTHER], {
+      hiddenFolderIds: ['f-hidden'],
+      reader: { kind: 'member', userId: 'user-1' },
+      perBatch: 20,
+    })
+  })
+
+  it('reads the uploads since a day of the office and answers the day', async () => {
+    vi.mocked(listProjectUploadBatchPage).mockResolvedValue({ batches: [], nextCursor: null })
+    expect(await listProjectUploadHistory(session, 'proj-1', { since: { day: '2026-10-01', timeZone: 'Europe/Vienna' } })).toEqual({ uploads: [], nextCursor: null, since: '2026-10-01' })
+    expect(listProjectUploadBatchPage).toHaveBeenLastCalledWith('org-1', 'proj-1', {
+      cursor: undefined,
+      since: { day: '2026-10-01', timeZone: 'Europe/Vienna' },
+    })
   })
 
   it('says the history is complete on its last page', async () => {

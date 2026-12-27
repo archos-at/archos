@@ -1,5 +1,5 @@
 // @vitest-environment node
-// @disk-inputs: app/**, ui/**
+// @disk-inputs: app/**, bff/**, i18n/**, shared/**, types/**, ui/**, utils/**
 import { readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import * as fontkit from 'fontkit'

@@ -95,7 +95,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # has none), so that suffix breaks the build on an ordinary version bump.
 # The version is the one `.github/actions/setup-bun` pins;
 # `tests/test_bun_version_pin.py` fails when they differ.
-COPY --from=oven/bun:1.4.5-slim /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=oven/bun:1.5.0-slim /usr/local/bin/bun /usr/local/bin/bun
 
 # =============================================================================
 # package.json without its scripts, for the two installs below. BuildKit keys a
@@ -298,6 +298,7 @@ COPY --link --from=builder --chown=1001:1001 /app/public ./public
 COPY --link --from=builder --chown=1001:1001 /app/mcp-app-views ./mcp-app-views
 # The brand default design system GET /api/internal/design-system serves to every run (file-design-system.md).
 COPY --link --from=builder --chown=1001:1001 /app/shared/document-design/default ./shared/document-design/default
+COPY --link --from=builder --chown=1001:1001 /app/shared/typefaces ./shared/typefaces
 COPY --link --from=builder --chown=1001:1001 /app/.next ./.next
 COPY --link --from=builder --chown=1001:1001 /app/package.json ./package.json
 COPY --link --from=builder --chown=1001:1001 /app/next.config.ts ./next.config.ts
@@ -352,6 +353,7 @@ COPY --link --from=builder --chown=1001:1001 /app/bff/proxy/ws-upgrade-headers.j
 COPY --link --from=builder --chown=1001:1001 /app/bff/proxy/ws-teardown.js ./bff/proxy/ws-teardown.js
 # And this one to pick which chat address a chat socket dials (ADR-0080).
 COPY --link --from=builder --chown=1001:1001 /app/bff/proxy/backend-target.js ./bff/proxy/backend-target.js
+COPY --link --from=builder --chown=1001:1001 /app/bff/proxy/own-origin.js ./bff/proxy/own-origin.js
 # And this one to build a chat turn's headers and signed envelope (ADR-0106).
 COPY --link --from=builder --chown=1001:1001 /app/bff/turns/turn-headers.js ./bff/turns/turn-headers.js
 # And this one to open the shared rate-limit store's Dragonfly connection.

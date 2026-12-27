@@ -1,13 +1,13 @@
 'use client'
 
-import { useCallback, useEffect, useId, useMemo, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useMachine } from '@xstate/react'
 import { answerFooterMachine, openPanel } from '../../lib/answer-footer-machine'
 import { useAnswerFeedback } from '../../hooks/use-answer-feedback'
 import { useChatStore } from '../../store'
 import { AnswerFeedbackReasons, AnswerFeedbackThumbs } from '../AnswerFeedback'
 import { AnswerSourcesRow } from '../AnswerSourcesRow'
-import { CitationSheet } from '../CitationMarker'
+import { CitationSheet } from '../cited-marker'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
 import { useTranslations } from '@/i18n'
@@ -23,11 +23,9 @@ type Controller = ReturnType<typeof useAgentResponseController>
 export function AnswerFooter({
   controller,
   sources,
-  withActions = true,
 }: {
   controller: Controller
   sources: ReactNode
-  withActions?: boolean
 }) {
   const t = useTranslations(chatCopy)
   const phone = useMediaQuery(PHONE_QUERY)
@@ -59,7 +57,6 @@ export function AnswerFooter({
     confidencePending: controller.confidencePending,
     skillsActivated: controller.skillsActivated,
     skillsHidden: controller.skillsHidden,
-    showReasoning: controller.showReasoning,
     researchTruncated: controller.researchTruncated,
     truncationReason: controller.truncationReason,
     degradedReasons: controller.degradedReasons,
@@ -74,11 +71,13 @@ export function AnswerFooter({
 
   const hasDetails = controller.hasDetailsContent
   const needsAttention = detailsNeedAttention(details)
+  const [standingSources, setStandingSources] = useState(Number.POSITIVE_INFINITY)
   const footer = useMemo(
-    () => ({ panel, send, drawerId, details: hasDetails ? { needsAttention } : undefined }),
-    [panel, send, drawerId, hasDetails, needsAttention]
+    () => ({ panel, send, drawerId, standingSources, setStandingSources, details: hasDetails ? { needsAttention } : undefined }),
+    [panel, send, drawerId, standingSources, hasDetails, needsAttention]
   )
   const inSheet = phone && (panel === 'sources' || panel === 'details') ? panel : null
+  const inDrawer = inSheet || (panel === 'sources' && standingSources === Number.POSITIVE_INFINITY) ? null : panel
   const returnFocus = (to: 'sources' | 'details'): void =>
     root.current
       ?.querySelector<HTMLElement>(to === 'sources' ? '[data-testid="answer-sources-open"]' : '[data-testid="answer-more"], [data-testid="answer-details-trigger"]')
@@ -91,22 +90,8 @@ export function AnswerFooter({
     }
   }
 
-  const actions = withActions ? controller.answerActions : null
+  const actions = controller.answerActions
   const detailsInMenu = phone && Boolean(actions)
-  const vote$ = showVote ? (
-    <>
-      {!controller.inert && (
-        <RetryThoroughButton messageId={messageId} conversationId={controller.conversationId} />
-      )}
-      <AnswerFeedbackThumbs
-        messageId={messageId}
-        state={vote}
-        setFeedback={setFeedback}
-        onVerdict={onVerdict}
-        pending={controller.inert}
-      />
-    </>
-  ) : null
 
   return (
     <AnswerFooterContext.Provider value={footer}>
@@ -127,27 +112,40 @@ export function AnswerFooter({
                 controls={drawerId}
               />
             )}
-            {vote$ && (
+            {showVote && (
               <div className="flex flex-wrap items-center justify-end gap-0.5" data-testid="answer-footer-vote">
                 {(actions || hasDetails) && (
                   <span className="phone:hidden bg-border mx-1 h-3.5 w-px" aria-hidden="true" />
                 )}
-                {vote$}
+                <AnswerFeedbackThumbs
+                  messageId={messageId}
+                  state={vote}
+                  setFeedback={setFeedback}
+                  onVerdict={onVerdict}
+                  pending={controller.inert}
+                />
               </div>
             )}
           </div>
         </div>
-        <FooterDrawer id={drawerId} panel={inSheet ? null : panel}>
-          {(shown) =>
-            shown === 'sources' ? (
-              <AnswerSourcesRow documents={controller.documents} layout="list" />
-            ) : shown === 'details' ? (
-              <AnswerDetailsBody {...details} />
-            ) : (
-              <AnswerFeedbackReasons messageId={messageId} state={vote} setFeedback={setFeedback} />
-            )
-          }
-        </FooterDrawer>
+        <div className="flex flex-col @min-[44rem]/chat:flex-row-reverse @min-[44rem]/chat:items-start @min-[44rem]/chat:gap-4" data-testid="answer-footer-below">
+          {showVote && !controller.inert && (
+            <RetryThoroughButton messageId={messageId} conversationId={controller.conversationId} downVoted={vote?.verdict === 'down'} />
+          )}
+          <div className="min-w-0 @min-[44rem]/chat:flex-1">
+            <FooterDrawer id={drawerId} panel={inDrawer}>
+              {(shown) =>
+                shown === 'sources' ? (
+                  <AnswerSourcesRow documents={controller.documents} layout="list" from={standingSources} />
+                ) : shown === 'details' ? (
+                  <AnswerDetailsBody {...details} />
+                ) : (
+                  <AnswerFeedbackReasons messageId={messageId} state={vote} setFeedback={setFeedback} />
+                )
+              }
+            </FooterDrawer>
+          </div>
+        </div>
         {(['sources', 'details'] as const).map((held) => (
           <CitationSheet
             key={held}

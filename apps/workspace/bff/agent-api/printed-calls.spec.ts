@@ -50,7 +50,7 @@ const textOf = (result: { content: readonly unknown[] }): string => (result.cont
 const CURSOR = encodeDocumentListCursor({ createdAt: '2026-01-02T03:04:05.000000', id: '00000000-0000-4000-8000-000000000001' })
 const PROJECT = '11111111-1111-4111-8111-111111111111'
 
-const CALL_LINE = /^(More|Undo|Send): (call-operation (\{.*\}))$/m
+const CALL_LINE = /^(More|Undo|Send): ((?:read|change|delete)-operation (\{.*\}))$/m
 
 function printedCall(text: string, kind: string): { line: string; call: { name: string; input: Record<string, unknown> } } {
   const found = text.split('\n').map((line) => CALL_LINE.exec(line)).find((match) => match?.[1] === kind)
@@ -137,7 +137,7 @@ describe('the refusals of knowledge-get edition-as-of', () => {
 
   it('print the call that lists the works, which runs as written', async () => {
     const line = worksCall('AT-6')
-    const call = JSON.parse(line.replace(/^call-operation /, ''))
+    const call = JSON.parse(line.replace(/^(?:read|change|delete)-operation /, ''))
     expect(line).toBe(callText(call))
     const { sent } = await runsAsWritten(call)
     expect(sent).toMatchObject({ query: { territoryId: 'AT-6' } })

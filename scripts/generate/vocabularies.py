@@ -18,6 +18,7 @@ from agent.knowledge.doc_class_vocabulary import LEGACY_DOC_CLASSES
 from agent.knowledge.document_classification import DOCUMENT_TYPE_TAGS
 from agent.observability.golden_scores import GOLDEN_SCORE_DEFINITIONS
 from agent.observability.langfuse_scores import SCORE_DEFINITIONS
+from agent.observability.posthog_client import ServerEvent
 from agent.observability.score_definition import ScoreDefinition
 from agent.skills.legacy_brand_names import LEGACY_METADATA_KEYS
 from agent.skills.legacy_brand_names import LEGACY_PLATFORM_SKILL_NAMES
@@ -50,8 +51,8 @@ VOCABULARIES: Vocabularies = (
     ),
     (
         "SOURCE_KINDS",
-        tuple(SOURCE_KINDS),
-        "The coarse source kinds: the keys of `SOURCE_KINDS` in `packages/agent/src/agent/common/source_kinds.py`.",
+        SOURCE_KINDS,
+        "The coarse source kinds: `SOURCE_KINDS` in `packages/agent/src/agent/common/source_kinds.py`.",
     ),
     (
         "SHELVES",
@@ -119,6 +120,11 @@ VOCABULARIES: Vocabularies = (
         score_rows(SCORE_DEFINITIONS),
         "Every Langfuse score config, the golden run's included, each with its type and writer: "
         f"`SCORE_DEFINITIONS` in `{OBSERVABILITY}/langfuse_scores.py`.",
+    ),
+    (
+        "AGENT_EVENTS",
+        get_args(ServerEvent),
+        f"Every product event a Python process sends: `ServerEvent` in `{OBSERVABILITY}/posthog_client.py`.",
     ),
 )
 

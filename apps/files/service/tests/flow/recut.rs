@@ -35,6 +35,7 @@ async fn flow_passages_of_an_older_cut_are_cut_again_from_the_kept_reads_and_onl
     let passages = number_of(&read_outdated, "passages");
     world.passage_of_an_older_cut(&scope, outdated).await?;
     assert_eq!(world.points(&scope, outdated).await?, passages as u64 + 1, "the older cut left a passage the new cut does not make");
+    world.passage_otherwise_cut(&scope, outdated).await?;
     let (asked, embedded) = (world.asked(), world.outside.embedded.load(Ordering::SeqCst));
 
     let lost: (i64,) = world.row(READS_LOST, unread).await?;
@@ -52,7 +53,7 @@ async fn flow_passages_of_an_older_cut_are_cut_again_from_the_kept_reads_and_onl
         .await?;
     assert_eq!(world.points(&scope, outdated).await?, passages as u64, "the passage of the older cut is gone");
     assert_eq!(world.asked(), asked, "cutting again asks no model");
-    assert_eq!(world.outside.embedded.load(Ordering::SeqCst), embedded + passages as usize, "only the outdated document is embedded again");
+    assert_eq!(world.outside.embedded.load(Ordering::SeqCst), embedded + 1, "only the passage the older cut left otherwise is embedded again");
     let swept = now(&world, outdated).await?;
     assert_eq!((swept.get("state").and_then(Value::as_str), number_of(&swept, "passages")), (Some("searchable"), passages), "{swept}");
     assert!(number_of(&swept, "revision") > number_of(&read_outdated, "revision"), "the listener hears of the new passages: {swept}");

@@ -66,11 +66,13 @@ export async function insertPersonalMemory(values: NewPersonalMemoryItem): Promi
 export async function touchPersonalMemory(
   owner: PersonalMemoryOwner,
   id: string,
-  topic: string | null = null
+  topic: string | null,
+  patch: Pick<NotePatch, 'provenanceType' | 'pinned'>
 ): Promise<PersonalMemoryItem | null> {
   const [row] = await getDb()
     .update(personalMemory)
     .set({
+      ...patch,
       updatedAt: new Date(),
       ...(topic === null ? {} : { topic: sql<string>`coalesce(${personalMemory.topic}, ${topic})` }),
     })
@@ -102,7 +104,8 @@ export async function deletePersonalMemory(owner: PersonalMemoryOwner, id: strin
 
 export type NoteCorrection =
   | { outcome: 'missing' | 'curated'; item?: undefined }
-  | { outcome: 'replaced' | 'merged'; item: PersonalMemoryItem }
+  | { outcome: 'replaced'; item: PersonalMemoryItem }
+  | { outcome: 'merged'; item: PersonalMemoryItem; removedId: string }
 
 export async function correctPersonalMemory(
   owner: PersonalMemoryOwner,
@@ -129,7 +132,7 @@ export async function correctPersonalMemory(
       .set({ ...patch, updatedAt: new Date() })
       .where(and(ownedBy(owner), eq(personalMemory.id, (said ?? quoted).id)))
       .returning()
-    return { outcome: said ? 'merged' : 'replaced', item: item! }
+    return said ? { outcome: 'merged', item: item!, removedId: quoted.id } : { outcome: 'replaced', item: item! }
   })
 }
 

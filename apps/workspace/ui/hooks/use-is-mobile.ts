@@ -18,6 +18,9 @@ const getSnapshot = (): boolean => window.matchMedia(MOBILE_LAYOUT_QUERY).matche
 
 const getServerSnapshot = (): boolean => false
 
+export const isMobileLayoutNow = (): boolean =>
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function' && getSnapshot()
+
 export function useIsMobile(): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
 }

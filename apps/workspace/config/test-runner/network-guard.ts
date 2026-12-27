@@ -17,11 +17,43 @@ function refuseNodeNetwork(refused: ResponseInit): void {
   globalThis.fetch = Object.assign(guarded, reach)
 }
 
+class InertEventSource {
+  static readonly CONNECTING = 0
+  static readonly OPEN = 1
+  static readonly CLOSED = 2
+  readonly CONNECTING = InertEventSource.CONNECTING
+  readonly OPEN = InertEventSource.OPEN
+  readonly CLOSED = InertEventSource.CLOSED
+  readonly url: string
+  readonly withCredentials = false
+  readyState = InertEventSource.CONNECTING
+  onopen: ((event: Event) => void) | null = null
+  onmessage: ((event: MessageEvent) => void) | null = null
+  onerror: ((event: Event) => void) | null = null
+
+  constructor(url: string | URL) {
+    this.url = String(url)
+  }
+
+  addEventListener(): void {}
+  removeEventListener(): void {}
+  dispatchEvent(): boolean {
+    return false
+  }
+  close(): void {
+    this.readyState = InertEventSource.CLOSED
+  }
+}
+
+type PageSettings = { enableIframePageLoading: boolean; fetch: { interceptor: unknown } }
+
 export function refuseNetwork(): void {
-  const happyDOM = (globalThis as { happyDOM?: { settings: { fetch: { interceptor: unknown } } } }).happyDOM
+  globalThis.EventSource ??= InertEventSource as unknown as typeof EventSource
+  const happyDOM = (globalThis as { happyDOM?: { settings: PageSettings } }).happyDOM
   const refused = { status: 503, statusText: 'Network disabled in tests', headers: { [NETWORK_REFUSED_HEADER]: 'refused' } }
   if (!happyDOM) return refuseNodeNetwork(refused)
   type RefusingWindow = { Response: typeof Response; Headers: typeof Headers }
+  happyDOM.settings.enableIframePageLoading = true
   happyDOM.settings.fetch.interceptor = {
     beforeAsyncRequest: async ({ window }: { window: RefusingWindow }) => new window.Response(null, refused),
     beforeSyncRequest: ({ request, window }: { request: Request; window: RefusingWindow }) => ({

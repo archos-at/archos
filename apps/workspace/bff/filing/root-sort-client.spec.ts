@@ -2,12 +2,12 @@
  * @vitest-environment node
  */
 import { describe, expect, it, vi } from 'vitest'
+import type { JsonFetch } from '@/lib/api/json-client'
 import {
   applyRootSortRun,
   fetchRootSortSummary,
   rootSortPath,
   startRootSort,
-  type RootSortFetch,
 } from './root-sort-client'
 import type { RootSortRunView } from './root-sort-types'
 
@@ -41,14 +41,14 @@ describe('rootSortPath', () => {
 
 describe('the run', () => {
   it('starts with one request and reads the run back', async () => {
-    const run = vi.fn<RootSortFetch>(async () => respond(200, RUN))
+    const run = vi.fn<JsonFetch>(async () => respond(200, RUN))
     expect(await startRootSort({ kind: 'project', projectId: 'p1' }, run)).toEqual(RUN)
     expect(run).toHaveBeenCalledTimes(1)
     expect(run).toHaveBeenCalledWith('/api/projects/p1/root-sort', { method: 'POST' })
   })
 
   it('sends what the person kept in one request', async () => {
-    const run = vi.fn<RootSortFetch>(async () => respond(200, { ...RUN, status: 'applying' }))
+    const run = vi.fn<JsonFetch>(async () => respond(200, { ...RUN, status: 'applying' }))
     const keep = [{ documentId: '00000000-0000-4000-8000-000000000001', folderId: null, newFolderPath: '05 Fotos' }]
     await applyRootSortRun('run-1', keep, run)
     expect(run).toHaveBeenCalledTimes(1)
@@ -56,7 +56,7 @@ describe('the run', () => {
   })
 
   it('refuses an answer that is not the contract', async () => {
-    const run: RootSortFetch = async () => respond(200, { files: 'many' })
+    const run: JsonFetch = async () => respond(200, { files: 'many' })
     await expect(fetchRootSortSummary({ kind: 'office_shelf' }, run)).rejects.toThrow()
   })
 })

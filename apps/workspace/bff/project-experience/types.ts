@@ -10,7 +10,6 @@ export const EXPERIENCE_QUOTE_MAX_CHARS = 300
 
 export const EXPERIENCE_ERRORS = ['no_documents', 'no_model', 'extraction_failed'] as const
 export const EXPERIENCE_DECISION_KINDS = ['decision', 'constraint'] as const
-export const EXPERIENCE_OUTCOMES = ['accepted', 'condition', 'rejected', 'unknown'] as const
 
 export const experienceVocabularyEntrySchema = z.object({
   multiple: z.boolean(),
@@ -23,7 +22,6 @@ export const experienceVocabularySchema = z.object({
   construction_method: experienceVocabularyEntrySchema,
   uses: experienceVocabularyEntrySchema,
   work_type: experienceVocabularyEntrySchema,
-  oib_edition: experienceVocabularyEntrySchema,
 })
 
 export const experienceRequestSchema = z.object({
@@ -51,7 +49,6 @@ export const experienceFingerprintSchema = z.object({
 export const experienceDecisionSchema = z.object({
   kind: z.enum(EXPERIENCE_DECISION_KINDS),
   content: text(EXPERIENCE_DECISION_MAX_CHARS),
-  outcome: z.preprocess((value) => (value === 'auflage' ? 'condition' : value), z.enum(EXPERIENCE_OUTCOMES)),
   evidence: z.array(experienceEvidenceSchema),
 })
 
@@ -65,7 +62,6 @@ export const experienceResponseSchema = z.object({
 
 export type ExperienceVocabulary = z.infer<typeof experienceVocabularySchema>
 export type ExperienceVocabularyEntry = z.infer<typeof experienceVocabularyEntrySchema>
-export type ExperienceVocabularyKey = keyof ExperienceVocabulary
 export type ExperienceRequest = z.infer<typeof experienceRequestSchema>
 export type ExperienceEvidence = z.infer<typeof experienceEvidenceSchema>
 export type ExperienceFingerprintItem = z.infer<typeof experienceFingerprintSchema>

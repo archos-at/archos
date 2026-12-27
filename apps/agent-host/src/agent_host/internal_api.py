@@ -37,6 +37,33 @@ def internal_headers() -> dict[str, str] | None:
     return {"Content-Type": "application/json", INTERNAL_TOKEN_HEADER: token}
 
 
+def internal_api_configured() -> bool:
+    return bool(internal_base_url()) and internal_headers() is not None
+
+
+async def call_internal(
+    method: str,
+    path: str,
+    payload: dict[str, Any],
+    *,
+    label: str,
+    timeout: float = _PERSIST_TIMEOUT_SECONDS,
+    extra_headers: dict[str, str] | None = None,
+    **retry: Any,
+) -> httpx.Response | None:
+    base_url, headers = internal_base_url(), internal_headers()
+    if not base_url or headers is None:
+        logger.warning("%s: the internal API is not configured", label)
+        return None
+    url = f"{base_url.rstrip('/')}{path}"
+
+    async def _send() -> httpx.Response:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            return await client.request(method, url, json=payload, headers=headers | (extra_headers or {}))
+
+    return await send_with_retry(_send, label=label, **retry)
+
+
 class SaveOutcome(StrEnum):
     SAVED = "saved"
     NOT_CREATED = "not_created"
@@ -93,30 +120,16 @@ def _save_outcome(response: httpx.Response | None) -> SaveOutcome:
 
 async def send_message_write(write: MessageWrite, *, delays: tuple[float, ...] | None = None) -> SaveOutcome:
     conversation_id = write.conversation_id
-    base_url = internal_base_url()
-    if not base_url:
-        logger.warning(
-            "Cannot persist message for %s: FRONTEND_INTERNAL_URL/FRONTEND_URL not configured",
-            conversation_id,
-        )
+    if not internal_api_configured():
+        logger.warning("Cannot persist message for %s: the internal API is not configured", conversation_id)
         return SaveOutcome.REFUSED
-    headers = internal_headers()
-    if headers is None:
-        logger.warning(
-            "Cannot persist message for %s: INTERNAL_API_TOKEN not configured",
-            conversation_id,
-        )
-        return SaveOutcome.REFUSED
-    if write.envelope is not None:
-        headers |= write.envelope.headers()
-    url = f"{base_url.rstrip('/')}/api/internal/conversations/{conversation_id}/messages"
-
-    async def _send() -> httpx.Response:
-        async with httpx.AsyncClient(timeout=_PERSIST_TIMEOUT_SECONDS) as client:
-            return await client.post(url, json=write.payload, headers=headers)
-
-    response = await send_with_retry(
-        _send, label=f"Server-side persist for conversation {conversation_id}", delays=delays
+    response = await call_internal(
+        "POST",
+        f"/api/internal/conversations/{conversation_id}/messages",
+        write.payload,
+        label=f"Server-side persist for conversation {conversation_id}",
+        extra_headers=write.envelope.headers() if write.envelope is not None else None,
+        delays=delays,
     )
     outcome = _save_outcome(response)
     role = write.payload["role"]
@@ -174,20 +187,13 @@ async def post_internal_run_report(
     metadata: dict[str, Any] | None = None,
     expect_run: bool = False,
 ) -> str | None:
-    base_url = internal_base_url()
-    headers = internal_headers()
-    if not base_url or headers is None:
-        logger.warning("Cannot write the run report for job %s: internal API not configured", job_id)
-        return None
-
-    url = f"{base_url.rstrip('/')}/api/internal/runs/by-job/{job_id}/report"
-    payload: dict[str, Any] = {"content": text, "metadata": metadata or {}}
-
-    async def _send() -> httpx.Response:
-        async with httpx.AsyncClient(timeout=_PERSIST_TIMEOUT_SECONDS) as client:
-            return await client.post(url, json=payload, headers=headers)
-
-    response = await send_with_retry(_send, label=f"Run report for job {job_id}", retry_not_found=expect_run)
+    response = await call_internal(
+        "POST",
+        f"/api/internal/runs/by-job/{job_id}/report",
+        {"content": text, "metadata": metadata or {}},
+        label=f"Run report for job {job_id}",
+        retry_not_found=expect_run,
+    )
     if response is None:
         logger.warning("Failed to write the run report for job %s", job_id)
         return None
@@ -219,21 +225,19 @@ async def post_internal_turn_steps(
     retry_not_found: bool = False,
     interrupted: bool = False,
 ) -> bool:
-    base_url = internal_base_url()
-    headers = internal_headers()
-    if not base_url or headers is None or not organization_id:
-        logger.warning("Cannot store the Herleitung of turn %s: no internal API or organization", turn_id)
+    if not organization_id:
+        logger.warning("Cannot store the Herleitung of turn %s: no organization", turn_id)
         return False
-    url = f"{base_url.rstrip('/')}{turn_steps_path(conversation_id, turn_id)}"
     payload: dict[str, Any] = {"organizationId": organization_id, "frames": list(frames)}
     if interrupted:
         payload["interrupted"] = True
-
-    async def _send() -> httpx.Response:
-        async with httpx.AsyncClient(timeout=_PERSIST_TIMEOUT_SECONDS) as client:
-            return await client.put(url, json=payload, headers=headers)
-
-    response = await send_with_retry(_send, label=f"Herleitung of turn {turn_id}", retry_not_found=retry_not_found)
+    response = await call_internal(
+        "PUT",
+        turn_steps_path(conversation_id, turn_id),
+        payload,
+        label=f"Herleitung of turn {turn_id}",
+        retry_not_found=retry_not_found,
+    )
     if response is None or response.status_code not in (200, 201):
         status = "no response" if response is None else f"HTTP {response.status_code}"
         logger.warning("Storing the Herleitung of turn %s failed: %s", turn_id, status)
@@ -250,21 +254,12 @@ TURN_OUTCOME_PATH = "/api/internal/turns/outcome"
 async def post_internal_turn_outcome(
     *, conversation_id: str, turn_id: str, outcome: str, reason: str | None = None
 ) -> bool:
-    base_url = internal_base_url()
-    headers = internal_headers()
-    if not base_url or headers is None:
-        logger.warning("Cannot report the outcome of turn %s: internal API not configured", turn_id)
-        return False
     payload: dict[str, Any] = {"conversationId": conversation_id, "turnId": turn_id, "outcome": outcome}
     if reason:
         payload["reason"] = reason
-    url = f"{base_url.rstrip('/')}{TURN_OUTCOME_PATH}"
-
-    async def _send() -> httpx.Response:
-        async with httpx.AsyncClient(timeout=_OUTCOME_TIMEOUT_SECONDS) as client:
-            return await client.post(url, json=payload, headers=headers)
-
-    response = await send_with_retry(_send, label=f"Outcome of turn {turn_id}")
+    response = await call_internal(
+        "POST", TURN_OUTCOME_PATH, payload, label=f"Outcome of turn {turn_id}", timeout=_OUTCOME_TIMEOUT_SECONDS
+    )
     if response is None:
         logger.warning("Failed to report the outcome of turn %s of conversation %s", turn_id, conversation_id)
         return False

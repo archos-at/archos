@@ -3,9 +3,10 @@ import type * as pulumi from "@pulumi/pulumi";
 import { UPSTREAM_SOAK_EXEMPT } from "./policy/exemptions";
 import { violations } from "./policy/violations.fixture";
 import { LEGACY_PROJECT } from "./src/names";
-import { type PlannedResource, mockDevStack, planDevStack } from "./src/test-support/dev-stack";
+import { planDevStack } from "./src/test-support/dev-stack";
+import { type Rendered, captureResources } from "./src/test-support/render-stack";
 
-const RESOURCES: PlannedResource[] = mockDevStack();
+const RESOURCES: Rendered[] = captureResources("dev");
 
 const WORKLOAD = /:(Deployment|StatefulSet|DaemonSet)$/;
 
@@ -32,7 +33,7 @@ const SWITCHES_WITHOUT_A_WORKLOAD = [
 
 type Manifest = { apiVersion?: string; kind?: string; metadata?: { name?: string } };
 
-function planned(): PlannedResource[] {
+function planned(): Rendered[] {
   const fromManifests = RESOURCES.filter((r) => Array.isArray(r.inputs.objs))
     .flatMap((r) => r.inputs.objs as Manifest[])
     .map((o) => ({ type: `kubernetes:${o.apiVersion}:${o.kind}`, name: o.metadata?.name ?? "<unnamed>", inputs: o }));

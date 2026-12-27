@@ -1,8 +1,8 @@
 import 'server-only'
 import { UnprocessableError } from '@/lib/api/errors'
-import type { DocBlock } from '@/lib/answer-export/blocks'
 import { paragraph } from '@/lib/answer-export/blocks'
 import { recordAuditEvent } from '@/lib/audit/service'
+import { ME } from '@/lib/auth/me'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { getLocale, getTranslations } from '@/i18n/server'
@@ -10,6 +10,7 @@ import type { Translator } from '@/i18n/translate'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { formatCalendarDay } from '@/lib/format'
 import type { ProjectIssueView } from '@/lib/project-issues/wire'
+import type { PdfBlock } from '@/lib/pdf/blocks-to-pdf'
 import type { CoverFact } from '@/lib/pdf/branding'
 import { protocolFileNameOf } from './export-request'
 import {
@@ -22,9 +23,8 @@ import {
   type Protocol,
   type ProtocolSelection,
 } from './export'
-import { listProjectAnnotations } from './project-marks'
+import { listIssues } from './project-marks'
 import {
-  ASSIGNEE_ME,
   MAX_PROJECT_MARKS_PAGE,
   PROJECT_PROTOCOL_MAX_MARKS,
   type ProjectMarksResponse,
@@ -65,19 +65,19 @@ export function buildProjectProtocol(
   issues: readonly ProjectIssueView[]
 ): Protocol {
   const f = formatters(locale, header.exportedAt)
-  const issueBlocks: DocBlock[] =
+  const issueBlocks: PdfBlock[] =
     issues.length === 0
       ? []
       : [
           { kind: 'heading', level: 2, text: t('openPoints.fromChats') },
-          ...issues.flatMap((issue): DocBlock[] => [
+          ...issues.flatMap((issue): PdfBlock[] => [
             { kind: 'heading', level: 3, text: t('openPoints.export.issue', { number: issue.number }) },
             ...(issue.assigneeName ? [paragraph(t('openPoints.export.assignee', { name: issue.assigneeName }), 'meta')] : []),
             ...(issue.dueOn ? [paragraph(t('openPoints.export.dueOn', { date: formatCalendarDay(issue.dueOn, locale) }), 'meta')] : []),
             paragraph(issue.body),
           ]),
         ]
-  const documentBlocks = (group: ProjectProtocolGroup): DocBlock[] => [
+  const documentBlocks = (group: ProjectProtocolGroup): PdfBlock[] => [
     { kind: 'heading', level: 2, text: group.documentName },
     ...group.selection.marks.flatMap((annotation) => entryBlocks(annotation, t, f)),
     ...(group.selection.proposals.length > 0
@@ -122,13 +122,12 @@ async function gatherMarks(
   now: Date
 ): Promise<Pick<ProjectMarksResponse, 'marks' | 'issues'>> {
   const marks: ProjectMarkView[] = []
-  const issues: ProjectIssueView[] = []
+  const issues: ProjectMarksResponse['issues'] = []
   let cursor: string | undefined
   do {
-    const page = await listProjectAnnotations(
+    const page = await listIssues(
       session,
-      projectId,
-      { ...query, order: 'document', limit: MAX_PROJECT_MARKS_PAGE, cursor },
+      { ...query, projectId, order: 'document', limit: MAX_PROJECT_MARKS_PAGE, cursor },
       now
     )
     marks.push(...page.marks)
@@ -160,7 +159,7 @@ export async function exportProjectProtocol(
   const projectName = project?.name ?? ''
   const exportedBy = session.name ?? session.email
   const assigneeName =
-    query.assignee === ASSIGNEE_ME ? exportedBy : ([...issues, ...marks].find((point) => point.assigneeName)?.assigneeName ?? null)
+    query.assignee === ME ? exportedBy : ([...issues, ...marks].find((point) => point.assigneeName)?.assigneeName ?? null)
   const groups = groupByDocument(marks)
   const protocol = buildProjectProtocol(
     { projectName, selection: selectionLine(query, assigneeName, t), exportedAt: now, exportedBy },
@@ -180,7 +179,7 @@ export async function exportProjectProtocol(
     metadata: {
       format: query.format,
       status: query.status,
-      assignee: query.assignee === ASSIGNEE_ME ? 'me' : query.assignee ? 'person' : 'any',
+      assignee: query.assignee === ME ? 'me' : query.assignee ? 'person' : 'any',
       due: query.due ?? 'any',
       documentCount: groups.length,
       markCount: groups.reduce((sum, group) => sum + group.selection.marks.length, 0),

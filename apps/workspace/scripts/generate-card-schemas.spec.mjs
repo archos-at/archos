@@ -1,5 +1,5 @@
 // @vitest-environment node
-// @disk-inputs: ../../contracts/cards/schemas.json, **/shared/cards/generated.ts
+// @disk-inputs: **/shared/cards/generated.ts, ../../contracts/cards/schemas.json, shared/cards/generated.ts
 /**
  * The generator's `$ref` resolution, and the drift of what it wrote.
  *

@@ -150,7 +150,7 @@ function NoteOutcome({
   if (!onRemove || !mayRemove(item, projectId, shelf, officeIds)) return null
   return (
     <p className="mt-1 flex flex-wrap items-center gap-x-1.5">
-      {removal === 'failed' ? <span role="alert">{t('memory.removeFailed')}</span> : null}
+      {removal === 'failed' ? <span role="alert" className="arrives">{t('memory.removeFailed')}</span> : null}
       <Button
         variant="inline"
         className="touch-target"

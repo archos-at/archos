@@ -57,7 +57,13 @@ const USAGE = {
   dailyTrend: DAILY_TREND,
 }
 
+const PROJECTS = [
+  { id: 'proj_1', name: 'Wohnbau Nord — Brandschutz' },
+  { id: 'proj_2', name: 'Sanierung Hauptplatz' },
+]
+
 const BUDGETS = {
+  projects: PROJECTS,
   organization: { dailyLimit: 2500, monthlyLimit: 10000 },
   policies: [
     {
@@ -85,11 +91,6 @@ const MEMBERS = {
   ],
 }
 
-const PROJECTS = [
-  { id: 'proj_1', name: 'Wohnbau Nord — Brandschutz' },
-  { id: 'proj_2', name: 'Sanierung Hauptplatz' },
-]
-
 if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
   const w = window as unknown as { __budgetUsageShim?: boolean }
   if (!w.__budgetUsageShim) {
@@ -101,7 +102,6 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       if (url.startsWith('/api/organization/usage')) return Response.json(USAGE)
       if (url.startsWith('/api/organization/budgets')) return Response.json(BUDGETS)
       if (url.startsWith('/api/organization/members')) return Response.json(MEMBERS)
-      if (url.startsWith('/api/projects')) return Response.json(PROJECTS)
       return real(input, init)
     }
   }

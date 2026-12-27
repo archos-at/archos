@@ -6,13 +6,6 @@ import { LEGACY_PROJECT } from "../names";
 import { SIGNING_KEYS } from "./app-zone-config";
 import { baseStackConfig } from "./stack-config";
 
-export type PlannedResource = { type: string; name: string; inputs: Record<string, any> };
-
-const ZONE_NAMES: Record<string, string> = {
-  "66de14f8d07a729634f5d230418bb907": "piloti.at", // pragma: allowlist secret (public zone id)
-  "31df51fbdd7ea2d7ef63bcaab9a09559": "archos.tech", // pragma: allowlist secret (public zone id)
-};
-
 const PROGRAM_ROOT = join(__dirname, "..", "..");
 
 export function devStackConfig(): Record<string, string> {
@@ -33,31 +26,6 @@ export function devStackConfig(): Record<string, string> {
     [`${LEGACY_PROJECT}:ciRunnersGithubAppPrivateKey`]: "placeholder-secret-value",
     [`${LEGACY_PROJECT}:inboundMailSigningKeys`]: SIGNING_KEYS,
   };
-}
-
-export function mockDevStack(): PlannedResource[] {
-  const resources: PlannedResource[] = [];
-  pulumi.runtime.setMocks(
-    {
-      newResource: (args: pulumi.runtime.MockResourceArgs) => {
-        resources.push({ type: args.type, name: args.name, inputs: args.inputs });
-        return { id: `${args.name}-id`, state: { ...args.inputs, metadata: args.inputs.metadata ?? { name: args.name } } };
-      },
-      call: (args: pulumi.runtime.MockCallArgs) => {
-        if (args.token === "cloudflare:index/getZone:getZone") {
-          return { id: args.inputs.zoneId, name: ZONE_NAMES[args.inputs.zoneId as string], account: { id: "account-1", name: "Office" } };
-        }
-        if (args.token === "cloudflare:index/getDnsRecords:getDnsRecords") {
-          return { results: [{ name: args.inputs.name?.exact ?? "", content: "route1.mx.cloudflare.net", type: "MX" }] };
-        }
-        return {};
-      },
-    },
-    LEGACY_PROJECT,
-    "dev",
-    false,
-  );
-  return resources;
 }
 
 export async function planDevStack(overrides: Record<string, string> = {}): Promise<void> {

@@ -77,7 +77,18 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
+  },
+  "cad-read": {
+   "kind": "catalog",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
   },
   "platform-answer-feedback-digest-get": {
    "kind": "catalog",
@@ -749,20 +760,6 @@
    "platform": true,
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
-  },
-  "platform-norm-registry-update": {
-   "kind": "catalog",
-   "domain": "platform",
-   "sensitivity": null,
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "product-config",
-    "reason": "the norm registry takes no edits since ADR-0175 and answers 409: norms change through a change request (platform-knowledge-change-request-create)"
-   },
-   "reason": null
   },
   "platform-norm-verify": {
    "kind": "catalog",
@@ -1655,6 +1652,20 @@
     "upload-batch-get"
    ]
   },
+  "document-list#arriving": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "upload-arriving-get"
+   ]
+  },
   "document-list#quarantine": {
    "kind": "variant",
    "domain": "documents",
@@ -1768,6 +1779,20 @@
     "document-page-picture-get"
    ]
   },
+  "document-get#page-rendition": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "wiki-rendition-get"
+   ]
+  },
   "document-get#thumbnail": {
    "kind": "variant",
    "domain": "documents",
@@ -1825,6 +1850,34 @@
    "reason": null,
    "routes": [
     "document-text-get"
+   ]
+  },
+  "document-read#page": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "wiki-read"
+   ]
+  },
+  "document-read#page-sources": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "wiki-sources-get"
    ]
   },
   "document-read#visual": {
@@ -1906,7 +1959,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat",
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat",
    "routes": [
     "document-measure"
    ]
@@ -2022,6 +2075,34 @@
    "reason": null,
    "routes": [
     "document-upload"
+   ]
+  },
+  "document-upload#page": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "A new page is marked as written by the agent until a person edits it, and is deleted like any document; the route holds the agent to its filing confinement",
+   "routes": [
+    "wiki-add"
+   ]
+  },
+  "document-upload#page-copy": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The copy of a page a person wrote stays theirs; of any other page its text is marked as written by the agent; the route holds the agent to its filing confinement",
+   "routes": [
+    "wiki-duplicate"
    ]
   },
   "document-upload#conversation": {
@@ -2177,6 +2258,20 @@
    "reason": null,
    "routes": [
     "document-move"
+   ]
+  },
+  "document-update#arrange-page": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "wiki-arrange"
    ]
   },
   "document-update#tags": {
@@ -2572,6 +2667,34 @@
     "cross-project-brief"
    ]
   },
+  "project-get#decisions": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-list"
+   ]
+  },
+  "project-get#decision": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-get"
+   ]
+  },
   "project-update#name": {
    "kind": "variant",
    "domain": "projects",
@@ -2738,6 +2861,20 @@
    "reason": null,
    "routes": [
     "project-restore"
+   ]
+  },
+  "project-update#decision-folder": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-folder-rename"
    ]
   },
   "project-check#classification": {
@@ -2979,6 +3116,20 @@
    "reason": "A draft is work in progress that only filing or approval makes current; the route lets the agent write only into a draft it made in the same conversation (agent_own), always over the ifMatch it read, and any other draft turns the call into a proposal, so the person decides once, on filing or review",
    "routes": [
     "document-version-content-replace"
+   ]
+  },
+  "document-version-change#edit-page": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "What an agent writes in a page is a version of its own, screened like a person’s and indexed as written by the agent, never as a source for a normative value, and a person undoes it with one click, also later; a proposal would show the person a card instead of the page they are both writing in",
+   "routes": [
+    "wiki-edit"
    ]
   },
   "document-version-change#submit": {
@@ -4834,6 +4985,20 @@
     "assignment-remove"
    ]
   },
+  "assignment-change#remind": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "inbox-waiting-on-remind"
+   ]
+  },
   "inbox-get#list": {
    "kind": "variant",
    "domain": "collaboration",
@@ -4860,6 +5025,20 @@
    "reason": null,
    "routes": [
     "inbox-summary-get"
+   ]
+  },
+  "inbox-get#waiting-on": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "inbox-waiting-on-get"
    ]
   },
   "inbox-change#archive": {
@@ -4894,6 +5073,40 @@
    "reason": null,
    "routes": [
     "inbox-item-restore"
+   ]
+  },
+  "inbox-change#snooze": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "ui-state",
+    "reason": "takes a request out of the person's sight until a later time; the same reason archive is withheld"
+   },
+   "reason": null,
+   "routes": [
+    "inbox-item-snooze"
+   ]
+  },
+  "inbox-change#unsnooze": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "ui-state",
+    "reason": "the reverse of snooze, which an agent cannot do; what the person put off is theirs to bring back"
+   },
+   "reason": null,
+   "routes": [
+    "inbox-item-unsnooze"
    ]
   },
   "inbox-change#archive-all": {
@@ -5006,6 +5219,20 @@
     "organization-memory-list"
    ]
   },
+  "memory-get#decision-folders": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-folders"
+   ]
+  },
   "memory-change#create": {
    "kind": "variant",
    "domain": "collaboration",
@@ -5102,6 +5329,90 @@
    "reason": null,
    "routes": [
     "project-experience-extract"
+   ]
+  },
+  "memory-change#decision-record": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-record"
+   ]
+  },
+  "memory-change#decision-correct": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-correct"
+   ]
+  },
+  "memory-change#decision-decide": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-decide"
+   ]
+  },
+  "memory-change#decision-replaces": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-replaces-set"
+   ]
+  },
+  "memory-change#decision-answer": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-answer"
+   ]
+  },
+  "memory-change#decision-attach": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-attachments-set"
    ]
   },
   "personal-memory-change#update": {
@@ -5340,34 +5651,6 @@
    "reason": null,
    "routes": [
     "task-run-cancel"
-   ]
-  },
-  "task-change#run-add-document": {
-   "kind": "variant",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "task-run-document-add"
-   ]
-  },
-  "task-change#run-write-now": {
-   "kind": "variant",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "task-run-write-now"
    ]
   },
   "task-change#run-review": {
@@ -5671,6 +5954,160 @@
     "bim-model-shape-get"
    ]
   },
+  "cad-change#preview": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-change-preview"
+   ]
+  },
+  "cad-change#apply": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-change-apply"
+   ]
+  },
+  "cad-change#revert": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-change-revert"
+   ]
+  },
+  "cad-change#withdraw": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-change-withdraw"
+   ]
+  },
+  "cad-change#check": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-check"
+   ]
+  },
+  "cad-change#show": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-show"
+   ]
+  },
+  "cad-change#publish": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-publish"
+   ]
+  },
+  "cad-change#link": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-link"
+   ]
+  },
+  "cad-change#unlink": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-unlink"
+   ]
+  },
+  "cad-change#sharing": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-sharing"
+   ]
+  },
+  "cad-change#copies-delete": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-copies-delete"
+   ]
+  },
   "mail-get#address": {
    "kind": "variant",
    "domain": "mail",
@@ -5831,6 +6268,20 @@
     "mail-import-get"
    ]
   },
+  "mail-get#parties": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-parties-get"
+   ]
+  },
   "inbound-mail-change#file": {
    "kind": "variant",
    "domain": "mail",
@@ -5943,6 +6394,76 @@
     "inbound-mail-address-delete"
    ]
   },
+  "inbound-mail-change#party-create": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-party-create"
+   ]
+  },
+  "inbound-mail-change#party-update": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-party-update"
+   ]
+  },
+  "inbound-mail-change#party-delete": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-party-delete"
+   ]
+  },
+  "inbound-mail-change#party-address-create": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-party-address-create"
+   ]
+  },
+  "inbound-mail-change#party-address-delete": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-party-address-delete"
+   ]
+  },
   "mail-thread-change#detach": {
    "kind": "variant",
    "domain": "mail",
@@ -6025,6 +6546,222 @@
    "reason": null,
    "routes": [
     "mail-import-cancel"
+   ]
+  },
+  "mail-topic-get#topics": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topics-get"
+   ]
+  },
+  "mail-topic-get#topic": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-get"
+   ]
+  },
+  "mail-topic-get#mail-text": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-mail-text-get"
+   ]
+  },
+  "mail-topic-change#create": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-create"
+   ]
+  },
+  "mail-topic-change#update": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-update"
+   ]
+  },
+  "mail-topic-change#delete": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-delete"
+   ]
+  },
+  "mail-topic-change#merge": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-merge"
+   ]
+  },
+  "mail-topic-change#split": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-split"
+   ]
+  },
+  "mail-topic-change#thread-add": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-thread-add"
+   ]
+  },
+  "mail-topic-change#thread-detach": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-thread-remove"
+   ]
+  },
+  "mail-topic-change#mail-add": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-mail-add"
+   ]
+  },
+  "mail-topic-change#mail-detach": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-mail-remove"
+   ]
+  },
+  "mail-topic-change#agreement-propose": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-agreement-propose"
+   ]
+  },
+  "mail-topic-change#agreement-confirm": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "evidence",
+    "reason": "a person confirms what was agreed after reading the mail; the agreed state counts as a record of the project, so no agent confirms it"
+   },
+   "reason": null,
+   "routes": [
+    "project-topic-agreement-confirm"
+   ]
+  },
+  "mail-topic-change#agreement-revoke": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "evidence",
+    "reason": "withdrawing an agreed state is the project lead’s decision on the record; no agent takes it"
+   },
+   "reason": null,
+   "routes": [
+    "project-topic-agreement-revoke"
    ]
   },
   "knowledge-get#corpus": {
@@ -6509,6 +7246,62 @@
     "hold-list"
    ]
   },
+  "organization-get#computers": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-computers-get"
+   ]
+  },
+  "organization-get#model-copies": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-model-copies-get"
+   ]
+  },
+  "organization-get#cad-updates": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-cad-updates-get"
+   ]
+  },
+  "organization-get#cad-reports": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-cad-reports-get"
+   ]
+  },
   "organization-get#usage": {
    "kind": "variant",
    "domain": "organization",
@@ -6696,6 +7489,23 @@
     "organization-confidential-release-get"
    ]
   },
+  "organization-settings-get#member-connectors": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "whether members may add connectors of their own; a policy a person sets"
+   },
+   "reason": null,
+   "routes": [
+    "organization-member-connectors-get"
+   ]
+  },
   "organization-settings-get#deleted-folder-content": {
    "kind": "variant",
    "domain": "organization",
@@ -6711,6 +7521,23 @@
    "reason": null,
    "routes": [
     "organization-deleted-folder-content-get"
+   ]
+  },
+  "organization-settings-get#model-sharing": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "whether open CAD models share their state; a privacy policy a person sets"
+   },
+   "reason": null,
+   "routes": [
+    "organization-model-sharing-get"
    ]
   },
   "organization-settings-get#widget-token": {
@@ -6860,6 +7687,48 @@
     "organization-model-config-version-activate"
    ]
   },
+  "organization-change#computer-end": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-computer-end"
+   ]
+  },
+  "organization-change#cad-updates": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-cad-updates-set"
+   ]
+  },
+  "organization-change#cad-reports": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-cad-reports-set"
+   ]
+  },
   "design-system-get#resolved": {
    "kind": "variant",
    "domain": "organization",
@@ -6928,6 +7797,20 @@
    "reason": null,
    "routes": [
     "design-system-preview"
+   ]
+  },
+  "design-system-get#draft-preview": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "design-system-draft-preview"
    ]
   },
   "design-system-get#import": {
@@ -7056,6 +7939,20 @@
     "release-note-list"
    ]
   },
+  "preference-get#help": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "help-get"
+   ]
+  },
   "preference-get#user": {
    "kind": "variant",
    "domain": "collaboration",
@@ -7117,7 +8014,7 @@
    "platform": false,
    "withheld": {
     "category": "ui-state",
-    "reason": "whether the person wants the weekly summary notice; their own setting"
+    "reason": "whether the person wants a mark on the weekly summary; their own setting"
    },
    "reason": null,
    "routes": [
@@ -7134,11 +8031,82 @@
    "platform": false,
    "withheld": {
     "category": "ui-state",
-    "reason": "which summary the notice still owes this person; preference-get `view: release-notes` reads them"
+    "reason": "which summary this person has not opened yet; preference-get `view: release-notes` reads them"
    },
    "reason": null,
    "routes": [
     "release-summary-unseen-get"
+   ]
+  },
+  "preference-get#connectors": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "connector-overview-get"
+   ]
+  },
+  "preference-get#connector": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "connector-get"
+   ]
+  },
+  "preference-get#connector-chat": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "connector-chat-get"
+   ]
+  },
+  "preference-get#connector-tools": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "turn": "only",
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "the person switched their connectors on for our agent in a chat only they read; an outside agent has connectors of its own, and through ours it would reach the person’s services past the consent they gave",
+   "routes": [
+    "connector-tool-find"
+   ]
+  },
+  "preference-get#connector-directory": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "connector-directory-search"
    ]
   },
   "preference-change#saved-search-create": {
@@ -7244,7 +8212,7 @@
    "platform": false,
    "withheld": {
     "category": "ui-state",
-    "reason": "whether the person wants the weekly summary notice; theirs to set"
+    "reason": "whether the person wants a mark on the weekly summary; theirs to set"
    },
    "reason": null,
    "routes": [
@@ -7261,11 +8229,137 @@
    "platform": false,
    "withheld": {
     "category": "ui-state",
-    "reason": "whether this person has closed the weekly summary notice; their own screen"
+    "reason": "whether this person has closed the mark on the weekly summary; their own screen"
    },
    "reason": null,
    "routes": [
     "release-summary-seen-mark"
+   ]
+  },
+  "preference-change#connector-call": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "turn": "only",
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "Whether a tool runs or waits is the person’s own setting for it, which the route reads: one they want to be asked about is refused there and becomes a card, so a proposal for every call would ask again for what they allowed. An outside agent has connectors of its own",
+   "routes": [
+    "connector-call"
+   ]
+  },
+  "preference-change#connector-tools-refresh": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "turn": "only",
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "It goes to the service with the person’s sign-in, which an outside agent never does. It only reads the service’s list of tools again; what the person set for a tool stays, and a new tool starts at its default, so there is nothing to decide",
+   "routes": [
+    "connector-tools-refresh"
+   ]
+  },
+  "preference-change#connector-sign-out": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "connector-sign-out"
+   ]
+  },
+  "preference-change#connector-remove": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "connector-remove"
+   ]
+  },
+  "connector-setup-change#add": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "access",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "external-service",
+    "reason": "connects a server outside the office for which the person takes responsibility; only they can confirm that, in the Connectors window"
+   },
+   "reason": null,
+   "routes": [
+    "connector-add"
+   ]
+  },
+  "connector-setup-change#sign-in": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "external-service",
+    "reason": "the service’s own consent page, or an API key: both belong in the person’s browser and never pass through an agent"
+   },
+   "reason": null,
+   "routes": [
+    "connector-sign-in"
+   ]
+  },
+  "connector-setup-change#tool-setting": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "control",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "whether the agent may use a tool and asks before it does; an agent that set it would loosen its own limits"
+   },
+   "reason": null,
+   "routes": [
+    "connector-setting-set"
+   ]
+  },
+  "connector-setup-change#chat-switch": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "control",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "which connectors the agent may use in a chat; an agent that turned one back on would loosen its own limits"
+   },
+   "reason": null,
+   "routes": [
+    "connector-chat-set"
    ]
   },
   "access-change#member-add": {
@@ -7574,6 +8668,23 @@
     "organization-confidential-release-set"
    ]
   },
+  "control-change#member-connectors": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "control",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "whether members may add connectors of their own; a policy a person sets"
+   },
+   "reason": null,
+   "routes": [
+    "organization-member-connectors-set"
+   ]
+  },
   "control-change#deleted-folder-content": {
    "kind": "variant",
    "domain": "organization",
@@ -7589,6 +8700,23 @@
    "reason": null,
    "routes": [
     "organization-deleted-folder-content-set"
+   ]
+  },
+  "control-change#model-sharing": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "control",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "whether open CAD models share their state; a privacy policy a person sets"
+   },
+   "reason": null,
+   "routes": [
+    "organization-model-sharing-set"
    ]
   },
   "control-change#download-log-retention": {
@@ -7727,6 +8855,48 @@
     "organization-audit-portal-link-create"
    ]
   },
+  "platform-cad-release#get": {
+   "kind": "variant",
+   "domain": "platform",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": true,
+   "withheld": null,
+   "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant",
+   "routes": [
+    "platform-cad-releases-get"
+   ]
+  },
+  "platform-cad-release#rollout": {
+   "kind": "variant",
+   "domain": "platform",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": true,
+   "withheld": null,
+   "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant",
+   "routes": [
+    "platform-cad-release-rollout-set"
+   ]
+  },
+  "platform-cad-release#withdraw": {
+   "kind": "variant",
+   "domain": "platform",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": true,
+   "withheld": null,
+   "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant",
+   "routes": [
+    "platform-cad-release-withdraw"
+   ]
+  },
   "knowledge-search": {
    "kind": "backend",
    "domain": "knowledge",
@@ -7737,7 +8907,7 @@
    "platform": false,
    "withheld": null,
    "licensedText": "signed-turn",
-   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat. A licensed passage’s text (ADR-0164) reaches only a call whose turn credential carries the signed turn decision that allows it, under the same quote cap; every other call gets the withheld note"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat. A licensed passage’s text (ADR-0164) reaches only a call whose turn credential carries the signed turn decision that allows it, under the same quote cap; every other call gets the withheld note"
   },
   "passage-read": {
    "kind": "backend",
@@ -7749,7 +8919,7 @@
    "platform": false,
    "withheld": null,
    "licensedText": "signed-turn",
-   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat. A licensed passage’s text (ADR-0164) reaches only a call whose turn credential carries the signed turn decision that allows it, under the same quote cap; every other call gets the withheld note"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat. A licensed passage’s text (ADR-0164) reaches only a call whose turn credential carries the signed turn decision that allows it, under the same quote cap; every other call gets the withheld note"
   },
   "files-browse": {
    "kind": "backend",
@@ -7761,7 +8931,7 @@
    "platform": false,
    "withheld": null,
    "licensedText": "signed-turn",
-   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat. A licensed passage’s text (ADR-0164) reaches only a call whose turn credential carries the signed turn decision that allows it, under the same quote cap; every other call gets the withheld note"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat. A licensed passage’s text (ADR-0164) reaches only a call whose turn credential carries the signed turn decision that allows it, under the same quote cap; every other call gets the withheld note"
   },
   "document-look": {
    "kind": "backend",
@@ -7772,7 +8942,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
   },
   "ifc-measure": {
    "kind": "backend",
@@ -7783,7 +8953,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
   },
   "drawing-measure": {
    "kind": "backend",
@@ -7794,7 +8964,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
   },
   "dxf-measure": {
    "kind": "backend",
@@ -7805,7 +8975,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
   },
   "law-lookup": {
    "kind": "backend",
@@ -7816,7 +8986,7 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
   }
  },
  "appTools": {

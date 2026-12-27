@@ -1,0 +1,163 @@
+#!/bin/bash
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+root="${3%/}"
+. "$here/settings.sh"
+. "$here/archicad.sh"
+. "$here/install_record.sh"
+umask 022
+
+# What a package's scripts unpack still belongs to the person who built it.
+give_to_system() {
+    if [ "$(id -u)" = 0 ]; then
+        chown -R root:wheel "$1"
+    fi
+}
+
+install_connector() {
+    local processor=x86_64
+    if [ "$(sysctl -n hw.optional.arm64 2> /dev/null || true)" = 1 ]; then
+        processor=arm64
+    fi
+    rm -rf "$state/cad-connector"
+    if [ -d "$here/connector/$processor" ]; then
+        ditto "$here/connector/$processor" "$state/cad-connector"
+        give_to_system "$state/cad-connector"
+    fi
+}
+
+# Arguments: the version and the Add-Ons folder.
+install_panel() {
+    local panel="$2/WorkspacePanel" bundle="WorkspacePanel_AC$1.bundle" address
+    mkdir -p "$panel"
+    rm -rf "${panel:?}/$bundle" "$panel/cad-connector"
+    ditto "$here/panels/$bundle" "$panel/$bundle"
+    give_to_system "$panel/$bundle"
+    if [ -d "$state/cad-connector" ]; then
+        ln -s "$state/cad-connector" "$panel/cad-connector"
+    fi
+    address="$(given_workspace)"
+    if [ -n "$address" ]; then
+        printf '{"workspaceUrl": "%s"}\n' "$address" > "$panel/installation.json"
+    fi
+}
+
+# Arguments: the version and the place it takes.
+place_tapir() {
+    local owner scratch="$state/renewing"
+    mkdir -p "$(dirname "$2")"
+    owner="$(stat -f %u:%g "$(dirname "$2")")"
+    rm -rf "$scratch"
+    ditto -x -k "$here/tapir/TapirAddOn_AC$1_Mac.zip" "$scratch"
+    rm -rf "$2"
+    mv "$scratch/TapirAddOn_AC$1_Mac.bundle" "$2"
+    rm -rf "$scratch"
+    if [ "$(id -u)" = 0 ]; then
+        chown -R "$owner" "$2"
+    fi
+    remember_tapir "$2"
+}
+
+# Keeps the older Tapir for the removal, complete before anything of it is touched.
+keep_tapir() {
+    local entry
+    entry="$replaced/$(printf '%s' "$1" | shasum -a 256 | cut -c 1-16)"
+    rm -rf "$entry.new" "$entry"
+    mkdir -p "$entry.new"
+    ditto "$1" "$entry.new/bundle"
+    printf '%s\n' "$1" > "$entry.new/path"
+    mv "$entry.new" "$entry"
+}
+
+may_renew_tapir() {
+    ! is_unattended || [ -f "$state/renew-tapir" ]
+}
+
+# Arguments: the version and the Add-Ons folder.
+install_tapir() {
+    local existing own="$2/Tapir/TapirAddOn_AC$1_Mac.bundle"
+    existing="$(renewed_tapir "$2" "$1")"
+    if [ -n "$existing" ]; then
+        place_tapir "$1" "$existing"
+        return
+    fi
+    existing="$(foreign_tapir "$2" "$1")"
+    if [ -n "$existing" ]; then
+        if is_older_tapir "$existing" && may_renew_tapir; then
+            echo "An older Tapir is renewed and kept for the removal: $existing"
+            keep_tapir "$existing"
+            place_tapir "$1" "$existing"
+            return
+        fi
+        echo "Tapir is already there and stays as it is: $existing"
+        if ! is_suitable_tapir "$existing"; then
+            unsuitable="$unsuitable
+$existing"
+        fi
+        return
+    fi
+    rm -rf "$own"
+    mkdir -p "$2/Tapir"
+    ditto -x -k "$here/tapir/TapirAddOn_AC$1_Mac.zip" "$2/Tapir"
+    give_to_system "$own"
+    remember_tapir "$own"
+}
+
+# The computer's updater: a LaunchDaemon that runs the connector as root on what people's connectors offer it.
+install_updater() {
+    local program="$state/cad-connector/cad-connector" daemon="$root/Library/LaunchDaemons/$updater_label.plist"
+    if [ ! -x "$program" ]; then
+        return
+    fi
+    mkdir -p "$state/offers" "$state/updater/downloads" "$(dirname "$daemon")"
+    chmod 1733 "$state/offers"
+    chmod 755 "$state/updater"
+    chmod 700 "$state/updater/downloads"
+    cat > "$daemon" << PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>$updater_label</string>
+    <key>ProgramArguments</key><array><string>$program</string><string>machine-update</string></array>
+    <key>RunAtLoad</key><true/>
+    <key>StartInterval</key><integer>3600</integer>
+    <key>WatchPaths</key><array><string>$state/offers</string></array>
+    <key>ThrottleInterval</key><integer>60</integer>
+    <key>ProcessType</key><string>Background</string>
+</dict>
+</plist>
+PLIST
+    chmod 644 "$daemon"
+    if [ "$(id -u)" = 0 ]; then
+        chown root:wheel "$state/offers" "$state/updater" "$state/updater/downloads" "$daemon"
+    fi
+    # A running update is this very installation: the loaded daemon stays, or its job would end the installer too.
+    if [ -z "$root" ] && ! launchctl print "system/$updater_label" > /dev/null 2>&1; then
+        launchctl bootstrap system "$daemon" || echo "The updater starts with the next start of this Mac"
+    fi
+}
+
+stop_online_checks() {
+    local person
+    if [ ! -s "$tapir_record" ] || ! person="$(person_at_the_screen)"; then
+        return
+    fi
+    if ! as_person "$person" osascript -l JavaScript "$state/set_tapir_online_checks.js"; then
+        echo "Tapir's onlineChecks could not be set for $person"
+    fi
+}
+
+unsuitable=""
+find_archicads
+install_connector
+for ((index = 0; index < ${#folders[@]}; index++)); do
+    install_panel "${versions[$index]}" "${add_ons[$index]}"
+    install_tapir "${versions[$index]}" "${add_ons[$index]}"
+done
+install_updater
+stop_online_checks
+if [ -n "$unsuitable" ]; then
+    tell_person "The Tapir add-on already installed here is not version $tapir_major, so $product_name cannot connect to this Archicad yet. Update Tapir from its menu in Archicad:$unsuitable" \
+        "Das hier bereits installierte Tapir-Add-On hat nicht die Version $tapir_major. $product_name kann sich deshalb noch nicht mit diesem Archicad verbinden. Aktualisieren Sie Tapir über sein Menü in Archicad:$unsuitable"
+fi

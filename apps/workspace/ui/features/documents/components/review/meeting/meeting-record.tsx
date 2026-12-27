@@ -2,6 +2,7 @@
 
 import { useRef, useState, type JSX } from 'react'
 import { CalendarDays, ChevronDown, CornerDownRight, UserRound } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -159,11 +160,13 @@ export function MeetingRecord({
           {t('record.absentRaiser', { name: absentRaiser.name })}
         </p>
       )}
-      {state === 'failed' && (
-        <p role="alert" className="text-destructive text-xs">
-          {t('record.failed')}
-        </p>
-      )}
+      <Arrival>
+        {state === 'failed' && (
+          <p role="alert" className="text-destructive text-xs">
+            {t('record.failed')}
+          </p>
+        )}
+      </Arrival>
       <div className="flex items-center gap-2 pt-1">
         <Button
           type="button"

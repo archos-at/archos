@@ -13,6 +13,13 @@ from pydantic import TypeAdapter
 from pydantic import WithJsonSchema
 from pydantic import model_validator
 
+from agent.common.answer_read_in import ANSWER_READ_IN_ABOUT
+from agent.common.answer_read_in import ANSWER_READ_IN_FIELD
+from agent.common.answer_read_in import AnswerReadIn
+from agent.common.asked_on_computer import ASKED_ON_COMPUTER_FIELD
+from agent.common.asked_on_computer import AskedOnComputer
+from agent.common.beside_document import BESIDE_DOCUMENT_ABOUT
+from agent.common.beside_document import BESIDE_DOCUMENT_FIELD
 from agent.common.focus_element import FOCUS_ELEMENT_ABOUT
 from agent.common.focus_element import FOCUS_ELEMENT_FIELD
 from agent.common.focus_element import FocusElement
@@ -22,6 +29,9 @@ from agent.common.focus_passage import FocusPassage
 from agent.common.focus_region import FOCUS_REGION_ABOUT
 from agent.common.focus_region import POINTS_FIELD
 from agent.common.focus_region import FocusRegion
+from agent.common.reply_in_thread import REPLY_IN_THREAD_ABOUT
+from agent.common.reply_in_thread import REPLY_IN_THREAD_FIELD
+from agent.common.reply_in_thread import REPLY_IN_TRIGGER_THREAD_FIELD
 from agent.common.source_kinds import LEGACY_SHELF_VALUES
 from agent.common.wire_confidence import ConfidenceCheck
 from agent.common.wire_interaction import InteractionRequestValue
@@ -64,11 +74,6 @@ class CitationsRemoved(_Model):
     reasons: list[str]
 
 
-class RunHandoff(_Model):
-    run_id: str = Field(min_length=1)
-    run_message_id: str = Field(min_length=1)
-
-
 class QuoteStamp(_Model):
     text: str = Field(description="The wording between the quote marks, as the final text writes it.")
     status: Literal["verbatim", "not_found", "unchecked"]
@@ -88,14 +93,10 @@ class TurnResult(_Model):
     read_sources: list[dict[str, Any]] = Field(default_factory=list)
     answer_meta: dict[str, Any] | None = None
     answer_confidence: Literal["low", "medium", "high"] | None = None
-    answer_confidence_reason: str | None = Field(default=None, max_length=300)
     answer_confidence_capped_reason: CappedReason | None = Field(default=None, json_schema_extra=_UNKNOWN_AS_NULL)
     routing_decision: Literal["meta", "shallow", "deep", "error"] | None = None
-    escalation_reason: str | None = None
     citations_removed: CitationsRemoved | None = None
     research_truncated: bool = False
-    job_admission_rejected: bool = False
-    retry_after_seconds: int | None = Field(default=None, ge=0)
     skills_activated: list[str] = Field(default_factory=list)
     skills_hidden: list[str] = Field(default_factory=list)
     retrieval_ledger: list[dict[str, Any]] = Field(default_factory=list)
@@ -103,7 +104,6 @@ class TurnResult(_Model):
     confidence_check: ConfidenceCheck | None = None
     answer_confidence_version: Literal[1, 2] | None = None
     lookup_found_nothing: bool = False
-    run: RunHandoff | None = None
     confidence_pending: bool = False
     reasoning_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh"] | None = None
     pending_interaction: InteractionRequestValue | None = Field(default=None, description="Set on awaiting_input.")
@@ -146,63 +146,25 @@ class StateSnapshotBody(_Model):
     snapshot: AnswerSnapshot
 
 
-SubagentRunId = Annotated[str, Field(min_length=1, max_length=64)]
-
-
 class StepStartedBody(_Model):
     type: Literal["STEP_STARTED"] = "STEP_STARTED"
     step: Step
-    subagent_run_id: SubagentRunId | None = Field(
-        default=None,
-        description="The subagent invocation that took the step (AG-UI `subagentRunId`). Absent: the turn's own agent.",
-    )
 
 
 class StepFinishedBody(_Model):
     type: Literal["STEP_FINISHED"] = "STEP_FINISHED"
     step: Step
-    subagent_run_id: SubagentRunId | None = Field(
-        default=None,
-        description="The subagent invocation that took the step (AG-UI `subagentRunId`). Absent: the turn's own agent.",
-    )
-
-
-class SubagentStartedBody(_Model):
-    type: Literal["SUBAGENT_STARTED"] = "SUBAGENT_STARTED"
-    subagent_run_id: SubagentRunId
-    name: str = Field(min_length=1, max_length=64, description="Which subagent, e.g. 'planner-agent'; reusable.")
-    description: str | None = Field(
-        default=None, max_length=160, description="What this invocation is for, in the model's words, clipped."
-    )
-    parent_subagent_run_id: SubagentRunId | None = Field(
-        default=None, description="The subagent invocation that spawned this one; absent: the turn's own agent did."
-    )
-    parent_tool_call_id: str | None = Field(
-        default=None, max_length=128, description="The tool call that spawned it, when a subagent is a tool."
-    )
-
-
-class SubagentFinishedBody(_Model):
-    type: Literal["SUBAGENT_FINISHED"] = "SUBAGENT_FINISHED"
-    subagent_run_id: SubagentRunId
-
-
-class SubagentErrorBody(_Model):
-    type: Literal["SUBAGENT_ERROR"] = "SUBAGENT_ERROR"
-    subagent_run_id: SubagentRunId
-    message: str = Field(min_length=1, max_length=300, description="For a person to read; never the raw exception.")
-    code: str | None = Field(default=None, max_length=64, description="Machine-readable, e.g. the exception class.")
 
 
 class RunFinishedBody(_Model):
     type: Literal["RUN_FINISHED"] = "RUN_FINISHED"
-    outcome: Literal["answered", "refused", "handed_off", "cancelled", "awaiting_input"]
+    outcome: Literal["answered", "refused", "cancelled", "awaiting_input"]
     result: TurnResult
 
 
 class RunErrorBody(_Model):
     type: Literal["RUN_ERROR"] = "RUN_ERROR"
-    code: Literal["workflow_error", "auth_error", "access_lost", "interaction_expired"]
+    code: Literal["workflow_error", "auth_error", "access_lost"] | None = Field(json_schema_extra=_UNKNOWN_AS_NULL)
     message: str
     details: str | None = None
 
@@ -233,11 +195,6 @@ class StageValue(_Model):
     stage: Literal["follow_ups", "memory_reflection", "confidence"]
     status: Literal["ready", "empty", "failed"]
     payload: dict[str, Any] | None = Field(default=None, description="Only on `ready`.")
-
-
-class InteractionResolvedValue(_Model):
-    interaction_id: str = Field(min_length=1)
-    outcome: Literal["answered", "expired", "cancelled"]
 
 
 class RejectedValue(_Model):
@@ -362,16 +319,6 @@ class StageBody(_CustomBody):
     value: StageValue
 
 
-class InteractionRequestBody(_CustomBody):
-    name: Literal["interaction_request"] = "interaction_request"
-    value: InteractionRequestValue
-
-
-class InteractionResolvedBody(_CustomBody):
-    name: Literal["interaction_resolved"] = "interaction_resolved"
-    value: InteractionResolvedValue
-
-
 class RejectedBody(_CustomBody):
     name: Literal["rejected"] = "rejected"
     value: RejectedValue
@@ -399,12 +346,15 @@ ACCEPTED_CLIENT_FIELDS: tuple[str, ...] = (
     POINTS_FIELD,
     FOCUS_ELEMENT_FIELD,
     FOCUS_PASSAGE_FIELD,
-    "user_message.reply_in_thread",
+    REPLY_IN_THREAD_FIELD,
+    REPLY_IN_TRIGGER_THREAD_FIELD,
     "user_message.trigger",
     "user_message.if_idle",
     "user_message.client_tools",
     "user_message.answer_excerpt",
-    "user_message.beside_document_id",
+    BESIDE_DOCUMENT_FIELD,
+    ANSWER_READ_IN_FIELD,
+    ASKED_ON_COMPUTER_FIELD,
     "steer",
 )
 
@@ -456,18 +406,6 @@ class StepFinished(Envelope, StepFinishedBody):
     pass
 
 
-class SubagentStarted(Envelope, SubagentStartedBody):
-    pass
-
-
-class SubagentFinished(Envelope, SubagentFinishedBody):
-    pass
-
-
-class SubagentError(Envelope, SubagentErrorBody):
-    pass
-
-
 class RunFinished(Envelope, RunFinishedBody):
     pass
 
@@ -500,14 +438,6 @@ class Stage(Envelope, StageBody):
     pass
 
 
-class InteractionRequest(Envelope, InteractionRequestBody):
-    pass
-
-
-class InteractionResolved(Envelope, InteractionResolvedBody):
-    pass
-
-
 class Rejected(Envelope, RejectedBody):
     pass
 
@@ -531,8 +461,6 @@ CustomEvent = Annotated[
     | AnswerRetracted
     | Heartbeat
     | Stage
-    | InteractionRequest
-    | InteractionResolved
     | Rejected
     | SteerReceived
     | SteerApplied
@@ -548,9 +476,6 @@ WireEvent = Annotated[
     | StateSnapshot
     | StepStarted
     | StepFinished
-    | SubagentStarted
-    | SubagentFinished
-    | SubagentError
     | RunFinished
     | RunError
     | CustomEvent,
@@ -565,9 +490,6 @@ EventBody = (
     | StateSnapshotBody
     | StepStartedBody
     | StepFinishedBody
-    | SubagentStartedBody
-    | SubagentFinishedBody
-    | SubagentErrorBody
     | RunFinishedBody
     | RunErrorBody
     | MastheadBody
@@ -576,8 +498,6 @@ EventBody = (
     | AnswerRetractedBody
     | HeartbeatBody
     | StageBody
-    | InteractionRequestBody
-    | InteractionResolvedBody
     | RejectedBody
     | SteerReceivedBody
     | SteerAppliedBody
@@ -592,9 +512,6 @@ _EVENT_OF_BODY: dict[type[BaseModel], type[Envelope]] = {
     StateSnapshotBody: StateSnapshot,
     StepStartedBody: StepStarted,
     StepFinishedBody: StepFinished,
-    SubagentStartedBody: SubagentStarted,
-    SubagentFinishedBody: SubagentFinished,
-    SubagentErrorBody: SubagentError,
     RunFinishedBody: RunFinished,
     RunErrorBody: RunError,
     MastheadBody: Masthead,
@@ -603,8 +520,6 @@ _EVENT_OF_BODY: dict[type[BaseModel], type[Envelope]] = {
     AnswerRetractedBody: AnswerRetracted,
     HeartbeatBody: Heartbeat,
     StageBody: Stage,
-    InteractionRequestBody: InteractionRequest,
-    InteractionResolvedBody: InteractionResolved,
     RejectedBody: Rejected,
     SteerReceivedBody: SteerReceived,
     SteerAppliedBody: SteerApplied,
@@ -661,7 +576,6 @@ class UserMessage(_ClientBase):
     focus_shelf: Annotated[
         Literal["session", "project", "office_shelf"] | None, BeforeValidator(_legacy_focus_shelf)
     ] = None
-    source_preset: Literal["law", "project", "office"] | None = None
     focus_document_id: str | None = None
     focus_version_id: str | None = None
     focus_version_state: Literal["draft", "in_review", "changes_requested"] | None = None
@@ -682,14 +596,7 @@ class UserMessage(_ClientBase):
     focus_region: FocusRegion | None = Field(default=None, description=FOCUS_REGION_ABOUT)
     focus_element: FocusElement | None = Field(default=None, description=FOCUS_ELEMENT_ABOUT)
     focus_passage: FocusPassage | None = Field(default=None, description=FOCUS_PASSAGE_ABOUT)
-    reply_in_thread: bool | None = Field(
-        default=None,
-        description=(
-            "Post the answer as the agent's reply in the thread of focus_region.annotation_id, readable by everyone "
-            "who can read the document. Ignored without an annotation_id. Sent only to a server whose hello "
-            "accepts 'user_message.reply_in_thread'."
-        ),
-    )
+    reply_in_thread: bool | None = Field(default=None, description=REPLY_IN_THREAD_ABOUT)
     trigger: TurnTrigger | None = Field(
         default=None,
         description=(
@@ -726,15 +633,17 @@ class UserMessage(_ClientBase):
             "whose hello accepts 'user_message.answer_excerpt'."
         ),
     )
-    beside_document_id: str | None = Field(
-        default=None,
-        description=(
-            "The document open beside the chat when the question was sent, given only when the question names no "
-            "focus document. It never narrows the search: places the answer names without a document are drawn on "
-            "it. Sent only to a server whose hello accepts 'user_message.beside_document_id'."
-        ),
-    )
+    beside_document_id: str | None = Field(default=None, description=BESIDE_DOCUMENT_ABOUT)
     beside_file_name: str | None = Field(default=None, description="The file name of beside_document_id, sent with it.")
+    answer_read_in: AnswerReadIn | None = Field(default=None, description=ANSWER_READ_IN_ABOUT)
+    asked_on_computer: AskedOnComputer = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _without_retired_fields(cls, data: object) -> object:
+        if not isinstance(data, dict):
+            return data
+        return {key: value for key, value in data.items() if key != "source_preset"}
 
 
 class InteractionResponse(_ClientBase):

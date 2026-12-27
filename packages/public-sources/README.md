@@ -32,3 +32,12 @@ terms, what data may flow to it, and how a change is noticed.
 - **Nothing tenant-specific leaves.** The guard forwards only the headers in
   `egress.FORWARDED_HEADERS`; a `site_keyed` source needs a privacy review and a
   register row before it is published (design 6.4).
+
+## The norm registry's pointers
+
+The RIS pointers in `configs/norms/<country>/registry.yml` are re-verified
+against the live API; a new seed is a `verify:` block on its entry there.
+
+```bash
+.venv/bin/python scripts/reference-data/build_ris_catalog.py   # needs the workspace venv
+```

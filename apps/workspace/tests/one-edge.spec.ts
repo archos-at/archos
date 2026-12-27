@@ -1,4 +1,4 @@
-// @disk-inputs: app/**, ui/**, shared/**
+// @disk-inputs: app/**, shared/**, ui/**
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import postcss from 'postcss'
@@ -6,7 +6,7 @@ import { createElement } from 'react'
 import { describe, expect, it } from 'vitest'
 import { toast } from 'sonner'
 import { render, screen } from '@/test-utils'
-import { callsTo, nodesOf, parseSource, productionSources, ts, walk } from '@/test-utils/source-ast'
+import { callsTo, fileNames, nodesOf, parseSource, sourcesNaming, ts, walk } from '@/test-utils/source-ast'
 import { Card } from '@/components/ui/card'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -25,7 +25,6 @@ const SHADOWED_PRIMITIVES = new Set([
   'DropdownMenuContent',
   'DropdownMenuSubContent',
   'ContextMenuContent',
-  'ContextMenuSubContent',
   'SelectContent',
   'DialogContent',
 ])
@@ -150,8 +149,8 @@ const SHARED_SURFACES: Array<[string, () => Promise<Element>]> = [
 
 describe('a surface draws one edge', () => {
   it('no class string sets a neutral border beside a ringed shadow', () => {
-    const offenders = productionSources()
-      .filter((file) => /^(app|ui|shared)\//.test(file) && !file.startsWith('app/dev/'))
+    const offenders = sourcesNaming(['border'], ROOT, ['app', 'ui', 'shared'])
+      .filter((file) => !file.startsWith('app/dev/') && fileNames(join(ROOT, file), ['shadow', ...SHADOWED_PRIMITIVES]))
       .flatMap(offendersIn)
     expect(offenders).toEqual([])
   })

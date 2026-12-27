@@ -6,7 +6,7 @@ import { ArrowUp, AtSign, Mic, Paperclip } from 'lucide-react'
 
 import { EffortDial } from '@/features/chat/components/effort-dial'
 import { TemporaryChatToggleView } from '@/features/chat/conversation-privacy'
-import { AddresseeIndicator } from '@/features/collaboration/components/AddresseeIndicator'
+import { AddresseeIndicator, type AddresseeIndicatorProps } from '@/features/collaboration/components/AddresseeIndicator'
 import {
   COMPOSER_ACTIONS,
   COMPOSER_ROW,
@@ -17,13 +17,12 @@ import { cn } from '@/lib/utils'
 import type { DraftMention } from '@/lib/mentions/mention-text'
 import { I18nProvider, useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
-import { AGENT_MENTION_ID } from '@/lib/mentions/types'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { SectionLabel } from '@/components/ui/section-label'
 
 const ANNA: DraftMention = { targetId: 'user_anna', display: 'Anna Berger' }
 const TOBIAS: DraftMention = { targetId: 'user_tobias', display: 'Tobias Kern' }
-const AGENT: DraftMention = { targetId: AGENT_MENTION_ID, display: PRODUCT_NAME }
+const TO_AGENT: AddresseeIndicatorProps['addressee'] = { mode: 'agent', humans: [], agentTagged: false }
 
 function MockComposer({
   text,
@@ -123,8 +122,7 @@ function Previews(): JSX.Element {
             screenshot taken here was evidence for a variant nobody sees. */}
         <MockComposer text="Gilt die 40-m-Grenze auch für das nördliche Treppenhaus?">
           <AddresseeIndicator
-            mentions={[]}
-            awaitingHuman={false}
+            addressee={TO_AGENT}
             onMentionSomeone={() => undefined}
           />
         </MockComposer>
@@ -139,7 +137,7 @@ function Previews(): JSX.Element {
             body: t('mentions.composerHint', { name: ANNA.display }),
           }}
         >
-          <AddresseeIndicator mentions={[ANNA]} awaitingHuman={false} />
+          <AddresseeIndicator addressee={{ mode: 'people', humans: [ANNA], agentTagged: false }} />
         </MockComposer>
       </section>
 
@@ -154,7 +152,7 @@ function Previews(): JSX.Element {
             }),
           }}
         >
-          <AddresseeIndicator mentions={[ANNA, TOBIAS]} awaitingHuman={false} />
+          <AddresseeIndicator addressee={{ mode: 'people', humans: [ANNA, TOBIAS], agentTagged: false }} />
         </MockComposer>
       </section>
 
@@ -164,14 +162,14 @@ function Previews(): JSX.Element {
           text="Danke, lass dir Zeit."
           hint={{ icon: 'agent', body: t('mentions.addressee.agentHint') }}
         >
-          <AddresseeIndicator mentions={[]} awaitingHuman />
+          <AddresseeIndicator addressee={{ mode: 'thread', humans: [], agentTagged: false }} />
         </MockComposer>
       </section>
 
       <section className="space-y-3">
         <Eyebrow>Person und {PRODUCT_NAME} erwähnt — beide werden adressiert</Eyebrow>
         <MockComposer text={"@Anna Berger @" + PRODUCT_NAME + " bitte gemeinsam prüfen."}>
-          <AddresseeIndicator mentions={[ANNA, AGENT]} awaitingHuman />
+          <AddresseeIndicator addressee={{ mode: 'people', humans: [ANNA], agentTagged: true }} />
         </MockComposer>
       </section>
 
@@ -180,7 +178,7 @@ function Previews(): JSX.Element {
         {[280, 301, 320].map((width) => (
           <ChatColumn key={width} width={width} testId={`composer-column-${width}`}>
             <MockComposer text="Gilt die 40-m-Grenze auch für das nördliche Treppenhaus?">
-              <AddresseeIndicator mentions={[]} awaitingHuman={false} onMentionSomeone={() => undefined} />
+              <AddresseeIndicator addressee={TO_AGENT} onMentionSomeone={() => undefined} />
             </MockComposer>
           </ChatColumn>
         ))}
@@ -190,7 +188,7 @@ function Previews(): JSX.Element {
         <Eyebrow>Touch, a chat column of 301 px (245 px inside the card, under 18.5rem): „Aufwand“ is the last entry of the paperclip’s menu</Eyebrow>
         <ChatColumn width={301} testId="composer-column-301-touch">
           <MockComposer text="Gilt die 40-m-Grenze auch für das nördliche Treppenhaus?" touch effortInMenu>
-            <AddresseeIndicator mentions={[]} awaitingHuman={false} onMentionSomeone={() => undefined} />
+            <AddresseeIndicator addressee={TO_AGENT} onMentionSomeone={() => undefined} />
           </MockComposer>
         </ChatColumn>
       </section>
@@ -199,7 +197,7 @@ function Previews(): JSX.Element {
         <Eyebrow>Touch, a chat column of 440 px (24rem inside the card, the narrowest where the switch keeps its word and „Aufwand“ its chevron)</Eyebrow>
         <ChatColumn width={440} testId="composer-column-440-touch">
           <MockComposer text="Gilt die 40-m-Grenze auch für das nördliche Treppenhaus?" touch>
-            <AddresseeIndicator mentions={[]} awaitingHuman={false} onMentionSomeone={() => undefined} />
+            <AddresseeIndicator addressee={TO_AGENT} onMentionSomeone={() => undefined} />
           </MockComposer>
         </ChatColumn>
       </section>
@@ -213,7 +211,7 @@ export default function ComposerAddresseePreviewPage(): JSX.Element {
   }
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main
         data-testid="composer-addressee-preview"
         className={cn('mx-auto flex w-full max-w-3xl flex-col gap-8 p-8 text-foreground', CHAT_COLUMN)}

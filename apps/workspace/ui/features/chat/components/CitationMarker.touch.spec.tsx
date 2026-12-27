@@ -112,8 +112,7 @@ describe('a citation marker under a finger', () => {
 
     const sheet = await screen.findByRole('dialog')
     expect(sheet).toHaveAttribute('data-citation-sheet')
-    expect(within(sheet).getByRole('heading', { name: 'OIB-Richtlinie 2.1, Ausgabe Mai 2023' })).toBeInTheDocument()
-    expect(within(sheet).queryByText('Source 1')).toBeNull()
+    expect(within(sheet).getByRole('heading', { name: 'OIB-Richtlinie 2.1, Ausgabe Mai 2023 Source 1' })).toBeInTheDocument()
     expect(within(sheet).getByText('Garagen sind mechanisch zu entlüften.')).toBeInTheDocument()
     expect(within(sheet).getByRole('button', { name: 'Close' })).toBeInTheDocument()
     const open = await within(sheet).findByRole('button', { name: /Open at this passage/i })
@@ -158,7 +157,9 @@ describe('a citation marker under a finger', () => {
     const prose = screen.getByText(/Zwei Fluchtwege sind erforderlich/)
 
     fireEvent.click(prose, { clientX: 130, clientY: 60 })
-    expect(within(await screen.findByRole('dialog')).getByText('p. 5')).toBeInTheDocument()
+    const sheet = await screen.findByRole('dialog')
+    expect(within(sheet).getByText('p. 5')).toBeInTheDocument()
+    expect(within(sheet).getByRole('heading', { name: / Source 1$/ })).toBeInTheDocument()
   })
 
   test('declares its reach on the frame, and with it the 20px pill is a 44px target', async () => {

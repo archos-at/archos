@@ -1,0 +1,23 @@
+---
+# area: building-law
+# date: 2026-12-23
+improvements:
+  - >
+    Searching the law by a word now gives you the text of the provisions that
+    use it. Before, you got the table of contents of each law and had to ask
+    again for the right one.
+  - >
+    National law, such as the civil code, is read in about two seconds instead
+    of twelve, shows the date of its version, and can be read as it stood on an
+    earlier day.
+fixes:
+  - >
+    A citation of the first paragraph of a section, such as § 81 Abs 1 of the
+    Vienna building code, now carries its full text. In some laws only the
+    section number was shown.
+  - >
+    A section or paragraph that does not exist is now named as missing,
+    together with the sections nearest to it.
+  - >
+    Law in force today now goes by the date in Vienna. Around midnight it could
+    still show the day before.

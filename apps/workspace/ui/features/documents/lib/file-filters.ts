@@ -23,6 +23,7 @@ export function statusGroupOf(status: string | null | undefined): FileStatusGrou
 }
 
 export const FILE_KIND_FILTERS: readonly DocumentKind[] = [
+  'page',
   'floorplan',
   'section',
   'siteplan',
@@ -138,12 +139,7 @@ export function applyFileFilters<T extends FileItem>(
     }
     if (filters.reviewPendingOnly && file.versionState !== 'in_review') return false
     if (filters.kinds.length > 0) {
-      const kind = inferDocumentKind({
-        filename: file.filename,
-        contentType: file.contentType,
-        tags: file.tags,
-      })
-      if (!filters.kinds.includes(kind)) return false
+      if (!filters.kinds.includes(inferDocumentKind(file))) return false
     }
     return true
   })

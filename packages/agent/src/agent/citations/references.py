@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 import re
 from collections.abc import Iterator
 from itertools import accumulate
@@ -15,9 +14,6 @@ from agent.citations.markdown_code import inside
 from agent.citations.registry import SourceRegistry
 from agent.common.source_kinds import shelf_for_qualifier
 from agent.common.source_kinds import shelf_qualifier
-
-logger = logging.getLogger(__name__)
-
 
 _GERMAN_REFERENCE_HEADING_LABEL_PATTERN = r"(?:Quellen(?:verzeichnis|angaben)?|Literatur(?:verzeichnis)?|Referenzen)"
 
@@ -254,12 +250,21 @@ def _locus_end(line_words: str, clause: str) -> int | None:
     return None
 
 
+def _names_whole_section(line_words: str, clause: str) -> bool:
+    words = _locus_words(clause).split()
+    if len(words) < 3:
+        return False
+    end = _locus_end(line_words, " ".join(words[:2]))
+    return end is not None and not line_words[end:].lstrip(" ,").startswith(words[2])
+
+
 def _by_locus(ref_text: str, entries: list[SourceEntry]) -> list[SourceEntry]:
     line_words = _locus_words(ref_text)
     named = [(len(_locus_words(entry.clause or "")), entry) for entry in entries if entry.clause]
     named = [(length, entry) for length, entry in named if _locus_end(line_words, entry.clause or "") is not None]
     if not named:
-        return entries if not re.search(r"§\s*\d", ref_text) else []
+        parts_read = [entry for entry in entries if _names_whole_section(line_words, entry.clause or "")]
+        return parts_read if parts_read or re.search(r"§\s*\d", ref_text) else entries
     longest = max(length for length, _ in named)
     return [entry for length, entry in named if length == longest]
 

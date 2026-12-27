@@ -40,7 +40,7 @@ export const intakeStageWords: Readonly<Record<string, StageWords>> = {
   },
   F: {
     title: 'Procedures and special law',
-    description: 'Permit procedures, funding and special topics. Most of it is prefilled; confirm it here.',
+    description: 'Permit procedures, funding and special topics.',
   },
   G: {
     title: 'Project context',
@@ -336,7 +336,6 @@ export const intakeQuestionWords: Readonly<Record<string, QuestionWords>> = {
   D0: {
     label: 'Which uses does this building contain (target state)?',
     why: 'Each use brings its own topics and rules, from fire protection to special permits.',
-    hint: 'Choose several; figures follow for each use.',
     options: {
       residential: 'Residential',
       office: 'Office / administration',
@@ -359,7 +358,6 @@ export const intakeQuestionWords: Readonly<Record<string, QuestionWords>> = {
   DX2: {
     label: 'Is the building (partly) a workplace?',
     why: 'Workplaces also fall under the rules on the protection of employees.',
-    hint: 'Prefilled from the uses (e.g. office, retail, production); confirm it here.',
   },
   D_fl: { label: 'Area of the zone (gross floor area)' },
   D_lage: {
@@ -438,24 +436,13 @@ export const intakeQuestionWords: Readonly<Record<string, QuestionWords>> = {
       open: OPEN,
     },
   },
-  E4: {
-    label: 'Lift planned?',
-    hint: 'Whether a lift is mandatory is later derived from the storeys and the state law and checked against this answer.',
-  },
+  E4: { label: 'Lift planned?' },
   E5: { label: 'Fireplaces / chimneys planned?' },
   F1: {
     label: 'Commercial operating facility?',
     why: 'Commercial facilities need a permit under trade law, alongside the building permit.',
-    hint: 'To be prefilled from the uses.',
   },
-  F2: {
-    label: 'Environmental impact assessment',
-    hint: 'Your answers are checked against the statutory thresholds (parking spaces, sales areas, urban development) to show whether an environmental impact assessment could be needed.',
-  },
-  F3: {
-    label: 'Will a permit under water law probably be needed?',
-    hint: 'Prefilled from the site risks (B4) and infiltration (E2).',
-  },
+  F3: { label: 'Will a permit under water law probably be needed?' },
   F4: {
     label: 'Are you aiming for funding or a certificate?',
     why: 'Funding and certificates often bring their own, partly stricter requirements.',

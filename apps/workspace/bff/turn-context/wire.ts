@@ -3,12 +3,15 @@ import { knowledgeContextSchema } from '@/lib/base-knowledge/context/wire'
 
 export const turnContextRequestSchema = z.object({
   query: z.string().trim().max(2000).optional(),
+  askedOnComputer: z.guid().optional().describe('The asker’s connected computer whose CAD program the question was typed in.'),
 }).strict()
 
 export const TURN_CONTEXT_PARTS = [
   'personalMemory',
+  'decisionLog',
   'proposalDecisions',
   'reviewDecisions',
+  'conversationRun',
   'folderDescriptions',
   'baseKnowledge',
 ] as const
@@ -21,15 +24,16 @@ export const turnContextResponseSchema = z.object({
   standingProjectMemory: z.string().nullable(),
   officeMemory: z.string().nullable(),
   recalledMemory: z.string().nullable(),
+  decisionLog: z.string().nullable(),
   proposalDecisions: z.string().nullable(),
   reviewDecisions: z.string().nullable(),
+  conversationRun: z.string().nullable(),
   folderDescriptions: z.string().nullable(),
   officeFolderDescriptions: z.string().nullable(),
   orgInstructions: z.string().nullable(),
   personalMemory: z.string().nullable(),
   temporary: z.boolean(),
   drewOnOtherProjects: z.boolean(),
-  referenceProjects: z.string().nullable(),
   workspace: z.string().nullable(),
   baseKnowledge: z.string().nullable(),
   baseKnowledgeLabels: z.array(z.record(z.string(), z.unknown())),
@@ -42,4 +46,3 @@ export const turnContextApiResponseSchema = z.object({ data: turnContextResponse
 
 export type TurnContextRequest = z.infer<typeof turnContextRequestSchema>
 export type TurnContextResponse = z.infer<typeof turnContextResponseSchema>
-export type TurnContextApiResponse = z.infer<typeof turnContextApiResponseSchema>

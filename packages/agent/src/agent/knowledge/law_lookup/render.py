@@ -3,44 +3,51 @@ from __future__ import annotations
 from collections.abc import Sequence
 from types import SimpleNamespace
 
-from knowledge_layer.search import trace_lanes_for_chunks as _trace_lanes_for_chunks
+from knowledge_layer.search import trace_lanes_for_chunks
 from knowledge_layer.search import trace_lanes_for_hits
 
+from agent.common.door_calls import LAW_LOOKUP
+from agent.common.door_calls import door_call
 from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import SourceRevision
 from agent.common.grounding_block import render_grounding_block
 from agent.common.passage_print import TRUNCATION_MARKER
-from agent.common.quoted_lines import named
 from agent.common.quoted_lines import quote
 from agent.common.source_kinds import Shelf
+from agent.common.source_records import InForceSaid
 from agent.common.wire_steps import TraceLane
 from agent.knowledge.law_lookup.address import Address
 from agent.knowledge.law_lookup.address import territory_sentence
 from agent.knowledge.law_lookup.as_of import parse_day
+from agent.knowledge.law_lookup.as_of import today
 from agent.knowledge.law_lookup.edition_in_force import BindingLaw
 from agent.knowledge.law_lookup.edition_in_force import EditionAnswer
 from agent.knowledge.law_lookup.passages import DOC_CLASS
+from agent.knowledge.law_lookup.passages import IN_FORCE_TODAY
 from agent.knowledge.law_lookup.passages import SCORE_ADDRESSED
 from agent.knowledge.law_lookup.passages import Passage
 from agent.knowledge.law_lookup.source import LawSource
+from agent.knowledge.law_lookup.trace import LookupTrace
 
 
 def format_passages(
     passages: list[Passage],
-    ingested_name: str | None,
     address: Address,
     law: LawSource,
     tool: str,
     notes: Sequence[str] = (),
     facts: Sequence[str] = (),
+    trace: LookupTrace | None = None,
 ) -> str:
+    asked = trace or LookupTrace()
+    hits = tuple(_hit(passage, law, _read_on(passage, address, law, asked)) for passage in passages)
     return render_grounding_block(
         GroundingBlock(
-            preamble="\n".join([*notes, *_preamble_lines(passages, ingested_name, address, law), *facts]),
+            preamble="\n".join([*notes, *_preamble_lines(passages, address, law), *facts]),
             degraded_banner="",
-            hits=tuple(_hit(passage, law) for passage in passages),
-            lanes=_trace_lanes(passages),
+            hits=hits,
+            lanes=citation_lanes(hits),
             tool=tool,
         )
     )
@@ -84,7 +91,7 @@ def _binding_hit(binding: BindingLaw, law: LawSource) -> GroundingHit:
     )
 
 
-def _preamble_lines(passages: list[Passage], ingested_name: str | None, address: Address, law: LawSource) -> list[str]:
+def _preamble_lines(passages: list[Passage], address: Address, law: LawSource) -> list[str]:
     documents = len({(passage.collection, passage.title) for passage in passages})
     found = f"{len(passages)} passage" + ("s" if len(passages) != 1 else "")
     lines = [f"{found} in {documents} document" + ("s." if documents != 1 else ".")]
@@ -92,11 +99,6 @@ def _preamble_lines(passages: list[Passage], ingested_name: str | None, address:
         lines.append(territory_sentence(address, law))
     if address.unread:
         lines.append(unread_sentence(address, law))
-    if ingested_name:
-        lines.append(
-            f"[The complete document was added to the knowledge base as {named(ingested_name, None)} — "
-            f"read_passage reopens any other {law.section_sign} of it.]"
-        )
     return lines
 
 
@@ -180,7 +182,21 @@ def _run_label(run: list, law: LawSource, to: str) -> str:
     return f"{sign} {first.number}{tail} {to} {sign} {run[-1].number}{tail}"
 
 
-def _hit(passage: Passage, law: LawSource) -> GroundingHit:
+def _read_on(passage: Passage, address: Address, law: LawSource, asked: LookupTrace) -> str | None:
+    if not passage.rest:
+        return None
+    place = address.territory or (law.source.territory if address.national else passage.territory)
+    return door_call(
+        LAW_LOOKUP,
+        instrument=passage.title,
+        provisions=list(passage.rest),
+        jurisdiction=place or None,
+        application=asked.collection or None,
+        as_of=asked.as_of or None,
+    )
+
+
+def _hit(passage: Passage, law: LawSource, read_on: str | None = None) -> GroundingHit:
     work_id, edition_id = _record_of(passage.url, law)
     body, truncated = _cut_body(passage.body)
     return GroundingHit(
@@ -200,8 +216,9 @@ def _hit(passage: Passage, law: LawSource) -> GroundingHit:
         status_note=passage.status_note or None,
         body=body,
         body_truncated=truncated,
+        read_on=read_on,
         public_url=passage.url or None,
-        revision=_revision(passage.version_date),
+        revision=_revision(passage.version_date, passage.in_force),
         work_id=work_id,
         edition_id=edition_id,
     )
@@ -220,30 +237,18 @@ def _record_of(url: str, law: LawSource) -> tuple[str | None, str | None]:
     return None, None
 
 
-def _revision(stated: str) -> SourceRevision | None:
-    day = parse_day(stated)
-    return SourceRevision(date=day.isoformat()) if day else None
+def _revision(stated: str, in_force: str) -> SourceRevision | None:
+    since = parse_day(stated)
+    said = InForceSaid(on=today().isoformat(), in_force=in_force == IN_FORCE_TODAY) if in_force else None
+    if since is None and said is None:
+        return None
+    return SourceRevision(date=since.isoformat() if since else None, in_force_said=said)
 
 
 def _cut_body(body: str) -> tuple[str, bool]:
     if not body.endswith(TRUNCATION_MARKER):
         return body, False
     return body[: -len(TRUNCATION_MARKER)], True
-
-
-def _trace_lanes(passages: list[Passage]) -> tuple[TraceLane, ...]:
-    chunks = [
-        SimpleNamespace(
-            file_name=passage.citation,
-            page_number=None,
-            content=passage.body,
-            content_type=SimpleNamespace(value="text"),
-            score=passage.score,
-            metadata={"collection": passage.collection, "shelf": "base", "doc_class": DOC_CLASS},
-        )
-        for passage in passages
-    ]
-    return _trace_lanes_for_chunks(chunks, {}, {})
 
 
 def lanes_for_hits(hits: Sequence[GroundingHit]) -> tuple[TraceLane, ...]:
@@ -262,4 +267,4 @@ def citation_lanes(hits: Sequence[GroundingHit]) -> tuple[TraceLane, ...]:
         )
         for hit in hits
     ]
-    return _trace_lanes_for_chunks(chunks, {}, {})
+    return trace_lanes_for_chunks(chunks)

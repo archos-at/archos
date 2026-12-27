@@ -17,12 +17,11 @@
  * the backend tool route, which answers what the door sent it.
  */
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { publishedRequest } from '@/lib/base-knowledge/platform/testing/lifecycle'
+import { readPack } from '@/lib/base-knowledge/platform/testing/packs'
 
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: async () => true }))
 vi.mock('@/lib/knowledge/service', () => ({
@@ -35,9 +34,6 @@ const url = process.env.TEST_DATABASE_URL
 const RUN = Date.now().toString(36)
 const BACKEND = 'http://localhost:8000'
 const OFFICE = `org_jurisdiction_${RUN}`
-
-const pack = (name: string): { countryId: string; title: string; records: unknown[] } =>
-  JSON.parse(readFileSync(join(process.cwd(), '..', '..', 'configs', 'knowledge-packs', name), 'utf8'))
 
 const session: AuthorizedSession = {
   userId: `user_jurisdiction_${RUN}`,
@@ -84,7 +80,7 @@ describe.skipIf(!url)('an explicit jurisdiction resolves against the released te
     )
     const wire = await import('@/lib/base-knowledge/platform/wire')
     for (const name of ['eu.json', 'at.json']) {
-      const { countryId, title, records } = pack(name)
+      const { countryId, title, records } = readPack(name)
       const batches = Array.from({ length: Math.ceil(records.length / wire.MAX_PROPOSED_RECORDS) }, (_, i) =>
         records.slice(i * wire.MAX_PROPOSED_RECORDS, (i + 1) * wire.MAX_PROPOSED_RECORDS),
       )

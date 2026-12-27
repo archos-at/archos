@@ -11,7 +11,7 @@ export default async function WhatsNewLoading(): Promise<JSX.Element> {
   return (
     <ShellContent aria-busy="true">
       <PageLoadingStatus>{t('loading')}</PageLoadingStatus>
-      <Skeleton className="mb-6 h-6 w-28 rounded-full" />
+      <Skeleton className="mb-1 h-4 w-28 max-md:hidden" />
       <div className="mb-8 space-y-2">
         <Skeleton className="h-7 w-40" />
         <Skeleton className="h-4 w-80 max-w-full" />

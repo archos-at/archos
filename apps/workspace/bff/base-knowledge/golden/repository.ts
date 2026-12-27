@@ -7,7 +7,7 @@ import { knowledgeGoldenCaseRevisions, knowledgeGoldenRunCases, knowledgeGoldenR
 import { knowledgeChangeRequests, knowledgeReleaseMoves } from '@/lib/db/schema/knowledge-platform'
 import { knowledgeRecords, knowledgeRevisions } from '@/lib/db/schema/knowledge-records'
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
-import type { GoldenCase, GoldenCaseResult, GoldenTurnResult } from '../wire/golden-case'
+import type { GoldenCase, GoldenCaseResult, GoldenRunOutcome, GoldenTurnResult } from '../wire/golden-case'
 
 const REASON = 'platform base knowledge: golden cases and runs'
 
@@ -122,6 +122,31 @@ export async function findGoldenRun(runId: string): Promise<GoldenRunState | nul
       .limit(MAX_RUN_CASES)
     return { run, cases: rows.map((row) => ({ ...row.entry, golden: toStored(row.body).golden })) }
   })
+}
+
+export async function lastGoldenRuns(): Promise<Map<string, GoldenRunOutcome>> {
+  const rows = await withPlatformAccess(REASON, () =>
+    getDb().execute<{ country_id: string; started_at: string; finished_at: string | null; in_preview: boolean; cases: string; settled: string; passed: string }>(sql`
+      SELECT run.country_id, run.started_at, run.finished_at, run.change_request_id IS NOT NULL AS in_preview,
+        count(*)::text AS cases, count(entry.settled_at)::text AS settled, count(*) FILTER (WHERE entry.passed)::text AS passed
+      FROM (SELECT DISTINCT ON (country_id) * FROM knowledge_golden_runs ORDER BY country_id, started_at DESC) run
+      JOIN knowledge_golden_run_cases entry ON entry.run_id = run.id
+      GROUP BY run.id, run.country_id, run.started_at, run.finished_at, run.change_request_id
+      LIMIT 300`),
+  )
+  return new Map(
+    rows.map((row) => [
+      row.country_id,
+      {
+        startedAt: new Date(row.started_at).toISOString(),
+        finishedAt: row.finished_at ? new Date(row.finished_at).toISOString() : null,
+        inPreview: row.in_preview,
+        cases: Number(row.cases),
+        settled: Number(row.settled),
+        passed: Number(row.passed),
+      },
+    ]),
+  )
 }
 
 export async function claimCaseForAsking(runId: string, recordId: string, ask: { askId: string; conversationId: string; afterAskId: string | null }): Promise<boolean> {

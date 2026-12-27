@@ -11,6 +11,7 @@ export const composerHoldsMaterial = (controller: InputAreaController): boolean 
 
 export const composerSaysSomething = (controller: InputAreaController): boolean =>
   controller.isResponseMode ||
+  controller.approvalPanel !== null ||
   controller.threadAwaitsHuman ||
   controller.otherProjects.length > 0 ||
   Boolean(controller.screeningHold) ||

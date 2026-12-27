@@ -38,7 +38,7 @@ The deploy sets the env from `websiteSmtpUser`, `websiteSmtpPassword` and `attio
 
 | File in `public/media/` | Reference file | Where it is used |
 |---|---|---|
-| `share-card.png` | none, drawn by `packages/brand/build-brand-assets.mjs` (the wordmark and tagline from identity, outlined in Switzer Semibold, on the warm white) | Every page, `og:image` and `twitter:card` (1200 × 630, social previews) |
+| `share-card.png` | none, drawn by `packages/brand/build-brand-assets.mjs` (the wordmark and tagline from identity, outlined in Switzer Semibold, on the warm white) | `og:image` of every page without its own (1200 × 630, social previews); pages with a drawing have a card in `src/lib/share-cards.ts` |
 | `pilot-office-gerner-gerner-plus.svg` | `f3402543bd.svg` | Pilot office logo row (home, demo) |
 | `pilot-office-zz-architecture.svg` | `3a9b73f14d.svg` | Pilot office logo row (home, demo) |
 | `pilot-office-feld72.svg` | `1310a1a557.svg` | Pilot office logo row (home, demo) |

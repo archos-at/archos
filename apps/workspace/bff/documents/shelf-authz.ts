@@ -24,13 +24,18 @@ export async function requireShelfRead(session: AuthorizedSession, shelf: Docume
   }
 }
 
-export async function requireShelfWrite(session: AuthorizedSession, shelf: DocumentShelf): Promise<void> {
+export type ConcernsPagesOnly = () => Promise<boolean>
+
+const EVERYTHING: ConcernsPagesOnly = async () => false
+
+/** The office library is kept by who manages it, except its pages: a write that concerns nothing else is open to the whole office. */
+export async function requireShelfWrite(session: AuthorizedSession, shelf: DocumentShelf, concernsPagesOnly = EVERYTHING): Promise<void> {
   switch (shelf.kind) {
     case 'project':
       await requireProjectAccess(session, shelf.projectId, PROJECT_WRITE_PERMISSIONS)
       return
     case 'office_shelf':
-      if (!canManageOfficeShelf(session)) throw new ForbiddenError()
+      if (!canManageOfficeShelf(session) && !(await concernsPagesOnly())) throw new ForbiddenError()
       return
     case 'personal':
       requireOwnShelf(session, shelf.userId)

@@ -114,46 +114,6 @@ const bindingStatusOrUndefined = (value: unknown): string | undefined => {
   return status && status !== 'unknown' ? status : undefined
 }
 
-const citationIdentity = (citation: CitationSource): string => {
-  const key = citation.citationKey?.trim().toLowerCase()
-  if (key) return `key:${key}`
-  const url = citation.url?.trim().toLowerCase().replace(/\/+$/, '')
-  if (url) return `url:${url}`
-  const file = citation.fileName?.trim().toLowerCase()
-  if (file) return `file:${file}:${citation.page ?? ''}`
-  return `content:${(citation.content || '').trim().toLowerCase().slice(0, 120)}`
-}
-
-export const sameCitation = (a: CitationSource, b: CitationSource): boolean =>
-  citationIdentity(a) === citationIdentity(b)
-
-export const mergeCitation = (
-  existing: CitationSource,
-  incoming: CitationSource
-): CitationSource => ({
-  ...existing,
-  ...Object.fromEntries(
-    Object.entries(incoming).filter(([, value]) => value !== undefined && value !== '')
-  ),
-  id: existing.id,
-  timestamp: existing.timestamp,
-  isCited: incoming.isCited || existing.isCited,
-})
-
-export const dedupeBufferedCitations = (
-  buffered: ReadonlyArray<{ wire: WireCitationSource; isCited?: boolean }>,
-  timestamp: Date
-): CitationSource[] => {
-  const out: CitationSource[] = []
-  for (const { wire, isCited } of buffered) {
-    const incoming = citationFromWire(wire, { isCited, timestamp })
-    const existing = out.findIndex((candidate) => sameCitation(candidate, incoming))
-    if (existing >= 0) out[existing] = mergeCitation(out[existing], incoming)
-    else out.push(incoming)
-  }
-  return out
-}
-
 export const citationsFromWireList = (
   sources: unknown[] | undefined | null
 ): CitationSource[] | undefined => {

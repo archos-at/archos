@@ -2,6 +2,7 @@
 
 import { type FC, type ReactNode, useState } from 'react'
 import { FileText, Scale, type LucideIcon } from 'lucide-react'
+import { WhileOpen } from '@/components/ui/while-open'
 import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { useTranslations } from '@/i18n'
@@ -68,15 +69,17 @@ export const NormRefFooter: FC<NormRefFooterProps> = ({ reference, bare = false 
       {reference.excerpt && (
         <Quote className="card-caption max-w-prose">{reference.excerpt}</Quote>
       )}
-      {corpusFileName && viewerOpen && (
-        <PdfViewerDialog
-          open
-          onOpenChange={setViewerOpen}
-          fileName={corpusFileName}
-          title={reference.document}
-          highlight={reference.excerpt}
-        />
-      )}
+      <WhileOpen value={viewerOpen && corpusFileName}>
+        {(fileName, open) => (
+          <PdfViewerDialog
+            open={open}
+            onOpenChange={setViewerOpen}
+            fileName={fileName}
+            title={reference.document}
+            highlight={reference.excerpt}
+          />
+        )}
+      </WhileOpen>
     </div>
   )
 }

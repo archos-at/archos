@@ -13,12 +13,14 @@ import { designSystems } from './design-systems'
 import { baseKnowledge } from './base-knowledge'
 import { lawMap } from './law-map'
 import { bim } from './bim'
+import { cad } from './cad'
+import { cadUpdates } from './cad-updates'
 import { knowledge } from './knowledge'
 import { research } from './research'
+import { pages } from './pages'
 import { skills } from './skills'
 import { jobs } from './jobs'
 import { tasks } from './tasks'
-import { documentNotices } from './document-notices'
 import { runs } from './runs'
 import { members } from './members'
 import { onboarding } from './onboarding'
@@ -26,8 +28,10 @@ import { organization } from './organization'
 import { platform } from './platform'
 import { presence } from './presence'
 import { capture } from './capture'
+import { connectorChat } from './connector-chat'
 import { shortcuts } from './shortcuts'
 import { legal } from './legal'
+import { aiDisclosure } from './ai-disclosure'
 import { answerExport } from './answer-export'
 import { diagrams } from './diagrams'
 import { feedback } from './feedback'
@@ -42,6 +46,7 @@ import { projectIntake } from './project-intake'
 import { intakeProfileStep } from './intake-profile-step'
 import { intakeQuestionsStep } from './intake-questions-step'
 import { intakeReadingStep } from './intake-reading-step'
+import { intakeDone } from './intake-done'
 import { intakeStart } from './intake-start'
 import { intakeFilingStep } from './intake-filing-step'
 import { intakeProjectStep } from './intake-project-step'
@@ -49,14 +54,20 @@ import { intakeShell } from './intake-shell'
 import { notifications } from './notifications'
 import { inboundMail } from './inbound-mail'
 import { mailThread } from './mail-thread'
+import { mailTopics } from './mail-topics'
 import { search } from './search'
 import { whatsNew } from './whats-new'
+import { features } from './features'
+import { help } from './help'
+import { helpPages } from './help-pages'
 import { mcpApps } from './mcp-apps'
 import { sheetReview } from './sheet-review'
 import { reviewMeetings } from './review-meetings'
+import { decisions } from './decisions'
 import { personalMemory } from './personal-memory'
 import { memoryNotes } from './memory-notes'
 import { memoryTopics } from './memory-topics'
+import { connectors } from './connectors'
 import type { Dictionary } from '../index'
 
 export const de: Dictionary = {
@@ -64,6 +75,7 @@ export const de: Dictionary = {
   nav,
   presence,
   capture,
+  connectorChat,
   profile,
   shortcuts,
   settings,
@@ -78,18 +90,21 @@ export const de: Dictionary = {
   baseKnowledge,
   lawMap,
   bim,
+  cad,
+  cadUpdates,
   knowledge,
   research,
+  pages,
   skills,
   jobs,
   tasks,
-  documentNotices,
   runs,
   members,
   onboarding,
   organization,
   platform,
   legal,
+  aiDisclosure,
   answerExport,
   diagrams,
   feedback,
@@ -104,6 +119,7 @@ export const de: Dictionary = {
   intakeProfileStep,
   intakeQuestionsStep,
   intakeReadingStep,
+  intakeDone,
   intakeStart,
   intakeFilingStep,
   intakeProjectStep,
@@ -111,12 +127,18 @@ export const de: Dictionary = {
   notifications,
   inboundMail,
   mailThread,
+  mailTopics,
   search,
   whatsNew,
+  features,
+  help,
+  helpPages,
   mcpApps,
   sheetReview,
   reviewMeetings,
+  decisions,
   personalMemory,
   memoryNotes,
   memoryTopics,
+  connectors,
 }

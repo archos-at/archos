@@ -1,6 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import type { OperationResult } from './dispatch'
 import { withFirstWords } from './first-words'
+import { isRecord } from './json-record'
 
 export const DOOR_PROBLEM_TYPE_BASE = 'urn:problem-type:'
 
@@ -27,9 +28,6 @@ export interface DoorProblem {
   code: string
   details?: unknown
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const SEND: Readonly<Record<string, string>> = {
   missing: 'send it',

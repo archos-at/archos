@@ -106,10 +106,24 @@ async def test_fails_soft_on_an_answer_that_is_not_json(app):
     assert body["error"] == "llm_response_malformed"
 
 
+@pytest.mark.asyncio
+async def test_an_answer_cut_off_at_the_token_limit_gives_the_candidates_that_arrived(app):
+    whole = json.dumps({"candidates": [{"id": "d2", "category": "working_copy", "reason": "Kopie."}, {"id": "d1"}]})
+    fake, _ = _client_returning(f"```json\n{whole[: whole.index('d1') + 1]}")
+    body = (await _propose(app, fake)).json()
+    assert body["error"] is None
+    assert [candidate["id"] for candidate in body["candidates"]] == ["d2"]
+
+
 def test_parse_candidates_maps_unknown_categories_and_drops_duplicates():
     found = parse_candidates(
-        '```json\n{"candidates": [{"id": "d1", "category": "junk", "reason": "alt"},'
-        ' {"id": "d1", "category": "duplicate", "reason": "again"}, {"id": "d3", "reason": ""}]}\n```',
+        {
+            "candidates": [
+                {"id": "d1", "category": "junk", "reason": "alt"},
+                {"id": "d1", "category": "duplicate", "reason": "again"},
+                {"id": "d3", "reason": ""},
+            ]
+        },
         {"d1", "d3"},
     )
     assert found is not None

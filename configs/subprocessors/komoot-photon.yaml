@@ -1,5 +1,4 @@
 id: komoot-photon
-kind: processor
 status: conditional
 order: 80
 name: komoot GmbH

@@ -1,9 +1,9 @@
 import logging
-from contextlib import suppress
 
 from .chunk_noise import without_noise
 from .document_groups import document_key
 from .focus import turn_focus
+from .hybrid import fuse_with_ranks
 
 logger = logging.getLogger(__name__)
 
@@ -135,11 +135,8 @@ def merge_results(results, query: str, top_k: int, backend_name: str, max_per_do
         detail = "; ".join([*mismatches, *failures])
         return RetrievalResult(success=False, chunks=[], query=query, backend=backend, error_message=detail)
 
-    merged_chunks = []
-    for chunk, _fused_rank, fused_score in _fuse_channels([_rank_channel(result.chunks) for result in answered]):
-        with suppress(Exception):
-            chunk.fusion_score = fused_score
-        merged_chunks.append(chunk)
+    channels = [_rank_channel(result.chunks) for result in answered]
+    merged_chunks = [chunk for chunk, _fused_rank, _fused_score in fuse_with_ranks(channels)]
 
     merged_chunks = open_file_first(merged_chunks, max_per_document)
     merged_top_k = apply_diversity_cap(merged_chunks, top_k, max_per_document)
@@ -152,14 +149,3 @@ def merge_results(results, query: str, top_k: int, backend_name: str, max_per_do
             "remaining collections and are incomplete."
         )
     return RetrievalResult(success=True, chunks=merged_top_k, query=query, backend=backend, error_message=degraded)
-
-
-def _fuse_channels(channels: list[list]) -> list[tuple]:
-    try:
-        from knowledge_layer.search.hybrid import fuse_with_ranks
-
-        return fuse_with_ranks(channels)
-    except Exception as exc:  # pragma: no cover - import/fusion failure is fail-open
-        logger.warning("Cross-collection rank fusion unavailable, using collection order: %s", exc)
-        flat = [chunk for channel in channels for chunk in channel if chunk is not None]
-        return [(chunk, rank, 0.0) for rank, chunk in enumerate(flat)]

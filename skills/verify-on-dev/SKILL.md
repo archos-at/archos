@@ -21,8 +21,8 @@ commit.
 - A door call: `name` `mcp.<operation>`, in trace `agent-tool-call`.
 - Anything else: `traceName`. `getObservationFilterValues` lists the names in use.
 
-Then read it whole with `traceId` and `fields: ["*"]`. A trace lands shortly after its request, so an empty result right
-away means try again.
+Then read it whole with `traceId` and the `fields` you need, `input` and `output` among them; `["*"]` answers 502 on a
+long trace. A trace lands shortly after its request, so an empty result right away means try again.
 
 Prod's Langfuse reads only the team's own organizations, and each call carries
 `{"column": "tags", "operator": "any of", "value": ["org:<id>"]}` with ids from `mcpGatewayLangfuseTraceOrgs` in

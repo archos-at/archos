@@ -29,14 +29,6 @@ export interface SkillCategoryListItem {
   scope: 'platform' | 'org'
 }
 
-export interface SkillSnapshot {
-  name: string
-  description: string
-  body: string
-  metadata: Record<string, string>
-  origin: 'org' | 'platform-clone' | 'platform'
-}
-
 export interface CreateSkillInput {
   scope?: SkillScope
   projectId?: string
@@ -122,51 +114,32 @@ export const listSkills = async (projectId?: string): Promise<{
   return { skills: data.skills ?? [], categories: data.categories ?? [] }
 }
 
-export const listSkillCategories = async (): Promise<SkillCategoryListItem[]> => {
-  const response = await fetch('/api/skill-categories', { headers: jsonHeaders })
-  if (!response.ok) await throwSkillApiError(response, 'Failed to list skill categories')
-  const data = (await response.json()) as { categories?: SkillCategoryListItem[] }
-  return data.categories ?? []
+const skillCategoriesAt = (base: string, noun: string) => {
+  const write = async (verb: 'create' | 'update', path: string, method: string, body: unknown): Promise<SkillCategoryListItem> => {
+    const response = await fetch(path, { method, headers: jsonHeaders, body: JSON.stringify(body) })
+    if (!response.ok) await throwSkillApiError(response, `Failed to ${verb} ${noun}`)
+    const data = (await response.json()) as { category?: SkillCategoryListItem }
+    if (!data.category) throw new SkillApiError(`Failed to ${verb} ${noun}: empty response`, response.status, null, null)
+    return data.category
+  }
+  const at = (categoryId: string): string => `${base}/${encodeURIComponent(categoryId)}`
+
+  return {
+    create: (input: { name: string; description?: string; sortOrder?: number }) => write('create', base, 'POST', input),
+    update: (categoryId: string, patch: { name?: string; description?: string | null; sortOrder?: number }) =>
+      write('update', at(categoryId), 'PATCH', patch),
+    remove: async (categoryId: string): Promise<void> => {
+      const response = await fetch(at(categoryId), { method: 'DELETE', headers: jsonHeaders })
+      if (!response.ok) await throwSkillApiError(response, `Failed to delete ${noun}`)
+    },
+  }
 }
 
-export const createSkillCategory = async (input: {
-  name: string
-  description?: string
-  sortOrder?: number
-}): Promise<SkillCategoryListItem> => {
-  const response = await fetch('/api/skill-categories', {
-    method: 'POST',
-    headers: jsonHeaders,
-    body: JSON.stringify(input),
-  })
-  if (!response.ok) await throwSkillApiError(response, 'Failed to create skill category')
-  const data = (await response.json()) as { category?: SkillCategoryListItem }
-  if (!data.category) throw new SkillApiError('Failed to create skill category: empty response', response.status, null, null)
-  return data.category
-}
-
-export const updateSkillCategory = async (
-  categoryId: string,
-  patch: { name?: string; description?: string | null; sortOrder?: number },
-): Promise<SkillCategoryListItem> => {
-  const response = await fetch(`/api/skill-categories/${encodeURIComponent(categoryId)}`, {
-    method: 'PATCH',
-    headers: jsonHeaders,
-    body: JSON.stringify(patch),
-  })
-  if (!response.ok) await throwSkillApiError(response, 'Failed to update skill category')
-  const data = (await response.json()) as { category?: SkillCategoryListItem }
-  if (!data.category) throw new SkillApiError('Failed to update skill category: empty response', response.status, null, null)
-  return data.category
-}
-
-export const deleteSkillCategory = async (categoryId: string): Promise<void> => {
-  const response = await fetch(`/api/skill-categories/${encodeURIComponent(categoryId)}`, {
-    method: 'DELETE',
-    headers: jsonHeaders,
-  })
-  if (!response.ok) await throwSkillApiError(response, 'Failed to delete skill category')
-}
+export const {
+  create: createSkillCategory,
+  update: updateSkillCategory,
+  remove: deleteSkillCategory,
+} = skillCategoriesAt('/api/skill-categories', 'skill category')
 
 export interface InvocableSkill {
   name: string
@@ -303,44 +276,11 @@ export const listPlatformSkillCategories = async (): Promise<SkillCategoryListIt
   return data.categories ?? []
 }
 
-export const createPlatformSkillCategory = async (input: {
-  name: string
-  description?: string
-  sortOrder?: number
-}): Promise<SkillCategoryListItem> => {
-  const response = await fetch(platformCategoriesBase, {
-    method: 'POST',
-    headers: jsonHeaders,
-    body: JSON.stringify(input),
-  })
-  if (!response.ok) await throwSkillApiError(response, 'Failed to create platform skill category')
-  const data = (await response.json()) as { category?: SkillCategoryListItem }
-  if (!data.category) throw new SkillApiError('Failed to create platform skill category: empty response', response.status, null, null)
-  return data.category
-}
-
-export const updatePlatformSkillCategory = async (
-  categoryId: string,
-  patch: { name?: string; description?: string | null; sortOrder?: number },
-): Promise<SkillCategoryListItem> => {
-  const response = await fetch(`${platformCategoriesBase}/${encodeURIComponent(categoryId)}`, {
-    method: 'PATCH',
-    headers: jsonHeaders,
-    body: JSON.stringify(patch),
-  })
-  if (!response.ok) await throwSkillApiError(response, 'Failed to update platform skill category')
-  const data = (await response.json()) as { category?: SkillCategoryListItem }
-  if (!data.category) throw new SkillApiError('Failed to update platform skill category: empty response', response.status, null, null)
-  return data.category
-}
-
-export const deletePlatformSkillCategory = async (categoryId: string): Promise<void> => {
-  const response = await fetch(`${platformCategoriesBase}/${encodeURIComponent(categoryId)}`, {
-    method: 'DELETE',
-    headers: jsonHeaders,
-  })
-  if (!response.ok) await throwSkillApiError(response, 'Failed to delete platform skill category')
-}
+export const {
+  create: createPlatformSkillCategory,
+  update: updatePlatformSkillCategory,
+  remove: deletePlatformSkillCategory,
+} = skillCategoriesAt(platformCategoriesBase, 'platform skill category')
 
 const platformSkillsBase = '/api/platform/skills'
 

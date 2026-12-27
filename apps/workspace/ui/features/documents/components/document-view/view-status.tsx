@@ -5,8 +5,10 @@ import { AlertCircle, RotateCcw, ShieldAlert, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
+import { isPageFile } from '../../document-kind'
 import { dropFileSubject } from '../../lib/open-file-peek'
 import { failedWithPreviousVersion, isFailedStatus, isSettlingStatus } from '../document-status'
+import { isModelRead } from '../../lib/in-flight-wording'
 import type { DocumentViewState } from './use-document-view-state'
 
 type StatusTone = 'reading' | 'failed' | 'held'
@@ -17,7 +19,7 @@ const toneOf = (status: string | null | undefined): StatusTone | null =>
 export function ViewStatus({ state }: { state: DocumentViewState }): JSX.Element | null {
   const { file, t } = state
   const tone = toneOf(file.status)
-  if (!tone) return null
+  if (!tone || isModelRead(file.inFlight) || (tone === 'reading' && isPageFile(file))) return null
   const sentence =
     tone === 'held'
       ? t('preview.heldTitle')

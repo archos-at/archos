@@ -42,6 +42,8 @@ const mark = (document: (typeof DOCUMENTS)[number], overrides: Partial<ProjectMa
     id: `dev-mark-${serial}`,
     documentId: document.id,
     documentName: document.name,
+    projectId: PROJECT,
+    projectName: 'Wohnhaus Lend',
     number: serial,
     page: 1,
     shape: 'point',
@@ -185,7 +187,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
           },
         })
       }
-      if (url.pathname === `/api/projects/${PROJECT}/annotations`) {
+      if (url.pathname === '/api/issues') {
         await pause()
         if (Date.now() < failUntil) {
           return Response.json({ error: 'Unavailable', code: 'UNAVAILABLE' }, { status: 503 })
@@ -210,7 +212,7 @@ primeInboundMailWaiting(PROJECT, { count: 3, more: false })
 export default function OpenPointsPreview(): JSX.Element {
   return (
     <div className="bg-background h-dvh">
-      <ProjectSectionFrame projectId={PROJECT} projectName="Wohnhaus Lend" pathname={`/app/projects/${PROJECT}/files/open-points`} inboundMail>
+      <ProjectSectionFrame projectId={PROJECT} projectName="Wohnhaus Lend" pathname={`/app/projects/${PROJECT}/open-points`} inboundMail>
         <OpenPointsPanel
           projectId={PROJECT}
           currentUserId={ME}

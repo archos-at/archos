@@ -17,6 +17,20 @@ describe('titleFromSource', () => {
     expect(titleFromSource('---\ntitle:\n---')).toBeNull()
   })
 
+  it.each([
+    ['"Phase 1: Vorentwurf"', 'Phase 1: Vorentwurf'],
+    ["'Phase 1: Vorentwurf'", 'Phase 1: Vorentwurf'],
+    ['"Haus \\"Am Park\\""', 'Haus "Am Park"'],
+    ["'Müller''s Haus'", "Müller's Haus"],
+    ['"', '"'],
+  ])('reads the title %s without the quotes YAML asks for', (written, title) => {
+    expect(titleFromSource(`---\ntitle: ${written}\n---\nflowchart LR`)).toBe(title)
+  })
+
+  it('has none where the quotes hold nothing', () => {
+    expect(titleFromSource('---\ntitle: ""\n---')).toBeNull()
+  })
+
   it('caps a long title', () => {
     expect(titleFromSource(`---\ntitle: ${'x'.repeat(500)}\n---`)).toHaveLength(200)
   })

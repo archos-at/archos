@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
@@ -72,6 +73,29 @@ describe('the review', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
 
     expect(result.current.annotations).toEqual([])
+  })
+
+  it('stays ready when the list of the document left behind fails late', async () => {
+    let fail: () => void = () => {}
+    server.use(
+      http.get('/api/documents/:id/annotations', async ({ params }) => {
+        if (params.id !== 'doc_1') return HttpResponse.json({ annotations: [], canAnnotate: true })
+        await new Promise<void>((resolve) => (fail = resolve))
+        return HttpResponse.json({}, { status: 500 })
+      })
+    )
+    const room = scriptedRoom()
+    const { result, rerender } = renderHook(({ id }) => useDocumentReview(id, { enabled: true, transport: room.transport }), {
+      initialProps: { id: 'doc_1' },
+    })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+
+    rerender({ id: 'doc_2' })
+    await waitFor(() => expect(result.current.load).toBe('ready'))
+    fail()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+
+    expect(result.current.load).toBe('ready')
   })
 
   it('shows nothing of the document left behind while the next one loads, nor after its list fails', async () => {

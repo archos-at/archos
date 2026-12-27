@@ -47,22 +47,6 @@ export async function updateDocumentVisibilityInOrg(
   return row ?? null
 }
 
-export async function listDocumentIdsForProject(
-  projectId: string,
-  organizationId: string,
-  limit = 5_000,
-): Promise<string[]> {
-  const db = getDb()
-  const rows = await withTenant({ organizationId }, () =>
-    db
-      .select({ id: documents.id })
-      .from(documents)
-      .where(and(eq(documents.projectId, projectId), eq(documents.organizationId, organizationId)))
-      .limit(limit),
-  )
-  return rows.map((row) => row.id)
-}
-
 const READ_FAILED_STATUSES = ['failed'] as const
 
 export async function listUnreadableProjectDocuments(
@@ -89,16 +73,6 @@ export async function listUnreadableProjectDocuments(
       .orderBy(desc(documents.createdAt))
       .limit(limit),
   )
-}
-
-export async function documentIdsExisting(ids: readonly string[]): Promise<Set<string>> {
-  if (ids.length === 0) return new Set()
-  const db = getDb()
-  const rows = await db
-    .select({ id: documents.id })
-    .from(documents)
-    .where(inArray(documents.id, [...ids]))
-  return new Set(rows.map((row) => row.id))
 }
 
 export async function findDocumentInOrg(

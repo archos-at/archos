@@ -5,13 +5,11 @@ from types import SimpleNamespace
 import pytest
 from agent_testing.deep_chat import ScriptedChatModel
 from agent_testing.deep_chat import deep_harness
-from agent_testing.deep_turn import KB_SOURCE
 from knowledge_layer.search import format_results
 from langchain_core.messages import AIMessage
 from langchain_core.tools import tool
 
-from agent.common.data_source_registry import populate_from_config
-from agent.common.data_source_registry import reset_registry
+pytestmark = pytest.mark.usefixtures("kb_source")
 
 PASSAGES = [
     (
@@ -56,14 +54,6 @@ def _chunk(file_name, page, collection, doc_class, shelf, body) -> SimpleNamespa
 def knowledge_search(query: str) -> str:
     result = SimpleNamespace(success=True, error_message=None, chunks=[_chunk(*p) for p in PASSAGES])
     return format_results(result, query)
-
-
-@pytest.fixture(autouse=True)
-def _kb_source():
-    reset_registry()
-    populate_from_config([KB_SOURCE])
-    yield
-    reset_registry()
 
 
 @pytest.fixture(autouse=True)

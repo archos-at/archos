@@ -1,10 +1,14 @@
 from __future__ import annotations
 
-import logging
 import re
+from collections.abc import Mapping
+from functools import partial
 
 from agent.citations.entries import LOCUS_MISMATCH_REASON
 from agent.citations.entries import SourceEntry
+from agent.citations.markdown_code import code_spans
+from agent.citations.markdown_code import inside
+from agent.citations.markdown_code import sub_outside_code
 from agent.citations.references import CITATION_LINE_RE
 from agent.citations.references import COLLAPSED_SOURCE_BOUNDARY_RE
 from agent.citations.references import FOOTNOTE_INLINE_CITATION_RE
@@ -18,9 +22,6 @@ from agent.citations.references import SOURCE_LOCATION_CITATION_RE
 from agent.citations.references import URL_IN_LINE_RE
 from agent.citations.registry import SourceRegistry
 from agent.citations.source_identity import source_origin_token
-
-logger = logging.getLogger(__name__)
-
 
 ORIGIN_TOKEN_RE = re.compile(r"^(\[(?:KB|RIS|Web)\])\s*", re.IGNORECASE)
 
@@ -47,11 +48,16 @@ def format_registry_reference(num: int, entry: SourceEntry) -> str | None:
     return None
 
 
+_LENTICULAR_BRACKET_RE = re.compile(r"[【】]")
+
+
 def normalize_citation_syntax(report_text: str) -> str:
-    report_text = report_text.replace("【", "[").replace("】", "]")
-    report_text = SOURCE_LOCATION_CITATION_RE.sub(r"[\1]", report_text)
-    report_text = FOOTNOTE_REFERENCE_LINE_RE.sub(r"[\1] ", report_text)
-    return FOOTNOTE_INLINE_CITATION_RE.sub(r"[\1]", report_text)
+    report_text = sub_outside_code(
+        _LENTICULAR_BRACKET_RE, lambda match: "[" if match.group(0) == "【" else "]", report_text
+    )
+    report_text = sub_outside_code(SOURCE_LOCATION_CITATION_RE, lambda match: f"[{match.group(1)}]", report_text)
+    report_text = sub_outside_code(FOOTNOTE_REFERENCE_LINE_RE, lambda match: f"[{match.group(1)}] ", report_text)
+    return sub_outside_code(FOOTNOTE_INLINE_CITATION_RE, lambda match: f"[{match.group(1)}]", report_text)
 
 
 def _normalize_ordered_reference_lines(ref_section: str) -> str:
@@ -113,13 +119,23 @@ def normalize_source_section_layout(ref_section: str) -> str:
 
 
 def inline_citation_numbers(text: str) -> set[int]:
-    return {int(match.group(1)) for match in INLINE_CITATION_RE.finditer(text)}
+    code = code_spans(text)
+    return {int(match.group(1)) for match in INLINE_CITATION_RE.finditer(text) if not inside(match.start(), code)}
 
 
 def drop_inline_citations_not_in(text: str, valid_numbers: set[int]) -> str:
-    return _CITATION_WITH_SPACE_RE.sub(
-        lambda match: match.group(0) if int(match.group(1)) in valid_numbers else "", text
+    return sub_outside_code(
+        _CITATION_WITH_SPACE_RE, lambda match: match.group(0) if int(match.group(1)) in valid_numbers else "", text
     )
+
+
+def rewrite_inline_citations(text: str, numbers: Mapping[int, int]) -> str:
+    return sub_outside_code(INLINE_CITATION_RE, partial(_rewritten, numbers), text)
+
+
+def _rewritten(numbers: Mapping[int, int], match: re.Match[str]) -> str:
+    number = numbers.get(int(match.group(1)))
+    return match.group(0) if number is None else f"[{number}]"
 
 
 _CITATION_WITH_SPACE_RE = re.compile(r"[ \t]*" + INLINE_CITATION_RE.pattern)
@@ -135,7 +151,8 @@ def drop_locus_mismatches(
         for citation in valid_citations
         if (entry := registry.entry_for_citation(citation)) is not None
     }
-    mismatches = locus_mismatches(body, entries)
+    code = code_spans(body)
+    mismatches = [miss for miss in locus_mismatches(body, entries) if not inside(miss.start, code)]
     if not mismatches:
         return body, [], set()
     removed = [
@@ -144,7 +161,7 @@ def drop_locus_mismatches(
     ]
     for miss in sorted(mismatches, key=lambda item: item.start, reverse=True):
         body = body[: miss.start].rstrip(" \t") + body[miss.end :]
-    left = {int(number) for number in INLINE_CITATION_RE.findall(body)}
+    left = inline_citation_numbers(body)
     gone = {miss.number for miss in mismatches if miss.number not in left}
     return body, removed, gone
 
@@ -156,16 +173,5 @@ def renumber_citations(body: str, ref_section: str) -> tuple[str, str, dict[int,
     if all(old == new for old, new in renumber_map.items()):
         return body, ref_section, renumber_map
 
-    for old_num in sorted(renumber_map, reverse=True):
-        new_num = renumber_map[old_num]
-        if old_num != new_num:
-            placeholder = f"__CITE_{new_num}__"
-            body = body.replace(f"[{old_num}]", placeholder)
-            ref_section = ref_section.replace(f"[{old_num}]", placeholder)
-
-    for new_num in sorted(renumber_map.values()):
-        placeholder = f"__CITE_{new_num}__"
-        body = body.replace(placeholder, f"[{new_num}]")
-        ref_section = ref_section.replace(placeholder, f"[{new_num}]")
-
-    return body, ref_section, renumber_map
+    ref_section = INLINE_CITATION_RE.sub(partial(_rewritten, renumber_map), ref_section)
+    return rewrite_inline_citations(body, renumber_map), ref_section, renumber_map

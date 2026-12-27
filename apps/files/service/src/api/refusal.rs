@@ -20,12 +20,10 @@ const REFUSAL_READ_MOST: usize = 16 << 10;
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Refusal {
-    #[error("the internal token is missing or wrong")]
+    #[error("the caller token is missing or wrong")]
     NotAllowed,
     #[error("this caller may not do that")]
     NotThisCaller,
-    #[error("the header x-organization-id is missing")]
-    NoOrganisation,
     #[error(transparent)]
     BadName(#[from] BadName),
     #[error("only the platform declares into the shared corpus, and an office declares only into its own shelves and projects")]
@@ -107,7 +105,7 @@ impl RefusalStatus {
     const fn description(self) -> &'static str {
         match self {
             Self::BadRequest => "the request breaks a rule of the contract its schema cannot state",
-            Self::NotAllowed => "the internal token is missing or wrong",
+            Self::NotAllowed => "the caller token is missing or wrong",
             Self::NotThisCaller => "this caller may not do that",
             Self::NotFound => "no such file, document, form or page",
             Self::WrongMethod => "the path does not take this method",
@@ -164,8 +162,7 @@ impl Refusal {
         match self {
             Self::NotAllowed => (RefusalStatus::NotAllowed, RefusalCode::NotAllowed),
             Self::NotThisCaller => (RefusalStatus::NotThisCaller, RefusalCode::NotAllowed),
-            Self::NoOrganisation
-            | Self::BadName(_)
+            Self::BadName(_)
             | Self::CorpusScope
             | Self::DeclaredTwice
             | Self::BadEntries

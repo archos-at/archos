@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import os
 import time
-import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -75,11 +75,12 @@ def translate(text: str, api_key: str, model: str = TRANSLATION_MODEL, attempts:
             # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
             with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310 - constant https URL
                 raw = response.read().decode("utf-8")
-            german = json.loads(raw)["choices"][0]["message"]["content"].strip()
+            german = json.loads(raw)["choices"][0]["message"]["content"]
+            german = (german or "").strip()
             if not german:
                 raise ValueError("empty translation")
             return german
-        except (urllib.error.URLError, KeyError, IndexError, ValueError, TimeoutError) as exc:
+        except (OSError, http.client.HTTPException, KeyError, IndexError, TypeError, ValueError) as exc:
             last_error = exc
             if attempt < attempts - 1:
                 time.sleep(2**attempt)

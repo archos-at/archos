@@ -398,6 +398,7 @@ describe.skipIf(!url)('approving a platform change request alone (ADR-0176)', ()
       status: 'submitted',
       awaiting: ['domain_expert'],
     })
+    expect((await service.getPlatformChangeRequest(counsel, id)).awaiting).toEqual(['domain_expert'])
     await expect(
       withPlatformAccess('alone spec', () => db.execute(sql`UPDATE knowledge_change_requests SET status = 'approved' WHERE id = ${id}::uuid`)),
     ).rejects.toSatisfy(refusedWith(/every role it needs has approved it/))

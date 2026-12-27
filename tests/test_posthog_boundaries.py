@@ -8,7 +8,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 PYTHON_ROOTS = (
     "src",
     "packages/knowledge-layer",
-    "packages/ris-adapter",
+    "packages/public-sources",
     "packages/tavily-web-search",
     "apps/agent-host/src",
     "scripts",

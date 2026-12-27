@@ -5,7 +5,9 @@ from public_sources import SourceError
 from public_sources import load_sources
 from public_sources.fixtures import run_source
 from public_sources.source import parse_source
+from public_sources.source import sources_dir
 from public_sources_testing import HTML_PAGE
+from public_sources_testing import SOURCES_DIR
 from public_sources_testing import html_source
 from public_sources_testing import write_source
 
@@ -73,6 +75,12 @@ def test_two_records_with_one_id_are_refused(tmp_path):
     (other / "source.yml").write_text((tmp_path / "xx" / "portal" / "source.yml").read_text())
     with pytest.raises(SourceError, match="used twice"):
         load_sources(tmp_path)
+
+
+def test_the_records_of_the_repository_are_found_from_any_directory(tmp_path, monkeypatch):
+    monkeypatch.delenv("PUBLIC_SOURCES_DIR", raising=False)
+    monkeypatch.chdir(tmp_path)
+    assert sources_dir() == SOURCES_DIR
 
 
 def test_a_record_names_the_hosts_that_republish_it():

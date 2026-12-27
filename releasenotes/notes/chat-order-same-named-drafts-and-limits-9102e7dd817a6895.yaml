@@ -1,0 +1,20 @@
+---
+# area: general
+# date: 2026-12-25
+fixes:
+  - >
+    Two drafts of one chat with the same file name, such as a room schedule for house A and one for house B, are now
+    filed as two documents. Until now the second became a new version of the first one's document.
+  - >
+    Question and answer stay in their order when a chat is opened again, also when the clock of the computer they were
+    written on is wrong.
+  - >
+    A usage limit can be saved again after an office has switched to its own key or back, and it then replaces the one
+    set before. The usage page no longer counts dictation, which never counted against a limit.
+  - >
+    A legal hold on an id that does not exist in the office is refused. Until now it was confirmed although it held
+    nothing.
+  - >
+    When the drafts of a deleted chat cannot be deleted at once, the deletion is tried again until they are gone.
+  - >
+    Sharing a document and assigning a conversation now appear in the audit log.

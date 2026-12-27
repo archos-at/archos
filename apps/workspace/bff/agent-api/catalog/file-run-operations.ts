@@ -4,7 +4,7 @@ import { binOperations } from './bins'
 import { documentsOperations } from './documents'
 import { foldersOperations } from './folders'
 import { MERGED_ROUTES } from './merged-routes'
-import { routeNamed } from './route-named'
+import { routeNamed, routesNamed } from './route-named'
 
 type FileRunRouteName = (typeof documentsOperations | typeof binOperations | typeof foldersOperations)[number]['name']
 
@@ -18,7 +18,6 @@ const onShelves = <const P extends FileRunRouteName, const O extends FileRunRout
 
 const START = MERGED_ROUTES['file-run-start']
 const RUN_GET = MERGED_ROUTES['file-run-get']
-const CHANGE = MERGED_ROUTES['file-run-change']
 
 const A_RUN =
   'A file run is a job the server owns: it works through many documents and folders one by one, so a large batch never ' +
@@ -92,16 +91,7 @@ export const fileRunChange = mergeOperations({
     'the root; a document that replaced another as its new version stays. Each act answers at once with the run at ' +
     'work again: follow it with file-run-get. A bin-entries run (restore or empty a bin) has no undo.',
   discriminator: 'act',
-  variants: {
-    'resolve-move': route(CHANGE['resolve-move']),
-    'undo-move': route(CHANGE['undo-move']),
-    'resolve-copy': route(CHANGE['resolve-copy']),
-    'undo-copy': route(CHANGE['undo-copy']),
-    'undo-bin': route(CHANGE['undo-bin']),
-    'apply-root-sort': route(CHANGE['apply-root-sort']),
-    'cancel-root-sort': route(CHANGE['cancel-root-sort']),
-    'undo-root-sort': route(CHANGE['undo-root-sort']),
-  },
+  variants: routesNamed([...documentsOperations, ...binOperations, ...foldersOperations], MERGED_ROUTES['file-run-change']),
 })
 
 export const fileRunMergedOperations = [fileRunStart, fileRunGet, fileRunChange] as const

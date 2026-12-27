@@ -121,6 +121,12 @@ export async function getRestrictedFolderIds(organizationId: string, projectId: 
   return [...computeFolderAccess(folders, ANY_MEMBER, '').hiddenFolderIds]
 }
 
+/** Whether every member of the project reads this folder, one in the bin by the rights it had there. */
+export async function isFolderOpenToProject(organizationId: string, projectId: string, folderId: string | null): Promise<boolean> {
+  const folders = folderId === null ? null : await loadCustomFolderTree(organizationId, projectId)
+  return !folders || atLeast(computeFolderAccess(folders, ANY_MEMBER, '').levelOf(folderId), 'read')
+}
+
 export async function isFolderVisibleTo(
   session: AuthorizedSession,
   projectId: string,
@@ -231,18 +237,6 @@ export async function placementCollectionFor(
   const folders = await loadCustomFolderTree(organizationId, projectId)
   if (!folders) return projectCollection
   return computeFolderAccess(folders, EVERY_FOLDER, projectCollection).collectionFor(folderId)
-}
-
-export async function currentRestrictedCollections(
-  organizationId: string,
-  projectId: string,
-  projectCollection: string
-): Promise<string[]> {
-  const folders = await loadCustomFolderTree(organizationId, projectId)
-  if (!folders) return []
-  return [
-    ...computeFolderAccess(folders, EVERY_FOLDER, projectCollection).clearedRestrictedCollections,
-  ]
 }
 
 export async function customFolderNames(organizationId: string, projectId: string): Promise<Map<string, string>> {

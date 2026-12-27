@@ -1,7 +1,10 @@
 import 'server-only'
-import { and, asc, count, desc, eq, gt, gte, isNotNull, isNull, lt, lte, max, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, lte, max, or, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import { projectIssueReplies, projectIssues, type ProjectIssueReplyRow, type ProjectIssueRow } from '@/lib/db/schema/project-issues'
+import type { DayInZone } from '@/lib/day-bound'
+import { fromDayOn } from '@/lib/db/predicates'
+import { projectIssueReplies, type ProjectIssueReplyRow } from '@/lib/db/schema/project-issue-replies'
+import { projectIssues, type ProjectIssueRow } from '@/lib/db/schema/project-issues'
 import { projects } from '@/lib/db/schema/projects'
 import { withTenant } from '@/lib/db/tenant-context'
 import { isUuid } from '@/lib/ids'
@@ -17,6 +20,32 @@ export type NewProjectIssue = Pick<ProjectIssueRow, 'organizationId' | 'projectI
   conversationId: string
   answerMessageId: string
   answer: HandedAnswer
+}
+
+const issueColumns = {
+  id: projectIssues.id,
+  organizationId: projectIssues.organizationId,
+  projectId: projectIssues.projectId,
+  number: projectIssues.number,
+  body: projectIssues.body,
+  status: projectIssues.status,
+  assigneeUserId: projectIssues.assigneeUserId,
+  dueOn: projectIssues.dueOn,
+  conversationId: projectIssues.conversationId,
+  answerMessageId: projectIssues.answerMessageId,
+  answer: projectIssues.answer,
+  createdBy: projectIssues.createdBy,
+  createdAt: projectIssues.createdAt,
+  updatedAt: projectIssues.updatedAt,
+  closedBy: projectIssues.closedBy,
+  closedAt: projectIssues.closedAt,
+}
+
+type SelectedIssue = Pick<typeof projectIssues.$inferSelect, keyof typeof issueColumns>
+
+function inProject({ projectId, number, status, ...issue }: SelectedIssue): ProjectIssueRow {
+  if (projectId === null || number === null || status === 'proposed') throw new Error(`Issue ${issue.id} is not at home in a project`)
+  return { ...issue, projectId, number, status }
 }
 
 export async function insertProjectIssue(values: NewProjectIssue, { again }: { again: boolean }): Promise<ProjectIssueRow> {
@@ -48,8 +77,8 @@ export async function insertProjectIssue(values: NewProjectIssue, { again }: { a
       const [row] = await tx
         .insert(projectIssues)
         .values({ ...values, number: Number(taken?.highest ?? 0) + 1 })
-        .returning()
-      return row
+        .returning(issueColumns)
+      return inProject(row)
     })
   )
 }
@@ -60,43 +89,75 @@ function dueWhere(due: DueRange | null | undefined): SQL[] {
   return [gte(projectIssues.dueOn, due.from), lte(projectIssues.dueOn, due.through)]
 }
 
-type OpenIssueFilter = { assigneeUserId?: string | null; due?: DueRange | null }
-
-const openIssues = (organizationId: string, projectId: string, filter: OpenIssueFilter) =>
-  and(
-    eq(projectIssues.organizationId, organizationId),
-    eq(projectIssues.projectId, projectId),
-    eq(projectIssues.status, 'open'),
-    ...(filter.assigneeUserId ? [eq(projectIssues.assigneeUserId, filter.assigneeUserId)] : []),
-    ...dueWhere(filter.due)
+const touchedSince = (since: DayInZone) =>
+  or(
+    fromDayOn(projectIssues.updatedAt, since),
+    exists(
+      getDb()
+        .select({ id: projectIssueReplies.id })
+        .from(projectIssueReplies)
+        .where(
+          and(
+            eq(projectIssueReplies.organizationId, projectIssues.organizationId),
+            eq(projectIssueReplies.issueId, projectIssues.id),
+            fromDayOn(projectIssueReplies.createdAt, since)
+          )
+        )
+    )
   )
 
-export async function countOpenProjectIssues(organizationId: string, projectId: string, filter: OpenIssueFilter = {}): Promise<number> {
+export interface ProjectIssueFilter {
+  statuses?: readonly ProjectIssueStatus[]
+  assigneeUserId?: string | null
+  due?: DueRange | null
+  since?: DayInZone | null
+}
+
+const OPEN_ONLY: readonly ProjectIssueStatus[] = ['open']
+
+const issuesOf = (organizationId: string, projectIds: readonly string[], filter: ProjectIssueFilter) =>
+  and(
+    eq(projectIssues.organizationId, organizationId),
+    inArray(projectIssues.projectId, [...projectIds]),
+    inArray(projectIssues.status, [...(filter.statuses ?? OPEN_ONLY)]),
+    ...(filter.assigneeUserId ? [eq(projectIssues.assigneeUserId, filter.assigneeUserId)] : []),
+    ...dueWhere(filter.due),
+    ...(filter.since ? [touchedSince(filter.since)] : [])
+  )
+
+export async function countProjectIssues(
+  organizationId: string,
+  projectIds: readonly string[],
+  filter: ProjectIssueFilter = {}
+): Promise<number> {
+  if (projectIds.length === 0) return 0
   const [row] = await withTenant({ organizationId }, () =>
-    getDb().select({ total: count() }).from(projectIssues).where(openIssues(organizationId, projectId, filter))
+    getDb().select({ total: count() }).from(projectIssues).where(issuesOf(organizationId, projectIds, filter))
   )
   return Number(row?.total ?? 0)
 }
 
-export async function listOpenProjectIssues(
+export async function listProjectIssues(
   organizationId: string,
-  projectId: string,
-  filter: OpenIssueFilter = {}
+  projectIds: readonly string[],
+  filter: ProjectIssueFilter = {}
 ): Promise<ProjectIssueRow[]> {
-  return withTenant({ organizationId }, () =>
+  if (projectIds.length === 0) return []
+  const rows = await withTenant({ organizationId }, () =>
     getDb()
-      .select()
+      .select(issueColumns)
       .from(projectIssues)
-      .where(openIssues(organizationId, projectId, filter))
-      .orderBy(sql`${projectIssues.dueOn} ASC NULLS LAST`, desc(projectIssues.number))
+      .where(issuesOf(organizationId, projectIds, filter))
+      .orderBy(sql`${projectIssues.dueOn} ASC NULLS LAST`, desc(projectIssues.number), asc(projectIssues.id))
       .limit(MAX_OPEN_PROJECT_ISSUES)
   )
+  return rows.map(inProject)
 }
 
 export async function listIssuesOfConversation(organizationId: string, projectId: string, conversationId: string): Promise<ProjectIssueRow[]> {
-  return withTenant({ organizationId }, () =>
+  const rows = await withTenant({ organizationId }, () =>
     getDb()
-      .select()
+      .select(issueColumns)
       .from(projectIssues)
       .where(
         and(
@@ -108,6 +169,16 @@ export async function listIssuesOfConversation(organizationId: string, projectId
       )
       .orderBy(asc(projectIssues.number))
   )
+  return rows.map(inProject)
+}
+
+const replyColumns = {
+  id: projectIssueReplies.id,
+  organizationId: projectIssueReplies.organizationId,
+  body: projectIssueReplies.body,
+  createdBy: projectIssueReplies.createdBy,
+  byAgent: projectIssueReplies.byAgent,
+  createdAt: projectIssueReplies.createdAt,
 }
 
 export async function insertIssueReply(
@@ -119,8 +190,8 @@ export async function insertIssueReply(
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`project_issue_replies:${issueId}`}, 0))`)
       const [written] = await tx.select({ total: count() }).from(projectIssueReplies).where(repliesOf(organizationId, issueId))
       if (Number(written?.total ?? 0) >= MAX_REPLIES_PER_ISSUE) throw new TooManyRepliesError()
-      const [row] = await tx.insert(projectIssueReplies).values(values).returning()
-      return row
+      const [row] = await tx.insert(projectIssueReplies).values(values).returning(replyColumns)
+      return { ...row, issueId }
     })
   )
 }
@@ -129,9 +200,10 @@ const repliesOf = (organizationId: string, issueId: string) =>
   and(eq(projectIssueReplies.organizationId, organizationId), eq(projectIssueReplies.issueId, issueId))
 
 export async function listIssueReplies(organizationId: string, issueId: string): Promise<ProjectIssueReplyRow[]> {
-  return withTenant({ organizationId }, () =>
-    getDb().select().from(projectIssueReplies).where(repliesOf(organizationId, issueId)).orderBy(asc(projectIssueReplies.createdAt), asc(projectIssueReplies.id))
+  const rows = await withTenant({ organizationId }, () =>
+    getDb().select(replyColumns).from(projectIssueReplies).where(repliesOf(organizationId, issueId)).orderBy(asc(projectIssueReplies.createdAt), asc(projectIssueReplies.id))
   )
+  return rows.map((row) => ({ ...row, issueId }))
 }
 
 const oneIssue = (organizationId: string, projectId: string, issueId: string) =>
@@ -140,9 +212,9 @@ const oneIssue = (organizationId: string, projectId: string, issueId: string) =>
 export async function findProjectIssue(organizationId: string, projectId: string, issueId: string): Promise<ProjectIssueRow | null> {
   if (!isUuid(issueId)) return null
   const [row] = await withTenant({ organizationId }, () =>
-    getDb().select().from(projectIssues).where(oneIssue(organizationId, projectId, issueId)).limit(1)
+    getDb().select(issueColumns).from(projectIssues).where(oneIssue(organizationId, projectId, issueId)).limit(1)
   )
-  return row ?? null
+  return row ? inProject(row) : null
 }
 
 export type ProjectIssueChanges = Partial<Pick<ProjectIssueRow, 'body' | 'assigneeUserId' | 'dueOn' | 'status' | 'closedBy' | 'closedAt'>>
@@ -159,9 +231,9 @@ export async function updateProjectIssue(
       .update(projectIssues)
       .set({ ...changes, updatedAt: sql`now()` })
       .where(and(oneIssue(organizationId, projectId, issueId), eq(projectIssues.status, expected)))
-      .returning()
+      .returning(issueColumns)
   )
-  return row ?? null
+  return row ? inProject(row) : null
 }
 
 export type DueIssue = Pick<ProjectIssueRow, 'id' | 'organizationId' | 'projectId' | 'number' | 'body'> & {
@@ -220,5 +292,8 @@ export async function listDueIssuesPage(
       .orderBy(asc(projectIssues.id))
       .limit(limit)
   )
-  return rows.flatMap((row) => (row.assigneeUserId && row.dueOn ? [{ ...row, assigneeUserId: row.assigneeUserId, dueOn: row.dueOn }] : []))
+  return rows.flatMap((row) => {
+    const { projectId, number, assigneeUserId, dueOn } = row
+    return projectId && number && assigneeUserId && dueOn ? [{ ...row, projectId, number, assigneeUserId, dueOn }] : []
+  })
 }

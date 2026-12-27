@@ -3,12 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FileItem } from '../components/project-file-workspace'
 import { onDocumentsChanged, useDocumentsGeneration } from '@/lib/documents/document-changes'
+import { documentNameMatchKey } from '@/lib/documents/name-match'
 import { fetchListingPages, ListingFetchError } from '../lib/fetch-listing-pages'
-import {
-  documentNameLookupKey,
-  resetDocumentsByNameCache,
-  resolveDocumentsByName,
-} from '../lib/documents-by-name'
+import { resetDocumentsByNameCache, resolveDocumentsByName } from '../lib/documents-by-name'
 import { resetDocumentsByIdCache, resolveDocumentsById } from '../documents-by-id'
 import { isUuidString } from '@/lib/ids'
 import { toFileItem } from '../lib/file-item'
@@ -80,7 +77,7 @@ function indexByFilename(rows: unknown): NameIndex {
     if (!row || typeof row !== 'object') continue
     const file = row as FileItem
     if (typeof file.id !== 'string' || typeof file.filename !== 'string') continue
-    const key = documentNameLookupKey(file.filename)
+    const key = documentNameMatchKey(file.filename)
     const existing = map.get(key)
     map.set(key, existing === undefined || existing?.id === file.id ? file : null)
   }
@@ -88,7 +85,7 @@ function indexByFilename(rows: unknown): NameIndex {
 }
 
 const corpusLookup = (corpus: NameIndex, fileName: string): FileItem | undefined =>
-  corpus.get(documentNameLookupKey(fileName)) ?? undefined
+  corpus.get(documentNameMatchKey(fileName)) ?? undefined
 
 async function loadIdentified(projectId: string | null, ids: readonly string[]): Promise<IdentifiedIndex> {
   const found = await resolveDocumentsById(projectId, ids)
@@ -186,7 +183,7 @@ export function useSurfacedDocuments(
   const namesKey = useMemo(
     () =>
       JSON.stringify(
-        [...new Set(documents.filter((doc) => !isUuidString(doc.document_id)).map((doc) => documentNameLookupKey(doc.file_name)))].sort()
+        [...new Set(documents.filter((doc) => !isUuidString(doc.document_id)).map((doc) => documentNameMatchKey(doc.file_name)))].sort()
       ),
     [documents]
   )
@@ -246,7 +243,7 @@ export function useSurfacedDocuments(
             : { key, surfaced, file: null, docSource: null }
         }
 
-        const inProject = named.project.get(documentNameLookupKey(surfaced.file_name))
+        const inProject = named.project.get(documentNameMatchKey(surfaced.file_name))
         if (inProject) return { key, surfaced, file: inProject, docSource: 'project' }
         if (inProject === null) return { key, surfaced, file: null, docSource: null }
         const inOfficeShelf = corpusLookup(named.officeShelf, surfaced.file_name)

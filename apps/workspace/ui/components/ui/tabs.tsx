@@ -103,7 +103,7 @@ const TabsContent = React.forwardRef<
   <TabsPrimitive.Content
     ref={ref}
     data-slot="tabs-content"
-    className={cn('flex-1', className)}
+    className={cn('flex-1 data-[state=active]:animate-arrive motion-reduce:animate-none', className)}
     {...props}
   />
 ))

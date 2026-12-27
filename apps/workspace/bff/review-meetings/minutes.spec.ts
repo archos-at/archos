@@ -129,6 +129,12 @@ describe('minutesOf', () => {
     expect(row(30)).toMatchObject({ kind: 'note', status: 'closed' })
   })
 
+  it('puts an item that looks fixed on a site photo back with who raised it', () => {
+    const photo = { documentId: 'photo_1', name: 'IMG.jpg', verdict: 'fixed', checkedAt: ROUND_START, takenAt: ROUND_START, dismissed: false } as const
+    const fixed = minutesOf(input({ annotations: [source(5, { sitePhotos: [photo] })] }))
+    expect(fixed.items[0]?.actionBy).toBe('Miriam Hofer')
+  })
+
   it('dates a response by the office day, not the UTC day', () => {
     const base = input()
     const late = person('guest_jakob', 'Jakob Huber', 'responds', { response: 'comments_proceed', respondedAt: '2026-12-01T23:30:00.000Z' })
@@ -153,6 +159,14 @@ describe('minutesOf', () => {
       expect.objectContaining({ title: 'Room areas added to the stamps', answers: 1, notedBy: [] }),
       expect.objectContaining({ title: 'Unit 11 hall widened by 28 cm', answers: null, notedBy: ['Miriam Hofer'] }),
     ])
+  })
+
+  it('lists a correction carried onto the revision and closed on it with that revision, not with the next', () => {
+    const done = { status: 'resolved', doneHow: 'changed', closedAt: '2026-12-02T09:00:00.000Z', revisionNumber: 3 } as const
+    const annotations = [source(2, { ...done, title: 'Raised on 2, checked on 3', carryPlace: 'placed' }), source(5, { ...done, title: 'Raised and closed on 3' })]
+    const answersIn = (revisionNumber: number) => minutesOf(input({ annotations, revisionNumber })).changes.rows.map((change) => change.answers)
+    expect(answersIn(3)).toEqual([2])
+    expect(answersIn(4)).toEqual([5])
   })
 
   it('says no meeting decided anything when none was held', () => {

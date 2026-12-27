@@ -45,7 +45,4 @@ MIN_SUBSTRING_TERM = 4
 QUALITY_TEXT = {"exact": "exakter Name", "word": "als ganzes Wort", "part": "als Wortbestandteil"}
 
 
-_HASHES: dict[tuple[str, int, int], str] = {}
-
-
 WRAP_WIDTH = 104

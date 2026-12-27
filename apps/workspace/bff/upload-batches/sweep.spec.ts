@@ -12,7 +12,7 @@ vi.mock('./repository', () => ({
   latestBatchDocumentAt: vi.fn(),
   sealAbandonedBatch: vi.fn().mockResolvedValue(undefined),
 }))
-vi.mock('./settle', () => ({ settleUploadBatches: vi.fn() }))
+vi.mock('./settle', () => ({ sendOwedQuarantineNotices: vi.fn().mockResolvedValue(0), settleUploadBatches: vi.fn() }))
 vi.mock('@/lib/documents/reconcile-status', () => ({ reconcileDocumentStatuses: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/lib/upload-screening/quarantine-audit', () => ({
   pruneSpentQuarantines: vi.fn().mockResolvedValue(0),
@@ -25,8 +25,9 @@ import { reconcileDocumentStatuses } from '@/lib/documents/reconcile-status'
 import { pruneSpentQuarantines, sweepOwedQuarantines } from '@/lib/upload-screening/quarantine-audit'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { latestBatchDocumentAt, listInFlightBatchDocuments, listOpenBatchesBetween, sealAbandonedBatch } from './repository'
-import { settleUploadBatches } from './settle'
-import { ABANDONED_AFTER_MS, sweepUploadBatches } from './sweep'
+import { ABANDONED_AFTER_MS } from './activity'
+import { sendOwedQuarantineNotices, settleUploadBatches } from './settle'
+import { sweepUploadBatches } from './sweep'
 
 const NOW = new Date('2026-10-01T12:00:00Z')
 
@@ -43,6 +44,7 @@ const batch = (id: string, ageMs: number, sealed: boolean): UploadBatch => ({
   failedCount: 0,
   sealedAt: sealed ? new Date(NOW.getTime() - ageMs + 1000) : null,
   completedAt: null,
+  lastActivityAt: null,
   createdAt: new Date(NOW.getTime() - ageMs),
   ...DEFAULT_UPLOAD_BATCH_EFFECTS,
 })
@@ -82,6 +84,23 @@ describe('sweepUploadBatches', () => {
     expect(result).toMatchObject({ sealed: 1 })
   })
 
+  it('leaves an old batch open while only unchanged files still come into it', async () => {
+    vi.mocked(listOpenBatchesBetween).mockResolvedValue([
+      { ...batch('sent-again', 3 * ABANDONED_AFTER_MS, false), lastActivityAt: new Date(NOW.getTime() - 60_000) },
+      { ...batch('stopped', 3 * ABANDONED_AFTER_MS, false), lastActivityAt: new Date(NOW.getTime() - ABANDONED_AFTER_MS - 60_000) },
+    ])
+
+    await sweepUploadBatches(NOW)
+
+    expect(vi.mocked(sealAbandonedBatch).mock.calls.map(([, id]) => id)).toEqual(['stopped'])
+  })
+
+  it('sends the notices reviewers are still owed, and counts them', async () => {
+    vi.mocked(listOpenBatchesBetween).mockResolvedValue([])
+    vi.mocked(sendOwedQuarantineNotices).mockResolvedValue(3)
+    expect(await sweepUploadBatches(NOW)).toMatchObject({ reviewersTold: 3 })
+  })
+
   it('reconciles what is still in flight, then settles, and counts what completed', async () => {
     vi.mocked(listOpenBatchesBetween).mockResolvedValue([batch('b1', 10 * 60_000, true)])
     const reading = makeDocument({ id: 'doc-1', status: 'pending' })
@@ -96,13 +115,11 @@ describe('sweepUploadBatches', () => {
     expect(withSystemReader).toHaveBeenCalledWith('org-1', 'ingestion-recovery', expect.any(Function))
   })
 
-  it('looks back as far as an operator asks, and a week by default', async () => {
+  it('looks back a week', async () => {
     vi.mocked(listOpenBatchesBetween).mockResolvedValue([])
     await sweepUploadBatches(NOW)
-    await sweepUploadBatches(NOW, 30 * 24 * 60 * 60_000)
-    const [[weekAgo], [monthAgo]] = vi.mocked(listOpenBatchesBetween).mock.calls
+    const [[weekAgo]] = vi.mocked(listOpenBatchesBetween).mock.calls
     expect(NOW.getTime() - weekAgo.getTime()).toBe(7 * 24 * 60 * 60_000)
-    expect(NOW.getTime() - monthAgo.getTime()).toBe(30 * 24 * 60 * 60_000)
   })
 
   it('keeps going past a batch that fails', async () => {

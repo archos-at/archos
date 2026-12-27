@@ -8,7 +8,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1e6,
       maxTotalSize: 100 * 1e6,
       maxFileCount: 10,
@@ -29,7 +28,7 @@ describe('ProjectUppyUpload', () => {
     })) as unknown as typeof window.matchMedia
     try {
       render(<ProjectUppyUpload onUpload={vi.fn()} isUploading={false} allowFolders />)
-      await user.click(screen.getByTestId('project-upload-trigger'))
+      await user.click(screen.getByTestId('files-add'))
       expect(await screen.findByTestId('project-upload-files-item')).toBeInTheDocument()
       expect(screen.queryByTestId('project-upload-folder-item')).toBeNull()
     } finally {

@@ -1,8 +1,6 @@
 
 
-import Link from 'next/link'
-
-import { FolderOpen, Sparkles } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 
 
 import { Badge } from '@/components/ui/badge'
@@ -42,11 +40,7 @@ export function QuestionField({
   if (question.type === 'info_placeholder') {
     return <InfoPlaceholder question={question} />
   }
-  if (question.type === 'upload') {
-    return <UploadField question={question} projectId={projectId} />
-  }
-  if (question.type === 'document_role') {
-    if (!question.role) return <UploadField question={question} projectId={projectId} />
+  if (question.type === 'document_role' && question.role) {
     return (
       <div className="flex flex-col gap-2">
         <QuestionHeader question={question} domId={domId} />
@@ -67,28 +61,6 @@ export function QuestionField({
       onSetAnswer={onSetAnswer}
       onSetMode={onSetMode}
     />
-  )
-}
-
-export function UploadField({
-  question,
-  projectId,
-}: {
-  question: ProjectIntakeQuestion
-  projectId: string
-}) {
-  const t = useTranslations(projectsCopy)
-  return (
-    <div className="flex flex-col gap-2">
-      <span className="text-sm font-medium">{question.label}</span>
-      <Link
-        href={`/app/projects/${projectId}/files`}
-        className="border-border bg-muted/20 text-muted-foreground hover:border-primary/50 hover:bg-desk hover:text-foreground inline-flex max-w-md items-center gap-3 rounded-control border border-dashed px-4 py-3 text-sm transition-colors duration-quick ease-out motion-reduce:transition-none"
-      >
-        <FolderOpen className="text-primary size-4 shrink-0" aria-hidden />
-        <span>{t('intake.upload.hint')}</span>
-      </Link>
-    </div>
   )
 }
 

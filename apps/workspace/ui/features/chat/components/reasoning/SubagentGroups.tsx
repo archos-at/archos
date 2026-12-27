@@ -7,7 +7,6 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
-import { subagentStepId } from '@/lib/turns/turn-fold'
 import { AgentStepRow } from './AgentStepRow'
 
 export type SubagentGroupStatus = 'running' | 'ok' | 'error' | 'ended'
@@ -21,7 +20,7 @@ export interface SubagentGroup {
   children: SubagentGroup[]
 }
 
-const SUBAGENT_ROW = subagentStepId('')
+const SUBAGENT_ROW = 'subagent:'
 
 const groupStatus = (row: StoredThinkingStep): SubagentGroupStatus => {
   const status = row.detail?.status

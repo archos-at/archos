@@ -297,7 +297,7 @@ describe('readSitePhotoCheck', () => {
 })
 
 describe('decideSitePhotoProposal', () => {
-  const taken = doc({ createdAt: new Date('2026-12-02T08:00:00Z'), metadata: { capture: { capturedAt: '2026-11-30T07:15:00Z' } } })
+  const taken = doc({ createdAt: new Date('2026-12-02T08:00:00Z'), metadata: { filesReading: { capture: { capturedAt: '2026-11-30T07:15:00Z' } } } })
 
   beforeEach(() => {
     vi.mocked(getAccessibleDocument).mockResolvedValue(taken)

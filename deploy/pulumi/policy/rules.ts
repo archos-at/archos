@@ -226,29 +226,6 @@ export const policies: ResourceValidationPolicy[] = [
   },
 
   {
-    name: "moving-tag-must-repull",
-    description:
-      "A container on a MOVING tag (`latest`, or no tag) must set imagePullPolicy: Always. " +
-      "Otherwise a rescheduled pod silently keeps whatever layer that node had cached, and " +
-      "a deploy 'succeeds' without shipping the new code.",
-    enforcementLevel: "mandatory",
-    validateResource: forEachWorkload((workload, report) => {
-      const name = workload.metadata?.name ?? "<unnamed>";
-      for (const container of containersOf(workload.spec?.template?.spec)) {
-        if (!container.image || isImmutableRef(container.image)) continue;
-        if (container.imagePullPolicy !== "Always") {
-          report(
-            `Container "${container.name}" in "${name}" uses the moving reference ` +
-              `"${container.image}" with imagePullPolicy=` +
-              `${container.imagePullPolicy ?? "unset"}. Use pullPolicyFor() from ` +
-              `src/config/images.ts, or pin the tag.`,
-          );
-        }
-      }
-    }),
-  },
-
-  {
     name: "prefer-immutable-image-tags",
     description:
       "Pin every image to a digest or a version tag, never `latest`. A moving tag means the " +

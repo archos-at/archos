@@ -1,7 +1,7 @@
 'use client'
 
 import type { ComponentPropsWithRef, JSX, KeyboardEvent } from 'react'
-import { useContext, useState } from 'react'
+import { useContext } from 'react'
 import { Folder } from 'lucide-react'
 import { motion } from '@/components/motion'
 import { TABLE_ROW_HAIRLINE } from '@/components/ui/row-hairline'
@@ -11,14 +11,14 @@ import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
 import { useFolderDragProps, useFolderDropTarget } from '../hooks/use-document-drag'
-import { Checkbox } from '@/components/ui/checkbox'
+import { RowCheck } from './row-check'
 import { folderKey } from '../lib/selection-key'
 import { FolderName } from './file-name'
-import { FILE_LIST_APPROVAL_CELL, FILE_LIST_CELL, FILE_LIST_DATE_CELL, FILE_LIST_INDEX_CELL, FILE_LIST_META_LINE, FILE_LIST_PLACE_WIDTH, FILE_LIST_RESPONSIBLE_CELL, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
+import { FILE_LIST_APPROVAL_CELL, FILE_LIST_CELL, FILE_LIST_DATE_CELL, FILE_LIST_END_CELL, FILE_LIST_INDEX_CELL, FILE_LIST_META_LINE, FILE_LIST_PLACE_WIDTH, FILE_LIST_RESPONSIBLE_CELL, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
 import { FolderPlace } from './folder-place'
 import { CLAUSE_JOIN, formatRelativeTime } from '@/lib/format'
 import { FolderAccessMark, FolderReadOnlyBadge } from './folder-access-mark'
-import { FolderActionsMenu, FolderNameEditor, dropRing, useFolderLabels, type FolderTileProps } from './folder-navigation'
+import { FolderNameEditor, dropRing, useFolderLabels, type FolderTileProps } from './folder-navigation'
 import { FolderReadState } from './folder-read-state'
 import { rovingKey, useRovingItem } from '../hooks/use-roving-focus'
 import { opensInNewTabOnMiddleClick } from '../lib/explorer-link'
@@ -30,12 +30,11 @@ export function FolderRow({
   knowledge,
   onOpen,
   onRenameFolder,
-  onDeleteFolder,
   onDropDocument,
   onDropFolder,
   canAcceptFolder,
   actions,
-  editing: editingProp,
+  editing,
   onEditingChange,
   readOnly = false,
   onDropFiles,
@@ -49,9 +48,6 @@ export function FolderRow({
   const layout = useContext(FileListLayoutContext)
   const selection = layout.picking ? selectionOfRow : undefined
   const { openLabel, lockLabel, title } = useFolderLabels(folder, readOnly)
-  const [uncontrolledEditing, setUncontrolledEditing] = useState(false)
-  const editing = editingProp ?? uncontrolledEditing
-  const setEditing = onEditingChange ?? setUncontrolledEditing
   const drop = useFolderDropTarget({
     folderId: folder.id,
     onDropDocument: onDropDocument ?? (() => {}),
@@ -94,22 +90,10 @@ export function FolderRow({
       {...dragProps}
       {...drop.dropProps}
     >
-      {layout.picking && (
-        <TableCell className="w-11 p-0 text-center" data-row-skip data-testid="folder-list-check-cell" onClick={(event) => event.stopPropagation()}>
-          {selection && (
-            <Checkbox
-              checked={selection.checked}
-              onCheckedChange={() => selection.onToggle(folderKey(folder.id))}
-              aria-label={folder.name}
-              data-testid="folder-list-check"
-            />
-          )}
-        </TableCell>
-      )}
       <TableCell className={FILE_LIST_CELL} data-row-text>
         {editing ? (
           <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="flex min-h-8 items-center">
-            <FolderNameEditor folder={folder} onRenameFolder={onRenameFolder} onDone={() => setEditing(false)} className="max-w-96 flex-1" />
+            <FolderNameEditor folder={folder} onRenameFolder={onRenameFolder} onDone={() => onEditingChange(false)} className="max-w-96 flex-1" />
           </motion.div>
         ) : (
           <div className="relative flex min-h-8 w-full min-w-0 items-center gap-2.5 text-left text-[13px] pointer-coarse:min-h-12">
@@ -160,9 +144,9 @@ export function FolderRow({
         {/* „—“ where nothing in it has a date: an empty cell read as a value missing (finding 21). */}
         {changedAt ? <TimeAgo date={changedAt} locale={locale} /> : counted ? '—' : null}
       </TableCell>
-      {layout.actions && (
-        <TableCell className="w-10 px-1 py-1 text-right pointer-coarse:w-11 pointer-coarse:px-0" /* a finger's ⋯ is 44px: in 32px it ran 8px past the table and the list scrolled sideways */ onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
-          {layout.picking ? null : (actions ?? <FolderActionsMenu folder={folder} onStartRename={() => setEditing(true)} onDeleteFolder={onDeleteFolder} />)}
+      {(layout.actions || layout.picking) && (
+        <TableCell className={FILE_LIST_END_CELL} onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
+          {layout.picking ? selection && <RowCheck checked={selection.checked} onToggle={() => selection.onToggle(folderKey(folder.id))} label={folder.name} testId="folder-list-check" /> : actions}
         </TableCell>
       )}
     </TableRow>

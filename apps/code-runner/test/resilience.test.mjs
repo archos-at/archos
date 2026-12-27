@@ -97,6 +97,7 @@ describe("slots that die", () => {
     const { body } = await running;
     assert.equal(body.status, "error");
     assert.match(body.stderr, /runtime stopped/);
+    assert.equal(body.fault, "runner");
     await bothSlotsServe(runner);
   });
 

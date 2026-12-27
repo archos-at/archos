@@ -22,7 +22,6 @@ logger = logging.getLogger(__name__)
 def extract_sources_from_tool_result(
     tool_name: str,
     content: str,
-    source_id: str | None = None,
     artifact: Any = None,
 ) -> list[SourceEntry]:
     from agent.common.tool_facts import hits_from_artifact
@@ -36,7 +35,7 @@ def extract_sources_from_tool_result(
     if block is not None:
         return [_entry_from_hit(hit, tool_name) for hit in block.hits]
 
-    if _is_non_citable_status_output(content):
+    if _is_status_message(content):
         return []
 
     parser_fn = parser_for(tool_name)
@@ -53,30 +52,6 @@ def extract_sources_from_tool_result(
         return [SourceEntry(citation_key=tool_name, source_type=TOOL_RESULT_SOURCE_TYPE, tool_name=tool_name)]
 
     return []
-
-
-_BATCH_SECTION_SEPARATOR_RE = re.compile(r"\n\s*---\s*\n")
-
-
-_BATCH_QUERY_HEADING_RE = re.compile(r"\A\s*##\s*Query:[^\n]*\n?", re.IGNORECASE)
-
-
-def _split_batch_output_bodies(content: str) -> list[str] | None:
-    sections = _BATCH_SECTION_SEPARATOR_RE.split(content.strip())
-    bodies: list[str] = []
-    for section in sections:
-        heading_match = _BATCH_QUERY_HEADING_RE.match(section)
-        if heading_match is None:
-            return None
-        bodies.append(section[heading_match.end() :])
-    return bodies or None
-
-
-def _is_non_citable_status_output(content: str) -> bool:
-    batch_bodies = _split_batch_output_bodies(content)
-    if batch_bodies is not None:
-        return all(not body.strip() or _is_status_message(body) for body in batch_bodies)
-    return _is_status_message(content)
 
 
 def _is_status_message(content: str) -> bool:

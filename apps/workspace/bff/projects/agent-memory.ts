@@ -8,7 +8,7 @@ import { requireMayRememberFrom } from '@/lib/conversations/cross-project-use'
 import { requireConversationKeepsMemory } from '@/lib/conversations/temporary'
 import { withSystemReader } from '@/lib/db/tenant-context'
 import { PROJECT_MEMORY_MAX_RESTRICTED_FOLDERS, type ProjectMemoryItem } from '@/lib/db/schema/project-memory'
-import { agentOrganizationMemoryBodySchema, agentProjectMemoryBodySchema } from './agent-memory-wire'
+import { agentMemoryBodySchema } from './agent-memory-wire'
 import { createProjectMemoryItem, createProjectMemoryItemForProject, type CreateMemoryOptions } from './memory-create'
 import { memoryJudgeVerdictSchema, recordMemoryJudgeVerdict, recordRefusedMemoryJudgeVerdict } from './memory-judge-audit'
 import { resolveProjectTopicForWrite } from './memory-topics'
@@ -21,7 +21,7 @@ const agentFields = {
   restrictionJudge: memoryJudgeVerdictSchema.optional(),
 }
 
-export const agentProjectMemorySchema = agentProjectMemoryBodySchema
+export const agentProjectMemorySchema = agentMemoryBodySchema
   .extend({
     ...agentFields,
     restrictedCollections: z
@@ -32,7 +32,7 @@ export const agentProjectMemorySchema = agentProjectMemoryBodySchema
   })
   .strict()
 
-export const agentOrganizationMemorySchema = agentOrganizationMemoryBodySchema.extend(agentFields).strict()
+export const agentOrganizationMemorySchema = agentMemoryBodySchema.extend(agentFields).strict()
 
 export type AgentProjectMemoryInput = z.infer<typeof agentProjectMemorySchema>
 export type AgentOrganizationMemoryInput = z.infer<typeof agentOrganizationMemorySchema>

@@ -8,7 +8,7 @@ import {
   isDocumentRole,
   isScopeInstanceValid,
 } from '@/lib/project-profile/document-roles'
-import type { DocumentRole, RoleConfidence, RoleSource } from '@/lib/project-profile/document-roles'
+import type { DocumentRole } from '@/lib/project-profile/document-roles'
 import { invalidateProjectPromptViewCache } from '@/lib/project-profile/prompt-view'
 import { lockProjectProfile } from '@/lib/projects/repository'
 import type { DbTransaction } from '@/lib/storage/repository'
@@ -16,7 +16,6 @@ import { defaultBuildings } from '@/lib/project-profile/intake-building-keys'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { answersFromProfile } from '@/lib/project-profile/intake-profile'
 import {
-  confirmBinding,
   deleteBindings,
   documentBelongsToProject,
   findBindingsForRole,
@@ -25,7 +24,6 @@ import {
 } from './repository'
 import type { DocumentRoleBinding, DocumentRoleReader } from './repository'
 import type { ProjectProfile } from '@/lib/project-profile/types'
-import { normalizeBuildingId } from '@/lib/project-profile/legacy-names'
 
 export type { DocumentRoleBinding } from './repository'
 
@@ -68,8 +66,6 @@ export interface DeclareDocumentRoleInput {
   documentId: string
   role: string
   scopeInstanceId?: string | null
-  confidence?: RoleConfidence
-  source?: RoleSource
 }
 
 export interface DeclareDocumentRoleResult {
@@ -88,7 +84,7 @@ export async function declareDocumentRole(
   }
   const role: DocumentRole = input.role
   const definition = documentRoleDefinition(role)
-  const scopeInstanceId = input.scopeInstanceId == null ? null : normalizeBuildingId(input.scopeInstanceId)
+  const scopeInstanceId = input.scopeInstanceId ?? null
 
   if (!isScopeInstanceValid(role, scopeInstanceId)) {
     throw new BadRequestError(
@@ -104,21 +100,8 @@ export async function declareDocumentRole(
   }
 
   const existing = await findBindingsForRole(input.projectId, role, scopeInstanceId)
-  const confidence = input.confidence ?? 'declared'
-  const source = input.source ?? 'user'
-
   const alreadyPresent = existing.find((binding) => binding.documentId === input.documentId)
-  if (alreadyPresent) {
-    const upgrades = alreadyPresent.confidence === 'suggested' && confidence === 'declared'
-    if (!upgrades) return { binding: alreadyPresent, replaced: [] }
-
-    await confirmBinding(input.projectId, alreadyPresent.id, confidence, source)
-    await invalidateProjectPromptViewCache(input.projectId, session.organizationId)
-    return {
-      binding: { ...alreadyPresent, confidence, source },
-      replaced: [],
-    }
-  }
+  if (alreadyPresent) return { binding: alreadyPresent, replaced: [] }
 
   const replaced = definition.cardinality === 'one' ? existing : []
   const reported = await keepVisible(input.projectId, replaced, reader)
@@ -130,8 +113,6 @@ export async function declareDocumentRole(
       documentId: input.documentId,
       role,
       scopeInstanceId,
-      confidence,
-      source,
       createdBy: session.userId,
     },
     replaced.map((binding) => binding.id),

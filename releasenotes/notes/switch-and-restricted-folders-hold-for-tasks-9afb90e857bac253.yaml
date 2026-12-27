@@ -1,0 +1,11 @@
+---
+# area: tasks
+# date: 2026-12-25
+fixes:
+  - >
+    Scheduled, started and delegated tasks now keep to the office's web search switch, and a task whose requester cannot
+    be checked at its due time runs later instead of being skipped.
+  - >
+    Restricted folders apply to tasks throughout. The assign list says when it cannot load instead of showing
+    nobody, a refused role change no longer renames the role, and adding a project member no longer suggests
+    removing them as the undo.

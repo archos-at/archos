@@ -5,8 +5,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from './access'
 import { collectionFileRef } from './collection-file-ref'
-import { hasPassedScreening, SCREENED_ONLY } from './document-reader'
-import { findDocumentInOrg } from './repository'
+import { hasPassedScreening } from './document-reader'
 import { holdsDocumentName } from './name-match'
 import { documentShelf, shelfKey, type DocumentShelf } from './shelf'
 
@@ -60,22 +59,6 @@ export async function resolveRevisionOf(
   const older = await olderForLinking(session, olderId)
   if (!older) return ignoredFor('unavailable')
   return linkableRevisionOf(older, target)
-}
-
-export async function resolveReleasedRevisionOf(
-  organizationId: string,
-  olderId: string,
-  released: Pick<Document, 'scope' | 'projectId' | 'ownerUserId' | 'collectionName' | 'folderId' | 'filename'>,
-): Promise<string | null> {
-  const older = await findDocumentInOrg(olderId, organizationId, SCREENED_ONLY)
-  const shelf = documentShelf(released)
-  if (!older || !shelf) return null
-  return linkableRevisionOf(older, {
-    shelf,
-    collectionName: released.collectionName,
-    folderId: released.folderId,
-    filename: released.filename,
-  }).revisionOf
 }
 
 function linkableRevisionOf(older: Document, target: RevisionUploadTarget): ResolvedRevisionOf {

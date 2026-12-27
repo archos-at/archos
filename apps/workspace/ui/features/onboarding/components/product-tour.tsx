@@ -19,7 +19,6 @@ import {
   NO_TOURS,
   TOURS,
   TOUR_HOME,
-  TOUR_PLACEMENT_ATTRIBUTE,
   TOUR_SEEN_KEYS,
   cardShiftY,
   isSetupPage,
@@ -236,11 +235,7 @@ function waitForArrival(tour: TourId, start: () => void): () => void {
 function locateAnchor(selector: string): AnchorBox | null {
   for (const element of Array.from(document.querySelectorAll(selector))) {
     const { left, right, top, bottom } = element.getBoundingClientRect()
-    if (!(right > left && bottom > top)) continue
-    const placement = element.getAttribute(TOUR_PLACEMENT_ATTRIBUTE)
-    return placement === 'above' || placement === 'below' || placement === 'beside'
-      ? { left, right, top, bottom, placement }
-      : { left, right, top, bottom }
+    if (right > left && bottom > top) return { left, right, top, bottom }
   }
   return null
 }
@@ -257,7 +252,6 @@ function ProductTourCard({
 }: CardComponentProps): JSX.Element {
   const t = useTranslations(onboardingCopy, 'tour')
   const placed = React.useContext(PlacedStopsContext)[currentStep]
-  const shiftX = placed?.shiftX ?? 0
   const middleY = placed?.middleY
   const cardRef = React.useRef<HTMLDivElement>(null)
   const [shiftY, setShiftY] = React.useState(0)
@@ -265,9 +259,8 @@ function ProductTourCard({
     const height = cardRef.current?.offsetHeight
     setShiftY(middleY === undefined || !height ? 0 : cardShiftY(middleY, height, window.innerHeight))
   }, [middleY, currentStep])
-  const transform = shiftX || shiftY ? `translate(${shiftX}px, ${shiftY}px)` : undefined
   return (
-    <div ref={cardRef} style={transform ? { transform } : undefined}>
+    <div ref={cardRef} style={shiftY ? { transform: `translateY(${shiftY}px)` } : undefined}>
     <TourCard
       title={step.title}
       step={currentStep}

@@ -11,7 +11,9 @@ import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { describeAppPath } from '@/lib/navigation/describe-path'
+import { backMisses } from '@/lib/navigation/history-step'
 import { backReaches, previousVisit, readTrail, type TrailEntry } from '@/lib/navigation/return-trail'
+import { isPlainClick } from '@/shared/utils/plain-click'
 
 export interface BackLinkProps {
   fallbackHref: string
@@ -34,18 +36,9 @@ export function BackLink({ fallbackHref, fallbackLabel, className, appearance = 
 
   const handleClick = (event: MouseEvent<HTMLAnchorElement | HTMLButtonElement>): void => {
     if (!previous) return
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    ) {
-      return
-    }
+    if (event.defaultPrevented || !isPlainClick(event)) return
     if (typeof window !== 'undefined' && window.history.length <= 1) return
-    if (!pathname || !backReaches(readTrail(), pathname, previous.path)) return
+    if (!pathname || !backReaches(readTrail(), pathname, previous.path) || backMisses(previous.path)) return
     event.preventDefault()
     router.back()
   }
@@ -65,6 +58,7 @@ export function BackLink({ fallbackHref, fallbackLabel, className, appearance = 
       onClick={handleClick}
       className={cn(className, 'max-md:hidden')}
       testId="back-link"
+      quiet
     />
   )
 }
@@ -78,6 +72,7 @@ export function useReturnLabel(target: TrailEntry | null, fallbackLabel: string)
   if (target.label) return tNav('backTo', { label: target.label })
   const described = describeAppPath(target.path)
   if (!described) return tCommon('actions.back')
+  if (described.back) return tNav(described.back)
   return tNav('backTo', {
     label: described.namespace === 'collaboration' ? tCollaboration(described.key) : tNav(described.key),
   })
@@ -89,6 +84,7 @@ export function BackControl({
   onClick,
   className,
   testId,
+  quiet = false,
   'data-attr': dataAttr,
 }: {
   href?: string
@@ -96,10 +92,15 @@ export function BackControl({
   onClick?: (event: MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => void
   className?: string
   testId?: string
+  /** On the line over a page's title, where a project's pages name the project. */
+  quiet?: boolean
   'data-attr'?: string
 }): JSX.Element {
   const shell = cn(
-    'text-muted-foreground hover:bg-hover hover:text-foreground group inline-flex w-fit items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-sm pointer-coarse:py-2.5 pointer-coarse:pl-2.5 pointer-coarse:pr-4',
+    'text-muted-foreground hover:bg-hover hover:text-foreground w-fit items-center',
+    quiet
+      ? 'flex touch-target min-w-0 max-w-full -mx-1.5 mb-1 h-4 gap-1 rounded-control px-1.5 text-meta hover:bg-transparent'
+      : 'inline-flex gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-sm pointer-coarse:py-2.5 pointer-coarse:pl-2.5 pointer-coarse:pr-4',
     'transition-[color,background-color,scale] [transition-duration:var(--motion-quick),var(--motion-quick),var(--motion-snap)] ease-out active:scale-[0.98] motion-reduce:transition-none',
     'focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
     className
@@ -107,13 +108,14 @@ export function BackControl({
 
   const body = (
     <>
-      <span
-        aria-hidden
-        className="bg-card border-border/80 flex size-6 shrink-0 items-center justify-center rounded-full border"
-      >
-        <ArrowLeft className="size-3.5" />
-      </span>
-      {label}
+      {quiet ? (
+        <ArrowLeft className="size-3.5 shrink-0" aria-hidden />
+      ) : (
+        <span aria-hidden className="bg-card border-border/80 flex size-6 shrink-0 items-center justify-center rounded-full border">
+          <ArrowLeft className="size-3.5" />
+        </span>
+      )}
+      {quiet ? <span className="min-w-0 truncate">{label}</span> : label}
     </>
   )
 

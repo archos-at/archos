@@ -8,7 +8,6 @@ backend:
           - "apps/agent-host/**"
           - "apps/files/**"
           - "packages/knowledge-layer/**"
-          - "packages/ris-adapter/**"
           - "packages/tavily-web-search/**"
           - "evals/**"
           - "pyproject.toml"

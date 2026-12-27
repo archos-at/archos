@@ -22,6 +22,7 @@ PROTOCOL_VERSION = "2025-11-25"
 ANSWER_MESSAGE_HEADER = "X-Answer-Message-Id"
 
 RUN_PROPOSALS_LEFT_HEADER = "X-Run-Proposals-Left"
+RUN_PROPOSAL_CAP = 20
 RUN_ID_HEADER = "X-Run-Id"
 
 run_proposals_left: ContextVar[int | None] = ContextVar("run_proposals_left", default=None)
@@ -195,12 +196,6 @@ def _result_text(message: dict[str, Any]) -> str:
     if not text and result.get("structuredContent") is not None:
         text = json.dumps(result["structuredContent"], ensure_ascii=False, separators=(",", ":"))
     return f"{ERROR_PREFIX}{text}" if result.get("isError") else text
-
-
-def call_tool(
-    name: str, arguments: dict[str, Any], envelope: SignedEnvelope, *, answer_message_id: str | None = None
-) -> str:
-    return call_tool_result(name, arguments, envelope, answer_message_id=answer_message_id).text
 
 
 def ask_as_program(

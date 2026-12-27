@@ -1,3 +1,4 @@
+// @disk-inputs: ../../configs/knowledge-packs/**, tests/fixtures/citation-lines/citations.json, tests/fixtures/citation-lines/lines.json, tests/fixtures/citation-lines/xa-citation-styles.json
 /**
  * @vitest-environment node
  *

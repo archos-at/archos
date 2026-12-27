@@ -22,58 +22,13 @@ from .envelope import undecidable
 from .geometry import PARALLEL_DOT
 from .geometry import VERTICAL_TOLERANCE
 from .geometry import dominant_vertical_plane
+from .geometry import larger_plan_face
+from .geometry import plan_silhouette
 from .geometry import triangle_normals_areas
 from .model import AIR_TYPES
 from .model import SpatialModel
 from .operators import COORDINATE_TOLERANCE
 from .operators import FURNISHING
-
-
-def _plan_footprint(triangles: np.ndarray) -> Any | None:
-    import shapely
-    import shapely.ops
-
-    if triangles is None or len(triangles) == 0:
-        return None
-    normals, _ = triangle_normals_areas(triangles)
-    best = None
-    for sign in (1.0, -1.0):
-        facing = triangles[normals[:, 2] * sign > 0.01]
-        if len(facing) == 0:
-            continue
-        polygons = []
-        for tri in facing:
-            polygon = shapely.Polygon(tri[:, :2])
-            if polygon.is_valid and polygon.area > 0:
-                polygons.append(polygon)
-        if not polygons:
-            continue
-        try:
-            union = shapely.ops.unary_union(polygons)
-        except Exception:
-            continue
-        if best is None or union.area > best.area:
-            best = union
-    return best
-
-
-def _plan_silhouette(triangles: np.ndarray) -> Any | None:
-    import shapely
-    import shapely.ops
-
-    if triangles is None or len(triangles) == 0:
-        return None
-    polygons = []
-    for tri in triangles:
-        polygon = shapely.Polygon(tri[:, :2])
-        if polygon.is_valid and polygon.area > 1e-9:
-            polygons.append(polygon)
-    if not polygons:
-        return None
-    try:
-        return shapely.ops.unary_union(polygons)
-    except Exception:
-        return None
 
 
 def _is_furnishing(element: Any) -> bool:
@@ -111,7 +66,7 @@ def _free_floor(model: SpatialModel, space: Any, skip: set[str] | None = None) -
     geo = model.geometry(space.GlobalId)
     if geo is None:
         return None
-    footprint = _plan_footprint(geo.triangles)
+    footprint = larger_plan_face(geo.triangles)
     if footprint is None or footprint.is_empty:
         return None
 
@@ -133,7 +88,7 @@ def _free_floor(model: SpatialModel, space: Any, skip: set[str] | None = None) -
         free.triangles += len(other.triangles)
         if free.triangles > FREE_FLOOR_MAX_TRIANGLES:
             return _too_many_triangles(model, space, free.triangles)
-        silhouette = _plan_silhouette(other.triangles)
+        silhouette = plan_silhouette(other.triangles)
         if silhouette is None:
             continue
         try:

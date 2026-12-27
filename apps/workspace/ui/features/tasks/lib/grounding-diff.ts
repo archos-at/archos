@@ -77,12 +77,10 @@ export function groundingChange(
   return { first: false, same, added, removed, newer, guidelinesAdded, guidelinesRemoved }
 }
 
-export function latestVersionDate(snapshot: GroundingSnapshot): string | null {
-  let latest: string | null = null
-  for (const doc of snapshot.documents) {
-    if (doc.versionAt && (latest === null || doc.versionAt > latest)) latest = doc.versionAt
-  }
-  return latest
+export function latestGrounded<Run extends { grounding?: GroundingSnapshot | null }>(
+  newestFirst: readonly Run[],
+): Run | null {
+  return newestFirst.find((run) => run.grounding != null) ?? null
 }
 
 export function versionsAsOf(run: { createdAt: string; grounding?: GroundingSnapshot | null }): string {

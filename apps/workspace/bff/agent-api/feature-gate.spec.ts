@@ -80,7 +80,7 @@ describe('an operation behind a feature flag on the door', () => {
   })
 
   it('offers the values of an operation behind the flag only where the organization holds it', () => {
-    expect(visibleVariants(without, documentRead)).toEqual(['text', 'visual', 'model'])
+    expect(visibleVariants(without, documentRead)).toEqual(['text', 'page', 'page-sources', 'visual', 'model'])
     expect(visibleVariants(holding, documentRead)).toEqual(expect.arrayContaining([...MEASURING_READS]))
   })
 
@@ -107,6 +107,18 @@ describe('an operation behind a feature flag on the door', () => {
     await callOperationTool(ctx(holding), { name: 'drawing-measure', input: { projectId: 'p1', operation: 'distance' } })
     expect(callBackendOperation).toHaveBeenCalledWith('drawing-measure', expect.anything(), holding.session, expect.anything())
     expect(describeOperation(ctx(holding), { name: 'drawing-change', variant: 'rooms-keep' }).isError).toBeUndefined()
+  })
+})
+
+describe('the decision log of an office', () => {
+  const values = (principal: AgentPrincipal) =>
+    visibleOperations(principal).flatMap((op) =>
+      ('variants' in op ? visibleVariants(principal, op) : [op.name]).filter((value) => /decision/.test(value) && !/decisions-settle/.test(value)).map((value) => `${op.name} ${value}`))
+
+  it('is offered to no agent until the office holds it', () => {
+    const logged = values(personOf([FEATURE_FLAGS.agentMcp, FEATURE_FLAGS.decisionLog])).filter((value) => !values(without).includes(value))
+    expect(logged).toEqual(expect.arrayContaining(['project-get decisions', 'memory-change decision-record']))
+    expect(values(without).filter((value) => /decision-record|project-get decisions/.test(value))).toEqual([])
   })
 })
 

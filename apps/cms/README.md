@@ -10,7 +10,7 @@ their LinkedIn posts. The website reads published posts from it on request
 ```bash
 task cms:dev           # the CMS on http://localhost:3100 against a throwaway Postgres, gone when you stop it
 task cms:up            # or the Compose profile `cms`, which keeps its data (deploy/compose)
-DATABASE_URL=… PAYLOAD_SECRET=… task cms:import -- apply   # the MDX posts
+DATABASE_URL=… PAYLOAD_SECRET=… task cms:import -- apply   # MDX posts changed since; a new CMS takes them over by itself
 cd apps/website && CMS_URL=http://localhost:3100 CMS_API_KEY=local-website-key CMS_PUBLIC_URL=http://localhost:3100 bun run dev
 ```
 
@@ -22,8 +22,8 @@ Change the collection, then write its migration against a throwaway database and
 commit both:
 
 ```bash
-bun run test:db -- npx --no-install payload migrate:create <what-changed>
-bun run generate   # the types and the admin panel's import map
+bash scripts/test-db.sh -- npx --no-install payload migrate:create <what-changed>
+bun run generate   # the types, the admin panel's import map and the posts a new CMS starts with
 ```
 
 **Upgrade.** Every `payload` and `@payloadcms/*` package moves to the same version

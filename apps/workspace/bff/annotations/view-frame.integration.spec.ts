@@ -8,9 +8,8 @@
  *   bash scripts/rls-test-db.sh --only bff/annotations/view-frame.integration.spec.ts
  *
  * What it proves: a model read before element boxes were stored gets them from its source the first
- * time a view on it is framed; a mark set on wall W-01 without a camera reads back with the camera
- * that frames W-01; and the backfill gives a view stored without a camera (as #2286 stored them)
- * its camera, once.
+ * time a view on it is framed; and a mark set on wall W-01 without a camera reads back with the camera
+ * that frames W-01.
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) runs it with the other suites.
  */
@@ -20,7 +19,6 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-
 
 const SOURCE = readFileSync(join(process.cwd(), 'tests', 'fixtures', 'ifc', 'sample-building-geometry.ifc'))
 const readModelSource = vi.fn(async () => SOURCE.buffer.slice(SOURCE.byteOffset, SOURCE.byteOffset + SOURCE.byteLength) as ArrayBuffer)
@@ -43,7 +41,6 @@ describe.skipIf(!url)('framing views on the server, against live Postgres', () =
   let place: typeof import('./view-place')
   let frame: typeof import('./view-frame')
   let viewpoints: typeof import('./viewpoint-repository')
-  let backfill: typeof import('./view-backfill')
   let repo: typeof import('./repository')
   let documentId = ''
   let NORTH_WALL = ''
@@ -78,7 +75,6 @@ describe.skipIf(!url)('framing views on the server, against live Postgres', () =
     place = await import('./view-place')
     frame = await import('./view-frame')
     viewpoints = await import('./viewpoint-repository')
-    backfill = await import('./view-backfill')
     repo = await import('./repository')
     const { extractIfcModel } = await import('@/lib/bim/extract')
     const { completeBimModel, startBimModel } = await import('@/lib/bim/extraction-repository')
@@ -109,23 +105,5 @@ describe.skipIf(!url)('framing views on the server, against live Postgres', () =
 
     await place.placeMarkViews(session(), doc(), [viewOf([NORTH_WALL])])
     expect(readModelSource).toHaveBeenCalledTimes(1)
-  }, 60_000)
-
-  it('gives a view stored without a camera its camera, once', async () => {
-    const [mark] = await markOnView([viewOf([NORTH_WALL])])
-    const before = await viewpoints.viewpointsOf(ORG, mark!.id)
-    expect(before[0]?.camera).toBeNull()
-
-    const first = await backfill.frameCameraLessViews()
-    expect(first.complete).toBe(true)
-    const [after] = await viewpoints.viewpointsOf(ORG, mark!.id)
-    expect(after?.camera).toEqual(frame.frameBox(NORTH_WALL_BOX))
-
-    await backfill.frameCameraLessViews()
-    const mine = await fixtures.platform<{ n: number }>(
-      'count this organization’s views without a camera',
-      sql`SELECT count(*)::int AS n FROM annotation_viewpoints WHERE organization_id = ${ORG} AND camera IS NULL`
-    )
-    expect(Array.from(mine)[0]?.n).toBe(0)
   }, 60_000)
 })

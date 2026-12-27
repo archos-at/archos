@@ -9,7 +9,6 @@ from knowledge_layer.vector_store import OFFICE_FIELD
 from knowledge_layer.vector_store import PassageSource
 from knowledge_layer.vector_store import ScopeRead
 from knowledge_layer.vector_store import candidate_counts
-from knowledge_layer.vector_store import enrichment
 from knowledge_layer.vector_store import find_similar
 from knowledge_layer.vector_store import find_text
 from knowledge_layer.vector_store import grouped_search
@@ -118,8 +117,8 @@ def test_a_corpus_read_with_no_office_reads_the_corpus(local):
 
 @pytest.fixture
 def two_offices(qdrant_store):
-    write(PROJECT, [record(TEXT, "A.pdf")], {"organization_id": OFFICE_A})
-    write(PROJECT, [record(TEXT, "B.pdf")], {"organization_id": OFFICE_B})
+    write(PROJECT, [record(TEXT, "A.pdf")], {OFFICE_FIELD: OFFICE_A})
+    write(PROJECT, [record(TEXT, "B.pdf")], {OFFICE_FIELD: OFFICE_B})
     write(PROJECT, [record(TEXT, "Legacy.pdf")])
     return qdrant_store
 
@@ -195,7 +194,7 @@ def test_every_search_refuses_a_tenant_read_without_an_office(two_offices):
 
 
 def test_a_corpus_search_with_no_office_works(qdrant_store):
-    write(CORPUS, [record(TEXT, "OIB.pdf")], {"organization_id": "org_platform"})
+    write(CORPUS, [record(TEXT, "OIB.pdf")], {OFFICE_FIELD: "org_platform"})
 
     hits = hybrid_search(qdrant_store, [CORPUS], office_id=None, vector=vector(TEXT), lexical_text=TEXT, limit=3)
 
@@ -221,37 +220,10 @@ class TestTheRetrieversOffice:
 
 
 class TestTheLicenceMark:
-    def test_an_ingest_job_naming_the_mark_writes_it(self):
-        config = {"organization_id": OFFICE_A, "licence_class": "licensed", "knowledge_edition_id": "ed-2026"}
-
-        base = enrichment(PROJECT, config)
-
-        assert base[LICENCE_CLASS_FIELD] == "licensed"
-        assert base[KNOWLEDGE_EDITION_FIELD] == "ed-2026"
-
-    def test_the_seams_attestation_and_quote_cap_ride_along(self):
-        config = {"licence_class": "licensed", "ai_processing_attested": False, "quote_max_chars": 400}
-
-        base = enrichment(PROJECT, config)
-
-        assert base["ai_processing_attested"] is False and base["quote_max_chars"] == 400
-
-    def test_a_cap_that_is_no_positive_count_is_left_out(self):
-        for cap in (0, -5, "400", True):
-            assert "quote_max_chars" not in enrichment(PROJECT, {"quote_max_chars": cap})
-
-    def test_a_job_naming_no_mark_writes_none(self):
-        base = enrichment(PROJECT, {"organization_id": OFFICE_A})
-
-        assert LICENCE_CLASS_FIELD not in base and KNOWLEDGE_EDITION_FIELD not in base
-
-    def test_an_unknown_licence_class_is_left_out(self):
-        assert LICENCE_CLASS_FIELD not in enrichment(PROJECT, {"licence_class": "free_for_all"})
-
     def test_a_marked_file_is_found_by_its_mark(self, qdrant_store):
-        marked = {"organization_id": OFFICE_A, LICENCE_CLASS_FIELD: "public_open", KNOWLEDGE_EDITION_FIELD: "ed-1"}
+        marked = {OFFICE_FIELD: OFFICE_A, LICENCE_CLASS_FIELD: "public_open", KNOWLEDGE_EDITION_FIELD: "ed-1"}
         write(PROJECT, [record(TEXT, "A.pdf")], marked)
-        write(PROJECT, [record("Andere Seite", "Other.pdf")], {"organization_id": OFFICE_A})
+        write(PROJECT, [record("Andere Seite", "Other.pdf")], {OFFICE_FIELD: OFFICE_A})
 
         assert qdrant_store.count(PROJECT, {LICENCE_CLASS_FIELD: "public_open"}) == 1
         assert qdrant_store.count(PROJECT, {KNOWLEDGE_EDITION_FIELD: "ed-1"}) == 1

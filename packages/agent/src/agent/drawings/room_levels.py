@@ -14,6 +14,7 @@ from shapely.strtree import STRtree
 
 from agent.drawings import sheet_lines
 from agent.drawings import sheet_room
+from agent.drawings.grouping import joined
 from agent.drawings.sheet_figures import scale_ratio
 from agent.drawings.sheet_room import MAX_OPENING_M
 from agent.drawings.sheet_room import MAX_ROOM_SHARE_OF_PAGE
@@ -93,18 +94,10 @@ def stamps_inside(sheet: Sheet, polygon: Polygon, anchor: Point) -> tuple[Stamp,
     return tuple(sorted(stamps, key=lambda stamp: math.dist(stamp.place, anchor)))
 
 
-def _root(parent: list[int], node: int) -> int:
-    while parent[node] != node:
-        parent[node] = parent[parent[node]]
-        node = parent[node]
-    return node
-
-
 def _clusters(pairs: np.ndarray, size: int) -> list[int]:
-    parent = list(range(size))
-    for first, second in zip(pairs[0], pairs[1], strict=True):
-        parent[_root(parent, int(first))] = _root(parent, int(second))
-    return [_root(parent, node) for node in range(size)]
+    groups = joined(size, ((int(first), int(second)) for first, second in zip(pairs[0], pairs[1], strict=True)))
+    label = {node: number for number, members in enumerate(groups) for node in members}
+    return [label[node] for node in range(size)]
 
 
 def _holding(tree: STRtree, places: np.ndarray) -> set[int]:

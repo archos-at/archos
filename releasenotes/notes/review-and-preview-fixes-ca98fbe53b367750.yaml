@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    Reviews and file previews keep what you typed when something fails or the page reloads behind a dialog, and a late answer or a place looked at in one file no longer carries over to the next.
+  - >
+    Guests of a review can now reply to the items shared with them, and are no longer offered chat or export, which did not work for them.

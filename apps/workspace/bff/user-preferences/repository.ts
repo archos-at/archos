@@ -19,19 +19,22 @@ export async function findUserPreferences(
   return (row?.prefs as Record<string, unknown> | undefined) ?? null
 }
 
-export async function upsertUserPreferences(
+/** Lets one change at a time read and write a person's row, so that none puts back what another just replaced. */
+export async function changeUserPreferences(
   workosUserId: string,
   organizationId: string,
-  prefs: Record<string, unknown>,
-): Promise<void> {
+  patchFor: (current: Record<string, unknown>) => Record<string, unknown>,
+): Promise<Record<string, unknown>> {
   const db = getDb()
-  await withTenant({ organizationId, userId: workosUserId }, () =>
-    db
-      .insert(userPreferences)
-      .values({ workosUserId, prefs })
-      .onConflictDoUpdate({
-        target: userPreferences.workosUserId,
-        set: { prefs },
-      }),
+  const ownRow = eq(userPreferences.workosUserId, workosUserId)
+  return withTenant({ organizationId, userId: workosUserId }, () =>
+    db.transaction(async (tx) => {
+      await tx.insert(userPreferences).values({ workosUserId }).onConflictDoNothing()
+      const [row] = await tx.select({ prefs: userPreferences.prefs }).from(userPreferences).where(ownRow).for('update')
+      const current = (row?.prefs as Record<string, unknown> | undefined) ?? {}
+      const prefs = { ...current, ...patchFor(current) }
+      await tx.update(userPreferences).set({ prefs }).where(ownRow)
+      return prefs
+    }),
   )
 }

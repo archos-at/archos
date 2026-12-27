@@ -31,7 +31,7 @@ own() {
   while IFS= read -r manifest; do
     drop_link "$root/$(dirname "$manifest")/node_modules"
   done < <(git -C "$root" ls-files 'package.json' '*/package.json')
-  [ -d "$root/.venv" ] && [ -d "$root/apps/workspace/node_modules" ] && return
+  installed && return
   local free_mb
   free_mb="$(df -Pm "$root" | awk 'NR==2 {print $4}')"
   [ "$free_mb" -ge "$min_free_mb" ] ||
@@ -42,6 +42,15 @@ drop_link() {
   [ -L "$1" ] || return 0
   say "$1 was a link to $(readlink "$1"); this checkout gets its own"
   rm "$1"
+}
+
+installed() { [ -d "$root/.venv" ] && [ -d "$root/apps/workspace/node_modules" ]; }
+
+first_session() {
+  local git_dir
+  git_dir="$(git -C "$root" rev-parse --absolute-git-dir)"
+  [ "$git_dir" != "$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)" ] || return 0
+  installed || say "$root is a fresh worktree with nothing installed (.venv, node_modules): run task setup before tests or a commit"
 }
 
 hook_names=(pre-commit reference-transaction)
@@ -89,5 +98,6 @@ case "$command" in
   own) own ;;
   hooks) hooks ;;
   check) check ;;
-  *) die "usage: checkout.sh own | hooks | check | run <command> [arguments]" ;;
+  first-session) first_session ;;
+  *) die "usage: checkout.sh own | hooks | check | first-session | run <command> [arguments]" ;;
 esac

@@ -76,6 +76,20 @@ describe('useSettleTrackedUploads', () => {
       expect(trackedStatus('local-1')).toBe('success')
     })
 
+    it('leaves the tray when its document is gone', async () => {
+      vi.useFakeTimers()
+      const row = upload({})
+      useDocumentsStore.setState({ trackedFiles: [row, upload({ id: 'local-2', serverFileId: 'doc-2' })] })
+      const fetcher = vi.fn(async () => new Response(null, { status: 404 }))
+
+      renderHook(() => useSettleTrackedUploads([], [row], { fetcher: fetcher as unknown as typeof fetch }))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(4_000)
+      })
+
+      expect(useDocumentsStore.getState().trackedFiles.map((file) => file.id)).toEqual(['local-2'])
+    })
+
     it('asks nothing for a row the listing already answers for', async () => {
       vi.useFakeTimers()
       const row = upload({})

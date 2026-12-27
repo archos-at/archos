@@ -26,7 +26,8 @@ vi.mock('@/lib/project-intake/service', () => ({
 vi.mock('@/lib/project-intake/proposal-service', () => ({ decideProposal: vi.fn() }))
 
 import { ConflictError, NotFoundError } from '@/lib/api/errors'
-import { createProjectIntakeClient, ProjectIntakeRequestError } from '@/lib/project-intake/client'
+import { RequestError } from '@/lib/api/json-client'
+import { createProjectIntakeClient } from '@/lib/project-intake/client'
 import {
   applyBuildingOperation,
   applyIntakeDecisions,
@@ -149,7 +150,7 @@ describe('POST /api/projects/[id]/intake', () => {
   it('carries the refusal’s reason to the client', async () => {
     vi.mocked(startIntakeRun).mockRejectedValue(new ConflictError('closed', { reason: 'project-closed' }))
     const refused = client.start(PROJECT, { scope: 'new' })
-    await expect(refused).rejects.toBeInstanceOf(ProjectIntakeRequestError)
+    await expect(refused).rejects.toBeInstanceOf(RequestError)
     await expect(refused).rejects.toMatchObject({ status: 409, code: 'CONFLICT', reason: 'project-closed' })
   })
 })

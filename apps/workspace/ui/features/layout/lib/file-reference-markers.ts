@@ -1,6 +1,6 @@
-import type { Link, Parent, PhrasingContent, Root, Text } from 'mdast'
+import type { Link, Root } from 'mdast'
 import { fileReferenceHref } from '@/features/chat/lib/file-references'
-import { OPAQUE_TO_MARKERS } from './citation-markers'
+import { linkText } from './citation-markers'
 
 export interface FileReferenceOptions {
   fileNames: readonly string[]
@@ -11,7 +11,13 @@ export const remarkFileReferences =
   (tree: Root): void => {
     const names = fileNames.filter((name) => name.trim().length > 0)
     if (names.length === 0) return
-    linkFileNames(tree, names)
+    linkText(tree, (value) =>
+      claimedSpans(value, names).map(({ start, end }) => ({
+        start,
+        end,
+        link: fileReferenceLink(value.slice(start, end)),
+      }))
+    )
   }
 
 const BOUNDARY_BEFORE = /[\p{L}\p{N}_./\\-]/u
@@ -23,27 +29,6 @@ const standsAlone = (value: string, start: number, end: number): boolean => {
   if (before && BOUNDARY_BEFORE.test(before)) return false
   if (after && BOUNDARY_AFTER.test(after)) return false
   return true
-}
-
-const linkFileNames = (parent: Parent, fileNames: readonly string[]): void => {
-  const rewritten: PhrasingContent[] = []
-  let changed = false
-
-  for (const child of parent.children) {
-    if (child.type === 'text') {
-      const parts = splitFileNames(child, fileNames)
-      if (parts) {
-        rewritten.push(...parts)
-        changed = true
-        continue
-      }
-    } else if ('children' in child && !OPAQUE_TO_MARKERS.has(child.type)) {
-      linkFileNames(child, fileNames)
-    }
-    rewritten.push(child as PhrasingContent)
-  }
-
-  if (changed) parent.children = rewritten as Parent['children']
 }
 
 interface Span {
@@ -85,21 +70,6 @@ const claimedSpans = (value: string, fileNames: readonly string[]): Span[] => {
   }
 
   return claimed.sort((a, b) => a.start - b.start)
-}
-
-const splitFileNames = (node: Text, fileNames: readonly string[]): PhrasingContent[] | null => {
-  const spans = claimedSpans(node.value, fileNames)
-  if (spans.length === 0) return null
-
-  const parts: PhrasingContent[] = []
-  let cursor = 0
-  for (const { start, end } of spans) {
-    if (start > cursor) parts.push({ type: 'text', value: node.value.slice(cursor, start) })
-    parts.push(fileReferenceLink(node.value.slice(start, end)))
-    cursor = end
-  }
-  if (cursor < node.value.length) parts.push({ type: 'text', value: node.value.slice(cursor) })
-  return parts
 }
 
 const fileReferenceLink = (label: string): Link => ({

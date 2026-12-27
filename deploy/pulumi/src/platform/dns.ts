@@ -4,16 +4,11 @@ import type { DeployConfig } from '../config'
 
 export const TTL_AUTOMATIC = 1;
 
-export const UNROUTABLE_PLACEHOLDER = "192.0.2.1";
-
 export interface ManagedDns {
-  provider: cloudflare.Provider;
   hostRecords: cloudflare.DnsRecord[];
   formerHostRecords: cloudflare.DnsRecord[];
   baselineRecords: cloudflare.DnsRecord[];
-  apexRedirect?: { placeholder: cloudflare.DnsRecord; ruleset: cloudflare.Ruleset };
   wwwRedirect?: cloudflare.Ruleset;
-  formerWwwRedirect?: cloudflare.Ruleset;
 }
 
 export function managedHosts(args: {
@@ -67,10 +62,7 @@ export function installDns(cfg: DeployConfig): ManagedDns | undefined {
   const formerHostRecords = dns.formerHosts.map((host) => aRecord(host, dns.formerZoneId));
 
   const baselineRecords: cloudflare.DnsRecord[] = [];
-  let apexRedirect: ManagedDns["apexRedirect"];
-
   let wwwRedirect: ManagedDns["wwwRedirect"];
-  let formerWwwRedirect: ManagedDns["formerWwwRedirect"];
 
   if (dns.zoneBaseline) {
     const servesApex = dns.hosts.includes(dns.zoneName);
@@ -79,7 +71,7 @@ export function installDns(cfg: DeployConfig): ManagedDns | undefined {
     const current = zoneBaseline(suffix, {
       zoneId: dns.zoneId,
       zoneName: dns.zoneName,
-      proxied: dns.apexRedirectTo !== undefined || servesApex,
+      proxied: servesApex,
       dmarc: dns.dmarc,
       wwwRedirect: servesApex,
     }, dns.ttl, opts);
@@ -94,57 +86,10 @@ export function installDns(cfg: DeployConfig): ManagedDns | undefined {
         wwwRedirect: true,
       }, dns.ttl, opts);
       baselineRecords.push(...kept.records);
-      formerWwwRedirect = kept.wwwRedirect;
     }
-
-    if (dns.apexRedirectTo !== undefined) {
-      const placeholder = new cloudflare.DnsRecord(
-        "dns-apex-placeholder",
-        {
-          zoneId: dns.zoneId,
-          name: dns.zoneName,
-          type: "A",
-          content: UNROUTABLE_PLACEHOLDER,
-          proxied: true,
-          ttl: TTL_AUTOMATIC,
-          comment: "Redirect placeholder — never receives traffic (Pulumi)",
-        },
-        opts,
-      );
-
-      const hosts = [dns.zoneName, `www.${dns.zoneName}`].map((h) => `"${h}"`).join(" ");
-      const ruleset = new cloudflare.Ruleset(
-        "dns-apex-redirect",
-        {
-          zoneId: dns.zoneId,
-          name: "apex-redirect",
-          kind: "zone",
-          phase: "http_request_dynamic_redirect",
-          description: `Apex and www to ${dns.apexRedirectTo} until a stack owns ${dns.zoneName}`,
-          rules: [
-            {
-              action: "redirect",
-              expression: `http.host in {${hosts}}`,
-              description: "Apex placeholder redirect",
-              actionParameters: {
-                fromValue: {
-                  targetUrl: { value: dns.apexRedirectTo },
-                  statusCode: 302,
-                  preserveQueryString: true,
-                },
-              },
-            },
-          ],
-        },
-        opts,
-      );
-
-      apexRedirect = { placeholder, ruleset };
-    }
-
   }
 
-  return { provider, hostRecords, formerHostRecords, baselineRecords, apexRedirect, wwwRedirect, formerWwwRedirect };
+  return { hostRecords, formerHostRecords, baselineRecords, wwwRedirect };
 }
 
 function zoneBaseline(

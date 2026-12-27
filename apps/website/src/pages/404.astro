@@ -14,4 +14,4 @@ const gone = fate?.status === 410;
 Astro.response.status = gone ? 410 : 404;
 ---
 
-<NotFoundView locale={localeFromUrl(Astro.url)} gone={gone} />
+<NotFoundView locale={localeFromUrl(Astro.url)} reason={gone ? 'gone' : undefined} />

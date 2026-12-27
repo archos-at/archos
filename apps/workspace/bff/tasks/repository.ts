@@ -1,18 +1,22 @@
 import 'server-only'
 import { and, desc, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import type { DayInZone } from '@/lib/day-bound'
 import { getDb } from '@/lib/db'
+import { fromDayOn } from '@/lib/db/predicates'
 import { withTenant } from '@/lib/db/tenant-context'
 import { CURSOR_TIMESTAMP_FORMAT, type DocumentListCursor } from '@/lib/documents/list-cursor'
 import { SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
 import type { TaskRunReviewFilter } from './task-wire'
-import { TASK_RUN_LIFECYCLE, type TaskKind } from './task-vocabulary'
+import { RUN_STATUSES_WITH_A_JOB, TASK_RUN_LIFECYCLE, type TaskKind } from './task-vocabulary'
 import { projects } from '@/lib/db/schema/projects'
 import { documents } from '@/lib/db/schema/documents'
+import { conversations } from '@/lib/db/schema/conversations'
+import { messages } from '@/lib/db/schema/messages'
+import { conversationOpenToProjectReaders } from '@/lib/conversations/repository'
 import { taskDefinitions, taskRuns, type NewTaskDefinition, type NewTaskRun, type TaskDefinition, type TaskRun, type TaskRunStatus } from '@/lib/db/schema/task-model'
+import { isUuid } from '@/lib/ids'
 
 export const REJECTED_REVIEWS_CARRIED = 3
-
-export const RUN_LIST_LIMIT = 100
 
 export async function insertDefinition(values: NewTaskDefinition): Promise<TaskDefinition> {
   const db = getDb()
@@ -91,6 +95,7 @@ export interface RunPageFilter {
   kind?: TaskKind
   status?: TaskRunStatus
   review?: TaskRunReviewFilter
+  since?: DayInZone | null
 }
 
 function reviewCondition(review: TaskRunReviewFilter | undefined): SQL | undefined {
@@ -118,6 +123,7 @@ export async function listRunPage(
         options.kind ? eq(taskRuns.kind, options.kind) : undefined,
         options.status ? eq(taskRuns.status, options.status) : undefined,
         reviewCondition(options.review),
+        options.since ? fromDayOn(taskRuns.createdAt, options.since) : undefined,
         afterCursor(taskRuns.createdAt, taskRuns.id, options.cursor),
       ),
     )
@@ -254,13 +260,11 @@ export interface SubjectDocumentPlace {
 
 const SUBJECT_LOOKUP_LIMIT = 500
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
 export async function findSubjectDocumentPlaces(
   organizationId: string,
   documentIds: readonly string[],
 ): Promise<Map<string, SubjectDocumentPlace>> {
-  const uuids = [...new Set(documentIds)].filter((id) => UUID_PATTERN.test(id)).slice(0, SUBJECT_LOOKUP_LIMIT)
+  const uuids = [...new Set(documentIds)].filter((id) => isUuid(id)).slice(0, SUBJECT_LOOKUP_LIMIT)
   if (uuids.length === 0) return new Map()
   const db = getDb()
   const rows = await db
@@ -272,7 +276,7 @@ export async function findSubjectDocumentPlaces(
 }
 
 export async function listRunsByIds(organizationId: string, runIds: readonly string[]): Promise<TaskRun[]> {
-  const uuids = [...new Set(runIds)].filter((id) => UUID_PATTERN.test(id)).slice(0, SUBJECT_LOOKUP_LIMIT)
+  const uuids = [...new Set(runIds)].filter((id) => isUuid(id)).slice(0, SUBJECT_LOOKUP_LIMIT)
   if (uuids.length === 0) return []
   const db = getDb()
   return db
@@ -306,22 +310,6 @@ export async function findRunInProject(
     )
     .limit(1)
   return row ?? null
-}
-
-export async function listRunsInProject(
-  projectId: string,
-  organizationId: string,
-  limit = RUN_LIST_LIMIT,
-): Promise<TaskRun[]> {
-  const db = getDb()
-  return db
-    .select()
-    .from(taskRuns)
-    .where(
-      and(eq(taskRuns.projectId, projectId), eq(taskRuns.organizationId, organizationId)),
-    )
-    .orderBy(desc(taskRuns.createdAt))
-    .limit(limit)
 }
 
 export async function countActiveRunsInProject(projectId: string, organizationId: string): Promise<number> {
@@ -394,7 +382,8 @@ const ACTIVE_RUN_STATUSES = TASK_RUN_LIFECYCLE.liveStates
 export async function closeActiveRun(
   runId: string,
   organizationId: string,
-  patch: Pick<NewTaskRun, 'status' | 'error'>,
+  patch: Pick<NewTaskRun, 'status' | 'error' | 'filingStatus'>,
+  from: readonly TaskRunStatus[] = ACTIVE_RUN_STATUSES,
 ): Promise<TaskRun | null> {
   const db = getDb()
   const [row] = await db
@@ -404,7 +393,22 @@ export async function closeActiveRun(
       and(
         eq(taskRuns.id, runId),
         eq(taskRuns.organizationId, organizationId),
-        inArray(taskRuns.status, [...ACTIVE_RUN_STATUSES]),
+        inArray(taskRuns.status, [...from]),
+      ),
+    )
+    .returning()
+  return row ?? null
+}
+
+export async function markRunWaiting(runId: string, organizationId: string): Promise<TaskRun | null> {
+  const [row] = await getDb()
+    .update(taskRuns)
+    .set({ status: 'waiting', updatedAt: new Date() })
+    .where(
+      and(
+        eq(taskRuns.id, runId),
+        eq(taskRuns.organizationId, organizationId),
+        inArray(taskRuns.status, [...TASK_RUN_LIFECYCLE.sourcesOf('ask')]),
       ),
     )
     .returning()
@@ -420,7 +424,7 @@ export async function claimRunsToReconcile(
   const due = db
     .select({ id: taskRuns.id })
     .from(taskRuns)
-    .where(and(inArray(taskRuns.status, [...ACTIVE_RUN_STATUSES]), lt(age, checkedBefore.toISOString())))
+    .where(and(inArray(taskRuns.status, [...RUN_STATUSES_WITH_A_JOB]), lt(age, checkedBefore.toISOString())))
     .orderBy(age)
     .limit(limit)
     .for('update', { skipLocked: true })
@@ -481,4 +485,43 @@ export async function listRejectedReviewsForDefinition(
     )
     .orderBy(desc(taskRuns.reviewedAt))
     .limit(REJECTED_REVIEWS_CARRIED)
+}
+
+export async function findPreviousResult(
+  definitionId: string,
+  organizationId: string,
+  onlyForItsCreator: boolean,
+): Promise<{ runAt: Date; report: string } | null> {
+  const [row] = await getDb()
+    .select({ runAt: taskRuns.createdAt, report: messages.content })
+    .from(taskRuns)
+    .innerJoin(
+      messages,
+      and(
+        eq(messages.id, sql`coalesce(${taskRuns.resultMessageId}, ${taskRuns.runMessageId})`),
+        eq(messages.conversationId, taskRuns.conversationId),
+        eq(messages.organizationId, taskRuns.organizationId),
+      ),
+    )
+    .innerJoin(
+      conversations,
+      and(eq(conversations.id, messages.conversationId), eq(conversations.organizationId, messages.organizationId)),
+    )
+    .where(
+      and(
+        eq(taskRuns.definitionId, definitionId),
+        eq(taskRuns.organizationId, organizationId),
+        eq(taskRuns.status, 'succeeded'),
+        sql`${taskRuns.review} IS DISTINCT FROM 'rejected'`,
+        sql`btrim(${messages.content}) <> ''`,
+        onlyForItsCreator
+          ? or(eq(conversations.visibility, 'project'), sql`${taskRuns.plan} -> 'brief' ->> 'scope' = 'me'`)
+          : eq(conversations.visibility, 'project'),
+        isNull(conversations.deletedAt),
+        conversationOpenToProjectReaders(),
+      ),
+    )
+    .orderBy(desc(taskRuns.createdAt))
+    .limit(1)
+  return row ?? null
 }

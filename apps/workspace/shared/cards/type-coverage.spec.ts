@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/cards/schemas.json, ../contracts/cards/schemas.json, contracts/cards/schemas.json
 /**
  * @vitest-environment node
  */

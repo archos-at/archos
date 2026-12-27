@@ -36,3 +36,28 @@ export function fencedBlock(text: string, info = 'text'): string {
   const fence = '`'.repeat(Math.max(3, longestRun + 1))
   return `${fence}${info}\n${text}\n${fence}`
 }
+
+export interface Stretch {
+  readonly code: boolean
+  readonly text: string
+}
+
+export function stretchesOf(source: string, options: CodeFenceOptions = {}): Stretch[] {
+  const stretches: { code: boolean; lines: string[] }[] = []
+  let fence: CodeFence | null = null
+  const add = (code: boolean, line: string) => {
+    const last = stretches[stretches.length - 1]
+    if (last?.code === code) last.lines.push(line)
+    else stretches.push({ code, lines: [line] })
+  }
+  for (const line of source.split('\n')) {
+    if (fence) {
+      add(true, line)
+      if (closesCodeFence(line, fence, options)) fence = null
+      continue
+    }
+    fence = openingCodeFence(line.replace(/^([ \t]*)[-*+] /, '$1  '), options)
+    add(fence !== null, line)
+  }
+  return stretches.map(({ code, lines }) => ({ code, text: lines.join('\n') }))
+}

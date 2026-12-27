@@ -39,7 +39,7 @@ const SECTIONS = {
 
 function view(state: SearchUrlState): ReactElement {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <SearchReturnProvider>
       <SearchWorkspaceView
         surface={{ kind: 'office' }}

@@ -12,9 +12,9 @@ import {
   isShelfRoutes,
   shelvesOf,
 } from './operation'
-import { placeFields, withStrayField } from './flat-input'
-import { isObject } from './input-fields'
-import { SHELF_WORD, applyShelfWord, isShelfValue, shelfChoices, shelfRefusalText } from './shelf-word'
+import { PROJECT_ID, placeFields, withStrayField } from './flat-input'
+import { isRecord } from './json-record'
+import { SHELF_WORD, applyShelfWord, isShelfValue, shelfChoices, shelfRefusalText, twoShelves, withProjectAsShelf } from './shelf-word'
 
 export interface RoutedCall {
   readonly op: AgentOperation
@@ -102,7 +102,8 @@ type Given = Readonly<Record<string, unknown>>
 const without = (given: Given, ...names: readonly string[]): Given =>
   Object.fromEntries(Object.entries(given).filter(([name]) => !names.includes(name)))
 
-function placedOn(op: AgentOperation, given: Given, subject: string, variant?: string): RoutedCall | CallRefusal {
+function placedOn(op: AgentOperation, sent: Given, subject: string, variant?: string): RoutedCall | CallRefusal {
+  const given = op.shelfSelector ? withProjectAsShelf(sent) : sent
   const named = variant === undefined ? {} : { variant }
   const placed = placeFields(op, op.shelfSelector ? without(given, SHELF_WORD) : given)
   if ('twice' in placed) return { refusal: `${subject} got "${placed.twice}" twice, with different values: send it once`, about: 'twice' }
@@ -116,29 +117,32 @@ interface ShelfNamed {
   readonly rest: Given
 }
 
+const SHELF_IDS = [PROJECT_ID, 'id'] as const
+
 function shelfNamedIn(given: Given): ShelfNamed {
-  const params = isObject(given.params) ? given.params : {}
-  const ids = [given.id, params.id].filter((id) => id !== undefined)
-  const shelf = given[SHELF_WORD] ?? ids[0]
-  const stray = ids.find((id) => id !== shelf)
-  const inner = without(params, 'id')
+  const params = isRecord(given.params) ? given.params : {}
+  const ids = SHELF_IDS.flatMap((name) => [given[name], params[name]].flatMap((id) => (id === undefined ? [] : [{ name, id }])))
+  const shelf = given[SHELF_WORD] ?? ids[0]?.id
+  const strays = Object.fromEntries(ids.filter(({ id }) => id !== shelf).map(({ name, id }) => [name, id]))
+  const inner = without(params, ...SHELF_IDS)
   const rest = {
-    ...without(given, SHELF_WORD, 'id', 'params'),
+    ...without(given, SHELF_WORD, 'params', ...SHELF_IDS),
     ...(Object.keys(inner).length > 0 ? { params: inner } : {}),
-    ...(stray === undefined ? {} : { id: stray }),
+    ...strays,
   }
   return { shelf: typeof shelf === 'string' && shelf.trim() !== '' ? shelf.trim() : undefined, rest }
 }
 
 function placedOnShelf(op: MergedOperation, routes: ShelfRoutes, given: Given, variant: string): RoutedCall | CallRefusal {
   const subject = `${op.name} ${op.discriminator} ${variant}`
-  const { shelf, rest } = shelfNamedIn(given)
+  const { shelf, rest } = shelfNamedIn(withProjectAsShelf(given))
   if (!isShelfValue(shelf)) return { refusal: shelfRefusalText(subject, shelf, routes.personal !== undefined), about: 'shelf' }
   if (shelf === OFFICE_SHELF) return placedOn(routes.office, rest, subject, variant)
   if (shelf === PERSONAL_SHELF) {
     return routes.personal ? placedOn(routes.personal, rest, subject, variant) : { refusal: noPersonalShelf(op, variant, routes), about: 'shelf' }
   }
-  const { id, ...others } = rest
+  const { id, [PROJECT_ID]: other, ...others } = rest
+  if (other !== undefined) return { refusal: twoShelves(subject, shelf, `another ${PROJECT_ID}`), about: 'shelf' }
   const routed = placedOn(routes.project, others, subject, variant)
   if ('refusal' in routed) return routed
   const input = { ...routed.input, params: { ...routed.input.params, id: shelf } }

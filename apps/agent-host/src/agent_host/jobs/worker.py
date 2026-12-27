@@ -6,7 +6,7 @@ import os
 
 from agent.common.data_flow_register import assert_no_latent_vendor
 from agent.common.residency import assert_residency
-from agent.knowledge.leader_lock import require_direct_dsns
+from agent.knowledge.leader_lock import require_direct_dsn
 
 from . import payload_crypto
 from . import run_ownership
@@ -108,7 +108,7 @@ async def record_exhausted_verdict(db_url: str, job_id: str) -> None:
 
 def main() -> None:
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
-    require_direct_dsns(listen=False)
+    require_direct_dsn()
     assert_no_latent_vendor()
     assert_residency()  # no model call outside the cell's zone (ADR-0167)
     from .research_workflow import run_worker

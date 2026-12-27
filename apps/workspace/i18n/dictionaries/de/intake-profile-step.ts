@@ -2,18 +2,7 @@ import type { en } from '../en'
 
 export const intakeProfileStep: typeof en.intakeProfileStep = {
   heading: 'Steckbrief',
-  confidence: {
-    confirmed: 'Bestätigt',
-    ownAnswer: 'Ihre Angabe',
-    contested: '{count} verschiedene Werte gefunden',
-    corroborated: 'Vorschlag, {count} Quellen stimmen überein',
-    single: 'Vorschlag aus einer Quelle',
-    unsupported: 'Vorschlag ohne Beleg',
-  },
   excerpt: {
-    show: 'Ausschnitt',
-    showAria: 'Ausschnitt aus {name}, Seite {page} zeigen',
-    hideAria: 'Ausschnitt aus {name}, Seite {page} ausblenden',
     figure: 'Ausschnitt aus {name}, Seite {page}',
     loading: 'Die Seite wird geladen …',
     wholePage: 'Die Stelle lässt sich auf der Seite nicht markieren. Sie sehen die ganze Seite.',
@@ -165,7 +154,7 @@ export const intakeProfileStep: typeof en.intakeProfileStep = {
     applicability: {
       check: 'zu prüfen',
       applies: 'Gilt für dieses Projekt wegen: {facts}.',
-      open: 'Ob sie für dieses Projekt gilt, hängt ab von: {facts}. Sobald das bekannt ist, steht es hier.',
+      open: 'Ob sie für dieses Projekt gilt, hängt ab von: {facts}. Sobald das bestätigt ist, steht es hier.',
       case: 'Ob ihr Anwendungsbereich dieses Projekt erfasst, entscheidet der Einzelfall.',
       provision: 'Grundlage: {provision}',
     },

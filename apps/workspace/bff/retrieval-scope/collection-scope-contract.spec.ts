@@ -8,8 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { expectGenerated } from '@/test-utils/generated-file'
-import { encodeCollectionScopeHeader } from './collection-scope-request'
-import type { ScopedCollection } from './collection-scope'
+import { encodeCollectionScopeHeader, type ScopedCollection } from './collection-scope'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const FIXTURE = resolve(HERE, '../../../../tests/fixtures/collection_scope/scope_header.json')

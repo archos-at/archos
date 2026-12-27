@@ -95,7 +95,6 @@ class FolderCardDraft:
     abstract: str
     key_facts: tuple[KeyFact, ...]
     abstract_hash: str
-    dropped_facts: int = 0
 
 
 class GenerationRejected(ValueError):
@@ -340,15 +339,19 @@ async def generate(
 
 
 _ABBREVIATIONS = re.compile(
-    r"\b(z\. ?B|u\. ?a|d\. ?h|bzw|ca|inkl|vgl|gem|lt|Nr|Abs|Art|Pkt|Hr|Fr|Dipl|Ing|Mag|Dr|bspw|ggf|evtl)\.",
+    r"\b(z\. ?B|u\. ?a|d\. ?h|bzw|ca|inkl|vgl|gem|lt|Nr|Abs|Art|Pkt|Hr|Fr|Fa|St|Str|Dipl|Ing|Mag|Dr|"
+    r"bspw|insb|sog|max|min|ggf|evtl)\.",
     re.IGNORECASE,
 )
+_ORDINAL = re.compile(r"\b\d{1,2}\.(?=\s)")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 _PLACEHOLDER = "\u0000"
 
 
 def _sentences(text: str) -> list[str]:
-    protected = _ABBREVIATIONS.sub(lambda match: match.group(0).replace(".", _PLACEHOLDER), text)
+    protected = text
+    for inner_stop in (_ABBREVIATIONS, _ORDINAL):
+        protected = inner_stop.sub(lambda match: match.group(0).replace(".", _PLACEHOLDER), protected)
     return [part.replace(_PLACEHOLDER, ".") for part in _SENTENCE_END.split(protected) if part.strip()]
 
 
@@ -398,4 +401,4 @@ def validate(reply: CardReply, inputs: FolderInputs) -> FolderCardDraft:
             facts.append(fact)
     if dropped:
         logger.info("folder card %s: dropped %d key fact(s) citing no child", inputs.folder_path, dropped)
-    return FolderCardDraft(abstract, tuple(facts), abstract_hash(abstract), dropped)
+    return FolderCardDraft(abstract, tuple(facts), abstract_hash(abstract))

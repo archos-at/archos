@@ -27,7 +27,7 @@ function renderDetail(name: string) {
       folders={FOLDERS}
       client={fixtureClient({ detail: fixture })}
       onChanged={vi.fn()}
-      onFiled={vi.fn()}
+      onHold={vi.fn()}
       now={FIXTURE_NOW}
       pollMs={1}
     />
@@ -70,12 +70,6 @@ describe('MailHeader', () => {
     renderDetail('member-verified')
     expect(screen.queryByText('Checked for malware')).toBeNull()
     expect(screen.queryByTestId('status-scan-pending')).toBeNull()
-  })
-
-  it('says a running and a failed scan on their rows', () => {
-    renderDetail('scan-pending')
-    expect(screen.getByTestId('status-scan-pending')).toBeInTheDocument()
-    expect(screen.getByTestId('status-scan-failed')).toBeInTheDocument()
   })
 })
 

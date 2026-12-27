@@ -14,7 +14,7 @@ import {
   type DocumentFinding,
   type FindingsDocument,
 } from '@/lib/documents/findings'
-import type { ProfileFacts } from '@/lib/documents/profile-contradictions'
+import type { ProfileFacts } from '@/lib/project-profile/fact-values'
 
 export const UPLOAD_REPORT_LIMITS = { types: 8, facts: 6, findings: 5 } as const
 

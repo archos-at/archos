@@ -1,5 +1,6 @@
 import type { Translator } from '@/i18n'
 import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
+import { isTextFileName } from '@/lib/documents/text-file-name'
 import {
   citationNumbers,
   citedLoci,
@@ -10,12 +11,14 @@ import {
 } from './citations'
 import { bindAbbreviations, documentEdition, documentShortName, nameForPerson } from './document-names'
 import { isReadingOperation } from './reading-operations'
+import { joinedSteps, type FailedSteps } from './failed-steps'
 import { retrievalRounds } from './retrieval-rounds'
+import { OPEN_WORK_STATUS } from './turn-event-keys'
 import {
   allRows,
   isInterrupted,
   prefetchRounds,
-  recoveredFailures,
+  roundGist,
   withActionRounds,
   workRounds,
   type WorkRound,
@@ -27,22 +30,14 @@ import {
   documentName,
   namePattern,
   operationName,
+  SHELF_KEYS,
   placeIn,
   placeLabel,
   quoteQuery,
   sentenceKind,
   workParts,
 } from './work-sentence'
-import { outcomeUnclear } from './workspace-operations'
-
-const SHELF_KEYS: Record<string, string> = {
-  project: 'project',
-  office: 'office',
-  office_shelf: 'office',
-  base: 'base',
-  web: 'web',
-  session: 'session',
-}
+import { isConnectorStep, isKnownChange, operationWording, outcomeUnclear } from './workspace-operations'
 
 const TOKEN = String.raw`(?:\d+[a-z]?(?:\.\d+[a-z]?)*\.?|[a-z](?:\.\d+)*)`
 const NAMED = String.raw`(?:(?:Art|Tab|Abb|Anh|Abs|Pkt|lit|Z)\.\s*|(?:Artikel|Tabelle|Tab|Abbildung|Anhang|Anlage|Absatz|Punkt|Ziffer|Z|Kapitel|Abschnitt)\s+)${TOKEN}`
@@ -78,8 +73,6 @@ const pageRuns = (pages: readonly number[]): number[][] => {
 const runLabel = (run: readonly number[]): string =>
   run.length === 1 ? String(run[0]) : `${run[0]}\u2013${run.at(-1)}`
 
-export const pageRanges = (pages: readonly number[]): string => pageRuns(pages).map(runLabel).join(', ')
-
 const MAX_PAGE_RUNS = 3
 
 const pageLabel = (t: Translator, pages: readonly number[]): string => {
@@ -101,26 +94,27 @@ const TRACE_READING = /^([a-z][a-z_-]*)(?:\s*·\s*(.*))?$/
 const TRACE_PAGE = /^p\.\s*(\d+)$/
 const IDENTIFIER = /^[A-Za-z][A-Za-z_]*$/
 
-const readingPlace = (t: Translator, rest: string): string => {
+const readingPlace = (t: Translator, rest: string, printed: boolean): string => {
   const page = TRACE_PAGE.exec(rest)
-  if (page) return t('thinking.node.basis.page', { page: Number(page[1]) })
+  if (page) return !printed ? '' : t('thinking.node.basis.page', { page: Number(page[1]) })
   return IDENTIFIER.test(rest) ? '' : rest
 }
 
-export const locusLabel = (t: Translator, detail: string): string => {
+export const locusLabel = (t: Translator, detail: string, fileName?: string): string => {
   const text = detail.trim()
+  const printed = !isTextFileName(fileName)
   const match = TRACE_LOCUS.exec(text)
   if (match) {
     const [, clause, page] = match
     const address = clause ? addressOf(clause) : undefined
     const where = address ? addressLabel(t, address) : ''
-    return [where, t('thinking.node.basis.page', { page: Number(page) })].filter(Boolean).join(' · ')
+    return [where, printed && t('thinking.node.basis.page', { page: Number(page) })].filter(Boolean).join(' · ')
   }
   const reading = TRACE_READING.exec(text)
   if (!reading) return text
   const [, operation, rest = ''] = reading
   const what = isReadingOperation(operation) ? t(`thinking.node.basis.reading.${operation}`) : ''
-  return [what, readingPlace(t, rest.trim())].filter(Boolean).join(' · ')
+  return [what, readingPlace(t, rest.trim(), printed)].filter(Boolean).join(' · ')
 }
 
 export const documentLocation = (t: Translator, doc: CitedDocument): string | undefined => {
@@ -253,6 +247,12 @@ export function basisLines(t: Translator, cards: readonly CitedDocument[]): Basi
 const TARGET_VERBS: ReadonlySet<string> = new Set(['list', 'read', 'look'])
 
 const callNoun = (t: Translator, action: StoredAction): string => {
+  if (isConnectorStep(action) && action.title && action.connectorTool)
+    return t('thinking.node.basis.callConnectorTool', { connector: action.title, tool: action.connectorTool })
+  if (isConnectorStep(action))
+    return action.title
+      ? t('thinking.node.basis.callConnector', { connector: action.title })
+      : t('thinking.node.basis.call.connector')
   const place = actionPlace(action)
   if (place) {
     const kind = sentenceKind(action)
@@ -291,6 +291,18 @@ const openPoint = (
   const card = row.action.target ? cardForTarget(row.action.target, cards) : undefined
   const action = card ? { ...row.action, title: cardName(card) } : row.action
   if (outcomeUnclear(action)) return t('thinking.node.basis.openUnclear', { name: operationName(t, action) })
+  if (action.failure === 'not_open') return t('thinking.node.basis.openModelNotOpen')
+  if (action.failure === 'other_model')
+    return action.openModel
+      ? t(`thinking.node.basis.openOtherModel.${action.openModel.link}`, { name: action.openModel.name })
+      : t('thinking.node.basis.openOtherModel.unnamed')
+  if (action.failure === 'not_answering') return t('thinking.node.basis.openModelNotAnswering')
+  if (action.failure === 'misfit')
+    return isKnownChange(action)
+      ? t('thinking.node.basis.openMisfitChange', { name: operationName(t, action) })
+      : t('thinking.node.basis.openMisfit', { call: callNoun(t, action) })
+  if (action.status === 'error' && operationWording(action) && !isConnectorStep(action))
+    return t('thinking.node.basis.openFailedOperation', { name: operationName(t, action) })
   if (action.status === 'error') return t('thinking.node.basis.openFailed', { call: callNoun(t, action) })
   if (interrupted) return t('thinking.node.basis.openInterrupted', { call: callNoun(t, action) })
   if (action.incomplete)
@@ -401,12 +413,11 @@ const settledBy = (row: WorkRow, rows: readonly WorkRow[], cited: readonly Cited
 export function openPoints(
   t: Translator,
   rounds: readonly WorkRound[],
-  cards: readonly CitedDocument[] = [],
-  recovered: ReadonlySet<string> = new Set()
+  cards: readonly CitedDocument[] = []
 ): string[] {
   const all = rounds.flatMap(allRows)
   const cited = cards.filter(isCited)
-  const rows = all.filter((row) => !recovered.has(row.id) && !settledBy(row, all, cited))
+  const rows = all.filter((row) => !row.recovered && !settledBy(row, all, cited))
   const ordered = [
     ...rows.filter((row) => row.action.status === 'error'),
     ...rows.filter((row) => row.action.status === 'empty' || isInterrupted(row)),
@@ -418,8 +429,11 @@ export interface DerivationOverview {
   steps: number
   cited: number
   failed: number
+  failedBy: FailedSteps
   open: number
+  nothingWorked: boolean
   researched: boolean
+  readOpenWork: boolean
   single: WorkRow | null
 }
 
@@ -435,19 +449,25 @@ export function derivationOverview(
     (round) => !prefetch.has(round.index)
   )
   const rows = work.flatMap(allRows)
-  const recovered = recoveredFailures(steps)
-  const settled = rows.filter((row) => !row.running && !recovered.has(row.id))
+  const settled = rows.filter((row) => !row.running && !row.recovered)
   const only = rows.length === 1 && !rows[0].fold ? rows[0] : null
+  const gists = new Map(work.map((round) => [round.round, roundGist(round)]))
+  const drawn = rounds.map((round) => gists.get(round.index))
+  const cited = cards.filter(isCited).length
   return {
-    steps: rounds.length,
-    cited: cards.filter(isCited).length,
-    failed: settled.filter((row) => row.action.status === 'error').length,
-    open: settled.filter((row) => row.action.status === 'empty' || isInterrupted(row)).length,
+    steps: drawn.reduce((total, gist) => total + (gist?.calls ?? 1), 0),
+    cited,
+    failed: drawn.reduce((total, gist) => total + (gist?.failed ?? 0), 0),
+    failedBy: joinedSteps(drawn.map((gist) => gist?.failedBy)),
+    open: drawn.reduce((total, gist) => total + (gist?.misses ?? 0), 0),
+    nothingWorked:
+      cited === 0 && settled.some((row) => row.action.status === 'error') && !settled.some((row) => row.action.status === 'ok'),
     researched:
       cards.length > 0 ||
       rounds.length > 0 ||
       prefetch.size > 0 ||
       steps.some((step) => step.kind === 'look' || step.kind === 'sources' || (step.kind === 'tool' && step.tool !== ASK_USER_TOOL)),
+    readOpenWork: steps.some((step) => step.kind === 'status' && step.turnEvent?.key === OPEN_WORK_STATUS),
     single:
       only &&
       !only.running &&

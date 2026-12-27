@@ -13,28 +13,11 @@ import { uploadPhase } from '@/features/documents/upload-phase'
 import { useFilingSuggestions } from '@/features/documents/hooks/use-filing-suggestions'
 import { useTranslations } from '@/i18n'
 import { projectIntakeCopy } from '@/i18n/namespaces/project-intake'
-import type { ProjectIntakeClient } from '@/lib/project-intake/client'
-import type { IntakeView } from '@/lib/project-intake/types'
-import { useIntake, type UseIntake } from '../hooks/use-intake'
+import type { UseIntake } from '../hooks/use-intake'
 import { useIntakeUpload } from '../hooks/use-intake-upload'
 import { IntakeSetupView } from './intake-setup-view'
 import type { SetupStepId } from './steps/types'
-import { withArrivedFiles } from '../lib/arrived-files'
-
-export interface IntakeSetupProps {
-  projectId: string
-  projectName?: string
-  collectionName: string
-  initial: IntakeView | null
-  projectClosed: boolean
-  dropKey?: string | null
-  client?: ProjectIntakeClient
-}
-
-export function IntakeSetup({ initial, ...rest }: IntakeSetupProps): JSX.Element {
-  if (initial === null) return <NoIntakeSetup projectId={rest.projectId} />
-  return <ConnectedSetup initial={initial} {...rest} />
-}
+import { arrivalOf, withArrivedFiles } from '../lib/arrived-files'
 
 export function NoIntakeSetup({ projectId }: { projectId: string }): JSX.Element {
   const t = useTranslations(projectIntakeCopy)
@@ -51,28 +34,6 @@ export function NoIntakeSetup({ projectId }: { projectId: string }): JSX.Element
         }
       />
     </div>
-  )
-}
-
-function ConnectedSetup({
-  projectId,
-  projectName,
-  collectionName,
-  initial,
-  projectClosed,
-  dropKey = null,
-  client,
-}: Omit<IntakeSetupProps, 'initial'> & { initial: IntakeView }): JSX.Element {
-  const intake = useIntake({ projectId, initial, client })
-  return (
-    <IntakeSetupSession
-      intake={intake}
-      projectId={projectId}
-      projectName={projectName}
-      collectionName={collectionName}
-      projectClosed={projectClosed}
-      dropKey={dropKey}
-    />
   )
 }
 
@@ -102,7 +63,7 @@ export function IntakeSetupSession({
   onAsk,
 }: IntakeSetupSessionProps): JSX.Element {
   const { view, watch, refresh } = intake
-  const { send, shelfUpload, upload } = useIntakeUpload({
+  const { send, shelfUpload, upload, droppedFolder } = useIntakeUpload({
     projectId,
     collectionName,
     dropKey: projectClosed ? null : dropKey,
@@ -134,6 +95,7 @@ export function IntakeSetupSession({
       uploadsFailed={files.some((file) => file.status === 'failed')}
       processing={view.counts.documentsRead + view.counts.unreadDocuments === 0 && files.some((file) => uploadPhase(file) === 'processing')}
       onFiles={send}
+      droppedFolder={droppedFolder}
       onDecide={intake.decide}
       onChangeBuilding={intake.changeBuilding}
       onReread={() => void intake.reread()}
@@ -145,16 +107,20 @@ export function IntakeSetupSession({
       heldStep={heldStep}
       onLeave={onLeave}
       onAsk={onAsk}
+      tray={
+        files.length > 0 && (
+          <UploadTray
+            files={files}
+            onRetry={(id) => void upload.retryFile(id)}
+            onCancel={upload.cancelFile}
+            onCancelAll={upload.cancelUpload}
+            onDismiss={upload.dismissFiles}
+            className="border-border rounded-[12px] border"
+          />
+        )
+      }
+      arrival={arrivalOf(files)}
     >
-      {files.length > 0 && (
-        <UploadTray
-          files={files}
-          onRetry={(id) => void upload.retryFile(id)}
-          onCancel={upload.cancelFile}
-          onCancelAll={upload.cancelUpload}
-          onDismiss={upload.dismissFiles}
-        />
-      )}
       <FolderUploadDialog
         open={shelfUpload.decision.open}
         onOpenChange={shelfUpload.decision.setOpen}

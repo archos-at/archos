@@ -8,7 +8,7 @@ import { toast } from 'sonner'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { isProjectClosedBody } from '@/lib/projects/project-status'
-import { formatCalendarDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import type { FolderItem } from '../file-types'
 import type { FolderAccessLevel } from '../lib/file-shelf'
 import { refusalOf, shelfRefusalOf, throwUnlessOk } from '../lib/move-refusal'
@@ -98,10 +98,10 @@ export function useFolderTree({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, parentId }),
-      })
-      if (!response.ok) {
+      }).catch(() => null)
+      if (!response?.ok) {
         toast.error(
-          (await shelfRefusalOf(response)) === 'nameTaken'
+          response && (await shelfRefusalOf(response)) === 'nameTaken'
             ? t('folders.nameTaken', { name, parent: parentName(parentId ?? null) })
             : t('workspace.createFolderError')
         )
@@ -127,11 +127,11 @@ export function useFolderTree({
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name }),
-      })
-      if (!response.ok) {
+      }).catch(() => null)
+      if (!response?.ok) {
         const parentId = folders.find((folder) => folder.id === folderId)?.parentId ?? null
         toast.error(
-          (await shelfRefusalOf(response)) === 'nameTaken'
+          response && (await shelfRefusalOf(response)) === 'nameTaken'
             ? t('folders.nameTaken', { name, parent: parentName(parentId) })
             : t('workspace.renameFolderError')
         )
@@ -159,8 +159,8 @@ export function useFolderTree({
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ description }),
-      })
-      if (!response.ok) {
+      }).catch(() => null)
+      if (!response?.ok) {
         toast.error(t('folders.description.saveError'))
         return false
       }
@@ -260,16 +260,16 @@ export function useFolderTree({
       )
       if (!confirmed) return false
 
-      const response = await changeDocuments(`${foldersUrl}/${folderId}`, { method: 'DELETE' })
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { details?: { reason?: unknown } } | null
+      const response = await changeDocuments(`${foldersUrl}/${folderId}`, { method: 'DELETE' }).catch(() => null)
+      if (!response?.ok) {
+        const body = (await response?.json().catch(() => null)) as { details?: { reason?: unknown } } | null
         const reason = typeof body?.details?.reason === 'string' ? body.details.reason : null
         toast.error(
           isProjectClosedBody(body)
             ? t('errors.projectClosed')
             : reason === 'folder-contents-protected'
               ? t('workspace.deleteFolderProtected')
-              : response.status === 502
+              : response?.status === 502
                 ? t('workspace.deleteFolderIndexDown')
                 : t('workspace.deleteFolderError')
         )
@@ -282,7 +282,7 @@ export function useFolderTree({
         toast.success(
           t('workspace.binFolderDone', {
             name: folder.name,
-            date: answer.purgeAfter ? formatCalendarDate(answer.purgeAfter, locale) : '—',
+            date: answer.purgeAfter ? formatDate(answer.purgeAfter, locale) : '—',
           }),
           {
             ...undoToast(t('folders.moveUndo'), () => restoreBinned(folder)),

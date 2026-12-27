@@ -9,7 +9,6 @@ from langchain_core.messages import AIMessage
 
 from agent.cards.generate import CardGenerationResult
 from agent.cards.generate import _parse_cards_text
-from agent.cards.generate import generate_cards
 from agent.cards.generate import generate_cards_result
 
 _ONE_CARD_OBJECT = '{"cards": [{"type": "ifc_model_picker", "title": "Überblick"}]}'
@@ -58,7 +57,7 @@ class TestGenerateCards:
         _BindSpyChatModel.bind_kwargs.clear()
         llm = _BindSpyChatModel(responses=[AIMessage(content=_ONE_CARD_OBJECT)])
 
-        cards = await generate_cards(llm, "Was ist GK4?", "Ein Gebäude der Klasse 4.")
+        cards = (await generate_cards_result(llm, "Was ist GK4?", "Ein Gebäude der Klasse 4.")).cards
 
         assert cards == [{"type": "ifc_model_picker", "title": "Überblick"}]
         assert len(_BindSpyChatModel.bind_kwargs) == 1
@@ -68,7 +67,7 @@ class TestGenerateCards:
     async def test_structured_output_rejection_falls_back_to_plain_call(self):
         llm = _StructuredRejectingChatModel(responses=[AIMessage(content=_ONE_CARD_OBJECT)])
 
-        cards = await generate_cards(llm, "Was ist GK4?", "Ein Gebäude der Klasse 4.")
+        cards = (await generate_cards_result(llm, "Was ist GK4?", "Ein Gebäude der Klasse 4.")).cards
 
         assert cards == [{"type": "ifc_model_picker", "title": "Überblick"}]
 
@@ -82,7 +81,7 @@ class TestGenerateCards:
         llm = MagicMock()
         llm.ainvoke = _never_returns
 
-        assert await generate_cards(llm, "q", "ctx") is None
+        assert (await generate_cards_result(llm, "q", "ctx")).cards is None
 
 
 class TestGenerateCardsResult:

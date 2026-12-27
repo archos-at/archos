@@ -12,6 +12,7 @@ export interface FakePdfState {
   pages: Array<{ items: FakeTextItem[] }>
   destroyed: number
   password?: string
+  missing?: boolean
   pageGate?: Promise<void>
 }
 
@@ -43,7 +44,9 @@ export const fakePdfjsRuntime = (state: FakePdfState) => ({
     if (state.fail) throw new Error('worker unavailable')
     return {
       getDocument: (parameters: { password?: string } = {}) => ({
-        promise: (state.password && parameters.password !== state.password
+        promise: (state.missing
+          ? Promise.reject(Object.assign(new Error('Missing PDF'), { name: 'ResponseException', status: 404, missing: true }))
+          : state.password && parameters.password !== state.password
           ? Promise.reject(
               Object.assign(new Error('No password given'), {
                 name: 'PasswordException',
@@ -54,6 +57,7 @@ export const fakePdfjsRuntime = (state: FakePdfState) => ({
           numPages: state.pages.length,
           getPage: (number: number) =>
             (state.pageGate ?? Promise.resolve()).then(() => ({
+              userUnit: 1,
               getViewport: ({ scale }: { scale: number }) => ({
                 width: FAKE_PAGE_WIDTH * scale,
                 height: FAKE_PAGE_HEIGHT * scale,

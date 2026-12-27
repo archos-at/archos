@@ -68,6 +68,7 @@ import {
   type AskEnd,
 } from './repository'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { excerptAround } from '@/lib/text/excerpt'
 
 export const ASK_REQUIRES = ['user_message.trigger', 'user_message.if_idle'] as const
 
@@ -81,11 +82,6 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 export { askAnswerMessageId }
 
 const newConversationId = (): string => `s_${randomUUID().replace(/-/g, '_')}`
-
-const clip = (text: string, max: number) => {
-  const flat = text.replace(/\s+/g, ' ').trim()
-  return flat.length <= max ? flat : `${flat.slice(0, max - 1)}…`
-}
 
 function requireEnabled(session: AuthorizedSession): void {
   if (isAgentAskEnabled(session)) return
@@ -136,7 +132,7 @@ async function threadFor(
     id: thread.conversationId,
     organizationId: session.organizationId,
     createdBy: session.userId,
-    title: clip(input.question, MAX_TITLE),
+    title: excerptAround(input.question, null, MAX_TITLE),
     projectId,
     startedInPersonal: thread.personal,
     startedByAgent: true,
@@ -361,9 +357,9 @@ export async function askAgent(
   requireEnabled(session)
   const deadline = Date.now() + (options.waitMs ?? (input.waitSeconds ?? ASK_WAIT_SECONDS) * 1_000)
   const focused = input.focus ? await findFocusedDocument(session, input.focus.documentId) : null
+  const focus = focused && input.focus ? focusFields(focused, input.focus) : undefined
   const thread = await threadFor(session, input, focused)
   const { conversationId, projectId } = thread
-  const focus = focused && input.focus ? focusFields(focused, input.focus) : undefined
   const id = randomUUID()
   const ask = await insertAsk({ id, organizationId: session.organizationId, conversationId, requestedBy: session.userId })
   await insertMessages([

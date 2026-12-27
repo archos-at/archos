@@ -9,6 +9,7 @@ import {
 } from '@/lib/documents/lifecycle-types'
 import { standingPosition } from '@/lib/documents/version-standing'
 import type { DocumentAuthor } from '@/lib/db/schema/documents'
+import type { ModelCopy } from '@/lib/documents/model-copy'
 
 export const DOCUMENT_REVIEW_OPS = [
   'submit',
@@ -110,25 +111,47 @@ export function availableLifecycleGestures(
 
 export type DocumentBadgeState = DocumentVersionStanding | 'archived'
 
-export interface DocumentVersionBadgeSubject {
+const DECIDED_STATES = ['in_review', 'changes_requested', 'rejected'] as const satisfies readonly DocumentVersionStanding[]
+
+export type DecidedState = (typeof DECIDED_STATES)[number]
+
+const DECIDED: ReadonlySet<DocumentVersionStanding> = new Set(DECIDED_STATES)
+
+export const decidedOf = (state: DocumentVersionStanding | null | undefined): DecidedState | null =>
+  DECIDED_STATES.find((decided) => decided === state) ?? null
+
+export interface ApprovalFacts {
   versionState?: DocumentVersionStanding | null
   versionCount?: number | null
   lifecycle?: 'active' | 'archived'
   authoredBy?: DocumentAuthor | null
+  isPage?: boolean
 }
 
-export function showsVersionStateBadge(subject: DocumentVersionBadgeSubject): boolean {
+/** A model's copy has no approval to name, published or draft: its versions come by themselves, so it carries only what somebody decided. */
+export type DocumentVersionBadgeSubject =
+  | (ApprovalFacts & { modelCopy: null })
+  | { modelCopy: ModelCopy; decided: DecidedState | null; lifecycle?: 'active' | 'archived' }
+
+export const isSaidOfAPage = (state: DocumentBadgeState): boolean => state === 'archived' || state === 'superseded' || DECIDED.has(state)
+
+export function showsVersionStateBadge(subject: ApprovalFacts): boolean {
   if (subject.lifecycle === 'archived') return true
   if (!subject.versionState) return false
+  if (subject.isPage) return DECIDED.has(subject.versionState)
   return (subject.versionCount ?? 0) > 1 || subject.authoredBy === 'agent'
 }
 
-export function documentBadgeState(
-  subject: DocumentVersionBadgeSubject,
-): DocumentBadgeState | null {
-  if (!showsVersionStateBadge(subject)) return null
+export function documentBadgeState(subject: DocumentVersionBadgeSubject): DocumentBadgeState | null {
   if (subject.lifecycle === 'archived') return 'archived'
+  if (subject.modelCopy) return subject.decided
+  if (!showsVersionStateBadge(subject)) return null
   return subject.versionState ?? null
+}
+
+export function badgeStateAlways(subject: DocumentVersionBadgeSubject): DocumentBadgeState | null {
+  if (subject.lifecycle === 'archived') return 'archived'
+  return subject.modelCopy ? subject.decided : (subject.versionState ?? null)
 }
 
 export const LIFECYCLE_STAGES = ['draft', 'in_review', 'published'] as const
@@ -165,32 +188,6 @@ export function lifecycleProgress(
   if (!version) return { reached: 0, halted: false, archived, tone: 'moving' }
   const stage = STAGE_PROGRESS[version.state]
   return { ...stage, archived, tone: archived ? 'retired' : stage.tone }
-}
-
-export function lifecycleMeaning(
-  version: Pick<DocumentVersionView, 'state'> | null,
-  lifecycle: 'active' | 'archived',
-  { live }: { live: boolean },
-): string {
-  if (lifecycle === 'archived') return 'archived'
-  if (!version) return 'none'
-  const suffix = live ? 'Live' : 'Alone'
-  switch (version.state) {
-    case 'draft':
-      return `draft${suffix}`
-    case 'in_review':
-      return `inReview${suffix}`
-    case 'changes_requested':
-      return `changesRequested${suffix}`
-    case 'discarded':
-      return `discarded${suffix}`
-    case 'rejected':
-      return `rejected${suffix}`
-    case 'published':
-      return 'published'
-    case 'superseded':
-      return 'superseded'
-  }
 }
 
 export function lifecycleNeedsReader(

@@ -44,7 +44,7 @@ export const APP_ONLY = {
 } as const satisfies Exposure
 
 export const DOOR_READ =
-  'Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured ' +
+  'Every agent, ours included, finds this by search-operations and runs it by its name; the answer carries its structured ' +
   'sources and records, which our agent’s client hands to its citations and its chat'
 
 export const DOOR_READ_WITH_LICENSED_TEXT =

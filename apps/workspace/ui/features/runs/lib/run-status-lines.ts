@@ -21,12 +21,10 @@ export function statusLine(
   ledger: RunLedger,
   status: RunStatus,
   tallies: RunTallies,
-  filesToProject: boolean,
-  reportShownAbove = false
 ): string {
   switch (status) {
     case 'created':
-      return clauses(t('status.created'), filesToProject ? t('line.filing') : null)
+      return t('status.created')
     case 'running': {
       const phase = activePhase(ledger)
       return clauses(
@@ -39,7 +37,7 @@ export function statusLine(
     case 'done':
       return clauses(
         t('status.done'),
-        ledger.result?.fileId ? t('line.doneFiled') : reportShownAbove ? t('line.doneAbove') : t('line.doneInline')
+        ledger.result?.fileId ? t('line.doneFiled') : t('line.doneInline')
       )
     case 'failed':
       return t('line.failed', { reason: ledger.error?.reason ?? '' })

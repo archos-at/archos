@@ -16,6 +16,7 @@ vi.mock('@/lib/documents/version-repository', () => ({ listVersionsToServe: vi.f
 
 vi.mock('@/lib/drawing-calibrations/page-read', () => ({ activeCalibrationsOfPage: vi.fn() }))
 vi.mock('@/lib/drawing-symbol-sorting/page-read', () => ({ symbolSortingOfPage: vi.fn() }))
+vi.mock('@/lib/base-knowledge/door-guard', () => ({ refuseLicensedFileForScript: vi.fn(async () => {}) }))
 vi.mock('@/lib/conversations/personal-shelf-use', () => ({ admitPersonalShelf: vi.fn(async () => []) }))
 
 vi.mock('@/lib/conversations/restricted-use', () => ({
@@ -28,6 +29,8 @@ vi.mock('@/lib/db/tenant-context', async (importOriginal) => ({
 }))
 
 import { GET } from './route'
+import { ApiError } from '@/lib/api/api-error'
+import { refuseLicensedFileForScript } from '@/lib/base-knowledge/door-guard'
 import { drawableRestrictedCollections } from '@/lib/conversations/restricted-use'
 import { admitPersonalShelf } from '@/lib/conversations/personal-shelf-use'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -283,6 +286,15 @@ describe('GET /api/internal/document-file', () => {
       expect(res.status).toBe(200)
       expect(vi.mocked(withTenant).mock.calls[0][0]).toEqual({ organizationId: 'org_1', userId: 'user_asker' })
       expect(vi.mocked(findStoredFilesByCollectionAndFilename).mock.calls[0]).toEqual(['proj_1', 'plan.png', 'org_1', { userId: 'user_asker' }])
+    })
+
+    it('refuses a script the file of a copy kept from an agent, and nobody else', async () => {
+      vi.mocked(refuseLicensedFileForScript).mockRejectedValue(new ApiError(403, 'LICENSED_COPY_NOT_SENT', 'not sent'))
+      const script = await GET(request('?collection=proj_1&filename=plan.png&forScript=1', 'test-token', envelope()))
+      expect(script.status).toBe(403)
+      expect(vi.mocked(refuseLicensedFileForScript)).toHaveBeenCalledWith('org_1', STORED.id)
+      const look = await GET(request('?collection=proj_1&filename=plan.png', 'test-token', envelope()))
+      expect(look.status).toBe(200)
     })
 
     it('404s a collection outside the signed scope, before any lookup', async () => {

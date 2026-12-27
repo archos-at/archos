@@ -236,11 +236,11 @@ WITH s AS (
         FROM posthog.metric_series
         WHERE time_bucket >= toStartOfHour(now() - INTERVAL 2 HOUR)
             AND resource_attributes['deployment.environment.name'] = 'prod'
-            AND metric_name IN ('cnpg_collector_up', 'cnpg_pg_replication_lag', 'cnpg_pgbouncer_pools_cl_waiting', 'up', 'dragonfly_memory_used_bytes', 'dragonfly_memory_used', 'dragonfly_memory_max_bytes', 'dragonfly_memory_max', 'dragonfly_evicted_keys_total', 'dragonfly_evicted_keys')
+            AND metric_name IN ('cnpg_collector_up', 'cnpg_pg_replication_lag', 'cnpg_pgbouncer_pools_cl_waiting', 'up', 'dragonfly_memory_used_bytes', 'dragonfly_memory_used', 'dragonfly_memory_max_bytes', 'dragonfly_memory_max', 'dragonfly_evicted_keys_total', 'dragonfly_evicted_keys', 'quota_exceeded', 'collection_dead_replicas', 'collection_active_replicas_min', 'cluster_working_state')
         GROUP BY series_fingerprint
     ) AS sr ON sr.series_fingerprint = m.series_fingerprint
     WHERE m.timestamp > now() - INTERVAL 1 HOUR
-        AND m.metric_name IN ('cnpg_collector_up', 'cnpg_pg_replication_lag', 'cnpg_pgbouncer_pools_cl_waiting', 'up', 'dragonfly_memory_used_bytes', 'dragonfly_memory_used', 'dragonfly_memory_max_bytes', 'dragonfly_memory_max', 'dragonfly_evicted_keys_total', 'dragonfly_evicted_keys')
+        AND m.metric_name IN ('cnpg_collector_up', 'cnpg_pg_replication_lag', 'cnpg_pgbouncer_pools_cl_waiting', 'up', 'dragonfly_memory_used_bytes', 'dragonfly_memory_used', 'dragonfly_memory_max_bytes', 'dragonfly_memory_max', 'dragonfly_evicted_keys_total', 'dragonfly_evicted_keys', 'quota_exceeded', 'collection_dead_replicas', 'collection_active_replicas_min', 'cluster_working_state')
     GROUP BY fp
 ),
 dragonflies AS (
@@ -270,6 +270,31 @@ SELECT
     concat('Qdrant peer down for 15 min: ', arrayStringConcat(groupArrayIf(attrs['peer'], spans15 AND hi15 = 0), ', ')),
     toFloat(countIf(spans15 AND hi15 = 0))
 FROM s WHERE metric = 'up' AND service = 'qdrant'
+UNION ALL
+SELECT
+    concat('Qdrant over a quota and refusing writes: ', arrayStringConcat(groupArrayIf(concat(attrs['peer'], ' ', attrs['resource']), latest = 1), ', ')),
+    toFloat(countIf(latest = 1))
+FROM s WHERE metric = 'quota_exceeded'
+UNION ALL
+SELECT
+    concat('Qdrant dead shard replicas for 15 min, as seen by: ', arrayStringConcat(groupArrayIf(attrs['peer'], spans15 AND lo15 > 0), ', ')),
+    toFloat(countIf(spans15 AND lo15 > 0))
+FROM s WHERE metric = 'collection_dead_replicas'
+UNION ALL
+SELECT
+    concat('Qdrant shard with no active replica, as seen by: ', arrayStringConcat(groupArrayIf(attrs['peer'], latest < 1), ', ')),
+    toFloat(countIf(latest < 1))
+FROM s WHERE metric = 'collection_active_replicas_min'
+UNION ALL
+SELECT
+    concat('Qdrant shard down to one active replica for 15 min, as seen by: ', arrayStringConcat(groupArrayIf(attrs['peer'], spans15 AND hi15 = 1), ', ')),
+    toFloat(countIf(spans15 AND hi15 = 1))
+FROM s WHERE metric = 'collection_active_replicas_min'
+UNION ALL
+SELECT
+    concat('Qdrant consensus stopped on: ', arrayStringConcat(groupArrayIf(attrs['peer'], latest = 1), ', ')),
+    toFloat(countIf(latest = 1))
+FROM s WHERE metric = 'cluster_working_state' AND attrs['state'] = 'stopped'
 UNION ALL
 SELECT
     concat('Dragonfly over 90% of its memory limit: ', arrayStringConcat(groupArrayIf(service, cap > 0 AND used / cap > 0.9 AND service != 'dragonfly'), ', ')),
@@ -306,11 +331,11 @@ WITH s AS (
         FROM posthog.metric_series
         WHERE time_bucket >= toStartOfHour(now() - INTERVAL 2 HOUR)
             AND resource_attributes['deployment.environment.name'] = 'prod'
-            AND metric_name IN ('grid.queue.oldest_age_seconds', 'grid.queue.dead_total', 'k8s.hpa.current_replicas', 'k8s.hpa.max_replicas', 'keda_scaled_object_errors_total', 'keda_scaled_object_errors', 'files_queue_oldest_seconds', 'files_breakers_open')
+            AND metric_name IN ('grid.queue.oldest_age_seconds', 'grid.queue.dead_total', 'k8s.hpa.current_replicas', 'k8s.hpa.max_replicas', 'keda_scaled_object_errors_total', 'keda_scaled_object_errors', 'files_queue_oldest_seconds', 'files_breakers_open', 'rabbitmq_queue_messages_ready')
         GROUP BY series_fingerprint
     ) AS sr ON sr.series_fingerprint = m.series_fingerprint
     WHERE m.timestamp > now() - INTERVAL 1 HOUR
-        AND m.metric_name IN ('grid.queue.oldest_age_seconds', 'grid.queue.dead_total', 'k8s.hpa.current_replicas', 'k8s.hpa.max_replicas', 'keda_scaled_object_errors_total', 'keda_scaled_object_errors', 'files_queue_oldest_seconds', 'files_breakers_open')
+        AND m.metric_name IN ('grid.queue.oldest_age_seconds', 'grid.queue.dead_total', 'k8s.hpa.current_replicas', 'k8s.hpa.max_replicas', 'keda_scaled_object_errors_total', 'keda_scaled_object_errors', 'files_queue_oldest_seconds', 'files_breakers_open', 'rabbitmq_queue_messages_ready')
     GROUP BY fp
 ),
 hpas AS (
@@ -350,6 +375,11 @@ SELECT
     concat('File service stopped asking an outside dependency for 15 min (breaker open in half the samples): ', arrayStringConcat(arrayDistinct(groupArrayIf(attrs['dependency'], spans15 AND up15 > 0 AND up15 * 2 >= seen15)), ', ')),
     toFloat(countIf(spans15 AND up15 > 0 AND up15 * 2 >= seen15))
 FROM s WHERE metric = 'files_breakers_open'
+UNION ALL
+SELECT
+    concat('Hatchet message queue holds over 1000 waiting messages for 15 min: ', toString(sumIf(lo15, spans15))),
+    toFloat(if(sumIf(lo15, spans15) > 1000, sumIf(lo15, spans15), 0))
+FROM s WHERE metric = 'rabbitmq_queue_messages_ready'
 )
 UNION ALL
 SELECT concat('[Anwendung] ', rule) AS rule, breach FROM (
@@ -374,12 +404,19 @@ WITH s AS (
         FROM posthog.metric_series
         WHERE time_bucket >= toStartOfHour(now() - INTERVAL 2 HOUR)
             AND resource_attributes['deployment.environment.name'] = 'prod'
-            AND metric_name IN ('http.server.request.duration', 'nodejs.eventloop.delay.p99', 'grid.provider.throttled_total')
+            AND metric_name IN ('http.server.request.duration', 'nodejs.eventloop.delay.p99', 'grid.provider.throttled_total', 'files_read_seconds')
         GROUP BY series_fingerprint
     ) AS sr ON sr.series_fingerprint = m.series_fingerprint
     WHERE m.timestamp > now() - INTERVAL 1 HOUR
-        AND m.metric_name IN ('http.server.request.duration', 'nodejs.eventloop.delay.p99', 'grid.provider.throttled_total')
+        AND m.metric_name IN ('http.server.request.duration', 'nodejs.eventloop.delay.p99', 'grid.provider.throttled_total', 'files_read_seconds')
     GROUP BY fp
+),
+reads AS (
+    SELECT
+        sumIf(calls, attrs['outcome'] = 'failed') AS failed,
+        sum(calls) AS total
+    FROM s
+    WHERE metric = 'files_read_seconds'
 ),
 http AS (
     SELECT
@@ -392,6 +429,11 @@ SELECT
     concat('BFF answered 5% or more with 5xx in the last hour (', toString(failed), ' of ', toString(total), ' requests)') AS rule,
     toFloat(if(total >= 200 AND failed / total >= 0.05, failed / total, 0)) AS breach
 FROM http
+UNION ALL
+SELECT
+    concat('File service failed over 20% of its reads in the last hour (', toString(failed), ' of ', toString(total), ')') AS rule,
+    toFloat(if(total >= 10 AND failed / total > 0.2, failed / total, 0)) AS breach
+FROM reads
 UNION ALL
 SELECT
     concat('Node event loop stalled (p99 delay above 0.5 s for 15 min): ', arrayStringConcat(groupArrayIf(concat(service, ' ', res['service.instance.id']), spans15 AND lo15 > 0.5), ', ')),

@@ -7,7 +7,6 @@ import {
   answerMarkdown,
   answerMarkdownWithSources,
   hasCopyableSources,
-  sourcesMarkdown,
   stripCardMarkers,
 } from './answer-markdown'
 
@@ -106,10 +105,10 @@ describe('answerMarkdown', () => {
   })
 })
 
-describe('sourcesMarkdown', () => {
+describe('the source list under an answer', () => {
   it('writes out one numbered line per [N], with page and link', () => {
     const documents = buildCitationModel({ citations: [oib, ris] })
-    const out = sourcesMarkdown(documents, labels)
+    const out = answerMarkdownWithSources('Die Antwort.', documents, labels)
 
     expect(out).toContain('## Quellen')
     expect(out).toContain('[1] OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, S. 18')
@@ -121,7 +120,7 @@ describe('sourcesMarkdown', () => {
     const documents = buildCitationModel({
       citations: [source({ ...ris, number: 7 }), source({ ...oib, number: 3 })],
     })
-    const lines = sourcesMarkdown(documents, labels)
+    const lines = answerMarkdownWithSources('Die Antwort.', documents, labels)
       .split('\n')
       .filter((l) => l.startsWith('['))
 
@@ -135,7 +134,7 @@ describe('sourcesMarkdown', () => {
     const documents = accumulator.build()
 
     expect(hasCopyableSources(documents)).toBe(true)
-    expect(sourcesMarkdown(documents, labels)).toContain('- Wiener Bauordnung')
+    expect(answerMarkdownWithSources('Die Antwort.', documents, labels)).toContain('- Wiener Bauordnung')
   })
 })
 

@@ -3,14 +3,13 @@ import os
 from typing import Any
 
 from fastapi import APIRouter
-from fastapi import Depends
 from fastapi import HTTPException
 from fastapi import Request
 from knowledge_layer.vector_store import DOCUMENT_ID_FIELD
 
 from agent.knowledge.base import FUSED_SCORE_KEY
 from agent.knowledge.base import LEXICAL_MATCH_KEY
-from agent.knowledge.base import BaseIngestor
+from agent.knowledge.base import RankedGroups
 from agent.knowledge.schema import Chunk
 from agent.knowledge.scoping import _normalize_collection_name
 from agent.knowledge.scoping import signed_scope_names
@@ -21,12 +20,9 @@ from agent.project_context import REQUEST_CONTEXT_ENVELOPE_SIG_HEADER
 from agent.project_context import RequestContext
 
 from ..models.document_search import DocumentSearchHit
-from ..models.document_search import DocumentSearchRequest
 from ..models.document_search import DocumentSearchResponse
 from ..models.document_search import GroupedDocumentSearchRequest
 from ..models.document_search import GroupedSearchFilters
-from .collection_routes import _require_ingestor
-from .collection_routes import require_collection
 
 logger = logging.getLogger(__name__)
 
@@ -79,29 +75,6 @@ def _snippet(content: str, limit: int = SNIPPET_MAX_CHARS) -> str:
     return text[:limit].rstrip() + "…"
 
 
-def _aggregate_hits(
-    chunks: list[Chunk], collection_name: str, top_k_files: int, snippet_max_chars: int = SNIPPET_MAX_CHARS
-) -> list[DocumentSearchHit]:
-    best_by_file: dict[str, Chunk] = {}
-    for chunk in chunks:
-        existing = best_by_file.get(chunk.file_name)
-        if existing is None or chunk.score > existing.score:
-            best_by_file[chunk.file_name] = chunk
-
-    hits = [
-        DocumentSearchHit(
-            file_name=chunk.file_name,
-            score=chunk.score,
-            snippet=_snippet(chunk.content, snippet_max_chars),
-            page_number=chunk.page_number,
-            collection=chunk.metadata.get("collection", collection_name),
-        )
-        for chunk in best_by_file.values()
-    ]
-    hits.sort(key=lambda h: h.score, reverse=True)
-    return hits[:top_k_files]
-
-
 GROUP_CHUNKS_PER_FILE = 3
 
 
@@ -126,12 +99,13 @@ def _ranked_group_hits(
     ranked: list[tuple[float, int, int, DocumentSearchHit]] = []
     for group_index, (collection, chunks) in enumerate(grouped):
         best: dict[str, Chunk] = {}
-        by_file: dict[str, list[Chunk]] = {}
+        by_document: dict[str, list[Chunk]] = {}
         for chunk in chunks:
-            by_file.setdefault(chunk.file_name, []).append(chunk)
-            current = best.get(chunk.file_name)
+            document = _document_id(chunk) or chunk.file_name
+            by_document.setdefault(document, []).append(chunk)
+            current = best.get(document)
             if current is None or (_fused(chunk), chunk.score) > (_fused(current), current.score):
-                best[chunk.file_name] = chunk
+                best[document] = chunk
         documents = sorted(best.values(), key=lambda chunk: (_fused(chunk), chunk.score), reverse=True)
         for file_index, chunk in enumerate(documents[:files_per_group]):
             hit = DocumentSearchHit(
@@ -142,7 +116,7 @@ def _ranked_group_hits(
                 collection=collection,
                 document_id=_document_id(chunk),
                 grid_document_id=_document_id(chunk),
-                lexical=_lexical(by_file[chunk.file_name]),
+                lexical=_lexical(by_document[_document_id(chunk) or chunk.file_name]),
             )
             ranked.append((-_fused(chunk), group_index, file_index, hit))
     ranked.sort(key=lambda entry: entry[:3])
@@ -265,13 +239,13 @@ def _trace_picks(grouped: list[tuple[str, list[Chunk]]], hits: list[DocumentSear
 
 async def _search_grouped(
     request: GroupedDocumentSearchRequest, collections: list[str]
-) -> tuple[list[DocumentSearchHit], list[tuple[str, list[Chunk]]]]:
+) -> tuple[list[DocumentSearchHit], RankedGroups]:
     from agent.knowledge.factory import get_active_retriever
 
     try:
         filters = grouped_filters(request.filters)
     except MatchesNothing:
-        return [], []
+        return [], RankedGroups()
     try:
         grouped = await get_active_retriever().search_grouped(
             request.query,
@@ -293,7 +267,7 @@ async def _search_grouped(
     return _ranked_group_hits(grouped, request.files_per_group, request.snippet_max_chars), grouped
 
 
-async def _workspace_search(request: GroupedDocumentSearchRequest, collections: list[str]) -> list[DocumentSearchHit]:
+async def _workspace_search(request: GroupedDocumentSearchRequest, collections: list[str]) -> DocumentSearchResponse:
     mode = prefilter_mode(request.filters)
     with observed_retrieval(
         WORKSPACE_SEARCH_FEATURE,
@@ -306,7 +280,7 @@ async def _workspace_search(request: GroupedDocumentSearchRequest, collections: 
         picks = {**_trace_picks(grouped, hits), "below_meaning_floor": len(ranked) - len(hits)}
         summary = {key: picks[key] for key in ("candidates", "documents", "below_meaning_floor")}
         trace.finish(picks, {"prefilter": mode, **summary})
-    return hits
+    return DocumentSearchResponse(hits=hits, passage_limit_reached=grouped.passage_limit_reached)
 
 
 async def _search_across(
@@ -316,21 +290,9 @@ async def _search_across(
 
     with reading_as(office_id):
         if request.purpose != "workspace_search":
-            hits, _ = await _search_grouped(request, collections)
-            return DocumentSearchResponse(hits=hits)
-        return DocumentSearchResponse(hits=await _workspace_search(request, collections))
-
-
-async def _retrieve_one(request: DocumentSearchRequest, collection_name: str, office_id: str | None) -> list[Chunk]:
-    from knowledge_layer.search import reading_as
-
-    from agent.knowledge.factory import get_active_retriever
-
-    with reading_as(office_id):
-        result = await get_active_retriever().retrieve(
-            query=request.query, collection_name=collection_name, top_k=request.top_k, filters=None
-        )
-    return result.chunks
+            hits, grouped = await _search_grouped(request, collections)
+            return DocumentSearchResponse(hits=hits, passage_limit_reached=grouped.passage_limit_reached)
+        return await _workspace_search(request, collections)
 
 
 def add_document_search_routes(router: APIRouter):
@@ -348,29 +310,3 @@ def add_document_search_routes(router: APIRouter):
         for collection in collections:
             _authorize_collection(http_request, collection)
         return await _search_across(request, collections, request_office(http_request))
-
-    @router.post(
-        "/v1/collections/{collection_name}/search",
-        response_model=DocumentSearchResponse,
-        tags=["documents"],
-        summary="Semantic document search within a collection",
-    )
-    async def search_documents(
-        collection_name: str,
-        request: DocumentSearchRequest,
-        http_request: Request,
-        ingestor: BaseIngestor = Depends(_require_ingestor),
-    ) -> DocumentSearchResponse:
-        _authorize_collection(http_request, collection_name)
-
-        await require_collection(ingestor, collection_name)
-
-        try:
-            chunks = await _retrieve_one(request, collection_name, request_office(http_request))
-            hits = _aggregate_hits(chunks, collection_name, request.top_k_files, request.snippet_max_chars)
-            return DocumentSearchResponse(hits=hits)
-        except HTTPException:
-            raise
-        except Exception as e:
-            logger.error(f"Document search failed for collection '{collection_name}': {e}")
-            raise HTTPException(status_code=500, detail=str(e))

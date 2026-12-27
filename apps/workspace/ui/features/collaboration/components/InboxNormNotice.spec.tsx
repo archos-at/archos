@@ -3,17 +3,9 @@ import { describe, expect, test, vi } from 'vitest'
 import { render, screen } from '@/test-utils'
 import { I18nProvider } from '@/i18n'
 import type { InboxItemView } from '@/lib/inbox/types'
-import type { ProposalResponse } from '@/lib/proposals/types'
-import { NormDialogProvider } from '@/components/norms/norm-dialog-slot'
-import { NormDialog } from '@/features/base-knowledge/components/norm-dialog'
-import { InboxItemRow } from './InboxItemRow'
-import type { InboxNormDecisionClient } from './InboxNormSuggestionDecision'
+import { normNoticeOf } from '../lib/inbox-norm-notice'
+import { InboxNormActions } from './InboxNormNotice'
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
-  usePathname: () => '/app/inbox',
-  useSearchParams: () => new URLSearchParams(),
-}))
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
     <a href={href} {...rest}>
@@ -47,26 +39,34 @@ const edition: InboxItemView = {
   updatedAt: '2026-11-19T09:00:00Z',
 }
 
-const decisions = (): InboxNormDecisionClient => ({
-  read: vi.fn(async () => ({ proposal: { status: 'proposed', results: [] } }) as unknown as ProposalResponse),
-  apply: vi.fn(async () => ({ proposal: { status: 'applied', results: [] } }) as unknown as ProposalResponse),
-  dismiss: vi.fn(async () => ({ proposal: { status: 'dismissed', results: [] } }) as unknown as ProposalResponse),
-})
-
-const row = (item: InboxItemView) =>
+const actions = (item: InboxItemView) =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
-      <NormDialogProvider dialog={NormDialog}>
-        <ul>
-          <InboxItemRow item={item} normDecisionClient={decisions()} />
-        </ul>
-      </NormDialogProvider>
+    <I18nProvider initialLocale="de">
+      <InboxNormActions item={item} notice={normNoticeOf(item)!} />
     </I18nProvider>,
   )
 
 describe('a new edition of a norm the office holds, in the Postfach', () => {
+  test('leads to the upload and to the edition held', () => {
+    actions(edition)
+    expect(screen.getByTestId('inbox-norm-uploadEdition')).toHaveAttribute('href', '/app/base-knowledge?entry=edition_b1600')
+    expect(screen.getByTestId('inbox-norm-viewEdition')).toHaveAccessibleName(/ÖNORM B 1600:2017/)
+  })
+
   test('offers nothing more once the office holds the edition or no project is affected', () => {
-    row({ ...edition, state: 'resolved' })
+    actions({ ...edition, state: 'resolved' })
     expect(screen.queryByTestId('inbox-norm-actions')).not.toBeInTheDocument()
+  })
+})
+
+describe('a norm suggested for the Bürobibliothek, in the Postfach', () => {
+  const suggestion: InboxItemView = { ...edition, type: 'office_shelf.norm_suggested', anchorId: '0b7c8f5e-1d1e-4c39-9d2c-3f0f6c1a2b3c', variant: null }
+
+  test('offers the decision while it is open, and none once it is resolved', () => {
+    const { unmount } = actions(suggestion)
+    expect(screen.getByTestId('inbox-norm-decision')).toBeInTheDocument()
+    unmount()
+    actions({ ...suggestion, state: 'resolved' })
+    expect(screen.queryByTestId('inbox-norm-decision')).not.toBeInTheDocument()
   })
 })

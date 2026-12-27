@@ -18,32 +18,9 @@ vi.mock('@/lib/db/tenant-context', () => ({ withTenant: async (_scope: unknown, 
 import { citedRecords, editionUsesOf, recordEditionUses } from './edition-uses'
 import { packsUpdatedSince } from './last-answer'
 import type { KnowledgeContext } from './wire'
+import { contextUse } from './wire.fixtures'
 
-const editionUse = (workId: string, editionId: string | null, corpusFiles: string[]): KnowledgeContext['uses'][number] => ({
-  workId,
-  editionId,
-  role: 'binding',
-  qualifier: null,
-  via: 'relation',
-  date: '2026-12-14',
-  freshness: 'current',
-  lastCheckedAt: null,
-  connectsBy: ['site'],
-  labels: [],
-  corpusFiles,
-  title: workId,
-  designation: null,
-  editionLabel: null,
-  issuer: null,
-  sourceRefs: [],
-  sourceUrl: null,
-  route: null,
-  roleSince: null,
-  language: null,
-  textStatus: null,
-  applicability: null,
-  relatedEditionId: null, scopeTerms: [],
-})
+const editionUse = (workId: string, editionId: string | null, corpusFiles: string[]) => contextUse(workId, 'as held', { workId, editionId, corpusFiles })
 
 const CONTEXT: KnowledgeContext = {
   gate: { state: 'core', reason: null, leaves: [] },

@@ -7,9 +7,9 @@ import { isSteerRead, type TurnView } from '@/lib/turns/turn-fold'
 import { watchRestoring } from '../connection-restoring'
 import { useChatStore } from '../store'
 import { focusRegionOf, type CanvasFocusRegion } from './canvas-bridge'
-import { fetchRunMessage } from './commissioned-run'
 import { endFailedTurn, endInterruptedTurn, ending } from './turn-endings'
 import { stagesExpected } from './turn-projection'
+import type { InteractionResponse } from './turn-selectors'
 import { dropViewerActions, newViewerActions, proposeViewerAction, releaseViewerActions } from './viewer-actions'
 
 export const DELTA_FLUSH_MS = 100
@@ -36,7 +36,6 @@ export interface DriverHooks {
   onConnected: (connected: boolean, steerOffered: boolean) => void
   onGaveUp: () => Promise<ConnectionFailure>
   onOffline: () => void
-  onQueueFull: (text: string, retryAfterSeconds: number | null) => void
 }
 
 export interface TurnDriver {
@@ -46,6 +45,7 @@ export interface TurnDriver {
   close: () => void
   busy: () => boolean
   ask: (message: UserMessage) => void
+  reply: (turnId: string, message: InteractionResponse) => void
   deliver: (message: ClientMessage) => void
   cancel: (turnId: string, shown?: ShownAnswer) => void
   steer: (turnId: string, text: string, options?: SteerOptions) => boolean
@@ -64,6 +64,8 @@ interface SentSteer {
 
 const store = () => useChatStore.getState()
 
+/** Turns that show as running while their question still waits to go out: the server cannot be asked for them yet. */
+export const notAskedYet = new Set<string>()
 
 export const createTurnDriver = (conversationId: string, projectId: string | undefined, hooks: DriverHooks): TurnDriver => {
   const unacknowledged = new Map<string, ClientMessage>()
@@ -80,6 +82,7 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
   let socketOpen = false
   const steers = new Map<string, SentSteer>()
   const asked = new Set<string>()
+  const replies = new Map<string, string>()
 
   const keyOf = (message: ClientMessage): string =>
     `${message.type}:${'turn_id' in message ? message.turn_id : message.message_id}`
@@ -90,7 +93,7 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
     const now = Date.now()
     return Object.values(store().turns).flatMap((view): OpenTurn[] => {
       if (view.conversationId !== conversationId || unacknowledged.has(view.turnId)) return []
-      if (ending.has(view.turnId)) return []
+      if (ending.has(view.turnId) || notAskedYet.has(view.turnId)) return []
       if (view.phase === 'running') return [{ turnId: view.turnId, lastSeq: view.lastSeq }]
       const finished = finishedAt.get(view.turnId)
       const stagesPending =
@@ -222,15 +225,6 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
       socket.send({ type: 'attach', conversation_id: conversationId, turn_id: view.turnId, after_seq: view.lastSeq })
     }
     if (view.phase === 'failed' && previous?.phase !== 'failed') endFailedTurn(view)
-    const result = view.result
-    if (!result || result === previous?.result) return
-    if (result.job_admission_rejected) hooks.onQueueFull(result.text, result.retry_after_seconds)
-    const run = result.run
-    if (run) {
-      void fetchRunMessage(conversationId, run.run_message_id).then((message) => {
-        if (message) store().adoptRunMessage(conversationId, message)
-      })
-    }
   }
 
   const flush = (): void => {
@@ -245,6 +239,12 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
     for (const turnId of new Set(events.map((event) => event.turn_id))) react(before[turnId], after[turnId])
   }
 
+  const refuse = (turnId: string, message: string | null | undefined): void => {
+    forget(turnId)
+    store().dropTurn(turnId)
+    store().addErrorCard('agent.response_failed', message ?? undefined, undefined, conversationId)
+  }
+
   const lost = (turnId: string): void => {
     flush()
     forget(turnId)
@@ -253,7 +253,16 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
     else if (view) store().dropTurn(turnId)
   }
 
-  const rejected = ({ turn_id: turnId, value }: Rejection): void => {
+  const startTurn = (turnId: string, message: ClientMessage): void => {
+    asked.add(turnId)
+    unacknowledged.set(turnId, message)
+    awaitAck(turnId)
+    if (!socket.send(message)) void socket.connect()
+  }
+
+  const rejected = ({ turn_id: rejectedId, value }: Rejection): void => {
+    const replyId = value.of === 'interaction_response' ? replies.get(rejectedId) : undefined
+    const turnId = replyId ?? rejectedId
     const view = store().turns[turnId]
     if (value.of === 'steer' && value.code !== 'auth_expired') {
       if (view && view.phase !== 'running') settleSteers(view)
@@ -285,13 +294,11 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
       case 'conversation_mismatch':
       case 'invalid_message':
         if (value.of === 'attach' || value.of === 'cancel_turn') return lost(turnId)
-        if (value.of !== 'user_message') return
-        forget(turnId)
-        store().dropTurn(turnId)
-        store().addErrorCard('agent.response_failed', value.message ?? undefined, undefined, conversationId)
+        if (value.of === 'user_message' || replyId) refuse(turnId, value.message)
         return
       case 'not_asker':
       case 'no_pending_interaction':
+        if (replyId) refuse(replyId, value.message)
         return
     }
   }
@@ -322,12 +329,18 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
       for (const turnId of [...unacknowledged.keys()]) forget(turnId)
       socket.close()
     },
-    busy: () => unacknowledged.size > 0 || waiting.length > 0 || openTurns().length > 0,
+    busy: () =>
+      unacknowledged.size > 0 ||
+      waiting.length > 0 ||
+      openTurns().length > 0 ||
+      runningTurns().some(({ turnId }) => notAskedYet.has(turnId)),
     ask: (message) => {
-      asked.add(message.message_id)
-      unacknowledged.set(message.message_id, message)
-      awaitAck(message.message_id)
-      if (!socket.send(message)) void socket.connect()
+      notAskedYet.delete(message.message_id)
+      startTurn(message.message_id, message)
+    },
+    reply: (turnId, message) => {
+      replies.set(message.turn_id, turnId)
+      startTurn(turnId, message)
     },
     deliver,
     cancel: (turnId, shown) => {

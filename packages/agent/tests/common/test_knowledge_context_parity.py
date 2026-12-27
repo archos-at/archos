@@ -68,6 +68,7 @@ READ_KEYS: dict[str, str] = {
     "uses": "uses",
     "procedures": "reference_dates",
     "date": "date",
+    "timeZone": "time_zone",
     "updatedSinceLastAnswer": "updated_since_last_answer",
     "text": "text",
     "undetermined": "undetermined",

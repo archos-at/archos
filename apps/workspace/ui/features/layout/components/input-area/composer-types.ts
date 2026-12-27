@@ -2,7 +2,6 @@ import type { TextToHold } from '../../hooks/use-held-message'
 import type { MaskedText } from '@/lib/upload-screening/content-screen'
 
 export interface ScreeningHold {
-  original: string
   masked: MaskedText
   held?: TextToHold
 }

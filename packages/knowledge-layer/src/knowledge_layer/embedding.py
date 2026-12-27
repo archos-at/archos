@@ -11,9 +11,6 @@ from .env import env_int
 EMBED_BATCH_SIZE = max(1, env_int("EMBED_BATCH_SIZE", 64))
 
 
-EMBED_TIMEOUT_SECONDS = max(1.0, env_float("EMBED_TIMEOUT_SECONDS", 60.0))
-
-
 EMBED_MAX_RETRIES = 2
 
 

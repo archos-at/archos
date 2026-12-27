@@ -122,6 +122,22 @@ describe('VectorMaintenance', () => {
     expect(trigger()).toBeEnabled()
   })
 
+  test('leaving the page during a sweep announces no failure', async () => {
+    fetchMock.mockImplementationOnce(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(init.signal?.reason)))
+    )
+    const user = userEvent.setup()
+    const { unmount } = render(<VectorMaintenance />)
+    await runSweep(user)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+
+    unmount()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect((fetchMock.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(true)
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
   test('both the action and the confirm are dead while a sweep is in flight', async () => {
     let settle: (value: Response) => void = () => {}
     fetchMock.mockImplementationOnce(

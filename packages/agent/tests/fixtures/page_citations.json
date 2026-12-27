@@ -1,0 +1,35 @@
+[
+  {
+    "citation": {
+      "label": "Richtlinie 4, Ausgabe 2023, Punkt 3.1, S. 5",
+      "document": "richtlinie_4.pdf",
+      "url": null,
+      "page": 5,
+      "clause": "3.1",
+      "quote": "mindestens 1,20 m"
+    },
+    "written": ":cite[Richtlinie 4, Ausgabe 2023, Punkt 3.1, S. 5]{document=\"richtlinie_4.pdf\" page=\"5\" clause=\"3.1\" quote=\"mindestens 1,20 m\"}"
+  },
+  {
+    "citation": {
+      "label": "Baugesetz, § 88",
+      "document": null,
+      "url": "https://law.example.org/document?a=1&b=2",
+      "page": null,
+      "clause": "§ 88",
+      "quote": null
+    },
+    "written": ":cite[Baugesetz, § 88]{url=\"https://law.example.org/document?a=1&amp;b=2\" clause=\"§ 88\"}"
+  },
+  {
+    "citation": {
+      "label": "Plan [A] *1:50* | _Süd_ ~2~ $3 <b> \\ `x` & y",
+      "document": "5f0c8a3e-2b7d-4e1a-9c6f-1d2e3f4a5b6c",
+      "url": null,
+      "page": 2,
+      "clause": null,
+      "quote": "Das \"Maß\" a|b & `c` ≤ {14} cm &amp; mehr"
+    },
+    "written": ":cite[Plan \\[A\\] \\*1\\:50\\* \\| \\_Süd\\_ \\~2\\~ \\$3 \\<b> \\\\ \\`x\\` \\& y]{document=\"5f0c8a3e-2b7d-4e1a-9c6f-1d2e3f4a5b6c\" page=\"2\" quote=\"Das &quot;Maß&quot; a&#x7C;b &amp; &#x60;c&#x60; ≤ {14} cm &amp;amp; mehr\"}"
+  }
+]

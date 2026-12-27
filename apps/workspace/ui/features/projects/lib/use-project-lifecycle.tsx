@@ -1,5 +1,6 @@
 'use client'
 
+import { WhileOpen } from '@/components/ui/while-open'
 import { undoable } from '@/components/ui/undo-toast'
 import { useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
@@ -85,29 +86,33 @@ export function useProjectLifecycle({
     <>
       {/* Mounted only while asked for: a surface that never opens a dialog
           (the banner never closes a project) holds none. */}
-      {closing && lifecycle.status !== 'closed' && (
-        <CloseProjectDialog projectId={projectId} lifecycle={lifecycle} open onOpenChange={setClosing} onClose={close}>
-          <div className="space-y-5">
-            <ClosingDebrief projectId={projectId} profile={profile} canWriteMemory={canWriteMemory} />
-            <ClosingProjectRecord projectId={projectId} />
-          </div>
-        </CloseProjectDialog>
-      )}
-      {reopening && lifecycle.status === 'closed' && (
-        <ConfirmDialog
-          open
-          onOpenChange={setReopening}
-          tone="default"
-          title={t('lifecycle.reopenDialog.title')}
-          description={t('lifecycle.reopenDialog.description')}
-          confirmLabel={t('lifecycle.reopenDialog.confirm')}
-          cancelLabel={tCommon('actions.cancel')}
-          onConfirm={async () => {
-            if (await move({ status: 'active' }, t('lifecycle.toast.reopened'))) setReopening(false)
-          }}
-          pending={pending}
-        />
-      )}
+      <WhileOpen value={closing && lifecycle.status !== 'closed' && lifecycle}>
+        {(running, open) => (
+          <CloseProjectDialog projectId={projectId} lifecycle={running} open={open} onOpenChange={setClosing} onClose={close}>
+            <div className="space-y-5">
+              <ClosingDebrief projectId={projectId} profile={profile} canWriteMemory={canWriteMemory} />
+              <ClosingProjectRecord projectId={projectId} />
+            </div>
+          </CloseProjectDialog>
+        )}
+      </WhileOpen>
+      <WhileOpen value={reopening && lifecycle.status === 'closed'}>
+        {(_, open) => (
+          <ConfirmDialog
+            open={open}
+            onOpenChange={setReopening}
+            tone="default"
+            title={t('lifecycle.reopenDialog.title')}
+            description={t('lifecycle.reopenDialog.description')}
+            confirmLabel={t('lifecycle.reopenDialog.confirm')}
+            cancelLabel={tCommon('actions.cancel')}
+            onConfirm={async () => {
+              if (await move({ status: 'active' }, t('lifecycle.toast.reopened'))) setReopening(false)
+            }}
+            pending={pending}
+          />
+        )}
+      </WhileOpen>
     </>
   )
 

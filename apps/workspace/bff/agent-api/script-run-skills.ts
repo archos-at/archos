@@ -6,14 +6,13 @@ import { findSkillNamed } from '@/lib/skills/legacy-names'
 import { readPublishedSkillFiles } from '@/lib/skills/platform-service'
 import { type ResolvedSkill, resolveSkills } from '@/lib/skills/service'
 import type { AgentPrincipal } from './principal'
+import { type WireFile, bytesOf } from './script-run-design'
 
 export const RUN_SKILLS_ROOT = '/workspace/skills/'
 
 const NAMED_SKILL = /\/workspace\/skills\/([A-Za-z0-9][A-Za-z0-9_-]*)\//g
 
 const SCRIPT = /\.(?:js|mjs|ts|py)$/
-
-type WireFile = { path: string; base64: string }
 
 export interface MountedSkills {
   files: WireFile[]
@@ -34,10 +33,6 @@ function importedSkills(files: readonly WireFile[]): string[] {
 
 function withFiles(skill: ResolvedSkill): skill is ResolvedSkill & { id: string } {
   return skill.delivery !== null && skill.id !== null && skill.revision !== '' && skill.files.length > 0
-}
-
-function bytesOf(files: readonly WireFile[]): number {
-  return files.reduce((sum, { base64 }) => sum + Buffer.byteLength(base64, 'base64'), 0)
 }
 
 async function folderOf(skill: ResolvedSkill): Promise<WireFile[] | string> {

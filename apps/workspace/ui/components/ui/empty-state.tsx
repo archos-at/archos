@@ -70,7 +70,7 @@ export function EmptyState({
     <div
       className={cn(
         'flex w-full min-w-0 flex-col items-center justify-center text-center',
-        variant === 'panel' ? 'rounded-surface border border-dashed bg-muted px-6 py-12' : 'py-10',
+        variant === 'panel' ? 'rounded-surface border border-dashed px-6 py-12' : 'py-8',
         emptiedInPlace ? 'animate-in fade-in-0 duration-snap ease-out motion-reduce:animate-none' : 'arrives',
         className,
       )}
@@ -86,8 +86,7 @@ export function EmptyState({
           className="mb-4"
         />
       )}
-      {/* The headline is the section step, 16/24/600 (paper on a desk, type): at 14/500 it was the size of the body under it. */}
-      <p className="text-balance text-section text-foreground">{title}</p>
+      <p className={cn('text-balance', variant === 'panel' ? 'text-foreground text-section' : description || Icon || art ? 'text-foreground text-sm font-medium' : 'text-muted-foreground text-sm')}>{title}</p>
       {description && (
         <p className="mt-1 max-w-sm text-pretty text-sm leading-5 text-muted-foreground">{description}</p>
       )}

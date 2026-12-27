@@ -5,8 +5,8 @@ from typing import Final
 
 from agent.common.failure_categories import TRANSIENT
 from agent.common.failure_categories import FailureCategory
-from agent.common.failure_categories import classify_failure
 from agent.common.failure_categories import credits_in_flight
+from agent.common.failure_categories import failure_category
 
 _TRANSIENT_DATABASE: Final = frozenset(
     {
@@ -58,6 +58,6 @@ def classify(exc: BaseException) -> TaskFailure:
         return TaskFailure(type(exc).__name__, TRANSIENT)
     if cause is not None and _is_transient_database_error(cause):
         return TaskFailure(type(exc).__name__, TRANSIENT)
-    if credits_in_flight(None, exc):
+    if credits_in_flight(exc):
         return TaskFailure(type(exc).__name__, TRANSIENT, credits_in_flight=True)
-    return TaskFailure(type(exc).__name__, classify_failure(None, exc).category)
+    return TaskFailure(type(exc).__name__, failure_category(exc))

@@ -1,5 +1,5 @@
-import { clientAddress } from '@/lib/limits/client-address'
 import 'server-only'
+import { clientOf } from '@/lib/api/client-address'
 import { GUEST_LINK_CLIENT_LIMIT, GUEST_LINK_LIMIT } from '@/lib/limits/catalog'
 import { enforceLimit } from '@/lib/limits/enforce'
 import { openLink, requireGuestSigningSecret } from './access'
@@ -14,9 +14,6 @@ import {
 
 export const GUEST_PAGE = '/g'
 export const GUEST_PAGE_REFUSED = `${GUEST_PAGE}?link=closed`
-
-const clientOf = (request: Request): string =>
-  clientAddress(request.headers.get('x-forwarded-for')) || request.headers.get('x-real-ip')?.trim() || 'unknown'
 
 function redirect(location: string, cookie: string): Response {
   return new Response(null, {

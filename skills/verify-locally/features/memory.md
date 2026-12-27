@@ -23,10 +23,10 @@ Preconditions:
 
 - None; no model is needed.
 
-- **Open.** `agent-browser open http://localhost:3000/app/memory`, then `agent-browser wait '[data-testid="personal-memory-panel"]'`. A fresh person sees `No notes yet`.
+- **Open.** `agent-browser open $APP/app/memory`, then `agent-browser wait '[data-testid="personal-memory-panel"]'`. A fresh person sees `No notes yet`.
 - **Add.** `agent-browser find role button click --name "Add note"`, then `agent-browser fill '#personal-memory-add-content' "Verify: plans in 1:100"`, then `agent-browser find role button click --name "Add" --exact`. The toast `Note added.` shows and a `[data-testid="personal-memory-note"]` holds the text. The form replaces the `Add note` button while it is open. The same text again says the note is back at the top and adds none; text that looks like an IBAN or a key is refused with a toast.
 - **Persist.** `agent-browser reload`, then `agent-browser wait --text "Verify: plans in 1:100"`.
-- **Side effect.** `curl -s -H "cookie: wos-session=$COOKIE" 'http://localhost:3000/api/user/memory?limit=200'` has the note in `items`.
+- **Side effect.** `curl -s -H "cookie: wos-session=$COOKIE" "$APP/api/user/memory?limit=200"` has the note in `items`.
 - **Private.** `task local:smoke` drives anna and bert end to end; or mint bert's cookie (`task local:session -- bert`), set it, open `/app/memory`, and the text is absent.
 
 Explore from: `/app/memory`.

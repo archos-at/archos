@@ -15,5 +15,5 @@ A background task on Hatchet (ADR-0150):
 - raises only the exception's class and category to Hatchet, `from None`: the message may name a file or a URL;
 - is delivered at least once, so it takes the job in `jobs/run_ownership.py` before it runs.
 
-When you rename or remove a `run_agent_job` parameter, name the old key in `RETIRED_PAYLOAD_KEYS` in the same change:
+When you rename or remove a `JobRequest` field, name the old key in `RETIRED_PAYLOAD_KEYS` in the same change:
 jobs waiting at the upgrade replay the old payload.

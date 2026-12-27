@@ -8,7 +8,6 @@ from fastapi import HTTPException
 from fastapi import Request
 from pydantic import BaseModel
 from pydantic import Field
-from pydantic import model_validator
 
 from agent.auth import Principal
 from agent.common.job_admission import JobAdmissionError
@@ -20,9 +19,6 @@ from .internal_auth import _require_internal_token
 logger = logging.getLogger(__name__)
 
 _OUTPUT_AGENT_TYPES: dict[str, str] = {"chat": "researcher"}
-
-DEEP_RESEARCH_RETIRED = "deep research is retired: a job with output 'deep-research' is no longer run"
-
 
 SUBMIT_INPUT_MAX_CHARS = 48_000
 
@@ -41,14 +37,7 @@ class SkillSubmitPayload(BaseModel):
             "`/<name>` mention; nothing is forced on the worker. Empty = no skill attached."
         ),
     )
-    output: Literal["chat", "deep-research"] | None = Field(
-        None,
-        description="The job's chosen output kind; decides the agent",
-    )
-    execution: Literal["chat", "deep-research"] | None = Field(
-        None,
-        description="Deprecated pre-rename alias for `output`; used only when `output` is absent",
-    )
+    output: Literal["chat"] = Field(..., description="The job's chosen output kind; decides the agent")
     agent_type: str | None = Field(
         None,
         description="Explicit agent type override; defaults to the output-kind agent",
@@ -63,13 +52,6 @@ class SkillSubmitPayload(BaseModel):
         None,
         description="Data source IDs to target; null = all sources available to the agent",
     )
-    collection_scope: list[str] | None = Field(
-        None,
-        description=(
-            "Ignored as a source: the scope is the signed envelope's. A body that still names one must name exactly "
-            "the signed scope, or the submit is refused"
-        ),
-    )
     project_context: str | None = Field(None, description="Optional project-context prompt block")
     project_memory: str | None = Field(
         None,
@@ -77,10 +59,6 @@ class SkillSubmitPayload(BaseModel):
             "The project-memory digest as of fire time; the worker fetches a live one and "
             "keeps this only when that fetch fails"
         ),
-    )
-    memory_reflection_enabled: bool = Field(
-        False,
-        description="Whether the worker may run the post-run memory reflection pass (the org's flag, BFF-evaluated)",
     )
     temporary_conversation: bool = Field(
         False,
@@ -92,8 +70,8 @@ class SkillSubmitPayload(BaseModel):
     conversation_id: str | None = Field(
         None,
         description=(
-            "Conversation the BFF created for this run to land in (output='chat' jobs only). "
-            "Absent for deep-research jobs, and for any run whose conversation could not be created."
+            "Conversation the BFF created for this run to land in. "
+            "Absent for a run whose conversation could not be created."
         ),
     )
     run_id: str | None = Field(
@@ -103,15 +81,6 @@ class SkillSubmitPayload(BaseModel):
             "The `task_runs` row this job IS (ADR-0062). Carried into the worker so the run "
             "flushes its ledger to its own message; a job submitted without one still narrates "
             "itself on its event stream and writes nothing."
-        ),
-    )
-    clarifier_result: str | None = Field(
-        None,
-        max_length=20_000,
-        description=(
-            "What the commissioning turn settled with the person — the clarifier's exchange and the "
-            "approved plan — set on the agent state so the planner and the writer read it as binding, "
-            "the way the synchronous chat path does. Absent for a scheduled or delegated run."
         ),
     )
     documents: dict | None = Field(
@@ -146,25 +115,6 @@ class SkillSubmitPayload(BaseModel):
         None,
         description="Per-org runtime model overrides ({agent_group: model})",
     )
-
-    @model_validator(mode="after")
-    def _require_an_output_kind(self) -> SkillSubmitPayload:
-        if self.output is None and self.execution is None:
-            raise ValueError("one of 'output' or 'execution' is required")
-        return self
-
-    @property
-    def resolved_output(self) -> str:
-        if self.output is not None:
-            if self.execution is not None and self.execution != self.output:
-                logger.warning(
-                    "Skill submit sent conflicting output=%s and execution=%s; using output",
-                    self.output,
-                    self.execution,
-                )
-            return self.output
-        assert self.execution is not None  # noqa: S101 - guaranteed by _require_an_output_kind
-        return self.execution
 
 
 class SkillSubmitResponse(BaseModel):
@@ -244,10 +194,8 @@ async def _submit_skill_run(
             project_memory=body.project_memory,
             model_overrides=body.model_overrides,
             usage_context=usage_context,
-            memory_reflection_enabled=body.memory_reflection_enabled,
             conversation_id=body.conversation_id,
             run_id=body.run_id,
-            clarifier_result=body.clarifier_result,
             documents=body.documents,
             knowledge_context=body.knowledge_context,
             priority=body.priority,
@@ -267,27 +215,12 @@ async def _submit_skill_run(
         raise HTTPException(500, "Failed to persist skill job authorization metadata")
 
 
-def _refuse_a_scope_the_envelope_does_not_sign(
-    body: SkillSubmitPayload, request_envelope: dict[str, str] | None
-) -> None:
-    if body.collection_scope is None:
-        return
-    from ..jobs.submit import signed_job_scope
-
-    signed = (signed_job_scope(request_envelope) if request_envelope else None) or []
-    if sorted(set(body.collection_scope)) != sorted(set(signed)):
-        raise HTTPException(422, "The body names a collection scope the signed envelope does not")
-
-
 async def submit_skill(body: SkillSubmitPayload, request: Request) -> SkillSubmitResponse:
     _require_internal_token(request)
 
     from ..jobs.run_envelope import capture_request_envelope
 
-    output = body.resolved_output
-    if output not in _OUTPUT_AGENT_TYPES and not body.agent_type:
-        raise HTTPException(410, DEEP_RESEARCH_RETIRED)
-    agent_type = body.agent_type or _OUTPUT_AGENT_TYPES[output]
+    agent_type = body.agent_type or _OUTPUT_AGENT_TYPES[body.output]
 
     try:
         agent_config = get_agent_config(agent_type)
@@ -303,7 +236,6 @@ async def submit_skill(body: SkillSubmitPayload, request: Request) -> SkillSubmi
     request_envelope = capture_request_envelope(
         request.headers, user_id=body.user_id, organization_id=body.organization_id
     )
-    _refuse_a_scope_the_envelope_does_not_sign(body, request_envelope)
 
     job_id = await _submit_skill_run(body, agent_type, principal, owner, _skill_usage_context(body), request_envelope)
 
@@ -313,7 +245,7 @@ async def submit_skill(body: SkillSubmitPayload, request: Request) -> SkillSubmi
         job_id,
         body.organization_id,
         owner,
-        output,
+        body.output,
         len(body.skills),
         request_envelope is not None,
     )

@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { NotFoundError } from '@/lib/api/errors'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -60,7 +61,7 @@ export async function generateConversationTitle(
 
   let backendRes: Response
   try {
-    backendRes = await fetch(`${getBackendUrl()}/v1/generate-conversation-title`, {
+    backendRes = await agentHostFetch(`${getBackendUrl()}/v1/generate-conversation-title`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

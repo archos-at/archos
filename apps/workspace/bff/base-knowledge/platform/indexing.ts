@@ -224,10 +224,12 @@ export async function enqueueDeindex(platformOrganizationId: string | null, corp
   for (const corpusFile of corpusFiles) {
     try {
       if (!platformOrganizationId) throw new Error('the platform organization is not known')
-      await enqueueJob({ kind: 'platform_text_deindex', organizationId: platformOrganizationId, payload: { corpusFile }, priority: BFF_JOB_PRIORITY.bulk })
+      await withTenant({ organizationId: platformOrganizationId }, () =>
+        enqueueJob({ kind: 'platform_text_deindex', organizationId: platformOrganizationId, payload: { corpusFile }, priority: BFF_JOB_PRIORITY.bulk }),
+      )
     } catch (error) {
       failed += 1
-      console.error('[base-knowledge] the de-index of a rolled-back text was not enqueued', { corpusFile, error })
+      console.error('[base-knowledge] the de-index of a text no longer released was not enqueued', { corpusFile, error })
     }
   }
   return failed

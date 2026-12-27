@@ -1,4 +1,3 @@
-export const SKETCH_FENCE_LANGUAGE = 'excalidraw'
 export const REFUSED_SKETCH_FENCE_LANGUAGE = 'excalidraw-refused'
 
 export const MAX_SKETCH_SOURCE_BYTES = 32 * 1024

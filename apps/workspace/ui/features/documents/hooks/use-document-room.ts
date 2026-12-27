@@ -23,12 +23,10 @@ import type { ChannelPostOptions, ChannelStatus } from '@/features/realtime/conn
 import type { RosterEntry } from '@/features/realtime/presence'
 import {
   createSnapshotStore,
-  realtimeLink,
   sameItems,
   useChannel,
   useSnapshot,
   useStoreSelector,
-  type ChannelLink,
   type SnapshotStore,
 } from '@/features/realtime/use-channel'
 import { isAgentKind } from '@/lib/agent-kind'
@@ -39,23 +37,6 @@ export interface RoomTransport {
 }
 
 export const documentRoomChannel = (documentId: string) => `doc:${documentId}`
-
-export function sseRoomTransport(documentId: string): RoomTransport {
-  const link = realtimeLink<RoomPost>(documentRoomChannel(documentId))
-  return {
-    connect: ({ onFrame, onOpen, onDrop }) =>
-      link.connect({
-        onOpen,
-        onDrop,
-        onFrame: (frame) => {
-          if (frame.kind !== 'event') return onFrame(frame)
-          const parsed = roomEventSchema.safeParse(frame.event)
-          if (parsed.success) onFrame({ kind: 'event', event: parsed.data })
-        },
-      }),
-    post: (post, options) => link.post(post, options),
-  }
-}
 
 export interface RoomActivityState {
   state: AgentActivityState
@@ -237,13 +218,6 @@ export function useDocumentRoom(
   documentId: string,
   { enabled, transport }: { enabled: boolean; transport?: RoomTransport }
 ) {
-  const link = useMemo<ChannelLink>(() => {
-    const room = transport ?? sseRoomTransport(documentId)
-    return {
-      connect: (handlers) => room.connect(handlers),
-      post: (msg, options) => room.post(msg as RoomPost, options),
-    }
-  }, [transport, documentId])
   const listeners = useRef(new Set<(event: AnnotationsChanged) => void>())
   const pointer = useRef<{ cursor: RoomCursor | null; tool: RoomTool; draft: RoomDraft | null; chat: string | null }>({
     cursor: null,
@@ -259,7 +233,7 @@ export function useDocumentRoom(
 
   const channel = useChannel<RoomEvent, PeerFields>(documentRoomChannel(documentId), {
     enabled,
-    link,
+    link: transport,
     parse: parseRoomEvent,
     onEvent,
     presence: ROOM_PRESENCE,

@@ -24,4 +24,5 @@ export const searchExport = {
   unconfirmed: 'newer exists, not confirmed',
   unclear: 'unclear',
   officeShelf: 'Office library',
+  personalShelf: 'My files',
 }

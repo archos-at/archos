@@ -1,0 +1,19 @@
+---
+# area: documents
+# date: 2026-12-23
+improvements:
+  - >
+    A page shows its sources as an answer in the chat does: a number at the
+    sentence, the passage when you point at it or tap it, and the document open
+    beside the page at that place. All sources stand in a list at the end, in the
+    PDF too.
+  - >
+    You add a source yourself with "/Source": a file, a guideline or a web
+    address, with its page and the words you rely on. If those words are no longer
+    in the document, the number says so.
+  - >
+    What the agent writes on a page keeps the sources it read, and so does an
+    answer you save as a page.
+  - >
+    A page the agent makes or changes stands as a card under its answer. You open
+    it from there beside the chat, and on the phone you come back to the same place.

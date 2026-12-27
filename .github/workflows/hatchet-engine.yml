@@ -27,8 +27,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-python-env
-        with:
-          python-version: "3.14"
       - uses: ./.github/actions/setup-workspace
       - name: Start a Hatchet engine (hatchet-lite)
         id: engine

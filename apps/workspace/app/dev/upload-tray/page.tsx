@@ -84,8 +84,13 @@ const HELD: TrackedFile[] = [
     fileSize: 0.4 * MB,
     status: 'held',
     serverFileId: 'doc-h2',
-    errorMessage:
-      'quarantined:{"reasons":[{"kind":"term","term":"Honorarvereinbarung","pages":[1,3]},{"kind":"iban","sample":"AT61 •••• 1234","pages":[3]}],"checked":"full"}',
+    quarantine: {
+      reasons: [
+        { kind: 'term', term: 'Honorarvereinbarung', pages: [1, 3] },
+        { kind: 'iban', sample: 'AT61 •••• 1234', pages: [3] },
+      ],
+      checked: 'full',
+    },
   }),
   file({ id: 'h3', fileName: 'Lageplan_Bestand.pdf', fileSize: 1.1 * MB, status: 'stored', serverFileId: 'doc-h3' }),
 ]

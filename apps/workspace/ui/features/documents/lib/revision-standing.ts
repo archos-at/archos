@@ -2,6 +2,7 @@ import type { DocumentReadFamily } from '@/lib/documents/document-status'
 import type { DocumentVersionView } from '@/lib/documents/lifecycle-types'
 import {
   availableLifecycleGestures,
+  isSaidOfAPage,
   lifecycleProgress,
   type DocumentBadgeState,
   type DocumentLifecycleViewer,
@@ -44,15 +45,6 @@ export interface StandingInput {
   newestRead?: DocumentReadFamily
 }
 
-const WALKED_STATES: ReadonlySet<DocumentVersionView['state']> = new Set([
-  'draft',
-  'in_review',
-  'changes_requested',
-  'published',
-  'rejected',
-  'discarded',
-])
-
 export function revisionStanding({
   rows,
   newest,
@@ -64,7 +56,7 @@ export function revisionStanding({
   const own = ownNewestRow(rows)
   const newer = rows.find((row) => row.kind === 'newer') ?? null
   const state = headerState(newest, lifecycle, newer !== null)
-  const tracked = newest !== null && state !== null && state !== 'archived' && state !== 'superseded' && WALKED_STATES.has(newest.state)
+  const tracked = newest !== null && state !== null && state !== 'archived' && state !== 'superseded'
   const progress = tracked ? lifecycleProgress(newest, lifecycle) : null
   return {
     number: own?.number ?? null,
@@ -74,6 +66,12 @@ export function revisionStanding({
     nextStep: state === 'archived' || newer !== null ? null : nextStepOf(newest, lifecycle, reviewerUserIds, viewer),
     answer: answerBasis(rows, newest, lifecycle, newer?.number ?? null, newestRead),
   }
+}
+
+export function standingOfPage(standing: RevisionStanding): RevisionStanding {
+  if (standing.state === null || isSaidOfAPage(standing.state)) return standing
+  const answer: AnswerBasis = standing.answer.kind === 'notYet' ? { kind: 'notYetRead' } : standing.answer
+  return { ...standing, state: null, progress: null, stage: null, nextStep: null, answer }
 }
 
 function headerState(

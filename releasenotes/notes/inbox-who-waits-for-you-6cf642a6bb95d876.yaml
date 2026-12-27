@@ -1,0 +1,22 @@
+---
+# area: general
+# date: 2026-12-22
+features:
+  - >
+    The inbox now opens with the people waiting for you and what each of them
+    asked, whoever has waited longest first. You see the marked spot on the
+    drawing and answer beside the list.
+  - >
+    The inbox also tells you what came in, such as uploads with how many files
+    are read so far, their results and new versions of drawings. One press
+    clears the news, and you can undo it.
+  - >
+    The inbox shows whom you are waiting for, and you can remind them once a
+    day.
+improvements:
+  - >
+    If you cannot answer yet, say by when, and the person who asked sees the
+    day. Or pass a point on a drawing on to a colleague.
+  - >
+    The number on the bell now counts the people waiting for you, not the
+    messages.

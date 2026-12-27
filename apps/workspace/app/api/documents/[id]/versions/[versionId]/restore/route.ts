@@ -2,14 +2,14 @@ import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
 import { toDocumentVersionView } from '@/lib/documents/lifecycle'
 import { restoreRequestSchema } from '@/lib/documents/lifecycle-types'
-import { restoreDocumentVersion } from '@/lib/documents/restore-version'
+import { restoreVersion } from '@/lib/pages/restore-version'
 
 type Params = { id: string; versionId: string }
 
 export const POST = apiRoute<Params>(
   async ({ session, params, request }) => {
     await parseJsonBody(request, restoreRequestSchema)
-    const version = await restoreDocumentVersion(session, params.id, params.versionId, {
+    const version = await restoreVersion(session, params.id, params.versionId, {
       request,
       ...(actingReaderIsAgent() ? { actingHuman: false } : {}),
     })
@@ -18,7 +18,7 @@ export const POST = apiRoute<Params>(
   {
     authz: {
       enforcedBy:
-        'restoreDocumentVersion -> getAccessibleDocument + requireProjectAccess (project:documents:write | project:edit); a person only, the agent proposes it',
+        'restoreVersion -> getAccessibleDocument + requireProjectAccess (project:documents:write | project:edit), for a page requirePageToWrite; a person only, the agent proposes it',
     },
     status: 201,
   }

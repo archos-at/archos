@@ -1,5 +1,5 @@
 import type { DossierDocumentType } from '@/lib/documents/dossier'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { STARTER_COUNT, type Starter, type StarterKind } from './project-starters-types'
 
 /** How many of the newest files the questions are drawn from. */
@@ -38,7 +38,7 @@ export function startersFrom(documents: readonly ReadDocument[]): Starter[] {
     .filter((document) => document.finding?.trim() && !document.superseded)
     .map((document) => ({
       kind: KIND_OF[document.documentType as DossierDocumentType] ?? ('summary' as const),
-      documentName: documentDisplayName(document),
+      documentName: documentTitle(document),
     }))
     .sort((a, b) => RANK.indexOf(a.kind) - RANK.indexOf(b.kind))
   const firstOfKind = askable.filter((starter, index) => askable.findIndex(({ kind }) => kind === starter.kind) === index)

@@ -8,7 +8,7 @@ import type { MeasureResponse } from '@/lib/drawing-tape/wire'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import { answered, evidenceDoor, fileDoor, measureDoor, modelDoor, planDoor, pointsDoor, proposalDoor, siteDoor } from './fake-doors'
 import { checkedHouse, HOUSE_MODEL, roomsOfHouse, type DrawnHouse } from './house-model'
-import { ANSWERED_ASK, CHECKED_ANSWER, COMPARE, FILE_PROPOSAL, HOST_STYLES, OPEN_POINTS, OPERATION_PROPOSAL, PROJECT_FOLDERS, READ_ONLY_PROPOSAL } from './fixtures'
+import { ANSWERED_ASK, CHECKED_ANSWER, COMPARE, FILE_PROPOSAL, HOST_STYLES, OPEN_ISSUES, OPEN_POINTS, OPERATION_PROPOSAL, PROJECT_FOLDERS, READ_ONLY_PROPOSAL } from './fixtures'
 import { HostFrame, type Scene } from './host-frame'
 import { measuredSite } from './site'
 import { MEASURED_ROOMS, MEASURED_WIDTH } from './measured-plan'
@@ -71,10 +71,10 @@ const evidence = (label: string, hostContext: McpUiHostContext): Scene => ({
 
 const points = (label: string, hostContext: McpUiHostContext): Scene => ({
   label,
-  says: 'Three points are still open on this project.',
+  says: 'Four points are still open on this project.',
   hostContext,
   input: PROJECT,
-  result: answered({ marks: OPEN_POINTS, nextCursor: null }),
+  result: answered({ marks: OPEN_POINTS, issues: OPEN_ISSUES, nextCursor: null }),
   door: () => pointsDoor,
 })
 
@@ -112,6 +112,31 @@ const modelScenes = (house: DrawnHouse): Array<readonly [AppViewName, Scene]> =>
   ['model-view', model('model rooms', GERMAN, house, roomsOfHouse(house))],
 ]
 
+const QUESTIONS = {
+  questions: [
+    {
+      header: 'Präsentation',
+      question: 'Für wen ist die Präsentation?',
+      options: [
+        { label: 'Bauherrin', description: 'Entscheidet am Montag über die Fassade, also wenig Technik.', recommended: true },
+        { label: 'Gemeinderat', description: 'Lage, Nutzen für den Ort und Verkehr zuerst.' },
+        { label: 'Fachplaner', description: 'Details, Maße und offene Punkte.' },
+      ],
+    },
+    { header: 'Inhalt', question: 'Was soll hinein?', multi_select: true, options: [{ label: 'Varianten' }, { label: 'Kosten' }, { label: 'Terminplan' }] },
+    { header: 'Ziel', question: 'Was soll am Ende entschieden sein?', options: [] },
+  ],
+}
+
+const asked = (label: string, hostContext: McpUiHostContext): Scene => ({
+  label,
+  says: 'Bevor ich anfange, drei kurze Fragen.',
+  hostContext,
+  input: QUESTIONS,
+  result: { content: [] },
+  door: () => pointsDoor,
+})
+
 const SCENES: ReadonlyArray<readonly [AppViewName, Scene]> = [
   ['proposal-card', proposal('host theme, light', LIGHT, OPERATION_PROPOSAL)],
   ['proposal-card', proposal('host theme, dark', DARK, OPERATION_PROPOSAL)],
@@ -131,6 +156,8 @@ const SCENES: ReadonlyArray<readonly [AppViewName, Scene]> = [
   ['answer-evidence', checked('checked answer', GERMAN)],
   ['open-points', points('open points', GERMAN)],
   ['open-points', points('open points, dark', DARK)],
+  ['question-card', asked('question', GERMAN)],
+  ['question-card', asked('question, dark', DARK)],
   ['file-drop', files('file drop', GERMAN)],
   ['file-drop', files('file drop, dark', DARK)],
 ]

@@ -1,20 +1,17 @@
 import asyncio
 import logging
 
-import httpx
 from fastapi import APIRouter
 
 from agent.common import provider_limiter
 from agent.common.credential_resolution import ResolvedCredential
 from agent.common.openrouter import ZERO_DATA_RETENTION
-from agent.common.openrouter import limited_async_http_client
-from agent.observability.direct_trace import observed_generation
 
 from ..models.lesson_distill import LessonDistillRequest
 from ..models.lesson_distill import LessonDistillResponse
-from ._llm_json import extract_json_object
-from ._llm_json import message_content
-from .generate_summary import _llm_settings
+from ._llm_call import JsonAnswer
+from ._llm_call import complete_json
+from ._llm_call import llm_settings
 
 logger = logging.getLogger(__name__)
 
@@ -141,40 +138,22 @@ def _build_report_block(request: LessonDistillRequest) -> str:
     return "\n".join(lines)
 
 
-async def _chat_json(
-    client: httpx.AsyncClient,
-    cred: ResolvedCredential,
-    system_prompt: str,
-    user_content: str,
-    max_tokens: int,
-    *,
-    step: str,
-) -> dict:
-    messages = [
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": user_content},
-    ]
-    async with observed_generation(
-        "lesson-distill", model=cred.model, messages=messages, metadata={"step": step}
-    ) as generation:
-        response = await client.post(
-            f"{cred.base_url}/chat/completions",
-            headers={"Content-Type": "application/json", "Authorization": f"Bearer {cred.api_key}"},
-            json=cred.request_body(
-                {
-                    "model": cred.model,
-                    "temperature": 0.2,
-                    "max_tokens": max_tokens,
-                    "response_format": {"type": "json_object"},
-                    "messages": messages,
-                }
-            ),
-        )
-        response.raise_for_status()
-        data = response.json()
-        generation.finish(data)
-    raw, _finish = message_content(data)
-    return extract_json_object(raw)
+async def _ask(
+    cred: ResolvedCredential, system_prompt: str, user_content: str, max_tokens: int, *, step: str
+) -> JsonAnswer:
+    payload = {
+        "model": cred.model,
+        "temperature": 0.2,
+        "max_tokens": max_tokens,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_content},
+        ],
+    }
+    return await complete_json(
+        cred, payload, trace="lesson-distill", cls=provider_limiter.BULK, timeout=45.0, metadata={"step": step}
+    )
 
 
 def add_lesson_distill_routes(router: APIRouter) -> None:
@@ -191,73 +170,55 @@ def add_lesson_distill_routes(router: APIRouter) -> None:
         ),
     )
     async def lesson_distill(request: LessonDistillRequest) -> LessonDistillResponse:
-        cred = await asyncio.to_thread(_llm_settings, None, data_policy=ZERO_DATA_RETENTION)
+        cred = await asyncio.to_thread(llm_settings, None, data_policy=ZERO_DATA_RETENTION)
         if not cred.api_key:
             return LessonDistillResponse(error="llm_not_configured")
 
-        report_block = _build_report_block(request)
+        answer = await _ask(cred, DISTILL_SYSTEM_PROMPT, _build_report_block(request), 600, step="distill")
+        if answer.data is None:
+            return LessonDistillResponse(error=answer.error)
+        distilled = answer.data
 
-        try:
-            async with limited_async_http_client(cls=provider_limiter.BULK, timeout=45.0) as client:
-                distilled = await _chat_json(client, cred, DISTILL_SYSTEM_PROMPT, report_block, 600, step="distill")
+        match_id = distilled.get("match_lesson_id")
+        known_ids = {entry.id for entry in request.existing_lessons}
+        match_lesson_id = match_id if isinstance(match_id, str) and match_id in known_ids else None
 
-                match_id = distilled.get("match_lesson_id")
-                known_ids = {entry.id for entry in request.existing_lessons}
-                match_lesson_id = match_id if isinstance(match_id, str) and match_id in known_ids else None
+        lesson_raw = distilled.get("lesson")
+        lesson = _clip(lesson_raw if isinstance(lesson_raw, str) else None, _MAX_LESSON_CHARS)
+        summary_raw = distilled.get("canonical_summary")
+        canonical_summary = _clip(summary_raw if isinstance(summary_raw, str) else None, _MAX_SUMMARY_CHARS)
+        category_raw = distilled.get("category")
+        category = category_raw if isinstance(category_raw, str) and category_raw in _CATEGORIES else "other"
+        generalizable = distilled.get("generalizable") is True
 
-                lesson_raw = distilled.get("lesson")
-                lesson = _clip(lesson_raw if isinstance(lesson_raw, str) else None, _MAX_LESSON_CHARS)
-                summary_raw = distilled.get("canonical_summary")
-                canonical_summary = _clip(summary_raw if isinstance(summary_raw, str) else None, _MAX_SUMMARY_CHARS)
-                category_raw = distilled.get("category")
-                category = category_raw if isinstance(category_raw, str) and category_raw in _CATEGORIES else "other"
-                generalizable = distilled.get("generalizable") is True
-
-                if match_lesson_id:
-                    return LessonDistillResponse(
-                        match_lesson_id=match_lesson_id,
-                        canonical_summary=canonical_summary,
-                        category=category,
-                        generalizable=True,
-                        audit_passed=True,
-                    )
-
-                if not generalizable or not lesson:
-                    return LessonDistillResponse(
-                        canonical_summary=canonical_summary,
-                        category=category,
-                        generalizable=False,
-                    )
-
-                audit_input = f"Candidate lesson: {lesson}\nCanonical summary: {canonical_summary or '—'}"
-                try:
-                    audit = await _chat_json(client, cred, AUDIT_SYSTEM_PROMPT, audit_input, 200, step="audit")
-                    audit_passed = audit.get("passed") is True
-                    if not audit_passed:
-                        logger.info("Lesson audit flagged a candidate: %s", audit.get("reason"))
-                except ValueError:
-                    logger.warning("Lesson auditor returned no usable JSON; holding candidate")
-                    audit_passed = False
-
-                return LessonDistillResponse(
-                    lesson=lesson,
-                    canonical_summary=canonical_summary,
-                    category=category,
-                    generalizable=True,
-                    audit_passed=audit_passed,
-                )
-        except httpx.HTTPStatusError as exc:
-            logger.warning(
-                "Lesson-distill LLM returned an error status: %s",
-                exc.response.status_code if exc.response is not None else "unknown",
+        if match_lesson_id:
+            return LessonDistillResponse(
+                match_lesson_id=match_lesson_id,
+                canonical_summary=canonical_summary,
+                category=category,
+                generalizable=True,
+                audit_passed=True,
             )
-            return LessonDistillResponse(error="llm_request_failed")
-        except httpx.RequestError as exc:
-            logger.warning("Lesson-distill LLM request failed: %s", type(exc).__name__)
-            return LessonDistillResponse(error="llm_request_failed")
-        except ValueError:
-            logger.warning("Lesson-distill LLM did not return usable JSON")
-            return LessonDistillResponse(error="llm_response_malformed")
-        except Exception:
-            logger.exception("Unexpected error in lesson distillation")
-            return LessonDistillResponse(error="llm_request_failed")
+
+        if not generalizable or not lesson:
+            return LessonDistillResponse(
+                canonical_summary=canonical_summary,
+                category=category,
+                generalizable=False,
+            )
+
+        audit_input = f"Candidate lesson: {lesson}\nCanonical summary: {canonical_summary or '—'}"
+        audit = await _ask(cred, AUDIT_SYSTEM_PROMPT, audit_input, 200, step="audit")
+        if audit.error == "llm_request_failed":
+            return LessonDistillResponse(error=audit.error)
+        audit_passed = audit.data is not None and audit.data.get("passed") is True
+        if audit.data is not None and not audit_passed:
+            logger.info("Lesson audit flagged a candidate: %s", audit.data.get("reason"))
+
+        return LessonDistillResponse(
+            lesson=lesson,
+            canonical_summary=canonical_summary,
+            category=category,
+            generalizable=True,
+            audit_passed=audit_passed,
+        )

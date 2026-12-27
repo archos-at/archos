@@ -43,6 +43,10 @@ const AGENT_ONLY: Readonly<Record<string, { category: Category; reason: string }
     category: 'external-service',
     reason: 'a proxied search; the person has a browser',
   },
+  read_web_page: {
+    category: 'external-service',
+    reason: 'a proxied read of a page the search found; the person has a browser',
+  },
   propose_file_change: {
     category: 'agent-mechanics',
     reason:

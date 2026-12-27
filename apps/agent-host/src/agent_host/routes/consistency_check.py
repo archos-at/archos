@@ -1,21 +1,15 @@
 import asyncio
 import logging
-import os
 
-import httpx
 from fastapi import APIRouter
 from fastapi import Header
-
-from agent.common import provider_limiter
-from agent.common.credential_resolution import ResolvedCredential
-from agent.common.openrouter import limited_async_http_client
-from agent.observability.direct_trace import observed_generation
 
 from ..models.review_requests import ConsistencyCheckRequest
 from ..models.review_requests import ConsistencyCheckResponse
 from ..models.review_requests import ConsistencyFinding
-from ._llm_json import extract_json_object
-from ._llm_json import message_content
+from ._llm_call import CONSISTENCY_LLM
+from ._llm_call import complete_json
+from ._llm_call import llm_settings
 
 logger = logging.getLogger(__name__)
 
@@ -45,41 +39,11 @@ SYSTEM_PROMPT = (
 )
 
 
-def _llm_settings(organization_id: str | None = None) -> ResolvedCredential:
-    from agent.common.credential_resolution import read_api_key_env
-    from agent.common.credential_resolution import resolve_llm_credential
-
-    openrouter_key = read_api_key_env("OPENROUTER_API_KEY")
-    default_model = "openai/gpt-6-luna" if openrouter_key else "gpt-4o-mini"
-    default_base = "https://openrouter.ai/api/v1" if openrouter_key else "https://api.openai.com/v1"
-
-    model = os.getenv("CONSISTENCY_LLM_MODEL", os.getenv("LLM_MODEL", default_model))
-    base_url = os.getenv("CONSISTENCY_LLM_BASE_URL", os.getenv("LLM_BASE_URL", default_base))
-
-    cred = resolve_llm_credential(
-        primary_env="CONSISTENCY_LLM_API_KEY",
-        fallback_envs=("LLM_API_KEY", "OPENROUTER_API_KEY"),
-        default_base_url=base_url,
-        default_model=model,
-        organization_id=organization_id,
-    )
-    if not cred.api_key:
-        logger.warning(
-            "No API key for consistency-check LLM (BYOK / CONSISTENCY_LLM_API_KEY / LLM_API_KEY / OPENROUTER_API_KEY)"
-        )
-    return cred
-
-
 def _render_fields(fields: list) -> str:
     return "\n".join(f"- {item.field}: {item.value}" for item in fields)
 
 
-def _parse_findings(content: str | None) -> list[ConsistencyFinding] | None:
-    try:
-        data = extract_json_object(content)
-    except ValueError:
-        return None
-
+def _parse_findings(data: dict) -> list[ConsistencyFinding] | None:
     raw_findings = data.get("findings")
     if raw_findings is None:
         return []
@@ -122,7 +86,7 @@ def add_consistency_check_routes(router: APIRouter) -> None:
         if not request.free_text:
             return ConsistencyCheckResponse(findings=[])
 
-        cred = await asyncio.to_thread(_llm_settings, x_organization_id)
+        cred = await asyncio.to_thread(llm_settings, x_organization_id, env=CONSISTENCY_LLM)
         if not cred.api_key:
             return ConsistencyCheckResponse(findings=None, error="llm_not_configured")
 
@@ -140,58 +104,24 @@ def add_consistency_check_routes(router: APIRouter) -> None:
             f"{_render_fields(request.free_text)}"
         )
 
-        headers = {"Content-Type": "application/json", "Authorization": f"Bearer {cred.api_key}"}
-        payload = cred.request_body(
-            {
-                "model": cred.model,
-                "temperature": 0.1,
-                "max_tokens": 800,
-                "response_format": {"type": "json_object"},
-                "messages": [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": user_content},
-                ],
-            }
-        )
+        payload = {
+            "model": cred.model,
+            "temperature": 0.1,
+            "max_tokens": 800,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": user_content},
+            ],
+        }
 
-        try:
-            async with (
-                observed_generation(
-                    "consistency-check", model=cred.model, messages=payload.get("messages")
-                ) as generation,
-                limited_async_http_client(cls=provider_limiter.INTERACTIVE, timeout=30.0) as client,
-            ):
-                response = await client.post(f"{cred.base_url}/chat/completions", json=payload, headers=headers)
-                response.raise_for_status()
-                data = response.json()
-                generation.finish(data)
-        except httpx.HTTPStatusError as exc:
-            logger.warning(
-                "Consistency-check LLM returned an error status: %s (%s)",
-                exc.response.status_code if exc.response is not None else "unknown",
-                type(exc).__name__,
-            )
-            return ConsistencyCheckResponse(findings=None, error="llm_request_failed")
-        except httpx.RequestError as exc:
-            logger.warning("Consistency-check LLM request failed: %s", type(exc).__name__)
-            return ConsistencyCheckResponse(findings=None, error="llm_request_failed")
-        except Exception:
-            logger.exception("Unexpected error calling consistency-check LLM")
-            return ConsistencyCheckResponse(findings=None, error="llm_request_failed")
+        answer = await complete_json(cred, payload, trace="consistency-check")
+        if answer.data is None:
+            return ConsistencyCheckResponse(findings=None, error=answer.error)
 
-        try:
-            content, finish_reason = message_content(data)
-        except ValueError:
-            logger.warning("Consistency-check LLM response had an unexpected shape")
-            return ConsistencyCheckResponse(findings=None, error="llm_response_malformed")
-
-        findings = _parse_findings(content)
+        findings = _parse_findings(answer.data)
         if findings is None:
-            logger.warning(
-                "Consistency-check LLM returned unparseable findings JSON (finish_reason=%s, %d chars)",
-                finish_reason,
-                len(content or ""),
-            )
+            logger.warning("Consistency-check LLM returned findings that are no list")
             return ConsistencyCheckResponse(findings=None, error="llm_response_malformed")
 
         return ConsistencyCheckResponse(findings=findings)

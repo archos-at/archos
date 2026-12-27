@@ -11,7 +11,7 @@ vi.mock('@/lib/auth/require-auth', () => ({
 }))
 
 vi.mock('@/lib/documents/zip-archive/service', () => ({
-  checkZipDownload: vi.fn().mockResolvedValue({ files: 2, bytes: 20, filename: 'Auswahl.zip' }),
+  checkZipDownload: vi.fn().mockResolvedValue({ files: 2, pages: 0, bytes: 20, filename: 'Auswahl.zip' }),
 }))
 
 import { ApiError } from '@/lib/api/errors'

@@ -8,22 +8,15 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
-import { roomScheduleToCsv, type BimRoomSchedule } from '@/lib/bim/schedule'
+import { useBimRoomSchedule } from '@/features/bim/chat-card-queries'
+import { roomScheduleToCsv } from '@/lib/bim/schedule'
 import { ModelOpenLink } from '../model-open-link'
 import { capturePosthog } from '@/lib/analytics/posthog'
-import { useModelQuery } from '../../hooks/use-model-query'
+import { saveBlob } from '@/lib/browser-download'
 import { useResolvedModel } from '../../hooks/use-resolved-model'
 import { CardShell } from './card-shell'
 import { NoModel } from './no-model'
 import { TOUCH_LINK } from './touch-link'
-
-const pickSchedule = (payload: Record<string, unknown>) =>
-  payload.schedule
-    ? {
-        schedule: payload.schedule as BimRoomSchedule,
-        truncated: payload.truncated === true,
-      }
-    : undefined
 
 export interface IfcScheduleCardProps {
   title: string
@@ -49,11 +42,7 @@ export function IfcScheduleCard({
     ambiguous,
     notReady,
   } = useResolvedModel(projectId, modelFile)
-  const { data: payload, isLoading, error } = useModelQuery(
-    model?.id ?? null,
-    { op: 'schedule' },
-    pickSchedule
-  )
+  const { data: payload, isLoading, error } = useBimRoomSchedule(model?.id ?? null)
   const schedule = payload?.schedule ?? null
 
   const storeys = useMemo(() => {
@@ -62,6 +51,8 @@ export function IfcScheduleCard({
     const needle = storey.toLowerCase()
     return schedule.storeys.filter((entry) => entry.storeyName.toLowerCase() === needle)
   }, [schedule, storey])
+
+  const roomsWithoutArea = storeys.reduce((count, entry) => count + entry.roomsWithoutArea, 0)
 
   const number = (value: number | null) =>
     value === null ? '—' : value.toLocaleString(locale, { maximumFractionDigits: 2 })
@@ -72,12 +63,10 @@ export function IfcScheduleCard({
       { ...schedule, storeys },
       { storeyFilter: storey, truncated: payload?.truncated === true }
     )
-    const url = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: 'text/csv;charset=utf-8' }))
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = `${(model?.filename ?? 'modell').replace(/\.(ifc|ifczip)$/i, '')}-raumbuch.csv`
-    anchor.click()
-    URL.revokeObjectURL(url)
+    saveBlob(
+      new Blob([`\ufeff${csv}`], { type: 'text/csv;charset=utf-8' }),
+      `${(model?.filename ?? 'modell').replace(/\.(ifc|ifczip)$/i, '')}-raumbuch.csv`
+    )
     capturePosthog('report_exported', { kind: 'room_schedule', format: 'csv' })
   }
 
@@ -156,14 +145,7 @@ export function IfcScheduleCard({
                   </tr>
                 </tbody>
               ))}
-              {/*
-                Only when the table IS the building. With `storey` set the rows
-                are one floor and `schedule.totals` is still the whole model,
-                so a row labelled "Gesamt" under a single storey's rooms
-                reported the building's Netto-Grundfläche as that floor's —
-                the one number in this product that could do real damage, in
-                the surface that ends up pasted into an email.
-              */}
+              {/* `totals` cover the whole model, so a single storey gets no total row. */}
               {!storey && (
                 <tfoot>
                   <tr className="border-t-2 font-medium">
@@ -182,10 +164,8 @@ export function IfcScheduleCard({
           {payload?.truncated && (
             <p className="text-xs text-destructive">{t('schedule.truncated')}</p>
           )}
-          {schedule.totals.roomsWithoutArea > 0 && (
-            <p className="text-xs text-warning">
-              {t('schedule.missing', { count: schedule.totals.roomsWithoutArea })}
-            </p>
+          {roomsWithoutArea > 0 && (
+            <p className="text-xs text-warning">{t('schedule.missing', { count: roomsWithoutArea })}</p>
           )}
           {note && <p className="text-sm text-muted-foreground">{note}</p>}
         </div>

@@ -4,23 +4,27 @@ import type { Measured } from '../lib/viewer-measure'
 import type { LoadFailureCause } from '../lib/load-failure'
 import type { ViewerBridge } from '../lib/viewpoint-bridge'
 import type { StoreyLevel } from '../lib/elevation-marks'
-import type { ModelBox } from '../lib/section-axis'
+import type { WorldBox } from '@/lib/annotations/view-frame'
 import type { RoomStamp } from '../lib/room-stamps'
 import type { PlanExport } from '../lib/plan-export'
 
-/** The model's vertical extent in the render frame, and where a storey Elevation of 0 sits in it. */
 export interface ModelHeights {
   minMetres: number
   maxMetres: number
   storeyBaseMetres: number
-  box?: ModelBox
+  box?: WorldBox
 }
 
 export interface IfcViewerCanvasProps {
   sourceUrl: string
+  newerSourceUrl?: string | null
+  onNewerShown?: () => void
+  onNewerFailed?: () => void
   elements: readonly BimViewerElement[]
   colorOverrides?: Map<number, Rgba>
   isolatedExpressIds?: Set<number> | null
+  framedExpressIds?: ReadonlySet<number> | null
+  isolatedByPersonExpressIds?: ReadonlySet<number> | null
   hiddenExpressIds?: ReadonlySet<number> | null
   boxedExpressId?: number | null
   selectedExpressId?: number | null
@@ -43,6 +47,8 @@ export interface IfcViewerCanvasProps {
   viewNonce?: number
   fitNonce?: number
   zoomToSelection?: boolean
+  /** Cuts, glass and framing move into place together instead of switching. */
+  glides?: boolean
   focusNonce?: number
   compact?: boolean
   measuring?: boolean

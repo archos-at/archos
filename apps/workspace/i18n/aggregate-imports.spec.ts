@@ -1,3 +1,4 @@
+// @disk-inputs: app/**, bff/**, shared/**, tests/**, types/**, ui/**, utils/**
 /**
  * @vitest-environment node
  */
@@ -7,12 +8,13 @@ import { dirname, join, normalize } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { importsOf, parseSource, parseSourceText } from '@/test-utils/source-ast'
 
-const SCANNED_DIRS = ['app', 'bff', 'shared', 'tests', 'types', 'ui', 'utils']
+const SCANNED_DIRS = ['app', 'bff', 'shared', 'tests', 'types', 'ui']
 const SCRIPT_EXTENSIONS = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs']
 const AGGREGATE_MODULES = new Set(['i18n/dictionaries', 'i18n/dictionaries/en', 'i18n/dictionaries/de'])
 
 const ALLOWED: Record<string, string> = {
   'bff/navigation/describe-path': 'checks that every label the path describer can return resolves, across the namespaces it names',
+  'ui/components/shell/cad-places': 'checks that no string in any namespace borrows the name of a place of the CAD program',
 }
 
 function scriptFiles(): string[] {

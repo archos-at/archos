@@ -24,10 +24,6 @@ SELECTION_STEP_ID = "skill_selection"
 
 SKILL_STEP_PREFIX = "skill:"
 
-KEY_SKILL_ACTIVATED = "skill.activated"
-
-ALL_SKILL_KEYS: tuple[str, ...] = ("skill.activated",)
-
 
 def emit_skills_offered(runtime: SkillRuntime) -> None:
     count = len(tuple(runtime.skills))

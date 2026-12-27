@@ -1,4 +1,5 @@
 import 'server-only'
+import { admitHandOver } from '@/lib/agent-api/acting-session'
 import { fileOf } from '@/lib/documents/file-of'
 import { requirePersonalShelfDoor } from '@/lib/documents/personal-shelf-door'
 import { files } from '@/lib/files/client'
@@ -11,10 +12,11 @@ import { getHiddenFolderIds, isFolderVisibleTo } from '@/lib/authz/folder-access
 const BIM_WRITE: readonly ProjectPermission[] = ['project:documents:write', 'project:edit']
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { isIfcModelsEnabled } from '@/lib/authz/feature-flags'
-import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
-import { contextForPage } from '@/lib/base-knowledge/context/service'
+import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { findDocumentForSession, getAccessibleDocument } from '@/lib/documents/access'
 import { internalRead, type DocumentReader } from '@/lib/documents/document-reader'
+import { personOf, UNKNOWN_AUTHOR } from '@/lib/annotations/bcf-round-trip'
+import { resolvePeople } from '@/lib/sharing/directory'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import type { Document } from '@/lib/db/schema/documents'
 import { findProjectInOrg } from '@/lib/projects/repository'
@@ -23,8 +25,8 @@ import { buildComplianceBcf, type BcfExport } from './bcf'
 import { partOf } from './model-shape'
 import { modelShape } from './model-shape-store'
 import { modelSourceFile } from './extraction-repository'
-import { attachConfirmations, BIM_RULES, canonicalBimRuleId } from './rules'
-import { ruleBasis } from './rule-basis'
+import { attachConfirmations } from './rule-confirmations'
+import { canonicalBimRuleId } from './legacy-rule-ids'
 import { revisionSeriesKey } from './revision-series'
 import {
   deleteBimCheckConfirmation,
@@ -36,7 +38,9 @@ import {
   type BimModelHeader,
   type BimStoredConfirmation,
 } from './repository'
-import { runBimQuery, type BimMainUse, type BimQuery, type BimQueryResult } from './query'
+import { renderSummary } from './query-summary'
+import { notCarriedBy, notCarriedCaveat } from './not-carried'
+import { runBimQuery, type BimQuery, type BimQueryResult } from './query'
 
 const MODEL_LINK_SECONDS = 600
 
@@ -103,7 +107,7 @@ export async function getModelForDocument(
   return findBimModelByDocument(documentId, session.organizationId, internalRead('reloaded'))
 }
 
-async function modelListReader(session: AuthorizedSession, projectId: string): Promise<DocumentReader> {
+export async function modelListReader(session: AuthorizedSession, projectId: string): Promise<DocumentReader> {
   const [project, officeShelf] = await Promise.all([
     shelfReaderFor(session, { scope: 'project', projectId }),
     shelfReaderFor(session, { scope: 'office_shelf', projectId: null }),
@@ -160,6 +164,7 @@ export async function queryAccessibleModel(
   if (typeof baseModelId === 'string' && baseModelId !== model.id) {
     await getAccessibleModel(session, baseModelId)
   }
+  if (request.op === 'compare' && request.baseStateId) return comparedWithState(session, model, request, request.baseStateId)
   const result = await runBimQueryAnnounced(request, { modelId: model.id, organizationId: session.organizationId })
   if (request.op === 'compliance' && result.complianceSummary) {
     const summary = result.complianceSummary
@@ -168,14 +173,25 @@ export async function queryAccessibleModel(
       distinctId: session.userId,
       organizationId: session.organizationId,
       properties: {
-        rules: summary.rulesApplicable,
-        rules_not_applicable: summary.rulesNotApplicable,
-        failed: summary.rulesFailing,
-        undecidable: summary.rulesUndecidable,
+        rules: summary.subjects,
+        with_gaps: summary.subjectsWithGaps,
+        read: summary.elementsRead,
+        unread: summary.elementsUnread,
       },
     })
   }
   return result
+}
+
+async function comparedWithState(session: AuthorizedSession, model: BimModelHeader, request: BimQuery, baseStateId: string): Promise<BimQueryResult> {
+  const { compareWithState } = await import('@/lib/cad/states/state-views')
+  const result = {
+    op: request.op,
+    model: { id: model.id, filename: model.filename, schema: model.schemaVersion, elementCount: model.elementCount },
+    caveat: notCarriedCaveat(notCarriedBy(model.summary?.header)),
+    comparison: await compareWithState(session, model.documentId, baseStateId),
+  }
+  return { ...result, summary: renderSummary(request, result) }
 }
 
 export interface BimModelSource {
@@ -202,6 +218,7 @@ export async function getModelShapePart(session: AuthorizedSession, modelId: str
   const document = await getAccessibleDocument(session, model.documentId, 'read')
   const shape = partOf(await modelShape({ modelId: model.id, organizationId: session.organizationId, fileId: fileOf(document) }), part)
   if (!shape) throw new NotFoundError(`This model has no part ${part} to draw`)
+  admitHandOver(document.filename, shape)
   if (part === 1) await recordDocumentAccess(session, document, 'model')
   return shape
 }
@@ -224,13 +241,24 @@ async function revisionSiblingIds(
   return ids.includes(model.id) ? ids : [...ids, model.id]
 }
 
+async function confirmationsWithPeople(session: AuthorizedSession, projectId: string) {
+  const confirmations = await listBimCheckConfirmations(
+    session.organizationId,
+    projectId,
+    await modelListReader(session, projectId)
+  )
+  const people = await resolvePeople(session.organizationId, confirmations.map((entry) => entry.confirmedBy))
+  return { confirmations, people }
+}
+
 export async function listAccessibleCheckConfirmations(
   session: AuthorizedSession,
   projectId: string
-): Promise<BimStoredConfirmation[]> {
+): Promise<(BimStoredConfirmation & { confirmedByName: string | null })[]> {
   assertIfcModelsEnabled(session)
   await requireProjectAccess(session, projectId, 'project:view')
-  return listBimCheckConfirmations(session.organizationId, projectId, await modelListReader(session, projectId))
+  const { confirmations, people } = await confirmationsWithPeople(session, projectId)
+  return confirmations.map((entry) => ({ ...entry, confirmedByName: people.get(entry.confirmedBy)?.name ?? null }))
 }
 
 function assertModelInProject(model: BimModelHeader, projectId: string): void {
@@ -249,10 +277,6 @@ export async function confirmAccessibleCheck(
   const model = await getAccessibleModel(session, input.modelId)
   assertModelInProject(model, projectId)
   const ruleId = canonicalBimRuleId(input.ruleId)
-  const rule = BIM_RULES.find((candidate) => candidate.id === ruleId)
-  if (rule && ruleBasis(rule, await contextForPage(session.organizationId, projectId)).kind === 'hint') {
-    throw new ConflictError('The rule gives a hint at this project site, not a verdict, so there is nothing to confirm')
-  }
   await upsertBimCheckConfirmation({
     organizationId: session.organizationId,
     projectId,
@@ -288,12 +312,7 @@ async function resolveModelByName(
 export async function exportAccessibleComplianceBcf(
   session: AuthorizedSession,
   projectId: string,
-  input: {
-    modelId: string | null
-    modelName?: string | null
-    buildingClass: number | null
-    mainUse: BimMainUse | null
-  }
+  input: { modelId: string | null; modelName?: string | null }
 ): Promise<BcfExport> {
   assertIfcModelsEnabled(session)
   await requireProjectAccess(session, projectId, 'project:view')
@@ -303,16 +322,12 @@ export async function exportAccessibleComplianceBcf(
     : await resolveModelByName(session, projectId, input.modelName ?? '')
   assertModelInProject(model, projectId)
 
-  const [result, confirmations, project] = await Promise.all([
+  const [result, { confirmations, people }, project] = await Promise.all([
     runBimQuery(
-      {
-        op: 'compliance',
-        buildingClass: input.buildingClass,
-        mainUse: input.mainUse,
-      },
+      { op: 'compliance' },
       { modelId: model.id, organizationId: session.organizationId }
     ),
-    listBimCheckConfirmations(session.organizationId, projectId, await modelListReader(session, projectId)),
+    confirmationsWithPeople(session, projectId),
     findProjectInOrg(projectId, session.organizationId),
   ])
 
@@ -321,7 +336,7 @@ export async function exportAccessibleComplianceBcf(
     confirmations.map((entry) => ({
       ruleId: entry.ruleId,
       modelId: entry.modelId,
-      confirmedBy: entry.confirmedBy,
+      confirmedBy: personOf(people, entry.confirmedBy) ?? UNKNOWN_AUTHOR,
       note: entry.note,
       confirmedAt: entry.confirmedAt.toISOString(),
     })),

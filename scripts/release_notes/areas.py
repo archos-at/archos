@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from datetime import date
 
 AREAS: dict[str, str] = {
     "projects": "Projects and setup",
@@ -53,9 +54,19 @@ def lint_area(filename: str, raw: str) -> list[str]:
     return []
 
 
+def is_day(value: str) -> bool:
+    if not ISO_DAY.match(value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
 def note_date(filename: str, raw: str) -> str:
     lines = DATE_LINE.findall(raw)
-    if len(lines) != 1 or not ISO_DAY.match(lines[0]):
+    if len(lines) != 1 or not is_day(lines[0]):
         raise ValueError(f"{filename}: no `# date:` line. Fix: run `task release:lint`, which says how to add it.")
     return lines[0]
 
@@ -69,7 +80,7 @@ def lint_date(filename: str, raw: str) -> list[str]:
         ]
     if len(lines) > 1:
         return [f"{filename}: {len(lines)} `# date:` lines. Fix: keep one."]
-    if not ISO_DAY.match(lines[0]):
+    if not is_day(lines[0]):
         return [f"{filename}: the date `{lines[0]}` is not a day. Fix: write it as YYYY-MM-DD."]
     return []
 

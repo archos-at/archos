@@ -2,8 +2,9 @@
 
 import type { JSX } from 'react'
 import { useEffect, useRef, useState } from 'react'
-import { Check, Link2, Share } from 'lucide-react'
+import { Link2, Share } from 'lucide-react'
 
+import { ReceiptGlyph, ReceiptWord } from '@/components/motion/swap'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
@@ -29,7 +30,7 @@ export function ShareLink({ url }: { url: string }): JSX.Element {
     if (result === 'copied') timer.current = setTimeout(() => setOutcome(null), 2400)
   }
 
-  const Icon = outcome === 'copied' ? Check : native ? Share : Link2
+  const Icon = native ? Share : Link2
   return (
     <section className="space-y-3" data-testid="share-link">
       <SectionLabel as="h3">{t('sharing.link.heading')}</SectionLabel>
@@ -39,16 +40,18 @@ export function ShareLink({ url }: { url: string }): JSX.Element {
         onClick={() => void pass()}
         data-testid="share-link-button"
       >
-        <Icon className="size-4" aria-hidden />
-        {outcome === 'copied'
-          ? t('sharing.link.copied')
-          : native
-            ? t('sharing.link.share')
-            : t('sharing.link.copy')}
+        <ReceiptGlyph done={outcome === 'copied'} checkClassName="size-4">
+          <Icon className="size-4" aria-hidden />
+        </ReceiptGlyph>
+        <ReceiptWord
+          done={outcome === 'copied'}
+          word={t(native ? 'sharing.link.share' : 'sharing.link.copy')}
+          doneWord={t('sharing.link.copied')}
+        />
       </Button>
       <p role="status" className="text-xs leading-relaxed text-muted-foreground">
         {outcome === 'failed' ? (
-          <span className="text-destructive">{t('sharing.link.failed')}</span>
+          <span className="arrives text-destructive">{t('sharing.link.failed')}</span>
         ) : (
           t('sharing.link.hint')
         )}

@@ -69,15 +69,16 @@ vi.mock('./repository', () => ({
   findLiveDocumentByFilename: vi.fn(async () => null),
   findFreeDocumentName: vi.fn(async () => 'Fluchtwegplan 2.pdf'),
 }))
-vi.mock('./stored-copy', () => ({
-  storedFileOf: vi.fn(async (_document: unknown, name: string) => new File(['bytes'], name)),
+vi.mock('@/lib/pages/working-copy', () => ({
+  withNewestBytes: vi.fn((_document: unknown, make: (bytes: object) => unknown) => make({ fileId: 'file-newest', size: 5, writtenBy: 'human' })),
 }))
+vi.mock('@/lib/pages/service', () => ({ bringHeldText: vi.fn(async () => undefined) }))
 vi.mock('./shelf-upload', () => ({
   uploadToShelf: vi.fn(async () => ({ documentId: 'doc-there', jobId: 'job-1', status: 'pending', filename: 'fluchtwegplan.pdf' })),
 }))
 vi.mock('@/lib/projects/document-bin', () => ({
   assertMayBinDocument: vi.fn(async () => ({})),
-  moveDocumentToBin: vi.fn(async () => ({ documentId: 'doc-1', binEntryId: 'holder-1', purgeAfter: '2026-12-26T00:00:00.000Z' })),
+  moveDocumentToBin: vi.fn(async () => ({ documentId: 'doc-1', binEntryId: 'holder-1', purgeAfter: '2026-12-26T00:00:00.000Z', subpages: 0, stayed: [] })),
 }))
 vi.mock('./name-holder', () => ({ refuseUnseenHolder: vi.fn(async () => undefined) }))
 
@@ -172,6 +173,15 @@ describe('moveDocumentToFolder', () => {
     db.selects = [[{ ...DOCUMENT, folderId: 'folder-1' }], [{ id: 'folder-1', path: 'A' }]]
 
     const result = await moveDocumentToFolder({ documentId: 'doc-1', folderId: 'folder-1' }, SESSION)
+
+    expect(result).toMatchObject({ ok: true, changed: false })
+    expect(db.updates).toHaveLength(0)
+  })
+
+  it('counts a document already in its destination as there, whatever folder it was expected in, so a repeated move succeeds', async () => {
+    db.selects = [[{ ...DOCUMENT, folderId: 'folder-1' }], [{ id: 'folder-1', path: 'A' }]]
+
+    const result = await moveDocumentToFolder({ documentId: 'doc-1', folderId: 'folder-1', expectedFolderId: null }, SESSION)
 
     expect(result).toMatchObject({ ok: true, changed: false })
     expect(db.updates).toHaveLength(0)
@@ -569,7 +579,7 @@ describe('moveDocumentToFolder into a folder that holds the name', () => {
 
     const result = await moveDocumentToFolder({ documentId: 'doc-1', folderId: 'folder-1', onConflict: 'keep_both' }, SESSION)
 
-    expect(result).toMatchObject({ ok: true, changed: true })
+    expect(result).toMatchObject({ ok: true, changed: true, renamedFrom: { filename: 'Fluchtwegplan.pdf', displayName: null } })
     expect(db.updates[0]).toMatchObject({ folderId: 'folder-1', filename: 'Fluchtwegplan 2.pdf', displayName: null })
     expect(vi.mocked(declareDocuments).mock.calls).toEqual([['org-1', ['doc-1'], {}]])
   })
@@ -588,6 +598,33 @@ describe('moveDocumentToFolder into a folder that holds the name', () => {
     expect(vi.mocked(declareDocuments).mock.calls).toEqual([['org-1', ['doc-1'], {}]])
   })
 
+  it('gives the document the name back that an earlier move took, unless it was renamed since', async () => {
+    const renamed = { from: { filename: 'plan.pdf', displayName: 'Plan EG' }, to: 'plan 2.pdf' }
+    const back = { documentId: 'doc-1', folderId: null, renamed }
+
+    db.selects = [[{ ...DOCUMENT, folderId: 'folder-1', filename: 'plan 2.pdf' }]]
+    await moveDocumentToFolder(back, SESSION)
+    expect(db.updates[0]).toMatchObject({ folderId: null, filename: 'plan.pdf', displayName: 'Plan EG' })
+
+    db.selects = [[{ ...DOCUMENT, folderId: 'folder-1', filename: 'plan 2.pdf', displayName: 'Grundriss' }]]
+    await moveDocumentToFolder(back, SESSION)
+    expect(db.updates[1]).toEqual({ folderId: null, updatedAt: expect.any(Date) })
+  })
+
+  it('asks whether the former name is still free where the document goes back to', async () => {
+    db.selects = [[{ ...DOCUMENT, folderId: 'folder-2', filename: 'Fluchtwegplan 2.pdf' }], [FOLDER]]
+    vi.mocked(findLiveDocumentByFilename).mockClear()
+
+    const result = await moveDocumentToFolder(
+      { documentId: 'doc-1', folderId: 'folder-1', renamed: { from: { filename: 'Fluchtwegplan.pdf', displayName: null }, to: 'Fluchtwegplan 2.pdf' } },
+      SESSION,
+    )
+
+    expect(result).toMatchObject({ ok: false, conflict: { name: 'Fluchtwegplan.pdf' } })
+    expect(vi.mocked(findLiveDocumentByFilename).mock.calls[0]?.[2]).toBe('Fluchtwegplan.pdf')
+    expect(db.updates).toHaveLength(0)
+  })
+
   it('„Ersetzen“ files the moved document’s bytes as the next Fassung of the one there, and bins the moved one', async () => {
     db.selects = [[DOCUMENT], [FOLDER]]
     const request = new Request('https://grid.test/api/documents/doc-1/folder')
@@ -596,10 +633,10 @@ describe('moveDocumentToFolder into a folder that holds the name', () => {
 
     expect(vi.mocked(uploadToShelf).mock.calls[0]?.slice(1)).toEqual([
       { kind: 'project', projectId: 'proj-1' },
-      { file: expect.any(File), folderId: 'folder-1', onConflict: { replaces: 'doc-there' } },
+      { file: expect.objectContaining({ name: 'fluchtwegplan.pdf', fileId: 'file-newest', size: 5, writtenBy: 'human' }), folderId: 'folder-1', onConflict: { replaces: 'doc-there' } },
       request,
     ])
-    expect(moveDocumentToBin).toHaveBeenCalledWith(SESSION, 'doc-1', request)
+    expect(moveDocumentToBin).toHaveBeenCalledWith(SESSION, 'doc-1', request, { leaveSubpages: { replacedBy: 'doc-there' } })
     expect(result).toMatchObject({ ok: true, replacedInto: 'doc-there', document: { id: 'doc-there', folderId: 'folder-1' } })
     expect(db.updates).toHaveLength(0)
   })

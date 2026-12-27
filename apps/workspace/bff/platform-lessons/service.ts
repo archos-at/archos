@@ -1,9 +1,8 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
 import { requirePlatformPermission } from '@/lib/authz/platform'
-import { getPlatformOrganizationId } from '@/lib/authz/platform'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
-import { recordAuditEvent } from '@/lib/audit/service'
+import { recordPlatformAuditEvent } from '@/lib/audit/platform-event'
 import type { UserSession } from '@/lib/auth/types'
 import { NotFoundError } from '@/lib/api/errors'
 import { getCached, invalidateCached } from '@/lib/cache'
@@ -29,7 +28,6 @@ import {
   listLiveLessons,
   listSemanticLessonCandidates,
   listUnprocessedDownvotes,
-  recomputeLessonVoteCounters,
   recordSkippedReport,
   reopenSkippedReport,
   retireQuietAddressedLessons,
@@ -108,7 +106,7 @@ async function backfillLessonEmbeddings(): Promise<void> {
   )
   if (!embedded) return
   for (let index = 0; index < missing.length; index++) {
-    await setLessonEmbedding(missing[index].id, embedded[index].vector, embedded[index].fingerprint)
+    await setLessonEmbedding(missing[index], embedded[index].vector, embedded[index].fingerprint)
   }
 }
 
@@ -124,10 +122,6 @@ async function sweep(limit: number): Promise<SweepResult> {
   const result: SweepResult = { processed: 0, created: 0, linked: 0, skipped: 0, deferred: 0 }
 
   await expireStaleCandidates(CANDIDATE_MAX_AGE_DAYS, MAX_HELD_CANDIDATES, SYSTEM_ACTOR)
-
-  await recomputeLessonVoteCounters().catch((error: unknown) => {
-    console.warn('[PlatformLessons] Vote counter refresh failed (non-fatal):', error)
-  })
 
   await flagIneffectiveActiveLessons(LESSON_RECURRENCE_FLAG_THRESHOLD, SYSTEM_ACTOR).catch(
     (error: unknown) => {
@@ -286,29 +280,23 @@ export async function reopenReportForRedistillation(feedbackId: string): Promise
 }
 
 
-export async function runScheduledLessonSweep(): Promise<SweepResult> {
+async function sweepOnce(reason: string): Promise<SweepResult> {
   if (sweepInFlight) await sweepInFlight.catch(() => undefined)
   try {
-    sweepInFlight = withPlatformAccess('platform lessons: scheduled sweep', () =>
-      sweep(MANUAL_SWEEP_LIMIT)
-    )
+    sweepInFlight = withPlatformAccess(reason, () => sweep(MANUAL_SWEEP_LIMIT))
     return await sweepInFlight
   } finally {
     sweepInFlight = null
   }
 }
 
+export async function runScheduledLessonSweep(): Promise<SweepResult> {
+  return sweepOnce('platform lessons: scheduled sweep')
+}
+
 export async function runLessonSweep(session: UserSession | null): Promise<SweepResult> {
   await requirePlatformPermission(session, PLATFORM_PERMISSIONS.settingsManage)
-  if (sweepInFlight) await sweepInFlight.catch(() => undefined)
-  try {
-    sweepInFlight = withPlatformAccess('platform lessons: manual sweep', () =>
-      sweep(MANUAL_SWEEP_LIMIT)
-    )
-    return await sweepInFlight
-  } finally {
-    sweepInFlight = null
-  }
+  return sweepOnce('platform lessons: manual sweep')
 }
 
 export interface PlatformLessonsInjection {
@@ -422,7 +410,7 @@ export async function updateLesson(
     if (input.content !== undefined && input.content !== existing.content) {
       row = await updateLessonWithEvent(
         lessonId,
-        { content: input.content },
+        { content: input.content, embedding: null, embeddingModel: null, embeddedAt: null },
         { action: 'edited', actor, actorEmail, detail: { previousContent: existing.content } }
       )
     }
@@ -488,27 +476,19 @@ export async function updateLesson(
 
   await invalidateCached(DIGEST_CACHE_KEY)
 
-  const platformOrgId = await getPlatformOrganizationId()
-  if (platformOrgId) {
-    await recordAuditEvent({
-      organizationId: platformOrgId,
-      actor: { userId: actor, email: actorEmail ?? undefined },
-      action: 'platform.lesson.updated',
-      targetType: 'platform_lesson',
-      targetId: lessonId,
-      metadata: {
-        status: input.status ?? '',
-        contentChanged: input.content !== undefined,
-        rootCauseStatus: input.rootCauseStatus ?? '',
-        reason: input.reason ?? '',
-      },
-      request: requestForAudit,
-    })
-  } else {
-    console.error(
-      '[PlatformLessons] Lesson was changed without a WorkOS audit event: the platform organization did not resolve'
-    )
-  }
+  await recordPlatformAuditEvent({
+    actor: { userId: actor, email: actorEmail ?? undefined },
+    action: 'platform.lesson.updated',
+    targetType: 'platform_lesson',
+    targetId: lessonId,
+    metadata: {
+      status: input.status ?? '',
+      contentChanged: input.content !== undefined,
+      rootCauseStatus: input.rootCauseStatus ?? '',
+      reason: input.reason ?? '',
+    },
+    request: requestForAudit,
+  })
 
   return toLessonView(updated)
 }

@@ -15,7 +15,7 @@ import { CountPill } from '@/components/ui/count-pill'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ItemList } from '@/components/ui/item'
 import { useRailChats } from '@/components/shell/rail-chats'
-import { PHONE_RECENT_CHATS, RecentChatsSection } from './sessions-panel/recent-chats-section'
+import { RecentChatsSection } from './sessions-panel/recent-chats-section'
 import { SearchField } from '@/components/ui/search-field'
 import { SectionLabel } from '@/components/ui/section-label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -27,7 +27,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { researchCopy } from '@/i18n/namespaces/research'
 import { useLayoutStore } from '../store'
 import { useChatStore } from '@/features/chat/store'
-import { DeleteSessionConfirmationModal } from './DeleteSessionConfirmationModal'
+import { DeleteConfirmationModal } from './DeleteConfirmationModal'
 import { DeleteAllSessionsConfirmationModal } from './DeleteAllSessionsConfirmationModal'
 import { groupSessionsByDate } from '../lib/group-sessions-by-date'
 import { SCOPE_LABEL_KEY, historyScopes, inHistoryScope, isHistoryScope, type HistoryScope } from '../lib/history-scope'
@@ -42,7 +42,6 @@ interface SessionsPanelProps {
   onDeleteSession?: (sessionId: string) => void | Promise<void>
   onDeleteAllSessions?: () => void | Promise<void>
   onRenameSession?: (sessionId: string, newTitle: string) => void
-  projectId?: string
   side?: 'personal' | 'project'
 }
 
@@ -54,8 +53,7 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
   onDeleteSession,
   onDeleteAllSessions,
   onRenameSession,
-  projectId,
-  side = projectId ? 'project' : 'personal',
+  side = 'personal',
 }) {
   const t = useTranslations(researchCopy)
   const { locale } = useLocale()
@@ -125,7 +123,7 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
 
   const railChats = useRailChats()
   const recentChats = useMemo(
-    () => (isMobile && !isSearching && scopeFilter === 'all' ? (railChats?.items ?? []).slice(0, PHONE_RECENT_CHATS) : []),
+    () => (isMobile && !isSearching && scopeFilter === 'all' ? (railChats?.items ?? []) : []),
     [isMobile, isSearching, scopeFilter, railChats]
   )
   const openRecent = useCallback(
@@ -334,10 +332,7 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
       <div className="bg-background shrink-0 border-t px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:px-8">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
           <p className="text-muted-foreground text-xs">{t('sessionsPanel.syncedNote')}</p>
-          {/* Delete-all lives HERE, not above the list. It used to sit in the
-              top row with equal weight to New chat — the loudest thing in the
-              panel was the one action that destroys everything in it, one row
-              above the rows it deletes. */}
+          {/* Below the list, away from "New chat": it destroys everything above it. */}
           {hasSessions && (
             <Button
               variant="ghost"
@@ -355,11 +350,12 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
         </div>
       </div>
 
-      <DeleteSessionConfirmationModal
+      <DeleteConfirmationModal
+        what="session"
         open={deleteModalOpen}
         onOpenChange={setDeleteModalOpen}
         onConfirm={handleConfirmDelete}
-        sessionTitle={sessions.find((s) => s.id === sessionToDelete)?.title}
+        name={sessions.find((s) => s.id === sessionToDelete)?.title}
       />
 
       <DeleteAllSessionsConfirmationModal

@@ -6,15 +6,11 @@ import { emitInboxItems, resolveInboxItemsAnchoredOn, rewriteInboxPayloadsAnchor
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { remindedFor, type DueReminder } from '@/lib/annotations/attention'
 import type { ProjectIssueRow } from '@/lib/db/schema/project-issues'
+import { excerptAround } from '@/lib/text/excerpt'
 
 export type NoticedIssue = Pick<ProjectIssueRow, 'id' | 'organizationId' | 'projectId' | 'number' | 'body' | 'dueOn'>
 
 const EXCERPT_LENGTH = 160
-
-const excerptOf = (text: string): string => {
-  const line = text.replace(/\s+/g, ' ').trim()
-  return line.length > EXCERPT_LENGTH ? `${line.slice(0, EXCERPT_LENGTH - 1)}…` : line
-}
 
 export const issueGroupKey = (type: InboxItemType, issue: Pick<NoticedIssue, 'id' | 'projectId'>): string =>
   inboxGroupKey(type, 'project', issue.projectId, issue.id)
@@ -38,7 +34,7 @@ async function tell(
       anchorId: issue.id,
       actorUserId,
       groupKey: issueGroupKey(type, issue),
-      payload: { subject: project?.name ?? null, excerpt: excerptOf(text), variant, dueOn: issue.dueOn, reminder },
+      payload: { subject: project?.name ?? null, excerpt: excerptAround(text, null, EXCERPT_LENGTH), variant, dueOn: issue.dueOn, reminder },
     },
   ])
 }

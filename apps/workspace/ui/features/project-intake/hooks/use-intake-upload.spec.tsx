@@ -3,12 +3,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { handOverDroppedFiles, takeDroppedFiles } from '@/features/documents/lib/dropped-file-handover'
 import { useIntakeUpload } from './use-intake-upload'
 
-const tree = vi.hoisted(() => ({ isLoading: false, error: false, folders: [], load: vi.fn() }))
+const tree = vi.hoisted(() => ({ isFirstLoad: false, error: false, folders: [], load: vi.fn() }))
 const handleUpload = vi.hoisted(() => vi.fn())
+const shelfOptions = vi.hoisted(() => vi.fn())
 vi.mock('@/features/documents/hooks/use-folder-tree', () => ({ useFolderTree: () => tree }))
-vi.mock('@/features/documents/hooks/use-project-documents', () => ({ useProjectDocuments: () => ({ uploadFiles: vi.fn() }) }))
+vi.mock('@/features/documents', async () => ({
+  useDocumentUpload: () => ({ uploadFiles: vi.fn() }),
+  isFolderUpload: (await import('@/features/documents/lib/folder-upload-plan')).isFolderUpload,
+}))
 vi.mock('@/features/documents/hooks/use-shelf-upload', () => ({
-  useShelfUpload: () => ({ handleUpload, decision: {} }),
+  useShelfUpload: (options: unknown) => {
+    shelfOptions(options)
+    return { handleUpload, decision: {} }
+  },
 }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
@@ -20,24 +27,42 @@ const options = { projectId: 'p1', collectionName: 'proj_1', onSettled: vi.fn() 
 describe('useIntakeUpload', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    tree.isLoading = false
+    tree.isFirstLoad = false
+    tree.error = false
     takeDroppedFiles(KEY)
     takeDroppedFiles(OTHER)
   })
 
-  it('files the folder dropped on the create dialog once the folders are known', () => {
+  it('files what was dropped on the create dialog once the folders are known', () => {
     handOverDroppedFiles(KEY, [file])
     renderHook(() => useIntakeUpload({ ...options, dropKey: KEY }))
     expect(handleUpload).toHaveBeenCalledWith([file])
     expect(takeDroppedFiles(KEY)).toEqual([])
   })
 
+  it('hands on a whole folder dropped there, to be chosen from before anything is sent', () => {
+    const plan = new File(['%PDF'], 'EG.pdf')
+    Object.defineProperty(plan, 'webkitRelativePath', { value: 'Haus/EG.pdf' })
+    handOverDroppedFiles(KEY, [plan])
+    const { result } = renderHook(() => useIntakeUpload({ ...options, dropKey: KEY }))
+    expect(result.current.droppedFolder).toEqual([plan])
+    expect(handleUpload).not.toHaveBeenCalled()
+  })
+
   it('waits for the folders: a dropped tree is planned against them', () => {
-    tree.isLoading = true
+    tree.isFirstLoad = true
     handOverDroppedFiles(KEY, [file])
     renderHook(() => useIntakeUpload({ ...options, dropKey: KEY }))
     expect(handleUpload).not.toHaveBeenCalled()
     expect(takeDroppedFiles(KEY)).toEqual([file])
+  })
+
+  it('sends rather than holds for ever when the folders failed to load', () => {
+    tree.error = true
+    handOverDroppedFiles(KEY, [file])
+    renderHook(() => useIntakeUpload({ ...options, dropKey: KEY }))
+    expect(shelfOptions).toHaveBeenLastCalledWith(expect.objectContaining({ foldersReady: false, foldersSettled: true }))
+    expect(handleUpload).toHaveBeenCalledWith([file])
   })
 
   it('leaves a drop held under another key alone: it is another project\'s', () => {

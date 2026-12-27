@@ -12,20 +12,14 @@ from release_notes.areas import AREAS
 from release_notes.areas import note_area
 from release_notes.areas import note_date
 from release_notes.rules import INTERNAL_SECTIONS
-from release_notes.rules import PRELUDE_SECTION
 from release_notes.rules import clean
-
-UNRELEASED = "0.0.0"
 
 
 @dataclass
 class Note:
     filename: str
-    version: str
-    date: str | None
+    date: str
     sections: dict[str, list[str]] = field(default_factory=dict)
-    prelude: str | None = None
-
     area: str = "general"
 
 
@@ -43,22 +37,13 @@ def load_notes(notes_dir: Path) -> list[Note]:
         if not body:
             continue
         filename = f"{notes_dir.parent.name}/{notes_dir.name}/{path.name}"
-        notes.append(note_from_body(filename, UNRELEASED, note_date(filename, raw), body, raw))
+        notes.append(note_from_body(filename, note_date(filename, raw), body, raw))
     return notes
 
 
-def note_from_body(filename: str, version: str, day: str | None, body: dict[str, Any], raw: str | None) -> Note:
-    sections = {
-        key: [value] if isinstance(value, str) else list(value) for key, value in body.items() if key != PRELUDE_SECTION
-    }
-    return Note(
-        filename=filename,
-        version=version,
-        date=day,
-        sections=sections,
-        prelude=body.get(PRELUDE_SECTION),
-        area=note_area(filename, raw),
-    )
+def note_from_body(filename: str, day: str, body: dict[str, Any], raw: str) -> Note:
+    sections = {key: [value] if isinstance(value, str) else list(value) for key, value in body.items()}
+    return Note(filename=filename, date=day, sections=sections, area=note_area(filename, raw))
 
 
 def group_notes(
@@ -69,20 +54,17 @@ def group_notes(
     summaries = summaries or {}
     groups: dict[str, dict[str, Any]] = {}
     for note in notes:
-        if not any(section in section_order for section in note.sections) and not note.prelude:
+        if not any(section in section_order for section in note.sections):
             continue
         group = groups.setdefault(*_group_for(note))
-        if note.prelude and not group["summary"]:
-            group["summary"] = clean(note.prelude)
         for section, entries in note.sections.items():
             if section in section_order:
                 group["notes"].extend(
                     {"section": section, "area": note.area, "text": clean(entry)} for entry in entries
                 )
 
-    ordered = sorted(groups.values(), key=lambda g: g["_sort"], reverse=True)
+    ordered = sorted(groups.values(), key=lambda g: g["date"], reverse=True)
     for group in ordered:
-        del group["_sort"]
         if group["id"] in summaries:
             group["summary"] = clean(summaries[group["id"]])
         group["notes"].sort(key=lambda item: section_order.index(item["section"]))
@@ -90,23 +72,8 @@ def group_notes(
 
 
 def _group_for(note: Note) -> tuple[str, dict[str, Any]]:
-    if _is_release_version(note.version):
-        group_id, kind, start, end, sort = note.version, "version", note.date, None, ("1", note.version)
-    elif note.date:
-        group_id, start, end = week_of(note.date)
-        kind, sort = "week", ("0", start)
-    else:
-        group_id, kind, start, end, sort = "unreleased", "week", None, None, ("0", "9999-99-99")
-    return group_id, {
-        "id": group_id,
-        "kind": kind,
-        "version": note.version if kind == "version" else None,
-        "date": start,
-        "dateEnd": end,
-        "summary": None,
-        "notes": [],
-        "_sort": sort,
-    }
+    group_id, start, end = week_of(note.date)
+    return group_id, {"id": group_id, "date": start, "dateEnd": end, "summary": None, "notes": []}
 
 
 def week_of(day: str) -> tuple[str, str, str]:
@@ -116,21 +83,11 @@ def week_of(day: str) -> tuple[str, str, str]:
     return f"{year}-W{week:02d}", monday.isoformat(), (monday + timedelta(days=6)).isoformat()
 
 
-def _is_release_version(version: str) -> bool:
-    if version.startswith("*") or "-" in version:
-        return False
-    return version != "0.0.0"
-
-
 def summaries_due(groups: list[dict[str, Any]], today: date) -> list[str]:
     return [
         group["id"]
         for group in groups
-        if group["kind"] == "week"
-        and group["notes"]
-        and not group["summary"]
-        and group["dateEnd"]
-        and date.fromisoformat(group["dateEnd"]) < today
+        if group["notes"] and not group["summary"] and date.fromisoformat(group["dateEnd"]) < today
     ]
 
 
@@ -167,10 +124,8 @@ def _bilingual(text: str, german: dict[str, str]) -> dict[str, str]:
 def _heading(group: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": group["id"],
-        "kind": group["kind"],
-        "version": group["version"],
         "date": group["date"],
-        "dateEnd": group.get("dateEnd"),
+        "dateEnd": group["dateEnd"],
     }
 
 

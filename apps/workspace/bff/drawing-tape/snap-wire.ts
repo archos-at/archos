@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { SCALE_STATES } from '@/lib/annotations/measure-shapes'
+import { request, RequestError, type JsonFetch } from '@/lib/api/json-client'
 
 export const SCALE_SOURCES = ['calibration', 'stored_region', 'scale_note', 'none'] as const
 
@@ -38,7 +39,6 @@ export const snapTargetsResponseSchema = z.union([
   z.object({ targets: snapTargetsSchema }),
   z.object({ unavailable: z.object({ reason: z.string() }) }),
 ])
-export type SnapTargetsResponse = z.infer<typeof snapTargetsResponseSchema>
 
 export const snapTargetsQuerySchema = z
   .object({ page: z.coerce.number().int().min(1).max(100_000) })
@@ -47,36 +47,12 @@ export const snapTargetsQuerySchema = z
 export const snapTargetsPath = (documentId: string, page: number) =>
   `/api/documents/${encodeURIComponent(documentId)}/snap-targets?page=${page}`
 
-export type SnapTargetsFetch = (path: string, init?: RequestInit) => Promise<Response>
-
-export class SnapTargetsRequestError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string
-  ) {
-    super(message)
-    this.name = 'SnapTargetsRequestError'
-  }
-}
-
 export async function fetchSnapTargets(
   documentId: string,
   page: number,
-  run: SnapTargetsFetch = (path, init) => fetch(path, init)
+  run: JsonFetch = (path, init) => fetch(path, init)
 ): Promise<SnapTargets> {
-  const response = await run(snapTargetsPath(documentId, page), { method: 'GET' })
-  const body: unknown = await response.json().catch(() => null)
-  if (!response.ok) {
-    const error = (body ?? {}) as { error?: string; code?: string }
-    throw new SnapTargetsRequestError(
-      response.status,
-      error.code ?? 'UNKNOWN',
-      error.error ?? `Request failed with ${response.status}`
-    )
-  }
-  const answer = snapTargetsResponseSchema.parse(body)
-  if ('unavailable' in answer)
-    throw new SnapTargetsRequestError(422, 'UNAVAILABLE', answer.unavailable.reason)
+  const answer = await request(run, snapTargetsPath(documentId, page), { method: 'GET' }, (value) => snapTargetsResponseSchema.parse(value))
+  if ('unavailable' in answer) throw new RequestError(422, 'UNAVAILABLE', answer.unavailable.reason)
   return answer.targets
 }

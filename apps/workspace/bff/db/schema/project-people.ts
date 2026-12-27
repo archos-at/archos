@@ -37,4 +37,3 @@ export const projectPeople = pgTable(
 )
 
 export type ProjectPersonRow = typeof projectPeople.$inferSelect
-export type NewProjectPersonRow = typeof projectPeople.$inferInsert

@@ -1,6 +1,6 @@
 import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
-import { vi, describe, test, expect, beforeEach, afterEach } from 'vitest'
+import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { FileSourceCard } from './FileSourceCard'
 
 const mockUseIsCurrentSessionBusy = vi.fn(() => false)
@@ -58,63 +58,6 @@ describe('FileSourceCard', () => {
     render(<FileSourceCard {...defaultProps} fileSize={5_200_000} />)
 
     expect(screen.getByText('5.2 MB')).toBeInTheDocument()
-  })
-})
-
-describe('FileSourceCard - Expiration Display', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2025-02-12T12:00:00Z'))
-    mockUseIsCurrentSessionBusy.mockReturnValue(false)
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  const baseProps = {
-    id: 'file-1',
-    title: 'document.pdf',
-    status: 'available' as const,
-    onDelete: vi.fn(),
-  }
-
-  test('shows "Expires in H:MM" when file has not yet expired', () => {
-    render(
-      <FileSourceCard
-        {...baseProps}
-        uploadedAt="2025-02-12T10:00:00Z"
-        expirationIntervalHours={12}
-      />
-    )
-
-    expect(screen.getByText('Expires in 600 min')).toBeInTheDocument()
-  })
-
-  test('shows "Deletion Pending - Reupload" when file has expired', () => {
-    render(
-      <FileSourceCard
-        {...baseProps}
-        uploadedAt="2025-02-11T12:00:00Z"
-        expirationIntervalHours={12}
-      />
-    )
-
-    expect(screen.getByText('Deletion Pending - Reupload')).toBeInTheDocument()
-  })
-
-  test('does not show expiry when expirationIntervalHours is 0', () => {
-    render(
-      <FileSourceCard
-        {...baseProps}
-        uploadedAt="2025-02-12T10:00:00Z"
-        expirationIntervalHours={0}
-      />
-    )
-
-    expect(screen.queryByText(/expires in/i)).not.toBeInTheDocument()
-    expect(screen.queryByText(/deletion pending/i)).not.toBeInTheDocument()
   })
 })
 

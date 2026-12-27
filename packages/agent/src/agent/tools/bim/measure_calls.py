@@ -28,8 +28,8 @@ _KIND_ADVICE = "'kind' is the spatial ROLE (a room is 'space'); an IFC type goes
 
 _MODE_ADVICE = (
     "All four are AXIS distances between centroids or boxes — none is a clear dimension. "
-    "For a lichte Breite use operation='measure' with measure='clearWidth' on the opening, and "
-    "for a lichte Höhe measure='clearHeight' on the room."
+    "For a door's lichte Breite use operation='measure' with measure='passageWidth' "
+    "(openingWidth for the Rohbaulichte), and for a lichte Höhe measure='clearHeight' on the room."
 )
 
 

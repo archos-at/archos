@@ -5,8 +5,7 @@ import { documentVisibleTo, internalRead, type DocumentReader } from '@/lib/docu
 import { documentRoles } from '@/lib/db/schema/document-roles'
 import { documents } from '@/lib/db/schema/documents'
 import type { DbTransaction } from '@/lib/storage/repository'
-import type { DocumentRole, RoleConfidence, RoleSource } from '@/lib/project-profile/document-roles'
-import { legacyBuildingId, normalizeBuildingId } from '@/lib/project-profile/legacy-names'
+import type { DocumentRole } from '@/lib/project-profile/document-roles'
 
 export interface DocumentRoleBinding {
   id: string
@@ -14,42 +13,10 @@ export interface DocumentRoleBinding {
   documentId: string
   role: DocumentRole
   scopeInstanceId: string | null
-  confidence: RoleConfidence
-  source: RoleSource
   createdBy: string
   createdAt: Date
   filename: string
   displayName: string | null
-}
-
-interface RoleRowShape {
-  id: string
-  projectId: string
-  documentId: string
-  role: string
-  scopeInstanceId: string | null
-  confidence: string
-  source: string
-  createdBy: string
-  createdAt: Date
-  filename: string
-  displayName: string | null
-}
-
-function toBinding(row: RoleRowShape): DocumentRoleBinding {
-  return {
-    id: row.id,
-    projectId: row.projectId,
-    documentId: row.documentId,
-    role: row.role as DocumentRole,
-    scopeInstanceId: row.scopeInstanceId === null ? null : normalizeBuildingId(row.scopeInstanceId),
-    confidence: row.confidence as RoleConfidence,
-    source: row.source as RoleSource,
-    createdBy: row.createdBy,
-    createdAt: row.createdAt,
-    filename: row.filename,
-    displayName: row.displayName,
-  }
 }
 
 const SELECTION = {
@@ -58,8 +25,6 @@ const SELECTION = {
   documentId: documentRoles.documentId,
   role: documentRoles.role,
   scopeInstanceId: documentRoles.scopeInstanceId,
-  confidence: documentRoles.confidence,
-  source: documentRoles.source,
   createdBy: documentRoles.createdBy,
   createdAt: documentRoles.createdAt,
   filename: documents.filename,
@@ -87,7 +52,7 @@ export async function listProjectDocumentRoles(
     .innerJoin(documents, eq(documents.id, documentRoles.documentId))
     .where(and(eq(documentRoles.projectId, projectId), ...visibleTo(reader)))
     .orderBy(documentRoles.role, documentRoles.createdAt)
-  return rows.map(toBinding)
+  return rows
 }
 
 export async function findBindingsForRole(
@@ -106,12 +71,12 @@ export async function findBindingsForRole(
         eq(documentRoles.role, role),
         scopeInstanceId === null
           ? isNull(documentRoles.scopeInstanceId)
-          : inArray(documentRoles.scopeInstanceId, [scopeInstanceId, legacyBuildingId(scopeInstanceId)]),
+          : eq(documentRoles.scopeInstanceId, scopeInstanceId),
         documentVisibleTo(internalRead('identity'))
       )
     )
     .orderBy(documentRoles.createdAt)
-  return rows.map(toBinding)
+  return rows
 }
 
 export interface InsertBindingInput {
@@ -120,18 +85,7 @@ export interface InsertBindingInput {
   documentId: string
   role: DocumentRole
   scopeInstanceId: string | null
-  confidence: RoleConfidence
-  source: RoleSource
   createdBy: string
-}
-
-export async function insertBinding(input: InsertBindingInput): Promise<string> {
-  const db = getDb()
-  const [inserted] = await db
-    .insert(documentRoles)
-    .values(input)
-    .returning({ id: documentRoles.id })
-  return inserted.id
 }
 
 export async function replaceSlotBinding(
@@ -160,19 +114,6 @@ export async function replaceSlotBinding(
   })
 }
 
-export async function confirmBinding(
-  projectId: string,
-  bindingId: string,
-  confidence: RoleConfidence,
-  source: RoleSource
-): Promise<void> {
-  const db = getDb()
-  await db
-    .update(documentRoles)
-    .set({ confidence, source, updatedAt: new Date() })
-    .where(and(eq(documentRoles.projectId, projectId), eq(documentRoles.id, bindingId)))
-}
-
 export async function deleteBindings(projectId: string, ids: readonly string[]): Promise<number> {
   if (ids.length === 0) return 0
   const db = getDb()
@@ -188,10 +129,9 @@ export async function deleteBindingsOutsideBuildings(
   keep: readonly string[],
   tx: DbTransaction
 ): Promise<number> {
-  const kept = [...new Set(keep.flatMap((id) => [id, legacyBuildingId(id)]))]
   const outside =
     keep.length > 0
-      ? and(isNotNull(documentRoles.scopeInstanceId), notInArray(documentRoles.scopeInstanceId, kept))
+      ? and(isNotNull(documentRoles.scopeInstanceId), notInArray(documentRoles.scopeInstanceId, [...keep]))
       : isNotNull(documentRoles.scopeInstanceId)
   const removed = await tx
     .delete(documentRoles)

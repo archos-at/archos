@@ -1,12 +1,13 @@
-import pytest
-from knowledge_layer.register import KnowledgeRetrievalConfig
-from knowledge_layer.search import _resolve_target_collections
-from knowledge_layer.search import merge_results
-from knowledge_layer.search import restrict_scope_to_turn
+import threading
+from unittest.mock import MagicMock
 
-from agent.knowledge.base import TTLCleanupMixin
+import pytest
+from knowledge_layer.catalog import KnowledgeCatalog
+from knowledge_layer.register import KnowledgeRetrievalConfig
+from knowledge_layer.search import merge_results
+from knowledge_layer.search import scoped_collections_for_site
+
 from agent.knowledge.schema import Chunk
-from agent.knowledge.schema import CollectionInfo
 from agent.knowledge.schema import ContentType
 from agent.knowledge.schema import RetrievalResult
 
@@ -34,22 +35,18 @@ def _result(chunks, success=True, error=None, backend="llamaindex", query="q") -
     )
 
 
-class TestResolveTargetCollections:
-    def test_legacy_fixed_collection_ignores_session(self):
-        config = KnowledgeRetrievalConfig(
-            collection_name="base_corpus",
-            use_fixed_collection=True,
-            include_session_collection=True,
-        )
-        assert _resolve_target_collections(config, "s_abc") == ["base_corpus"]
+def _collections(config: KnowledgeRetrievalConfig, session_id: str | None) -> list[str]:
+    return [entry.collection for entry in scoped_collections_for_site(config, session_id)]
 
+
+class TestScopedCollections:
     def test_raw_conversation_id_is_normalized_to_session_collection(self):
         config = KnowledgeRetrievalConfig(
             collection_name="base_corpus",
             include_base_collection=True,
             include_session_collection=True,
         )
-        assert _resolve_target_collections(config, "abc") == ["base_corpus", "s_abc"]
+        assert _collections(config, "abc") == ["base_corpus", "s_abc"]
 
     def test_session_only_when_base_disabled(self):
         config = KnowledgeRetrievalConfig(
@@ -57,7 +54,7 @@ class TestResolveTargetCollections:
             include_base_collection=False,
             include_session_collection=True,
         )
-        assert _resolve_target_collections(config, "s_abc") == ["s_abc"]
+        assert _collections(config, "s_abc") == ["s_abc"]
 
     def test_project_collections_appended_in_order(self):
         config = KnowledgeRetrievalConfig(
@@ -66,7 +63,7 @@ class TestResolveTargetCollections:
             include_session_collection=True,
             project_collections=["proj_a", "proj_b"],
         )
-        assert _resolve_target_collections(config, "s_abc") == [
+        assert _collections(config, "s_abc") == [
             "base_corpus",
             "s_abc",
             "proj_a",
@@ -80,7 +77,7 @@ class TestResolveTargetCollections:
             include_session_collection=True,
             project_collections=["base_corpus", "s_abc", "proj_a", "proj_a"],
         )
-        assert _resolve_target_collections(config, "s_abc") == ["base_corpus", "s_abc", "proj_a"]
+        assert _collections(config, "s_abc") == ["base_corpus", "s_abc", "proj_a"]
 
     def test_no_session_available(self):
         config = KnowledgeRetrievalConfig(
@@ -88,7 +85,7 @@ class TestResolveTargetCollections:
             include_base_collection=True,
             include_session_collection=True,
         )
-        assert _resolve_target_collections(config, None) == ["base_corpus"]
+        assert _collections(config, None) == ["base_corpus"]
 
     def test_empty_falls_back_to_base(self):
         config = KnowledgeRetrievalConfig(
@@ -96,49 +93,7 @@ class TestResolveTargetCollections:
             include_base_collection=False,
             include_session_collection=False,
         )
-        assert _resolve_target_collections(config, None) == ["base_corpus"]
-
-
-class TestRestrictScopeToTurn:
-    @pytest.mark.parametrize("shelf", ["session", "project", "office_shelf"])
-    def test_an_open_file_keeps_every_shelf_in_the_search(self, shelf):
-        from agent.common.focus_file import set_turn_intent
-        from agent.common.source_kinds import Shelf
-        from agent.knowledge.scoping import ScopedCollection
-
-        set_turn_intent(file_name="Baubeschreibung.pdf", shelf=shelf)
-        try:
-            entries = [
-                ScopedCollection("base_corpus", Shelf.BASE),
-                ScopedCollection("archiv_org", Shelf.OFFICE_SHELF),
-                ScopedCollection("proj_1", Shelf.PROJECT),
-                ScopedCollection("s_1", Shelf.SESSION),
-            ]
-            kept = [entry.collection for entry in restrict_scope_to_turn(entries)]
-            assert kept == ["base_corpus", "archiv_org", "proj_1", "s_1"]
-        finally:
-            set_turn_intent()
-
-    def test_project_preset_drops_office_shelf(self):
-        from agent.common.focus_file import set_turn_intent
-        from agent.common.source_kinds import Shelf
-        from agent.knowledge.scoping import ScopedCollection
-
-        set_turn_intent(source_preset="project")
-        try:
-            entries = [
-                ScopedCollection("base_corpus", Shelf.BASE),
-                ScopedCollection("archiv_org", Shelf.OFFICE_SHELF),
-                ScopedCollection("proj_1", Shelf.PROJECT),
-                ScopedCollection("s_1", Shelf.SESSION),
-            ]
-            assert [entry.collection for entry in restrict_scope_to_turn(entries)] == [
-                "base_corpus",
-                "proj_1",
-                "s_1",
-            ]
-        finally:
-            set_turn_intent()
+        assert _collections(config, None) == ["base_corpus"]
 
 
 @pytest.fixture
@@ -202,33 +157,6 @@ class TestMergeResults:
         r1 = _result([_chunk(0.5, "a.pdf"), _chunk(0.9, "b.pdf")])
         merged = merge_results([r1], query="q", top_k=5, backend_name="llamaindex", max_per_document=0)
         assert [(c.file_name, c.score) for c in merged.chunks] == [("a.pdf", 0.5), ("b.pdf", 0.9)]
-
-    def test_merge_records_a_fusion_score_without_touching_the_displayed_similarity(self):
-        r1 = _result([_chunk(0.5, "a.pdf", rank=0)])
-        merged = merge_results([r1], query="q", top_k=5, backend_name="llamaindex")
-        assert merged.chunks[0].score == 0.5
-        assert merged.chunks[0].fusion_score is not None
-        assert merged.chunks[0].fusion_score != merged.chunks[0].score
-
-    def test_tolerates_failed_layer(self):
-        ok = _result([_chunk(0.6)])
-        failed = _result([], success=False, error="Collection not found")
-        merged = merge_results([ok, failed], query="q", top_k=5, backend_name="llamaindex")
-        assert merged.success is True
-        assert [c.score for c in merged.chunks] == [0.6]
-
-    def test_tolerates_exception_layer(self):
-        ok = _result([_chunk(0.6)])
-        merged = merge_results([ok, RuntimeError("boom")], query="q", top_k=5, backend_name="llamaindex")
-        assert merged.success is True
-        assert [c.score for c in merged.chunks] == [0.6]
-
-    def test_a_collection_that_does_not_exist_yet_is_an_empty_success(self):
-        absent = _result([], success=False, error="Collection not found")
-        merged = merge_results([absent], query="q", top_k=5, backend_name="llamaindex")
-        assert merged.success is True
-        assert merged.chunks == []
-        assert merged.error_message is None
 
     def test_nothing_answered_is_a_failed_search_that_names_why(self):
         absent = _result([], success=False, error="Collection not found")
@@ -342,45 +270,10 @@ class TestMergeDiversity:
         assert [(c.file_name, c.score) for c in merged.chunks] == [("a.pdf", 0.9), ("a.pdf", 0.8)]
 
 
-class _FakeReaper(TTLCleanupMixin):
-    backend_name = "fake"
-
-    def __init__(self, collections):
-        self._collections = collections
-        self.deleted = []
-        self._ttl_hours = 24
-
-    def list_collections(self):
-        return self._collections
-
-    def delete_collection(self, name):
-        self.deleted.append(name)
-        return True
-
-
-def _expired_collection(name: str) -> CollectionInfo:
-    from datetime import UTC
-    from datetime import datetime
-    from datetime import timedelta
-
-    return CollectionInfo(
-        name=name,
-        backend="fake",
-        updated_at=datetime.now(UTC) - timedelta(days=30),
-    )
-
-
-class TestTTLSessionExclusion:
-    def test_only_session_collections_reaped(self):
-        reaper = _FakeReaper(
-            [
-                _expired_collection("s_session1"),
-                _expired_collection("base_corpus"),
-                _expired_collection("project_corpus"),
-            ]
-        )
-        reaper._cleanup_expired_collections()
-        assert reaper.deleted == ["s_session1"]
+def test_a_collection_lasts_until_someone_deletes_it() -> None:
+    running = set(threading.enumerate())
+    KnowledgeCatalog({"generate_summary": False, "summary_llm": MagicMock()})
+    assert set(threading.enumerate()) == running
 
 
 if __name__ == "__main__":

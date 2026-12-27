@@ -2,8 +2,9 @@ import { useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useChatStore } from '@/features/chat/store'
 import type { Conversation } from '@/features/chat/types'
+import { isYourTurn, type ConversationActivity } from '@/lib/turns/conversation-activity'
 import { hasFinishedRun } from '@/features/chat/lib/session-activity'
-import { conversationActivity, type ConversationActivity } from '@/lib/turns/conversation-activity'
+import { chatActivityOf } from '@/features/chat/chat-activity'
 import { isHiddenJobConversation } from '@/features/chat/lib/project-scope'
 
 export interface SessionRow {
@@ -81,8 +82,24 @@ export function useSessionRows(projectId?: string | null): SessionRow[] {
               !isHiddenJobConversation(c)
           )
           .sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt))
-          .map((c) => rowFor(c, conversationActivity(s.turns, s.unseenAnswers, c.id), cache.current))
+          .map((c) => rowFor(c, chatActivityOf(c, s), cache.current))
       )
     })
+  )
+}
+
+/** How many of the person's own chats on a side go no further without them. */
+export function useCallingChats(projectId: string | null, known: boolean): number {
+  return useChatStore((s) =>
+    known && s.currentUserId
+      ? s.conversations.filter(
+          (c) =>
+            c.userId === s.currentUserId &&
+            (c.projectId ?? null) === projectId &&
+            !c.startedByAgent &&
+            !isHiddenJobConversation(c) &&
+            isYourTurn(chatActivityOf(c, s))
+        ).length
+      : 0
   )
 }

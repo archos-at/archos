@@ -8,7 +8,7 @@ import type { FileWork } from '../../lib/file-work'
 import { FileWorkList } from './FileWorkList'
 
 const inGerman = (node: ReactElement) => (
-  <I18nProvider initialLocale="de" fixedLocale>
+  <I18nProvider initialLocale="de">
     {node}
   </I18nProvider>
 )

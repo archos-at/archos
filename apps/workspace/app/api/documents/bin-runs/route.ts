@@ -13,7 +13,7 @@ export const POST = apiRoute(
     authz: {
       enforcedBy:
         'startDocumentBinRun: only documents visible to the reader (documentVisibleTo), all on one shelf; binPolicyOf(shelf).assertMayDelete ' +
-        '(project:documents:write | org:office_shelf:manage) or the owner of the personal shelf; each document again in the job (moveDocumentToBin)',
+        '(project:documents:write | org:office_shelf:manage, or any member for pages alone) or the owner of the personal shelf; each document again in the job (moveDocumentToBin)',
     },
   }
 )

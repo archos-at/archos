@@ -1,16 +1,11 @@
+import { isUuid } from '@/lib/ids'
 import { OFFICE_SHELF, PERSONAL_SHELF, type ShelfSelector } from './operation'
 
 export const SHELF_WORD = 'shelf'
 
-const WRONG_WORDS: readonly string[] = ['office', 'project', 'session', 'base']
-
 export function shelfChoices(personal = true): string {
   const own = personal ? `, "${PERSONAL_SHELF}" for the caller’s own shelf` : ''
   return `"${OFFICE_SHELF}" for the office shelf${own}, or a project id from project-list`
-}
-
-export function shelfMeaning(personal = true): string {
-  return `${shelfChoices(personal)}${personal ? ', which only its owner reaches' : ''}`
 }
 
 export function shelfRefusalText(subject: string, given?: unknown, personal = true): string {
@@ -18,8 +13,17 @@ export function shelfRefusalText(subject: string, given?: unknown, personal = tr
   return `${subject} ${said} ${SHELF_WORD}: ${shelfChoices(personal)}. project-list lists the projects.`
 }
 
+export function twoShelves(subject: string, shelf: string, other: string): string {
+  return `${subject} got ${SHELF_WORD} ${JSON.stringify(shelf)} and ${other}: name the shelf once, with ${SHELF_WORD}.`
+}
+
 export function isShelfValue(value: unknown): value is string {
-  return typeof value === 'string' && value.trim() !== '' && !WRONG_WORDS.includes(value.trim())
+  return typeof value === 'string' && ([OFFICE_SHELF, PERSONAL_SHELF].includes(value.trim()) || isUuid(value.trim()))
+}
+
+export function withProjectAsShelf(given: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+  const { projectId, ...rest } = given
+  return given[SHELF_WORD] === 'project' && projectId !== undefined ? { ...rest, [SHELF_WORD]: projectId } : given
 }
 
 interface Slotted {
@@ -63,7 +67,7 @@ export function applyShelfWord<T extends Slotted>(
   if (!isShelfValue(given)) return { refusal: shelfRefusalText(subject, given) }
   const shelf = given.trim()
   if (old !== undefined && old !== shelf) {
-    return { refusal: `${subject} got ${SHELF_WORD} ${JSON.stringify(shelf)} and another shelf in its input: name the shelf once, with ${SHELF_WORD}.` }
+    return { refusal: twoShelves(subject, shelf, 'another shelf in its input') }
   }
   const { scope: _scope, projectId: _projectId, ...rest } = selectorSlot(input, selector.in)
   const own = shelf === OFFICE_SHELF || shelf === PERSONAL_SHELF
@@ -73,12 +77,15 @@ export function applyShelfWord<T extends Slotted>(
 
 const SHELF_VALUES_OF_SEARCH: readonly string[] = [OFFICE_SHELF, PERSONAL_SHELF, 'base', 'session', 'project', 'office']
 
+const SEARCH_CHOICES = `${shelfChoices()}, or "base" for the shared building-law corpus (no projectId needed), or "session" for the conversation’s own files`
+
 export function shelfWordOfSearch(name: string, args: Record<string, unknown>): { args: Record<string, unknown> } | { refusal: string } {
   const given = args[SHELF_WORD]
   if (typeof given !== 'string' || given.trim() === '' || SHELF_VALUES_OF_SEARCH.includes(given.trim())) return { args }
   const shelf = given.trim()
+  if (!isUuid(shelf)) return { refusal: `${name} got ${JSON.stringify(given)} for ${SHELF_WORD}: ${SEARCH_CHOICES}.` }
   if (typeof args.projectId === 'string' && args.projectId !== '' && args.projectId !== shelf) {
-    return { refusal: `${name} got ${SHELF_WORD} ${JSON.stringify(shelf)} and another projectId: name the shelf once, with ${SHELF_WORD}.` }
+    return { refusal: twoShelves(name, shelf, 'another projectId') }
   }
   return { args: { ...args, [SHELF_WORD]: 'project', projectId: shelf } }
 }
@@ -86,7 +93,7 @@ export function shelfWordOfSearch(name: string, args: Record<string, unknown>): 
 const SEARCH_SHELF_SCHEMA = {
   type: 'string',
   minLength: 1,
-  description: `Which shelf to read: ${shelfChoices()}, or "base" for the shared building-law corpus (no projectId needed). Omitted, every shelf is read.`,
+  description: `Which shelf to read: ${SEARCH_CHOICES}. Omitted, every shelf is read.`,
 }
 
 export function withShelfSchema<T extends { properties?: Record<string, unknown> }>(schema: T): T {

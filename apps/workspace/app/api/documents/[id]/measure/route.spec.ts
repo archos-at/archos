@@ -27,10 +27,11 @@ vi.mock('@/lib/internal-auth', () => ({
 }))
 
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { RequestError } from '@/lib/api/json-client'
 import { isDrawingMeasureEnabled } from '@/lib/authz/feature-flags'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
-import { measureOnSheet, TapeRequestError } from '@/lib/drawing-tape/client'
+import { measureOnSheet } from '@/lib/drawing-tape/client'
 import type { MeasureRequest } from '@/lib/drawing-tape/wire'
 import { signedEnvelopeHeaders } from '@/lib/turns/signed-envelope'
 import { TurnBudgetExhaustedError } from '@/lib/turns/turn-context'
@@ -84,13 +85,13 @@ beforeEach(() => {
   backend.mockImplementation(async () => Response.json(ENGINE_MEASUREMENT))
 })
 
-const refusal = async (act: Promise<unknown>): Promise<TapeRequestError> => {
+const refusal = async (act: Promise<unknown>): Promise<RequestError> => {
   const error = await act.then(
     () => null,
     (caught: unknown) => caught
   )
-  expect(error).toBeInstanceOf(TapeRequestError)
-  return error as TapeRequestError
+  expect(error).toBeInstanceOf(RequestError)
+  return error as RequestError
 }
 
 describe('POST /api/documents/{id}/measure', () => {

@@ -183,7 +183,7 @@ def add_site_photo_check_routes(router: APIRouter) -> None:
             licensed_document_scope(licence),
             observed_surface("site-photo-check", organization_id=office, metadata={"marks": len(shown)}),
         ):
-            said = await photos.check(picture, shown)
+            said = await photos.check(picture, shown, organization_id=office)
         return SitePhotoCheckResponse(
             marks=[PhotoMarkAnswerModel(**found) for found in said["marks"]],
             asked=said["asked"],

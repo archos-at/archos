@@ -8,7 +8,6 @@ export const channelKeySchema = z
   .string()
   .max(160)
   .regex(/^[a-z][a-z0-9-]{0,31}:[A-Za-z0-9_-]{1,128}$/)
-export type ChannelKey = z.infer<typeof channelKeySchema>
 
 export function channelKind(key: string): string | null {
   const parsed = channelKeySchema.safeParse(key)
@@ -29,7 +28,6 @@ export const realtimeSelfSchema = realtimePeerSchema.omit({ peerId: true, forNam
 export type RealtimeSelf = z.infer<typeof realtimeSelfSchema>
 
 export const PRESENCE_STATES = ['here', 'gone'] as const
-export type PresenceState = (typeof PRESENCE_STATES)[number]
 
 export const presenceEventSchema = z.object({
   kind: z.literal('presence'),

@@ -8,11 +8,9 @@ from agent.common.knowledge_context import KnowledgeContext
 from agent.common.knowledge_context import editions_in_reach
 from agent.common.knowledge_context import gate_policy
 from agent.common.knowledge_context import get_turn_knowledge_context
-from agent.common.quoted_lines import one_line
 
 _BASES = {
     "project": "this project's site",
-    "office": "the office's default place, no project site is stated",
     "jurisdiction": "named in the jurisdiction argument",
 }
 
@@ -117,8 +115,3 @@ def without_site(note: str) -> tuple[str, str | None]:
 def unlabelled(note: str, title: str) -> str:
     label, colon, rest = note.partition(": ")
     return rest if colon and title.endswith(label) else note
-
-
-def edition_fact(title: str, file_name: str) -> str:
-    note, _site = without_site(one_line(edition_note(None, file_name, base=True) or ""))
-    return unlabelled(note, one_line(title))

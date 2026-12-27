@@ -9,6 +9,7 @@ from typing import Any
 
 from agent.common.source_kinds import BASE_CORPUS_COLLECTION
 from agent.knowledge.base import BaseRetriever
+from agent.knowledge.base import RankedGroups
 from agent.knowledge.factory import register_retriever
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import RetrievalResult
@@ -19,7 +20,6 @@ from knowledge_layer.embedding import EMBED_BATCH_SIZE
 from knowledge_layer.embedding import EMBED_MAX_RETRIES
 from knowledge_layer.embedding import QUERY_EMBED_TIMEOUT_SECONDS
 from knowledge_layer.embedding import embed_fingerprint_metadata
-from knowledge_layer.env import env_int
 
 from .lexical_query import lexical_inputs
 from .query_embeddings import QueryEmbeddingCache
@@ -45,7 +45,6 @@ def _filters_fingerprint(filters: dict[str, Any] | None) -> str:
 class LlamaIndexRetriever(BaseRetriever):
     DEFAULT_EMBED_MODEL = os.environ.get("EMBED_MODEL", "openai/text-embedding-3-large")
     DEFAULT_EMBED_BASE_URL = os.environ.get("EMBED_BASE_URL", "https://openrouter.ai/api/v1")
-    DEFAULT_TOP_K = env_int("RETRIEVER_TOP_K", 10)
     DEFAULT_HYBRID_SEARCH = os.environ.get("HYBRID_RETRIEVAL", "true").strip().lower() not in {
         "0",
         "false",
@@ -60,7 +59,6 @@ class LlamaIndexRetriever(BaseRetriever):
 
         self.embed_model_name = self.config.get("embed_model", self.DEFAULT_EMBED_MODEL)
         self.embed_base_url = self.config.get("embed_base_url", self.DEFAULT_EMBED_BASE_URL)
-        self.default_top_k = self.config.get("top_k", self.DEFAULT_TOP_K)
         self.hybrid_search = bool(self.config.get("hybrid_search", self.DEFAULT_HYBRID_SEARCH))
 
         self._embed_model = None
@@ -128,12 +126,6 @@ class LlamaIndexRetriever(BaseRetriever):
         filters: dict[str, Any] | None = None,
     ) -> RetrievalResult:
         return await asyncio.to_thread(self._retrieve_sync, query, collection_name, top_k, filters)
-
-    async def warm_query(self, query: str) -> None:
-        try:
-            await asyncio.to_thread(self._warm_sync, query)
-        except Exception:  # noqa: BLE001 - a warm-up is worth less than the turn
-            logger.debug("Query warm-up failed", exc_info=True)
 
     async def find_text(
         self,
@@ -223,10 +215,6 @@ class LlamaIndexRetriever(BaseRetriever):
     def warm_components(self) -> None:
         self._ensure_initialized()
         from knowledge_layer.vector_store import find_text  # noqa: F401 - the read path's imports, paid here
-
-    def _warm_sync(self, query: str) -> None:
-        self._ensure_initialized()
-        self._embed_query_cached(query)
 
     def _embed_query_cached(self, query: str) -> list[float]:
         return self._query_embeddings.embed(
@@ -344,7 +332,7 @@ class LlamaIndexRetriever(BaseRetriever):
         group_size: int,
         filters: dict[str, Any] | None = None,
         boost: dict[str, Any] | None = None,
-    ) -> list[tuple[str, list[Chunk]]]:
+    ) -> RankedGroups:
         return await asyncio.to_thread(
             self._search_grouped_sync, query, collection_names, groups, group_size, filters, boost
         )
@@ -357,7 +345,7 @@ class LlamaIndexRetriever(BaseRetriever):
         group_size: int,
         filters: dict[str, Any] | None,
         boost: dict[str, Any] | None,
-    ) -> list[tuple[str, list[Chunk]]]:
+    ) -> RankedGroups:
         from knowledge_layer.vector_store import search_grouped as qdrant_search_grouped
 
         self._ensure_initialized()
@@ -376,7 +364,10 @@ class LlamaIndexRetriever(BaseRetriever):
             boost=boost,
             exact_terms=terms,
         )
-        return [(scope, [self._grouped_chunk(hit) for hit in hits]) for scope, hits in grouped]
+        return RankedGroups(
+            [(scope, [self._grouped_chunk(hit) for hit in hits]) for scope, hits in grouped],
+            passage_limit_reached=grouped.passage_limit_reached,
+        )
 
     def _grouped_chunk(self, hit: Any) -> Chunk:
         from agent.knowledge.base import FUSED_SCORE_KEY
@@ -407,8 +398,3 @@ class LlamaIndexRetriever(BaseRetriever):
 
     def normalize(self, raw_result: Any) -> Chunk:
         return chunk_from_node(raw_result)
-
-    async def health_check(self) -> bool:
-        from knowledge_layer.vector_store import healthy as qdrant_healthy
-
-        return await asyncio.to_thread(qdrant_healthy)

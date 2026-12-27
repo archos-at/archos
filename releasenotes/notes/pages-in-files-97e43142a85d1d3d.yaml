@@ -1,0 +1,22 @@
+---
+# area: documents
+# date: 2026-12-23
+features:
+  - >
+    The "…" menu of an open page now holds everything about it: duplicate it,
+    move it to a folder, put it into another page or take it out again.
+  - >
+    Files are sorted by "Last edited" at first: a page by its last change, any
+    other file by its newest version.
+  - >
+    A page that lies in another page says so, in Files and in the path at the
+    top, where the other page is a link.
+improvements:
+  - >
+    A page goes to the bin at once, without a question. "Undo" in the message
+    brings it back.
+fixes:
+  - >
+    A copy of a page holds the words typed last.
+  - >
+    A file or page restored from the bin is back in the list at once.

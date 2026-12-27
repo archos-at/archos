@@ -138,6 +138,17 @@ def test_the_high_buildings_part_carries_the_word_people_use_for_them():
     assert uses["edition:oib-rl-2-2023"].scope_terms == ()
 
 
+def test_a_commentary_shares_the_scope_of_the_guideline_it_explains():
+    def uses(**building):
+        context = release.site_context("AT-9", date(2026, 12, 17), building)
+        return {use.edition_id.removeprefix("edition:oib-rl-"): use.scope_unsettled for use in context.uses}
+
+    low, unknown = uses(escape_level_m=10, uses=["residential"]), uses()
+    assert not {"2-1-2023", "2-1-erlaeuterungen-2023", "2-3-2023", "2-3-erlaeuterungen-2023"} & low.keys()
+    assert low["2-2-erlaeuterungen-2023"] and unknown["2-3-erlaeuterungen-2023"]
+    assert not low["2-erlaeuterungen-2023"]
+
+
 def test_the_marks_shown_and_another_guideline_are_counted_per_question():
     rows = [
         {

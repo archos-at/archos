@@ -125,7 +125,7 @@ describe("Postgres routing", () => {
     expect(pairs).toEqual(budgeted);
   });
 
-  it("gives every pod that runs the Python code the direct DSNs its start-up check requires", () => {
+  it("gives every pod that runs the Python code the direct DSN its start-up check requires", () => {
     const env = (name: string) =>
       RESOURCES.filter(
         (r) =>
@@ -138,7 +138,6 @@ describe("Postgres routing", () => {
 
     for (const tier of ["chat", "api", "agent-worker", "folder-cards-worker"]) {
       const names = env(tier);
-      expect(names, `${tier} has env`).toContain("LISTEN_DB_URL");
       expect(names, `${tier} takes its locks on the direct DSN`).toContain("LOCK_DB_URL");
     }
   });

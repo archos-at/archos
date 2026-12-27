@@ -21,8 +21,8 @@ wins over ESC on a conflict, so never run `pulumi config set --secret` on these
 two stacks: it writes ciphertext into the committed file and shadows the ESC
 value. Set each secret with `pulumi env set`, or edit them together with
 `pulumi env edit grid-oib/<stack>` (under `values.pulumiConfig`, as `fn::secret`).
-Two exceptions today: `Pulumi.dev.yaml` still holds `pgRuntimePassword` and
-`seaweedfsBackendReadSecretKey` as `secure:` values, and they win over ESC until they are moved ("Moving a stack's
+One exception today: `Pulumi.dev.yaml` still holds `pgRuntimePassword` as a
+`secure:` value, and it wins over ESC until it is moved ("Moving a stack's
 secrets into ESC" below).
 
 ```bash
@@ -50,7 +50,6 @@ pulumi env set $ESC pulumiConfig.grid-oib:jobPayloadKek          "$(openssl rand
 pulumi env set $ESC pulumiConfig.grid-oib:dragonflyPassword      "$(openssl rand -base64 32)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:rateLimitStorePassword "$(openssl rand -base64 32)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:seaweedfsFilerDbPassword "$(openssl rand -base64 24)" --secret
-pulumi env set $ESC pulumiConfig.grid-oib:seaweedfsBackendReadSecretKey "$(openssl rand -base64 24)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:seaweedfsTenantAdminSecretKey "$(openssl rand -base64 24)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:qdrantApiKey           "$(openssl rand -base64 32)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:qdrantReadOnlyApiKey   "$(openssl rand -base64 32)" --secret
@@ -86,9 +85,7 @@ is in ESC, and `pulumi preview` must then show no change.
 
   ```bash
   ESC=matthiasbigl/grid-oib/dev
-  for key in pgRuntimePassword seaweedfsBackendReadSecretKey; do
-    pulumi env set $ESC "pulumiConfig.grid-oib:$key" "$(pulumi config get "grid-oib:$key" --stack dev)" --secret
-  done
+  pulumi env set $ESC pulumiConfig.grid-oib:pgRuntimePassword "$(pulumi config get grid-oib:pgRuntimePassword --stack dev)" --secret
   ```
 
   Then delete those `secure:` blocks from `Pulumi.dev.yaml`. Only then does the

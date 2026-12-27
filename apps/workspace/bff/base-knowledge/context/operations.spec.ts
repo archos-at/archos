@@ -97,11 +97,12 @@ describe('project-base-get on a day a question names', () => {
     contextForPage.mockResolvedValue({ ...CONTEXT, date: '2026-10-01' })
   })
 
-  it('resolves on `asOf` when it is given, and on the turn’s own day when it is not', async () => {
+  it('resolves on `asOf` when it is given, never calling it today or the filing day, and on the turn’s own day when it is not', async () => {
     const view = await readProjectBase(SESSION, 'project_1', '2026-10-01')
     expect(contextForPage).toHaveBeenCalledWith('org_1', 'project_1', '2026-10-01')
     expect(view.context.date).toBe('2026-10-01')
-    await readProjectBase(SESSION, 'project_1')
+    expect(view.law.referenceDate).toBeUndefined()
+    expect((await readProjectBase(SESSION, 'project_1')).law.referenceDate).toEqual({ date: '2026-10-01', basis: 'today' })
     expect(contextForPage).toHaveBeenLastCalledWith('org_1', 'project_1', undefined)
     expect(requireProjectAccess).toHaveBeenCalledWith(SESSION, 'project_1', 'project:view')
   })

@@ -40,7 +40,7 @@ def replaced_callbacks(modules: dict[str, ast.Module]) -> list[str]:
 
 
 def test_no_model_call_replaces_the_callbacks_it_inherits():
-    assert replaced_callbacks(runtime_modules()) == [], WHY
+    assert replaced_callbacks(runtime_modules(mentioning="callbacks")) == [], WHY
 
 
 def test_the_scan_sees_both_spellings():

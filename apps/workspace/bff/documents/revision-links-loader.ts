@@ -15,7 +15,7 @@ import {
 } from './revision-links'
 import type { RevisionFacts } from './revision-facts'
 import { isUuid } from '@/lib/ids'
-import { documentNameKey, revisionCounterpartOf } from './name-match'
+import { documentNameKey, revisionCounterpartOf, revisionReferenceKey } from './name-match'
 import { catchUpWithReading, readRevisionLinkNames, refreshRevisionLinkNames } from './revision-link-names'
 import { findRevisionCounterparts, type RevisionCounterpartRow } from './repository'
 
@@ -57,8 +57,6 @@ const namesOf = (collectionName: string, reference: string): Promise<RevisionLin
   })
   return ref ? readRevisionLinkNames(ref) : Promise.resolve(null)
 }
-
-const revisionReferenceKey = (reference: string): string => (isUuid(reference) ? reference : documentNameKey(reference))
 
 async function walkHistory(
   collectionName: string,

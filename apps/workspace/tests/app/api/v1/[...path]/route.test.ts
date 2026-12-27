@@ -40,7 +40,6 @@ function scopeOf(shelves: ScopedCollection[], projectId: string | null): Convers
     conversationId: 'conv-1',
     audience: { row: { exists: false, projectId: null, createdBy: null, visibility: 'private', grantees: [], version: null }, solo: false, version: null },
     projectId,
-    projectCollectionName: null,
     shelves,
     restrictedCollections: [],
     verifiedConversationId: null,

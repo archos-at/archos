@@ -30,7 +30,6 @@ WORKDIR /full
 COPY pyproject.toml ./
 COPY packages/agent/pyproject.toml ./packages/agent/
 COPY packages/knowledge-layer/pyproject.toml ./packages/knowledge-layer/
-COPY packages/ris-adapter/pyproject.toml ./packages/ris-adapter/
 COPY packages/public-sources/pyproject.toml ./packages/public-sources/
 COPY packages/tavily-web-search/pyproject.toml ./packages/tavily-web-search/
 COPY apps/agent-host/pyproject.toml ./apps/agent-host/
@@ -152,7 +151,7 @@ COPY --from=manifests /full/ ./
 # the metadata and the path of `src`, so empty packages stand in for the sources
 # copied over them below, and a source change does not install anything again.
 RUN for module in packages/agent/src/agent packages/knowledge-layer/src/knowledge_layer \
-         packages/ris-adapter/src/ris_adapter packages/public-sources/src/public_sources \
+         packages/public-sources/src/public_sources \
          packages/tavily-web-search/src/tavily_web_search packages/ifc-spatial-py/src/ifc_spatial \
          apps/agent-host/src/agent_host; do \
          mkdir -p "$module" && touch "$module/__init__.py" "${module%/src/*}/README.md" || exit 1; \
@@ -161,7 +160,6 @@ RUN for module in packages/agent/src/agent packages/knowledge-layer/src/knowledg
     && uv pip install --no-deps -e ./packages/agent \
     && uv pip install --no-deps -e ./packages/tavily-web-search \
     && uv pip install --no-deps -e ./packages/public-sources \
-    && uv pip install --no-deps -e ./packages/ris-adapter \
     && uv pip install --no-deps -e "./packages/knowledge-layer[all]" \
     && uv pip install --no-deps -e ./apps/agent-host \
     && uv pip install -e './packages/ifc-spatial-py[ids]'
@@ -170,7 +168,6 @@ RUN for module in packages/agent/src/agent packages/knowledge-layer/src/knowledg
 # the content hash CI names it by (ci/image_inputs.py).
 COPY packages/ifc-spatial-py/src/ ./packages/ifc-spatial-py/src/
 COPY packages/tavily-web-search/src/ ./packages/tavily-web-search/src/
-COPY packages/ris-adapter/src/ ./packages/ris-adapter/src/
 COPY packages/public-sources/src/ ./packages/public-sources/src/
 COPY packages/knowledge-layer/src/ ./packages/knowledge-layer/src/
 COPY packages/agent/src/ ./packages/agent/src/
@@ -213,7 +210,7 @@ FROM builder AS configs
 
 COPY configs/ ./configs/
 
-RUN /app/.venv/bin/python -c "import agent_host; import knowledge_layer; import ris_adapter.register; import public_sources.fetcher; import tavily_web_search.register; print('✓ Base packages installed')" \
+RUN /app/.venv/bin/python -c "import agent_host; import knowledge_layer; import public_sources.fetcher; import tavily_web_search.register; print('✓ Base packages installed')" \
     && /app/.venv/bin/python -c "import ifc_spatial.tools; print('✓ Spatial engine installed')"
 
 # =============================================================================

@@ -1,0 +1,16 @@
+---
+# area: bim
+# date: 2026-12-24
+improvements:
+  - >
+    A change ARCHOS offers for your Archicad model now shows the current and the new value for every group of
+    elements it touches, also when their current values differ. Elements whose values stand out are named by their ID.
+  - >
+    When ARCHOS measures or reads elements of your model for an answer, the answer now lets you show them in Archicad.
+fixes:
+  - >
+    After a change was applied in Archicad, your view could jump back to the floor it showed before. ARCHOS now leaves
+    your view alone unless you ask it to.
+  - >
+    The details of a change could list values Archicad does not hold, some of them twice. They now list only values
+    Archicad confirms, each once, under a heading of their own.

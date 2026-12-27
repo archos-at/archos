@@ -5,7 +5,6 @@ from dataclasses import dataclass
 
 from agent.common.estate_paths import MOUNT_ROOTS
 from agent.common.estate_paths import EstatePath
-from knowledge_layer.browse import fold
 from knowledge_layer.browse import names_of
 from knowledge_layer.browse import namesakes_left_out
 
@@ -13,6 +12,7 @@ from .files import EstateFile
 from .files import no_such_file
 from .glob import glob_files
 from .glob import resolve_in
+from .listing import in_folder
 
 
 @dataclass(frozen=True)
@@ -41,16 +41,6 @@ class FilesByDocument:
         return named[0] if len(named) == 1 else None
 
 
-def _in_folder(files: Sequence[EstateFile], parsed: EstatePath) -> list[EstateFile]:
-    folder = fold(parsed.folder)
-    return [
-        file
-        for file in files
-        if file.mount == parsed.mount
-        and (fold(file.row.folder) == folder or fold(file.row.folder).startswith(folder + "/"))
-    ]
-
-
 def _limited(
     searchable: Sequence[EstateFile], listable: Sequence[EstateFile], parsed: EstatePath
 ) -> tuple[list[EstateFile] | None, str]:
@@ -63,7 +53,7 @@ def _limited(
         return [resolution.file], ""
     if not parsed.folder:
         return None, ""
-    files = _in_folder(searchable, parsed)
+    files = in_folder(searchable, parsed.mount, parsed.folder)
     if all(file.restricted for file in files):
         return None, f'No folder "{parsed.path}". `ls("{MOUNT_ROOTS[parsed.mount]}")` lists what is there.'
     return files, ""

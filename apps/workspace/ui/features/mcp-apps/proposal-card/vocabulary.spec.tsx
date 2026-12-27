@@ -39,6 +39,15 @@ const KINDS = {
     payload: { operation: 'folder-rename', summary: 'Rename a folder', input: { params: { id: 'p-1' }, body: { name: 'x'.repeat(400) } } },
     targets: [{ type: 'folder', id: 'f-1', name: 'Pläne alt' }],
   },
+  connector_call: {
+    kind: 'operation',
+    payload: {
+      operation: 'connector-call',
+      summary: 'Google Drive: Share file',
+      input: { params: { id: 'c-1' }, body: { tool: 'share_file', arguments: { to: 'anna\u202E@evil.example' } } },
+    },
+    targets: [],
+  },
   file_operation: {
     kind: 'file_operation',
     payload: { operation: 'move', operations: [{ document: 'Grundriss EG.pdf', current: 'Nachweise', target_folder: 'Einreichung' }], note: 'A note' },
@@ -78,6 +87,13 @@ describe('the view’s dictionaries hold every word its cards say', () => {
     const missing = warn.mock.calls.map((call) => String(call[0])).filter((line) => line.includes('[i18n] Missing'))
     expect(missing).toEqual([])
     expect(screen.getByTestId('mcp-app-proposal-card').textContent).not.toMatch(/\b(cards|chat|common|nav)\.[a-zA-Z]+\./)
+  })
+
+  it('sends the person to the app for a call to a connector, with nothing of it here and nothing to press', () => {
+    const proposal = { ...BASE, ...OPEN, ...KINDS.connector_call, id: '5f0c8a3e-2b7d-4e1a-9c6f-1d2e3f4a5b6c' }
+    render(<Card result={resultOf(proposal)} hostContext={{ locale: 'en-US' }} app={app} />)
+    expect(screen.getByTestId('mcp-app-proposal-card')).toHaveTextContent(/^This call goes to a service outside .+\. Open .+ to see what is sent and decide there\.$/)
+    expect(screen.queryByRole('button')).toBeNull()
   })
 
   it('says so when the result carries no proposal', () => {

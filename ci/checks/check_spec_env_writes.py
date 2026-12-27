@@ -3,13 +3,17 @@
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from pathlib import Path
 
+from check_spec_source_reads import in_scope
 from check_spec_source_reads import scan
 from check_spec_source_reads import tracked
+from repo_files import named_files
 
+SHARED = ("ci/checks/check_spec_env_writes.py", "ci/checks/check_spec_source_reads.py")
 ENV = r"process\s*\.\s*env"
 WRITE = re.compile(
     rf"\bdelete\s+{ENV}\b"
@@ -20,13 +24,15 @@ WRITE = re.compile(
 
 
 def writes(source: str) -> list[int]:
+    if "process" not in source:
+        return []
     code, _ = scan(source)
     return sorted({code.count("\n", 0, match.start()) + 1 for match in WRITE.finditer(code)})
 
 
-def check(root: Path) -> list[str]:
+def check(root: Path, named: list[str] | None = None) -> list[str]:
     problems = []
-    for path in tracked(root):
+    for path in tracked(root) if named is None else filter(in_scope, named):
         lines = writes((root / path).read_text(encoding="utf-8", errors="replace"))
         if lines:
             problems.append(
@@ -37,8 +43,11 @@ def check(root: Path) -> list[str]:
     return problems
 
 
-def main() -> int:
-    problems = check(Path.cwd())
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="No spec writes process.env; vi.stubEnv does.")
+    parser.add_argument("paths", nargs="*", help="Judge only these files; the whole tree when none is named.")
+    root = Path.cwd()
+    problems = check(root, named_files(root, parser.parse_args(argv).paths, SHARED))
     if problems:
         print(f"Spec env-write check FAILED ({len(problems)}):", file=sys.stderr)
         for problem in problems:

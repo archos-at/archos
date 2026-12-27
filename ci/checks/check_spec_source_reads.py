@@ -3,15 +3,18 @@
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 from pathlib import PurePosixPath
 
+from repo_files import named_files
 from repo_files import repo_files
 
 ALLOWLIST = Path("ci/ast_guard_specs.txt")
+SHARED = (ALLOWLIST.as_posix(), "ci/checks/check_spec_source_reads.py")
 
 SCRIPT = re.compile(r"\.(?:[cm]?[jt]sx?)$")
 TEST_FILE = re.compile(r"\.(?:spec|test)\.[cm]?[jt]sx?$")
@@ -34,6 +37,7 @@ TITLE_API = re.compile(r"(?:\b(?:it|test|describe|bench|suite)(?:\.\w+)*|\.each\
 SPECIFIER_BEFORE = re.compile(
     r"(?:\bfrom|\bimport|\brequire\s*\(|\bimport\s*\(|\bvi\.(?:mock|doMock|unmock|importActual|importMock)\s*\()\s*$"
 )
+NAMED_IMPORT = re.compile(r"import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['\"]([^'\"]+)['\"]")
 SOURCE_NAME = re.compile(r"\.(?:[cm]?[jt]sx?|py|css|scss|sql|sh|astro)(?![\w/-])|(?:^|[/'\"`])Dockerfile\b")
 GENERATED = re.compile(r"\.generated\.[\w]+$")
 PARSERS = (
@@ -58,6 +62,15 @@ PARSERS = (
 class Literal:
     text: str
     start: int
+
+
+PLAIN = re.compile(r"[^/'\"`]+")
+STOPS = {
+    "'": re.compile(r"[\\'\n]"),
+    '"': re.compile(r'[\\"\n]'),
+    "`": re.compile(r"[\\`$}]"),
+    "/": re.compile(r"[\\/\[\]\n]"),
+}
 
 
 def _regex_allowed(before: str) -> bool:
@@ -92,8 +105,9 @@ def scan(source: str) -> tuple[str, list[Literal]]:
             out.append(ch + re.sub(r"[^\n]", " ", source[i + 1 : end - 1]) + source[end - 1 : end])
             i = end
         else:
-            out.append(ch)
-            i += 1
+            run = PLAIN.match(source, i)
+            out.append(run.group() if run else ch)
+            i += len(out[-1])
     return "".join(out), literals
 
 
@@ -102,8 +116,8 @@ def _literal_end(source: str, start: int) -> int:
     i, n = start + 1, len(source)
     depth = 0
     in_class = False
-    while i < n:
-        ch = source[i]
+    while stop := STOPS[quote].search(source, i):
+        i, ch = stop.start(), stop.group()
         if ch == "\\":
             i += 2
             continue
@@ -211,14 +225,14 @@ class Finding:
     names: tuple[str, ...]
 
 
-def _module_path(importer: str, specifier: str, known: set[str]) -> str | None:
+def _module_paths(importer: str, specifier: str) -> list[str]:
     if specifier.startswith("@/"):
         app = importer.split("/")[:2]
         base = PurePosixPath(*app, specifier[2:])
     elif specifier.startswith("."):
         base = PurePosixPath(importer).parent / specifier
     else:
-        return None
+        return []
     parts: list[str] = []
     for part in base.parts:
         if part == "..":
@@ -226,16 +240,13 @@ def _module_path(importer: str, specifier: str, known: set[str]) -> str | None:
         elif part != ".":
             parts.append(part)
     stem = "/".join(parts)
-    for candidate in (stem, *(stem + ext for ext in (".ts", ".tsx", ".js", ".mjs", ".cjs")), stem + "/index.ts"):
-        if candidate in known:
-            return candidate
-    return None
+    return [stem, *(stem + ext for ext in (".ts", ".tsx", ".js", ".mjs", ".cjs")), stem + "/index.ts"]
 
 
 def imported_readers(path: str, source: str, readers_of: dict[str, set[str]], known: set[str]) -> set[str]:
     names: set[str] = set()
-    for match in re.finditer(r"import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['\"]([^'\"]+)['\"]", source):
-        module = _module_path(path, match.group(2), known)
+    for match in NAMED_IMPORT.finditer(source):
+        module = next((candidate for candidate in _module_paths(path, match.group(2)) if candidate in known), None)
         if module not in readers_of:
             continue
         for part in match.group(1).split(","):
@@ -294,9 +305,30 @@ def parses(source: str) -> bool:
     return any(re.search(rf"""['"]{re.escape(parser)}['"]""", source) for parser in PARSERS)
 
 
-def check(root: Path) -> list[str]:
+def is_support(path: str) -> bool:
+    return in_scope(path) and not TEST_FILE.search(path)
+
+
+def support_of(root: Path, specs: set[str]) -> set[str]:
+    reached: set[str] = set()
+    pending = list(specs)
+    while pending:
+        importer = pending.pop()
+        source = (root / importer).read_text(encoding="utf-8", errors="replace")
+        for match in NAMED_IMPORT.finditer(source):
+            imported = {path for path in _module_paths(importer, match.group(2)) if is_support(path)} - reached
+            found = {path for path in imported if (root / path).is_file()}
+            reached |= found
+            pending += found
+    return reached
+
+
+def check(root: Path, named: list[str] | None = None) -> list[str]:
     allowed = load_allowlist(root / ALLOWLIST)
-    findings = {finding.path: finding for finding in find(root, tracked(root))}
+    whole = named is None or any(is_support(path) for path in named)
+    judged = set(tracked(root) if whole else filter(in_scope, named))
+    read = judged if whole else judged | support_of(root, judged)
+    findings = {finding.path: finding for finding in find(root, sorted(read)) if finding.path in judged}
     problems = []
     for path, finding in sorted(findings.items()):
         if path in allowed:
@@ -310,6 +342,8 @@ def check(root: Path) -> list[str]:
         file = root / path
         if not file.is_file():
             problems.append(f"{ALLOWLIST}: {path} does not exist. Remove the line.")
+        elif path not in judged:
+            continue
         elif path not in findings:
             problems.append(f"{ALLOWLIST}: {path} no longer reads source files. Remove the line.")
         elif not parses(file.read_text(encoding="utf-8", errors="replace")):
@@ -320,8 +354,11 @@ def check(root: Path) -> list[str]:
     return problems
 
 
-def main() -> int:
-    problems = check(Path.cwd())
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="No spec reads source text, outside the listed AST guards.")
+    parser.add_argument("paths", nargs="*", help="Judge only these files; the whole tree when none is named.")
+    root = Path.cwd()
+    problems = check(root, named_files(root, parser.parse_args(argv).paths, SHARED))
     if problems:
         print(f"Spec source-read check FAILED ({len(problems)}):", file=sys.stderr)
         for problem in problems:

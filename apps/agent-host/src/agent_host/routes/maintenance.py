@@ -1,16 +1,15 @@
 import asyncio
 import logging
 import os
-import re
-from typing import Any
-from urllib.parse import unquote
 
 import psycopg
 from fastapi import APIRouter
 from fastapi import HTTPException
 from fastapi import Request
 from pydantic import BaseModel
-from pydantic import Field
+
+from agent.tools.documents.draft_store import delete_conversation_drafts
+from agent.tools.execute.tool_data import delete_conversation_tool_data
 
 from .internal_auth import _DEV_APP_ENVS  # noqa: F401 - re-export for backwards compatibility
 from .internal_auth import _DEV_DEFAULT_TOKEN  # noqa: F401 - re-export for backwards compatibility
@@ -65,150 +64,13 @@ async def _purge_checkpoints(conversation_ids: list[str]) -> None:
         await conn.commit()
 
 
-class ReconcileSummariesRequest(BaseModel):
-    collections: list[str] | None = None
-    dry_run: bool = Field(default=False, description="Report the orphans without forgetting them.")
-
-
-_TMP_PREFIX = re.compile(r"^tmp.{8}_")
-
-
-def _normalized_name(name: str) -> str:
-    return unquote(_TMP_PREFIX.sub("", name or ""))
-
-
-def _reconcile_one_collection(
-    ingestor: Any,
-    collection: str,
-    *,
-    dry_run: bool,
-) -> list[str]:
-    from agent.knowledge import factory as knowledge_factory
-    from agent.knowledge.learned_revisions import in_flight_files
-
-    summaries = knowledge_factory.get_available_documents(collection)
-    if not summaries:
-        return []
-
-    files = ingestor.list_files(collection)
-    if not files:
-        raise RuntimeError("file listing came back empty for a collection that holds chunks")
-    held = {_normalized_name(f.file_name) for f in files}
-    for name in in_flight_files([collection]).get(collection, []):
-        held.add(_normalized_name(name))
-
-    orphans = sorted(doc.file_name for doc in summaries if _normalized_name(doc.file_name) not in held)
-    if dry_run:
-        return orphans
-    for file_name in orphans:
-        knowledge_factory.unregister_summary(collection, file_name)
-    return orphans
-
-
-async def reconcile_orphaned_summaries(collections: list[str] | None, *, dry_run: bool) -> dict[str, Any]:
-    from agent.knowledge import factory as knowledge_factory
-
-    ingestor = knowledge_factory.get_active_ingestor()
-    if ingestor is None:
-        raise HTTPException(status_code=503, detail="No active ingestor; summaries cannot be reconciled")
-    try:
-        live_chunk_counts = {info.name: info.chunk_count for info in await asyncio.to_thread(ingestor.list_collections)}
-    except Exception as exc:
-        logger.warning("reconcile-summaries: could not list vector-store collections: %s", exc)
-        raise HTTPException(status_code=503, detail="Vector store unavailable; nothing reconciled") from exc
-    if not any(count > 0 for count in live_chunk_counts.values()):
-        logger.warning("reconcile-summaries: the vector store holds no point; nothing reconciled")
-        raise HTTPException(status_code=503, detail="Vector store holds no point; nothing reconciled")
-
-    targets = collections if collections is not None else knowledge_factory.list_summary_collections()
-
-    forgotten: list[dict[str, str]] = []
-    failures: list[dict[str, str]] = []
-    absent: list[str] = []
-    for collection in targets:
-        if live_chunk_counts.get(collection, 0) <= 0:
-            absent.append(collection)
-            continue
-        try:
-            orphans = await asyncio.to_thread(
-                _reconcile_one_collection,
-                ingestor,
-                collection,
-                dry_run=dry_run,
-            )
-        except Exception as exc:
-            logger.warning("reconcile-summaries: %s failed: %s", collection, exc)
-            failures.append({"collection": collection, "error": str(exc)})
-            continue
-        forgotten.extend({"collection": collection, "file_name": name} for name in orphans)
-        if orphans:
-            logger.warning(
-                "reconcile-summaries: %s %d chunk-less summary row(s) in %s: %s",
-                "would forget" if dry_run else "forgot",
-                len(orphans),
-                collection,
-                orphans,
-            )
-
-    return {
-        "status": "ok",
-        "dry_run": dry_run,
-        "collections_scanned": len(targets),
-        "orphans_found": len(forgotten),
-        "orphans_forgotten": 0 if dry_run else len(forgotten),
-        "forgotten": forgotten,
-        "failures": failures,
-        "collections_absent": absent,
-    }
-
-
-async def list_tenant_scopes() -> dict[str, Any]:
-    try:
-        from knowledge_layer.vector_store import Physical
-        from knowledge_layer.vector_store import physical_for_scope
-    except ImportError as exc:  # the knowledge layer's store extra is not installed here
-        raise HTTPException(status_code=409, detail="this deployment has no Qdrant store") from exc
-    from agent.knowledge import factory as knowledge_factory
-
-    ingestor = knowledge_factory.get_active_ingestor()
-    if ingestor is None:
-        raise HTTPException(status_code=503, detail="No active ingestor; scopes cannot be listed")
-    try:
-        collections = await asyncio.to_thread(ingestor.list_collections)
-    except Exception as exc:
-        logger.warning("tenant-scopes: could not list vector-store collections: %s", exc)
-        raise HTTPException(status_code=503, detail="Vector store unavailable") from exc
-    scopes = sorted(
-        info.name for info in collections if info.chunk_count > 0 and physical_for_scope(info.name) is Physical.OFFICE
-    )
-    return {"status": "ok", "scopes": scopes}
-
-
-def add_tenant_scope_routes(router: APIRouter) -> None:
-
-    @router.get(
-        "/v1/maintenance/tenant-scopes",
-        tags=["maintenance"],
-        summary="List every office scope that holds chunks (internal)",
-    )
-    async def tenant_scopes_route(request: Request) -> dict:
-        _require_internal_token(request)
-        return await list_tenant_scopes()
+async def _purge_working_directories(conversation_ids: list[str]) -> None:
+    for conversation_id in conversation_ids:
+        await delete_conversation_tool_data(conversation_id)
+        await delete_conversation_drafts(conversation_id)
 
 
 def add_maintenance_routes(router: APIRouter) -> None:
-
-    @router.post(
-        "/v1/maintenance/reconcile-summaries",
-        tags=["maintenance"],
-        summary="Forget summary rows whose chunks are gone (internal)",
-    )
-    async def reconcile_summaries(
-        body: ReconcileSummariesRequest,
-        request: Request,
-    ) -> dict:
-        _require_internal_token(request)
-        return await reconcile_orphaned_summaries(body.collections, dry_run=body.dry_run)
 
     @router.post(
         "/v1/maintenance/purge-project-resources",
@@ -244,6 +106,7 @@ def add_maintenance_routes(router: APIRouter) -> None:
             jobs_deleted = await _purge_jobs(body.collection_name)
 
         await _purge_checkpoints(body.conversation_ids)
+        await _purge_working_directories(body.conversation_ids)
 
         return {
             "status": "failed" if collection_status == "failed" else "ok",

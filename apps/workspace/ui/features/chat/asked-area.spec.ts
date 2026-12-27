@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { PlanRevision } from '@/shared/cards/answer-places'
 import { dropAskFrame, holdAskFrame, takeAskFrame } from './ask-frame'
-import { askedAreaShown, dropAskedArea, keepAskedArea, useAskedArea, type AskedArea, type PlanTurn } from './asked-area'
+import { askedAreaShown, dropAskedArea, keepAskedArea, useAskedArea, wordsAnswered, type AskedArea, type PlanTurn } from './asked-area'
 
 const REGION = { page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 }
 const C: PlanRevision = { versionId: 'v3', from: new Date('2026-12-01T00:00:00Z'), until: null }
@@ -33,6 +33,18 @@ describe('the area a sent question asked about', () => {
 
     keepAskedArea('q-2', null)
     expect(useAskedArea.getState().area).toBeNull()
+  })
+
+  it('keeps the words each question asked about, for the answer that follows it', () => {
+    holdAskFrame('doc-1', { passage: { text: 'EI 30' } })
+    keepAskedArea('q-1', takeAskFrame('doc-1'))
+    keepAskedArea('q-2', null)
+    const { area: shown, words } = useAskedArea.getState()
+    expect(shown).toBeNull()
+    const messages = said('q-1', 'a-1', 'q-2', 'a-2')
+    expect(wordsAnswered(messages, 'a-1', words)).toEqual({ documentId: 'doc-1', text: 'EI 30' })
+    expect(wordsAnswered(messages, 'a-2', words)).toBeNull()
+    expect(wordsAnswered(messages, 'a-9', words)).toBeNull()
   })
 
   it('goes for a new frame on any document, and for Escape only on its own', () => {

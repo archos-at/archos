@@ -151,6 +151,25 @@ class TestTheExclusion:
         assert 'Older versions left out: "Statik_Index_B.pdf"' in out
         assert "readable when it is named" in out.split("Older versions left out", 1)[1].splitlines()[0]
 
+    async def test_a_restricted_folder_the_chat_did_not_read_is_not_named(self, search):
+        restricted = "proj_11111111-1111-1111-1111-111111111111_rabcdefabcdef"
+        scope = [ScopedCollection(BASE, Shelf.BASE), ScopedCollection(PROJECT, Shelf.PROJECT)]
+        scope.append(ScopedCollection(restricted, Shelf.PROJECT))
+        search(POOLS, {**REPLACED, restricted: {"Gehaltsliste_2025.pdf": "Gehaltsliste_2026.pdf"}}, scope=scope)
+
+        out = await _ranked_search(query="Bewehrung der Decke")
+
+        assert 'Older versions left out: "Statik_Index_B.pdf"' in out
+        assert "Gehaltsliste" not in out
+
+    async def test_the_callers_filters_reach_the_project_as_well_as_the_base_corpus(self, search):
+        store = search(POOLS)
+
+        await _ranked_search(query="Bewehrung der Decke", filters={"content_type": "table"})
+
+        assert {call["collection"] for call in store.calls} == {BASE, PROJECT}
+        assert all({"content_type": "table"} in call["filters"]["$and"] for call in store.calls)
+
     async def test_naming_the_file_reads_it_and_hides_nothing(self, search):
         store = search(POOLS, REPLACED)
 

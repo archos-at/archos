@@ -151,7 +151,7 @@ const Stage: FC = () => {
 
 export default function FileReferencePreview() {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <div
         data-testid="file-reference-preview"
         className="mx-auto flex w-full max-w-4xl flex-col gap-8 p-8"
@@ -168,20 +168,6 @@ export default function FileReferencePreview() {
             citations={citations}
             routingDecision="deep"
             answerConfidence="high"
-          />
-        </Block>
-
-        <Block
-          title="The same answer, inline variant"
-          note="The compact bubble used inside a running thread. Same chips, same behaviour — which document a name opens must not depend on which shell rendered the sentence."
-        >
-          <AgentResponse
-            content={answer}
-            messageId="file-ref-2"
-            conversationId="conv-lacknergasse"
-            citations={citations}
-            routingDecision="deep"
-            variant="inline"
           />
         </Block>
       </div>

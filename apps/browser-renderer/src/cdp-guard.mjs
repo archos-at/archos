@@ -49,6 +49,8 @@ export class Guard {
   #own = new Map();
   #nextId = GUARD_IDS;
   #pages = 0;
+  #pageCalls = new Set();
+  #openTargets = new Set();
   #clientBytes = 0;
   #browserSession = null;
   refused = [];
@@ -124,9 +126,10 @@ export class Guard {
         return { reply: this.refusal(message, `A new page opens only about:blank; put content in with page.setContent(html). ${NO_NETWORK}`) };
       }
       if (this.#pages >= this.limits.pagesPerSession) {
-        return { reply: this.refusal(message, `A run may open at most ${this.limits.pagesPerSession} pages. Reuse a page, or close one with page.close().`) };
+        return { reply: this.refusal(message, `A run may have at most ${this.limits.pagesPerSession} pages open. Reuse a page, or close one with page.close().`) };
       }
       this.#pages += 1;
+      this.#pageCalls.add(`${message.sessionId ?? ""}:${message.id}`);
     }
     if (method === "Page.printToPDF") this.#pdfCalls.add(`${message.sessionId ?? ""}:${message.id}`);
     return { forward: JSON.stringify(message) };
@@ -146,10 +149,15 @@ export class Guard {
       else own?.resolve(message.result ?? {});
       return;
     }
+    if (message.method === "Target.targetDestroyed" && this.#openTargets.delete(message.params?.targetId)) this.#pages -= 1;
     if (this.#browserSession && message.sessionId === this.#browserSession) return this.#guardEvent(message);
     if (message.id !== undefined) {
       const key = `${message.sessionId ?? ""}:${message.id}`;
       if (this.#pdfCalls.delete(key) && typeof message.result?.stream === "string") this.#streams.add(message.result.stream);
+      if (this.#pageCalls.delete(key)) {
+        if (typeof message.result?.targetId === "string") this.#openTargets.add(message.result.targetId);
+        else this.#pages -= 1;
+      }
     }
     this.#clientBytes += Buffer.byteLength(text);
     if (this.#clientBytes > this.limits.outputBytes) {

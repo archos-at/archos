@@ -4,6 +4,7 @@ import json
 import math
 import re
 import threading
+import time
 import unicodedata
 import urllib.parse
 from collections import Counter
@@ -29,6 +30,7 @@ MAX_DECISIONS = 6
 MAX_PERMITS = 8
 MAX_PERMIT_REQUIREMENTS = 6
 RRF_K = 60
+GRANT_SECONDS = 3600
 _TOKEN = re.compile(r"[a-z0-9]+")
 
 ABILITIES = frozenset({"proposals", "marks"})
@@ -152,7 +154,6 @@ class FixtureOffice:
                 "projectMemory": None,
                 "orgInstructions": None,
                 "drewOnOtherProjects": False,
-                "referenceProjects": self.rendered["referenceProjects"],
             }
         }
 
@@ -170,9 +171,9 @@ class FixtureOffice:
             "collection": project["collection"],
             "address": project.get("facts", {}).get("site_address"),
             "period": {"start": project.get("startedOn") or "2013-01-01", "end": project.get("endedOn")},
-            "oibEdition": (
-                {"value": str(project["facts"]["oib_edition"]), "confirmed": True}
-                if (project.get("facts") or {}).get("oib_edition")
+            "filedOn": (
+                {"value": str(project["facts"]["filed_on@p1"]), "confirmed": True}
+                if (project.get("facts") or {}).get("filed_on@p1")
                 else None
             ),
             "current": project["id"] == self.current["id"],
@@ -251,6 +252,7 @@ class FixtureOffice:
             "hits": kept,
             "projectsInScope": len(scope),
             "projectsSearched": len(page),
+            "projectsUnread": [],
             "nextOffset": following if following < len(scope) else None,
             "handOut": _hand_out(
                 [{**item, "status": item["project"]["status"]} for item in (*decisions, *permits, *kept)]
@@ -264,6 +266,8 @@ class FixtureOffice:
             {
                 "project": self._ref(candidates[index][0]),
                 "collection": candidates[index][0]["collection"],
+                "decisionId": None,
+                "reason": None,
                 **candidates[index][1],
                 "origin": "person" if candidates[index][1]["confirmed"] else "agent",
                 "evidence": [],
@@ -460,6 +464,8 @@ class FixtureBFF:
             document_file = getattr(self.workspace, "document_file", None)
             if path == "/api/internal/document-file" and document_file is not None:
                 return document_file(body)
+            if path == "/api/internal/files/grant" and document_file is not None:
+                return 200, {"token": self.token, "expiresAt": int(time.time()) + GRANT_SECONDS}
             return None
         if path == "/api/internal/turn-context":
             return 200, fixture_law.with_law(office.turn_context(), office.current)
@@ -485,7 +491,8 @@ class FixtureBFF:
                     body = {key: values[0] for key, values in urllib.parse.parse_qs(query).items()}
                 trusted = self.headers.get("X-Internal-Token") == bff.token
                 files = getattr(bff.workspace, "file_service", None)
-                held = files(path, body) if files is not None and trusted and self.command == "GET" else None
+                granted = self.headers.get("Authorization") == f"Bearer {bff.token}"
+                held = files(path, body) if files is not None and granted and self.command == "GET" else None
                 if held is not None:
                     media, blob = held
                     self.send_response(200)

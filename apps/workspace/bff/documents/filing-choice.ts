@@ -7,8 +7,7 @@ import {
   type MailThreadIngestFacts,
 } from '@/lib/mail-thread/ingest-facts'
 import { documentTypeOf, type DocumentTypeTag } from './tag-vocabulary'
-
-const DOCUMENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { isUuid } from '@/lib/ids'
 
 export { FILING_CHOICE_METADATA_KEY } from './filing-choice-key'
 
@@ -44,7 +43,7 @@ export function storedFilingChoice(row: Pick<Document, 'metadata' | 'contentHash
   if (!row.contentHash || metadata.ingestContentHash !== row.contentHash) return null
   const documentType = typeof stored.documentType === 'string' ? (documentTypeOf([stored.documentType]) ?? null) : null
   const revisionOfId =
-    typeof stored.revisionOfId === 'string' && DOCUMENT_ID.test(stored.revisionOfId) ? stored.revisionOfId : null
+    typeof stored.revisionOfId === 'string' && isUuid(stored.revisionOfId) ? stored.revisionOfId : null
   const mailThread = mailThreadIngestFactsSchema.safeParse(stored.mailThread)
   const mailOrigin = mailOriginIngestFactsSchema.safeParse(stored.mailOrigin)
   const mail = {

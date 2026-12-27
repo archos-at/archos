@@ -51,10 +51,8 @@ export interface LocalizedReleaseNote {
 
 export interface LocalizedReleaseNoteWeek {
   readonly id: string
-  readonly kind: 'week' | 'version'
-  readonly version: string | null
-  readonly date: string | null
-  readonly dateEnd: string | null
+  readonly date: string
+  readonly dateEnd: string
   readonly summary: string | null
   readonly notes: readonly LocalizedReleaseNote[]
 }

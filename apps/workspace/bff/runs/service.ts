@@ -1,10 +1,8 @@
 import 'server-only'
-import { v5 as uuidv5 } from 'uuid'
 import { BadRequestError, ConflictError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
 import { requireProjectAccess } from '@/lib/authz/projects'
-import { projectClosedError } from '@/lib/projects/project-status'
 import { normalizeAgentAnswerMetadata } from '@/lib/conversations/agent-answer-metadata'
 import {
   findMessageInConversation,
@@ -17,20 +15,18 @@ import type { TaskRun } from '@/lib/db/schema/task-model'
 import { withPlatformAccess, withSystemReader } from '@/lib/db/tenant-context'
 import { resolveConversationScope } from '@/lib/conversation-context'
 import {
-  addDocumentToBackendJob,
   cancelBackendJob,
   JobCancelError,
-  writeNowBackendJob,
   type JobControlCaller,
 } from '@/lib/jobs/backend-client'
 import { jobScopeOf, signJobRequestContext } from '@/lib/jobs/request-envelope'
-import type { PlanDocument } from './plan-documents'
-import { AGENT_REFUSAL_LOCALE, requirePlanDocumentsOpen } from '@/lib/conversations/restricted-egress'
-import type { Locale } from '@/i18n/config'
 import { inboxGroupKey } from '@/lib/inbox/registry'
 import { emitInboxItems, resolveInboxItemsFor } from '@/lib/inbox/service'
+import { approverNames } from '@/lib/tasks/brief-view'
+import { runApprovalOf } from '@/lib/tasks/list-projection'
 import * as taskRepository from '@/lib/tasks/repository'
 import { requireMaySeeSubject } from '@/lib/tasks/subject-access'
+import { runMessageId } from '@/lib/tasks/task-thread'
 import { isActiveTaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import { RUN_REPORT_MAX_CHARS, type RunViewQuery } from '@/lib/tasks/task-wire'
 import { requireResourceAccess } from '@/lib/sharing/access'
@@ -50,10 +46,6 @@ export const RUN_TITLE_METADATA_KEY = 'run_title'
 export interface CreateRunMessageOptions {
   title?: string | null
   at?: Date
-}
-
-export function runMessageId(runId: string): string {
-  return uuidv5(`grid:run:${runId}`, uuidv5.URL)
 }
 
 export async function createRunMessage(
@@ -196,11 +188,7 @@ async function notifyWaiting(run: TaskRun, before: RunLedger, after: RunLedger):
   const groupKey = inboxGroupKey('task_run.waiting', 'project', run.projectId, run.id)
   try {
     if (!isWaiting) {
-      const legacyGroupKey = `job.waiting${groupKey.slice('task_run.waiting'.length)}`
-      await resolveInboxItemsFor([
-        { organizationId: run.organizationId, recipientUserId: run.requesterUserId, groupKey },
-        { organizationId: run.organizationId, recipientUserId: run.requesterUserId, groupKey: legacyGroupKey },
-      ])
+      await resolveInboxItemsFor([{ organizationId: run.organizationId, recipientUserId: run.requesterUserId, groupKey }])
       return
     }
     await emitInboxItems([
@@ -284,9 +272,11 @@ export async function getRunView(
   if (!run) throw new NotFoundError('Unknown run')
   await requireMaySeeSubject(session, projectId, run, 'Unknown run')
   const message = await runMessageOf(run)
+  const result = await resultMessageOf(run, message)
   const view: RunView = {
     ...viewOf(run, message),
-    report: await reportOf(session, run, message),
+    report: await reportOf(session, run, result),
+    ...(run.filingStatus ? { approval: runApprovalOf(run, await approverNames(run.organizationId, [run])) } : {}),
   }
   if (query.include === 'stream') return { ...view, backendJobId: run.backendJobId }
   if (query.include === 'times') return { ...view, createdAt: run.createdAt.toISOString(), updatedAt: run.updatedAt.toISOString() }
@@ -297,6 +287,12 @@ async function runMessageOf(run: TaskRun): Promise<Message | null> {
   return run.conversationId && run.runMessageId
     ? findMessageInConversation(run.conversationId, run.runMessageId)
     : null
+}
+
+async function resultMessageOf(run: TaskRun, runMessage: Message | null): Promise<Message | null> {
+  return run.conversationId && run.resultMessageId
+    ? findMessageInConversation(run.conversationId, run.resultMessageId)
+    : runMessage
 }
 
 function viewOf(run: TaskRun, message: Message | null): RunView {
@@ -338,12 +334,10 @@ async function runView(run: TaskRun): Promise<RunView> {
 async function requireRunActor(
   session: AuthorizedSession,
   projectId: string,
-  runId: string,
-  options: { write?: boolean } = {}
+  runId: string
 ): Promise<TaskRun> {
   await requireProjectAccess(session, projectId, 'project:view')
   const access = await requireProjectAccess(session, projectId, CHAT_PERMISSIONS)
-  if (options.write && access.closed) throw projectClosedError()
   const run = await taskRepository.findRunInProject(runId, projectId, session.organizationId)
   if (!run) throw new NotFoundError('Unknown run')
   if (access.readsBecauseClosed && run.requesterUserId !== session.userId) throw new NotFoundError('Unknown run')
@@ -369,6 +363,12 @@ export async function cancelRun(
 ): Promise<RunView> {
   const run = await requireRunActor(session, projectId, runId)
   if (!isActiveTaskRunStatus(run.status)) throw new ConflictError('This run has already ended')
+  if (run.status === 'waiting') {
+    const ended = await taskRepository.closeActiveRun(run.id, run.organizationId, { status: 'interrupted', error: null })
+    if (!ended) throw new ConflictError('This run has already ended')
+    await settleRunLedger(ended, { status: 'interrupted' })
+    return runView(ended)
+  }
   if (!run.backendJobId) throw new ConflictError('This run has no backend job to cancel')
 
   try {
@@ -378,49 +378,6 @@ export async function cancelRun(
     if (error.status === 400) throw new ConflictError('This run has already ended')
     if (error.status === 404) throw new NotFoundError('Unknown run')
     throw new UpstreamError('The run could not be cancelled')
-  }
-  return runView(run)
-}
-
-export async function addRunDocument(
-  session: AuthorizedSession,
-  projectId: string,
-  runId: string,
-  document: PlanDocument,
-  locale: Locale = AGENT_REFUSAL_LOCALE
-): Promise<RunView> {
-  const run = await requireRunActor(session, projectId, runId, { write: true })
-  if (!isActiveTaskRunStatus(run.status)) throw new ConflictError('This run has already ended')
-  if (!run.backendJobId) throw new ConflictError('This run has no backend job to hand the document to')
-  await requirePlanDocumentsOpen(session.organizationId, projectId, [document], locale)
-
-  try {
-    await addDocumentToBackendJob(run.backendJobId, document, await jobControlCaller(session, projectId))
-  } catch (error) {
-    if (!(error instanceof JobCancelError)) throw error
-    if (error.status === 400) throw new ConflictError('This run has already ended')
-    if (error.status === 404) throw new NotFoundError('Unknown run')
-    throw new UpstreamError('The document could not be handed to the run')
-  }
-  return runView(run)
-}
-
-export async function writeNowRun(
-  session: AuthorizedSession,
-  projectId: string,
-  runId: string
-): Promise<RunView> {
-  const run = await requireRunActor(session, projectId, runId)
-  if (!isActiveTaskRunStatus(run.status)) throw new ConflictError('This run has already ended')
-  if (!run.backendJobId) throw new ConflictError('This run has no backend job to write from')
-
-  try {
-    await writeNowBackendJob(run.backendJobId, await jobControlCaller(session, projectId))
-  } catch (error) {
-    if (!(error instanceof JobCancelError)) throw error
-    if (error.status === 400) throw new ConflictError('This run has already ended')
-    if (error.status === 404) throw new NotFoundError('Unknown run')
-    throw new UpstreamError('The run could not be asked to write now')
   }
   return runView(run)
 }

@@ -1,4 +1,4 @@
-// @disk-inputs: bff/document-design/__fixtures__/**
+// @disk-inputs: bff/document-design/__fixtures__/**, bff/document-design/__fixtures__/default/**
 /**
  * @vitest-environment node
  */

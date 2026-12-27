@@ -7,7 +7,7 @@ import { CommentPin } from '@/components/ui/comment-pin'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { reviewMeetingsCopy } from '@/i18n/namespaces/review-meetings'
-import { formatCalendarDate, formatShortDay, localCalendarDay } from '@/lib/format'
+import { formatDate, formatShortDay, localCalendarDay } from '@/lib/format'
 import { isLive, isMeasurement, isOverdue, type AnnotationView } from '@/lib/annotations/types'
 import type { MeetingRecordView } from '@/lib/review-meetings/wire'
 import { cn } from '@/lib/utils'
@@ -132,7 +132,7 @@ function RowMeta({
   if (isChange(annotation)) return <ChangeMeta annotation={annotation} viewerId={viewerId} />
   if (carried) return <CarriedMetaLine meta={carried} />
   const photo = looksFixedOnPhoto(annotation)
-  if (photo) return `${t('sitePhoto.proposal.looksFixed', { date: formatCalendarDate(photo.takenAt, locale) })} · ${t('review.ball.ask.confirm')}`
+  if (photo) return `${t('sitePhoto.proposal.looksFixed', { date: formatDate(photo.takenAt, locale) })} · ${t('review.ball.ask.confirm')}`
   if (annotation.doneAt) {
     const raiser = raisedBy(annotation)
     const doer = annotation.doneByName ?? t('review.someone')

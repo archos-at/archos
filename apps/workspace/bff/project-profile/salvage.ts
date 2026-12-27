@@ -1,4 +1,3 @@
-import { normalizeLegacyProfile } from './legacy-names'
 import {
   ProjectAssumptionSchema,
   ProjectFactSchema,
@@ -16,9 +15,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-export function salvageProjectProfile(stored: unknown): SalvageResult {
-  const raw = normalizeLegacyProfile(stored)
-
+export function salvageProjectProfile(raw: unknown): SalvageResult {
   const full = ProjectProfileSchema.safeParse(raw)
   if (full.success) {
     return { profile: full.data, dropped: [] }
@@ -41,7 +38,7 @@ export function salvageProjectProfile(stored: unknown): SalvageResult {
     'assumptions',
     dropped
   )
-  const goals = salvageGoals(raw.goals, dropped)
+  const goals = salvageRecord<ProjectPrimitiveValue>(raw.goals, ProjectPrimitiveValueSchema, 'goals', dropped)
   const unknowns = salvageUnknowns(raw.unknowns, dropped)
 
   const anySalvaged =
@@ -99,24 +96,6 @@ function salvageRecord<T>(
       out[key] = parsed.data
     } else {
       dropped.push(`${section}.${key}`)
-    }
-  }
-  return out
-}
-
-function salvageGoals(raw: unknown, dropped: string[]): Record<string, ProjectPrimitiveValue> {
-  const out: Record<string, ProjectPrimitiveValue> = {}
-  if (raw === undefined || raw === null) return out
-  if (!isPlainObject(raw)) {
-    dropped.push('goals')
-    return out
-  }
-  for (const [key, value] of Object.entries(raw)) {
-    const parsed = ProjectPrimitiveValueSchema.safeParse(value)
-    if (parsed.success) {
-      out[key] = parsed.data
-    } else {
-      dropped.push(`goals.${key}`)
     }
   }
   return out

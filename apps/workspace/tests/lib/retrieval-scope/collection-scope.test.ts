@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, it, expect } from 'vitest'
-import { buildCollectionScopeHeader, computeCollectionScope } from '@/lib/retrieval-scope/collection-scope'
+import { computeCollectionScope } from '@/lib/retrieval-scope/collection-scope'
 
 const baseSession = {
   userId: 'user_1',
@@ -28,15 +28,5 @@ describe('computeCollectionScope', () => {
     expect(
       computeCollectionScope(baseSession, { projectId: 'abc', conversationId: 'uuid-123' }),
     ).toEqual(['base_corpus', 'proj_abc', 's_uuid-123'])
-  })
-})
-
-describe('buildCollectionScopeHeader', () => {
-  it('encodes scope as base64url JSON', () => {
-    const scope = ['base_corpus', 'proj_abc', 's_uuid-123']
-    const header = buildCollectionScopeHeader(scope)
-    expect(Buffer.from(header, 'base64url').toString('utf-8')).toEqual(
-      JSON.stringify(scope),
-    )
   })
 })

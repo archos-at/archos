@@ -50,7 +50,6 @@ describe('AccessOverview — the blanket rule', () => {
     expect(screen.getByTestId('access-chip')).toHaveTextContent('Shared with 2')
     expect(screen.getByText('3 people')).toBeInTheDocument()
     expect(screen.getByText('Only the people listed here.')).toBeInTheDocument()
-    expect(screen.queryByTestId('access-derived')).toBeNull()
   })
 
   test('a project-wide thread says the project can read it too', () => {
@@ -101,47 +100,6 @@ describe('AccessOverview — the named exceptions', () => {
 
     expect(screen.getByText('Invited')).toBeInTheDocument()
     expect(screen.queryByText(/u-unknown/)).not.toBeInTheDocument()
-  })
-
-  test('project-derived access explains itself as membership', () => {
-    render(
-      <AccessOverview
-        state={state({
-          visibility: 'project',
-          entries: [
-            entry('u-matthias', 'Matthias Bigl', 'owner', 'creator'),
-            entry('u-klaus', 'Klaus Berger', 'collaborator', 'visibility-project'),
-          ],
-        })}
-      />,
-    )
-
-    const block = screen.getByTestId('access-derived')
-    expect(within(block).getByText('Project member', { exact: false })).toBeInTheDocument()
-    expect(within(block).getByText('Klaus Berger', { exact: false })).toBeInTheDocument()
-    expect(screen.getAllByTestId('access-row')).toHaveLength(1)
-    expect(block).toHaveClass('border')
-    expect(block).not.toHaveClass('bg-muted')
-  })
-
-  test('a long derived list is bounded and counts the remainder', () => {
-    render(
-      <AccessOverview
-        state={state({
-          visibility: 'project',
-          entries: [
-            entry('u-matthias', 'Matthias Bigl', 'owner', 'creator'),
-            ...Array.from({ length: 8 }, (_, index) =>
-              entry(`u-${index}`, `Person ${index}`, 'collaborator', 'visibility-project'),
-            ),
-          ],
-        })}
-      />,
-    )
-
-    expect(
-      within(screen.getByTestId('access-derived')).getByText(/and 3 more/),
-    ).toBeInTheDocument()
   })
 
   test('sorts owners first and alphabetically inside a group', () => {

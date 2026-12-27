@@ -113,7 +113,6 @@ export const annotationNotes = pgTable(
     organizationIdx: index('idx_annotation_notes_organization').on(table.organizationId),
   })
 )
-export type AnnotationNoteRow = typeof annotationNotes.$inferSelect
 
 export const reviewVisits = pgTable(
   'review_visits',

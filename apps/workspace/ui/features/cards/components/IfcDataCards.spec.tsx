@@ -19,7 +19,7 @@ const MODELS = {
       elementCount: 120,
       errorMessage: null,
       summary: null,
-      updatedAt: '2026-02-11T09:00:00.000Z',
+      arrivedAt: '2026-02-11T09:00:00.000Z',
     },
     {
       id: 'model-v1',
@@ -31,7 +31,7 @@ const MODELS = {
       elementCount: 100,
       errorMessage: null,
       summary: null,
-      updatedAt: '2026-01-08T09:00:00.000Z',
+      arrivedAt: '2026-01-08T09:00:00.000Z',
     },
   ],
 }
@@ -125,12 +125,6 @@ function stubFetch(routes: {
   return fetchMock
 }
 
-function queriedBodies(fetchMock: ReturnType<typeof vi.fn>): Record<string, unknown>[] {
-  return fetchMock.mock.calls
-    .filter(([url]) => String(url).includes('/query'))
-    .map(([, init]) => JSON.parse(String((init as RequestInit).body)) as Record<string, unknown>)
-}
-
 function queriedOps(fetchMock: ReturnType<typeof vi.fn>): string[] {
   return fetchMock.mock.calls
     .filter(([url]) => String(url).includes('/query'))
@@ -156,6 +150,24 @@ describe('IfcScheduleCard', () => {
     expect(
       await screen.findByText('Rooms with no published area: 2 — not included in these totals.')
     ).toBeInTheDocument()
+  })
+
+  it('counts the rooms without an area on the storey it shows, not in the whole model', async () => {
+    const [ground] = SCHEDULE.schedule.storeys
+    const upper = { ...ground, storeyName: 'Obergeschoss', rooms: [], roomsWithoutArea: 0 }
+    stubFetch({
+      models: MODELS,
+      query: { schedule: { ...SCHEDULE.schedule, storeys: [{ ...ground, roomsWithoutArea: 1 }, upper] } },
+    })
+    const card = (storey: string) => (
+      <IfcScheduleCard title="Raumbuch" modelFile="haus-a_v2.ifc" storey={storey} note={null} projectId="p1" />
+    )
+    const { rerender } = render(card('Erdgeschoss'))
+    expect(await screen.findByText(/Rooms with no published area: 1/)).toBeInTheDocument()
+
+    rerender(card('Obergeschoss'))
+    expect(screen.getByRole('rowheader', { name: 'Obergeschoss' })).toBeInTheDocument()
+    expect(screen.queryByText(/with no published area/)).not.toBeInTheDocument()
   })
 
   it('says the model is missing rather than rendering an empty table', async () => {
@@ -351,6 +363,24 @@ describe('IfcDiffCard', () => {
     expect(queriedOps(fetchMock)).toEqual([])
   })
 
+  it.each([
+    ['extracting', /is still reading this model/],
+    ['failed', /This model could not be read/],
+  ])('says where the base revision stands while it is %s', async (status, text) => {
+    const [revision, base] = MODELS.models
+    stubFetch({ models: { models: [revision, { ...base, status }] }, query: COMPARISON })
+    render(
+      <IfcDiffCard
+        title="Änderungen"
+        baseModelFile="haus-a.ifc"
+        modelFile="haus-a_v2.ifc"
+        note={null}
+        projectId="p1"
+      />
+    )
+    expect(await screen.findByText(text)).toBeInTheDocument()
+  })
+
   it('refuses an ambiguous BASE revision instead of diffing against an arbitrary one', async () => {
     const fetchMock = stubFetch({ models: MODELS, query: COMPARISON })
     render(
@@ -369,45 +399,39 @@ describe('IfcDiffCard', () => {
   })
 })
 
+const ROOM_HEIGHTS = {
+  ruleId: 'oib3-room-height',
+  titleDe: 'Aufenthaltsräume: lichte Raumhöhe',
+  read: 9,
+  unread: 0,
+  readings: [
+    { reading: 'Lichte Raumhöhe 2,60 m', total: 9, elements: [{ globalId: 'g-r', name: 'Wohnen', storeyName: 'Erdgeschoss' }] },
+  ],
+  unknowns: [],
+  truncated: false,
+  missing: [],
+}
+
 const COMPLIANCE = {
   compliance: [
     {
       ruleId: 'oib2-fire-resistance-load-bearing',
-      richtlinie: 'OIB 2',
-      clause: '3',
-      titleDe: 'Tragende Bauteile — Feuerwiderstand',
-      thresholdDe: 'Feuerwiderstand nach Gebäudeklasse',
-      applicable: true,
-      passed: 0,
-      failed: 0,
-      undecidable: 34,
-      failures: [],
+      titleDe: 'Tragende Bauteile: Feuerwiderstand',
+      read: 0,
+      unread: 34,
+      readings: [],
       unknowns: [],
       truncated: false,
       missing: [{ path: 'Pset_WallCommon.FireRating', elements: 34 }],
     },
-    {
-      ruleId: 'oib3-room-height',
-      richtlinie: 'OIB 3',
-      clause: '2',
-      titleDe: 'Aufenthaltsräume — lichte Raumhöhe',
-      thresholdDe: 'lichte Raumhöhe ≥ 2,50 m',
-      applicable: true,
-      passed: 9,
-      failed: 0,
-      undecidable: 0,
-      failures: [],
-      unknowns: [],
-      truncated: false,
-      missing: [],
-    },
+    ROOM_HEIGHTS,
   ],
 }
 
 describe('IfcComplianceCard', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('runs the catalogue itself rather than trusting the card', async () => {
+  it('reads the values itself rather than trusting the card', async () => {
     const fetchMock = stubFetch({ models: MODELS, query: COMPLIANCE })
     render(
       <IfcComplianceCard
@@ -418,18 +442,10 @@ describe('IfcComplianceCard', () => {
         projectId="p1"
       />
     )
-    expect(await screen.findByText('Tragende Bauteile — Feuerwiderstand')).toBeInTheDocument()
-    expect(screen.getByText(/0 met · 0 not met · 34 not decidable/)).toBeInTheDocument()
+    expect(await screen.findByText('Tragende Bauteile: Feuerwiderstand')).toBeInTheDocument()
+    expect(screen.getByText(/missing on 34 elements/)).toBeInTheDocument()
+    expect(screen.getByText('Lichte Raumhöhe 2,60 m · 9 elements · Erdgeschoss')).toBeInTheDocument()
     await waitFor(() => expect(queriedOps(fetchMock)).toEqual(['compliance']))
-  })
-
-  it('says a hint as the records word it, in place of counts that would read as missing data', async () => {
-    const hint = 'Hinweis: Schwellwerte aus Ausgabe Mai 2023; am Standort gilt Ausgabe April 2019 über StBTV'
-    const [fire, room] = COMPLIANCE.compliance
-    stubFetch({ models: MODELS, query: { compliance: [{ ...fire, hint }, room] } })
-    render(<IfcComplianceCard title="Anforderungen" modelFile="haus-a_v2.ifc" ruleIds={[]} note={null} projectId="p1" />)
-    expect(await screen.findByText(hint)).toBeInTheDocument()
-    expect(screen.queryByText(/34 not decidable/)).not.toBeInTheDocument()
   })
 
   it('narrows to the requirements the answer is about', async () => {
@@ -443,8 +459,8 @@ describe('IfcComplianceCard', () => {
         projectId="p1"
       />
     )
-    expect(await screen.findByText('Tragende Bauteile — Feuerwiderstand')).toBeInTheDocument()
-    expect(screen.queryByText('Aufenthaltsräume — lichte Raumhöhe')).not.toBeInTheDocument()
+    expect(await screen.findByText('Tragende Bauteile: Feuerwiderstand')).toBeInTheDocument()
+    expect(screen.queryByText('Aufenthaltsräume: lichte Raumhöhe')).not.toBeInTheDocument()
   })
 
   it('reports a rule id that does not resolve instead of quietly dropping it', async () => {
@@ -474,15 +490,11 @@ describe('IfcComplianceCard', () => {
         projectId="p1"
       />
     )
-    expect(await screen.findByText(/no legal advice and no formal proof of compliance/)).toBeInTheDocument()
+    expect(await screen.findByText(/neither a verdict nor a proof of compliance/)).toBeInTheDocument()
   })
 
-  it('runs the catalogue with the project’s Gebäudeklasse, like the model page does', async () => {
-    const fetchMock = stubFetch({
-      models: MODELS,
-      query: COMPLIANCE,
-      profile: { facts: { building_class: { value: 4 }, main_use: { value: 'residential' } } },
-    })
+  it('offers the missing values as a BCF download', async () => {
+    stubFetch({ models: MODELS, query: COMPLIANCE })
     render(
       <IfcComplianceCard
         title="Anforderungen"
@@ -493,63 +505,16 @@ describe('IfcComplianceCard', () => {
       />
     )
 
-    await screen.findByText('Tragende Bauteile — Feuerwiderstand')
-    await waitFor(() =>
-      expect(queriedBodies(fetchMock)).toContainEqual({
-        op: 'compliance',
-        buildingClass: 4,
-        mainUse: 'residential',
-      })
-    )
-  })
-
-  it('offers the open items as a BCF download, carrying the same facts', async () => {
-    stubFetch({
-      models: MODELS,
-      query: COMPLIANCE,
-      profile: { facts: { building_class: { value: 4 } } },
-    })
-    render(
-      <IfcComplianceCard
-        title="Anforderungen"
-        modelFile="haus-a_v2.ifc"
-        ruleIds={[]}
-        note={null}
-        projectId="p1"
-      />
-    )
-
-    const download = await screen.findByRole('link', { name: /Open items as BCF/ })
+    const download = await screen.findByRole('link', { name: /as BCF/ })
     expect(download).toHaveAttribute(
       'href',
-      '/api/projects/p1/bim/checks/export?modelId=model-v2&buildingClass=4'
+      '/api/projects/p1/bim/checks/export?modelId=model-v2'
     )
     expect(download).toHaveAttribute('download')
   })
 
-  it('offers no download when the requirements it shows have nothing open', async () => {
-    stubFetch({
-      models: MODELS,
-      query: {
-        compliance: [
-          {
-            ruleId: 'oib3-room-height',
-            richtlinie: 'OIB 3',
-            clause: '2',
-            titleDe: 'Aufenthaltsräume — lichte Raumhöhe',
-            thresholdDe: 'lichte Raumhöhe ≥ 2,50 m',
-            applicable: true,
-            passed: 9,
-            failed: 0,
-            undecidable: 0,
-            failures: [],
-            unknowns: [],
-            truncated: false,
-            missing: [],
-          },
-        ],
-      },
-    })
+  it('offers no download when nothing is missing', async () => {
+    stubFetch({ models: MODELS, query: { compliance: [ROOM_HEIGHTS] } })
     render(
       <IfcComplianceCard
         title="Anforderungen"
@@ -560,7 +525,7 @@ describe('IfcComplianceCard', () => {
       />
     )
 
-    await screen.findByText('Aufenthaltsräume — lichte Raumhöhe')
+    await screen.findByText('Aufenthaltsräume: lichte Raumhöhe')
     expect(screen.queryByRole('link', { name: /as BCF/ })).not.toBeInTheDocument()
   })
 })

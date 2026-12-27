@@ -13,7 +13,7 @@ import type { ComponentProps } from 'react'
 import { SetupFooter, StepFooterProvider, useStepFooterChannel } from '../setup-frame'
 import { ProjectStep } from './project-step'
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }))
 
 function renderStep(
   state: ProjectStepState,
@@ -149,6 +149,18 @@ describe('ProjectStep', () => {
     await waitFor(() => expect(screen.queryByTestId('project-step-facts-form')).not.toBeInTheDocument())
   })
 
+  test('an emptied description is not dropped without a word', async () => {
+    const { toast } = await import('sonner')
+    const user = userEvent.setup()
+    const { onDecide } = renderStep('closing')
+    await user.click(await screen.findByRole('button', { name: 'Edit project' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Edit project' })
+    await user.clear(within(sheet).getByLabelText('Short project description'))
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+    expect(onDecide).not.toHaveBeenCalled()
+    expect(toast.info).toHaveBeenCalledWith('An empty field does not delete what is stored. It was kept.')
+  })
+
   test('the address is picked from the register: the site is set by its id and shown as checked, with its authority and attribution; a failed refresh still closes the sheet', async () => {
     const user = userEvent.setup()
     const site: RegisterSite = {
@@ -252,6 +264,22 @@ describe('ProjectStep', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  test('a colleague added whose function could not be saved is said to be in', async () => {
+    const { toast } = await import('sonner')
+    const user = userEvent.setup()
+    const client = createFixtureParticipantsClient('fresh')
+    vi.spyOn(client, 'savePerson').mockRejectedValue(new Error('down'))
+    renderStep('fresh', { client })
+    await user.click(await screen.findByRole('button', { name: 'Colleague' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Colleague from the office' })
+    await user.click(within(sheet).getByRole('combobox', { name: 'Person from the office' }))
+    await user.click(await screen.findByRole('option', { name: /Sophie Hartl/ }))
+    await user.click(within(sheet).getByRole('button', { name: 'Structural engineering' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('Sophie Hartl was added to the project, but the function was not saved.'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
   test('adds an external person without a workspace account, with a Funktion and a company', async () => {
     const user = userEvent.setup()
     renderStep('fresh')
@@ -292,8 +320,8 @@ describe('ProjectStep', () => {
     const { toast } = await import('sonner')
     const user = userEvent.setup()
     const client = createFixtureParticipantsClient('team')
-    const { ParticipantsRequestError } = await import('@/lib/projects/participants-client')
-    vi.spyOn(client, 'setRole').mockRejectedValue(new ParticipantsRequestError(409, 'keep one', 'last-admin'))
+    const { RequestError } = await import('@/lib/api/json-client')
+    vi.spyOn(client, 'setRole').mockRejectedValue(new RequestError(409, 'CONFLICT', 'keep one', 'last-admin'))
     renderStep('team', { client })
     await user.click(await screen.findByRole('button', { name: "Andreas Berger's role in the project" }))
     await user.click(await screen.findByRole('menuitemradio', { name: 'Viewer' }))

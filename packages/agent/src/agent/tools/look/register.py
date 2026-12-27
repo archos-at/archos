@@ -4,6 +4,7 @@ import asyncio
 import logging
 from dataclasses import replace
 from functools import partial
+from typing import Annotated
 from typing import Any
 
 from pydantic import Field
@@ -28,6 +29,7 @@ from .cards import looked_document
 from .cards import note_look
 from .draft import draft_view
 from .draft import run_file_view
+from .page import draw_page
 from .place import PlaceFacts
 from .place import document_licence
 from .place import place_facts
@@ -58,6 +60,8 @@ DESCRIPTION = (
     "`document`: the file name from the inventory or a hit's citation, a document id, or a draft's path "
     "(`/drafts/…`), `@v3` added for a version; empty means the document "
     "open on the canvas, then this chat's document. `page` starts at 1. "
+    "A page people write here (a `.md` file) is shown as they see it, as it stands now: icon, pictures, columns, "
+    "tables, tick boxes; its formulas and diagrams stand as their source. "
     "`run_file`: instead of `document`, the `stagedFileId` of a file a script-run returned (a PDF, Word, Excel, "
     "PowerPoint, PNG or JPEG), while its link lives. "
     f"`contact_sheet=true` tiles up to {PAGES_PER_CONTACT_SHEET} pages of a draft or a run's file from `page` on into "
@@ -73,6 +77,20 @@ DESCRIPTION = (
     f"{MAX_OVERVIEW_VIEWS_PER_TURN} of them whole pages and {MAX_CONTACT_SHEETS_PER_TURN} contact sheets; every "
     "result says how many are left. Fails open with a sentence saying why."
 )
+
+
+_LookedAt = Annotated[
+    str, Field(description="Id, file name (not the title) or a draft's path; empty: what is open on the canvas.")
+]
+_LookedRegion = Annotated[
+    list[float] | None,
+    Field(description="[x, y, w, h] in shares of the page, 0 to 1 from the top left; omitted, the whole page."),
+]
+_LookQuestion = Annotated[str, Field(description="A second reader answers it from the same image.")]
+_LookAsContactSheet = Annotated[
+    bool, Field(description=f"Up to {PAGES_PER_CONTACT_SHEET} pages of a draft or a run's file in one image.")
+]
+_LookedRunFile = Annotated[str, Field(description="Instead of `document`: the `stagedFileId` a run returned.")]
 
 
 class LookToolConfig(FunctionBaseConfig, name="look"):
@@ -343,6 +361,7 @@ async def _rendered(resolved: Resolved, page: int, region: list[float] | None, l
         document_id=resolved.document_id,
         text_region=roi,
         version=resolved.version,
+        draw=draw_page(resolved.file_name, resolved.version),
     )
     if _may_glow(resolved):
         glow = show_reading(resolved.target.body(), resolved.target.document_id, resolved.signed, page, region)
@@ -448,12 +467,12 @@ async def look(config: LookToolConfig, _builder: Builder):
     limits = ViewLimits(max_dim=config.max_dim, timeout=config.timeout)
 
     async def _look(
-        document: str = "",
+        document: _LookedAt = "",
         page: int = 1,
-        region: list[float] | None = None,
-        question: str = "",
-        contact_sheet: bool = False,
-        run_file: str = "",
+        region: _LookedRegion = None,
+        question: _LookQuestion = "",
+        contact_sheet: _LookAsContactSheet = False,
+        run_file: _LookedRunFile = "",
     ) -> list[dict] | str:
         return await run_look(
             document, page, region, question, limits=limits, contact_sheet=contact_sheet, run_file=run_file

@@ -13,8 +13,8 @@ import urllib.parse
 from collections.abc import Callable
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Any
 
+from github_api import Get
 from github_api import github_get
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,8 +27,6 @@ STEP_FLAGS_AND_DIFF_SCANS = ("migrations", "skills", "sast")
 PARTLY_RUN_BY_A_PULL_REQUEST = ("backend", "workspace")
 LONGEST_CHAIN = 15
 RUNS_PER_BRANCH = 8
-
-Get = Callable[[str], Any]
 
 
 def parse_filters(text: str) -> dict[str, list[str]]:

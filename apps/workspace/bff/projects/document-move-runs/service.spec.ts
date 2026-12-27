@@ -6,7 +6,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentMoveRun } from '@/lib/db/schema/document-move-runs'
 
 vi.mock('./repository', () => ({
-  findMoveCandidates: vi.fn(),
+  findBinCandidates: vi.fn(),
   findFolderCandidates: vi.fn(),
   insertDocumentMoveRun: vi.fn(),
   findDocumentMoveRun: vi.fn(),
@@ -17,18 +17,21 @@ vi.mock('@/lib/projects/folder-service', () => ({ requirePersonForAccessChange: 
 vi.mock('@/lib/jobs-queue/enqueue', () => ({ enqueueJob: vi.fn().mockResolvedValue({ jobId: 'job' }) }))
 vi.mock('@/lib/documents/shelf-authz', () => ({ requireShelfWrite: vi.fn() }))
 vi.mock('@/lib/documents/shelf-folders', () => ({ findShelfFolder: vi.fn() }))
+vi.mock('@/lib/office-shelf/office-pages', () => ({ areOfficePages: vi.fn(async () => true) }))
 
 import { ForbiddenError } from '@/lib/api/errors'
 import { requireShelfWrite } from '@/lib/documents/shelf-authz'
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
+import { areOfficePages } from '@/lib/office-shelf/office-pages'
 import { requirePersonForAccessChange } from '@/lib/projects/folder-service'
 import {
   findDocumentMoveRun,
   findFolderCandidates,
-  findMoveCandidates,
+  findBinCandidates,
   insertDocumentMoveRun,
   updateDocumentMoveRun,
+  type BinCandidate,
 } from './repository'
 import { resolveDocumentMoveRun, returnDocumentMoveRun, startDocumentMoveRun } from './service'
 
@@ -77,7 +80,17 @@ function runRow(patch: Partial<DocumentMoveRun> = {}): DocumentMoveRun {
   }
 }
 
-const projectDoc = (id: string, folderId: string | null = null) => ({ id, scope: 'project', projectId: PROJECT, ownerUserId: null, folderId })
+const projectDoc = (id: string, folderId: string | null = null): BinCandidate => ({
+  id,
+  organizationId: 'org_1',
+  scope: 'project',
+  projectId: PROJECT,
+  ownerUserId: null,
+  folderId,
+  filename: `${id}.md`,
+  contentType: 'text/markdown',
+  authoredBy: 'user',
+})
 const projectFolder = (id: string, path: string, parentId: string | null = null) => ({
   id,
   scope: 'project',
@@ -90,14 +103,14 @@ const projectFolder = (id: string, path: string, parentId: string | null = null)
 describe('startDocumentMoveRun', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(findMoveCandidates).mockResolvedValue([])
+    vi.mocked(findBinCandidates).mockResolvedValue([])
     vi.mocked(findFolderCandidates).mockResolvedValue([])
     vi.mocked(findShelfFolder).mockResolvedValue({ id: SITE, path: 'Baustelle' } as Awaited<ReturnType<typeof findShelfFolder>>)
     vi.mocked(insertDocumentMoveRun).mockImplementation(async (run) => runRow({ ...run, jobId: run.jobId ?? null }))
   })
 
   it('checks the shelf write, lists folders before files, records what the reader does not see as gone, and enqueues move_items', async () => {
-    vi.mocked(findMoveCandidates).mockResolvedValue([projectDoc(A, PLANS), projectDoc(B, SITE)])
+    vi.mocked(findBinCandidates).mockResolvedValue([projectDoc(A, PLANS), projectDoc(B, SITE)])
     vi.mocked(findFolderCandidates).mockResolvedValue([projectFolder(PLANS, 'Pläne')])
     const view = await startDocumentMoveRun(session, {
       folderId: SITE,
@@ -109,8 +122,8 @@ describe('startDocumentMoveRun', () => {
       ],
     })
 
-    expect(findMoveCandidates).toHaveBeenCalledWith('org_1', 'user_1', [A, B, HIDDEN])
-    expect(requireShelfWrite).toHaveBeenCalledWith(session, { kind: 'project', projectId: PROJECT })
+    expect(findBinCandidates).toHaveBeenCalledWith('org_1', 'user_1', [A, B, HIDDEN])
+    expect(requireShelfWrite).toHaveBeenCalledWith(session, { kind: 'project', projectId: PROJECT }, expect.any(Function))
     expect(insertDocumentMoveRun).toHaveBeenCalledWith(
       expect.objectContaining({
         scope: 'project',
@@ -160,7 +173,7 @@ describe('startDocumentMoveRun', () => {
   })
 
   it('refuses items from two shelves, and a target that is not on the shelf', async () => {
-    vi.mocked(findMoveCandidates).mockResolvedValue([projectDoc(A)])
+    vi.mocked(findBinCandidates).mockResolvedValue([projectDoc(A)])
     vi.mocked(findFolderCandidates).mockResolvedValue([{ ...projectFolder(PLANS, 'Normen'), scope: 'office_shelf', projectId: null }])
     await expect(
       startDocumentMoveRun(session, { folderId: SITE, items: [{ kind: 'document', id: A }, { kind: 'folder', id: PLANS }] })
@@ -173,8 +186,22 @@ describe('startDocumentMoveRun', () => {
     expect(insertDocumentMoveRun).not.toHaveBeenCalled()
   })
 
+  it('is a move of pages only where every file is one and no folder goes along', async () => {
+    const concernsPagesOnly = async (items: Parameters<typeof startDocumentMoveRun>[1]['items']) => {
+      await startDocumentMoveRun(session, { folderId: SITE, items })
+      return vi.mocked(requireShelfWrite).mock.lastCall?.[2]?.()
+    }
+    vi.mocked(findBinCandidates).mockResolvedValue([projectDoc(A)])
+    expect(await concernsPagesOnly([{ kind: 'document', id: A }])).toBe(true)
+    expect(areOfficePages).toHaveBeenCalledWith([projectDoc(A)])
+    vi.mocked(areOfficePages).mockResolvedValueOnce(false)
+    expect(await concernsPagesOnly([{ kind: 'document', id: A }])).toBe(false)
+    vi.mocked(findFolderCandidates).mockResolvedValue([projectFolder(PLANS, 'Pläne')])
+    expect(await concernsPagesOnly([{ kind: 'document', id: A }, { kind: 'folder', id: PLANS }])).toBe(false)
+  })
+
   it('lets the shelf write check refuse before anything is recorded', async () => {
-    vi.mocked(findMoveCandidates).mockResolvedValue([projectDoc(A)])
+    vi.mocked(findBinCandidates).mockResolvedValue([projectDoc(A)])
     vi.mocked(requireShelfWrite).mockRejectedValueOnce(new ForbiddenError())
     await expect(startDocumentMoveRun(session, { folderId: null, items: [{ kind: 'document', id: A }] })).rejects.toMatchObject({
       status: 403,
@@ -183,7 +210,7 @@ describe('startDocumentMoveRun', () => {
   })
 
   it('marks the run failed when its job cannot be queued', async () => {
-    vi.mocked(findMoveCandidates).mockResolvedValue([projectDoc(A)])
+    vi.mocked(findBinCandidates).mockResolvedValue([projectDoc(A)])
     vi.mocked(enqueueJob).mockRejectedValueOnce(new Error('queue down'))
     await expect(startDocumentMoveRun(session, { folderId: null, items: [{ kind: 'document', id: A }] })).rejects.toThrow('queue down')
     expect(updateDocumentMoveRun).toHaveBeenCalledWith('org_1', 'run_1', ['moving'], expect.objectContaining({ status: 'failed' }))

@@ -33,8 +33,10 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { SearchResponse } from '@/lib/search/search-wire'
 import type { SimilarPassagesResponse } from '@/lib/similar-passages/types'
 import {
+  DOOR_CHECKS_PER_DAY,
   DOOR_QUOTE_FACTOR,
   LICENSED_SNIPPET_NOTE,
+  licensedCheckRefusal,
   doorTextOf,
   refuseLicensedFileForAgent,
   searchForAgent,
@@ -95,6 +97,29 @@ describe('an agent at the door', () => {
     await expect(refuseLicensedFileForAgent(session, 'doc6')).resolves.toBeUndefined()
     licence.value = { ...attested, licenceClass: 'public_open', licensed: false }
     expect((await doorTextOf(session, 'doc6', read)).text).toBe(NORM)
+  })
+})
+
+describe('checking quotes against a licensed copy', () => {
+  const admit = (times: number) => Promise.all(Array.from({ length: times }, () => licensedCheckRefusal(session, 'doc9')))
+
+  it('lets a whole report be checked, and stops an agent that goes on guessing', async () => {
+    expect(DOOR_CHECKS_PER_DAY).toBeGreaterThanOrEqual(200)
+    expect((await admit(DOOR_CHECKS_PER_DAY)).filter(Boolean)).toEqual([])
+    expect(await licensedCheckRefusal(session, 'doc9')).toContain('today')
+    expect(await licensedCheckRefusal({ ...session, userId: 'user_b' }, 'doc9')).toBeNull()
+  })
+
+  it('counts one edition once, however often it was uploaded', async () => {
+    licence.value = { ...attested, editionId: 'ed_1' }
+    await admit(DOOR_CHECKS_PER_DAY)
+    expect(await licensedCheckRefusal(session, 'another_upload')).not.toBeNull()
+  })
+
+  it('leaves a document that is no licensed copy uncounted', async () => {
+    licence.value = null
+    await admit(DOOR_CHECKS_PER_DAY + 1)
+    expect(store.counters.size).toBe(0)
   })
 })
 

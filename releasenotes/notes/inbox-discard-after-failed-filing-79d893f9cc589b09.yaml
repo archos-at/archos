@@ -1,0 +1,6 @@
+---
+# area: projects
+# date: 2026-12-25
+fixes:
+  - >
+    A mail in a project's inbox that could not be filed can now be discarded, and it leaves the inbox on its own when its time runs out. Before, it stayed there.

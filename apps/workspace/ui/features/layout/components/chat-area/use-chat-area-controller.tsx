@@ -6,8 +6,9 @@ import { useThreadPhase } from '../../hooks/use-thread-phase'
 
 import { filesArrivedWith } from '@/features/chat/message-files'
 import { withoutReplacedQuestions } from '@/features/chat/replaced-questions'
-import type { ChatMessage } from '@/features/chat/types'
+import { startsTurn } from '@/features/chat/turn-rows'
 import { useAnswerRevealStore } from '@/features/chat/stores/answer-reveal-store'
+import { useReadOnScreen } from '@/features/chat/read-on-screen'
 import { useMessageAnchor } from '@/features/collaboration/hooks/use-message-anchor'
 import { useSharedThread } from '@/features/collaboration/hooks/use-shared-thread'
 import { useSpectatedTurn } from '@/features/collaboration/hooks/use-spectated-turn'
@@ -21,13 +22,14 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { researchCopy } from '@/i18n/namespaces/research'
-import { useShowReasoningSkills } from '@/lib/user-preferences/use-show-reasoning-skills'
 import {
   isDisplayableMessage,
   isTransientConnectionError,
 } from '../../lib/thread-phase'
+import { goesOnUnder, threadTurns } from '../../lib/thread-turns'
 import { ROW_GAP_PX } from './chat-area-helpers'
 import { useThreadScrollState, useThreadFollow } from '../../hooks/use-thread-scroll'
+import { useAnsweredQuestion } from '../../hooks/use-answered-question'
 import { useThreadAnchor } from '../../hooks/use-thread-anchor'
 import { useHandback } from '../../hooks/use-handback'
 import { useTurnStatus } from '../../hooks/use-turn-status'
@@ -45,13 +47,14 @@ export function useChatAreaController({
   onSignIn,
   canCollaborate = false,
 }: ChatAreaProps) {
-  const { currentConversation, isStreaming, currentUserMessageId, isRecoveryPending } =
+  const { currentConversation, isStreaming, currentUserMessageId, isRecoveryPending, resumableTurnId } =
     useChatStore(
       useShallow((s) => ({
         currentConversation: s.currentConversation,
         isStreaming: s.isStreaming,
         currentUserMessageId: s.currentUserMessageId,
         isRecoveryPending: s.isRecoveryPending,
+        resumableTurnId: s.resumableTurn?.turnId ?? null,
       }))
     )
   const threadPhase = useThreadPhase()
@@ -79,7 +82,6 @@ export function useChatAreaController({
   const tChat = useTranslations(chatCopy)
   const { user } = useAuth()
   const currentUserId = user?.id ?? null
-  const { showReasoningSkills } = useShowReasoningSkills()
 
   const {
     shared,
@@ -102,6 +104,8 @@ export function useChatAreaController({
     enabled: canCollaborate,
     currentUserId,
   })
+
+  useReadOnScreen(shared)
 
   const isForeignTurn = Boolean(
     shared && turnInFlight && turnInFlight.actorUserId !== currentUserId && !isStreaming
@@ -170,6 +174,8 @@ export function useChatAreaController({
   )
 
   const messages = currentConversation?.messages
+  const messagesRef = useRef(messages)
+  messagesRef.current = messages
   const standingMessages = useMemo(() => withoutReplacedQuestions(messages ?? []), [messages])
   const displayableMessages = useMemo(
     () => standingMessages.filter(isDisplayableMessage),
@@ -287,27 +293,11 @@ export function useChatAreaController({
   const hydratedIds = hydratedIdsRef.current
   if (spectatedTurn?.messageId) hydratedIds.add(spectatedTurn.messageId)
 
-  const threadLayout = useMemo(() => {
-    const turnOf = new Map<string, ChatMessage[]>()
-    const rowKeyOf = new Map<string, string>()
-    let question: ChatMessage | null = null
-    let answerKeyed = false
-    for (const message of displayableMessages) {
-      if (message.messageType === 'user' || message.role === 'user') {
-        question = message
-        answerKeyed = false
-        turnOf.set(message.id, [])
-        continue
-      }
-      if (!question) continue
-      turnOf.get(question.id)?.push(message)
-      if (message.messageType === 'agent_response' && !answerKeyed) {
-        answerKeyed = true
-        rowKeyOf.set(message.id, `answer:${question.id}`)
-      }
-    }
-    return { turnOf, rowKeyOf, lastQuestionId: question?.id ?? null }
-  }, [displayableMessages])
+  const conversationId = currentConversation?.id
+  const threadLayout = useMemo(
+    () => threadTurns(displayableMessages, conversationId ?? ''),
+    [displayableMessages, conversationId]
+  )
 
   const {
     getStepsForUserMessage,
@@ -328,7 +318,7 @@ export function useChatAreaController({
   const turnLiveRef = useRef(turnLive)
   turnLiveRef.current = turnLive
 
-  const { handleScroll, handleScrollToLatest, fitAnchorSpacer } = useThreadFollow(scroll, {
+  const { handleScroll, handleScrollToLatest, fitAnchorSpacer, settleAnchorSpacer } = useThreadFollow(scroll, {
     activeConversationId: currentConversation?.id,
     listReady,
     isEmpty,
@@ -337,12 +327,24 @@ export function useChatAreaController({
     stepsPhaseRef,
     reducedMotionRef,
   })
+  useEffect(() => {
+    if (!turnLive) settleAnchorSpacer()
+  }, [turnLive, settleAnchorSpacer])
+  const answerId = useAnsweredQuestion(scroll, {
+    conversationId: currentConversation?.id,
+    messages: displayableMessages,
+    ownTurnRunning: isStreaming && !isForeignTurn,
+    scrollToLatest: handleScrollToLatest,
+  })
+  const lastAnchorRef = useRef<string | null | undefined>(null)
+  const heldAnchorId = goesOnUnder(threadLayout, currentUserMessageId, lastAnchorRef.current)
   const { anchorId } = useThreadAnchor(scroll, {
     conversationId: currentConversation?.id,
     listReady,
     isEmpty,
-    currentUserMessageId,
+    currentUserMessageId: heldAnchorId,
     lastQuestionId: threadLayout.lastQuestionId,
+    answerId,
     unreadDividerBeforeId,
     isForeignTurn,
     spectatingLive,
@@ -352,28 +354,33 @@ export function useChatAreaController({
     fitAnchorSpacer,
   })
 
+  useEffect(() => {
+    lastAnchorRef.current = anchorId
+  }, [anchorId])
+
   const handleContinue = useCallback(() => sendOrPrefill(tChat('thinking.continuePrompt')), [sendOrPrefill, tChat])
 
   const handleErrorRetry = useCallback(
     (messageId: string) => {
       instantExitIdsRef.current.add(messageId)
-      for (const message of messages ?? []) {
+      const shown = messagesRef.current ?? []
+      for (const message of shown) {
         if (message.failed) instantExitIdsRef.current.add(message.id)
       }
-      const question = messages?.findLast((message) => message.messageType === 'user')
+      const question = shown.findLast((message) => message.messageType === 'user')
       if (question) instantExitIdsRef.current.add(question.id)
       retryAtRef.current = performance.now()
       dismissErrorCard(messageId)
       retryLastUserMessage()
     },
-    [retryLastUserMessage, dismissErrorCard, messages]
+    [retryLastUserMessage, dismissErrorCard]
   )
 
   const showTypingPlaceholder = useMemo(() => {
     if (!isStreaming) return false
     const last = displayableMessages[displayableMessages.length - 1]
     if (!last) return false
-    return last.messageType === 'prompt' && !!last.isPromptResponded
+    return last.messageType === 'prompt' && !!last.isPromptResponded && !startsTurn(last)
   }, [isStreaming, displayableMessages])
 
   return {
@@ -384,6 +391,7 @@ export function useChatAreaController({
     isStreaming,
     currentUserMessageId,
     isRecoveryPending,
+    resumableTurnId,
     revealingId,
     turnLive,
     turns,
@@ -393,7 +401,6 @@ export function useChatAreaController({
     t,
     tCollaboration,
     currentUserId,
-    showReasoningSkills,
     shared,
     myRole,
     accessLost,

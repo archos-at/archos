@@ -3,23 +3,13 @@
 import { forwardRef, type HTMLAttributes } from 'react'
 import { cn } from '@/lib/utils'
 
-export interface ViewerSurfaceProps extends HTMLAttributes<HTMLDivElement> {
-  tone?: 'raised' | 'flat'
-}
-
-export const ViewerSurface = forwardRef<HTMLDivElement, ViewerSurfaceProps>(
-  function ViewerSurface({ className, tone = 'raised', ...props }, ref) {
+export const ViewerSurface = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
+  function ViewerSurface({ className, ...props }, ref) {
     return (
       <div
         ref={ref}
         data-slot="viewer-surface"
-        className={cn(
-          'rounded-surface',
-          tone === 'raised'
-            ? 'bg-sheet shadow-md'
-            : 'bg-transparent',
-          className
-        )}
+        className={cn('rounded-surface bg-sheet shadow-md', className)}
         {...props}
       />
     )

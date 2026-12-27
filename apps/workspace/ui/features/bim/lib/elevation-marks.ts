@@ -1,6 +1,6 @@
 import type { CameraPose } from './camera-frame'
 import type { AxisLine } from './plan-axes'
-import type { ModelBox } from './section-axis'
+import type { WorldBox } from '@/lib/annotations/view-frame'
 import type { Vec3 } from './viewpoint'
 
 type Project = (point: Vec3) => { x: number; y: number } | null
@@ -48,7 +48,7 @@ function present<T>(value: T | null): value is T {
 export function levelsOnScreen(
   levels: readonly StoreyLevel[],
   storeyBase: number,
-  box: ModelBox,
+  box: WorldBox,
   project: Project,
   locale: string
 ): ScreenLevel[] {
@@ -73,7 +73,7 @@ export function levelsOnScreen(
 }
 
 /** The axes an elevation looks along: each stands as one vertical line through the model's height. */
-export function axesOnScreen(axes: readonly AxisLine[], box: ModelBox, project: Project, tolerance = 2): ScreenAxis[] {
+export function axesOnScreen(axes: readonly AxisLine[], box: WorldBox, project: Project, tolerance = 2): ScreenAxis[] {
   return axes.flatMap((axis) => {
     const a = project(axis.start)
     const b = project(axis.end)

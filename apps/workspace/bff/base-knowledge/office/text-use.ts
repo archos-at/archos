@@ -48,7 +48,3 @@ export function licenceMarkOf(licenceClass: LicenceClass, terms: KnowledgeTerms,
     quoteMaxChars: typeof cap === 'number' && Number.isInteger(cap) && cap > 0 ? cap : DEFAULT_QUOTE_MAX_CHARS,
   }
 }
-
-export function licenceMarkFields(mark: LicenceMark): { licence_class: LicenceClass; ai_processing_attested: boolean; quote_max_chars: number } {
-  return { licence_class: mark.licenceClass, ai_processing_attested: mark.aiProcessingAttested, quote_max_chars: mark.quoteMaxChars }
-}

@@ -5,10 +5,7 @@ import { describe, test, expect } from 'vitest'
 import {
   citationFromWire,
   citationsFromWireList,
-  dedupeBufferedCitations,
-  mergeCitation,
   normalizeOrigin,
-  sameCitation,
 } from './wire-citation'
 import type { WireCitationSource } from '../types'
 
@@ -83,76 +80,6 @@ describe('citationFromWire — the stored document id', () => {
     expect(citationFromWire(wire(ID)).storedDocumentId).toBe(ID)
     expect(citationFromWire(wire('Plan.pdf')).storedDocumentId).toBeUndefined()
     expect(citationFromWire(wire(null)).storedDocumentId).toBeUndefined()
-  })
-})
-
-describe('sameCitation', () => {
-  test('matches on the document key regardless of the rest', () => {
-    const discovered = citationFromWire(KB_WIRE)
-    const cited = citationFromWire({ citation_key: KB_WIRE.citation_key, content: 'x' }, { isCited: true })
-    expect(sameCitation(discovered, cited)).toBe(true)
-  })
-
-  test('matches URLs that differ only by a trailing slash', () => {
-    const a = citationFromWire({ url: 'https://example.com/a' })
-    const b = citationFromWire({ url: 'https://example.com/a/' })
-    expect(sameCitation(a, b)).toBe(true)
-  })
-
-  test('keeps distinct documents apart', () => {
-    const a = citationFromWire({ citation_key: 'plan.pdf, p.1' })
-    const b = citationFromWire({ citation_key: 'bestandsplan.pdf, p.1' })
-    expect(sameCitation(a, b)).toBe(false)
-  })
-
-  test('keeps the same document at different pages apart when it has no key', () => {
-    const a = citationFromWire({ file_name: 'plan.pdf', page: 1 })
-    const b = citationFromWire({ file_name: 'plan.pdf', page: 4 })
-    expect(sameCitation(a, b)).toBe(false)
-  })
-})
-
-describe('mergeCitation', () => {
-  test('a sparse cited event raises isCited without erasing the rich payload', () => {
-    const discovered = citationFromWire(KB_WIRE)
-    const cited = citationFromWire({ citation_key: KB_WIRE.citation_key }, { isCited: true })
-    const merged = mergeCitation(discovered, cited)
-    expect(merged.isCited).toBe(true)
-    expect(merged.kind).toBe('building_law')
-    expect(merged.title).toBe('OIB-Richtlinie 2')
-    expect(merged.page).toBe(12)
-  })
-
-  test('isCited is sticky once set', () => {
-    const cited = citationFromWire(KB_WIRE, { isCited: true })
-    const rediscovered = citationFromWire(KB_WIRE, { isCited: false })
-    expect(mergeCitation(cited, rediscovered).isCited).toBe(true)
-  })
-
-  test('identity and first-seen time stay with the entry already held', () => {
-    const first = citationFromWire(KB_WIRE, { id: 'first', timestamp: new Date(0) })
-    const later = citationFromWire(KB_WIRE, { id: 'later', timestamp: new Date(1000) })
-    const merged = mergeCitation(first, later)
-    expect(merged.id).toBe('first')
-    expect(merged.timestamp).toEqual(new Date(0))
-  })
-})
-
-describe('dedupeBufferedCitations', () => {
-  const now = new Date(0)
-
-  test('folds a discovery and its later cited event into one row', () => {
-    const rows = dedupeBufferedCitations(
-      [
-        { wire: KB_WIRE, isCited: false },
-        { wire: { citation_key: KB_WIRE.citation_key, content: 'x' }, isCited: true },
-      ],
-      now
-    )
-    expect(rows).toHaveLength(1)
-    expect(rows[0].isCited).toBe(true)
-    expect(rows[0].kind).toBe('building_law')
-    expect(rows[0].page).toBe(12)
   })
 })
 

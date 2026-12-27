@@ -7,7 +7,7 @@ import { InsufficientStorageError, UnprocessableError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { requirePlatformPermission } from '@/lib/authz/platform'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
-import type { AuthorizedSession, UserSession } from '@/lib/auth/types'
+import type { UserSession } from '@/lib/auth/types'
 
 export const STORAGE_QUOTA_EXCEEDED_MESSAGE =
   'This organization has no storage space left. Delete documents or ask an administrator to raise the quota.'
@@ -39,16 +39,6 @@ export interface StorageOverview {
   usage: StorageUsageByScope
   quotaBytes: number | null
   effectiveMaxUploadFileBytes: number
-}
-
-export async function getStorageOverview(session: AuthorizedSession): Promise<StorageOverview> {
-  const [usage, quotaBytes, effectiveMaxUploadFileBytes] = await Promise.all([
-    aggregateStorageUsage(session.organizationId),
-    getStorageQuotaBytes(session.organizationId),
-    getEffectiveMaxUploadBytes(session.organizationId),
-  ])
-
-  return { usage, quotaBytes, effectiveMaxUploadFileBytes }
 }
 
 export async function getOrganizationStorage(organizationId: string): Promise<StorageOverview> {

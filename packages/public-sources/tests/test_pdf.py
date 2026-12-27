@@ -10,6 +10,7 @@ import time
 
 import httpx
 import pytest
+from knowledge_layer_testing.pdf_fixtures import build_pdf
 from public_sources import capture as capture_module
 from public_sources import pdf as pdf_module
 from public_sources import routing
@@ -112,6 +113,15 @@ def test_a_pdf_over_the_page_cap_is_refused():
     with pytest.raises(PdfError) as refused:
         read_pdf(statute_pdf(), max_pages=1)
     assert refused.value.code == "pdf_too_many_pages"
+
+
+def test_a_word_broken_at_the_end_of_a_line_keeps_a_hyphen_a_person_can_quote():
+    line_end = [("R", 11, "Diese Richtlinie gilt nur für den Betriebs-"), ("R", 11, "bau mit mehr als einem Geschoss.")]
+
+    text = read_pdf(build_pdf([line_end])).text or ""
+
+    assert "Betriebs-\nbau" in text
+    assert "\ufffe" not in text
 
 
 @pytest.mark.parametrize(("body", "code"), [(password_pdf(), "pdf_encrypted"), (broken_pdf(), "pdf_malformed")])

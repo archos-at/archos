@@ -38,8 +38,9 @@ const GROSS_AREA_KEYS = ['GrossFloorArea', 'GrossArea']
 const VOLUME_KEYS = ['NetVolume']
 const HEIGHT_KEYS = ['FinishCeilingHeight', 'ClearHeight', 'Height']
 
-function quantity(element: BimElement, keys: readonly string[]): number | null {
-  for (const set of Object.values(element.quantities)) {
+/** The first finite number under one of the keys. */
+export function firstQuantity(quantities: BimElement['quantities'], keys: readonly string[]): number | null {
+  for (const set of Object.values(quantities)) {
     for (const key of keys) {
       const value = set[key]
       if (typeof value === 'number' && Number.isFinite(value)) return value
@@ -67,9 +68,9 @@ export function buildRoomSchedule(
   for (const space of spaces) {
     const storeyName = space.storeyName ?? '(ohne Geschoß)'
     const raw = {
-      netFloorArea: quantity(space, NET_AREA_KEYS),
-      grossFloorArea: quantity(space, GROSS_AREA_KEYS),
-      netVolume: quantity(space, VOLUME_KEYS),
+      netFloorArea: firstQuantity(space.quantities, NET_AREA_KEYS),
+      grossFloorArea: firstQuantity(space.quantities, GROSS_AREA_KEYS),
+      netVolume: firstQuantity(space.quantities, VOLUME_KEYS),
     }
     const row: BimRoomRow = {
       globalId: space.globalId,
@@ -79,7 +80,7 @@ export function buildRoomSchedule(
       netFloorArea: round(raw.netFloorArea),
       grossFloorArea: round(raw.grossFloorArea),
       netVolume: round(raw.netVolume),
-      height: round(quantity(space, HEIGHT_KEYS)),
+      height: round(firstQuantity(space.quantities, HEIGHT_KEYS)),
     }
     exact.set(space.globalId, raw)
     const bucket = byStorey.get(storeyName)
@@ -211,7 +212,7 @@ export function buildQuantityTakeoff(
     const key = material ? `${element.ifcType} · ${material}` : element.ifcType
     const entry = groups.get(key) ?? { elements: 0, value: null, missing: 0 }
     entry.elements += 1
-    const value = quantity(element, [options.quantity])
+    const value = firstQuantity(element.quantities, [options.quantity])
     if (value === null) entry.missing += 1
     else entry.value = (entry.value ?? 0) + value
     groups.set(key, entry)

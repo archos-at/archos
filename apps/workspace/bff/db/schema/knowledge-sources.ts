@@ -29,7 +29,6 @@ export const knowledgeSourceCredentials = pgTable('knowledge_source_credentials'
   setBy: text('set_by').notNull(),
   decisionSource: text('decision_source').$type<PersonDecisionSource>().notNull(),
   setAt: timestamp('set_at', { withTimezone: true }).notNull().defaultNow(),
-  replacedAt: timestamp('replaced_at', { withTimezone: true }),
 })
 
 export const knowledgeSourceMonitorStates = pgTable('knowledge_source_monitor_states', {

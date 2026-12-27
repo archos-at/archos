@@ -5,7 +5,6 @@ import pytest
 
 from agent.knowledge.base import BaseIngestor
 from agent.knowledge.factory import _INGESTOR_REGISTRY
-from agent.knowledge.factory import is_ingestor_registered
 
 
 @pytest.fixture(autouse=True)
@@ -15,8 +14,6 @@ def _import_adapters():
 
 def test_llamaindex_maps_to_an_ingestor_class():
     from knowledge_layer.catalog import KnowledgeCatalog
-
-    assert is_ingestor_registered("llamaindex")
 
     registered = _INGESTOR_REGISTRY["llamaindex"]
 

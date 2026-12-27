@@ -15,14 +15,11 @@ import { installClickHouse } from "./src/data/clickhouse";
 import { installSeaweedFS, type SeaweedFS } from "./src/data/seaweedfs";
 import { installSeaweedFSBackup } from "./src/data/seaweedfs-backup";
 import { installQdrant } from "./src/data/qdrant";
-import { installWorkloadAlerts } from "./src/platform/workload-alerts";
 import { AppWiring, PULL_SECRET_NAME, buildRegistryPullSecret, buildSecrets } from "./src/app/config";
 import { runMigrations } from "./src/app/migrations-job";
-import { buildOnlineIndexes } from "./src/app/online-indexes-job";
 import { runKnowledgeCarry } from "./src/app/knowledge-carry-job";
 import { installBackfills } from "./src/app/backfills";
-import { reconcileAuditSchemas } from "./src/app/audit-schemas-job";
-import { reconcileAuthzCatalog } from "./src/app/workos-authz-jobs";
+import { reconcileAuditSchemas, reconcileAuthzCatalog } from "./src/app/workos-authz-jobs";
 import { installBackend } from "./src/app/backend";
 import { installBackendScaling } from "./src/app/backend-scaling";
 import { installApi } from "./src/app/api";
@@ -45,7 +42,6 @@ import { installBackgroundWorkPostgres } from "./src/data/background-work-pg";
 import { installHatchet, installHatchetNamespace } from "./src/platform/hatchet";
 import { installHatchetNetworkPolicies } from "./src/platform/hatchet-network-policies";
 import { installRabbitmq, installRabbitmqOperator } from "./src/platform/rabbitmq";
-import { installBackgroundWorkAlerts } from "./src/platform/background-work-alerts";
 import { installKeda } from "./src/platform/keda";
 import { installCiRunners } from "./src/platform/ci-runners";
 import { installHttpRoutes } from "./src/app/httproutes";
@@ -130,7 +126,6 @@ const backgroundWorkNs = installHatchetNamespace(provider);
 const backgroundWorkPg = installBackgroundWorkPostgres(cfg, provider, [backgroundWorkNs, postgres.cluster]);
 const rabbitmqOperator = installRabbitmqOperator(provider, [certManager.release]);
 const rabbitmq = installRabbitmq(cfg, provider, [backgroundWorkNs, rabbitmqOperator]);
-installBackgroundWorkAlerts(provider, [backgroundWorkNs]);
 const hatchet = installHatchet(cfg, provider, namespace, backgroundWorkPg.ownerDsn, [
   backgroundWorkNs,
   ...backgroundWorkPg.ready,
@@ -149,7 +144,6 @@ const langfuseQueue = cfg.langfuse.enabled
 const rateLimitStore = cfg.rateLimit.enabled
   ? installRateLimitStore(cfg, provider, namespace)
   : undefined;
-installWorkloadAlerts(provider, namespace);
 const qdrant = installQdrant(cfg, provider, namespace, seaweed.internalEndpoint, [seaweed.bucketInitJob]);
 const pullSecret = buildRegistryPullSecret(cfg, provider, namespace);
 const gotenberg = cfg.gotenberg.enabled
@@ -182,12 +176,10 @@ const wiring: AppWiring = {
 
 const secrets = buildSecrets(wiring);
 
-const onlineIndexes = buildOnlineIndexes(wiring, cfg, secrets, [...postgres.ready, postgres.initJob]);
 const migratedSchema = runMigrations(wiring, cfg, secrets, [
   ...postgres.ready,
   postgres.initJob,
   postgres.pooler,
-  onlineIndexes,
 ]);
 const migrations = postgres.renameRlsRoles([migratedSchema]);
 const backfillsBefore = installBackfills(wiring, cfg, secrets, "before-readers", [migrations, ...qdrant.ready]);

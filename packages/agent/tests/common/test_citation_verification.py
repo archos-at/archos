@@ -15,7 +15,6 @@ from agent.citations.source_identity import source_lane
 from agent.citations.source_identity import source_origin_token
 from agent.citations.text_parsers import _PARSER_REGISTRY
 from agent.citations.text_parsers import register_source_parser
-from agent.citations.verification import cited_document_entries
 from agent.citations.verification import verify_citations
 from agent.citations.wire import source_entry_to_wire
 from agent.common.source_kinds import AGENT_AUTHORED_LANE
@@ -92,12 +91,6 @@ class TestATitleCitationResolves:
         report = "Claim [1].\n\n**Quellen:**\n- [1] OIB-Richtlinie 4, Ausgabe April 2019, S. 5"
         result = verify_citations(report, registry)
         assert len(result.removed_citations) == 1
-
-    def test_the_title_cited_document_counts_as_cited(self, registry):
-        text = "Claim [1].\n\n**Quellen:**\n- [1] OIB-Richtlinie 2.1, Ausgabe Mai 2023, S. 1"
-        assert [entry.citation_key for entry in cited_document_entries(text, registry)] == [
-            "oib-rl_2.1_ausgabe_mai_2023.pdf, p.1"
-        ]
 
 
 class TestNormalizeUrl:
@@ -297,7 +290,7 @@ class TestGenericUrlExtractor:
         ],
     )
     def test_a_status_message_is_not_a_source(self, text):
-        assert extract_sources_from_tool_result("some_tool", text, source_id="some") == []
+        assert extract_sources_from_tool_result("some_tool", text) == []
 
     def test_multiline_content_leading_with_no_results_prefix_survives(self):
         content = (
@@ -307,55 +300,9 @@ class TestGenericUrlExtractor:
             "Title: Bauordnung für Wien\n"
             "Source: https://www.ris.bka.gv.at/eli/lgbl/wi/1930/11\n"
         )
-        entries = extract_sources_from_tool_result("ris_search_tool", content, source_id="ris_search")
+        entries = extract_sources_from_tool_result("ris_search_tool", content)
         assert len(entries) >= 1
         assert any("ris.bka.gv.at" in (e.url or "") for e in entries)
-
-    def test_all_error_batch_output_is_not_citable(self):
-        content = (
-            "## Query: oib richtlinie 2 brandschutz\n"
-            "ERROR: request timed out\n\n"
-            "---\n\n"
-            "## Query: oib richtlinie 6 energie\n"
-            "ERROR: upstream 502"
-        )
-        entries = extract_sources_from_tool_result("web_search", content)
-        assert entries == []
-
-    def test_all_no_results_batch_output_is_not_citable(self):
-        content = (
-            "## Query: first query\n"
-            "Search returned no results.\n\n"
-            "---\n\n"
-            "## Query: second query\n"
-            "Search returned no results."
-        )
-        entries = extract_sources_from_tool_result("web_search", content)
-        assert entries == []
-
-    def test_mixed_batch_output_registers_only_real_sources(self):
-        content = (
-            "## Query: failing query\n"
-            "ERROR: request timed out\n\n"
-            "---\n\n"
-            "## Query: working query\n"
-            '<Document href="https://example.com/real-source">\n<title>\nA page\n</title>\nFound.\n</Document>'
-        )
-        entries = extract_sources_from_tool_result("web_search", content)
-        assert [entry.url for entry in entries] == ["https://example.com/real-source"]
-
-    def test_mixed_batch_with_url_less_success_falls_back_to_tool_result(self):
-        content = (
-            "## Query: failing query\n"
-            "ERROR: request timed out\n\n"
-            "---\n\n"
-            "## Query: working query\n"
-            "OIB Richtlinie 2 regelt den Brandschutz in Bauwerken."
-        )
-        entries = extract_sources_from_tool_result("some_registry_tool", content)
-        assert len(entries) == 1
-        assert entries[0].citation_key == "some_registry_tool"
-        assert entries[0].source_type == "tool_result"
 
     def test_duplicate_urls_deduplicated(self):
         content = "See https://example.com/page and also https://example.com/page for reference."
@@ -404,14 +351,12 @@ class TestGenericUrlExtractor:
 
 class TestParserDispatcher:
     def test_tool_without_content_returns_empty(self):
-        entries = extract_sources_from_tool_result("weather_observation_tool", "   ", source_id="weather")
+        entries = extract_sources_from_tool_result("weather_observation_tool", "   ")
 
         assert entries == []
 
     def test_data_source_tool_without_urls_registers_tool_result_source(self):
-        entries = extract_sources_from_tool_result(
-            "weather_observation_tool", "Visibility: 10 miles", source_id="weather"
-        )
+        entries = extract_sources_from_tool_result("weather_observation_tool", "Visibility: 10 miles")
 
         assert len(entries) == 1
         assert entries[0].url is None
@@ -426,7 +371,7 @@ class TestParserDispatcher:
         )
 
         for tool_name in ("knowledge_search", "ris_lookup", "read_passage"):
-            assert extract_sources_from_tool_result(tool_name, content, source_id="knowledge_layer") == []
+            assert extract_sources_from_tool_result(tool_name, content) == []
 
     def test_a_tool_with_no_parser_still_gives_up_its_urls(self):
         entries = extract_sources_from_tool_result("scholar_search_tool", "Treffer: https://www.oib.or.at/rl2")
@@ -2014,64 +1959,16 @@ class TestQualifiedKeysSurviveVerification:
         is_kl, key = is_knowledge_citation("oib-rl_2_ausgabe_mai_2023.pdf, p.1", None)
         assert (is_kl, key) == (True, "oib-rl_2_ausgabe_mai_2023.pdf, p.1")
 
+    def test_a_filename_inside_another_files_name_resolves_to_the_longer_one(self):
+        registry = SourceRegistry()
+        for name in ("Bauordnung.pdf", "NÖ Bauordnung.pdf"):
+            registry.add(SourceEntry(citation_key=f"{name}, p.3", source_type="knowledge_layer", collection="kb"))
+        assert is_knowledge_citation("NÖ Bauordnung.pdf, p.3", registry) == (True, "NÖ Bauordnung.pdf, p.3")
+
     def test_an_annotation_is_still_trimmed(self):
         is_kl, key = is_knowledge_citation("Plan.pdf (Internal)", self._registry())
         assert is_kl is True
         assert key == "Plan.pdf"
-
-
-class TestCitedDocumentsKeepTheirShelf:
-    @staticmethod
-    def _registry() -> SourceRegistry:
-        registry = SourceRegistry()
-        for collection in ("proj_alpha", "archiv_org1"):
-            registry.add(
-                SourceEntry(
-                    citation_key="Plan.pdf, p.3",
-                    source_type="knowledge_layer",
-                    collection=collection,
-                )
-            )
-        return registry
-
-    def test_the_qualified_shelf_is_the_one_marked_cited(self):
-        report = "Wie im Archivplan [1].\n\n**Quellen:**\n- [1] Plan.pdf (Bürobibliothek), p.3\n"
-        entries = cited_document_entries(report, self._registry())
-        assert [entry.collection for entry in entries] == ["archiv_org1"]
-
-    def test_both_shelves_are_cited_when_the_answer_names_both(self):
-        report = (
-            "Projekt [1] gegen Archiv [2].\n\n"
-            "**Quellen:**\n"
-            "- [1] Plan.pdf (Projektwissen), p.3\n"
-            "- [2] Plan.pdf (Bürobibliothek), p.3\n"
-        )
-        entries = cited_document_entries(report, self._registry())
-        assert {entry.collection for entry in entries} == {"proj_alpha", "archiv_org1"}
-
-    def test_an_unqualified_line_still_cites_one_document(self):
-        report = "Wie im Plan [1].\n\n**Quellen:**\n- [1] Plan.pdf, p.3\n"
-        assert len(cited_document_entries(report, self._registry())) == 1
-
-    def test_pages_of_one_document_are_one_cited_document(self):
-        registry = SourceRegistry()
-        for page in (3, 9):
-            registry.add(
-                SourceEntry(
-                    citation_key=f"Plan.pdf, p.{page}",
-                    source_type="knowledge_layer",
-                    collection="proj_alpha",
-                )
-            )
-        report = "Siehe Plan [1][2].\n\n**Quellen:**\n- [1] Plan.pdf, p.3\n- [2] Plan.pdf, p.9\n"
-        assert len(cited_document_entries(report, registry)) == 1
-
-    def test_a_filename_inside_another_lands_name_is_not_cited(self):
-        registry = SourceRegistry()
-        for name in ("Bauordnung.pdf", "NÖ Bauordnung.pdf"):
-            registry.add(SourceEntry(citation_key=f"{name}, p.3", source_type="knowledge_layer", collection="kb"))
-        report = "Abstand [1].\n\n**Quellen:**\n- [1] NÖ Bauordnung.pdf, p.3\n"
-        assert [entry.citation_key for entry in cited_document_entries(report, registry)] == ["NÖ Bauordnung.pdf, p.3"]
 
 
 class TestBindingStatusComesFromRolesOnly:
@@ -2230,27 +2127,25 @@ class TestAFileListingIsNeverASource:
 
     @pytest.mark.parametrize("tool_name", ["list_files", "knowledge__list_files", "LIST_FILES"])
     def test_a_listing_registers_no_source(self, tool_name):
-        assert extract_sources_from_tool_result(tool_name, self.LISTING, source_id="knowledge") == []
+        assert extract_sources_from_tool_result(tool_name, self.LISTING) == []
 
     def test_a_listing_with_a_link_in_a_summary_registers_none_either(self):
         content = self.LISTING + "\n- Link.pdf · Ordner: X — siehe https://example.org/norm"
         assert extract_sources_from_tool_result("list_files", content) == []
 
 
-class TestTheSessionCacheFromBeforeTheRename:
-    def test_a_cached_entry_with_german_names_reads_as_the_english_ones(self):
+class TestTheSessionCacheOfAnotherRelease:
+    def test_a_field_this_release_does_not_know_is_left_out(self):
         from agent.citations.session import _registry_from_cached_entries
 
         registry = _registry_from_cached_entries(
             [
                 {
                     "citation_key": "oib.pdf, p.3",
-                    "punkt": "3.5.2",
-                    "rank": "landesgesetz",
-                    "binding_status": "verbindlich_erklaert",
+                    "clause": "3.5.2",
+                    "retired_field": "x",
                 }
             ]
         )
         entry = registry._all[0]
-        assert entry.clause == "3.5.2"
-        assert not hasattr(entry, "rank") and not hasattr(entry, "binding_status")
+        assert (entry.citation_key, entry.clause) == ("oib.pdf, p.3", "3.5.2")

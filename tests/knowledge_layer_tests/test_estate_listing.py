@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 from knowledge_layer.browse import FileRow
 from knowledge_layer.estate import glob_files
 from knowledge_layer_testing.estate_listing import ROWS
@@ -116,6 +117,23 @@ async def test_a_glob_limited_to_one_document_finds_that_document() -> None:
     listing = await _backend().glob("*", "/project/Einreichung/Pläne/EP-01_Grundrisse.pdf")
     assert "EP-01_Grundrisse.pdf" in listing.text
     assert "EP-02_Schnitte.pdf" not in listing.text
+
+
+@pytest.mark.parametrize("path", ["/project/Plan", "/project/Plan/"])
+async def test_a_glob_counts_only_the_files_of_the_folder_it_looked_in(path) -> None:
+    rows = [
+        FileRow(file_name="A.pdf", shelf="project", collection="proj_a", folder="Plan"),
+        FileRow(file_name="B.pdf", shelf="project", collection="proj_a", folder="Planung"),
+        FileRow(file_name="C.pdf", shelf="project", collection="proj_a", folder="Planung"),
+    ]
+    listing = await _backend(rows).glob("*.docx", path)
+    assert "(1 file searched)" in listing.text
+
+
+async def test_a_glob_below_law_finds_no_file_of_the_project() -> None:
+    listing = await _backend().glob("*", "/law")
+    assert "oib-rl_2_ausgabe_mai_2023.pdf.md" in listing.text and "(1 searched)" in listing.text
+    assert "/project/" not in listing.text
 
 
 async def test_the_subfolders_of_a_folder_spelled_two_ways_are_all_listed() -> None:

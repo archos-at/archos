@@ -14,10 +14,6 @@ export function forgetArrivals(messageId: string): void {
   for (const key of arrived) if (key.startsWith(prefix)) arrived.delete(key)
 }
 
-export function resetArrivalsForTests(): void {
-  arrived.clear()
-}
-
 const LiveContext = createContext(false)
 
 export const CardSlotLiveProvider = LiveContext.Provider
@@ -55,7 +51,7 @@ export const CardSlot = ({
 
   return (
     <motion.div
-      className={cn('relative mb-3', (!standing || neverComing) && 'overflow-hidden')}
+      className={cn('relative mb-3', (!standing || neverComing) && 'overflow-clip')}
       data-testid={hasCard ? undefined : 'pending-card-slot'}
       aria-busy={shown || neverComing ? undefined : true}
       initial={false}

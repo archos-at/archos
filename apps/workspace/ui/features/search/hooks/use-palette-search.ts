@@ -6,7 +6,7 @@ import type { SearchBody, SearchKind, SearchResponse, SearchScopeQuery } from '@
 import { openedEntry, readRecentOpened, rememberOpened, type OpenedEntry } from '../lib/recent-opened'
 import { postSearch } from '../lib/search-client'
 import { hitHref } from '../lib/search-hrefs'
-import { findHitByHref, parseServerTiming } from '../lib/search-telemetry'
+import { findHitByHref, parseServerTiming, type SearchTelemetrySurface } from '../lib/search-telemetry'
 import { useSearchTracker } from './use-search-tracker'
 
 export const PALETTE_SEARCH_DEBOUNCE_MS = 150
@@ -32,7 +32,7 @@ export function usePaletteSearch(
   text: string,
   scope: SearchScopeQuery,
   enabled: boolean,
-  options: { kinds?: readonly SearchKind[]; limit?: number; currentOnly?: boolean; nearProjectId?: string | null } = {}
+  options: { kinds?: readonly SearchKind[]; limit?: number; currentOnly?: boolean; nearProjectId?: string | null; surface?: SearchTelemetrySurface } = {}
 ): PaletteSearchHandle {
   const [state, setState] = useState<Asked>(IDLE)
   const words = text.trim()
@@ -41,7 +41,7 @@ export function usePaletteSearch(
   const limit = options.limit ?? PALETTE_HITS_PER_KIND
   const currentOnly = options.currentOnly === true
   const nearProjectId = options.nearProjectId ?? null
-  const tracker = useSearchTracker('palette')
+  const tracker = useSearchTracker(options.surface ?? 'palette')
   const [attempt, setAttempt] = useState(0)
   const retry = useCallback(() => setAttempt((count) => count + 1), [])
 

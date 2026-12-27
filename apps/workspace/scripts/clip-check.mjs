@@ -11,7 +11,7 @@
  *   escaped-absolute    an absolutely placed element (screen-reader text) that leaves its scroll box, because the box is
  *                       not `relative`, and stretches a scroll box further out.
  *
- *   node scripts/clip-check.mjs                         Dateien's real-project states, the reasoning graph (`/dev/look`) and the model stage
+ *   node scripts/clip-check.mjs                         Dateien's real-project states, the reasoning graph (`/dev/look`), a document cited fourteen times and the model stage
  *   node scripts/clip-check.mjs '/dev/x?a=1' '/dev/y'   the routes named
  *   node scripts/clip-check.mjs --base=http://localhost:3420   a dev server on another port (default 3311, `task local:previews`)
  *   node scripts/clip-check.mjs --chrome=/path/to/chrome       a Chrome or Chromium binary (default: CHROMIUM_PATH, Playwright's own, the shipped one)
@@ -27,7 +27,7 @@ const BASE = args.find((arg) => arg.startsWith('--base='))?.slice('--base='.leng
 const FILES = '/dev/files-page?project=real&rail=1'
 const STATES = ['', '&brief=open', '&view=list', '&folders=many', '&upload=1', '&q=Bericht', '&folder=r-abgabe', '&folder=r-abgabe-long',
   '&folder=r-deep-5', '&folder=r-test', '&folder=r-grund', '&folder=r-berichte', '&folder=r-berichte&view=list',
-  '&folder=r-berichte&picking=1', '&folder=r-archiv&view=list'].map((state) => `${FILES}${state}`).concat(['/dev/look', '/dev/model-marks'])
+  '&folder=r-berichte&picking=1', '&folder=r-archiv&view=list'].map((state) => `${FILES}${state}`).concat(['/dev/look', '/dev/model-marks', '/dev/derivation?variant=often-cited'])
   .flatMap((route) => [route, `${route}${route.includes('?') ? '&' : '?'}lang=en`])
 const WIDTHS = [[1700, 800], [1440, 900], [1024, 768], [768, 1024], [390, 844]]
 

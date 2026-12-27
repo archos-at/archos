@@ -11,7 +11,7 @@ _UNKNOWN_AS_NULL = {"x-unknown-as-null": True}
 
 class ConfidenceFinding(_Model):
     statement: str = Field(max_length=300)
-    problem: Literal["unbacked", "contradicted"]
+    problem: Literal["unbacked", "contradicted", "omitted", "uncovered"]
     reason: str = Field(max_length=1000)
     source: str = Field(max_length=200)
 

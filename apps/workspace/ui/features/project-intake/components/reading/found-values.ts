@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { pageForReader } from '@/lib/documents/text-file-name'
 import type { DocumentEvidence, IntakeView, Suggestion } from '@/lib/project-intake/types'
 import { documentValues } from './reading-milestones'
 
@@ -18,7 +19,7 @@ export function documentName(fileName: string): string {
 function sourceOf(item: Suggestion): FoundValue['source'] | null {
   const evidence = item.evidence.find((entry): entry is DocumentEvidence => entry.kind === 'document')
   if (!evidence) return null
-  return { fileName: evidence.fileName, name: documentName(evidence.fileName), page: evidence.page }
+  return { fileName: evidence.fileName, name: documentName(evidence.fileName), page: pageForReader(evidence.fileName, evidence.page) ?? null }
 }
 
 export function foundValues(view: IntakeView, arrival: ReadonlyMap<string, number>, limit = 3): FoundValue[] {

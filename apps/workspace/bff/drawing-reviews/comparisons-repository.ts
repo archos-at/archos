@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, isNull, max, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
 import { documentAnnotations } from '@/lib/db/schema/document-annotations'
@@ -13,7 +13,7 @@ import {
 import { MAX_CHANGES_PER_PAGE, revisionChanges } from '@/lib/db/schema/revision-changes'
 import { withTenant } from '@/lib/db/tenant-context'
 
-export const MAX_COMPARISONS_READ = 48
+export const MAX_PAGES_SHOWN = 200
 
 export interface ComparisonPair {
   organizationId: string
@@ -154,19 +154,54 @@ export async function listPairComparisons(pair: ComparisonPair): Promise<Revisio
       .from(revisionComparisons)
       .where(pairOnly(pair))
       .orderBy(revisionComparisons.page)
-      .limit(MAX_COMPARISONS_READ)
   )
 }
 
-export async function listComparisons(organizationId: string, documentId: string): Promise<RevisionComparisonRow[]> {
-  return withTenant({ organizationId }, () =>
+export async function listShownPages(pair: ComparisonPair): Promise<{ pages: RevisionComparisonRow[]; cut: boolean }> {
+  const rows = await withTenant({ organizationId: pair.organizationId }, () =>
     getDb()
       .select()
       .from(revisionComparisons)
-      .where(and(eq(revisionComparisons.organizationId, organizationId), eq(revisionComparisons.documentId, documentId)))
-      .orderBy(desc(revisionComparisons.createdAt), revisionComparisons.page)
-      .limit(MAX_COMPARISONS_READ)
+      .where(pairOnly(pair))
+      .orderBy(sql`${revisionComparisons.state} = 'aligned'`, revisionComparisons.page)
+      .limit(MAX_PAGES_SHOWN + 1)
   )
+  return { pages: rows.slice(0, MAX_PAGES_SHOWN).sort((a, b) => a.page - b.page), cut: rows.length > MAX_PAGES_SHOWN }
+}
+
+export async function findCurrentPair(organizationId: string, documentId: string, publishedVersionId: string | null): Promise<ComparisonPair | null> {
+  const { versionId, olderDocumentId, olderVersionId } = revisionComparisons
+  const [newest] = await withTenant({ organizationId }, () =>
+    getDb()
+      .select({ versionId, olderDocumentId, olderVersionId })
+      .from(revisionComparisons)
+      .where(
+        and(
+          eq(revisionComparisons.organizationId, organizationId),
+          eq(revisionComparisons.documentId, documentId),
+          publishedVersionId === null ? undefined : eq(versionId, publishedVersionId)
+        )
+      )
+      .orderBy(desc(revisionComparisons.createdAt), revisionComparisons.page)
+      .limit(1)
+  )
+  return newest ? { organizationId, documentId, ...newest } : null
+}
+
+export async function countDifferencesByVersion(organizationId: string, documentId: string): Promise<Array<{ versionId: string; changes: number }>> {
+  const { versionId, olderDocumentId, olderVersionId, createdAt, state, differences } = revisionComparisons
+  const rows = await withTenant({ organizationId }, () =>
+    getDb()
+      .selectDistinctOn([versionId], {
+        versionId,
+        changes: sql<number>`coalesce(sum(${differences}) FILTER (WHERE ${state} = 'aligned'), 0)::int`,
+      })
+      .from(revisionComparisons)
+      .where(and(eq(revisionComparisons.organizationId, organizationId), eq(revisionComparisons.documentId, documentId), isNotNull(versionId)))
+      .groupBy(versionId, olderDocumentId, olderVersionId)
+      .orderBy(versionId, desc(max(createdAt)))
+  )
+  return rows.flatMap((row) => (row.versionId ? [{ versionId: row.versionId, changes: row.changes }] : []))
 }
 
 /** Which differences of a comparison already are items, or are held by an Anmerkung's change, so running it again writes none twice. */

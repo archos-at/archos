@@ -31,7 +31,7 @@ vi.mock('./repository', () => ({
   listIssueReplies: vi.fn(),
   listIssuesOfConversation: vi.fn(),
   insertProjectIssue: vi.fn(),
-  listOpenProjectIssues: vi.fn(),
+  listProjectIssues: vi.fn(),
   updateProjectIssue: vi.fn(),
 }))
 
@@ -102,6 +102,13 @@ describe('handing an answer over', () => {
       metadata: { citations: { v: 1, sources: [] } },
     })
     expect(onIssueHeld).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ assigneeUserId: 'bert', previous: null }))
+  })
+
+  it('hands it to the caller for "me"', async () => {
+    await handOverAnswer(sessionOf('bert'), 'p1', { ...FROM, assigneeUserId: 'me' })
+    expect(vi.mocked(insertProjectIssue).mock.calls[0][0]).toMatchObject({ assigneeUserId: 'bert', createdBy: 'bert' })
+    await changeProjectIssue(sessionOf('anna'), 'p1', 'i1', { assigneeUserId: 'me' })
+    expect(vi.mocked(updateProjectIssue).mock.calls[0][4]).toMatchObject({ assigneeUserId: 'anna' })
   })
 
   const refusals: [string, () => void, object][] = [

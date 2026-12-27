@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { GroundingSnapshot, TaskGroundingView } from '@/lib/tasks/grounding'
-import { groundingChange, latestVersionDate, newerSinceRun } from './grounding-diff'
+import { groundingChange, newerSinceRun } from './grounding-diff'
 
 const A = '00000000-0000-4000-8000-00000000000a'
 const B = '00000000-0000-4000-8000-00000000000b'
@@ -53,11 +53,5 @@ describe('newerSinceRun', () => {
     }
     const run = snap([[A, 'v1', '2026-12-01'], [B, 'v1', '2026-12-01'], [C, 'v1', '2026-12-01']])
     expect(newerSinceRun(grounding, run)).toEqual([{ documentId: A, name: 'A', readLabel: 'v1', versionLabel: 'Index E' }])
-  })
-})
-
-describe('latestVersionDate', () => {
-  it('is the newest version date the run read', () => {
-    expect(latestVersionDate(snap([[A, 'v1', '2026-11-28'], [B, 'v1', '2026-12-01']]))).toBe('2026-12-01')
   })
 })

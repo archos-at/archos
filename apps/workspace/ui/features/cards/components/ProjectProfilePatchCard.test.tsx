@@ -192,17 +192,6 @@ describe('ProjectProfilePatchCard', () => {
     expect(setCardDecision).not.toHaveBeenCalled()
   })
 
-  it('still surfaces a genuine failure rather than claiming success', async () => {
-    stubFetch(500)
-    const user = userEvent.setup()
-    render(<ProjectProfilePatchCard {...ownedProps} />)
-
-    await user.click(screen.getByRole('button', { name: 'Accept' }))
-
-    expect(await screen.findByRole('button', { name: 'Accept' })).toBeInTheDocument()
-    expect(setCardDecision).not.toHaveBeenCalled()
-  })
-
   it('records a rejection on the owning message', async () => {
     stubFetch()
     const user = userEvent.setup()

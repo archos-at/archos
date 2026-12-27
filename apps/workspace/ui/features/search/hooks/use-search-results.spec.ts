@@ -66,4 +66,21 @@ describe('a section’s further pages', () => {
     await waitFor(() => expect(result.current.sections.document?.loadingMore).toBe(false))
     expect(ids(result.current.sections.document?.hits)).toEqual(ids(SEARCH_FIXTURE_DOCUMENTS.slice(0, 5)))
   })
+
+  it('asks for no further page while a new question is open, and goes on from its first page after that', async () => {
+    const { result, rerender } = renderHook(({ body }) => useSearchResults(SCOPE, body), { initialProps: { body: BODY } })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    let answer = (_response: SearchResponse): void => {}
+    postSearch.mockImplementation((_scope, body) =>
+      body.cursor ? Promise.resolve(page(SEARCH_FIXTURE_DOCUMENTS.slice(3, 6), null)) : new Promise((resolve) => (answer = resolve))
+    )
+    rerender({ body: { ...BODY, text: 'Fluchtweg' } })
+    await act(async () => result.current.loadMore('document'))
+    expect(postSearch.mock.calls.filter(([, body]) => body.cursor)).toHaveLength(0)
+
+    await act(async () => answer(FIRST))
+    await act(async () => result.current.loadMore('document'))
+    await waitFor(() => expect(ids(result.current.sections.document?.hits)).toEqual(ids(SEARCH_FIXTURE_DOCUMENTS.slice(0, 6))))
+  })
 })

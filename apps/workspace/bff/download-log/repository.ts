@@ -1,7 +1,9 @@
 import 'server-only'
 import type { ProjectStatus } from '@/lib/projects/project-status'
-import { and, desc, eq, gte, ilike, lt, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, ilike, sql, type SQL } from 'drizzle-orm'
+import type { DayInZone } from '@/lib/day-bound'
 import { getDb } from '@/lib/db'
+import { fromDayOn, throughDayOn } from '@/lib/db/predicates'
 import { withTenant } from '@/lib/db/tenant-context'
 import { modernizeDocumentScope } from '@/lib/db/schema/documents'
 import { ACCESS_LOG_MAX_LIMIT } from './kinds'
@@ -23,8 +25,8 @@ export interface AccessLogFilter {
   userId?: string
   documentId?: string
   documentName?: string
-  from?: Date
-  to?: Date
+  from?: DayInZone
+  to?: DayInZone
   kind?: DownloadLogKind
   readable?: ReadableFolders
 }
@@ -87,8 +89,8 @@ function conditions(filter: AccessLogFilter, cursor: AccessLogCursor | null): SQ
   if (filter.userId) found.push(eq(documentAccessLog.userId, filter.userId))
   if (filter.documentId) found.push(eq(documentAccessLog.documentId, filter.documentId))
   if (filter.documentName) found.push(ilike(documentAccessLog.documentName, likePattern(filter.documentName)))
-  if (filter.from) found.push(gte(documentAccessLog.occurredAt, filter.from))
-  if (filter.to) found.push(lt(documentAccessLog.occurredAt, filter.to))
+  if (filter.from) found.push(fromDayOn(documentAccessLog.occurredAt, filter.from))
+  if (filter.to) found.push(throughDayOn(documentAccessLog.occurredAt, filter.to))
   if (filter.kind) found.push(eq(documentAccessLog.kind, filter.kind))
   if (filter.readable) found.push(readableCondition(filter.readable))
   if (cursor) {

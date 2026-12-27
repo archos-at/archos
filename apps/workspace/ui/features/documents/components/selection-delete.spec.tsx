@@ -38,7 +38,7 @@ function renderHarness(keys?: SelectionKey[], mayWriteFolder?: (folderId: string
   const binMany = vi.fn(async () => undefined)
   const exit = vi.fn()
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Harness binMany={binMany} exit={exit} keys={keys} mayWriteFolder={mayWriteFolder} />
     </I18nProvider>
   )

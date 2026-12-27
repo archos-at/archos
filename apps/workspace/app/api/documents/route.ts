@@ -7,13 +7,15 @@ import { documentListOptions, documentListQuerySchema } from '@/lib/documents/li
 import { withNewestRevision } from '@/lib/documents/shown-revision-links'
 import { shelfOf } from '@/lib/documents/shelf-scope'
 import { listOfficeShelf } from '@/lib/office-shelf/service'
+import { officeSince } from '@/lib/organizations/office-since'
 import { listPersonalShelf } from '@/lib/personal-shelf/service'
 
 export const GET = apiRoute(
   async ({ session, request }) => {
     const { scope, projectId, includeStandards, ...filter } = parseQuery(request, documentListQuerySchema)
     const shelf = shelfOf({ scope, projectId }, request, session)
-    const options = documentListOptions(filter)
+    const since = await officeSince(session.organizationId, filter.since)
+    const options = documentListOptions(filter, since)
     const { documents, ...page } =
       shelf.kind === 'project'
         ? await listDocumentsPage(session, shelf.projectId, options, withNearestSpelling)
@@ -21,7 +23,7 @@ export const GET = apiRoute(
           ? await listPersonalShelf(session, options, withNearestSpelling)
           : await listOfficeShelf(session, { ...options, includeStandards: includeStandards === 'true' }, withNearestSpelling)
     const officeShelf = shelf.kind === 'office_shelf' && isOfficeStandardsEnabled(session)
-    return { ...page, documents: await toDocumentWireRows(session.organizationId, await withNewestRevision(session, shelf, documents), { officeShelf }) }
+    return { ...page, ...(since ? { since: since.day } : {}), documents: await toDocumentWireRows(session, await withNewestRevision(session, shelf, documents), { officeShelf }) }
   },
   {
     authz: {

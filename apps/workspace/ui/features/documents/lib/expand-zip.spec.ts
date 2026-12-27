@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { strToU8, zipSync } from 'fflate'
 import { zipOfRawNames } from '@/test-utils/zip-raw-names'
 import { stampRelativePath } from './dropped-entries'
-import { MAX_ZIP_ENTRIES, expandZips } from './expand-zip'
+import { expandZips } from './expand-zip'
+import { MAX_ZIP_ENTRIES } from './zip-admission'
 import { isZipArchive, withZipAccepted } from './zip-types'
 
 const text = (value: string): Uint8Array => strToU8(value)

@@ -82,13 +82,12 @@ const Preview: FC = () => {
           <ReasoningFlow
             steps={steps}
             userQuestion="Welcher Index und welche Fläche hat Top 1 im Grundriss 1. OG?"
-            answerConfidence="medium"
           />
         </div>
       </Scenario>
       <Scenario id="measure" title="Gemessen" note="drawing_measure in der Herleitung: lichte Breite mit geschätztem, Abstand mit bestätigtem Maßstab, eine Fläche aus einer Maßzahl, und eine Messung ohne Zahl.">
         <div className="border-base rounded-lg border px-2 pb-3 pt-3 sm:px-4">
-          <ReasoningFlow steps={measured} userQuestion="Wie breit ist der Gang im 1. OG?" answerConfidence="medium" />
+          <ReasoningFlow steps={measured} userQuestion="Wie breit ist der Gang im 1. OG?" />
         </div>
       </Scenario>
     </main>
@@ -97,7 +96,7 @@ const Preview: FC = () => {
 
 export default function LookPreviewPage() {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Preview />
     </I18nProvider>
   )

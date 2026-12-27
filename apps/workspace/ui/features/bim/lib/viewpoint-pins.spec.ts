@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { notifyFrame, onFrameOf, pinPoints, placePins, unionCentre } from './viewpoint-pins'
+import { describe, expect, it } from 'vitest'
+import { pinPoints, placePins, unionCentre } from './viewpoint-pins'
 
 const SIZE = { width: 800, height: 600 }
 
@@ -53,6 +53,13 @@ describe('pinPoints', () => {
     expect(points.get('m2')).toEqual({ x: 2, y: 3, z: 1 })
   })
 
+  it('stands on top of the element, no higher than the cut, or at its foot', () => {
+    const at = (stands: 'foot' | 'top', cutAt?: number) => pinPoints([{ id: 'p', world: null, globalIds: ['a'], stands }], null, () => box, cutAt).get('p')?.y
+    expect([at('top'), at('top', 3), at('foot')]).toEqual([6, 3, 0])
+    const above = { min: { x: 0, y: 3, z: 0 }, max: { x: 1, y: 6, z: 1 } }
+    expect(pinPoints([{ id: 'p', world: null, globalIds: ['a'], stands: 'top' }], null, () => above, 1).has('p')).toBe(false)
+  })
+
   it('leaves out a pin with neither', () => {
     expect(
       pinPoints([{ id: 'm3', world: null, globalIds: ['missing'] }], null, () => null).has('m3')
@@ -86,23 +93,5 @@ describe('placePins', () => {
     )
     for (const id of ['behind', 'outside', 'unknown'])
       expect(child(layer, id).style.visibility).toBe('hidden')
-  })
-})
-
-describe('the frame hook', () => {
-  afterEach(() => vi.restoreAllMocks())
-
-  it('calls the listener of that canvas each frame, and no more once it is gone', () => {
-    const canvas = {}
-    const listener = vi.fn()
-    const off = onFrameOf(canvas, listener)
-    const project = () => null
-    notifyFrame(canvas, project, SIZE)
-    notifyFrame({}, project, SIZE)
-    expect(listener).toHaveBeenCalledTimes(1)
-    expect(listener).toHaveBeenCalledWith(project, SIZE)
-    off()
-    notifyFrame(canvas, project, SIZE)
-    expect(listener).toHaveBeenCalledTimes(1)
   })
 })

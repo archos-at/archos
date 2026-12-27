@@ -17,12 +17,11 @@ export class XhrUploadError extends Error {
 
 class SignedOutUploadError extends XhrUploadError {}
 
-export type XhrNetworkFailure = 'network' | 'stalled' | 'timeout'
+export type XhrNetworkFailure = 'network' | 'stalled'
 
 const NETWORK_MESSAGES: Record<XhrNetworkFailure, string> = {
   network: 'Upload failed: network error',
   stalled: 'Upload failed: the connection stalled',
-  timeout: 'Upload failed: timed out',
 }
 
 export class XhrNetworkError extends Error {
@@ -39,13 +38,9 @@ export class XhrNetworkError extends Error {
 export interface XhrUploadOptions {
   url: string
   body: FormData | Blob | ArrayBuffer | string
-  method?: string
-  headers?: Record<string, string>
   onProgress?: (loaded: number, total: number) => void
   signal?: AbortSignal
-  timeoutMs?: number
   stallTimeoutMs?: number
-  responseTimeoutMs?: number
   networkRetries?: number
   retryDelayMs?: (attempt: number) => number
 }
@@ -73,7 +68,7 @@ export async function xhrUpload(options: XhrUploadOptions): Promise<string> {
         attempt--
         continue
       }
-      const resendable = error instanceof XhrNetworkError && error.reason !== 'timeout' && !error.delivered
+      const resendable = error instanceof XhrNetworkError && !error.delivered
       if (!resendable || attempt >= retries) throw error
       await waitToResend(delayOf(attempt), options.signal)
     }
@@ -103,17 +98,7 @@ function waitToResend(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 function sendOnce(options: XhrUploadOptions): Promise<string> {
-  const {
-    url,
-    body,
-    method = 'POST',
-    headers,
-    onProgress,
-    signal,
-    timeoutMs = 0,
-    stallTimeoutMs = DEFAULT_STALL_TIMEOUT_MS,
-    responseTimeoutMs = 0,
-  } = options
+  const { url, body, onProgress, signal, stallTimeoutMs = DEFAULT_STALL_TIMEOUT_MS } = options
 
   return new Promise<string>((resolve, reject) => {
     if (signal?.aborted) {
@@ -122,13 +107,7 @@ function sendOnce(options: XhrUploadOptions): Promise<string> {
     }
 
     const xhr = new XMLHttpRequest()
-    xhr.open(method, url, true)
-
-    for (const [name, value] of Object.entries(headers ?? {})) {
-      xhr.setRequestHeader(name, value)
-    }
-
-    if (timeoutMs > 0) xhr.timeout = timeoutMs
+    xhr.open('POST', url, true)
 
     let stalled = false
     let watch: ReturnType<typeof setTimeout> | null = null
@@ -158,7 +137,7 @@ function sendOnce(options: XhrUploadOptions): Promise<string> {
     let delivered = false
     const bodySent = () => {
       delivered = true
-      watchFor(responseTimeoutMs)
+      unwatch()
     }
 
     xhr.upload.addEventListener('progress', (event) => {
@@ -190,10 +169,6 @@ function sendOnce(options: XhrUploadOptions): Promise<string> {
 
     xhr.addEventListener('error', () => {
       settle(() => reject(new XhrNetworkError('network', delivered)))
-    })
-
-    xhr.addEventListener('timeout', () => {
-      settle(() => reject(new XhrNetworkError('timeout', delivered)))
     })
 
     xhr.addEventListener('abort', () => {

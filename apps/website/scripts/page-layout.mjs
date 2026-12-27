@@ -1,10 +1,13 @@
-/** Runs in the page: what makes a phone lay the site out off-centre, and motion a reveal replaces. */
+/** Runs in the page: what makes a screen lay the site out off-centre, a header link on two lines, and motion a reveal replaces. */
 export function layoutFaults(width) {
   const name = (el) => `${el.tagName.toLowerCase()}${el.classList.length ? `.${[...el.classList].join('.')}` : ''}`
   const faults = []
   if (document.documentElement.scrollWidth > width) {
     const wide = [...document.body.querySelectorAll('*')].filter((el) => el.getBoundingClientRect().right > width + 1).slice(0, 3)
     faults.push(`page is ${document.documentElement.scrollWidth}px wide on a ${width}px screen: ${wide.map(name).join(', ')} reaches past it`)
+  }
+  for (const link of document.querySelectorAll('.ui-nav .ui-nav-link')) {
+    if (link.getClientRects().length > 1) faults.push(`header link "${link.textContent.trim()}" breaks onto ${link.getClientRects().length} lines`)
   }
   for (const block of document.querySelectorAll('[data-reveal]:not([data-reveal="parts"])')) {
     const reveal = block.getAttribute('data-reveal')

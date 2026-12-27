@@ -4,13 +4,14 @@ import re
 from pathlib import Path
 from typing import Any
 
-import ifcopenshell
 import pytest
 from ifc_spatial import fire
 from ifc_spatial.briefing import classify_rooms
 from ifc_spatial.model import SpatialModel
 from ifc_spatial.model import UnknownElementError
 from ifc_spatial.model import WrongKindError
+from ifc_writer import Writer as _Writer
+from ifc_writer import gid as _gid
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 SAMPLE_HOUSE = FIXTURES / "Ifc4_SampleHouse.ifc"
@@ -51,133 +52,6 @@ def _adjacent_of(model: SpatialModel, space: str) -> list[Any]:
     from ifc_spatial import operators as op
 
     return op.adjacent_spaces(model, space).value or []
-
-
-def _gid(tag: str) -> str:
-    return f"1Brand{tag}".ljust(22, "0")[:22]
-
-
-class _Writer:
-    def __init__(self, name: str) -> None:
-        self.file = ifcopenshell.file(schema="IFC4")
-        f = self.file
-        self.z = f.create_entity("IfcDirection", DirectionRatios=(0.0, 0.0, 1.0))
-        self.x = f.create_entity("IfcDirection", DirectionRatios=(1.0, 0.0, 0.0))
-        axes = f.create_entity(
-            "IfcAxis2Placement3D",
-            Location=f.create_entity("IfcCartesianPoint", Coordinates=(0.0, 0.0, 0.0)),
-            Axis=self.z,
-            RefDirection=self.x,
-        )
-        self.context = f.create_entity(
-            "IfcGeometricRepresentationContext",
-            ContextType="Model",
-            CoordinateSpaceDimension=3,
-            Precision=1e-5,
-            WorldCoordinateSystem=axes,
-        )
-        self.placement = f.create_entity("IfcLocalPlacement", RelativePlacement=axes)
-        units = f.create_entity(
-            "IfcUnitAssignment",
-            Units=[
-                f.create_entity("IfcSIUnit", UnitType="LENGTHUNIT", Name="METRE"),
-                f.create_entity("IfcSIUnit", UnitType="AREAUNIT", Name="SQUARE_METRE"),
-                f.create_entity("IfcSIUnit", UnitType="VOLUMEUNIT", Name="CUBIC_METRE"),
-            ],
-        )
-        self.project = f.create_entity(
-            "IfcProject",
-            GlobalId=_gid("Project"),
-            Name=name,
-            RepresentationContexts=[self.context],
-            UnitsInContext=units,
-        )
-
-    def box(self, name: str, coords: tuple[float, float, float, float, float, float]) -> Any:
-        x0, x1, y0, y1, z0, z1 = coords
-        f = self.file
-        profile = f.create_entity(
-            "IfcRectangleProfileDef",
-            ProfileType="AREA",
-            ProfileName=name,
-            Position=f.create_entity(
-                "IfcAxis2Placement2D",
-                Location=f.create_entity("IfcCartesianPoint", Coordinates=((x0 + x1) / 2, (y0 + y1) / 2)),
-            ),
-            XDim=x1 - x0,
-            YDim=y1 - y0,
-        )
-        solid = f.create_entity(
-            "IfcExtrudedAreaSolid",
-            SweptArea=profile,
-            Position=f.create_entity(
-                "IfcAxis2Placement3D",
-                Location=f.create_entity("IfcCartesianPoint", Coordinates=(0.0, 0.0, z0)),
-                Axis=self.z,
-                RefDirection=self.x,
-            ),
-            ExtrudedDirection=self.z,
-            Depth=z1 - z0,
-        )
-        return f.create_entity(
-            "IfcProductDefinitionShape",
-            Representations=[
-                f.create_entity(
-                    "IfcShapeRepresentation",
-                    ContextOfItems=self.context,
-                    RepresentationIdentifier="Body",
-                    RepresentationType="SweptSolid",
-                    Items=[solid],
-                )
-            ],
-        )
-
-    def product(self, cls: str, tag: str, name: str, coords: Any = None, **extra: Any) -> Any:
-        return self.file.create_entity(
-            cls,
-            GlobalId=_gid(tag),
-            Name=name,
-            ObjectPlacement=self.placement,
-            Representation=None if coords is None else self.box(name, coords),
-            **extra,
-        )
-
-    def curve(self, corners: list[tuple[float, float]], identifier: str) -> Any:
-        points = [self.file.create_entity("IfcCartesianPoint", Coordinates=c) for c in corners]
-        return self.file.create_entity(
-            "IfcProductDefinitionShape",
-            Representations=[
-                self.file.create_entity(
-                    "IfcShapeRepresentation",
-                    ContextOfItems=self.context,
-                    RepresentationIdentifier=identifier,
-                    RepresentationType="Curve2D",
-                    Items=[self.file.create_entity("IfcPolyline", Points=points)],
-                )
-            ],
-        )
-
-    def pset(self, tag: str, name: str, properties: list[tuple[str, str, Any]], elements: list[Any]) -> None:
-        f = self.file
-        values = [
-            f.create_entity("IfcPropertySingleValue", Name=key, NominalValue=f.create_entity(kind, value))
-            for key, kind, value in properties
-        ]
-        f.create_entity(
-            "IfcRelDefinesByProperties",
-            GlobalId=_gid(f"Def{tag}"),
-            RelatedObjects=elements,
-            RelatingPropertyDefinition=f.create_entity(
-                "IfcPropertySet", GlobalId=_gid(f"Pset{tag}"), Name=name, HasProperties=values
-            ),
-        )
-
-    def rel(self, cls: str, tag: str, **kwargs: Any) -> Any:
-        return self.file.create_entity(cls, GlobalId=_gid(tag), **kwargs)
-
-    def write(self, path: Path) -> SpatialModel:
-        self.file.write(str(path))
-        return SpatialModel(str(path))
 
 
 OFFICE_01 = _gid("Space01")
@@ -440,6 +314,38 @@ def test_modelled_terrain_beats_the_lowest_floor_and_changes_the_number(tmp_path
     assert answer.value["escape_level"] == pytest.approx(5.0, abs=1e-6)
     assert 0.0 in [entry["z"] for entry in ground["candidates"]]
     assert not any("Kein Geländemodell" in reason for reason in answer.because)
+
+
+def test_terrain_on_another_height_datum_is_not_subtracted_from_the_storeys(tmp_path: Path) -> None:
+    w = _Writer("Geschosse auf Meereshoehe")
+    site = w.file.create_entity(
+        "IfcSite",
+        GlobalId=BAUPLATZ,
+        Name="Bauplatz mit Gelaendemodell",
+        ObjectPlacement=w.placement,
+        Representation=w.box("Gelaende", (-10.0, 20.0, -10.0, 20.0, -1.0, 0.0)),
+        CompositionType="ELEMENT",
+    )
+    building = w.product("IfcBuilding", "Building", "Haus", CompositionType="ELEMENT")
+    eg = w.product("IfcBuildingStorey", "StoreyEG", "Erdgeschoss", CompositionType="ELEMENT", Elevation=440.0)
+    og = w.product("IfcBuildingStorey", "StoreyOG", "Obergeschoss", CompositionType="ELEMENT", Elevation=443.0)
+    unten = w.product("IfcSpace", "Space01", "R.01", (0.0, 4.0, 0.0, 5.0, 0.0, 2.8), LongName="Buero 01")
+    oben = w.product("IfcSpace", "Space02", "R.02", (0.0, 4.0, 0.0, 5.0, 3.0, 5.8), LongName="Buero 02")
+    w.rel("IfcRelAggregates", "Aggr1", RelatingObject=w.project, RelatedObjects=[site])
+    w.rel("IfcRelAggregates", "Aggr2", RelatingObject=site, RelatedObjects=[building])
+    w.rel("IfcRelAggregates", "Aggr3", RelatingObject=building, RelatedObjects=[eg, og])
+    w.rel("IfcRelAggregates", "Aggr4", RelatingObject=eg, RelatedObjects=[unten])
+    w.rel("IfcRelAggregates", "Aggr5", RelatingObject=og, RelatedObjects=[oben])
+
+    answer = fire.escape_level(w.write(tmp_path / "meereshoehe.ifc"))
+
+    assert answer.value["escape_level"] == pytest.approx(3.0, abs=1e-6)
+    ground = answer.value["groundReference"]
+    assert ground["from"] == [EG]
+    assert [entry["z"] for entry in ground["candidates"]] == [440.0]
+    assert "verschiedenen Höhenbezügen" in answer.caveat
+    assert not any("Kein Geländemodell" in reason for reason in answer.because)
+    assert answer.confidence < 0.85
 
 
 def test_escape_level_never_names_a_building_class(office: SpatialModel, house: SpatialModel) -> None:
@@ -870,6 +776,94 @@ def test_an_annotation_is_the_second_route_to_a_boundary(tmp_path: Path) -> None
     assert "NICHT geschlossen" in answer.caveat
     assert "zu GROSS" in answer.caveat
     assert answer.value["outside"] is None
+
+
+def _wall_beside(path: Path, boundary: Any) -> Any:
+    w = _Writer("Wand an der Grenze")
+    site = w.file.create_entity(
+        "IfcSite",
+        GlobalId=BAUPLATZ,
+        Name="Bauplatz",
+        ObjectPlacement=w.placement,
+        Representation=w.curves(boundary(w), "FootPrint"),
+        CompositionType="ELEMENT",
+    )
+    wall = w.product("IfcWall", "Wall01", "Aussenwand", (0.0, 10.0, 0.0, 0.3, 0.0, 3.0))
+    w.rel("IfcRelAggregates", "Aggr1", RelatingObject=w.project, RelatedObjects=[site])
+    w.rel("IfcRelContainedInSpatialStructure", "Cont1", RelatingStructure=site, RelatedElements=[wall])
+    answer = fire.distance_to_site_boundary(w.write(path / "wand.ifc"))
+    assert answer.decidable
+    return answer
+
+
+def _indexed(w: _Writer, corners: list[tuple[float, float]], segments: list[tuple[str, tuple[int, ...]]]) -> Any:
+    return w.file.create_entity(
+        "IfcIndexedPolyCurve",
+        Points=w.file.create_entity("IfcCartesianPointList2D", CoordList=corners),
+        Segments=[w.file.create_entity(kind, indices) for kind, indices in segments],
+    )
+
+
+def test_a_plot_corner_that_points_at_the_middle_of_a_wall_is_the_nearest_point(tmp_path: Path) -> None:
+    corners = [(5.0, -1.0), (30.0, -20.0), (30.0, 30.0), (-20.0, 30.0), (-20.0, -20.0), (5.0, -1.0)]
+    answer = _wall_beside(tmp_path, lambda w: [w.polyline(corners)])
+    assert answer.value["distance"] == pytest.approx(1.0, abs=1e-6)
+    assert answer.value["nearest"]["pointOnElement"] == pytest.approx([5.0, 0.0], abs=1e-6)
+    assert answer.value["nearest"]["pointOnBoundary"] == pytest.approx([5.0, -1.0], abs=1e-6)
+    assert answer.value["outside"] is False
+
+
+def test_a_boundary_that_crosses_a_wall_is_at_no_distance_and_part_of_the_wall_is_outside(tmp_path: Path) -> None:
+    corners = [(5.0, -20.0), (30.0, -20.0), (30.0, 30.0), (5.0, 30.0), (5.0, -20.0)]
+    answer = _wall_beside(tmp_path, lambda w: [w.polyline(corners)])
+    assert answer.value["distance"] == 0.0
+    assert answer.value["outside"] is True
+    assert "schneidet" in answer.caveat
+
+
+def test_a_wall_that_stands_on_the_boundary_is_not_outside(tmp_path: Path) -> None:
+    corners = [(-5.0, 0.0), (15.0, 0.0), (15.0, 30.0), (-5.0, 30.0), (-5.0, 0.0)]
+    answer = _wall_beside(tmp_path, lambda w: [w.polyline(corners)])
+    assert (answer.value["distance"], answer.value["outside"]) == (0.0, False)
+
+
+def test_the_segment_that_closes_an_indexed_curve_is_part_of_the_boundary(tmp_path: Path) -> None:
+    corners = [(-20.0, -1.0), (-20.0, 30.0), (40.0, 30.0), (40.0, -1.0)]
+    answer = _wall_beside(tmp_path, lambda w: [_indexed(w, corners, [("IfcLineIndex", (1, 2, 3, 4, 1))])])
+    assert answer.value["distance"] == pytest.approx(1.0, abs=1e-6)
+    assert answer.value["boundary"]["closed"] is True
+
+
+def test_an_arc_in_a_boundary_is_measured_where_it_bulges(tmp_path: Path) -> None:
+    corners = [(-5.0, -10.0), (5.0, -1.0), (15.0, -10.0), (15.0, 30.0), (-5.0, 30.0)]
+    segments = [("IfcArcIndex", (1, 2, 3)), ("IfcLineIndex", (3, 4, 5, 1))]
+    answer = _wall_beside(tmp_path, lambda w: [_indexed(w, corners, segments)])
+    assert answer.value["distance"] == pytest.approx(1.0, abs=0.01)
+    assert answer.value["boundary"]["closed"] is True
+
+
+def test_two_lines_that_do_not_meet_are_not_joined_by_a_line_nobody_drew(tmp_path: Path) -> None:
+    west = [(-20.0, -20.0), (-20.0, 20.0)]
+    east = [(30.0, -20.0), (30.0, 20.0)]
+    answer = _wall_beside(
+        tmp_path,
+        lambda w: [w.file.create_entity("IfcGeometricCurveSet", Elements=[w.polyline(west), w.polyline(east)])],
+    )
+    assert answer.value["distance"] == pytest.approx(20.0, abs=1e-6)
+    assert answer.value["boundary"]["closed"] is False
+
+
+def test_sides_drawn_one_by_one_close_the_boundary_whatever_way_they_run(tmp_path: Path) -> None:
+    sides = [
+        [(-2.0, -2.0), (12.0, -2.0)],
+        [(12.0, 8.0), (12.0, -2.0)],
+        [(12.0, 8.0), (-2.0, 8.0)],
+        [(-2.0, -2.0), (-2.0, 8.0)],
+    ]
+    answer = _wall_beside(tmp_path, lambda w: [w.polyline(side) for side in sides])
+    assert answer.value["distance"] == pytest.approx(2.0, abs=1e-6)
+    assert answer.value["boundary"]["closed"] is True
+    assert answer.value["outside"] is False
 
 
 def test_a_truncated_element_list_is_never_called_complete(tmp_path: Path) -> None:

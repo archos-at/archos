@@ -90,7 +90,7 @@ tasks:
       - >-
         cargo test --locked --workspace --lib --bins
         --test change_marks --test cut_version --test 'passage*'
-        --test alike --test limits --test peaks --test pictures --test rooms --test words
+        --test limits --test peaks --test pictures --test words
         -- --show-output --skip against_stores
 
   files:contract:

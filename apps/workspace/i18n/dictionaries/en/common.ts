@@ -53,6 +53,7 @@ export const common = {
   },
   states: {
     loading: 'Loading…',
+    loadingName: 'Loading',
     saving: 'Saving…',
     saved: 'Saved',
     error: 'Something went wrong',
@@ -68,6 +69,7 @@ export const common = {
   copyableValue: {
     copy: 'Copy: {value}',
     copied: 'Copied',
+    failed: 'Please copy it by hand',
   },
   richText: {
     toolbar: 'Formatting',
@@ -79,6 +81,7 @@ export const common = {
     linkPlaceholder: 'https://…',
     linkApply: 'Apply',
     linkRemove: 'Remove link',
+    linkRefused: 'Only web and email addresses can be linked.',
     bulletList: 'Bulleted list',
     orderedList: 'Numbered list',
     quote: 'Quote',
@@ -135,6 +138,11 @@ export const common = {
     excerptSource: 'Source',
     energyClass: 'Energy efficiency class {rating}',
     placeLetter: 'Place {letter}, drawn on the page',
+    countedPlace: '{what} · {position} of {of}',
+    countedPlaceUnnamed: '{position} of {of}',
+    uncertainOne: 'Unsure if {what}',
+    uncertainOneUnnamed: 'Unsure',
+    uncertainPlace: 'Unsure · {position} of {of}',
     placeLetterOpen: 'Show place {letter} in the document',
     details: 'Details',
     figureLimit: 'Limit',

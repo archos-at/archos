@@ -224,14 +224,14 @@ async def test_generate_summary_no_api_key_returns_not_configured(app, monkeypat
 
 
 def test_placeholder_openrouter_key_does_not_select_the_openrouter_endpoint(monkeypatch):
-    from agent_host.routes.generate_summary import _llm_settings
+    from agent_host.routes._llm_call import llm_settings
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "${OPENROUTER_API_KEY}")
     monkeypatch.setenv("LLM_API_KEY", "sk-some-other-provider")
     for name in ("SUMMARY_LLM_MODEL", "SUMMARY_LLM_BASE_URL", "SUMMARY_LLM_API_KEY", "LLM_MODEL", "LLM_BASE_URL"):
         monkeypatch.delenv(name, raising=False)
 
-    cred = _llm_settings()
+    cred = llm_settings()
 
     assert "openrouter.ai" not in cred.base_url
     assert cred.base_url == "https://api.openai.com/v1"

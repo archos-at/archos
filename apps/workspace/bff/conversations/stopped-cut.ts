@@ -2,14 +2,12 @@ import { v5 as uuidv5 } from 'uuid'
 import type { Message } from '@/lib/db/schema/messages'
 import { ConflictError } from '@/lib/api/errors'
 import { holdsNoMoreThan, sharedPrefixChars, stoppedAnswer } from '@/lib/turns/stopped-answer'
+import { isRecord } from '@/lib/agent-api/json-record'
 
 export const STOP_CUT_WINDOW_MS = 10 * 60_000
 
 export const answerMessageId = (conversationId: string, turnId: string): string =>
   uuidv5(`grid:assistant:${conversationId}:${turnId}`, uuidv5.URL)
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const storedAsStopped = (metadata: Record<string, unknown>): boolean =>
   metadata.stopped === true || (isRecord(metadata.provenance) && metadata.provenance.stopped === true)

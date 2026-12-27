@@ -53,4 +53,18 @@ describe('readConversationDraft', () => {
     expect(await readConversationDraft(session, 'conv-1', '/drafts/a.xlsx')).toMatchObject({ filedAtVersion: 3 })
     expect(await readConversationDraft(session, 'conv-1', '/drafts/b.md')).toMatchObject({ filedAtVersion: null })
   })
+
+  it('passes on where the draft was filed, and shows the draft all the same when that record is torn', async () => {
+    const filed = { documentId: 'doc-1', versionId: 'ver-1', contentHash: 'sha256:a', state: 'published', kind: '' }
+    fetchDraftFromBackend
+      .mockResolvedValueOnce(reply({ path: '/drafts/a.xlsx', encoding: 'base64', bytes: 9, version: 3, filed_at_version: 2, filed }))
+      .mockResolvedValueOnce(reply({ path: '/drafts/b.md', content: '# B', version: 2, filed: { ...filed, versionId: '' } }))
+      .mockResolvedValueOnce(reply({ path: '/drafts/c.md', content: '# C', version: 1 }))
+
+    expect(await readConversationDraft(session, 'conv-1', '/drafts/a.xlsx')).toMatchObject({
+      filing: { documentId: 'doc-1', versionId: 'ver-1', filedAtVersion: 2 },
+    })
+    expect(await readConversationDraft(session, 'conv-1', '/drafts/b.md')).toMatchObject({ content: '# B', filing: null })
+    expect(await readConversationDraft(session, 'conv-1', '/drafts/c.md')).toMatchObject({ filing: null })
+  })
 })

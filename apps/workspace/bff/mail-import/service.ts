@@ -155,7 +155,11 @@ export async function cancelMailImport(
   })
   if (!cancelled) return toView((await repository.findMailImport(session.organizationId, projectId, importId)) ?? row, session)
   await sealImportBatch(cancelled)
-  await discardStaging(cancelled)
+  try {
+    await discardStaging(cancelled)
+  } catch (cause) {
+    console.error(`[mail-import] could not delete the staged archive of ${cancelled.id}:`, cause)
+  }
   return toView(cancelled, session)
 }
 

@@ -13,15 +13,15 @@ from agent.drawings.sheet_probe import MERGE_PT
 from agent.drawings.sheet_probe import _intersection
 from agent.drawings.sheet_scale import Calibration
 from agent.drawings.sheet_scale import Hint
-from agent.drawings.sheet_scale import contains
 from agent.drawings.sheet_scale import corroborate
 from agent.drawings.sheet_scale import decode_region
 from agent.drawings.sheet_scale import display_ratio
 from agent.drawings.sheet_scale import note_hint
-from agent.drawings.sheet_scale import page_box
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
+from agent.drawings.sheet_types import contains
+from agent.drawings.sheet_types import page_box
 
 MIN_SEGMENT_PT = 0.5
 MAX_SEGMENTS = 20_000

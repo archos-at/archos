@@ -5,8 +5,10 @@ import { LIVE_ANNOTATION_STATUSES } from '@/lib/annotations/types'
 import { lockedConversationIds } from '@/lib/conversations/restricted-use'
 import { CONVERSATION_TAG_KEYS, LEGACY_CONVERSATION_TAG_KEYS } from '@/lib/conversations/tags'
 import { withTenant } from '@/lib/db/tenant-context'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { platformCopy } from '@/i18n/namespaces/platform'
+import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
+import { searchDecisionLog } from '@/lib/project-decisions/search'
 import { excerptAround } from '@/lib/text/excerpt'
 import {
   findsAnnotationOnSuperseded,
@@ -20,12 +22,13 @@ import {
 } from './providers-repository'
 import type { DocumentQuery } from './document-repository'
 import type { ReachedProject, SearchReach } from './reach'
-import { hidesShelfChatFromAgent } from '@/lib/conversations/shelf-titles'
+import { hidesPersonalUseFromAgent } from '@/lib/conversations/shelf-titles'
 import {
   SEARCH_LIMIT_MAX,
   type AnnotationFilters,
   type AnnotationHit,
   type ConversationHit,
+  type DecisionHit,
   type FolderHit,
   type ProjectHit,
   searchShelfOf,
@@ -36,6 +39,7 @@ export const EXCERPT_MAX = 200
 interface Found<T> {
   hits: T[]
   total: number
+  totalIsLowerBound?: boolean
   olderHidden?: boolean
 }
 
@@ -63,7 +67,7 @@ export async function searchAnnotations(
     createdBy: filters.createdByMe ? reach.userId : null,
     documents,
   }
-  const [{ rows, total }, olderHidden] = await Promise.all([
+  const [{ rows, ...counted }, olderHidden] = await Promise.all([
     searchAnnotationRows(reach, query, pageOf(page)),
     documents.filters.currentOnly && page.offset === 0 ? findsAnnotationOnSuperseded(reach, query) : false,
   ])
@@ -73,7 +77,7 @@ export async function searchAnnotations(
       kind: 'annotation',
       id: row.id,
       documentId: row.documentId,
-      documentName: documentDisplayName(row),
+      documentName: documentTitle(row),
       shelf: searchShelfOf(row.scope),
       projectId: row.projectId,
       projectName: row.projectName,
@@ -88,7 +92,34 @@ export async function searchAnnotations(
       createdAt: row.createdAt.toISOString(),
     }
   })
-  return { hits, total, ...(olderHidden ? { olderHidden } : {}) }
+  return { hits, ...counted, ...(olderHidden ? { olderHidden } : {}) }
+}
+
+function foundBeside({ statement, question, reason }: { statement: string; question: string | null; reason: string | null }, text: string): string | null {
+  const [unseen] = text.split(/\s+/).filter((word) => word && !fold(statement).includes(fold(word)))
+  if (!unseen) return null
+  const beside = [question, reason].find((words) => words && fold(words).includes(fold(unseen)))
+  return beside ? excerptAround(beside, unseen, EXCERPT_MAX) : null
+}
+
+export async function searchDecisions(session: AuthorizedSession, reach: SearchReach, text: string, page: ProviderPage): Promise<Found<DecisionHit>> {
+  if (reach.folderIds) return { hits: [], total: 0 }
+  const { nearProjectId, ...at } = pageOf(page)
+  const { rows, total } = await searchDecisionLog(session, { projectIds: reach.projects.map(({ project }) => project.id), nearProjectId, words: text }, at)
+  const hits = rows.map((row): DecisionHit => ({
+    kind: 'decision',
+    id: row.id,
+    projectId: row.projectId,
+    projectName: row.projectName,
+    number: row.number,
+    statement: row.statement,
+    standing: row.standing,
+    folder: row.folder,
+    appliesTo: row.appliesTo,
+    day: row.decidedOn ?? calendarDayIn(reach.timeZone ?? OFFICE_TIME_ZONE, row.createdAt),
+    excerpt: foundBeside(row, text),
+  }))
+  return { hits, total }
 }
 
 export async function searchFolders(
@@ -98,7 +129,7 @@ export async function searchFolders(
 ): Promise<Found<FolderHit>> {
   const term = text.trim()
   if (!term) return { hits: [], total: 0 }
-  const { rows, total } = await searchFolderRows(reach, term, pageOf(page))
+  const { rows, ...counted } = await searchFolderRows(reach, term, pageOf(page))
   const hits = rows.map((row): FolderHit => ({
     kind: 'folder',
     id: row.id,
@@ -108,7 +139,7 @@ export async function searchFolders(
     projectName: row.projectName,
     excerpt: row.description ? excerptAround(row.description, term, EXCERPT_MAX) : null,
   }))
-  return { hits, total }
+  return { hits, ...counted }
 }
 
 export function projectAddress(project: ReachedProject['project']): string | null {
@@ -142,7 +173,7 @@ export function searchProjects(
     status: project.status,
     excerpt: address,
   }))
-  return { hits, total: Math.min(matched.length, SEARCH_TOTAL_CAP) }
+  return { hits, total: matched.length }
 }
 
 export function conversationTagsNamedBy(text: string): string[] {
@@ -203,7 +234,7 @@ export async function searchConversations(
         candidates.map((row) => ({ id: row.id, projectId: row.projectId }))
       )
   )
-  const seen = candidates.filter((row) => !locked.has(row.id) && !hidesShelfChatFromAgent(row, reach.userId))
+  const seen = candidates.filter((row) => !locked.has(row.id) && !hidesPersonalUseFromAgent(row, reach.userId))
   const inNear = (row: { projectId: string | null }): boolean => page.nearProjectId !== undefined && row.projectId === page.nearProjectId
   const readable = [...seen.filter(inNear), ...seen.filter((row) => !inNear(row))]
   const names = new Map(reach.projects.map((reached) => [reached.project.id, reached.project.name]))
@@ -217,5 +248,5 @@ export async function searchConversations(
     projectName: row.projectId ? (names.get(row.projectId) ?? null) : null,
     updatedAt: row.updatedAt.toISOString(),
   }))
-  return { hits, total: readable.length }
+  return { hits, total: readable.length, ...(candidates.length >= SEARCH_TOTAL_CAP ? { totalIsLowerBound: true } : {}) }
 }

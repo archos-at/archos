@@ -1,5 +1,4 @@
 id: byok-endpoint
-kind: processor
 status: conditional
 order: 105
 name: An organization's own AI endpoint (Azure OpenAI or a custom gateway)

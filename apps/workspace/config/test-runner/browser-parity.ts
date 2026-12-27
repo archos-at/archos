@@ -9,6 +9,12 @@ function runtimeDomException(): typeof DOMException {
   throw new Error('structuredClone accepted a function, so the runtime DOMException could not be read')
 }
 
+export function withholdElementAnimations(): void {
+  const elements = Element.prototype as Partial<Pick<Element, 'animate' | 'getAnimations'>>
+  delete elements.animate
+  delete elements.getAnimations
+}
+
 export function matchBrowserEvents(): void {
   globalThis.DOMException = runtimeDomException()
   const Native = globalThis.WheelEvent

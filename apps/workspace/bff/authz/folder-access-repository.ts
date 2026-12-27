@@ -123,17 +123,6 @@ export async function listCustomFolderNames(
   )
 }
 
-export async function listProjectDocumentCollections(organizationId: string, projectId: string): Promise<string[]> {
-  const db = getDb()
-  const rows = await withTenant({ organizationId }, () =>
-    db
-      .selectDistinct({ collectionName: documents.collectionName })
-      .from(documents)
-      .where(and(eq(documents.projectId, projectId), eq(documents.organizationId, organizationId)))
-  )
-  return rows.map((row) => row.collectionName)
-}
-
 export interface RestrictedProjectsPage {
   after: string | null
   upTo: string | null

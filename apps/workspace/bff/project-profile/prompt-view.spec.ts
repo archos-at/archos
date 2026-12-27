@@ -22,10 +22,12 @@ vi.mock('@/lib/db/schema/projects', () => ({
 
 const rowsByOrg = new Map<string, { profile: unknown; profilePromptView: string }>()
 let rolesSection = ''
+let rolesFailure: Error | null = null
 const rolesReaders: unknown[] = []
 vi.mock('@/lib/document-roles/prompt-loader', () => ({
   loadDocumentRolesPromptSection: async (...args: unknown[]) => {
     rolesReaders.push(args[2] ?? null)
+    if (rolesFailure) throw rolesFailure
     return args[2] ? `${rolesSection}\n- Honorarvertrag: Honorarnote.pdf` : rolesSection
   },
 }))
@@ -268,6 +270,32 @@ describe('restricted folders and the shared prompt view (ADR-0087)', () => {
 
     expect(rolesReaders).toEqual([null])
     expect(view).not.toContain('Honorarnote.pdf')
+  })
+})
+
+describe('documents that cannot be read', () => {
+  let warned: ReturnType<typeof vi.spyOn>
+
+  beforeEach(() => {
+    setCacheStore(new TestStore())
+    dbRows = rowFor('vienna', 'PROJECT_CONTEXT v1')
+    rolesSection = 'documents:\n- Bebauungsplan: bplan.pdf'
+    warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    rolesSection = ''
+    rolesFailure = null
+    warned.mockRestore()
+  })
+
+  it('are missing from this view, which says so and is not kept for the next one', async () => {
+    rolesFailure = new Error('statement timeout')
+    expect(await loadProjectPromptView('proj-1', 'org-1')).toBe('PROJECT_CONTEXT v1')
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining('proj-1'), rolesFailure)
+
+    rolesFailure = null
+    expect(await loadProjectPromptView('proj-1', 'org-1')).toContain('- Bebauungsplan: bplan.pdf')
   })
 })
 

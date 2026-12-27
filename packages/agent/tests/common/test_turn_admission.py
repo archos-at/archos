@@ -8,7 +8,6 @@ import pytest
 
 from agent.common import turn_admission
 from agent.common.turn_admission import TurnAdmissionError
-from agent.common.turn_admission import admit_turn
 from agent.common.turn_admission import admit_turn_async
 
 
@@ -25,132 +24,20 @@ def _limits(monkeypatch: pytest.MonkeyPatch, *, total: int, per_org: int) -> Non
     monkeypatch.setattr(turn_admission, "MAX_ACTIVE_TURNS_PER_ORG", per_org)
 
 
-def test_admits_turns_up_to_the_per_org_pool(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.asyncio
+async def test_admits_turns_up_to_the_per_org_pool(monkeypatch: pytest.MonkeyPatch) -> None:
     _limits(monkeypatch, total=10, per_org=2)
 
-    with contextlib.ExitStack() as stack:
-        stack.enter_context(admit_turn("org_1"))
-        stack.enter_context(admit_turn("org_1"))
+    async with contextlib.AsyncExitStack() as stack:
+        await stack.enter_async_context(admit_turn_async("org_1"))
+        await stack.enter_async_context(admit_turn_async("org_1"))
 
         with pytest.raises(TurnAdmissionError):
-            stack.enter_context(admit_turn("org_1"))
-
-
-def test_releases_the_slot_when_a_turn_finishes(monkeypatch: pytest.MonkeyPatch) -> None:
-    _limits(monkeypatch, total=10, per_org=1)
-
-    with admit_turn("org_1"):
-        pass
-
-    with admit_turn("org_1"):
-        pass
-
-
-def test_releases_the_slot_when_a_turn_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    _limits(monkeypatch, total=10, per_org=1)
-
-    with pytest.raises(ValueError), admit_turn("org_1"):
-        raise ValueError("the agent blew up mid-turn")
-
-    with admit_turn("org_1"):
-        pass
-
-
-def test_one_tenant_cannot_exhaust_another(monkeypatch: pytest.MonkeyPatch) -> None:
-    _limits(monkeypatch, total=10, per_org=1)
-
-    with admit_turn("org_busy"):
-        with admit_turn("org_quiet"):
-            pass
-
-
-def test_global_pool_bounds_everyone(monkeypatch: pytest.MonkeyPatch) -> None:
-    _limits(monkeypatch, total=2, per_org=10)
-
-    with contextlib.ExitStack() as stack:
-        stack.enter_context(admit_turn("org_1"))
-        stack.enter_context(admit_turn("org_2"))
-
-        with pytest.raises(TurnAdmissionError):
-            stack.enter_context(admit_turn("org_3"))
-
-
-def test_a_refused_org_slot_returns_the_global_one(monkeypatch: pytest.MonkeyPatch) -> None:
-    _limits(monkeypatch, total=3, per_org=1)
-
-    with admit_turn("org_busy"):
-        for _ in range(5):
-            with pytest.raises(TurnAdmissionError):
-                with admit_turn("org_busy"):
-                    pass
-
-        with admit_turn("org_other"):
-            pass
-
-
-def test_turns_without_a_tenant_still_hit_the_global_pool(monkeypatch: pytest.MonkeyPatch) -> None:
-    _limits(monkeypatch, total=1, per_org=2)
-
-    with admit_turn(None):
-        with pytest.raises(TurnAdmissionError):
-            with admit_turn(None):
-                pass
-
-
-def test_disabled_limits_admit_everything(monkeypatch: pytest.MonkeyPatch) -> None:
-    _limits(monkeypatch, total=0, per_org=0)
-
-    with contextlib.ExitStack() as stack:
-        for _ in range(25):
-            stack.enter_context(admit_turn("org_1"))
-
-
-def test_stale_slots_are_reclaimed(monkeypatch: pytest.MonkeyPatch) -> None:
-    _limits(monkeypatch, total=10, per_org=1)
-    monkeypatch.setattr(turn_admission, "TURN_LEASE_SECONDS", 0)
-
-    with admit_turn("org_1"):
-        with admit_turn("org_1"):
-            pass
-
-
-def test_falls_back_to_per_replica_pools_without_a_shared_store(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _limits(monkeypatch, total=10, per_org=1)
-    monkeypatch.setattr(turn_admission.cache, "eval_script", lambda *_a, **_k: None)
-
-    with admit_turn("org_1"):
-        with pytest.raises(TurnAdmissionError):
-            with admit_turn("org_1"):
-                pass
-
-
-def test_admits_when_the_check_itself_breaks(monkeypatch: pytest.MonkeyPatch) -> None:
-    _limits(monkeypatch, total=1, per_org=1)
-
-    def _boom(*_args, **_kwargs):
-        raise RuntimeError("dragonfly is down")
-
-    monkeypatch.setattr(turn_admission.cache, "eval_script", _boom)
-
-    with admit_turn("org_1"):
-        with admit_turn("org_1"):
-            pass
+            await stack.enter_async_context(admit_turn_async("org_1"))
 
 
 @pytest.mark.asyncio
-async def test_async_manager_enforces_the_same_pools(monkeypatch: pytest.MonkeyPatch) -> None:
-    _limits(monkeypatch, total=10, per_org=1)
-
-    async with admit_turn_async("org_1"):
-        with pytest.raises(TurnAdmissionError):
-            async with admit_turn_async("org_1"):
-                pass
-
-
-@pytest.mark.asyncio
-async def test_async_manager_returns_the_slot(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_releases_the_slot_when_a_turn_finishes(monkeypatch: pytest.MonkeyPatch) -> None:
     _limits(monkeypatch, total=10, per_org=1)
 
     async with admit_turn_async("org_1"):
@@ -161,9 +48,7 @@ async def test_async_manager_returns_the_slot(monkeypatch: pytest.MonkeyPatch) -
 
 
 @pytest.mark.asyncio
-async def test_async_manager_returns_the_slot_when_the_turn_raises(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def test_releases_the_slot_when_a_turn_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     _limits(monkeypatch, total=10, per_org=1)
 
     with pytest.raises(ValueError):
@@ -172,6 +57,97 @@ async def test_async_manager_returns_the_slot_when_the_turn_raises(
 
     async with admit_turn_async("org_1"):
         pass
+
+
+@pytest.mark.asyncio
+async def test_one_tenant_cannot_exhaust_another(monkeypatch: pytest.MonkeyPatch) -> None:
+    _limits(monkeypatch, total=10, per_org=1)
+
+    async with admit_turn_async("org_busy"):
+        async with admit_turn_async("org_quiet"):
+            pass
+
+
+@pytest.mark.asyncio
+async def test_global_pool_bounds_everyone(monkeypatch: pytest.MonkeyPatch) -> None:
+    _limits(monkeypatch, total=2, per_org=10)
+
+    async with contextlib.AsyncExitStack() as stack:
+        await stack.enter_async_context(admit_turn_async("org_1"))
+        await stack.enter_async_context(admit_turn_async("org_2"))
+
+        with pytest.raises(TurnAdmissionError):
+            await stack.enter_async_context(admit_turn_async("org_3"))
+
+
+@pytest.mark.asyncio
+async def test_a_refused_org_slot_returns_the_global_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    _limits(monkeypatch, total=3, per_org=1)
+
+    async with admit_turn_async("org_busy"):
+        for _ in range(5):
+            with pytest.raises(TurnAdmissionError):
+                async with admit_turn_async("org_busy"):
+                    pass
+
+        async with admit_turn_async("org_other"):
+            pass
+
+
+@pytest.mark.asyncio
+async def test_turns_without_a_tenant_still_hit_the_global_pool(monkeypatch: pytest.MonkeyPatch) -> None:
+    _limits(monkeypatch, total=1, per_org=2)
+
+    async with admit_turn_async(None):
+        with pytest.raises(TurnAdmissionError):
+            async with admit_turn_async(None):
+                pass
+
+
+@pytest.mark.asyncio
+async def test_disabled_limits_admit_everything(monkeypatch: pytest.MonkeyPatch) -> None:
+    _limits(monkeypatch, total=0, per_org=0)
+
+    async with contextlib.AsyncExitStack() as stack:
+        for _ in range(25):
+            await stack.enter_async_context(admit_turn_async("org_1"))
+
+
+@pytest.mark.asyncio
+async def test_stale_slots_are_reclaimed(monkeypatch: pytest.MonkeyPatch) -> None:
+    _limits(monkeypatch, total=10, per_org=1)
+    monkeypatch.setattr(turn_admission, "TURN_LEASE_SECONDS", 0)
+
+    async with admit_turn_async("org_1"):
+        async with admit_turn_async("org_1"):
+            pass
+
+
+@pytest.mark.asyncio
+async def test_falls_back_to_per_replica_pools_without_a_shared_store(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _limits(monkeypatch, total=10, per_org=1)
+    monkeypatch.setattr(turn_admission.cache, "eval_script", lambda *_a, **_k: None)
+
+    async with admit_turn_async("org_1"):
+        with pytest.raises(TurnAdmissionError):
+            async with admit_turn_async("org_1"):
+                pass
+
+
+@pytest.mark.asyncio
+async def test_admits_when_the_check_itself_breaks(monkeypatch: pytest.MonkeyPatch) -> None:
+    _limits(monkeypatch, total=1, per_org=1)
+
+    def _boom(*_args, **_kwargs):
+        raise RuntimeError("dragonfly is down")
+
+    monkeypatch.setattr(turn_admission.cache, "eval_script", _boom)
+
+    async with admit_turn_async("org_1"):
+        async with admit_turn_async("org_1"):
+            pass
 
 
 @pytest.mark.asyncio
@@ -214,20 +190,21 @@ async def test_cancelling_mid_acquire_does_not_strand_the_slot(
         pytest.fail("the cancelled turn's slot was never returned")
 
 
-def test_a_slot_taken_locally_is_returned_after_the_store_recovers(
+@pytest.mark.asyncio
+async def test_a_slot_taken_locally_is_returned_after_the_store_recovers(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _limits(monkeypatch, total=10, per_org=1)
 
     monkeypatch.setattr(turn_admission.cache, "eval_script", lambda *_a, **_k: None)
-    manager = admit_turn("org_1")
-    manager.__enter__()
+    manager = admit_turn_async("org_1")
+    await manager.__aenter__()
 
     monkeypatch.setattr(turn_admission.cache, "eval_script", lambda *_a, **_k: 0)
-    manager.__exit__(None, None, None)
+    await manager.__aexit__(None, None, None)
 
     monkeypatch.setattr(turn_admission.cache, "eval_script", lambda *_a, **_k: None)
-    with admit_turn("org_1"):
+    async with admit_turn_async("org_1"):
         pass
 
 
@@ -262,7 +239,8 @@ async def test_renewal_stops_when_the_turn_ends(monkeypatch: pytest.MonkeyPatch)
     assert len(renewals) == seen
 
 
-def test_a_reclaimed_slot_is_not_taken_back_by_its_renewal(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.asyncio
+async def test_a_reclaimed_slot_is_not_taken_back_by_its_renewal(monkeypatch: pytest.MonkeyPatch) -> None:
     _limits(monkeypatch, total=10, per_org=1)
     monkeypatch.setattr(turn_admission.cache, "eval_script", lambda *_a, **_k: None)
     member = "turn-a"
@@ -270,7 +248,7 @@ def test_a_reclaimed_slot_is_not_taken_back_by_its_renewal(monkeypatch: pytest.M
     assert refusal is None
 
     turn_admission.reset_local_slots()  # the lease ran out and another turn's acquire dropped it
-    with admit_turn("org_1"):
+    async with admit_turn_async("org_1"):
         turn_admission._renew_all(held, member)
 
         holders = turn_admission._local_slots[turn_admission._org_key("org_1")]
@@ -278,10 +256,11 @@ def test_a_reclaimed_slot_is_not_taken_back_by_its_renewal(monkeypatch: pytest.M
         assert len(holders) == 1
 
 
-def test_active_turns_counts_this_replicas_slots_without_a_store(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.asyncio
+async def test_active_turns_counts_this_replicas_slots_without_a_store(monkeypatch: pytest.MonkeyPatch) -> None:
     _limits(monkeypatch, total=10, per_org=5)
     assert turn_admission.active_turns() == 0
-    with admit_turn("org-a"), admit_turn("org-b"):
+    async with admit_turn_async("org-a"), admit_turn_async("org-b"):
         assert turn_admission.active_turns() == 2
     assert turn_admission.active_turns() == 0
 
@@ -331,7 +310,7 @@ async def test_a_turn_that_is_over_gives_back_the_slot_its_workflow_still_holds(
     assert await turn_admission.return_turn_slots(slots) == 1
     await asyncio.sleep(0.5)  # past a lease: a renewal would have re-stamped it, a released slot stays free
 
-    with admit_turn("org_1"):
+    async with admit_turn_async("org_1"):
         pass
     finish.set()
     await running
@@ -351,7 +330,7 @@ async def test_a_workflow_whose_turn_is_over_takes_no_slot(monkeypatch: pytest.M
 
     with pytest.raises(TurnAdmissionError):
         await asyncio.create_task(late_workflow())
-    with admit_turn("org_1"):  # and the slot it reached for went back at once
+    async with admit_turn_async("org_1"):  # and the slot it reached for went back at once
         pass
 
 

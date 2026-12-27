@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, test, expect } from 'vitest'
-import { sortFiles, sortFolders } from './file-sort'
+import { DEFAULT_FILE_SORT, sortFiles, sortFolders } from './file-sort'
 import type { FileItem } from '../components/project-file-workspace'
 
 const doc = (overrides: Partial<FileItem> = {}): FileItem => ({
@@ -38,6 +38,16 @@ describe('sortFiles', () => {
     ])
   })
 
+  test('puts what was worked on last on top, and takes the day it was added where nobody has worked on it since', () => {
+    const files = [
+      doc({ filename: 'Protokoll.pdf', createdAt: '2026-06-02T09:00:00Z' }),
+      doc({ filename: 'Bemusterung.md', createdAt: '2026-01-01T09:00:00Z', editedAt: '2026-06-03T09:00:00Z' }),
+      doc({ filename: 'Grundriss.pdf', createdAt: '2026-02-01T09:00:00Z', editedAt: '2026-06-01T09:00:00Z' }),
+    ]
+
+    expect(names(sortFiles(files, DEFAULT_FILE_SORT, 'de'))).toEqual(['Bemusterung.md', 'Protokoll.pdf', 'Grundriss.pdf'])
+  })
+
   test('puts what needs acting on first when sorting by status', () => {
     const files = [
       doc({ filename: 'ready.pdf', status: 'completed' }),
@@ -68,6 +78,16 @@ describe('sortFiles', () => {
       'quarantined.pdf',
       'stored.pdf',
     ])
+  })
+
+  test('counts a model that is copied by itself as old as its last copy', () => {
+    const copied = doc({ filename: 'haus.ifc', createdAt: '2026-01-01T00:00:00Z', modelCopy: {
+        name: 'haus',
+        standing: { newest: { at: '2026-03-01T00:00:00Z', by: null }, copying: { kind: 'on', since: '2026-01-01T00:00:00Z' }, answers: { kind: 'newest' } },
+      },
+    })
+    const files = [doc({ filename: 'plan.pdf', createdAt: '2026-02-01T00:00:00Z' }), copied]
+    expect(names(sortFiles(files, { key: 'added', direction: 'desc' }, 'en'))).toEqual(['haus.ifc', 'plan.pdf'])
   })
 
   test('sorts by size and by date, descending being the useful default', () => {

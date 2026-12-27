@@ -1,0 +1,68 @@
+[
+  {
+    "is": "the sentence that shares its figures and words",
+    "claim": "Laufbreite 1.20 m",
+    "passage": "3.1 Allgemeines\nTreppen sind sicher auszuführen. Die lichte Laufbreite muss\nmindestens 1,20 m betragen. Podeste sind frei zu halten.",
+    "quote": "Die lichte Laufbreite muss mindestens 1,20 m betragen."
+  },
+  {
+    "is": "one row of a table",
+    "claim": "In GK 5 sind es 35 m",
+    "passage": "| Klasse | Länge |\n| --- | --- |\n| GK 4 | 40 m |\n| GK 5 | 35 m Fluchtweg |",
+    "quote": "GK 5 | 35 m Fluchtweg"
+  },
+  {
+    "is": "never a heading",
+    "claim": "Laufbreite",
+    "passage": "## Laufbreite\n\nDie Laufbreite ist frei zu halten.",
+    "quote": "Die Laufbreite ist frei zu halten."
+  },
+  {
+    "is": "never a tag",
+    "claim": "Breite 5 m",
+    "passage": "<td>Breite 5 m</td>",
+    "quote": null
+  },
+  {
+    "is": "never text held back",
+    "claim": "Breite 5 m",
+    "passage": "Breite ⟦licensed:lp_0123456789abcdef⟧",
+    "quote": null
+  },
+  {
+    "is": "without the marks of a change",
+    "claim": "90 Minuten",
+    "passage": "Die Wand hält [+90 Minuten+] stand.",
+    "quote": "Die Wand hält 90 Minuten stand."
+  },
+  {
+    "is": "a word torn at the end of a line",
+    "claim": "Brandabschnitt",
+    "passage": "Der Brand-\nabschnitt endet an der Wand.",
+    "quote": "Der Brandabschnitt endet an der Wand."
+  },
+  {
+    "is": "short and in whole words",
+    "claim": "Brandabschnitt 1600 m²",
+    "passage": "Wort0 Wort1 Wort2 Wort3 Wort4 Wort5 Wort6 Wort7 Wort8 Wort9 Wort10 Wort11 Wort12 Wort13 Wort14 Wort15 Wort16 Wort17 Wort18 Wort19 Wort20 Wort21 Wort22 Wort23 Wort24 Wort25 Wort26 Wort27 Wort28 Wort29 Wort30 Wort31 Wort32 Wort33 Wort34 Wort35 Wort36 Wort37 Wort38 Wort39 Wort40 Wort41 Wort42 Wort43 Wort44 Wort45 Wort46 Wort47 Wort48 Wort49 Wort50 Wort51 Wort52 Wort53 Wort54 Wort55 Wort56 Wort57 Wort58 Wort59 Wort60 Wort61 Wort62 Wort63 Wort64 Wort65 Wort66 Wort67 Wort68 Wort69 Wort70 Wort71 Wort72 Wort73 Wort74 Wort75 Wort76 Wort77 Wort78 Wort79 Wort80 Wort81 Wort82 Wort83 Wort84 Wort85 Wort86 Wort87 Wort88 Wort89 Wort90 Wort91 Wort92 Wort93 Wort94 Wort95 Wort96 Wort97 Wort98 Wort99 Wort100 Wort101 Wort102 Wort103 Wort104 Wort105 Wort106 Wort107 Wort108 Wort109 Wort110 Wort111 Wort112 Wort113 Wort114 Wort115 Wort116 Wort117 Wort118 Wort119 Wort120 Wort121 Wort122 Wort123 Wort124 Wort125 Wort126 Wort127 Wort128 Wort129 Wort130 Wort131 Wort132 Wort133 Wort134 Wort135 Wort136 Wort137 Wort138 Wort139 Wort140 Wort141 Wort142 Wort143 Wort144 Wort145 Wort146 Wort147 Wort148 Wort149 Wort150 Wort151 Wort152 Wort153 Wort154 Wort155 Wort156 Wort157 Wort158 Wort159 Wort160 Wort161 Wort162 Wort163 Wort164 Wort165 Wort166 Wort167 Wort168 Wort169 Wort170 Wort171 Wort172 Wort173 Wort174 Wort175 Wort176 Wort177 Wort178 Wort179 Wort180 Wort181 Wort182 Wort183 Wort184 Wort185 Wort186 Wort187 Wort188 Wort189 Wort190 Wort191 Wort192 Wort193 Wort194 Wort195 Wort196 Wort197 Wort198 Wort199 Brandabschnitt 1600",
+    "quote": "Brandabschnitt 1600"
+  },
+  {
+    "is": "a short sentence with the one after it",
+    "claim": "Neubau EI 30",
+    "passage": "Gilt nicht. Für den Neubau gilt EI 30.",
+    "quote": "Gilt nicht. Für den Neubau gilt EI 30."
+  },
+  {
+    "is": "nothing where a long passage shares nothing with the claim",
+    "claim": "Anderes Thema",
+    "passage": "Podeste sind frei zu halten. Treppen sind sicher auszuführen.",
+    "quote": null
+  },
+  {
+    "is": "the whole of one sentence that shares nothing",
+    "claim": "Anderes Thema",
+    "passage": "Podeste sind frei zu halten.",
+    "quote": "Podeste sind frei zu halten."
+  }
+]

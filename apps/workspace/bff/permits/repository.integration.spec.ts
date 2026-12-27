@@ -115,7 +115,6 @@ describe.skipIf(!url)('permit records against live Postgres', () => {
         documentId,
         collectionName: `proj_prm_${projectId}`,
         fileName,
-        restrictedFolderIds: null,
         model: 'summary-model',
         kind: 'information_request',
         authority: 'Magistratsabteilung 37',
@@ -197,7 +196,7 @@ describe.skipIf(!url)('permit records against live Postgres', () => {
     await inOrg(ORG, () => db.execute(sql`update documents set folder_id = ${FOLDER}::uuid where id = ${fees}::uuid`))
     await store(ORG, ids.moedling, fees, 'Honorar_Moedling.pdf', [
       requirement('Das Honorar der Statikerin wurde pauschal vereinbart.', { vector: FEES }),
-    ], { restrictedFolderIds: [FOLDER], authority: 'Gemeinde Moedling', municipality: null })
+    ], { authority: 'Gemeinde Moedling', municipality: null })
     await store(ORG, ids.other, await document(ORG, ids.other, 'Nebenprojekt.pdf'), 'Nebenprojekt.pdf', [
       requirement('Statischer Nachweis des Nebenprojekts.', { vector: STATICS }),
     ])
@@ -290,22 +289,17 @@ describe.skipIf(!url)('permit records against live Postgres', () => {
       await expect(store(ORG, ids.other, randomUUID(), 'Nirgends.pdf', [requirement('Ohne Dokument.')])).rejects.toThrow()
     })
 
-    it('finds the document by id and collection, or by collection and file name, in its organization, in a project', async () => {
+    it('finds the document by id and collection, in its organization, in a project', async () => {
       const documentId = await document(ORG, ids.baden, 'Suche.pdf')
       const collectionName = `proj_prm_${ids.baden}`
-      const find = (organizationId: string, ref: import('./repository').PermitDocumentRef) =>
-        inOrg(organizationId, () => repo.findPermitDocument(organizationId, ref))
-      const found = { documentId, projectId: ids.baden, fileName: 'Suche.pdf', projectCollection: `proj_prm_Baden_${STAMP}` }
+      const find = (organizationId: string, collection: string, id: string) =>
+        inOrg(organizationId, () => repo.findPermitDocument(organizationId, collection, id))
+      const found = { documentId, projectId: ids.baden, fileName: 'Suche.pdf' }
 
-      expect(await find(ORG, { collectionName, documentId, fileName: 'Suche.pdf' })).toMatchObject(found)
-      expect(await find(ORG, { collectionName, fileName: 'Suche.pdf' })).toMatchObject(found)
-      expect(await find(ORG, { collectionName, documentId, fileName: 'anderer-name.pdf' })).toMatchObject(found)
-      expect(await find(ORG, { collectionName: 'proj_elsewhere', documentId, fileName: 'Suche.pdf' })).toBeNull()
-      expect(await find(ORG, { collectionName: 'proj_elsewhere', fileName: 'Suche.pdf' })).toBeNull()
-      expect(await find(ORG, { collectionName, fileName: 'Unbekannt.pdf' })).toBeNull()
-      expect(await find(ORG, { collectionName, documentId: randomUUID(), fileName: 'Suche.pdf' })).toBeNull()
-      expect(await find(OTHER_ORG, { collectionName, documentId, fileName: 'Suche.pdf' })).toBeNull()
-      expect(await find(OTHER_ORG, { collectionName, fileName: 'Suche.pdf' })).toBeNull()
+      expect(await find(ORG, collectionName, documentId)).toMatchObject(found)
+      expect(await find(ORG, 'proj_elsewhere', documentId)).toBeNull()
+      expect(await find(ORG, collectionName, randomUUID())).toBeNull()
+      expect(await find(OTHER_ORG, collectionName, documentId)).toBeNull()
     })
   })
 

@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { createJobSchema, patchJobSchema } from '@/lib/jobs/types'
-import { planDocumentSchema } from '@/lib/runs/plan-documents'
 import {
   RUN_REPORT_MAX_CHARS,
   runViewQuerySchema,
@@ -9,6 +8,7 @@ import {
   taskListQuerySchema,
   taskRunListQuerySchema,
 } from '@/lib/tasks/task-wire'
+import { withTaskChoices } from '@/lib/tasks/brief'
 import { reviewTaskSchema } from '@/lib/tasks/types'
 import { delegateTaskRequestSchema } from '@/lib/tasks/wire'
 import { editTemplateSchema, saveAsTemplateSchema, TEMPLATE_PAGE_MAX_LIMIT, templateListQuerySchema } from '@/lib/task-templates/wire'
@@ -61,12 +61,17 @@ export const tasksOperations = [
     domain: 'tasks',
     summary: 'Create a standing or one-off task',
     description:
-      'Create a task: name, prompt, optional skill and data sources, and a 5-field cron with an IANA timezone or ' +
-      'a one-time `dueAt` (neither: it runs only by `act: run`). Each run files a report. Answers `{ task }`.',
+      'Create a task: name, prompt, optional skill and data sources. It runs on demand; give a 5-field cron with an ' +
+      'IANA timezone, or a one-time `dueAt`, only when the person asked for a time. `grounding` names the documents ' +
+      'and guidelines every run reads, each in its newest version. `brief` says how the result has to look: format, ' +
+      'template and structure, up to three rules and three criteria, what is `missing`, who approves it and the ' +
+      'folder it is filed in once approved. `start: true` also runs it once. Answers `{ task }`, with `run` when started.',
     method: 'POST',
     path: '/api/projects/[id]/tasks',
     params: projectParams,
     body: createJobSchema,
+    withChoices: withTaskChoices,
+    keepsAnswerOnProposal: true,
     load: () => import('@/app/api/projects/[id]/tasks/route'),
   },
   {
@@ -76,8 +81,8 @@ export const tasksOperations = [
     description:
       'Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` ' +
       '(check the project against building law and norms), `submission_check` (is a permit submission complete), `document` ' +
-      '(write a document, such as a report or a letter, and file it as a draft), `revision` (revise a draft a reviewer sent ' +
-      'back; takes the version it revises). Other work: `act: create` with a prompt. `goal` is the work in the asker’s words. `due` is a ' +
+      '(write a document, such as a report or a letter, and file it as a draft). A draft a reviewer sends back is revised ' +
+      'by a task of its own, which starts by itself. Other work: `act: create` with a prompt. `goal` is the work in the asker’s words. `due` is a ' +
       'date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead ' +
       '(in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `runId` (task-get `view: run`; null for a schedule), `status`, ' +
       '`conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.',
@@ -93,12 +98,14 @@ export const tasksOperations = [
     domain: 'tasks',
     summary: 'Change a task',
     description:
-      'Patch a task’s name, prompt, skill, data sources, schedule, due time, `enabled` (false pauses it) or `pinned` ' +
+      'Patch a task’s name, prompt, skill, data sources, `grounding`, `brief` (whole, as task-get answers it, without ' +
+      '`approverName`), schedule, due time, `enabled` (false pauses it) or `pinned` ' +
       '(true pins it to the top of the task list; needs project:skills:manage).',
     method: 'PATCH',
     path: '/api/projects/[id]/tasks/[taskId]',
     params: taskParams,
     body: patchJobSchema,
+    withChoices: withTaskChoices,
     idempotent: true,
     load: () => import('@/app/api/projects/[id]/tasks/[taskId]/route'),
   },
@@ -111,7 +118,6 @@ export const tasksOperations = [
     method: 'DELETE',
     path: '/api/projects/[id]/tasks/[taskId]',
     params: taskParams,
-    destructive: true,
     load: () => import('@/app/api/projects/[id]/tasks/[taskId]/route'),
   },
   {
@@ -135,7 +141,7 @@ export const tasksOperations = [
     description:
       'A project’s task runs, newest first, with status, `taskId`, review and filed document. Filter by ' +
       '`taskId`, `kind`, `status`, `review` (`none`: awaiting ' +
-      'task-change `act: run-review`). Answers `{ runs, nextCursor }`, at most ' +
+      'task-change `act: run-review`), `since` (started from a day on, or days back such as -7d). Answers `{ runs, nextCursor }`, at most ' +
       `${TASK_PAGE_MAX_LIMIT} a page; pass \`nextCursor\` as \`cursor\` for the next.`,
     method: 'GET',
     path: '/api/projects/[id]/runs',
@@ -150,6 +156,7 @@ export const tasksOperations = [
     summary: 'Accept or reject a finished task run',
     description:
       'Accept or reject a finished run (`decision`); a rejection’s `reason` is told to the task’s next run. ' +
+      'A result that waits for approval (`approval.state: open`) is filed by accepting it, only by its approver. ' +
       'Judge its `report` from task-get `view: run`. Answers `{ run }`.',
     method: 'POST',
     path: '/api/projects/[id]/runs/[runId]/review',
@@ -165,7 +172,7 @@ export const tasksOperations = [
     description:
       'One task run: status, `taskId`, its message, ledger (phase, documents read) and `report`: `text` (first ' +
       `${RUN_REPORT_MAX_CHARS} chars, \`truncated\` when cut; null while running or if its conversation is ` +
-      'closed to you) and `filedDocumentId` (document-get).',
+      'closed to you) and `filedDocumentId` (document-get). `approval`: whether its file still waits for a person, whom, and the folder.',
     method: 'GET',
     path: '/api/projects/[id]/runs/[runId]',
     params: runParams,
@@ -185,31 +192,6 @@ export const tasksOperations = [
     params: runParams,
     destructive: true,
     load: () => import('@/app/api/projects/[id]/runs/[runId]/cancel/route'),
-  },
-  {
-    name: 'task-run-document-add',
-    domain: 'tasks',
-    summary: 'Add a document to a running run’s basis',
-    description:
-      'Give a running run one more document to read in full (`name` as listed, optional `title`, `shelf`). ' +
-      'Restricted-folder documents are refused. Answers the run view.',
-    method: 'POST',
-    path: '/api/projects/[id]/runs/[runId]/documents',
-    params: runParams,
-    body: planDocumentSchema,
-    load: () => import('@/app/api/projects/[id]/runs/[runId]/documents/route'),
-  },
-  {
-    name: 'task-run-write-now',
-    domain: 'tasks',
-    summary: 'Tell a task run to write its report now',
-    description:
-      'Make a research run stop gathering and write its report now. Answers the run view; task-get `view: run` shows ' +
-      'the report.',
-    method: 'POST',
-    path: '/api/projects/[id]/runs/[runId]/write-now',
-    params: runParams,
-    load: () => import('@/app/api/projects/[id]/runs/[runId]/write-now/route'),
   },
   {
     name: 'task-template-list',
@@ -261,7 +243,6 @@ export const tasksOperations = [
     method: 'DELETE',
     path: '/api/projects/[id]/task-templates/[templateId]',
     params: templateParams,
-    destructive: true,
     load: () => import('@/app/api/projects/[id]/task-templates/[templateId]/route'),
   },
 ] as const satisfies readonly AgentOperation[]

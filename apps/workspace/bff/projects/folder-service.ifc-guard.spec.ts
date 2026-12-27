@@ -11,7 +11,6 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 vi.mock('./ifc-folder-guard', () => ({ assertFolderMoveKeepsIfcOpen: vi.fn(async () => undefined) }))
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
 vi.mock('@/lib/authz/folder-access-repository', () => ({
-  listProjectDocumentCollections: vi.fn(async () => []),
   listProjectFolderTree: vi.fn(async () => []),
 }))
 vi.mock('./collection-placement', () => ({

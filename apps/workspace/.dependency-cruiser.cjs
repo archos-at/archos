@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SOURCE_DIRS = ['app', 'bff', 'ui', 'i18n', 'shared', 'types', 'utils'];
+const SOURCE_DIRS = ['app', 'bff', 'ui', 'i18n', 'shared', 'types'];
 const TEST_FILE = '\\.(spec|test)\\.[cm]?[jt]sx?$';
 
 /**
@@ -86,7 +86,7 @@ module.exports = {
     },
   ],
   options: {
-    includeOnly: '^(app|bff|ui|i18n|shared|types|utils)/',
+    includeOnly: '^(app|bff|ui|i18n|shared|types)/',
     exclude: { path: [TEST_FILE] },
     doNotFollow: { path: 'node_modules' },
     tsPreCompilationDeps: true,

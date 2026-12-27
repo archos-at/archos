@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import math
-from typing import Any
 
 import numpy as np
 
@@ -20,6 +19,7 @@ from ifc_spatial.stairs_records import _Tread
 from .clearance_triangles import _usable_triangles
 from .geometry import FACE_AREA_FRACTION
 from .geometry import MIN_FACE_AREA
+from .geometry import plan_silhouette
 from .geometry import triangle_normals_areas
 from .model import ElementGeometry
 from .operators import COORDINATE_TOLERANCE
@@ -64,27 +64,13 @@ def _tread_surfaces(geo: ElementGeometry) -> list[tuple[float, float, np.ndarray
     return [c for c in out if c[1] >= floor]
 
 
-def _plan_polygon(vertices: np.ndarray) -> Any:
-    import shapely
-    import shapely.ops
-
-    polygons = []
-    for tri in vertices.reshape(-1, 3, 3):
-        polygon = shapely.Polygon(tri[:, :2])
-        if polygon.is_valid and polygon.area > 0:
-            polygons.append(polygon)
-    if not polygons:
-        return None
-    return shapely.ops.unary_union(polygons)
-
-
 def _walking_surfaces(
     clusters: list[tuple[float, float, np.ndarray, np.ndarray]],
 ) -> list[tuple[float, float, np.ndarray, np.ndarray]]:
     if len(clusters) < 2:
         return list(clusters)
 
-    polygons = [_plan_polygon(vertices) for _, _, _, vertices in clusters]
+    polygons = [plan_silhouette(vertices.reshape(-1, 3, 3)) for _, _, _, vertices in clusters]
     keep: list[tuple[float, float, np.ndarray, np.ndarray]] = []
     for index, cluster in enumerate(clusters):
         mine = polygons[index]
@@ -146,7 +132,6 @@ def _turn_degrees(first: np.ndarray, second: np.ndarray) -> float:
 
 
 def _measure_run(
-    element: Any,
     treads_in: list[tuple[float, float, np.ndarray, np.ndarray]],
     *,
     base_z: float,
@@ -197,12 +182,10 @@ def _measure_run(
             )
 
     treads: list[_Tread] = []
-    for z, area, centre, vertices in treads_in:
+    for z, _, centre, vertices in treads_in:
         a = vertices @ along
         b = vertices @ across
-        treads.append(
-            _Tread(z=z, area=area, centre=centre, span=(float(a.min()), float(a.max()), float(b.min()), float(b.max())))
-        )
+        treads.append(_Tread(z=z, centre=centre, span=(float(a.min()), float(a.max()), float(b.min()), float(b.max()))))
 
     levels = [t.z for t in treads]
     steps = [levels[i + 1] - levels[i] for i in range(len(levels) - 1)]
@@ -238,7 +221,6 @@ def _measure_run(
 
     return (
         _Flight(
-            global_id=element.GlobalId,
             treads=treads,
             risers=risers,
             base_riser_used=base_riser_used,
@@ -246,7 +228,6 @@ def _measure_run(
             clear_width=float(min(widths)),
             total_going=float(treads[-1].span[1] - treads[0].span[0]),
             total_rise=float(sum(risers)),
-            along=along,
             across=across,
             nosings=nosings,
             landing_below=landing_below is not None,
@@ -259,7 +240,7 @@ def _measure_run(
 def _short_axis(vertices: np.ndarray) -> np.ndarray | None:
     import shapely
 
-    polygon = _plan_polygon(vertices)
+    polygon = plan_silhouette(vertices.reshape(-1, 3, 3))
     if polygon is None or polygon.area <= 0:
         return None
     rectangle = shapely.minimum_rotated_rectangle(polygon)

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from dataclasses import replace
 from typing import Any
 from typing import Literal
 
@@ -160,10 +161,7 @@ def triangulate(
             )
             out.agreement = "single"
             return out
-        out = _copy(present)
-        out.method = method
-        out.agreement = "single"
-        return out
+        return replace(present, method=method, agreement="single")
 
     av = float(a.value)  # type: ignore[arg-type]
     bv = float(b.value)  # type: ignore[arg-type]
@@ -172,10 +170,12 @@ def triangulate(
 
     winner = a if delta <= relative_tolerance else (a if a.provenance == "computed" else b)
 
-    out = _copy(winner)
-    out.method = method
-    out.from_ = list(dict.fromkeys([*a.from_, *b.from_]))
-    out.agreement = "agree" if delta <= relative_tolerance else "disagree"
+    out = replace(
+        winner,
+        method=method,
+        from_=list(dict.fromkeys([*a.from_, *b.from_])),
+        agreement="agree" if delta <= relative_tolerance else "disagree",
+    )
     if delta > relative_tolerance:
         verdict = (
             f"Zwei Wege zu dieser Zahl widersprechen sich: {_fmt(av)} ({a.provenance}) gegen "
@@ -196,23 +196,6 @@ def triangulate(
         )
     out.caveat = f"{out.caveat} {verdict}" if out.caveat else verdict
     return out
-
-
-def _copy[T](answer: Answer[T]) -> Answer[T]:
-    return Answer(
-        value=answer.value,
-        unit=answer.unit,
-        tolerance=answer.tolerance,
-        provenance=answer.provenance,
-        from_=list(answer.from_),
-        method=answer.method,
-        decidable=answer.decidable,
-        missing=answer.missing,
-        confidence=answer.confidence,
-        because=list(answer.because) if answer.because is not None else None,
-        caveat=answer.caveat,
-        agreement=answer.agreement,
-    )
 
 
 def _fmt(n: float) -> str:

@@ -205,6 +205,14 @@ describe('saveProjectProfile optimistic concurrency (If-Match)', () => {
     expect(syncProjectFacts).not.toHaveBeenCalled()
   })
 
+  it('a patch planned on an older version is refused before anything is written', async () => {
+    await expect(patchProjectProfile(session, 'proj-1', [], undefined, { expectedVersion: 4 })).rejects.toThrow(/modified since/i)
+    expect(updateProjectProfileIfVersion).not.toHaveBeenCalled()
+
+    await patchProjectProfile(session, 'proj-1', [], undefined, { expectedVersion: 5 })
+    expect(updateProjectProfileIfVersion).toHaveBeenCalledTimes(1)
+  })
+
   it('a patch drops the bindings of a building it removes inside the profile write, as a save does', async () => {
     await patchProjectProfile(session, 'proj-1', [])
 
@@ -241,34 +249,6 @@ describe('profile writes invalidate both profile-derived cache keys (Fix 1)', ()
 
     expect(invalidateCached).toHaveBeenCalledWith('promptview-v2:org-1:proj-1')
     expect(invalidateCached).toHaveBeenCalledWith('federal-state:org-1:proj-1')
-  })
-})
-
-const LEGACY_ADDRESS_KEY = 'standort_adresse'
-
-describe('patchProjectProfile reads a legacy row through the new names', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    vi.mocked(updateProjectProfileIfVersion).mockResolvedValue(storedState)
-  })
-
-  it('removing site_address also removes the address an older pod stored under the old key', async () => {
-    const address = {
-      value: 'Stiftsplatz 1, 3400 Klosterneuburg',
-      confidence: 'confirmed',
-      source: 'onboarding',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-    } as const
-    const legacyRow = { ...storedProfile, facts: { ...storedProfile.facts, [LEGACY_ADDRESS_KEY]: address } }
-    vi.mocked(findProjectProfileInOrg).mockResolvedValue({ ...(storedState as object), profile: legacyRow } as never)
-
-    await patchProjectProfile(session, 'proj-1', [{ op: 'remove', path: '/facts/site_address' }])
-
-    const [, , , values] = vi.mocked(updateProjectProfileIfVersion).mock.calls[0]
-    const facts = (values as { profile: ProjectProfile }).profile.facts
-    expect(Object.keys(facts)).not.toContain(LEGACY_ADDRESS_KEY)
-    expect(Object.keys(facts)).not.toContain('site_address')
-    expect(facts.federal_state?.value).toBe('vienna')
   })
 })
 

@@ -240,7 +240,6 @@ export function AnswerFeedbackHealth({
         busy={busy}
         digestSearch={search}
         narrowed={narrowed}
-        filtered={filtered}
         filters={filters}
         organizationIds={scope.organizationIds}
         locale={locale}

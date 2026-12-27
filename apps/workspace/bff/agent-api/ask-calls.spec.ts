@@ -17,7 +17,7 @@ vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationM
 
 import type { AskState, AskView } from '@/lib/agent-asks/ask-wire'
 import { membershipNow } from '@/lib/auth/pinned-session'
-import { TASKS_EXTENSION } from './ask-calls'
+import { TASKS_EXTENSION, askCreateInputOf } from './ask-calls'
 import { AI_GENERATED_META } from './ai-generated-meta'
 import { callOperation, validateOperationInput } from './dispatch'
 import { MAX_LISTENED_TASKS } from './door/task-listen'
@@ -200,6 +200,13 @@ describe('progress while the agent answers', () => {
     expect(result.content[0].text).toMatch(/question/)
     expect(calls('agent-ask-create').map(([, input]) => input)).toEqual([{ body: { question: '' } }])
     expect(calls('agent-ask-get')).toHaveLength(0)
+  })
+})
+
+describe('a later page of an answer', () => {
+  it('is left to call-operation, which pages it, instead of being taken for a field of the question', () => {
+    expect(askCreateInputOf('agent-ask', { question: 'Wie breit?', idempotencyKey: 'k-1' })).not.toBeNull()
+    expect(askCreateInputOf('agent-ask', { question: 'Wie breit?', idempotencyKey: 'k-1', answerPage: 2 })).toBeNull()
   })
 })
 
@@ -442,7 +449,7 @@ describe('the AI mark on an answer', () => {
     askRoutes([], 'working')
     const pending = await modern('tools/call', askCall(), { name: 'call-operation' })
     const result = last(pending.messages).result as unknown as ToolText
-    expect(result.content[0].text).toMatch(/^Started: .*[\s\S]*^Follow it: call-operation/m)
+    expect(result.content[0].text).toMatch(/^Started: .*[\s\S]*^Follow it: read-operation/m)
     expect(result._meta?.aiGenerated).toBeUndefined()
 
     const read = await modern('tools/call', { name: 'call-operation', arguments: { name: 'project-list', input: {} } }, { name: 'call-operation' })

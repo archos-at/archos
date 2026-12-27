@@ -96,6 +96,7 @@ export const knowledge = {
     searchClose: 'Close search',
     failedTitle: 'This document could not be opened here',
     failedBody: 'The file may be damaged, or the connection dropped while it loaded. Try again, or open it in the browser’s own viewer.',
+    missingBody: 'The file is not found at this address. If it was only just made, try again in a moment; otherwise it was moved or deleted, or you do not have access to it.',
     retry: 'Try again',
     openInBrowser: 'Open in browser',
     passwordTitle: 'This document is password-protected',
@@ -114,6 +115,9 @@ export const knowledge = {
     foundWithOfficeShelf:
       '{count, plural, one {Found in # project and the Office library} other {Found in # projects and the Office library}}',
     foundOnlyOfficeShelf: 'Found in the Office library',
+    foundWithOwnShelf:
+      '{count, plural, one {Found in My files and # other place} other {Found in My files and # other places}}',
+    foundOnlyOwnShelf: 'Found in My files',
     loading: '{productName} is checking your projects…',
     emptyTitle: 'Not handled in your office yet',
     emptyBody:
@@ -125,6 +129,7 @@ export const knowledge = {
     retry: 'Try again',
     groupCurrent: 'This project',
     groupOfficeShelf: 'Office library',
+    groupOwnShelf: 'My files',
     groupClosed: 'closed',
     datedOn: 'Dated {date}',
     page: 'p. {page}',

@@ -8,37 +8,55 @@ from typing import Literal
 
 from agent.common.legacy_document_namespace import LEGACY_AGENT_FILED_PREFIX
 
-Mount = Literal["drafts", "skills", "project", "office", "chat", "law"]
+Mount = Literal["drafts", "skills", "project", "office", "personal", "chat", "law", "decisions"]
 
-ESTATE_MOUNTS: tuple[Mount, ...] = ("project", "office", "chat", "law")
+ESTATE_MOUNTS: tuple[Mount, ...] = ("project", "office", "personal", "chat", "law")
 
 MOUNT_ROOTS: dict[Mount, str] = {
     "project": "/project/",
     "office": "/office/",
+    "personal": "/personal/",
     "chat": "/chat/",
     "law": "/law/oib/",
+    "decisions": "/decisions/",
     "drafts": "/drafts/",
     "skills": "/skills/",
 }
 
-OFFICE_ROOTS: tuple[str, ...] = tuple(MOUNT_ROOTS[mount] for mount in ESTATE_MOUNTS)
+READ_ONLY_MOUNTS: tuple[Mount, ...] = (*ESTATE_MOUNTS, "decisions")
+
+OFFICE_ROOTS: tuple[str, ...] = tuple(MOUNT_ROOTS[mount] for mount in READ_ONLY_MOUNTS)
 
 LEGACY_DRAFT_ROOT = "/entwuerfe/"
 
-CONTEXT_ROOT = "/context/"
+ScratchMount = Literal["results", "history"]
 
-AgentFileMount = Literal["results", "history"]
-
-AGENT_FILE_ROOTS: dict[AgentFileMount, str] = {
+SCRATCH_ROOTS: dict[ScratchMount, str] = {
     "results": "/large_tool_results/",
     "history": "/conversation_history/",
 }
 
-AGENT_FILE_MOUNTS = frozenset({"drafts", "skills", *AGENT_FILE_ROOTS})
+AgentFileMount = Literal["drafts", "skills", "context", "results", "history"]
+
+AGENT_FILE_ROOTS: dict[AgentFileMount, str] = {
+    "drafts": MOUNT_ROOTS["drafts"],
+    "skills": MOUNT_ROOTS["skills"],
+    "context": "/context/",
+    **SCRATCH_ROOTS,
+}
+
+CONTEXT_ROOT = AGENT_FILE_ROOTS["context"]
+
+AGENT_FILE_MOUNTS: frozenset[AgentFileMount] = frozenset(AGENT_FILE_ROOTS)
+
+PLATFORM_FILE_MOUNTS: frozenset[AgentFileMount] = AGENT_FILE_MOUNTS - {"drafts"}
+
+UNSEEN_FILE_MOUNTS: frozenset[AgentFileMount] = frozenset({"context", *SCRATCH_ROOTS})
 
 SHELF_MOUNTS: dict[str, Mount] = {
     "project": "project",
     "office_shelf": "office",
+    "personal": "personal",
     "session": "chat",
     "base": "law",
 }
@@ -121,7 +139,7 @@ def mount_of_path(path: str | None) -> Mount | None:
     candidate = nfc((path or "").strip())
     if not candidate.startswith("/"):
         return None
-    for mount in ESTATE_MOUNTS:
+    for mount in READ_ONLY_MOUNTS:
         root = MOUNT_ROOTS[mount]
         if candidate == root.rstrip("/") or candidate.startswith(root):
             return mount
@@ -158,8 +176,8 @@ def reaches_agent_files_only(tool: str, args: Any) -> bool:
     return call_mount(tool, args) in AGENT_FILE_MOUNTS
 
 
-def reaches_scratch(tool: str, args: Any) -> bool:
-    return call_mount(tool, args) in AGENT_FILE_ROOTS
+def reaches_platform_files(tool: str, args: Any) -> bool:
+    return call_mount(tool, args) in PLATFORM_FILE_MOUNTS
 
 
 @dataclass(frozen=True)

@@ -1,4 +1,5 @@
 // @vitest-environment node
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { describe, expect, it } from 'vitest'
 import type { MarkSitePhotoView } from '@/lib/annotations/site-photo-verdicts'
 import { PRODUCT_NAME } from '@/lib/brand'

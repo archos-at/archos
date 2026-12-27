@@ -19,7 +19,6 @@ from knowledge_layer.read_passage import read_passage
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from langchain_core.messages import ToolMessage
 
-from agent.common.focus_file import set_turn_intent
 from agent.common.source_kinds import Shelf
 from agent.common.stored_file import StoredFile
 from agent.common.tool_facts import collecting_facts
@@ -245,7 +244,7 @@ async def test_read_passage_withholds_a_restricted_passage_the_bff_refuses(scope
 
 async def test_exact_search_reports_every_collection_its_match_table_names(monkeypatch):
     from knowledge_layer.browse import exact as browse_exact
-    from knowledge_layer.browse import tool as browse
+    from knowledge_layer.browse import phrase_pattern
 
     class _Retriever:
         async def find_text(self, collection, pattern, *, filters, limit):
@@ -258,7 +257,7 @@ async def test_exact_search_reports_every_collection_its_match_table_names(monke
     entries = [ScopedCollection(PROJ, Shelf.PROJECT), ScopedCollection(R, Shelf.PROJECT)]
 
     async def run():
-        return await browse_exact._search(_Retriever(), entries, ["Gehalt"], browse.phrase_pattern(["Gehalt"]), {})
+        return await browse_exact._search(_Retriever(), entries, ["Gehalt"], phrase_pattern(["Gehalt"]), {})
 
     message, _ = await _round(run, "knowledge_search")
 
@@ -270,9 +269,9 @@ def _no_passages(*_args, **_kwargs) -> str:
 
 
 def test_a_failed_restricted_collection_is_never_named_in_a_message():
-    from knowledge_layer.browse import tool as browse
+    from knowledge_layer.browse.messages import search_failed_message
 
-    text = browse.search_failed_message(["Gehalt"], [PROJ, R])
+    text = search_failed_message(["Gehalt"], [PROJ, R])
 
     assert R not in text and PROJ in text
 
@@ -301,7 +300,8 @@ def image_tool(monkeypatch):
     monkeypatch.setattr(vi, "try_consume_image_view", lambda *_kind: True)
 
     async def view(*, file_name: str, collection: str):
-        return await vi.view_image(file_name, 1, collection)
+        result = await vi.render_view(file_name, 1, collection)
+        return result.blocks() if isinstance(result, vi.View) else result
 
     view.asked = asked  # type: ignore[attr-defined]
     return view
@@ -453,18 +453,6 @@ async def test_list_files_reports_meine_ablage_when_asked_for_it(personal_scope,
     assert NOTES in message.content and "Skizze.pdf" not in message.content
     assert personal_use.asked == [[PERSONAL]]
     assert admitted[0] is message
-
-
-@pytest.mark.parametrize("revisions_of", [None, NOTES])
-async def test_a_preset_without_meine_ablage_refuses_it_before_reading_it(personal_scope, personal_use, revisions_of):
-    set_turn_intent(source_preset="law")
-    try:
-        text = await _list_files(shelf="personal", revisions_of=revisions_of)
-    finally:
-        set_turn_intent()
-
-    assert NOTES not in text and "Meine Ablage" in text
-    assert personal_use.asked == []
 
 
 async def test_list_files_without_a_shelf_lists_no_meine_ablage_file(personal_scope, personal_use):

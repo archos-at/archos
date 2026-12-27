@@ -40,9 +40,11 @@ function measure({ width, min, productName }) {
     return box.width > 1 && box.height > 1
   }
   const inSentence = (el) => {
-    if (getComputedStyle(el).display !== 'inline') return false
-    const parent = el.parentElement
-    return Boolean(parent && [...parent.childNodes].some((node) => node !== el && node.nodeType === Node.TEXT_NODE && node.textContent.trim()))
+    for (let at = el; at.parentElement && getComputedStyle(at).display === 'inline'; at = at.parentElement) {
+      const hasTextBeside = [...at.parentElement.childNodes].some((node) => node !== at && node.nodeType === Node.TEXT_NODE && node.textContent.trim())
+      if (hasTextBeside) return true
+    }
+    return false
   }
   const clipped = (rect, el) => {
     const out = { ...rect }

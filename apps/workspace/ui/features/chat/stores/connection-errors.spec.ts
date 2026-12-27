@@ -15,7 +15,6 @@ vi.mock('@/adapters/api/conversations-client', () => ({
     get: vi.fn().mockResolvedValue(undefined),
     create: vi.fn().mockResolvedValue(undefined),
     createMessage: vi.fn().mockResolvedValue(undefined),
-    createMessages: vi.fn().mockResolvedValue(undefined),
     listMessages: vi.fn().mockResolvedValue([]),
   },
 }))

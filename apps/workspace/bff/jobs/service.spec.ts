@@ -14,8 +14,16 @@ vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({
   requireAutomationEnabled: vi.fn().mockReturnValue(null),
 }))
 
+vi.mock('@/lib/tasks/subject-access', () => ({
+  requireMaySeeSubject: vi.fn(async () => undefined),
+  withoutUnreadableSubjects: vi.fn(async (_session: unknown, _projectId: string, rows: unknown[]) => rows),
+}))
+
 vi.mock('@/lib/conversations/repository', () => ({
   insertConversation: vi.fn(),
+  insertMessages: vi.fn(),
+  deleteConversationInOrg: vi.fn(),
+  findMessageInConversation: vi.fn(),
 }))
 
 vi.mock('@/lib/runs/service', () => ({
@@ -55,7 +63,7 @@ vi.mock('@/lib/conversation-context/resolve', async () => {
   }
 })
 vi.mock('@/lib/auth/pinned-session', () => ({
-  resolvePinnedRequesterSession: vi.fn(async (who: { userId: string; organizationId: string }) => ({ ...who })),
+  resolvePinnedRequesterSessionStrict: vi.fn(async (who: { userId: string; organizationId: string }) => ({ ...who })),
 }))
 
 vi.mock('@/lib/request-context', async (importActual) => ({
@@ -69,6 +77,7 @@ vi.mock('@/lib/auth/person', () => ({
 
 vi.mock('@/lib/workos/feature-flags', () => ({
   isOrgFeatureEnabled: vi.fn(),
+  isOrgFeatureEnabledStrict: vi.fn(async () => true),
   isMemoryReflectionEnabled: vi.fn(async () => true),
 }))
 
@@ -83,6 +92,7 @@ vi.mock('@/lib/skills/service', () => ({
 
 vi.mock('@/lib/tasks/service', () => ({
   previousDecisionsBlock: vi.fn(async () => ''),
+  previousResultBlock: vi.fn(async () => ''),
   decodeCursorParam: vi.fn(() => null),
   toTaskRunViews: vi.fn(async (_session: unknown, _projectId: string, runs: readonly TaskRun[]) =>
     runs.map((run) => ({ id: run.id, status: run.status, trigger: run.trigger })),
@@ -116,6 +126,7 @@ vi.mock('./backend-client', async (importActual) => {
   return { ...actual, submitJob: vi.fn() }
 })
 
+import { getTenantContext, withTenant } from '@/lib/db/tenant-context'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { requireAutomationEnabled } from '@/lib/authz/feature-flags'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
@@ -126,12 +137,13 @@ import { getEffectiveModelOverrides } from '@/lib/model-config/service'
 import { loadProjectFederalState } from '@/lib/project-profile/prompt-view'
 import { loadProjectPromptView } from '@/lib/project-profile/prompt-view-load'
 import { resolveSkillSnapshot } from '@/lib/skills/service'
-import { insertConversation } from '@/lib/conversations/repository'
+import { deleteConversationInOrg, insertConversation, insertMessages } from '@/lib/conversations/repository'
 import { createRunMessage } from '@/lib/runs/service'
-import { taskThreadConversationId } from '@/lib/tasks/task-thread'
-import { previousDecisionsBlock } from '@/lib/tasks/service'
+import { runChatId } from '@/lib/tasks/task-thread'
+import { previousDecisionsBlock, previousResultBlock } from '@/lib/tasks/service'
 import * as repository from '@/lib/tasks/repository'
 import { readableBasis, withKeptHidden } from '@/lib/tasks/basis-access'
+import { requireMaySeeSubject, withoutUnreadableSubjects } from '@/lib/tasks/subject-access'
 import { submitJob, JobSubmitError, JobSubmitSkippedError } from './backend-client'
 import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -251,6 +263,7 @@ beforeEach(() => {
   vi.mocked(repository.insertRun).mockImplementation(async (values) => ({ ...runRow(), ...values }) as TaskRun)
   vi.mocked(submitJob).mockResolvedValue({ jobId: 'backend-1' } as never)
   vi.mocked(previousDecisionsBlock).mockResolvedValue('')
+  vi.mocked(previousResultBlock).mockResolvedValue('')
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
   vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 })
@@ -275,6 +288,19 @@ describe('createJob', () => {
       createJob(session, PROJECT, { name: 'Honorar', prompt: 'Prüf das', grounding: { documents: [file], guidelines: [] } }, 'en'),
     ).rejects.toMatchObject({ status: 403, details: { action: 'taskBasis' }, message: expect.stringContaining('Remove the file') })
     expect(repository.insertDefinition).not.toHaveBeenCalled()
+  })
+
+  it('creates nothing for the whole office when the person may not manage templates', async () => {
+    const brief = { output: { format: 'answer' as const, structure: [] }, rules: [], criteria: [], missing: [], folder: null, scope: 'office' as const }
+    vi.mocked(requireProjectAccess).mockImplementation(async (_session, _project, permission) => {
+      if (permission === 'project:skills:manage') throw new Error('forbidden')
+      return { role: 'project-editor' } as never
+    })
+    await expect(createJob(session, PROJECT, { name: 'Für alle', prompt: 'Sammle.', brief } as never)).rejects.toThrow('forbidden')
+    expect(repository.insertDefinition).not.toHaveBeenCalled()
+    vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow())
+    await expect(updateJob(session, PROJECT, 'job-1', { brief } as never)).rejects.toThrow('forbidden')
+    expect(repository.updateDefinition).not.toHaveBeenCalled()
   })
 
   it('needs project:skills:manage as well to give it a recurring trigger', async () => {
@@ -358,6 +384,32 @@ describe('createJob', () => {
   })
 })
 
+describe('a task about a document the person may no longer read', () => {
+  const hidden = () => vi.mocked(requireMaySeeSubject).mockRejectedValueOnce(new NotFoundError('Task not found.'))
+
+  it.each([
+    ['changed', () => updateJob(session, PROJECT, DEFINITION, {})],
+    ['deleted', () => deleteJob(session, PROJECT, DEFINITION)],
+    ['started', () => runJobNow(session, PROJECT, DEFINITION)],
+  ])('is not %s', async (_what, act) => {
+    vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow())
+    hidden()
+
+    await expect(act()).rejects.toBeInstanceOf(NotFoundError)
+
+    expect(repository.updateDefinition).not.toHaveBeenCalled()
+    expect(repository.deleteDefinition).not.toHaveBeenCalled()
+    expect(repository.insertRun).not.toHaveBeenCalled()
+  })
+
+  it('is not listed', async () => {
+    vi.mocked(repository.listDefinitionPage).mockResolvedValue({ rows: [definitionRow()], next: null })
+    vi.mocked(withoutUnreadableSubjects).mockResolvedValueOnce([])
+
+    await expect(listJobs(session, PROJECT, { limit: 10 })).resolves.toMatchObject({ tasks: [] })
+  })
+})
+
 describe('updateJob', () => {
   it('does not ask for the recurring permission when the result stays a one-off', async () => {
     vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow())
@@ -378,6 +430,15 @@ describe('updateJob', () => {
       trigger: 'schedule',
       scheduleCron: '0 8 * * 1',
     })
+  })
+
+  it('refuses a due time for a recurring task rather than answering it as saved', async () => {
+    vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow({ trigger: 'schedule', scheduleCron: '0 8 * * 1' }))
+
+    await expect(updateJob(session, PROJECT, DEFINITION, { dueAt: new Date(Date.now() + 86_400_000) })).rejects.toThrow(
+      'not both'
+    )
+    expect(repository.updateDefinition).not.toHaveBeenCalled()
   })
 
   it('keeps a one-shot due date through an unrelated patch', async () => {
@@ -624,7 +685,7 @@ describe('fireJob', () => {
       triggeredBy: 'scheduler',
       status: 'running',
       backendJobId: 'backend-1',
-      conversationId: taskThreadConversationId(DEFINITION),
+      conversationId: runChatId(inserted.id as string),
       requesterUserId: 'user_1',
       title: 'Wochencheck',
     })
@@ -657,44 +718,68 @@ describe('fireJob', () => {
     expect(vi.mocked(submitJob).mock.calls[0][0].input).not.toContain('/submission-check /submission-check')
   })
 
-  it('gives the run a message in the definition thread and stores its id on the row', async () => {
+  it('opens the run’s own chat with the assignment sent automatically, and stores its message on the row', async () => {
+    vi.mocked(previousDecisionsBlock).mockResolvedValue('### PREVIOUS_DECISIONS v1')
+
     await fireJob(definitionRow(), 'schedule', 'scheduler')
 
-    const thread = taskThreadConversationId(DEFINITION)
+    const inserted = vi.mocked(repository.insertRun).mock.calls[0][0]
+    const chat = runChatId(inserted.id as string)
     expect(insertConversation).toHaveBeenCalledWith(
       expect.objectContaining({
-        id: thread,
-        title: 'Aufgabe: Wochencheck',
+        id: chat,
+        title: 'Wochencheck',
         visibility: 'project',
         jobId: DEFINITION,
         createdBy: 'user_1',
         startedByAgent: true,
       })
     )
-    const inserted = vi.mocked(repository.insertRun).mock.calls[0][0]
-    expect(createRunMessage).toHaveBeenCalledWith(thread, inserted.id, { title: 'Wochencheck' })
+    expect(insertMessages).toHaveBeenCalledWith([
+      expect.objectContaining({
+        conversationId: chat,
+        role: 'user',
+        content: 'Prüf das',
+        metadata: { messageType: 'user', sent_automatically: true },
+      }),
+    ])
+    expect(vi.mocked(insertMessages).mock.calls[0][0][0]).not.toHaveProperty('authorUserId')
+    expect(createRunMessage).toHaveBeenCalledWith(chat, inserted.id, { title: 'Wochencheck' })
     expect(inserted.runMessageId).toBe(`msg-${inserted.id}`)
   })
 
-  it('fires twice into one thread, with a message per fire', async () => {
+  it('fires twice into two chats', async () => {
     const definition = definitionRow({ trigger: 'schedule', scheduleCron: '0 8 * * 1' })
     await fireJob(definition, 'schedule', 'scheduler')
     await fireJob(definition, 'schedule', 'scheduler')
 
-    const thread = taskThreadConversationId(DEFINITION)
-    expect(vi.mocked(insertConversation).mock.calls.map((call) => call[0].id)).toEqual([thread, thread])
-    const messageCalls = vi.mocked(createRunMessage).mock.calls
-    expect(messageCalls.map((call) => call[0])).toEqual([thread, thread])
-    expect(new Set(messageCalls.map((call) => call[1])).size).toBe(2)
+    const chats = vi.mocked(insertConversation).mock.calls.map((call) => call[0].id)
+    expect(new Set(chats).size).toBe(2)
+    expect(vi.mocked(createRunMessage).mock.calls.map((call) => call[0])).toEqual(chats)
   })
 
-  it('writes no message into the thread when the submission is refused', async () => {
+  it('hands the run the previous result after the instructions, within the room the input leaves', async () => {
+    vi.mocked(previousResultBlock).mockResolvedValue('### PREVIOUS_RESULT v1\nDrei Pläne')
+
+    await fireJob(definitionRow(), 'schedule', 'scheduler')
+
+    const { input } = vi.mocked(submitJob).mock.calls[0][0]
+    expect(input.endsWith('### PREVIOUS_RESULT v1\nDrei Pläne')).toBe(true)
+    expect(input.length).toBeLessThanOrEqual(AGENT_RUN_INPUT_MAX_CHARS)
+    const room = vi.mocked(previousResultBlock).mock.calls[0][1]
+    expect(room + input.indexOf('### PREVIOUS_RESULT')).toBe(AGENT_RUN_INPUT_MAX_CHARS)
+    expect(vi.mocked(insertMessages).mock.calls[0][0][0].content).not.toContain('PREVIOUS_RESULT')
+  })
+
+  it('keeps no chat of a run whose submission is refused', async () => {
     vi.mocked(submitJob).mockRejectedValue(new JobSubmitSkippedError('org job cap reached', 60))
 
     await fireJob(definitionRow(), 'schedule', 'scheduler')
 
+    const inserted = vi.mocked(repository.insertRun).mock.calls[0][0]
     expect(createRunMessage).not.toHaveBeenCalled()
-    expect(vi.mocked(repository.insertRun).mock.calls[0][0].runMessageId).toBeNull()
+    expect(deleteConversationInOrg).toHaveBeenCalledWith(runChatId(inserted.id as string), inserted.organizationId)
+    expect(inserted).toMatchObject({ conversationId: null, runMessageId: null })
   })
 
   it('records a fire the backend queued as a queued run, not a skipped one', async () => {
@@ -745,6 +830,16 @@ describe('fireJob', () => {
 
     expect(run.status).toBe('error')
     expect(run.error).toBe('backend unreachable')
+  })
+
+  it('keeps the chat of a run that was submitted, even when recording the run fails', async () => {
+    vi.mocked(deleteConversationInOrg).mockClear()
+    vi.mocked(repository.insertRun).mockRejectedValueOnce(new Error('db gone'))
+
+    await expect(fireJob(definitionRow(), 'schedule', 'scheduler')).rejects.toThrow('db gone')
+
+    expect(deleteConversationInOrg).not.toHaveBeenCalled()
+    expect(repository.insertRun).toHaveBeenCalledTimes(1)
   })
 
   it('turns an unexpected context failure into an error run rather than a throw', async () => {
@@ -822,6 +917,20 @@ describe('fireScheduledJob', () => {
     expect(result).toEqual({ fired: true, jobId: 'backend-1' })
   })
 
+  it('opens the chat for the person the automation belongs to, so a private one works on a schedule too', async () => {
+    const actingFor: Array<string | null | undefined> = []
+    vi.mocked(insertConversation).mockImplementationOnce(async () => {
+      const acting = getTenantContext()
+      actingFor.push(acting?.kind === 'tenant' ? acting.userId : undefined)
+      return { id: 's_conv_1' } as never
+    })
+    const definition = definitionRow({ trigger: 'schedule', scheduleCron: '0 8 * * 1' })
+
+    await withTenant({ organizationId: 'org_1' }, () => fireScheduledJob(definition))
+
+    expect(actingFor).toEqual([definition.requesterUserId])
+  })
+
   it('reports job_run_started to PostHog, personless, for a run the backend took', async () => {
     await fireScheduledJob(definitionRow({ id: 'def-1', trigger: 'schedule', scheduleCron: '0 8 * * 1' }))
 
@@ -868,24 +977,22 @@ describe('submitAgentRun', () => {
     conversationId: 's_conv',
   }
 
-  it('carries the approved plan and the Unterlagen to the worker', async () => {
+  it('carries the Unterlagen of the plan to the worker', async () => {
     const documents = {
       basis: [{ name: 'Einreichplan.pdf', shelf: 'project' as const }],
       excluded: [{ name: 'Altbestand.pdf' }],
     }
-    await submitAgentRun({ ...spec, clarifierResult: 'Rechercheplan: …', documents })
+    await submitAgentRun({ ...spec, documents })
 
     const submitted = vi.mocked(submitJob).mock.calls[0][0]
     expect(submitted.run_id).toBe('run-7')
-    expect(submitted.clarifier_result).toBe('Rechercheplan: …')
     expect(submitted.documents).toEqual(documents)
   })
 
-  it('sends neither key for a run that settled nothing first', async () => {
+  it('sends no documents for a run whose plan names none', async () => {
     await submitAgentRun(spec)
 
     const submitted = vi.mocked(submitJob).mock.calls[0][0]
-    expect(submitted).not.toHaveProperty('clarifier_result')
     expect(submitted).not.toHaveProperty('documents')
   })
 
@@ -947,8 +1054,8 @@ describe('submitAgentRun', () => {
   })
 
   it('refuses a run whose requester is no longer a member, and submits nothing', async () => {
-    const { resolvePinnedRequesterSession } = await import('@/lib/auth/pinned-session')
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValueOnce(null)
+    const { resolvePinnedRequesterSessionStrict } = await import('@/lib/auth/pinned-session')
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValueOnce(null)
 
     await expect(submitAgentRun(spec)).rejects.toBeInstanceOf(JobSubmitSkippedError)
     expect(submitJob).not.toHaveBeenCalled()

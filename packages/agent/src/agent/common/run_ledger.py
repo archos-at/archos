@@ -31,7 +31,7 @@ RunStatus = Literal[
 TERMINAL_RUN_STATUSES: tuple[str, ...] = ("done", "failed", "cancelled", "interrupted")
 
 RUN_STATUS_MOVES: dict[str, tuple[str, ...]] = {
-    "created": ("running", "waiting", "done", "failed", "cancelled"),
+    "created": ("running", "waiting", "done", "failed", "cancelled", "interrupted"),
     "running": ("waiting", "done", "failed", "cancelled", "interrupted"),
     "waiting": ("running", "done", "failed", "cancelled"),
     "done": ("interrupted",),
@@ -45,7 +45,6 @@ def next_run_status(current: str, asked: str) -> str:
     return asked if asked in RUN_STATUS_MOVES.get(current, ()) else current
 
 
-MAX_RUN_ID_CHARS = 64
 MAX_STEPS = 50
 MAX_STEP_ID_CHARS = 64
 MAX_INTENT_CHARS = 160
@@ -96,24 +95,6 @@ class RunResult(_Wire):
     file_id: str | None = Field(default=None, alias="fileId", max_length=MAX_REFERENCE_ID_CHARS)
     report_message_id: str | None = Field(default=None, alias="reportMessageId", max_length=MAX_REFERENCE_ID_CHARS)
     filed_at: str = Field(alias="filedAt")
-
-
-class RunError(_Wire):
-    reason: str = Field(max_length=MAX_ERROR_REASON_CHARS)
-    completed_before: list[RunPhase] = Field(default_factory=list, alias="completedBefore")
-
-
-class RunLedger(_Wire):
-    run_id: str = Field(alias="runId", max_length=MAX_RUN_ID_CHARS)
-    status: RunStatus
-    phases: list[RunPhaseEntry] = Field(default_factory=list, max_length=len(RUN_PHASES))
-    steps: list[RunStep] = Field(default_factory=list, max_length=MAX_STEPS)
-    result: RunResult | None = None
-    error: RunError | None = None
-    basis: list[RunLedgerDoc] | None = Field(default=None, max_length=MAX_BASIS_DOCS)
-    started_at: str = Field(alias="startedAt")
-    updated_at: str = Field(alias="updatedAt")
-    finished_at: str | None = Field(default=None, alias="finishedAt")
 
 
 class RunFinishError(_Wire):

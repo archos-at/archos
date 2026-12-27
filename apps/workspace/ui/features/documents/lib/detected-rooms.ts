@@ -1,3 +1,4 @@
+import { saveBlob } from '@/lib/browser-download'
 import type { DetectedRoom, TapeRooms } from '@/lib/drawing-tape/wire'
 import { formatRounded, formatTolerance, type ReadingNumbers } from './tape-format'
 
@@ -83,12 +84,7 @@ export function roomsCsv(found: TapeRooms, names: readonly string[], copy: Rooms
 }
 
 export function downloadText(text: string, fileName: string, type = 'text/csv;charset=utf-8'): void {
-  const url = URL.createObjectURL(new Blob([text], { type }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = fileName
-  link.click()
-  URL.revokeObjectURL(url)
+  saveBlob(new Blob([text], { type }), fileName)
 }
 
 export const roomCentreY = (room: DetectedRoom): number => {

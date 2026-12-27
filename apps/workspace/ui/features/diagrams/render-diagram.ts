@@ -1,7 +1,3 @@
-import {
-  DIAGRAM_SOURCE_KINDS,
-  type DiagramSourceKind,
-} from '@/lib/diagrams/diagram-sources'
 import { parseDiagramSvg, serializeDiagramSvg } from '@/lib/diagrams/svg'
 import { diagramThemeVariables } from './diagram-palette'
 
@@ -13,7 +9,7 @@ export interface DiagramRenderRequest {
   theme: DiagramTheme
 }
 
-export type DiagramRenderer = (request: DiagramRenderRequest) => Promise<string>
+type DiagramRenderer = (request: DiagramRenderRequest) => Promise<string>
 
 const FLATTENED_PROPERTIES = [
   'fill',
@@ -156,17 +152,4 @@ export const withMermaid: <T>(task: () => Promise<T>) => Promise<T> = serialized
   (task: () => Promise<unknown>) => withinTimeout(task)
 ) as <T>(task: () => Promise<T>) => Promise<T>
 
-const renderMermaid: DiagramRenderer = (request) => withMermaid(() => renderMermaidNow(request))
-
-export const DIAGRAM_RENDERERS: Readonly<Record<DiagramSourceKind, DiagramRenderer | null>> = {
-  mermaid: renderMermaid,
-  excalidraw: null,
-}
-
-export function diagramRendererFor(kind: DiagramSourceKind): DiagramRenderer | null {
-  return DIAGRAM_RENDERERS[kind]
-}
-
-export const RENDERABLE_DIAGRAM_KINDS: readonly DiagramSourceKind[] = DIAGRAM_SOURCE_KINDS.filter(
-  (kind) => DIAGRAM_RENDERERS[kind] !== null,
-)
+export const renderMermaid: DiagramRenderer = (request) => withMermaid(() => renderMermaidNow(request))

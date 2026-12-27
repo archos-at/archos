@@ -16,6 +16,7 @@ interface FolderNavigationOptions {
   accessNav: ReturnType<typeof useFolderAccess>['folderNav']
   currentFolderId: string | null
   canManage: boolean
+  movesPages: boolean
   selectFolder: (folderId: string | null) => void
   describeFolder: (folderId: string) => void
   copyItems: CopyItems
@@ -55,5 +56,12 @@ export function useFolderNavigation(options: FolderNavigationOptions) {
   const onDropDocument = useStableCallback(options.dropDocuments)
   const onDropFolder = useStableCallback((draggedFolderId: string, parentId: string | null) => void tree.move(draggedFolderId, parentId))
   const onDropFiles = useStableCallback(options.dropFiles)
-  return { folderNav, drops: canManage ? { onDropDocument, onDropFolder, onDropFiles } : {} }
+  return {
+    folderNav,
+    drops: {
+      onDropDocument: options.movesPages ? onDropDocument : undefined,
+      onDropFolder: canManage ? onDropFolder : undefined,
+      onDropFiles: canManage ? onDropFiles : undefined,
+    },
+  }
 }

@@ -7,6 +7,7 @@ import { customFolderNames } from '@/lib/authz/folder-access'
 import { getDb } from '@/lib/db'
 import { errorsCopy } from '@/i18n/namespaces/errors'
 import { confidentialReleaseForbidden } from '@/lib/organizations/confidential-release'
+import { personalUse } from './personal-use'
 import { restrictingRecordOf, unreadableSourcesOf } from './restricted-use'
 import { listProjectNames, listRestrictingSourceProjects } from './restricted-use-repository'
 import type { Locale } from '@/i18n/config'
@@ -19,9 +20,10 @@ interface ConfidentialRecord {
 }
 
 async function confidentialRecordOf(organizationId: string, conversationId: string): Promise<ConfidentialRecord> {
-  const [restricting, projects] = await Promise.all([
+  const [restricting, projects, { connectors }] = await Promise.all([
     restrictingRecordOf(organizationId, conversationId),
     listRestrictingSourceProjects(getDb(), organizationId, conversationId),
+    personalUse(organizationId, conversationId),
   ])
   const { folders, ownerOf, projectId: here } = restricting
   const owners = [...new Set(folders.map((folderId) => ownerOf.get(folderId)).filter((owner): owner is string => !!owner))]
@@ -37,6 +39,7 @@ async function confidentialRecordOf(organizationId: string, conversationId: stri
       return { kind: 'folder', name: (owner && namesIn.get(owner)?.get(folderId)) ?? folderId, ...(project ? { project } : {}) }
     }),
     ...projects.map((projectId): ConfidentialSource => ({ kind: 'project', name: projectNames.get(projectId) ?? projectId })),
+    ...(connectors ? [{ kind: 'connector' as const }] : []),
   ]
   return { folders, projects, sources }
 }
@@ -55,10 +58,11 @@ export async function releaseConfidential(
   refusal: ConversationConfinedError,
 ): Promise<void> {
   const { session, confirmed, request } = by
-  if (await confidentialReleaseForbidden(session.organizationId)) throw refusal
   const unreadable = await unreadableSourcesOf(session, conversationId)
   if (unreadable.folders.size > 0 || unreadable.projects.size > 0) throw refusal
   const record = await confidentialRecordOf(session.organizationId, conversationId)
+  const drewOnOfficeSources = record.folders.length > 0 || record.projects.length > 0
+  if (drewOnOfficeSources && (await confidentialReleaseForbidden(session.organizationId))) throw refusal
   if (!confirmed) {
     throw new ConfidentialReleaseRequiredError(errorsCopy.messages[locale].confidentialRelease, record.sources)
   }

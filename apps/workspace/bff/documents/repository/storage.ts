@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withOptionalTenant } from '@/lib/db/tenant-context'
 import { documents } from '@/lib/db/schema/documents'
@@ -94,35 +94,6 @@ export async function findReadableStoredFileById(
         .limit(1),
   )
   return row ?? null
-}
-
-export async function documentExistsInCollection(
-  documentId: string,
-  collectionName: string,
-  organizationId?: string,
-): Promise<boolean> {
-  const db = getDb()
-  const [row] = await withOptionalTenant(
-    organizationId,
-    'internal document-exists: the ingest pipeline identifies the row by its unguessable ' +
-      'document id and collection name, and carries no organization for a project collection',
-    () =>
-      db
-        .select({ id: documents.id })
-        .from(documents)
-        .where(
-          and(
-            eq(documents.id, documentId),
-            eq(documents.collectionName, collectionName),
-            ...(organizationId ? [eq(documents.organizationId, organizationId)] : []),
-            eq(documents.lifecycle, 'active'),
-            sql`NOT EXISTS (SELECT 1 FROM project_folders f WHERE f.id = ${documents.folderId} AND f.deleted_at IS NOT NULL)`,
-            documentVisibleTo(internalRead('ingest')),
-          ),
-        )
-        .limit(1),
-  )
-  return row !== undefined
 }
 
 export interface CollectionDocumentId {

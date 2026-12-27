@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-25
+fixes:
+  - >
+    A cited law document or a link to a source now opens every time, not only the first, and a source list or project value that failed to load is asked for again.
+  - >
+    A question you stop is no longer sent afterwards, a failed rating or citation export is no longer shown as done, and more error messages appear in your language.

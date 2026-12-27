@@ -29,16 +29,15 @@ class TestSanitize:
         assert sanitize_retrieval_settings(None) == {}
 
     def test_non_integers_dropped(self):
-        raw = {"knowledge.top_k": "8", "web.max_results": True, "ris.max_results": 4}
-        assert sanitize_retrieval_settings(raw) == {"ris.max_results": 4}
+        raw = {"knowledge.top_k": "8", "web.max_results": True, "surface.max_files": 4}
+        assert sanitize_retrieval_settings(raw) == {"surface.max_files": 4}
 
     def test_out_of_bounds_dropped(self):
-        raw = {"knowledge.top_k": 0, "surface.chunk_top_k": 500, "ris.max_results": 25}
-        assert sanitize_retrieval_settings(raw) == {"ris.max_results": 25}
+        raw = {"knowledge.top_k": 0, "surface.chunk_top_k": 500, "web.max_results": 7}
+        assert sanitize_retrieval_settings(raw) == {"web.max_results": 7}
 
-    def test_page_size_discrete_set_enforced(self):
-        assert sanitize_retrieval_settings({"ris.page_size": 30}) == {}
-        assert sanitize_retrieval_settings({"ris.page_size": 100}) == {"ris.page_size": 100}
+    def test_a_setting_nobody_offers_any_more_is_dropped(self):
+        assert sanitize_retrieval_settings({"ris.page_size": 50, "web.max_results": 7}) == {"web.max_results": 7}
 
 
 class TestResolution:

@@ -6,6 +6,13 @@ import { AGENT_OPERATIONS } from './catalog'
 import { annotationsOf } from './operation'
 
 const READ_ONLY_WRITE_METHODS: Readonly<Record<string, string>> = {
+  'cad-read': 'readCad asks the person’s own CAD program; the queue row that carries the question is deleted with the answer.',
+  'cad-show': 'showInModel paints or selects elements on the person’s own screen; the model is not changed, and its queue row goes with the answer.',
+  'cad-check':
+    'exportModel judges a temporary export and keeps the person’s own copy of the report, which no other member can read. It answers with the model’s content, so the read gate must judge it.',
+  'cad-change-withdraw': 'withdrawChange closes the asker’s own preview that nobody applied; the model is not touched, and the agent’s own offer goes with it.',
+  'cad-change-preview':
+    'previewChange has the CAD program run the change and roll it back, and keeps the person’s own copy of that answer. Model and project stay as they are, and it answers with the model’s content, so the read gate must judge it.',
   'bim-model-query': 'queryAccessibleModel answers a query over the stored model; the POST carries the query.',
   'classification-evaluate': 'evaluateProjectClassification reads the profile and runs the classification on it; the POST carries the what-if values. It writes nothing.',
   'citation-format': 'renderCitations formats the citations in the body; reads no stored data and stores none.',
@@ -18,6 +25,7 @@ const READ_ONLY_WRITE_METHODS: Readonly<Record<string, string>> = {
   'workspace-search':
     'runSearch reads; the POST carries the question. Its one side effect is queueing a refresh of a derived search projection, which changes no answer the person sees.',
   'design-system-preview': 'previewDesignSystem reads the saved system and asks the chat tier for a sample file, which it answers; it stores nothing.',
+  'design-system-draft-preview': 'previewDraftDesignSystem compiles the proposed design in memory and asks the chat tier for a sample; that file waits an hour under the caller’s own upload links, as a script-run’s does. No design system is written.',
   'design-system-check': 'checkDesignSystem compiles the proposed design.json in memory; the POST carries the proposal. It writes nothing.',
   'design-system-import': 'importDesignSystem reads the files the POST carries and proposes a design.json in memory. It writes nothing.',
   'workspace-search-suggest': 'runSuggest reads one grouped count over the search projection; the POST carries the filters. It writes nothing.',

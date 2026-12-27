@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { REQUEST_ID_HEADER } from '@/shared/utils/request-id'
 
-export { REQUEST_ID_HEADER, shortRequestId } from '@/shared/utils/request-id'
+export { REQUEST_ID_HEADER } from '@/shared/utils/request-id'
 
 const INBOUND_HEADERS = [REQUEST_ID_HEADER, 'x-correlation-id'] as const
 

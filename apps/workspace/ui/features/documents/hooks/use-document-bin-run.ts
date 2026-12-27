@@ -5,33 +5,15 @@ import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } fr
 import { toast } from 'sonner'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { formatCalendarDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import { fetchDocumentBinRun, restoreDocumentBinRun, startDocumentBinRun } from '@/lib/projects/document-bin-runs/client'
 import { isBinRunWorking, type DocumentBinRunView } from '@/lib/projects/document-bin-runs/types'
+import { followRun } from '@/lib/projects/follow-run'
 import type { FileItem } from '../file-types'
 import { documentIdsOf, folderIdsOf, type SelectionKey } from '../lib/selection-key'
 
-export const BIN_RUN_POLL_MS = 1500
-const READ_FAILURES_TOLERATED = 5
-
-const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
-
-export async function followBinRun(run: DocumentBinRunView, wait: (ms: number) => Promise<void> = pause): Promise<DocumentBinRunView> {
-  let current = run
-  let failures = 0
-  while (isBinRunWorking(current)) {
-    await wait(BIN_RUN_POLL_MS)
-    try {
-      current = await fetchDocumentBinRun(current.id)
-      failures = 0
-    } catch (error) {
-      failures += 1
-      if (failures > READ_FAILURES_TOLERATED) throw error
-    }
-  }
-  return current
-}
+const followBinRun = (run: DocumentBinRunView) => followRun(run, { isWorking: isBinRunWorking, read: fetchDocumentBinRun })
 
 export interface DocumentBinRunActions {
   binMany: (keys: readonly SelectionKey[]) => Promise<void>
@@ -108,9 +90,10 @@ export function useDocumentBinRun(
       const count = binnedCount(run)
       if (count === 0) toast.dismiss(toastId)
       else {
-        const date = run.restorableUntil ? formatCalendarDate(run.restorableUntil, locale) : '—'
+        const date = run.restorableUntil ? formatDate(run.restorableUntil, locale) : '—'
         toast.success(t(`${copy}.binned`, { count, date }), {
           id: toastId,
+          ...(run.subpages > 0 ? { description: t('bulkDelete.subpagesAlong', { count: run.subpages }) } : {}),
           ...undoToast(t('bulkDelete.undo'), () => undo(run, mixed)),
         })
       }

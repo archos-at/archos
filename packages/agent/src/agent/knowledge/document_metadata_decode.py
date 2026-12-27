@@ -1,17 +1,12 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
 from typing import Any
-
-from agent.knowledge.title_block import normalise_revision_facts
-
-if TYPE_CHECKING:
-    pass
 
 from agent.knowledge.document_metadata_constants import SUGGESTION_BASES
 from agent.knowledge.document_metadata_helpers import dismissed_revision_ids
 from agent.knowledge.document_metadata_helpers import dismissed_revisions
 from agent.knowledge.document_metadata_helpers import is_refused
+from agent.knowledge.title_block import normalise_revision_facts
 
 
 def _decode_tags(raw: Any) -> list[str] | None:

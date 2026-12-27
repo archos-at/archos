@@ -40,7 +40,7 @@ describe('renderAgentDocumentMarkdown', () => {
     productName: PRODUCT_NAME,
     tagline: PLATFORM_DOCUMENT_BRANDING.copy.de.tagline,
     headerLine: `Erstellt mit ${PRODUCT_NAME} für Musterbüro ZT GmbH`,
-    footerLine: `${PRODUCT_NAME} · Entwurf, nicht freigegeben`,
+    footerLine: `Von ${PRODUCT_NAME} erstellt`,
     prose: PLATFORM_DOCUMENT_BRANDING.copy.de.prose.replace('{product}', PRODUCT_NAME),
     disclaimer: PLATFORM_DOCUMENT_BRANDING.copy.de.disclaimer,
     logo: null,
@@ -127,6 +127,12 @@ describe('the stamp is idempotent: writing back the text that was read leaves ex
     const undisclosed = disclosed.replace(/\n\*Verfasst von .*\*\n/, '')
     expect(undisclosed).not.toContain('KI-System')
     expect(stamp(undisclosed, now)).toBe(stamp(BODY, now))
+  })
+
+  it('takes out the line a draft carried that called it unapproved', async () => {
+    const now = await resolved()
+    const earlier = { ...now, prose: 'Es ist ein Arbeitsstand und keine Freigabe.', footerLine: `${PRODUCT_NAME} · Entwurf, nicht freigegeben` }
+    expect(stamp(stamp(BODY, earlier), now)).toBe(stamp(BODY, now))
   })
 
   it('replaces the stamp of an office with its own wording, over several lines', async () => {
@@ -237,7 +243,7 @@ describe('fileAgentDocumentDraft', () => {
     expect(result).toMatchObject({ documentId: 'doc_1', alreadyFiled: false })
   })
 
-  it('says in the bytes of a filed document that it is made by the product, and only a draft says it is unapproved', async () => {
+  it('says in the bytes of a filed document and of a draft that it is made by the product, and in neither that it is unapproved', async () => {
     vi.mocked(fileGeneratedDocument).mockResolvedValue({
       documentId: 'doc_1',
       filename: 'aktenvermerk-2026-09-10.md',
@@ -253,13 +259,11 @@ describe('fileAgentDocumentDraft', () => {
       return new TextDecoder().decode(out.bytes)
     }
 
-    const filed = await rendered('file')
-    expect(filed).toContain(`Von ${PRODUCT_NAME} erstellt`)
-    expect(filed).not.toContain('Entwurf, nicht freigegeben')
-    expect(filed).not.toContain('keine Freigabe')
-
-    const draft = await rendered('create')
-    expect(draft).toContain('Entwurf, nicht freigegeben')
+    for (const op of ['file', 'create'] as const) {
+      const text = await rendered(op)
+      expect(text).toContain(`Von ${PRODUCT_NAME} erstellt`)
+      expect(text).not.toMatch(/Entwurf|keine Freigabe/)
+    }
   })
 
   it('hands the filing its origin, so a confined thread files only where it may (ADR-0087)', async () => {

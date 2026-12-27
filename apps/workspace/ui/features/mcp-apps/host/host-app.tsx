@@ -29,7 +29,7 @@ export function HostFrame({ name, hostContext, children }: FrameProps) {
   useEffect(() => applyHostTheme(hostContext), [hostContext])
   const locale = resolveLocale(hostContext?.locale ?? (typeof navigator === 'undefined' ? undefined : navigator.language))
   return (
-    <I18nProvider key={locale} initialLocale={locale} fixedLocale>
+    <I18nProvider key={locale} initialLocale={locale}>
       <main className="text-foreground p-0.5 font-sans antialiased" data-testid={`mcp-app-${name}`}>
         {children}
       </main>

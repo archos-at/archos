@@ -16,7 +16,8 @@ import {
   type IfcDataStore,
   type MaterialInfo,
 } from '@ifc-lite/parser'
-import type { SpatialNode } from '@ifc-lite/data'
+import { IfcTypeEnum, RelationshipType, type SpatialHierarchy, type SpatialNode } from '@ifc-lite/data'
+import { firstQuantity } from './schedule'
 import { validateModel } from './validate'
 import type {
   BimClassification,
@@ -48,12 +49,12 @@ const CONTAINER_KIND_BY_TYPE: Record<string, BimContainerKind> = {
 }
 
 const SPATIAL_NODE_TYPE_NAMES: Record<number, string> = {
-  1: 'IfcProject',
-  2: 'IfcSite',
-  3: 'IfcBuilding',
-  4: 'IfcBuildingStorey',
-  5: 'IfcSpace',
-  6: 'IfcSpatialZone',
+  [IfcTypeEnum.IfcProject]: 'IfcProject',
+  [IfcTypeEnum.IfcSite]: 'IfcSite',
+  [IfcTypeEnum.IfcBuilding]: 'IfcBuilding',
+  [IfcTypeEnum.IfcBuildingStorey]: 'IfcBuildingStorey',
+  [IfcTypeEnum.IfcSpace]: 'IfcSpace',
+  [IfcTypeEnum.IfcSpatialZone]: 'IfcSpatialZone',
 }
 
 export interface ExtractIfcOptions {
@@ -162,11 +163,12 @@ interface ContainerInfo {
 
 function walkSpatial(
   store: IfcDataStore,
-  root: SpatialNode | null | undefined
+  hierarchy: SpatialHierarchy | null | undefined
 ): { tree: BimSpatialNode | null; storeys: BimStorey[]; containers: Map<number, ContainerInfo> } {
   const storeys: BimStorey[] = []
   const containers = new Map<number, ContainerInfo>()
-  if (!root) return { tree: null, storeys, containers }
+  if (!hierarchy) return { tree: null, storeys, containers }
+  const nodeAsContainer = new Map<number, ContainerInfo>()
 
   const visit = (
     node: SpatialNode,
@@ -184,15 +186,13 @@ function walkSpatial(
 
     const elements = node.elements ?? []
     if (kind) {
-      for (const elementId of elements) {
-        containers.set(elementId, {
-          kind,
-          globalId,
-          name,
-          storeyGlobalId: storey?.globalId ?? null,
-          storeyName: storey?.name ?? null,
-        })
-      }
+      nodeAsContainer.set(node.expressId, {
+        kind,
+        globalId,
+        name,
+        storeyGlobalId: storey?.globalId ?? null,
+        storeyName: storey?.name ?? null,
+      })
     }
 
     if (ifcType === 'IfcBuildingStorey') {
@@ -228,7 +228,12 @@ function walkSpatial(
     }
   }
 
-  return { tree: visit(root, null), storeys, containers }
+  const tree = visit(hierarchy.project, null)
+  for (const [elementId, containerId] of hierarchy.elementToContainer ?? []) {
+    const container = nodeAsContainer.get(containerId)
+    if (container) containers.set(elementId, container)
+  }
+  return { tree, storeys, containers }
 }
 
 function selectElementTypes(store: IfcDataStore): string[] {
@@ -266,10 +271,6 @@ function roundMeasure(value: number | null): number | null {
   return value === null ? null : Math.round(value * 10_000) / 10_000
 }
 
-function sumQuantity(element: BimElement, keys: readonly string[]): number | null {
-  return sumQuantitySets(element.quantities, keys)
-}
-
 function mergedQuantitySets(
   store: Parameters<typeof extractQuantitiesOnDemand>[0],
   expressId: number
@@ -283,17 +284,42 @@ function mergedQuantitySets(
   ).map((set) => ({ name: set.name, quantities: set.properties }))
 }
 
-function sumQuantitySets(
-  quantities: BimElement['quantities'],
-  keys: readonly string[]
-): number | null {
-  for (const set of Object.values(quantities)) {
-    for (const key of keys) {
-      const value = set[key]
-      if (typeof value === 'number' && Number.isFinite(value)) return value
+/** What a door's passage width follows from and no property set states: its own width, operation type and lining. */
+function doorSets(store: IfcDataStore, expressId: number): BimPropertySets {
+  const related = (relation: RelationshipType) => store.relationships?.getRelated(expressId, relation, 'inverse') ?? []
+  const [typeId] = related(RelationshipType.DefinesByType)
+  const attribute = (id: number, name: string) => extractAllEntityAttributes(store, id).find((entry) => entry.name === name)?.value
+  const out: BimPropertySets = {}
+  const add = (set: string, name: string, value: unknown) => {
+    if (typeof value === 'number' || (typeof value === 'string' && value !== '')) (out[set] ??= {})[name] = value
+  }
+  add('IfcDoor', 'OverallWidth', attribute(expressId, 'OverallWidth'))
+  add('IfcDoor', 'OperationType', attribute(expressId, 'OperationType'))
+  if (typeId !== undefined) add('IfcDoorType', 'OperationType', attribute(typeId, 'OperationType'))
+  const typeSets: unknown = typeId === undefined ? undefined : store.getEntity(typeId)?.attributes?.[5]
+  const definitions = (ifcClass: string) => {
+    const of = (ids: readonly unknown[]) =>
+      ids.filter((id): id is number => typeof id === 'number' && store.getEntity(id)?.type.toUpperCase() === ifcClass)
+    const occurrence = of(related(RelationshipType.DefinesByProperties))
+    return occurrence.length ? occurrence : of(Array.isArray(typeSets) ? typeSets : [])
+  }
+  for (const id of definitions('IFCDOORLININGPROPERTIES')) {
+    add('IfcDoorLiningProperties', 'LiningThickness', attribute(id, 'LiningThickness'))
+  }
+  const panels = definitions('IFCDOORPANELPROPERTIES').map((id) => ({
+    fixed: String(attribute(id, 'PanelOperation')).includes('FIXEDPANEL'),
+    ratio: attribute(id, 'PanelWidth'),
+  }))
+  if (panels.length) {
+    const moving = panels.filter((panel) => !panel.fixed)
+    add('IfcDoorPanelProperties', 'SwingingPanels', moving.length)
+    add('IfcDoorPanelProperties', 'FixedPanels', panels.length - moving.length)
+    const ratios = moving.map((panel) => panel.ratio).filter((ratio) => typeof ratio === 'number' && ratio > 0)
+    if (ratios.length && ratios.length === moving.length) {
+      add('IfcDoorPanelProperties', 'PanelWidth', (ratios as number[]).reduce((sum, ratio) => sum + ratio, 0))
     }
   }
-  return null
+  return out
 }
 
 export async function extractIfcModel(
@@ -322,7 +348,7 @@ export async function extractIfcModel(
   }
   const parseMs = Date.now() - startedAt
 
-  const { tree, storeys, containers } = walkSpatial(store, store.spatialHierarchy?.project)
+  const { tree, storeys, containers } = walkSpatial(store, store.spatialHierarchy)
   const units = extractProjectUnits(store.source, store.entityIndex)
 
   const elements: BimElement[] = []
@@ -368,9 +394,9 @@ export async function extractIfcModel(
 
       if (capped) {
         const quantities = toQuantitySets(mergedQuantitySets(store, expressId))
-        netFloorArea = addTotal(netFloorArea, sumQuantitySets(quantities, NET_FLOOR_AREA_KEYS))
-        grossFloorArea = addTotal(grossFloorArea, sumQuantitySets(quantities, GROSS_FLOOR_AREA_KEYS))
-        netVolume = addTotal(netVolume, sumQuantitySets(quantities, NET_VOLUME_KEYS))
+        netFloorArea = addTotal(netFloorArea, firstQuantity(quantities, NET_FLOOR_AREA_KEYS))
+        grossFloorArea = addTotal(grossFloorArea, firstQuantity(quantities, GROSS_FLOOR_AREA_KEYS))
+        netVolume = addTotal(netVolume, firstQuantity(quantities, NET_VOLUME_KEYS))
         continue
       }
 
@@ -405,18 +431,21 @@ export async function extractIfcModel(
         storeyName: container?.storeyName ?? null,
         materials,
         classifications: toClassifications(extractClassificationsOnDemand(store, expressId)),
-        properties: toPropertySets(mergedSets),
+        properties: {
+          ...toPropertySets(mergedSets),
+          ...(canonical.startsWith('IfcDoor') ? doorSets(store, expressId) : {}),
+        },
         quantities: toQuantitySets(mergedQuantities),
       }
 
-      for (const name of Object.keys(element.properties)) propertySetNames.add(name)
+      for (const { name } of mergedSets) if (name) propertySetNames.add(name)
       for (const name of Object.keys(element.quantities)) quantitySetNames.add(name)
       for (const name of materials) materialNames.add(name)
 
       if (canonical === 'IfcSpace') {
-        netFloorArea = addTotal(netFloorArea, sumQuantity(element, NET_FLOOR_AREA_KEYS))
-        grossFloorArea = addTotal(grossFloorArea, sumQuantity(element, GROSS_FLOOR_AREA_KEYS))
-        netVolume = addTotal(netVolume, sumQuantity(element, NET_VOLUME_KEYS))
+        netFloorArea = addTotal(netFloorArea, firstQuantity(element.quantities, NET_FLOOR_AREA_KEYS))
+        grossFloorArea = addTotal(grossFloorArea, firstQuantity(element.quantities, GROSS_FLOOR_AREA_KEYS))
+        netVolume = addTotal(netVolume, firstQuantity(element.quantities, NET_VOLUME_KEYS))
       }
 
       elements.push(element)

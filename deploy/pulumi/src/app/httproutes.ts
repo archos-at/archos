@@ -5,7 +5,6 @@ import type { IBackendTrafficPolicySpec } from "@kubernetes-models/envoy-gateway
 import type { IHTTPRouteFilterSpec } from "@kubernetes-models/envoy-gateway/gateway.envoyproxy.io/v1alpha1/HTTPRouteFilterSpec";
 import { DeployConfig } from '../config'
 import { commonLabels } from "../platform/namespaces";
-import type { ICompression } from "@kubernetes-models/envoy-gateway/gateway.envoyproxy.io/v1alpha1/Compression";
 import type { IRetry } from "@kubernetes-models/envoy-gateway/gateway.envoyproxy.io/v1alpha1/Retry";
 import type { IRateLimitRule } from "@kubernetes-models/envoy-gateway/gateway.envoyproxy.io/v1alpha1/RateLimitRule";
 import type { IRateLimitSpec } from "@kubernetes-models/envoy-gateway/gateway.envoyproxy.io/v1alpha1/RateLimitSpec";
@@ -22,8 +21,6 @@ export const edgeRetry: IRetry = {
     backOff: { baseInterval: EDGE_RETRY.baseInterval, maxInterval: EDGE_RETRY.maxInterval },
   },
 };
-
-export const WEB_COMPRESSOR: ICompression[] = [{ type: "Brotli" }, { type: "Gzip" }];
 
 function perClientIpRule(
   cfg: DeployConfig,
@@ -270,7 +267,6 @@ export function installHttpRoutes(
   const webBackendPolicySpec: IBackendTrafficPolicySpec = {
     targetRefs: [{ group: "gateway.networking.k8s.io", kind: "HTTPRoute", name: objectName("webRoute") }],
     retry: edgeRetry,
-    compressor: WEB_COMPRESSOR,
     ...edgeRateLimit(cfg, [...perClientRules(cfg, cfg.rateLimit.limits.web), ...enquiryRules(cfg)]),
   };
   new k8s.apiextensions.CustomResource(

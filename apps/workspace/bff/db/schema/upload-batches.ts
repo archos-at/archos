@@ -41,6 +41,7 @@ export const uploadBatches = pgTable(
     failedCount: integer('failed_count').notNull().default(0),
     sealedAt: timestamp('sealed_at', { withTimezone: true }),
     completedAt: timestamp('completed_at', { withTimezone: true }),
+    lastActivityAt: timestamp('last_activity_at', { withTimezone: true }),
     announcesCompletion: boolean('announces_completion').notNull().default(true),
     reviewsFiling: boolean('reviews_filing').notNull().default(true),
     startsIntake: boolean('starts_intake').notNull().default(true),

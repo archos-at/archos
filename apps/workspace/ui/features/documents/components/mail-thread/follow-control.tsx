@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { UserRound } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
 import { useLocale, useTranslations } from '@/i18n'
-import { formatCalendarDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { MailThreadFollowView, MailThreadView } from '@/lib/mail-thread/mail-thread-wire'
 import type { MailThreadClient } from './client'
@@ -52,7 +52,7 @@ export function FollowControl({ projectId, view, viewerUserId, client, onChanged
     }
   }, [client, manages, projectId])
 
-  const date = (iso: string) => formatCalendarDate(iso, locale)
+  const date = (iso: string) => formatDate(iso, locale)
   const fail = (error: unknown) => toast.error(t(`refusals.${refusalKey(error)}`))
 
   const run = async (which: Exclude<Pending, null>, action: () => Promise<void>): Promise<void> => {

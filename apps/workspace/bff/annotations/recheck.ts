@@ -1,28 +1,11 @@
 import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { getBackendUrl } from '@/lib/backend-proxy'
 import { UpstreamError } from '@/lib/api/errors'
-import { loadRevisionPair, postToBackend, refusalFor } from '@/lib/documents/revision-compare-service'
+import { loadRevisionPair, refusalFor } from '@/lib/documents/revision-compare-service'
+import { askWhereMarksLie } from './carry-place'
 import { listAnnotations } from './service'
-import { isOpenItem, type AnnotationView } from './types'
+import { isOpenItem } from './types'
 import { backendRecheckSchema, type AnnotationRecheckResponse, type RecheckedMark } from './recheck-wire'
-
-const recheckUrl = (backendUrl: string, collectionName: string): string =>
-  `${backendUrl}/v1/collections/${encodeURIComponent(collectionName)}/revision-recheck`
-
-const share = (value: number | null): number => Math.min(Math.max(Number.isFinite(value) ? (value ?? 0) : 0, 0), 1)
-
-function markOut(annotation: AnnotationView) {
-  return {
-    id: annotation.id,
-    page: annotation.page,
-    x: share(annotation.x),
-    y: share(annotation.y),
-    w: share(annotation.w),
-    h: share(annotation.h),
-    text: annotation.body,
-  }
-}
 
 export async function recheckAnnotations(
   session: AuthorizedSession,
@@ -34,13 +17,7 @@ export async function recheckAnnotations(
   const base = { olderId: older.id, olderName: older.filename, newerId: newer.id }
   if (open.length === 0) return { ...base, marks: [], withheld: false }
 
-  const response = await postToBackend(session, recheckUrl(getBackendUrl(), newer.collectionName), {
-    older: older.filename,
-    newer: newer.filename,
-    older_id: older.id,
-    newer_id: newer.id,
-    marks: open.map(markOut),
-  })
+  const response = await askWhereMarksLie(session, older, newer, open)
   if (!response.ok) {
     console.warn('[mark recheck] backend refused:', response.status)
     throw refusalFor(response.status)

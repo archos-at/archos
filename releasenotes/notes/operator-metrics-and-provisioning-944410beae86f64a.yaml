@@ -1,0 +1,8 @@
+---
+# area: administration
+# date: 2026-12-25
+operators:
+  - >
+    The metrics of the CMS database and of the platform MCP gateway now reach the metrics agent, so their alerts can see them.
+  - >
+    The Langfuse provisioning check now names a judge, rule, review queue or golden question that differs from the declared one.

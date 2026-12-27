@@ -494,6 +494,13 @@ describe('normalizeAgentAnswerMetadata', () => {
     expect(result).not.toHaveProperty('pending_interaction')
   })
 
+  it('keeps which decision the turn waits for', () => {
+    const result = normalizeAgentAnswerMetadata({
+      pending_interaction: { interaction_id: 'int-1', input: 'text', text: 'Files: Share file', options: [], placeholder: null, proposal_id: 'prop-1', expires_at: 0 },
+    })
+    expect(result?.prompt).toEqual({ promptId: 'int-1', promptInputType: 'text', promptProposalId: 'prop-1' })
+  })
+
   it('tolerates no metadata at all', () => {
     expect(normalizeAgentAnswerMetadata(undefined)).toBeUndefined()
   })

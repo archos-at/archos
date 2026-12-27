@@ -90,7 +90,7 @@ class PosthogExceptionHandler(logging.Handler):
             return
         try:
             posthog_client.capture_exception(record.exc_info[1], properties=event_properties(record))
-        except Exception:  # noqa: BLE001 - see "Never raises" in the module header
+        except Exception:  # noqa: BLE001 - a log handler never raises
             return
 
 

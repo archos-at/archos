@@ -9,13 +9,14 @@ import {
   listBimElements,
   loadBimElementsForComparison,
   loadBimElementsForSchedule,
+  loadBimRooms,
   listBimPropertyCatalog,
   type BimModelHeader,
 } from './repository'
-import { complianceRun, contextOfModel } from './compliance-run'
+import { complianceRun } from './compliance-run'
 import { compareModels } from './compare'
+import { notCarriedBy, notCarriedCaveat } from './not-carried'
 import { deriveProfileSuggestions } from './profile'
-import { diffBimCompliance } from './rules'
 import { buildQuantityTakeoff, buildRoomSchedule } from './schedule'
 import { healthCaveat } from './validate'
 import { buildBimElementPlan, buildBimPredicate } from './element-filter-sql'
@@ -75,7 +76,6 @@ export async function runBimQuery(
     'takeoff',
     'compare',
     'compliance',
-    'compliance-diff',
     'health',
     'profile',
     'properties',
@@ -87,7 +87,7 @@ export async function runBimQuery(
         `Jede Zahl aus dieser Abfrage bezieht sich auf den gespeicherten Teil, nicht auf das ganze Gebäude.`
       : null
 
-  const caveat = [capNote, healthNote].filter(Boolean).join(' ') || null
+  const caveat = [capNote, healthNote, notCarriedCaveat(notCarriedBy(model.summary?.header))].filter(Boolean).join(' ') || null
 
   const finish = (partial: Omit<BimQueryResult, 'summary'>): BimQueryResult => ({
     ...partial,
@@ -155,20 +155,14 @@ export async function runBimQuery(
 
     case 'schedule': {
       if (!model.summary) throw new BimModelNotReadyError('failed', 'Model has no summary')
-      const { elements, truncated } = await loadBimElementsForSchedule(
-        context.modelId,
-        context.organizationId
-      )
+      const { elements, truncated } = await loadBimRooms(context.modelId, context.organizationId)
       return finish({ ...modelBase, truncated, schedule: buildRoomSchedule(model.summary, elements) })
     }
 
     case 'compliance': {
       return finish({
         ...modelBase,
-        ...(await complianceRun(model, context.organizationId, {
-          buildingClass: request.buildingClass ?? null,
-          mainUse: request.mainUse ?? null,
-        })),
+        ...(await complianceRun(model, context.organizationId)),
       })
     }
 
@@ -188,49 +182,15 @@ export async function runBimQuery(
       })
     }
 
-    case 'compliance-diff': {
-      if (!request.baseModelId) {
-        throw new BimModelNotReadyError('failed', 'compliance-diff requires a base model')
-      }
-      const base = await findBimModelById(request.baseModelId, context.organizationId, internalRead('reloaded'))
-      if (!base || base.status !== 'ready') {
-        throw new BimModelNotReadyError(base?.status ?? 'failed', 'Base model is not ready')
-      }
-      const facts = {
-        buildingClass: request.buildingClass ?? null,
-        mainUse: request.mainUse ?? null,
-      }
-      const siteContext = await contextOfModel(model, context.organizationId)
-      const [before, after] = await Promise.all([
-        complianceRun(base, context.organizationId, facts, siteContext),
-        complianceRun(model, context.organizationId, facts, siteContext),
-      ])
-      return finish({
-        ...modelBase,
-        compliance: after.compliance,
-        complianceSummary: after.complianceSummary,
-        complianceShoppingList: after.complianceShoppingList,
-        complianceChanges: diffBimCompliance(before.compliance, after.compliance),
-        comparedWith: base.filename,
-        truncated: before.truncated || after.truncated,
-      })
-    }
-
     case 'profile': {
       if (!model.summary) throw new BimModelNotReadyError('failed', 'Model has no summary')
-      const { elements, truncated } = await loadBimElementsForSchedule(
-        context.modelId,
-        context.organizationId
-      )
+      const { elements, truncated } = await loadBimRooms(context.modelId, context.organizationId)
       return finish({
         ...modelBase,
         truncated,
         profileSuggestions: deriveProfileSuggestions({
           summary: model.summary,
-          spaceNames: elements
-            .filter((element) => element.ifcType === 'IfcSpace')
-            .map((element) => element.name ?? '')
-            .filter(Boolean),
+          spaceNames: elements.map((element) => element.name ?? '').filter(Boolean),
         }),
       })
     }
@@ -246,17 +206,15 @@ export async function runBimQuery(
           'The model to compare against is not ready'
         )
       }
-      const [baseElements, revisionElements] = await Promise.all([
-        loadBimElementsForComparison(baseModel.id, context.organizationId, request.limit),
-        loadBimElementsForComparison(context.modelId, context.organizationId, request.limit),
-      ])
       return finish({
         ...modelBase,
-        comparison: compareModels({
-          base: baseElements.elements,
-          revision: revisionElements.elements,
-          truncated: baseElements.truncated || revisionElements.truncated,
-        }),
+        comparison: compareModels(
+          await loadBimElementsForComparison(
+            { base: baseModel.id, revision: context.modelId },
+            context.organizationId,
+            request.limit
+          )
+        ),
       })
     }
 
@@ -281,25 +239,8 @@ export async function runBimQuery(
 }
 
 export {
-  BIM_FILTER_OPERATORS,
-  BIM_GROUP_BY,
-  BIM_MAIN_USE,
-  BIM_METRICS,
-  bimFilterSchema,
   bimQuerySchema,
-  canonicalBimMainUse,
-  renameLegacyBimFactNames,
-  type BimFilter,
-  type BimFilterOperator,
-  type BimGroupBy,
-  type BimMainUse,
-  type BimPropertyFilter,
   type BimQuery,
 } from './query-schema'
 export type { BimQueryResult } from './query-result'
 export { buildBimElementPlan, buildBimPredicate } from './element-filter-sql'
-export type { BimComplianceChange, BimComplianceSummary, BimRuleResult } from './rules'
-export type { BimElementListRow, BimGroupedCount, BimPropertyCatalogEntry } from './repository'
-export type { BimComparison } from './compare'
-export type { BimRoomSchedule, BimQuantityRow } from './schedule'
-export type { BimProfileSuggestion } from './profile'

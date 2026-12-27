@@ -36,8 +36,8 @@ describe("the website's form mail", () => {
         "grid-oib:websiteSmtpPassword": password,
       });
       const { loadConfig } = await import("../config");
-      const { webMailPodAnnotations } = await import("./web-mail");
-      const value = Object.values(webMailPodAnnotations(loadConfig()))[0] as pulumi.Output<string>;
+      const { webPodAnnotations } = await import("./web");
+      const value = Object.values(webPodAnnotations(loadConfig()))[0] as pulumi.Output<string>;
       return new Promise<string>((resolve) => value.apply(resolve));
     };
     const first = await checksum("one"); // pragma: allowlist secret

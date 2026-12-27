@@ -46,11 +46,11 @@ const state = vi.hoisted(() => ({
   projects: [] as string[],
   projectsFor: new Map<string, string[]>(),
   opens: new Set<string>(),
-  personalShelfUsed: false,
+  personal: { shelf: false, connectors: false },
   tx: { tx: true },
 }))
 
-vi.mock('./personal-shelf-use', () => ({ personalShelfUsed: vi.fn(async () => state.personalShelfUsed) }))
+vi.mock('./personal-use', () => ({ personalUse: vi.fn(async () => state.personal) }))
 
 vi.mock('@/lib/db', () => ({
   getDb: () => ({ transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(state.tx) }),
@@ -176,7 +176,7 @@ beforeEach(() => {
   state.projects = []
   state.projectsFor = new Map()
   state.opens = new Set()
-  state.personalShelfUsed = false
+  state.personal = { shelf: false, connectors: false }
   state.members = new Map([
     [OWNER, GF],
     ['user_vertraege', VERTRAEGE_READER],
@@ -246,7 +246,7 @@ describe('a chat that drew on its owner’s own shelf (ADR-0193, rule 5)', () =>
     )
 
   beforeEach(() => {
-    state.personalShelfUsed = true
+    state.personal = { shelf: true, connectors: false }
   })
 
   it('asks its owner first, for a person and for the whole project, and writes nothing until they confirm', async () => {
@@ -274,6 +274,15 @@ describe('a chat that drew on its owner’s own shelf (ADR-0193, rule 5)', () =>
       confirmable: false,
     })
     expect(write).not.toHaveBeenCalled()
+  })
+
+  it('names a connector it read from, alone or beside the shelf, and one confirmation covers both', async () => {
+    const reasonOf = async () => refusalOf(assertMayWidenConversation(session, CONV, toIna))
+    state.personal = { shelf: false, connectors: true }
+    expect(await reasonOf()).toEqual({ reason: 'connector-content', confirmable: true })
+    state.personal = { shelf: true, connectors: true }
+    expect(await reasonOf()).toEqual({ reason: 'personal-shelf-and-connector-content', confirmable: true })
+    await assertMayWidenConversation(session, CONV, { ...toIna, ownerConfirmed: true })
   })
 
   it('names a restricted folder first, since a confirmation cannot cover it', async () => {

@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./write-repository', () => ({
   acquireRenderLease: vi.fn(async () => true),
+  findEntry: vi.fn(async () => null),
   releaseRenderLease: vi.fn(async () => {}),
   findThreadRow: vi.fn(),
   findThreadEntryRows: vi.fn(async () => []),
@@ -20,7 +21,6 @@ vi.mock('./write-repository', () => ({
 vi.mock('./archive-repository', () => ({
   commitArchiveEntry: vi.fn(async () => 'committed'),
   commitArchiveRender: vi.fn(async () => {}),
-  findArchiveEntry: vi.fn(async () => null),
   findEntryWithMessageId: vi.fn(async () => null),
   findPendingThreadsOfImport: vi.fn(async () => []),
   giveUpPendingRender: vi.fn(async () => {}),
@@ -44,7 +44,6 @@ import { findThreadCandidates } from '@/lib/inbound-mail/repository'
 import { chunkerReads } from '@/test-utils/markdown-chunker'
 import { uploadThreadVersion } from './append'
 import {
-  appendArchiveEntry,
   archiveAttachmentRowsOf,
   archiveEntryIdOf,
   archiveEntryOf,
@@ -52,11 +51,9 @@ import {
   archiveThreadIdOf,
   archiveThreadMatches,
   counterpartOf,
-  FolderTree,
   NOT_FILED_REASON_OF_SKIP,
-  renderPendingThreads,
-  type ArchiveFiling,
-} from './archive'
+} from './archive-entry'
+import { appendArchiveEntry, FolderTree, renderPendingThreads, type ArchiveFiling } from './archive'
 import {
   commitArchiveEntry,
   commitArchiveRender,
@@ -199,7 +196,7 @@ describe('the section of an archived mail (RT-S2, the note’s escape kept)', ()
     const message = archiveMessageOf({ ...mail, body: { text, source: 'plain', truncated: false } }, IMPORT.createdAt)
     const unheaded = archiveEntryOf({ id: 'e1', threadId: 't', mailImport: IMPORT, message, heading: '', inReplyToEntryId: null, filedAt: new Date() })
     const entry = { ...unheaded, heading: mailThreadEntryHeading(renderEntryOf(unheaded, []), [], 'de') }
-    return renderMailThread({ title: 'Mag. Huber 2026-05-12', locale: 'de', continues: null, entries: [renderEntryOf(entry, [])] }).markdown
+    return renderMailThread({ title: 'Mag. Huber 2026-05-12', locale: 'de', entries: [renderEntryOf(entry, [])] }).markdown
   }
 
   it('heads it by the From domain „aus dem Outlook-Archiv“, never as a confirmed sender', () => {

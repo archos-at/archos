@@ -44,6 +44,21 @@ def test_a_url_and_a_document_number_are_addresses_without_a_law_name():
     assert _address("JWT_2020130074_20210415J00").document_number == "JWT_2020130074_20210415J00"
 
 
+def test_the_document_number_of_every_catalogued_law_opens_its_document():
+    from agent.common.norm_registry import load_registry
+
+    numbers = [entry.document_number for entry in load_registry().entries if entry.is_ris]
+
+    assert len(numbers) > 10
+    assert [number for number in numbers if not _LAW.document_url(number)] == []
+
+
+def test_a_code_the_source_cannot_place_is_the_name_of_a_law():
+    address = _address("BTV2023", ["§ 1"])
+
+    assert (address.document_number, address.law) == ("", "BTV2023")
+
+
 def test_a_foreign_url_is_not_an_address():
     assert _address("https://example.com/gesetz.html").url == ""
 
@@ -102,13 +117,3 @@ def test_the_context_site_supplies_the_default_jurisdiction():
         set_turn_knowledge_context(None)
 
     assert (address.territory, address.territory_source) == ("Steiermark", "the project's site")
-
-
-def test_the_office_default_is_labelled_as_such():
-    set_turn_knowledge_context(KnowledgeContext(gate="core", site_basis="office", chains={"AT": ("AT-9", "AT")}))
-    try:
-        address = _address("Bauordnung")
-    finally:
-        set_turn_knowledge_context(None)
-
-    assert (address.territory, address.territory_source) == ("Wien", "the office's default place")

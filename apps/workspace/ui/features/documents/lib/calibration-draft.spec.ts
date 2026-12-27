@@ -49,6 +49,10 @@ describe('picking the reference points', () => {
 })
 
 describe('what a draft amounts to', () => {
+  it('holds for the page again once an area is framed after „for every page“', () => {
+    expect(withRegion(withWholeDocument(twoPoints()), 1, BOX).scope).toBe('page')
+  })
+
   it('asks for the points, then the length, then the frame, in the order a person meets them', () => {
     expect(proposalOf(null, null, PAGE, []).blocked).toBe('firstPoint')
     expect(proposalOf(emptyDraft(1), 21, PAGE, []).blocked).toBe('firstPoint')

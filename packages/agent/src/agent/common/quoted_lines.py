@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+import textwrap
 import unicodedata
 from collections.abc import Iterator
 
@@ -12,6 +13,12 @@ QUOTE_NOTE = (
 )
 
 MAX_NAME_CHARS = 200
+
+READABLE_LINE_CHARS = 2_000
+
+_WRAPPED = textwrap.TextWrapper(
+    READABLE_LINE_CHARS, expand_tabs=False, replace_whitespace=False, drop_whitespace=False, break_on_hyphens=False
+)
 
 _HIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Co"})
 
@@ -26,6 +33,10 @@ AT = "at "
 
 def quote(text: str) -> str:
     return "\n".join(f"{QUOTE_MARK} {line}".rstrip() for line in text.splitlines()) or QUOTE_MARK
+
+
+def in_readable_lines(text: str) -> str:
+    return "\n".join(part for line in text.splitlines() for part in _WRAPPED.wrap(line) or [""])
 
 
 def one_line(value: str) -> str:

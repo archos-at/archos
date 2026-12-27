@@ -69,11 +69,6 @@ async def persist(
         organization_id=request.organization_id,
     )
     cards = _merge_job_cards(scope.card_snapshot, cards_result.cards)
-    if cards:
-        try:
-            scope.agent_event_callback.emit_final_report(report, cards=cards)
-        except Exception:
-            logger.warning("Job %s: failed to emit final report with cards (non-fatal)", request.job_id)
     transparency = _transparency(scope, request, result, follow_ups, cards_failed=cards_result.failed)
     if hasattr(scope.event_store, "flush"):
         scope.event_store.flush()
@@ -126,7 +121,6 @@ async def finish(scope: JobScope, request: JobRequest, outcome: JobOutcome) -> N
         usage_context=request.usage_context,
         status="success",
         report=outcome.report,
-        cards=outcome.cards,
         expect_run=request.expect_run,
     )
     logger.info(

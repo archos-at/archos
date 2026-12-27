@@ -18,12 +18,13 @@ from agent.common.tool_facts import note_evidence
 from agent.common.turn_file_kinds import turn_states
 from agent.common.turn_status import record_lane_hit
 from agent.common.wire_action import MeasuredShape
+from agent.drawings import page_rooms
 from agent.drawings import sheet_count
 from agent.drawings import sheet_listing
 from agent.drawings import sheet_measure
 from agent.drawings import sheet_overlaps
 from agent.drawings import sheet_room
-from agent.drawings import sheet_rooms
+from agent.drawings.rooms_found import RoomsFound
 from agent.drawings.sheet_answers import Answer
 from agent.drawings.sheet_answers import Measurement
 from agent.drawings.sheet_answers import NoNumber
@@ -36,7 +37,6 @@ from agent.drawings.sheet_listing import Listing
 from agent.drawings.sheet_measure import Request
 from agent.drawings.sheet_proposal import proposal_for
 from agent.drawings.sheet_proposal import proposal_lines
-from agent.drawings.sheet_rooms import RoomsFound
 from agent.drawings.sheet_rooms import render_rooms
 from agent.knowledge.restricted_use import may_name
 from agent.tools.measuring_rows import DRAWING_MEASURING
@@ -184,7 +184,7 @@ def measure(
     )
     sheet = loaded.sheet
     if arguments.operation == "rooms_detected":
-        return sheet_rooms.detect_rooms(sheet, request)
+        return page_rooms.read_rooms(sheet, request)
     if arguments.operation == "count":
         return sheet_count.count(
             sheet, arguments.region, request, at=arguments.start, what=arguments.what, namer=kinds_of

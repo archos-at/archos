@@ -36,9 +36,22 @@ function isNavigationLike(value: unknown): value is NavigationLike {
   return typeof Reflect.get(value, 'entries') === 'function' && 'currentEntry' in value
 }
 
-export function backLandsOn(target: string): boolean {
-  if (typeof window === 'undefined' || !('navigation' in window)) return false
+function tabHistory(): { entries: readonly HistoryEntryLike[]; index: number } | null {
+  if (typeof window === 'undefined' || !('navigation' in window)) return null
   const navigation: unknown = Reflect.get(window, 'navigation')
-  if (!isNavigationLike(navigation) || !navigation.currentEntry) return false
-  return previousEntryIs(navigation.entries(), navigation.currentEntry.index, target, window.location.origin)
+  if (!isNavigationLike(navigation) || !navigation.currentEntry) return null
+  return { entries: navigation.entries(), index: navigation.currentEntry.index }
+}
+
+export function backLandsOn(target: string): boolean {
+  const history = tabHistory()
+  return history !== null && previousEntryIs(history.entries, history.index, target, window.location.origin)
+}
+
+/** Whether one step back is known to end anywhere but at this path, such as at another site. An older browser does not know. */
+export function backMisses(path: string): boolean {
+  const history = tabHistory()
+  if (!history) return false
+  const previous = history.index > 0 ? history.entries[history.index - 1]?.url : null
+  return !previous || new URL(previous).pathname !== path
 }

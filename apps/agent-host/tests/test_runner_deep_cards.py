@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from agent.cards.registry import get_card_registry
+from agent.core.models import ResearchAgentState
 from agent_host.jobs.agent_run import _run_agent
 from agent_host.jobs.report_passes import _bound_card_registry
 from agent_host.jobs.report_passes import _merge_job_cards
@@ -14,17 +15,19 @@ LEGAL_BASIS = {"type": "legal_basis", "title": "OIB-Richtlinie 2", "lane": "oib"
 
 
 class _EmittingAgent:
+    state_model = ResearchAgentState
+
     def __init__(self, cards: list[dict]) -> None:
         self._cards = cards
         self.saw_registry: bool | None = None
 
-    async def run(self, input_text: str) -> str:
+    async def run(self, state: ResearchAgentState) -> str:
         registry = get_card_registry()
         self.saw_registry = registry is not None
         if registry is not None:
             for card in self._cards:
                 registry.add(card)
-        return f"# Bericht zu {input_text}"
+        return f"# Bericht zu {state.messages[-1].content}"
 
 
 class _NeverCancels:

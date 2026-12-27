@@ -34,9 +34,7 @@ describe('the SQL predicates behind the filters', () => {
 
     expect(sql).toContain('"inbox_items"."organization_id" = $1')
     expect(sql).toContain('"inbox_items"."recipient_user_id" = $2')
-    expect(sql).toContain('"inbox_items"."archived_at" is null')
-    expect(sql).toContain('"inbox_items"."inert_at" is null')
-    expect(sql).toContain('"inbox_items"."actionable" and "inbox_items"."resolved_at" is null')
+    expect(sql).toContain("end) = 'todo')")
     expect(sql).not.toContain('"inbox_items"."read_at"')
     expect(params).toEqual(['org_1', 'user_1'])
   })

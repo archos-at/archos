@@ -8,6 +8,7 @@ from typing import Any
 
 import httpx
 import pytest
+from agent_testing.code_run import run_report
 from agent_testing.file_service import FILE_ID
 from agent_testing.file_service import ORGANISATION
 from langgraph.store.memory import InMemoryStore
@@ -15,6 +16,7 @@ from langgraph.store.memory import InMemoryStore
 from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
+from agent.common import bff_http
 from agent.common.stored_file import StoredFile
 from agent.common.tool_facts import collecting_facts
 from agent.tools.documents.draft_store import DERIVED_FROM_KEY
@@ -110,7 +112,7 @@ class TestOneRunAtATimePerConversation:
 
         monkeypatch.setattr(run, "run_code", run_code)
 
-        await asyncio.gather(*(run.execute(RUNNER, "export default () => 1") for _ in range(6)))
+        await asyncio.gather(*(run_report(RUNNER, "export default () => 1") for _ in range(6)))
 
         assert most == 1
         assert run._locks == {}
@@ -138,7 +140,7 @@ class TestARun:
         from nat.plugin_api import Context
 
         monkeypatch.setattr(Context, "get", staticmethod(lambda: _Context(None)))
-        assert await run.execute(RUNNER, "export default () => 1") == run.NO_CONVERSATION
+        assert await run_report(RUNNER, "export default () => 1") == run.NO_CONVERSATION
 
     async def test_the_working_directory_goes_in_under_workspace(self, store, monkeypatch) -> None:
         backend = DraftBackend(store=store, conversation_id=CONVERSATION)
@@ -146,11 +148,11 @@ class TestARun:
         seen: list[dict] = []
         _runner(monkeypatch, _ok({}), seen)
 
-        await run.execute(RUNNER, 'export default () => fs.readFile("/workspace/raeume.md")', timeout_seconds=999)
+        await run_report(RUNNER, 'export default () => fs.readFile("/workspace/raeume.md")')
 
         body = seen[0]
         assert body["language"] == "ts"
-        assert body["timeoutMs"] == run.MAX_TIMEOUT_S * 1000
+        assert body["timeoutMs"] == run.DEFAULT_TIMEOUT_S * 1000
         assert [(f["path"], base64.b64decode(f["base64"])) for f in body["files"]] == [
             ("/workspace/raeume.md", "# Räume\n".encode())
         ]
@@ -159,7 +161,7 @@ class TestARun:
         workbook = b"PK\x03\x04 workbook \xff"
         _runner(monkeypatch, _ok({"/workspace/flaechen.xlsx": workbook}, value={"sum": 58.4}), [])
 
-        answer = await run.execute(RUNNER, "export default () => 1")
+        answer = await run_report(RUNNER, "export default () => 1")
 
         item = store.get(draft_namespace(CONVERSATION), f"{DRAFT_ROOT}flaechen.xlsx")
         assert item is not None
@@ -172,7 +174,7 @@ class TestARun:
     async def test_a_small_text_file_stays_readable_text(self, store, monkeypatch) -> None:
         _runner(monkeypatch, _ok({"/workspace/summe.csv": "Raum;Fläche\nEG;32,4\n".encode()}), [])
 
-        await run.execute(RUNNER, "export default () => 1")
+        await run_report(RUNNER, "export default () => 1")
 
         item = store.get(draft_namespace(CONVERSATION), f"{DRAFT_ROOT}summe.csv")
         assert item.value["encoding"] == "utf-8"
@@ -183,7 +185,7 @@ class TestARun:
     ) -> None:
         _runner(monkeypatch, _ok({f"{run.INPUT_DIR}plan.pdf": b"%PDF-changed"}), [])
 
-        answer = await run.execute(RUNNER, "export default () => 1")
+        answer = await run_report(RUNNER, "export default () => 1")
 
         assert store.search(draft_namespace(CONVERSATION)) == []
         assert "files written: none" in answer
@@ -193,7 +195,7 @@ class TestARun:
         failed = {**_ok({}), "status": "error", "stderr": "TypeError: docx.Tabel is not a constructor"}
         _runner(monkeypatch, failed, [])
 
-        answer = await run.execute(RUNNER, "export default () => 1")
+        answer = await run_report(RUNNER, "export default () => 1")
 
         assert answer.startswith("status: error")
         assert "docx.Tabel is not a constructor" in answer
@@ -204,7 +206,7 @@ class TestARun:
 
         _runner(monkeypatch, refuse, [])
 
-        answer = await run.execute(RUNNER, "export default () => 1")
+        answer = await run_report(RUNNER, "export default () => 1")
 
         assert answer.startswith("Nothing was run")
 
@@ -213,7 +215,7 @@ class TestARun:
         answers = iter([httpx.Response(503, json={"error": "busy"}), httpx.Response(200, json=_ok({}))])
         _runner(monkeypatch, lambda request: next(answers), [])
 
-        answer = await run.execute(RUNNER, "export default () => 1")
+        answer = await run_report(RUNNER, "export default () => 1")
 
         assert answer.startswith("status: ok")
 
@@ -221,7 +223,7 @@ class TestARun:
         monkeypatch.setattr("agent.tools.documents.draft_store.MAX_RUN_FILE_BYTES", 10)
         _runner(monkeypatch, _ok({"/workspace/big.pdf": b"%PDF-" + b"x" * 64}), [])
 
-        answer = await run.execute(RUNNER, "export default () => 1")
+        answer = await run_report(RUNNER, "export default () => 1")
 
         assert "not kept" in answer
         assert store.search(draft_namespace(CONVERSATION)) == []
@@ -237,7 +239,7 @@ async def test_a_resolved_document_is_read_by_its_id(store, monkeypatch) -> None
     async def resolve(name: str) -> Resolved:
         return Resolved("Plan.pdf", "proj_abc", Target(document_id, "Plan.pdf", "proj_abc"))
 
-    def locate(collection, name, headers, document_id=None, version=None):
+    def locate(collection, name, headers, document_id=None, version=None, for_script=False):
         located.append(document_id)
         return StoredFile(ORGANISATION, FILE_ID)
 
@@ -247,9 +249,31 @@ async def test_a_resolved_document_is_read_by_its_id(store, monkeypatch) -> None
     monkeypatch.setattr(run, "read_stored_file", lambda stored, budget: b"%PDF-1.7")
     _runner(monkeypatch, _ok({}), [])
 
-    await run.execute(RUNNER, "export default () => 1", documents=["Entwurf/Plan.pdf"])
+    await run_report(RUNNER, "export default () => 1", documents=["Entwurf/Plan.pdf"])
 
     assert located == [document_id]
+
+
+async def test_a_copy_the_app_keeps_from_an_agent_is_not_handed_to_the_script(store, monkeypatch) -> None:
+    from agent.tools.look.resolve import Resolved
+
+    async def resolve(name: str) -> Resolved:
+        return Resolved("Norm.pdf", "archiv_abc")
+
+    def refuse(path, *, timeout, query, headers):
+        assert query["forScript"] == "1"
+        raise bff_http.BffRefusedError("refused", status=403, body={"code": "LICENSED_COPY_NOT_SENT"})
+
+    monkeypatch.setattr(run, "resolve_document", resolve)
+    monkeypatch.setattr(run, "_headers", lambda: {"x": "y"})
+    monkeypatch.setattr(bff_http, "get_json", refuse)
+    sent: list = []
+    _runner(monkeypatch, _ok({}), sent)
+
+    answer = await run_report(RUNNER, "export default () => 1", documents=["Norm.pdf"])
+
+    assert "licensed or not yet confirmed" in answer
+    assert sent == []
 
 
 async def test_a_named_document_reports_its_collection(store, monkeypatch) -> None:
@@ -263,13 +287,13 @@ async def test_a_named_document_reports_its_collection(store, monkeypatch) -> No
     monkeypatch.setattr(
         run,
         "locate_stored_file",
-        lambda collection, name, headers, document_id=None, version=None: StoredFile(ORGANISATION, FILE_ID),
+        lambda collection, name, headers, **_: StoredFile(ORGANISATION, FILE_ID),
     )
     monkeypatch.setattr(run, "read_stored_file", lambda stored, budget: b"%PDF-1.7")
     seen: list[dict] = []
     _runner(monkeypatch, _ok({}), seen)
     with collecting_facts() as facts:
-        await run.execute(RUNNER, "export default () => 1", documents=["Raumbuch.pdf"])
+        await run_report(RUNNER, "export default () => 1", documents=["Raumbuch.pdf"])
 
     assert facts.collections == ["proj_abc_restricted"]
     assert [f["path"] for f in seen[0]["files"]] == [f"{run.INPUT_DIR}Raumbuch.pdf"]
@@ -286,7 +310,7 @@ def _documents(monkeypatch: pytest.MonkeyPatch, named: dict[str, tuple[str, str,
     monkeypatch.setattr(run, "resolve_document", resolve)
     monkeypatch.setattr(run, "_headers", lambda: {"x": "y"})
 
-    def locate(collection, name, headers, document_id=None, version=None):
+    def locate(collection, name, headers, document_id=None, version=None, for_script=False):
         return StoredFile(ORGANISATION, f"{collection}/{name}")
 
     monkeypatch.setattr(run, "locate_stored_file", locate)
@@ -308,7 +332,7 @@ class TestInputPaths:
         seen: list[dict] = []
         _runner(monkeypatch, _ok({}), seen)
 
-        answer = await run.execute(RUNNER, "export default () => 1", documents=["a", "b", "c"])
+        answer = await run_report(RUNNER, "export default () => 1", documents=["a", "b", "c"])
 
         sent = {f["path"]: base64.b64decode(f["base64"]) for f in seen[0]["files"]}
         assert sent == {
@@ -326,7 +350,7 @@ class TestInputPaths:
         seen: list[dict] = []
         _runner(monkeypatch, _ok({}), seen)
 
-        await run.execute(RUNNER, "export default () => 1", documents=["a", "A"])
+        await run_report(RUNNER, "export default () => 1", documents=["a", "A"])
 
         assert [f["path"] for f in seen[0]["files"]] == [f"{run.INPUT_DIR}Plan.pdf"]
 
@@ -335,7 +359,7 @@ class TestInputPaths:
         seen: list[dict] = []
         _runner(monkeypatch, _ok({}), seen)
 
-        answer = await run.execute(RUNNER, "export default () => 1", documents=["a", "b"])
+        answer = await run_report(RUNNER, "export default () => 1", documents=["a", "b"])
 
         paths = [f["path"] for f in seen[0]["files"]]
         assert paths == [f"{run.INPUT_DIR}{run.UNNAMED_INPUT}", f"{run.INPUT_DIR}{run.UNNAMED_INPUT} (2)"]
@@ -348,7 +372,7 @@ class TestInputPaths:
         seen: list[dict] = []
         _runner(monkeypatch, _ok({}), seen)
 
-        await run.execute(RUNNER, "export default () => readdir('/workspace')", documents=["a"])
+        await run_report(RUNNER, "export default () => readdir('/workspace')", documents=["a"])
 
         sent = {f["path"]: base64.b64decode(f["base64"]) for f in seen[0]["files"]}
         assert sent[f"{run.INPUT_DIR}Plan.md"] == b"# alt\n"
@@ -358,7 +382,7 @@ class TestInputPaths:
         _documents(monkeypatch, {"a": ("proj_a", "Plan.pdf", b"%PDF-a")})
         _runner(monkeypatch, _ok({f"{run.INPUT_DIR}Plan.pdf": b"%PDF-changed"}), [])
 
-        answer = await run.execute(RUNNER, "export default () => 1", documents=["a"])
+        answer = await run_report(RUNNER, "export default () => 1", documents=["a"])
 
         assert store.search(draft_namespace(CONVERSATION)) == []
         assert f"not kept: {run.INPUT_DIR}Plan.pdf was changed by the script; inputs are read-only" in answer
@@ -367,7 +391,7 @@ class TestInputPaths:
         _documents(monkeypatch, {"a": ("proj_a", "Plan.pdf", b"%PDF-a")})
         _runner(monkeypatch, _ok({f"{run.INPUT_DIR}Plan.pdf": b"%PDF-a"}), [])
 
-        answer = await run.execute(RUNNER, "export default () => 1", documents=["a"])
+        answer = await run_report(RUNNER, "export default () => 1", documents=["a"])
 
         assert "not kept" not in answer
 
@@ -385,7 +409,7 @@ class TestDeletingAndDeriving:
             [],
         )
 
-        answer = await run.execute(RUNNER, 'await rename("/workspace/alt.xlsx", "/workspace/neu.xlsx")')
+        answer = await run_report(RUNNER, 'await rename("/workspace/alt.xlsx", "/workspace/neu.xlsx")')
 
         assert store.get(draft_namespace(CONVERSATION), f"{DRAFT_ROOT}alt.xlsx") is None
         assert store.get(draft_namespace(CONVERSATION), f"{DRAFT_ROOT}neu.xlsx") is not None
@@ -405,7 +429,7 @@ class TestDeletingAndDeriving:
 
         _runner(monkeypatch, answer, [])
 
-        await run.execute(RUNNER, "export default () => 1")
+        await run_report(RUNNER, "export default () => 1")
 
         assert store.get(draft_namespace(CONVERSATION), path) is not None
 
@@ -421,10 +445,32 @@ class TestDeletingAndDeriving:
 
         _runner(monkeypatch, answer, [])
 
-        said = await run.execute(RUNNER, "export default () => 1")
+        said = await run_report(RUNNER, "export default () => 1")
 
         assert store.get(draft_namespace(CONVERSATION), path).value["of"] == "person"
         assert store.get(draft_namespace(CONVERSATION), path).value[VERSION_KEY] == 2
+        assert "was changed while the script ran" in str(said)
+
+    async def test_a_draft_changed_while_the_inputs_were_collected_is_not_written_over(
+        self, store, monkeypatch
+    ) -> None:
+        backend = DraftBackend(store=store, conversation_id=CONVERSATION)
+        path = f"{DRAFT_ROOT}liste.xlsx"
+        assert await backend.awrite_run_file(path, b"PK-alt") is None
+        collect = DraftBackend.afiles
+
+        async def collect_then_edit(self) -> list:
+            files = await collect(self)
+            item = store.get(draft_namespace(CONVERSATION), path)
+            store.put(draft_namespace(CONVERSATION), path, {**item.value, VERSION_KEY: 2, "of": "person"})
+            return files
+
+        monkeypatch.setattr(DraftBackend, "afiles", collect_then_edit)
+        _runner(monkeypatch, _ok({"/workspace/liste.xlsx": b"PK-lauf"}), [])
+
+        said = await run_report(RUNNER, "export default () => 1")
+
+        assert store.get(draft_namespace(CONVERSATION), path).value["of"] == "person"
         assert "was changed while the script ran" in str(said)
 
     async def test_nothing_is_kept_when_the_conversation_was_erased_while_the_run_ran(self, store, monkeypatch) -> None:
@@ -436,7 +482,7 @@ class TestDeletingAndDeriving:
         monkeypatch.setattr(run, "is_erased", erased)
         _runner(monkeypatch, _ok({"/workspace/neu.xlsx": b"PK"}), [])
 
-        answer = await run.execute(RUNNER, "export default () => 1")
+        answer = await run_report(RUNNER, "export default () => 1")
 
         assert answer == run.NO_CONVERSATION
         assert store.search(draft_namespace(CONVERSATION)) == []
@@ -451,7 +497,7 @@ class TestDeletingAndDeriving:
         monkeypatch.setattr(run, "_document_bytes", document)
         _runner(monkeypatch, _ok({"/workspace/Raumbuch.xlsx": b"PK-changed"}), [])
 
-        await run.execute(RUNNER, 'writeFile("/workspace/Raumbuch.xlsx", b)', documents=["Raumbuch.xlsx"])
+        await run_report(RUNNER, 'writeFile("/workspace/Raumbuch.xlsx", b)', documents=["Raumbuch.xlsx"])
 
         item = store.get(draft_namespace(CONVERSATION), f"{DRAFT_ROOT}Raumbuch.xlsx")
         assert item.value[DERIVED_FROM_KEY] == {
@@ -472,7 +518,7 @@ class TestDeletingAndDeriving:
         monkeypatch.setattr(run, "_document_bytes", document)
         _runner(monkeypatch, _ok({"/workspace/Flaechen.xlsx": b"PK2"}), [])
 
-        await run.execute(RUNNER, 'writeFile("/workspace/Flaechen.xlsx", b)', documents=["Raumbuch.xlsx"])
+        await run_report(RUNNER, 'writeFile("/workspace/Flaechen.xlsx", b)', documents=["Raumbuch.xlsx"])
 
         item = store.get(draft_namespace(CONVERSATION), f"{DRAFT_ROOT}Flaechen.xlsx")
         assert DERIVED_FROM_KEY not in item.value
@@ -510,7 +556,7 @@ class TestPresentingFromInsideARun:
         files = {"/workspace/Tueren.csv": "Tür;Breite\nT1;0,90\n".encode(), "/workspace/tueren-teil1.json": b"{}"}
         self._script(monkeypatch, files, [{"path": "/workspace/Tueren.csv"}], answers)
 
-        report = await run.execute(RUNNER, 'writeFile("/workspace/Tueren.csv", csv)', tools=present)
+        report = await run_report(RUNNER, 'writeFile("/workspace/Tueren.csv", csv)', tools=present)
 
         assert answers[0]["ok"] is True
         cards = [card for card in registry.snapshot() if card["type"] == "document_draft"]
@@ -523,7 +569,7 @@ class TestPresentingFromInsideARun:
     ) -> None:
         self._script(monkeypatch, {}, [{"path": "/workspace/fehlt.csv"}], [])
 
-        report = await run.execute(RUNNER, "export default () => 1", tools=present)
+        report = await run_report(RUNNER, "export default () => 1", tools=present)
 
         assert f"present_draft: Error: There is no file at `{DRAFT_ROOT}fehlt.csv`" in report
         assert [card for card in registry.snapshot() if card["type"] == "document_draft"] == []
@@ -562,7 +608,7 @@ class TestAFiledDraftAPersonChanged:
         self._project(monkeypatch, "sha256:person", seen)
         _runner(monkeypatch, _ok({}), [])
 
-        answer = await run.execute(RUNNER, 'fs.readFile("/workspace/Raumbuch.xlsx")')
+        answer = await run_report(RUNNER, 'fs.readFile("/workspace/Raumbuch.xlsx")')
 
         assert seen == [("document-version-get", "doc-1")]
         assert f"note: {DRAFT_ROOT}Raumbuch.xlsx was changed in the project by a person since it was filed" in answer
@@ -573,7 +619,7 @@ class TestAFiledDraftAPersonChanged:
         self._project(monkeypatch, "sha256:filed", [])
         _runner(monkeypatch, _ok({}), [])
 
-        answer = await run.execute(RUNNER, 'fs.readFile("/workspace/Raumbuch.xlsx")')
+        answer = await run_report(RUNNER, 'fs.readFile("/workspace/Raumbuch.xlsx")')
 
         assert "note:" not in answer
 
@@ -585,7 +631,7 @@ class TestLargeInputs:
         seen: list[dict] = []
         _runner(monkeypatch, _ok({}), seen)
 
-        answer = await run.execute(RUNNER, "export default () => 1", documents=names)
+        answer = await run_report(RUNNER, "export default () => 1", documents=names)
 
         assert len(seen[0]["files"]) == run.MAX_DOCUMENTS
         assert f"not loaded: 'd{run.MAX_DOCUMENTS}', 'd{run.MAX_DOCUMENTS + 1}'" in answer
@@ -604,7 +650,7 @@ class TestLargeInputs:
         seen: list[dict] = []
         _runner(monkeypatch, _ok({}), seen)
 
-        answer = await run.execute(RUNNER, "export default () => 1", documents=["a"])
+        answer = await run_report(RUNNER, "export default () => 1", documents=["a"])
 
         assert seen == []
         assert answer.startswith("Nothing was run.")
@@ -621,7 +667,7 @@ class TestLargeInputs:
         monkeypatch.setattr(run, "read_stored_file", too_large)
         _runner(monkeypatch, _ok({}), [])
 
-        answer = await run.execute(RUNNER, "export default () => 1", documents=["a"])
+        answer = await run_report(RUNNER, "export default () => 1", documents=["a"])
 
         assert "'Plan.pdf' is 3.0 MB, but only 2.0 MB" in answer
         assert "Name fewer documents in one run." in answer
@@ -674,7 +720,7 @@ class TestTheTrace:
         secret = "export default () => 'Mietvertrag Huber'"
         _runner(monkeypatch, _ok({"/workspace/flaechen.xlsx": b"PK" + b"x" * 98}), [])
 
-        await run.execute(RUNNER, secret)
+        await run_report(RUNNER, secret)
 
         name, body_in, body_out = traced["spans"][0]
         assert name == "execute.run"
@@ -696,7 +742,6 @@ class TestTheTrace:
 
 async def test_a_document_named_for_a_script_is_read_from_the_file_service(store, monkeypatch) -> None:
     from agent_testing.bff import fake_bff
-    from agent_testing.file_service import TOKEN
     from agent_testing.file_service import stand_in_file_service
 
     from agent.tools.look.resolve import Resolved
@@ -705,7 +750,7 @@ async def test_a_document_named_for_a_script_is_read_from_the_file_service(store
         return Resolved(file_name="Raumbuch.xlsx", collection="proj_abc")
 
     service = stand_in_file_service(monkeypatch)
-    monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
+    monkeypatch.setenv("INTERNAL_API_TOKEN", "internal-token")
     service.hold(data=b"PK raumbuch", media="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     bff = fake_bff(monkeypatch, {"documentId": "doc-1", "fileId": FILE_ID, "versionId": "ver-1"})
     monkeypatch.setattr(run, "resolve_document", resolve)
@@ -713,13 +758,13 @@ async def test_a_document_named_for_a_script_is_read_from_the_file_service(store
     seen: list[dict] = []
     _runner(monkeypatch, _ok({}), seen)
 
-    await run.execute(RUNNER, "export default () => 1", documents=["Raumbuch.xlsx"])
+    await run_report(RUNNER, "export default () => 1", documents=["Raumbuch.xlsx"])
 
     assert [call.path for call in bff.calls] == ["/api/internal/document-file", "/api/internal/design-system"]
     assert [(asked.route, asked.path) for asked in service.asked] == [
         ("GET /v1/files/{id}/bytes", f"/v1/files/{FILE_ID}/bytes")
     ]
-    assert service.asked[0].headers["x-organization-id"] == ORGANISATION
+    assert service.asked[0].organization == ORGANISATION
     assert [f["path"] for f in seen[0]["files"]] == [f"{run.INPUT_DIR}Raumbuch.xlsx"]
 
 

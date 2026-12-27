@@ -14,13 +14,12 @@ import type { BimModelTab } from '../lib/model-link'
 import { findRevisionSeries, groupModelRevisions } from '../lib/revisions'
 import {
   useBimCompliance,
-  useBimComplianceDiff,
   useBimProfileSuggestions,
   useBimRoomSchedule,
   useBimTakeoff,
-  useProjectRuleFacts,
   type BimModelHeaderView,
 } from '../hooks/use-bim-model'
+import { useEarlierStates } from '../hooks/use-earlier-states'
 import { ViewerSurface } from './viewer'
 import {
   IfcElementTable,
@@ -28,8 +27,9 @@ import {
   IfcModelOverview,
   IfcSpatialTree,
 } from './ifc-model-explorer'
+import type { CheckStage } from '../hooks/use-model-check'
+import type { JudgedGroup } from '../lib/judgement'
 import { IfcCompliancePanel } from './ifc-compliance-panel'
-import { IfcComplianceDiff } from './ifc-compliance-diff'
 import { IfcModelCompare } from './ifc-model-compare'
 import { IfcProfileSuggestions, IfcQuantityTakeoff, IfcRoomSchedule } from './ifc-model-tables'
 import { IfcRevisionTimeline } from './ifc-revision-timeline'
@@ -38,7 +38,11 @@ let compareRequests = 0
 const compareToken = (): number => (compareRequests += 1)
 
 export interface ModelAdvancedSheetProps {
-  open: boolean
+  /** Kept while a note is written over it, so the check stands where it was left. */
+  hidden?: boolean
+  check?: CheckStage
+  judged?: readonly JudgedGroup[]
+  onAsk?: (() => void) | null
   onClose: () => void
   projectId: string | null
   model: BimModelHeaderView
@@ -52,13 +56,16 @@ export interface ModelAdvancedSheetProps {
   storey: string | null
   onSelectStorey: (storey: string | null) => void
   selectedGlobalId: string | null
-  onSelectElement: (element: BimViewerElement | null) => void
+  onSelectElement: (element: Pick<BimViewerElement, 'globalId' | 'storeyName'> | null) => void
   onShowElements: (globalIds: string[], status?: 'fail' | 'info') => void
-  onOpenModel: (filename: string) => void
+  onOpenModel: (model: BimModelHeaderView) => void
 }
 
 export function ModelAdvancedSheet({
-  open,
+  hidden = false,
+  check,
+  judged,
+  onAsk = null,
   onClose,
   projectId,
   model,
@@ -75,23 +82,20 @@ export function ModelAdvancedSheet({
   onSelectElement,
   onShowElements,
   onOpenModel,
-}: ModelAdvancedSheetProps): JSX.Element | null {
+}: ModelAdvancedSheetProps): JSX.Element {
   const t = useTranslations(bimCopy)
   const modelId = model.status === 'ready' ? model.id : null
 
   const headingRef = useRef<HTMLHeadingElement>(null)
-  useEffect(() => {
-    if (open) headingRef.current?.focus()
-  }, [open])
+  useEffect(() => headingRef.current?.focus(), [])
 
   const [takeoffQuantity, setTakeoffQuantity] = useState<string>('NetSideArea')
   const [takeoffByMaterial, setTakeoffByMaterial] = useState(false)
   const [visited, setVisited] = useState<ReadonlySet<BimModelTab>>(() => new Set())
   useEffect(() => {
-    if (!open) return
     setVisited((seen) => (seen.has(tab) ? seen : new Set(seen).add(tab)))
-  }, [open, tab])
-  const opened = (candidate: BimModelTab): boolean => open && visited.has(candidate)
+  }, [tab])
+  const opened = (candidate: BimModelTab): boolean => visited.has(candidate)
 
   const quantitiesOpen = opened('quantities')
   const schedule = useBimRoomSchedule(quantitiesOpen ? modelId : null)
@@ -102,7 +106,7 @@ export function ModelAdvancedSheet({
   )
   const profile = useBimProfileSuggestions(opened('overview') ? modelId : null)
 
-  const ruleFacts = useProjectRuleFacts(projectId)
+  const earlierStates = useEarlierStates(model, projectId, tab === 'revisions')
 
   const series = useMemo(
     () => findRevisionSeries(groupModelRevisions([...models]), model.id),
@@ -117,95 +121,44 @@ export function ModelAdvancedSheet({
   const compliance = useBimCompliance(
     projectId,
     projectId && opened('compliance') ? modelId : null,
-    ruleFacts,
     seriesModelIds
   )
 
-  const previousRevision = useMemo(() => {
-    if (!series) return null
-    const index = series.revisions.findIndex((entry) => entry.model.id === model.id)
-    return index > 0 ? series.revisions[index - 1].model : null
-  }, [series, model.id])
-  const complianceDiff = useBimComplianceDiff(modelId, previousRevision?.id ?? null, ruleFacts)
+  const [compareRequest, setCompareRequest] = useState<{
+    modelId: string
+    baseModelId: string
+    at: number
+  } | null>(null)
 
-  const [compareRequest, setCompareRequest] = useState<{ baseModelId: string; at: number } | null>(
-    null
-  )
+  const bcfHref = modelId && projectId ? `/api/projects/${projectId}/bim/checks/export?${new URLSearchParams({ modelId }).toString()}` : null
 
-  const bcfHref = useMemo(() => {
-    if (!modelId || !projectId) return null
-    const query = new URLSearchParams({ modelId })
-    if (ruleFacts.buildingClass !== null) {
-      query.set('buildingClass', String(ruleFacts.buildingClass))
-    }
-    if (ruleFacts.mainUse !== null) query.set('mainUse', ruleFacts.mainUse)
-    return `/api/projects/${projectId}/bim/checks/export?${query.toString()}`
-  }, [modelId, projectId, ruleFacts.buildingClass, ruleFacts.mainUse])
-
-  const profileQuestionHref = useMemo(() => {
-    if (!projectId) return null
-    const question = `Übernimm die aus dem Modell ${model.filename} ableitbaren Projektangaben in die Projektdaten.`
-    return `/app/projects/${projectId}/chat?${new URLSearchParams({ ask: question }).toString()}`
-  }, [model.filename, projectId])
-
-  if (!open) return null
+  const askHref = (question: string): string | null =>
+    projectId ? `/app/projects/${projectId}/chat?${new URLSearchParams({ ask: question }).toString()}` : null
+  const profileQuestionHref = askHref(t('ask.profile', { model: model.filename }))
+  const checkQuestionHref = askHref(t('ask.check', { model: model.filename }))
 
   return (
     <ViewerSurface
       role="complementary"
+      data-viewer-cover="right"
       aria-label={t('stage.advanced')}
       className={cn(
-        'absolute top-3 right-3 bottom-3 z-30 flex w-[min(26rem,calc(100%-1.5rem))] flex-col overflow-hidden',
-        'animate-in fade-in-0 slide-in-from-right-2 duration-base ease-entrance motion-reduce:animate-none'
+        'absolute top-3 right-3 bottom-3 z-30 flex w-[min(26.5rem,calc(100%-1.5rem))] flex-col overflow-hidden',
+        'animate-in fade-in-0 slide-in-from-right-4 duration-base ease-entrance motion-reduce:animate-none',
+        hidden && 'invisible z-20'
       )}
     >
-      <div className="border-border flex items-center justify-between gap-2 border-b p-3">
-        {/*
-          Focused when the drawer opens, so a keyboard or screen-reader user
-          is told a panel appeared and starts inside it. Without this the
-          reader pressed "Erweitert" and stayed on a dock button while four
-          tabs of Prüfbuch, Raumbuch, Mengen and Revisionen mounted silently
-          behind them — the panel existed and was, for them, unreachable
-          except by Tabbing past the whole viewer chrome.
-
-          `tabIndex={-1}`: programmatically focusable, not a Tab stop.
-        */}
-        <h2 ref={headingRef} tabIndex={-1} className="text-section">
-          {t('stage.advanced')}
-        </h2>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="-mr-1 size-7 rounded-control"
-          onClick={onClose}
-          aria-label={t('stage.selection.close')}
-        >
-          <X className="size-4" aria-hidden="true" />
-        </Button>
-      </div>
-
-      {/*
-        `forceMount` with a `hidden` inactive state, rather than Radix's
-        default unmount.
-
-        An inactive tab used to be destroyed, and every panel here holds state
-        worth more than the render it costs: the comparison result — which read
-        two full element sets at `limit: 20_000` — the element table's search
-        text and type filter, the Raumbuch's expansion, and every panel's
-        scroll offset. Leaving Revisionen and coming back silently discarded
-        all of it and reset the base model to the first candidate.
-
-        It also refired the gated queries. The comment on those says they are
-        "fetched only once its tab is open"; with an unmounting tab, "once"
-        meant once per visit.
-      */}
+      <h2 ref={headingRef} tabIndex={-1} className="sr-only">
+        {t('stage.advanced')}
+      </h2>
+      {/* forceMount keeps what each panel holds (search, filter, comparison, scroll) while another tab is open. */}
       <Tabs
         value={tab}
         onValueChange={(next) => onTabChange(next as BimModelTab)}
-        className="flex min-h-0 flex-1 flex-col"
+        className={cn('duration-base flex min-h-0 flex-1 flex-col transition-opacity ease-out motion-reduce:transition-none', hidden && 'opacity-40')}
       >
-        <TabsList className="mx-3 mt-2 shrink-0 justify-start overflow-x-auto">
+        <div className="flex shrink-0 items-center gap-2 p-2">
+        <TabsList className="min-w-0 flex-1 justify-between overflow-x-auto *:px-2 *:text-xs">
           <TabsTrigger value="overview">{t('tabs.overview')}</TabsTrigger>
           {/* Disabled rather than removed: the tab going missing in the Archiv
               would read as the Prüfbuch having been lost, and the reader would
@@ -221,6 +174,17 @@ export function ModelAdvancedSheet({
           <TabsTrigger value="quantities">{t('tabs.quantities')}</TabsTrigger>
           <TabsTrigger value="revisions">{t('tabs.revisions')}</TabsTrigger>
         </TabsList>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-7 shrink-0 rounded-control"
+          onClick={onClose}
+          aria-label={t('stage.selection.close')}
+        >
+          <X className="size-4" aria-hidden="true" />
+        </Button>
+        </div>
 
         <TabsContent
           value="overview"
@@ -243,7 +207,7 @@ export function ModelAdvancedSheet({
         <TabsContent
           value="compliance"
           forceMount
-          className="min-h-0 flex-1 space-y-5 overflow-y-auto p-3 data-[state=inactive]:hidden"
+          className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden"
         >
           {/* `forceMount` above keeps every tab mounted, so this cannot lean on
               the trigger being disabled — the panel would still run, with no
@@ -258,20 +222,19 @@ export function ModelAdvancedSheet({
             />
           ) : (
           <IfcCompliancePanel
+            shown={tab === 'compliance'}
+            check={check}
+            judged={judged}
+            elements={elements}
+            onAsk={onAsk}
             onRetry={compliance.reload}
-            onShowElements={onShowElements}
-            factsFailed={ruleFacts.failed}
-            onRetryFacts={ruleFacts.reload}
+            confirmationsFailed={compliance.confirmationsFailed}
+            onRetryConfirmations={compliance.reloadConfirmations}
             rules={compliance.data?.rules ?? null}
-            summary={compliance.data?.summary ?? null}
-            shoppingList={compliance.data?.shoppingList ?? null}
-            isLoading={compliance.isLoading || !ruleFacts.ready}
+            isLoading={compliance.isLoading}
             error={compliance.error}
             truncated={compliance.data?.truncated ?? false}
-            projectId={projectId}
-            modelFilename={model.filename}
-            missingFacts={ruleFacts.missing}
-            askHref={profileQuestionHref}
+            askHref={checkQuestionHref}
             onConfirm={compliance.confirm}
             onWithdraw={compliance.withdraw}
             bcfHref={bcfHref}
@@ -317,7 +280,7 @@ export function ModelAdvancedSheet({
             filename={model.filename}
             selectedGlobalId={selectedGlobalId}
             onSelect={(globalId) =>
-              onSelectElement(elements.find((e) => e.globalId === globalId) ?? null)
+              onSelectElement(elements.find((e) => e.globalId === globalId) ?? { globalId, storeyName: null })
             }
           />
           <IfcQuantityTakeoff
@@ -345,26 +308,22 @@ export function ModelAdvancedSheet({
           <IfcRevisionTimeline
             series={series}
             currentModelId={model.id}
-            onOpen={(next) => onOpenModel(next.filename)}
-            onCompareWithPrevious={(revision, previous) => {
-              onOpenModel(revision.model.filename)
-              setCompareRequest({ baseModelId: previous.id, at: compareToken() })
+            onOpen={(next) => {
+              setCompareRequest(null)
+              onOpenModel(next)
             }}
-          />
-          <IfcComplianceDiff
-            baseModel={previousRevision}
-            changes={complianceDiff.data?.changes ?? null}
-            truncated={complianceDiff.data?.truncated ?? false}
-            isLoading={complianceDiff.isLoading}
-            error={complianceDiff.error}
-            onRun={complianceDiff.run}
+            onCompareWithPrevious={(revision, previous) => {
+              onOpenModel(revision.model)
+              setCompareRequest({ modelId: revision.model.id, baseModelId: previous.id, at: compareToken() })
+            }}
           />
           <IfcModelCompare
             modelId={model.id}
+            states={earlierStates}
             candidates={models.filter(
               (candidate) => candidate.id !== model.id && candidate.status === 'ready'
             )}
-            requested={compareRequest}
+            requested={compareRequest?.modelId === model.id ? compareRequest : null}
           />
         </TabsContent>
       </Tabs>

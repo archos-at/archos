@@ -13,7 +13,6 @@ describe.each([
   ['the detail', () => conversationsClient.get('s_1')],
   ['the messages', () => conversationsClient.listMessages('s_1')],
   ['a message written', () => conversationsClient.createMessage('s_1', { id: 'm1', role: 'user', content: 'hi' })],
-  ['messages written', () => conversationsClient.createMessages('s_1', [{ id: 'm1', role: 'user', content: 'hi' }])],
 ])('reading or writing %s of a chat the reader may no longer read', (_name, call) => {
   it('throws ConversationRightsLostError for the typed 403', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => refusal('RESOURCE_RIGHTS_LOST')))

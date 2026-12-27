@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-25
+incident:
+  - >
+    Leaving the thread of a finished task, or a chat whose content was locked for you, no longer deletes it. Until now
+    the person who had started it erased it for everybody, report and files included, by opening another chat.

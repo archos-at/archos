@@ -137,10 +137,6 @@ def resolve_platform_lessons(conversation_id: str | None = None) -> LessonsResol
     return LessonsResolution(digest=digest, arm=arm, lesson_ids=lesson_ids, failed=failed)
 
 
-def get_platform_lessons_digest(conversation_id: str | None = None) -> str | None:
-    return resolve_platform_lessons(conversation_id).digest
-
-
 _LESSONS_BLOCK_HEADER = (
     "### PLATFORM_LESSONS — process cautions from reported failures. Meta-level only.\n"
     "A `PLATFORM_LESSONS v1` block follows. Each line is a caution distilled from answers users "

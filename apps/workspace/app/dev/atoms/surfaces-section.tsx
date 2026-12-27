@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Quote } from '@/components/ui/quote'
-import { RaisedCard, RaisedCardBody, RaisedCardFooter, RaisedCardMedia } from '@/components/ui/raised-card'
+import { RaisedCard, RaisedCardBody, RaisedCardFooter } from '@/components/ui/raised-card'
 import { StatCard, StatCardIcon, StatCardSkeleton } from '@/components/ui/stat-card'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -34,9 +34,6 @@ export function SurfacesSection(): JSX.Element {
             <CardContent className="text-sm">Vier offene Punkte, zwei Fristen.</CardContent>
           </Card>
           <RaisedCard>
-            <RaisedCardMedia className="flex h-24 items-center justify-center text-muted-foreground">
-              <Layers aria-hidden />
-            </RaisedCardMedia>
             <RaisedCardBody>
               <p className="text-sm font-medium">Lageplan_2026.pdf</p>
               <p className="text-xs text-muted-foreground">Fassung 3, geprüft</p>

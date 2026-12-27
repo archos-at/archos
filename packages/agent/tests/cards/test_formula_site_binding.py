@@ -23,7 +23,6 @@ U_VALUE_CARD = {
     "formula": {
         "name": "u_value",
         "component": "external_wall",
-        "measure": "new_build",
         "layers": [{"label": "Stahlbeton", "thickness": {"value": 20}, "conductivity": {"value": 2.3}}],
     },
 }

@@ -8,12 +8,12 @@ from sqlalchemy import create_engine
 from sqlalchemy import inspect
 from sqlalchemy import text
 
-from agent.common import redact_db_url
 from agent.common.db_utils import SCHEMA_LOCK_TIMEOUT
 from agent.common.db_utils import ensure_schema
 from agent.common.db_utils import lock_schema
 from agent.common.db_utils import present_columns
 from agent.common.db_utils import present_indexes
+from agent.common.db_utils import redact_db_url
 from agent.common.db_utils import schema_lock_key
 
 

@@ -261,22 +261,20 @@ describe('ClosingDebrief', () => {
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1))
   })
 
-  test('a suggested Gebäudeklasse keeps its number, and the OIB edition is shown beside the facts', async () => {
+  test('a suggested Gebäudeklasse keeps its number, and Accept writes it on the building it was suggested for', async () => {
     const fetchMock = stubFetch()
     const withSuggestions = {
       ...profile,
       assumptions: {
-        building_class: suggestion(4, 'Baubeschreibung.pdf, S. 3: „Gebäudeklasse 4“'),
-        oib_edition: suggestion('2019', 'Einreichplan.pdf, S. 1: „OIB-Richtlinien 2019“'),
+        'building_class@bldg1': suggestion(4, 'Baubeschreibung.pdf, S. 3: „Gebäudeklasse 4“'),
+        uses: suggestion(['office'], 'Baubeschreibung.pdf, S. 1: „Büros“'),
       },
     }
     render(<ClosingDebrief projectId="p1" profile={withSuggestions} canWriteMemory />)
 
     const debrief = screen.getByTestId('closing-debrief')
-    expect(within(debrief).getAllByText('Suggestion from the documents')).toHaveLength(2)
-    const oibRow = within(debrief).getByText('Einreichplan.pdf, S. 1: „OIB-Richtlinien 2019“').closest('li') as HTMLElement
-    expect(within(oibRow).getByText('OIB edition')).toBeInTheDocument()
-    expect(within(oibRow).getByText('OIB guidelines 2019')).toBeInTheDocument()
+    expect(within(debrief).getAllByText('Suggestion from the documents')).toHaveLength(1)
+    expect(within(debrief).queryByText('Baubeschreibung.pdf, S. 1: „Büros“')).toBeNull()
 
     const classRow = within(debrief).getByText('Baubeschreibung.pdf, S. 3: „Gebäudeklasse 4“').closest('li') as HTMLElement
     expect(within(classRow).getByText('GK 4')).toBeInTheDocument()
@@ -285,7 +283,7 @@ describe('ClosingDebrief', () => {
       '/api/projects/p1/profile/patches',
       expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({ patch: [{ op: 'add', path: '/facts/building_class', value: 4 }] }),
+        body: JSON.stringify({ patch: [{ op: 'add', path: '/facts/building_class@bldg1', value: 4 }] }),
       })
     )
   })
@@ -320,5 +318,22 @@ describe('ClosingDebrief', () => {
     expect(screen.queryByRole('button', { name: 'Read from the documents' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument()
+  })
+})
+
+describe('ClosingDebrief after a failed first load', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  test('drops the load error once a later load worked', async () => {
+    let loads = 0
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/experience')) return Response.json(EXTRACTED)
+      loads += 1
+      return loads === 1 ? new Response('', { status: 500 }) : Response.json({ items: memory })
+    }))
+    render(<ClosingDebrief projectId="p1" profile={profile} canWriteMemory />)
+    expect(await screen.findByText('The project memory could not be loaded.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Read from the documents' }))
+    await waitFor(() => expect(screen.queryByText('The project memory could not be loaded.')).not.toBeInTheDocument())
   })
 })

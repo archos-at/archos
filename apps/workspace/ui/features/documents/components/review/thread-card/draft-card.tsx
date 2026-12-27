@@ -6,13 +6,14 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { regionAround } from '@/lib/annotations/region'
 import { isGuestId } from '@/lib/drawing-reviews/wire'
 import type { DraftMention } from '@/lib/mentions/mention-text'
 import { isAgentMentionId } from '@/lib/mentions/types'
-import { askRegionOf } from '../../../hooks/use-canvas-ask'
 import type { DocumentReview, ReviewDraft } from '../../../hooks/use-document-review'
 import { noteAnswerSet } from '../../../answer-draft'
 import { Composer, type ComposerHandle } from '../composer'
+import { useGuestAccess } from '../guests/guest-access'
 import { PhotoButton } from '../photos/photo-button'
 import { BallLineView, type Side } from './ball-line'
 import { answerOutdated, answerRefusalOf, answerSetBy, peopleToMention } from './answer-draft-rules'
@@ -43,16 +44,17 @@ export function DraftCard({
   const composer = useRef<ComposerHandle | null>(null)
   const card = useRef<HTMLDivElement | null>(null)
   const share = useShareMentioned()
-  const { piloti } = review
+  const guest = useGuestAccess()
+  const { agent } = review
   const answer = draft.answer ?? null
   const hasPhotos = photos.drafts.length > 0
   useReportDraftWritten(review.documentId, hasPhotos || (answer ? edited : written))
   const given = draft.body?.trim() ?? ''
-  const askAgent = piloti.available
+  const askAgent = agent.available
     ? (body: string) => {
-        const region = askRegionOf(draft)
-        if (body) piloti.ask({ text: body, region })
-        else piloti.compose(region)
+        const region = regionAround(draft)
+        if (body) agent.ask({ text: body, region })
+        else agent.compose(region)
       }
     : undefined
   const onDraftChange = useCallback(
@@ -105,7 +107,7 @@ export function DraftCard({
             }}
             onAskAgent={askAgent}
             documentId={review.canMention ? review.documentId : undefined}
-            round={{ people, namesAssignee: !holder }}
+            round={guest ? undefined : { people, namesAssignee: !holder }}
             onSubmit={async (body, { mentions, photoIds }) => {
               const shownTo = answer ? [] : await share.confirm(mentions, [])
               const created = await review

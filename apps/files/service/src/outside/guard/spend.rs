@@ -1,6 +1,6 @@
 use crate::api::TOKEN;
 use crate::domain::{Document, DocumentId, Org};
-use crate::outside::provider::Secret;
+use crate::outside::provider::{Call, Secret};
 use crate::storage::db::{Db, DbError};
 use crate::storage::outbox::Outbox;
 use reqwest::{Client, StatusCode, Url};
@@ -34,19 +34,6 @@ pub(crate) struct Spending {
     pub(crate) own_key: bool,
 }
 
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Paid<'a> {
-    pub(crate) role: &'static str,
-    pub(crate) requested: &'a str,
-    pub(crate) model: &'a str,
-    pub(crate) generation: Option<&'a str>,
-    pub(crate) input_tokens: u64,
-    pub(crate) cached_tokens: u64,
-    pub(crate) output_tokens: u64,
-    pub(crate) cost_usd: Option<f64>,
-    pub(crate) own_key: bool,
-}
-
 #[derive(Debug, Clone, PartialEq, sqlx::FromRow)]
 pub(crate) struct Spent {
     pub(crate) id: i64,
@@ -63,19 +50,19 @@ pub(crate) struct Spent {
     pub(crate) own_key: bool,
 }
 
-pub(crate) fn note(paid: Paid<'_>) {
+pub(crate) fn note(call: &Call) {
     let cut = |text: &str, most: usize| text.chars().take(most).collect::<String>();
     let count = |tokens: u64| i64::try_from(tokens).unwrap_or(i64::MAX);
     let spending = Spending {
-        role: paid.role,
-        requested: cut(paid.requested, LONGEST_MODEL),
-        model: cut(paid.model, LONGEST_MODEL),
-        generation: paid.generation.map_or_else(|| format!("files-{}", Uuid::new_v4()), |given| cut(given, LONGEST_GENERATION)),
-        input_tokens: count(paid.input_tokens),
-        cached_tokens: count(paid.cached_tokens),
-        output_tokens: count(paid.output_tokens),
-        cost_usd: paid.cost_usd.filter(|cost| cost.is_finite() && *cost >= 0.0),
-        own_key: paid.own_key,
+        role: call.step.role(),
+        requested: cut(&call.requested_model, LONGEST_MODEL),
+        model: cut(&call.model, LONGEST_MODEL),
+        generation: call.generation.as_deref().map_or_else(|| format!("files-{}", Uuid::new_v4()), |given| cut(given, LONGEST_GENERATION)),
+        input_tokens: count(call.input_tokens),
+        cached_tokens: count(call.cached_tokens),
+        output_tokens: count(call.output_tokens),
+        cost_usd: call.cost_usd.filter(|cost| cost.is_finite() && *cost >= 0.0),
+        own_key: call.own_key,
     };
     let (role, generation) = (spending.role, spending.generation.clone());
     match READ.try_with(|read| read.as_ref().map(|book| book.send(spending).is_ok())) {
@@ -187,7 +174,13 @@ impl Booker {
                     }
                     booking.booked(&spent.iter().map(|one| one.id).collect::<Vec<_>>()).await?;
                 }
-                Err(refused) => first_refusal = first_refusal.or(Some(refused.without_url())),
+                Err(refused) => {
+                    let unanswered = refused.status().is_none();
+                    first_refusal = first_refusal.or(Some(refused.without_url()));
+                    if unanswered {
+                        break;
+                    }
+                }
             }
         }
         booking.done().await?;

@@ -2,19 +2,34 @@ import 'server-only'
 import { isApiError } from '@/lib/api/api-error'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
+import { getDb } from '@/lib/db'
 import type { DocumentBinRun } from '@/lib/db/schema/document-bin-runs'
+import { withTenant } from '@/lib/db/tenant-context'
 import { findDocumentForSession } from '@/lib/documents/access'
 import type { DocumentBinRunPayload, JobSliceResult } from '@/lib/jobs-queue/types'
-import { moveDocumentToBin, restoreDocumentFromBin } from '@/lib/projects/document-bin'
+import { binEntryHolding, moveDocumentToBin, restoreDocumentFromBin } from '@/lib/projects/document-bin'
+import { findActiveBinEntry, findLivingFolder, type FolderQueueRow } from '@/lib/projects/folder-bin-repository'
+import { DOCUMENT_NOT_IN_BIN_REASON } from '@/lib/projects/folder-bin-wire'
+import { sliceOf } from '@/lib/projects/run-slice'
 import { findDocumentBinRun, updateDocumentBinRun } from './repository'
 import { OFFICE_SHELF, personalShelf, projectShelf, type DocumentShelf } from '@/lib/documents/shelf'
 import { asBinRequester } from '@/lib/projects/bin-requester'
 import type { DocumentBinRefusal, DocumentBinRefusalReason, FolderBinRefusal } from './types'
 
-export const BIN_SLICE_DOCUMENTS = 10
-export const BIN_SLICE_BUDGET_MS = 120_000
-
 type Outcome = { purgeAfter: Date | null } | { reason: DocumentBinRefusalReason }
+
+const isNotInBin = (error: unknown): boolean =>
+  isApiError(error) && error.status === 409 && (error.details as { reason?: unknown } | undefined)?.reason === DOCUMENT_NOT_IN_BIN_REASON
+
+const binnedInRun = (run: DocumentBinRun, entry: Pick<FolderQueueRow, 'requestedBy' | 'requestedAt'>): boolean =>
+  entry.requestedBy === run.requestedBy && entry.requestedAt >= run.createdAt
+
+async function alreadyBinned(session: AuthorizedSession, run: DocumentBinRun, documentId: string, binnedIds: readonly string[]): Promise<Outcome | null> {
+  const entry = await binEntryHolding(session, documentId)
+  if (!entry) return null
+  const byThisRun = binnedIds.includes(entry.documentId) || (entry.documentId === documentId && binnedInRun(run, entry))
+  return byThisRun ? { purgeAfter: entry.purgeAfter } : null
+}
 
 export function refusalOf(error: unknown): DocumentBinRefusalReason {
   if (!isApiError(error)) return 'failed'
@@ -25,8 +40,10 @@ export function refusalOf(error: unknown): DocumentBinRefusalReason {
   return 'failed'
 }
 
-async function binOne(session: AuthorizedSession, documentId: string): Promise<Outcome> {
+async function binOne(session: AuthorizedSession, run: DocumentBinRun, documentId: string, binnedIds: readonly string[]): Promise<Outcome> {
   try {
+    const already = await alreadyBinned(session, run, documentId, binnedIds)
+    if (already) return already
     const doc = await findDocumentForSession(session, documentId)
     if (!doc) return { reason: 'gone' }
     if (doc.status === 'quarantined') return { reason: 'held' }
@@ -44,6 +61,7 @@ async function restoreOne(session: AuthorizedSession, documentId: string): Promi
     await restoreDocumentFromBin(session, documentId)
     return null
   } catch (error) {
+    if (isNotInBin(error)) return null
     const reason = refusalOf(error)
     if (reason === 'failed') console.warn(`[bin-run] restoring ${documentId} failed:`, error)
     return reason
@@ -57,19 +75,6 @@ async function ownWorkingRun(
 ): Promise<DocumentBinRun | null> {
   const run = await findDocumentBinRun(session.organizationId, runId)
   return run && run.status === status && run.requestedBy === session.userId ? run : null
-}
-
-function sliceOf<T>(items: readonly T[], from: number): { take: () => T | undefined; next: () => number } {
-  const started = Date.now()
-  let at = from
-  return {
-    take: () => {
-      if (at >= items.length || at - from >= BIN_SLICE_DOCUMENTS || Date.now() - started > BIN_SLICE_BUDGET_MS) return undefined
-      at += 1
-      return items[at - 1]
-    },
-    next: () => at,
-  }
 }
 
 type BinItem = { kind: 'folder' | 'document'; id: string }
@@ -87,7 +92,10 @@ export function shelfOfRun(run: Pick<DocumentBinRun, 'scope' | 'projectId' | 're
 }
 
 async function binFolder(session: AuthorizedSession, run: DocumentBinRun, folderId: string): Promise<Outcome> {
+  const { organizationId } = session
   try {
+    const entry = await withTenant({ organizationId }, () => findActiveBinEntry(getDb(), organizationId, folderId))
+    if (entry && binnedInRun(run, entry)) return { purgeAfter: entry.purgeAfter }
     if (run.scope === 'personal') {
       const { deletePersonalShelfFolder } = await import('@/lib/personal-shelf/folder-service')
       const outcome = await deletePersonalShelfFolder(session, folderId)
@@ -119,6 +127,8 @@ async function restoreFolder(session: AuthorizedSession, run: DocumentBinRun, fo
     return null
   } catch (error) {
     const reason = refusalOf(error)
+    const { organizationId } = session
+    if (reason === 'gone' && (await withTenant({ organizationId }, () => findLivingFolder(getDb(), shelf, organizationId, folderId)))) return null
     if (reason === 'failed') console.warn(`[bin-run] restoring folder ${folderId} failed:`, error)
     return reason
   }
@@ -164,7 +174,7 @@ async function binSlice(
   const items = itemsOf(run.folderIds, run.documentIds)
   const slice = sliceOf(items, run.cursor)
   for (let item = slice.take(); item !== undefined; item = slice.take()) {
-    const outcome = item.kind === 'folder' ? await binFolder(session, run, item.id) : await binOne(session, item.id)
+    const outcome = item.kind === 'folder' ? await binFolder(session, run, item.id) : await binOne(session, run, item.id, binnedIds)
     if ('reason' in outcome) {
       if (item.kind === 'folder') folderRefusals.push({ folderId: item.id, reason: outcome.reason })
       else refusals.push({ documentId: item.id, reason: outcome.reason })

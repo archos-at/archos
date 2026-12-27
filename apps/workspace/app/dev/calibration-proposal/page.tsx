@@ -61,7 +61,7 @@ const Receipt = ({ proposalId }: { proposalId: string }) => (
 export default function CalibrationProposalPreviewPage() {
   const ready = useFakeProposalClient(CALIBRATION_PROPOSALS)
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main
         data-testid="calibration-proposal-preview"
         className="bg-background flex min-h-screen flex-col items-center gap-10 px-4 py-6 sm:p-10"

@@ -14,10 +14,6 @@ function conversationChannel(conversationId: string): string {
 const FRAME = 'frame'
 const TURN_END = 'turn_end'
 
-export function conversationFramesAvailable(): boolean {
-  return Boolean(process.env.REDIS_URL)
-}
-
 export function decodeConversationFrame(raw: string): ConversationFrame | null {
   let parsed: unknown
   try {

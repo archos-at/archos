@@ -3,15 +3,12 @@
 from __future__ import annotations
 
 import json
-import re
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from typing import Any
 
 Get = Callable[[str], Any]
-
-_SHA = re.compile(r"^[0-9a-f]{40}$")
 
 
 def workflow_path(workflow_ref: str, repo: str) -> str:

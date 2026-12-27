@@ -162,22 +162,22 @@ def panels(work: Linework, walls: list[Wall]) -> list[Wall]:
 
 def _partner(work: Linework, i: int, frame: tuple[np.ndarray, ...]) -> float | None:
     a, b, u, normal = frame
-    line = work.lines[i]
-    for j in work.tree.query(line.buffer(PANEL_PARTNER_M / work.metres)):
-        if j == i:
-            continue
-        other = work.lines[int(j)]
-        c, d = np.asarray(other.coords[0]), np.asarray(other.coords[1])
-        run = d - c
-        if np.linalg.norm(run) == 0 or abs(float(run @ normal)) / np.linalg.norm(run) > PANEL_SQUARE:
-            continue
-        offset = abs(float((c - a) @ normal)) * work.metres
-        if not PANEL_THICKNESS_M[0] <= offset <= PANEL_THICKNESS_M[1]:
-            continue
-        lo, hi = sorted((float((c - a) @ u), float((d - a) @ u)))
-        if min(hi, np.linalg.norm(b - a)) - max(lo, 0) >= PANEL_SHARED * np.linalg.norm(b - a):
-            return offset
-    return None
+    length = np.linalg.norm(b - a)
+    near = work.tree.query(work.lines[i].buffer(PANEL_PARTNER_M / work.metres))
+    near = near[near != i]
+    starts, runs = work.every[near, :2], work.every[near, 2:] - work.every[near, :2]
+    lengths = np.linalg.norm(runs, axis=1)
+    offsets = np.abs(np.vecdot(starts - a, normal)) * work.metres
+    first, last = np.vecdot(starts - a, u), np.vecdot(work.every[near, 2:] - a, u)
+    shared = np.minimum(np.maximum(first, last), length) - np.maximum(np.minimum(first, last), 0)
+    partners = offsets[
+        (lengths > 0)
+        & (np.abs(np.vecdot(runs, normal)) <= PANEL_SQUARE * lengths)
+        & (offsets >= PANEL_THICKNESS_M[0])
+        & (offsets <= PANEL_THICKNESS_M[1])
+        & (shared >= PANEL_SHARED * length)
+    ]
+    return float(partners[0]) if len(partners) else None
 
 
 def _frame_ends(

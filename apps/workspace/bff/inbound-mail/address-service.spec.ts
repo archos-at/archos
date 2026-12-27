@@ -91,9 +91,10 @@ describe('the project address', () => {
     await expect(createInboundMailAddress(session, PROJECT)).rejects.toMatchObject({ details: { reason: 'mail_not_received_here' } })
   })
 
-  it('is created once, under the project’s slug, and a second create answers the same one', async () => {
-    expect((await createInboundMailAddress(session, PROJECT)).address).toBe('project+wohnhaus-moedling.abcdefgh2345@example.org')
-    expect(await createInboundMailAddress(session, PROJECT)).toMatchObject({ state: 'active' })
+  it('is created once, under the project’s slug, and a second create answers the same one and says it made none', async () => {
+    const address = 'project+wohnhaus-moedling.abcdefgh2345@example.org'
+    expect(await createInboundMailAddress(session, PROJECT)).toMatchObject({ address, created: true })
+    expect(await createInboundMailAddress(session, PROJECT)).toMatchObject({ state: 'active', address, created: false })
     expect(insertAddress).toHaveBeenCalledTimes(1)
     expect(recordAuditEventAfterCommit).toHaveBeenCalledWith(expect.objectContaining({ action: 'inbound_mail_address.created' }))
     expect(vi.mocked(captureServer).mock.calls.map(([capture]) => capture)).toEqual([

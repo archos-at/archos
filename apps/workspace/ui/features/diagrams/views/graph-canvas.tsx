@@ -27,6 +27,7 @@ import dagre from '@dagrejs/dagre'
 import { HorizontalScroll } from '@/components/ui/horizontal-scroll'
 import { useTranslations } from '@/i18n'
 import { diagramsCopy } from '@/i18n/namespaces/diagrams'
+import { cn } from '@/lib/utils'
 
 export const EDGE_STROKE = 'color-mix(in oklch, var(--foreground) 30%, transparent)'
 
@@ -274,8 +275,8 @@ function Canvas({
       <div
         role="group"
         aria-label={label}
-        className="reasoning-flow-scrollable"
-        style={{ width: canvasWidth, height, opacity: layout ? 1 : 0, transition: 'opacity 150ms ease-out' }}
+        className={cn('reasoning-flow-scrollable transition-opacity duration-quick ease-out motion-reduce:transition-none', !layout && 'opacity-0')}
+        style={{ width: canvasWidth, height }}
       >
         <ReactFlow
           nodes={shown}

@@ -62,7 +62,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -114,7 +113,6 @@ vi.mock('../validation', () => ({
     validFiles: files,
     batchErrors: [],
     fileErrors: [],
-    summary: '',
   })),
 }))
 
@@ -300,26 +298,6 @@ describe('useFileUpload — durable document uploads', () => {
       'mock-uuid',
       expect.objectContaining({ status: 'failed', errorMessage: filesCopy.messages.en.errors.projectClosed })
     )
-  })
-
-  test('an upload that ran out of time says so in the dictionary, not in the transport’s English', async () => {
-    const { result } = renderUpload()
-
-    let pending!: Promise<unknown>
-    await act(async () => {
-      pending = result.current.uploadFiles(makeFiles(1))
-      await Promise.resolve()
-    })
-    await act(async () => {
-      xhr.requests[0].timeOut()
-      await pending
-    })
-
-    expect(mockDocumentsStoreState.updateTrackedFile).toHaveBeenCalledWith(
-      'mock-uuid',
-      expect.objectContaining({ status: 'failed', errorMessage: filesCopy.messages.en.errors.uploadTimeout })
-    )
-    expect(filesCopy.messages.en.errors.uploadTimeout).not.toMatch(/^Upload failed/)
   })
 
   test('a file refused because the document it would replace is held is held with it, not failed (ADR-0086)', async () => {

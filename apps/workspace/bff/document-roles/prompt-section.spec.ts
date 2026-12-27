@@ -7,7 +7,6 @@ function bound(overrides: Partial<PromptRoleBinding> = {}): PromptRoleBinding {
   return {
     role: 'development_plan',
     scopeInstanceId: null,
-    confidence: 'declared',
     filename: 'bplan.pdf',
     displayName: null,
     ...overrides,
@@ -27,12 +26,6 @@ describe('buildDocumentRolesSection', () => {
     const section = buildDocumentRolesSection([bound({ displayName: 'B-Plan 7/2024' })])
     expect(section).toContain('B-Plan 7/2024')
     expect(section).not.toContain('bplan.pdf')
-  })
-
-  it('marks an unconfirmed suggestion so the agent does not treat it as fact', () => {
-    expect(buildDocumentRolesSection([bound({ confidence: 'suggested' })])).toContain(
-      '[nicht bestätigt]'
-    )
   })
 
   it('names a missing role explicitly rather than leaving it to be inferred', () => {
@@ -102,14 +95,6 @@ describe('buildDocumentRolesSection', () => {
     expect(huge.split('\n')).toHaveLength(small.split('\n').length)
   })
 
-  it('reports how many of a multi-document slot are unconfirmed', () => {
-    const section = buildDocumentRolesSection([
-      bound({ role: 'existing_plans', scopeInstanceId: 'bldg1' }),
-      bound({ role: 'existing_plans', scopeInstanceId: 'bldg1', confidence: 'suggested' }),
-    ])
-    expect(section).toContain('2 Dokumente, 1 davon nicht bestätigt')
-  })
-
   it('keeps one building separate from another', () => {
     const section = buildDocumentRolesSection(
       [
@@ -136,7 +121,6 @@ describe('buildDocumentRolesSection — a recommendation is per scope instance',
   const plan = (buildingId: string): PromptRoleBinding => ({
     role: 'existing_plans',
     scopeInstanceId: buildingId,
-    confidence: 'declared',
     filename: `bestand-${buildingId}.pdf`,
     displayName: null,
   })

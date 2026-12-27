@@ -20,7 +20,7 @@ vi.mock('@/lib/db/tenant-context', () => ({
 vi.mock('./repository', () => ({
   INBOX_LIST_LIMIT: 50,
   listInboxItems: vi.fn(),
-  countInboxFilters: vi.fn(async () => ({ requests: 0, news: 0, unread: 0 })),
+  countInboxFilters: vi.fn(async () => ({ requests: 0, news: 0, unread: 0, later: 0 })),
   markAnchorItemsRead: vi.fn(),
   markInboxItemsUnread: vi.fn(),
   unarchiveInboxItem: vi.fn(),
@@ -160,7 +160,7 @@ describe('listInbox — projection', () => {
     vi.mocked(repository.listInboxItems).mockResolvedValue([
       row({ type: 'mention.requested', actionable: true, anchorId: 'msg_7', count: 1 }),
     ])
-    vi.mocked(repository.countInboxFilters).mockResolvedValue({ requests: 3, news: 2, unread: 4 })
+    vi.mocked(repository.countInboxFilters).mockResolvedValue({ requests: 3, news: 2, unread: 4, later: 0 })
 
     const { items, pending } = await listInbox(session)
 
@@ -177,7 +177,7 @@ describe('listInbox — projection', () => {
     expect(pending).toBe(3)
   })
 
-  it('derives state strongest-fact-first (inert over archived over resolved over read)', async () => {
+  it('derives state strongest-fact-first (inert over resolved over archived over read)', async () => {
     vi.mocked(repository.listInboxItems).mockResolvedValue([
       row({ id: 'r', readAt: at }),
       row({ id: 's', readAt: at, resolvedAt: at }),
@@ -190,7 +190,7 @@ describe('listInbox — projection', () => {
     expect(Object.fromEntries(items.map((item) => [item.id, item.state]))).toEqual({
       r: 'read',
       s: 'resolved',
-      t: 'archived',
+      t: 'resolved',
       u: 'inert',
     })
   })
@@ -370,7 +370,20 @@ describe('listInbox — projection', () => {
       cursor: null,
       limit: 51,
       types: [...ALL_TYPES],
+      since: null,
     })
+  })
+
+  it('reads from the day it is given and answers it', async () => {
+    const page = await listInbox(session, { filter: 'all', since: { day: '2026-10-01', timeZone: 'Europe/Vienna' } })
+
+    expect(page.since).toBe('2026-10-01')
+    expect(repository.listInboxItems).toHaveBeenLastCalledWith(
+      'org_1',
+      'user_1',
+      expect.objectContaining({ since: { day: '2026-10-01', timeZone: 'Europe/Vienna' } })
+    )
+    expect(await listInbox(session, { filter: 'all' })).not.toHaveProperty('since')
   })
 
   it('keeps a read-but-unresolved actionable request in the pending page', async () => {

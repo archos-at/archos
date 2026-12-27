@@ -39,6 +39,12 @@ class TestMark:
 
         assert queue.queued("proj", url=url) == [("A", T0, T0 + 120)]
 
+    def test_a_mark_dated_earlier_leaves_a_newer_one_standing(self, url):
+        queue.mark("proj", ["A"], now=T0 + 120, url=url)
+        queue.mark("proj", ["A"], now=T0, url=url)
+
+        assert queue.queued("proj", url=url) == [("A", T0 + 120, T0 + 120)]
+
     def test_an_organization_once_known_is_not_forgotten_by_a_mark_that_does_not_know_it(self, url):
         queue.mark("proj", ["A"], "org_1", now=T0, url=url)
         queue.mark("proj", ["A"], None, now=T0 + 1, url=url)

@@ -12,8 +12,9 @@ vi.mock('../dispatch', async (importOriginal) => ({
 vi.mock('../telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
 import { AGENT_OPERATIONS } from '../catalog'
+import { variantKeyOfRoute } from '../catalog/merged-routes'
 import { callOperation } from '../dispatch'
-import { isAnyValueOfferedTo, isOnDoor } from '../exposure'
+import { exposureOf, isAnyValueOfferedTo, isOnDoor } from '../exposure'
 import { EXPOSURE, type Exposure } from '../exposure.config'
 import { createAgentDoorHandler } from '../mcp-server'
 import { documentedOperations } from '../openapi'
@@ -22,9 +23,8 @@ import type { AgentPrincipal } from '../principal'
 import { PLATFORM_EXPOSURE, PLATFORM_PUBLIC, RATED_TURN } from './platform'
 
 const entries = EXPOSURE as Readonly<Record<string, Exposure>>
-const isTenantContent = (name: string) => entries[name]?.withheld?.category === 'tenant-content'
-const isRetired = (name: string) => entries[name]?.withheld?.category === 'product-config'
-const isRatedTurn = (name: string) => entries[name] === RATED_TURN
+const isTenantContent = (name: string) => exposureOf(name)?.withheld?.category === 'tenant-content'
+const isRatedTurn = (name: string) => exposureOf(name) === RATED_TURN
 
 const PLATFORM_OPERATIONS = AGENT_OPERATIONS.filter((op) => op.domain === 'platform')
 const TENANT_CONTENT = PLATFORM_OPERATIONS.filter((op) => isTenantContent(op.name)).map((op) => op.name)
@@ -80,12 +80,13 @@ const officeAgent: AgentPrincipal = { ...operatorAgent, door: undefined }
 const CREDENTIALS = ['person', 'turn'] as const
 
 describe('every console operation is classified', () => {
-  it('as platform-public, a rated turn, tenant content or retired, and as nothing else', () => {
+  it('as platform-public, a rated turn, or tenant content, and as nothing else', () => {
     const unclassified = PLATFORM_OPERATIONS.filter(
-      (op) => entries[op.name] !== PLATFORM_PUBLIC && !isRatedTurn(op.name) && !isTenantContent(op.name) && !isRetired(op.name),
+      (op) => exposureOf(op.name) !== PLATFORM_PUBLIC && !isRatedTurn(op.name) && !isTenantContent(op.name),
     )
-    expect(unclassified.map((op) => op.name), 'give each PLATFORM_PUBLIC, RATED_TURN, tenantContent(reason) or retired(reason)').toEqual([])
-    expect(Object.keys(PLATFORM_EXPOSURE).sort()).toEqual(PLATFORM_OPERATIONS.map((op) => op.name).filter((n) => n in PLATFORM_EXPOSURE).sort())
+    expect(unclassified.map((op) => op.name), 'give each PLATFORM_PUBLIC, RATED_TURN, tenantContent(reason)').toEqual([])
+    const rowOf = (name: string) => variantKeyOfRoute(name) ?? name
+    expect(Object.keys(PLATFORM_EXPOSURE).sort()).toEqual(PLATFORM_OPERATIONS.map((op) => rowOf(op.name)).filter((n) => n in PLATFORM_EXPOSURE).sort())
   })
 
   it('keeps tenant content a console class: no office operation carries it', () => {
@@ -105,7 +106,7 @@ describe('every console operation is classified', () => {
   })
 
   it('offers the operator’s agent the platform’s own data (positive control)', () => {
-    const offered = PLATFORM_OPERATIONS.filter((op) => !isTenantContent(op.name) && !isRetired(op.name)).map((op) => op.name)
+    const offered = PLATFORM_OPERATIONS.filter((op) => !isTenantContent(op.name)).map((op) => op.name)
     expect(offered).toEqual(expect.arrayContaining(RATED_TURN_READS))
     expect(offered).toContain('platform-knowledge-document-upload')
     expect(offered).toContain('platform-norm-registry-get')
@@ -133,14 +134,6 @@ describe('a vote opens the turn it rates (ADR-0160, amendment of 2026-12-02)', (
     for (const name of ['platform-profiler-conversation-get', 'platform-profiler-conversation-list', 'platform-lesson-list', 'platform-quality-scope-options']) {
       expect(isTenantContent(name), name).toBe(true)
     }
-  })
-})
-
-describe('a retired console write is on no door (ADR-0175)', () => {
-  it('withholds the norm registry update, which only answers 409 now', () => {
-    expect(isRetired('platform-norm-registry-update')).toBe(true)
-    expect(isOnDoor('platform-norm-registry-update', 'platform')).toBe(false)
-    expect(isOnDoor('platform-norm-registry-get', 'platform')).toBe(true)
   })
 })
 

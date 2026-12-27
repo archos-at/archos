@@ -13,7 +13,6 @@ from starlette.websockets import WebSocketDisconnect
 
 from agent.common.wire_v2 import CLIENT_MESSAGE
 from agent.common.wire_v2 import CancelTurn
-from agent.common.wire_v2 import InteractionResponse
 from agent.common.wire_v2 import ShownAnswer
 from agent.common.wire_v2 import StageBody
 from agent.common.wire_v2 import StageValue
@@ -47,10 +46,14 @@ DRAIN_SECONDS = float(os.getenv("CHAT_DRAIN_SECONDS", "2700") or "2700")
 
 BUS_READY_TIMEOUT_S = 1.0
 
+# A window that takes no bytes (a sleeping laptop) may hold the answer up this long, once; it attaches again itself.
+WINDOW_WRITE_TIMEOUT_S = 5.0
+
 
 class _Outlet:
-    def __init__(self, socket: WebSocket, *, holding: bool = False) -> None:
+    def __init__(self, socket: WebSocket, subject: str | None, *, holding: bool = False) -> None:
         self.socket = socket
+        self.subject = subject
         self.held: list[dict[str, Any]] | None = [] if holding else None
 
     async def deliver(self, frame: dict[str, Any]) -> bool:
@@ -62,7 +65,8 @@ class _Outlet:
 
 async def _write(socket: WebSocket, frame: dict[str, Any]) -> bool:
     try:
-        await socket.send_json(frame)
+        async with asyncio.timeout(WINDOW_WRITE_TIMEOUT_S):
+            await socket.send_json(frame)
     except RuntimeError, OSError, WebSocketDisconnect:
         logger.debug("Socket write failed; the frame stays in the conversation stream", exc_info=True)
         return False
@@ -73,7 +77,7 @@ class ChatRegistry(ConversationFencing):
     def __init__(self, bus: ConversationBus | None = None) -> None:
         super().__init__()
         self._bus = bus
-        self._outlets: dict[str, _Outlet] = {}
+        self._outlets: dict[str, dict[WebSocket, _Outlet]] = {}
         self._turns: dict[str, RunningTurn] = {}
         self._finished: dict[tuple[str, str], tuple[TurnWire, float]] = {}
         self._relays: dict[str, asyncio.Task[None]] = {}
@@ -83,41 +87,58 @@ class ChatRegistry(ConversationFencing):
     def bus(self) -> ConversationBus:
         return self._bus or get_bus()
 
-    def set_socket(self, conversation_id: str, socket: WebSocket, *, holding: bool = False) -> _Outlet:
-        current = self._outlets.get(conversation_id)
-        if current is not None and current.socket is socket and not holding:
+    def set_socket(
+        self, conversation_id: str, socket: WebSocket, subject: str | None, *, holding: bool = False
+    ) -> _Outlet:
+        """Another person's window takes the place of the open ones: access to a chat is checked on connect only."""
+        known = self._outlets.get(conversation_id, {})
+        windows = self._outlets[conversation_id] = {
+            window: outlet for window, outlet in known.items() if outlet.subject == subject
+        }
+        current = windows.get(socket)
+        if current is not None and not holding:
             return current
-        outlet = _Outlet(socket, holding=holding)
-        self._outlets[conversation_id] = outlet
-        if is_multi_replica_bus():
+        outlet = windows[socket] = _Outlet(socket, subject, holding=holding)
+        if is_multi_replica_bus() and conversation_id not in self._relays:
             ready = self._relay_ready[conversation_id] = asyncio.Event()
             relay = _supervise("relay", conversation_id, lambda: self._relay(conversation_id, ready))
             _restart(self._relays, conversation_id, relay)
         return outlet
 
     def clear_socket(self, conversation_id: str | None, socket: WebSocket) -> None:
-        outlet = self._outlets.get(conversation_id or "")
-        if outlet is None or outlet.socket is not socket:
+        windows = self._outlets.get(conversation_id or "")
+        if windows is None or windows.pop(socket, None) is None or windows:
             return
         del self._outlets[conversation_id]
         self._relay_ready.pop(conversation_id, None)
         _stop(self._relays, conversation_id)
+
+    async def _deliver(self, conversation_id: str, frame: dict[str, Any]) -> bool:
+        outlets = list(self._outlets.get(conversation_id, {}).values())
+        delivered = await asyncio.gather(*(outlet.deliver(frame) for outlet in outlets))
+        for outlet, arrived in zip(outlets, delivered, strict=True):
+            if not arrived:
+                self.clear_socket(conversation_id, outlet.socket)
+        return any(delivered)
 
     async def publish(self, conversation_id: str, frame: dict[str, Any]) -> bool:
         try:
             await self.bus().publish_frame(conversation_id, frame)
         except BusUnavailable:
             logger.debug("Bus publish skipped for conversation %s", conversation_id, exc_info=True)
-        outlet = self._outlets.get(conversation_id)
-        return await outlet.deliver(frame) if outlet is not None else False
+        return await self._deliver(conversation_id, frame)
 
-    async def attach(self, conversation_id: str, socket: WebSocket, turn_id: str, after_seq: int) -> bool:
-        outlet = self.set_socket(conversation_id, socket, holding=True)
+    async def attach(
+        self, conversation_id: str, socket: WebSocket, subject: str | None, turn_id: str, after_seq: int
+    ) -> bool:
+        outlet = self.set_socket(conversation_id, socket, subject, holding=True)
         wire = self.wire(conversation_id, turn_id)
         frames = wire.replay() if wire is not None else await self._replay_from_bus(conversation_id, turn_id)
         last = after_seq
         for frame in (frame for frame in frames if frame["seq"] > after_seq):
-            await _write(socket, frame)
+            if not await _write(socket, frame):
+                self.clear_socket(conversation_id, socket)
+                return True
             last = frame["seq"]
         await _flush(outlet, turn_id, last)
         return bool(frames) or wire is not None
@@ -141,9 +162,8 @@ class ChatRegistry(ConversationFencing):
             ready.clear()  # until the restarted loop subscribes again
 
     async def _deliver_relayed(self, conversation_id: str, envelope: Envelope) -> None:
-        outlet = self._outlets.get(conversation_id)
-        if envelope.type == FRAME and outlet is not None:
-            await outlet.deliver(envelope.payload)
+        if envelope.type == FRAME:
+            await self._deliver(conversation_id, envelope.payload)
 
     def running(self, conversation_id: str, turn_id: str | None = None) -> RunningTurn | None:
         turn = self._registered(conversation_id, turn_id)
@@ -242,48 +262,28 @@ class ChatRegistry(ConversationFencing):
 
     async def _owner_input(self, conversation_id: str) -> None:
         async for envelope in self.bus().subscribe_input(conversation_id):
-            if envelope.type == STEER:
-                await self.relayed_steer(envelope.payload)
-            else:
-                self._take_input(conversation_id, envelope)
+            if envelope.type in (STEER, CANCEL):
+                await self._take_relayed(envelope.payload)
+            elif envelope.type == SUPERSEDE and envelope.origin != self.bus().replica_id:
+                self._supersede_local(conversation_id, str((envelope.payload or {}).get("turn_id")))
 
-    def _take_input(self, conversation_id: str, envelope: Envelope) -> None:
-        if envelope.type == CANCEL:
-            self.relayed(envelope.payload)
-        elif envelope.type == SUPERSEDE and envelope.origin != self.bus().replica_id:
-            self._supersede_local(conversation_id, str((envelope.payload or {}).get("turn_id")))
-
-    async def relayed_steer(self, payload: dict[str, Any]) -> None:
-        try:
-            message = CLIENT_MESSAGE.validate_python(payload["message"])
-        except ValidationError, KeyError:
-            logger.warning("Dropping a malformed relayed steer", exc_info=True)
-            return
-        turn = self.running(message.conversation_id, getattr(message, "turn_id", None))
-        if turn is None or not isinstance(message, Steer):
-            return
-        author = payload.get("author") if isinstance(payload.get("author"), str) else None
-        refusal = await turn.steer(
-            message, subject=payload.get("subject"), internal=bool(payload.get("internal")), author=author
-        )
-        if refusal is not None:
-            logger.warning("Refused a relayed steer for turn %s: %s", message.turn_id, refusal)
-
-    def relayed(self, payload: dict[str, Any]) -> None:
+    async def _take_relayed(self, payload: dict[str, Any]) -> None:
         try:
             message = CLIENT_MESSAGE.validate_python(payload["message"])
         except ValidationError, KeyError:
             logger.warning("Dropping a malformed relayed message", exc_info=True)
             return
-        subject, internal = payload.get("subject"), bool(payload.get("internal"))
-        turn = self.running(message.conversation_id, message.turn_id)
-        if turn is None or not isinstance(message, InteractionResponse | CancelTurn):
+        if not isinstance(message, Steer | CancelTurn):
             return
-        refusal = (
-            turn.cancel(subject=subject, internal=internal, shown=_relayed_shown(payload))
-            if isinstance(message, CancelTurn)
-            else turn.answer(message, subject=subject, internal=internal)
-        )
+        turn = self.running(message.conversation_id, message.turn_id)
+        if turn is None:
+            return
+        subject, internal = payload.get("subject"), bool(payload.get("internal"))
+        if isinstance(message, CancelTurn):
+            refusal = turn.cancel(subject=subject, internal=internal, shown=_relayed_shown(payload))
+        else:
+            author = payload.get("author") if isinstance(payload.get("author"), str) else None
+            refusal = await turn.steer(message, subject=subject, internal=internal, author=author)
         if refusal is not None:
             logger.warning("Refused a relayed %s for turn %s: %s", message.type, message.turn_id, refusal)
 

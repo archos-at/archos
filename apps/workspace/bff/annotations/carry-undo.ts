@@ -5,9 +5,10 @@ import type { Document } from '@/lib/db/schema/documents'
 import { type AnnotationActor, requireWritableDocument } from './annotation-access'
 import { conflict } from './annotation-errors'
 import { announce, markEvent } from './annotation-events'
+import { traceReopened, traceSettled } from './annotation-notifications'
 import { viewOf } from './annotation-views'
 import { undoAcross, undoInPlace } from './carry-repository'
-import type { AnnotationRecord } from './repository'
+import { findDocumentAnnotation, type AnnotationRecord } from './repository'
 import type { AnnotationView } from './types'
 
 const refused = (message: string, reason: string) => new UnprocessableError(message, { field: 'undoCarry', reason })
@@ -31,7 +32,10 @@ export async function undoCarry(
   const sourceId = existing.carriedFromId
   if (!sourceId || !existing.carriedFrom) throw refused('Only an open Anmerkung a new Fassung carried goes back.', 'not-carried')
   const source = await requireWritableDocument(session, existing.carriedFrom.documentId)
+  const original = await findDocumentAnnotation(session.organizationId, source.id, sourceId)
   if (!(await undoAcross(existing, sourceId, session.userId))) throw conflict()
+  traceSettled(session, existing.id, true)
+  if (original?.closedAt) traceReopened(session, sourceId, original.closedAt)
   announce(session, doc.id, [existing.id], 'updated', actor)
   announce(session, source.id, [sourceId], 'updated', actor)
   markEvent(session, 'annotation_carry_undone', source.id, { way: 'across', by: actor.kind })

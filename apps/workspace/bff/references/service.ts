@@ -1,10 +1,12 @@
 import 'server-only'
-import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { isAuthzRefusal, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { can } from '@/lib/authz/decide'
 import { requireProjectAccess } from '@/lib/authz/projects'
+import { inItsWords } from '@/lib/project-decisions/in-its-words'
+import { sharedDecisions, type SharedDecision } from '@/lib/project-decisions/shared-log'
 import { memoryOriginOf } from '@/lib/cross-project/decision-origin'
-import { oibEditionOf, projectPeriodOf } from '@/lib/cross-project/service'
+import { filedOnOf, projectPeriodOf } from '@/lib/cross-project/service'
 import { factLabel, fingerprintOf, sharedTraitLabel } from '@/lib/cross-project/fingerprint'
 import {
   federalStateOf,
@@ -21,6 +23,7 @@ import { findProjectInOrg } from '@/lib/projects/repository'
 import { isProjectClosed } from '@/lib/projects/project-status'
 import { getProjectMemory, listProjects, type ProjectMemoryListItem } from '@/lib/projects/service'
 import type { ListedPermitRecord } from '@/lib/permits/repository'
+import { inPool } from '@/lib/utils/in-pool'
 import { listPermitRecordsForPerson } from './permits'
 import {
   SIMILAR_DECISION_SOURCES_MAX,
@@ -38,6 +41,7 @@ import {
 } from './types'
 
 const READ_CONCURRENCY = 4
+const LOGGED_DECISIONS_READ = 200
 
 function federalStateOfProject(profile: Project['profile'] | null): ReferenceFact<string> | null {
   const confirmed = federalStateOf(profile)
@@ -61,14 +65,16 @@ function isRecordedDecision(
   )
 }
 
-function decisionsOf(items: readonly ProjectMemoryListItem[]): ReferenceDecision[] {
-  return items.filter(isRecordedDecision).map((item) => ({
+/** The log first: a person stands behind each of those. */
+function decisionsOf(logged: readonly SharedDecision[], items: readonly ProjectMemoryListItem[]): ReferenceDecision[] {
+  const noted = items.filter(isRecordedDecision).map((item) => ({
     id: item.id,
     kind: item.kind,
     content: item.content,
     origin: memoryOriginOf(item),
     sources: (item.evidence ?? []).slice(0, SIMILAR_DECISION_SOURCES_MAX).map(({ fileName, page }) => ({ fileName, page })),
   }))
+  return [...logged.map((decision) => ({ id: decision.id, kind: 'decision' as const, content: inItsWords(decision), origin: 'person' as const, sources: [] })), ...noted]
 }
 
 function permitsOf(records: readonly ListedPermitRecord[]): ReferencePermit[] {
@@ -82,10 +88,6 @@ function permitsOf(records: readonly ListedPermitRecord[]): ReferencePermit[] {
       .slice(0, SIMILAR_PERMIT_REQUIREMENTS_MAX)
       .map(({ kind, content }) => ({ kind, content })),
   }))
-}
-
-function isDenial(error: unknown): boolean {
-  return error instanceof NotFoundError || error instanceof ForbiddenError
 }
 
 interface Current {
@@ -114,30 +116,22 @@ async function referenceOf(
       listPermitRecordsForPerson(session, project.id),
     ])
   } catch (error) {
-    if (isDenial(error)) return null
+    if (isAuthzRefusal(error)) return null
     throw error
   }
-  const decisions = decisionsOf(memory)
+  const decisions = decisionsOf(await sharedDecisions(session.organizationId, [project.id], { standing: 'confirmed', limit: LOGGED_DECISIONS_READ }), memory)
   return {
     id: project.id,
     name: project.name,
     period: periodOf(project),
     federal_state: federalStateOfProject(project.profile),
-    oibEdition: oibEditionOf(project.profile),
+    filedOn: filedOnOf(project.profile),
     alike: similarity(current.facts, similarityFacts(project.profile)) > 0,
     sharedTraits: sharedTraitsOf(current, project.profile),
     decisions: decisions.slice(0, SIMILAR_DECISIONS_MAX),
     permits: permitsOf(permits),
     counts: { decisions: decisions.length, permits: permits.length },
   }
-}
-
-async function mapBounded<T, R>(items: readonly T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = []
-  for (let start = 0; start < items.length; start += limit) {
-    results.push(...(await Promise.all(items.slice(start, start + limit).map(work))))
-  }
-  return results
 }
 
 function basisOf(profile: Project['profile'] | null, editable: boolean): ReferenceBasis {
@@ -161,7 +155,7 @@ export async function getSimilarProjects(session: AuthorizedSession, projectId: 
   const closed = visible.filter((project) => project.id !== current.id && isProjectClosed(project))
   const ranked = rankBySimilarity(current.profile, closed).slice(0, SIMILAR_PROJECTS_MAX)
   const facts = { facts: similarityFacts(current.profile), confirmed: confirmedSimilarityFacts(current.profile) }
-  const found = await mapBounded(ranked, READ_CONCURRENCY, (project) => referenceOf(session, project, facts))
+  const found = await inPool(ranked, READ_CONCURRENCY, (project) => referenceOf(session, project, facts))
   return {
     basis: basisOf(current.profile, editable),
     projects: found.filter((reference): reference is SimilarProject => reference !== null),

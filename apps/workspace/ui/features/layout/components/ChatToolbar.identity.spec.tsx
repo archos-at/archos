@@ -6,7 +6,6 @@ import { ChatToolbar } from './ChatToolbar'
 const chat = vi.hoisted(() => ({ shared: false }))
 vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ isAuthenticated: true }) }))
 vi.mock('@/shared/hooks/use-connection-presence', () => ({ useConnectionPresence: () => 'connected' }))
-vi.mock('../store', () => ({ useLayoutStore: (selector: (s: { toggleSessionsPanel: () => void }) => unknown) => selector({ toggleSessionsPanel: vi.fn() }) }))
 vi.mock('@/features/chat/store', () => ({
   useChatStore: (selector: (s: unknown) => unknown) =>
     selector({

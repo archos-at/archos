@@ -117,27 +117,32 @@ def _glob_flags() -> int:
     return wcglob.GLOBSTAR | wcglob.BRACE | wcglob.DOTGLOB
 
 
+def files_below(files: Sequence[EstateFile], path: str | None) -> tuple[list[EstateFile], str]:
+    if not path:
+        return list(files), ""
+    try:
+        root = limited_to(files, path)
+    except PathRefused:
+        return [], ""
+    if root.leaf is not None:
+        named = resolve_versioned(files, root)[0].file
+        files = [named] if named is not None else []
+        root = parse_estate_path(root.path.rsplit("/", 1)[0], directory=True)
+    prefix = "" if root.path == "/" else fold(root.path)
+    return [file for file in files if fold(file.path).startswith(prefix)], prefix
+
+
 def glob_files(files: Sequence[EstateFile], pattern: str, path: str | None = None) -> list[EstateFile]:
     from wcmatch import glob as wcglob
 
     wanted = fold((pattern or "").strip())
     if not wanted:
         return []
-    try:
-        root = limited_to(files, path) if path else None
-    except PathRefused:
-        return []
-    if root is not None and root.leaf is not None:
-        named = resolve_versioned(files, root)[0].file
-        files = [named] if named is not None else []
-        root = parse_estate_path(root.path.rsplit("/", 1)[0], directory=True)
-    prefix = fold(root.path) if root is not None and root.mount is not None else ""
+    searched, prefix = files_below(files, path)
     flags = _glob_flags()
     out: list[EstateFile] = []
-    for file in files:
+    for file in searched:
         full = fold(file.path)
-        if prefix and not full.startswith(prefix):
-            continue
         names = {fold(file.leaf), fold(file.row.file_name.rsplit("/", 1)[-1])}
         stem = full[: -len(fold(file.leaf))]
         if "/" not in wanted:

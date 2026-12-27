@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest'
 import { useChatStore } from './store'
-import { readStoredChat } from './stores/chat-storage'
+import { readStoredChat } from '@/test-utils/stored-chat'
 import type { Conversation } from './types'
 import { STORAGE_KEY } from './store.fixtures'
 
@@ -30,7 +30,6 @@ const mockConversationsClient = vi.hoisted(() => ({
   delete: vi.fn().mockResolvedValue(undefined),
   listMessages: vi.fn().mockResolvedValue([]),
   createMessage: vi.fn().mockResolvedValue(undefined),
-  createMessages: vi.fn().mockResolvedValue(undefined),
   newestFrameAge: vi.fn().mockResolvedValue(null),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({

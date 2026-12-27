@@ -38,7 +38,16 @@ export interface SessionDocumentListResult {
   documents: Array<
     Omit<
       DocumentListRow,
-      'projectId' | 'scope' | 'metadata' | 'createdBy' | 'screeningOutcome' | 'screenedHash' | 'quarantine'
+      | 'projectId'
+      | 'scope'
+      | 'ownerUserId'
+      | 'metadata'
+      | 'createdBy'
+      | 'screeningOutcome'
+      | 'screenedHash'
+      | 'quarantine'
+      | 'ingestFailureCategory'
+      | 'ingestRetryable'
     > &
       DocumentMetadata & {
         uploadedAt: string | Date
@@ -72,11 +81,14 @@ export async function listSessionDocuments(
         createdBy: _createdBy,
         projectId: _projectId,
         scope: _scope,
+        ownerUserId: _owner,
+        ingestFailureCategory: _failure,
+        ingestRetryable: _retryable,
         screeningOutcome: _screening,
         screenedHash: _screened,
         quarantine,
         ...row
-      }) => ({ ...row, uploadedAt: uploadedAtOf(metadata, row.createdAt), quarantine: quarantineVerdictOf({ quarantine, errorMessage: row.errorMessage }) })
+      }) => ({ ...row, uploadedAt: uploadedAtOf(metadata, row.createdAt), quarantine: quarantineVerdictOf({ quarantine }) })
     ),
     collectionName: sessionCollectionName(conversationId),
   }
@@ -203,7 +215,13 @@ export async function uploadSessionDocument(
     request,
   )
 
-  return { documentId, status: await answeredStatusOf(session, documentId), filename, collectionName }
+  return {
+    documentId,
+    status: await answeredStatusOf(session, documentId),
+    filename,
+    collectionName,
+    ...(replaced ? { replaced: true as const } : {}),
+  }
 }
 
 export async function deleteSessionDocument(

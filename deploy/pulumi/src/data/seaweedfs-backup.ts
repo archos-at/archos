@@ -8,20 +8,15 @@ import { hardenedJobSecurityContext } from "../platform/security";
 import { BOOTSTRAP_JOB_RESOURCES, JOB_DEFAULTS } from "../constants";
 import { scaledCpuRequest } from "../config/cpu-requests";
 
-export interface SeaweedFSBackup {
-  objectMirror?: k8s.apps.v1.Deployment;
-  metadataSnapshot?: k8s.batch.v1.CronJob;
-}
-
 export function installSeaweedFSBackup(
   cfg: DeployConfig,
   provider: k8s.Provider,
   namespace: pulumi.Input<string>,
   dependsOn: pulumi.Resource[],
   addresses: { master: string; filer: string },
-): SeaweedFSBackup {
+): void {
   const backup = cfg.seaweedfs.backup;
-  if (!backup.enabled) return {};
+  if (!backup.enabled) return;
 
   const labels = commonLabels("seaweedfs-backup");
 
@@ -57,7 +52,7 @@ export function installSeaweedFSBackup(
     { provider },
   );
 
-  const objectMirror = new k8s.apps.v1.Deployment(
+  new k8s.apps.v1.Deployment(
     "seaweedfs-backup",
     {
       metadata: { name: "seaweedfs-backup", namespace, labels },
@@ -109,7 +104,7 @@ weed filer.copy -filer=${addresses.filer} "$OUT" /buckets/${cfg.seaweedfs.bucket
 echo "metadata snapshot stored"
 `;
 
-  const metadataSnapshot = new k8s.batch.v1.CronJob(
+  new k8s.batch.v1.CronJob(
     "seaweedfs-meta-snapshot",
     {
       metadata: { name: "seaweedfs-meta-snapshot", namespace, labels },
@@ -147,6 +142,4 @@ echo "metadata snapshot stored"
     },
     { provider, dependsOn },
   );
-
-  return { objectMirror, metadataSnapshot };
 }

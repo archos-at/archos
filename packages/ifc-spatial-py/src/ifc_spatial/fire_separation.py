@@ -287,7 +287,7 @@ def _separating_caveat(
             "Trennend heißt: das Bauteil liegt in der Lücke zwischen den beiden Raumkörpern (Achsentest, "
             f"Toleranz {SEPARATION_SLACK:.2f} m) ODER die gerade Verbindung der beiden Raumschwerpunkte führt "
             "hindurch (Sichtlinie). Beide Tests arbeiten mit achsparallelen Hüllboxen; ein schräg stehendes "
-            "Trennbauteil kann dabei unter „gemeinsam“ landen, obwohl es trennt. Nichts wird verworfen — die "
+            "Trennbauteil kann dabei unter „shared“ landen, obwohl es trennt. Nichts wird verworfen — die "
             "Begründung steht je Bauteil."
         )
         if axis is None:
@@ -299,7 +299,7 @@ def _separating_caveat(
     if alongside:
         parts.append(
             f"{len(alongside)} Bauteil(e) begrenzen beide Räume, ohne zwischen ihnen zu liegen; sie stehen "
-            "unter „gemeinsam“ mit Begründung."
+            "unter „shared“ mit Begründung."
         )
     if openings:
         parts.append(

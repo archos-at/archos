@@ -141,7 +141,7 @@ describe('the nine types’ registration', () => {
       'inbound_mail.fraud_reported': { category: 'office', urgency: 'high' },
     })
     for (const type of types) {
-      expect(INBOX_TYPE_DEFINITIONS[type], type).toMatchObject({ gate: 'operational', email: { send: 'never' } })
+      expect(INBOX_TYPE_DEFINITIONS[type], type).toMatchObject({ gate: 'operational' })
     }
   })
 

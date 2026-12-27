@@ -1,4 +1,4 @@
-import type { ZodType } from 'zod'
+import { json, request, type JsonFetch } from '@/lib/api/json-client'
 import {
   folderNormsDecisionSchema,
   folderNormsSchema,
@@ -9,20 +9,14 @@ import {
 
 export const folderNormsPath = (folderId: string) => `/api/office-shelf/folders/${encodeURIComponent(folderId)}/norms`
 
-async function read<T>(schema: ZodType<T, unknown>, response: Response): Promise<T> {
-  if (!response.ok) throw new Error(`Request failed with ${response.status}`)
-  return schema.parse(await response.json())
+const defaultFetch: JsonFetch = (path, init) => fetch(path, init)
+
+export function fetchFolderNorms(folderId: string): Promise<FolderNorms> {
+  return request(defaultFetch, folderNormsPath(folderId), {}, (value) => folderNormsSchema.parse(value))
 }
 
-export async function fetchFolderNorms(folderId: string): Promise<FolderNorms> {
-  return read(folderNormsSchema, await fetch(folderNormsPath(folderId)))
-}
-
-export async function decideFolderNorms(folderId: string, body: DecideFolderNormsBody): Promise<FolderNormsDecision> {
-  const response = await fetch(folderNormsPath(folderId), {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  return read(folderNormsDecisionSchema, response)
+export function decideFolderNorms(folderId: string, body: DecideFolderNormsBody): Promise<FolderNormsDecision> {
+  return request(defaultFetch, folderNormsPath(folderId), json('POST', body), (value) =>
+    folderNormsDecisionSchema.parse(value)
+  )
 }

@@ -6,21 +6,12 @@ vi.mock('sonner', () => ({
   toast: { info: vi.fn(), warning: vi.fn(), error: vi.fn(), success: vi.fn(), loading: vi.fn(), dismiss: vi.fn() },
 }))
 vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ idToken: 'test-token' }) }))
-vi.mock('@/adapters/api', () => ({
-  createDocumentsClient: () => ({
-    getCollection: vi.fn(async () => ({ name: 'proj-collection' })),
-    createCollection: vi.fn(),
-    deleteFiles: vi.fn(),
-    listFiles: vi.fn(),
-  }),
-}))
 vi.mock('@/shared/context', () => ({
   useAppConfig: () => ({
     authRequired: true,
     fileUpload: {
       acceptedTypes: '.pdf',
       acceptedMimeTypes: ['application/pdf'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,

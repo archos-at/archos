@@ -151,17 +151,26 @@ def verdict_of(decision: decisions.Decision | None) -> tuple[Verdict, float | No
     return chosen, round(distribution.get(chosen, 0.0), 3)
 
 
-async def check(picture: bytes, marks: Sequence[Shown]) -> dict[str, Any]:
+async def check(picture: bytes, marks: Sequence[Shown], *, organization_id: str | None) -> dict[str, Any]:
     asked = list(marks[:MAX_MARKS])
     batches = [asked[start : start + BATCH] for start in range(0, len(asked), BATCH)]
     state = which_state(picture)
     answered = await asyncio.gather(
-        *(decisions.decide(state, which_question(batch), slot=SLOT_WHICH, timeout=TIMEOUT_S) for batch in batches)
+        *(
+            decisions.decide(
+                state, which_question(batch), slot=SLOT_WHICH, timeout=TIMEOUT_S, organization_id=organization_id
+            )
+            for batch in batches
+        )
     )
     found = [hit for batch, decision in zip(batches, answered, strict=True) if (hit := picked(decision, batch))]
     judged = (
         await decisions.decide_many(
-            [verdict_state(picture, item) for item, _ in found], VERDICT_QUESTIONS, slot=SLOT_VERDICT, timeout=TIMEOUT_S
+            [verdict_state(picture, item) for item, _ in found],
+            VERDICT_QUESTIONS,
+            slot=SLOT_VERDICT,
+            timeout=TIMEOUT_S,
+            organization_id=organization_id,
         )
         if found
         else []

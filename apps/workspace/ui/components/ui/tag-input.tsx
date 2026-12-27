@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { X } from 'lucide-react'
 
+import { PresentChips } from '@/components/motion/presence-list'
 import { cn } from '@/lib/utils'
 import { Chip } from '@/components/ui/chip'
 import { FIELD_FOCUS_WITHIN_RING, FOCUS_RING } from '@/components/ui/focus-ring'
@@ -101,26 +102,28 @@ export function TagInput({
     >
       {value.length > 0 && (
         <ul className="contents" aria-label={ariaLabel}>
-          {value.map((tag, index) => (
-            <li key={tag} className="max-w-full">
-              <Chip variant="secondary" className={cn('max-w-full', !readOnly && 'pr-1')}>
-                <span className="truncate">{tag}</span>
-                {!readOnly && (
-                  <button
-                    type="button"
-                    onClick={() => remove(index)}
-                    aria-label={removeLabel(tag)}
-                    className={cn(
-                      'touch-target inline-flex size-4 shrink-0 items-center justify-center rounded-control text-muted-foreground hover:text-foreground',
-                      FOCUS_RING
-                    )}
-                  >
-                    <X className="size-3" aria-hidden />
-                  </button>
-                )}
-              </Chip>
-            </li>
-          ))}
+          <PresentChips>
+            {value.map((tag, index) => (
+              <li key={tag} className="max-w-full">
+                <Chip variant="secondary" className={cn('max-w-full', !readOnly && 'pr-1')}>
+                  <span className="truncate">{tag}</span>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => remove(index)}
+                      aria-label={removeLabel(tag)}
+                      className={cn(
+                        'touch-target inline-flex size-4 shrink-0 items-center justify-center rounded-control text-muted-foreground hover:text-foreground',
+                        FOCUS_RING
+                      )}
+                    >
+                      <X className="size-3" aria-hidden />
+                    </button>
+                  )}
+                </Chip>
+              </li>
+            ))}
+          </PresentChips>
         </ul>
       )}
       {readOnly && value.length === 0 && emptyLabel && (

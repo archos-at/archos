@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { placeMarkPassages } from './passage-place'
+import { goesWithThePage, placeMarkPassages } from './passage-place'
 import { createAnnotationRequestSchema } from './types'
 import { passageOfRow } from './passage-wire'
 
@@ -18,6 +18,20 @@ const reason = (place: () => unknown) => {
     return (error as { details?: { reason?: string } }).details?.reason
   }
 }
+
+describe('a mark that goes with its page', () => {
+  const page = { filename: 'Besprechung.md', contentType: 'text/markdown', authoredBy: 'user', scope: 'project' }
+
+  it('is one on the words of a page', () => {
+    expect(goesWithThePage(page, { anchor: 'passage' })).toBe(true)
+  })
+
+  it('is none on a sheet, on another text file or on a text the agent wrote', () => {
+    expect(goesWithThePage(page, {})).toBe(false)
+    expect(goesWithThePage({ ...page, filename: 'Raumliste.csv', contentType: 'text/csv' }, { anchor: 'passage' })).toBe(false)
+    expect(goesWithThePage({ ...page, authoredBy: 'agent' }, { anchor: 'passage' })).toBe(false)
+  })
+})
 
 describe('where a mark on a text file sits', () => {
   it('sets a mark on a text file on the words it quotes', () => {

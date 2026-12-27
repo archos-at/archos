@@ -1,3 +1,4 @@
+// @disk-inputs: app/**, bff/**, i18n/**, shared/**, types/**, ui/**, utils/**
 import { createElement, forwardRef, type AnchorHTMLAttributes, type ReactNode, type ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from '@/test-utils'
@@ -24,10 +25,6 @@ vi.mock('next/link', () => ({
   ),
 }))
 
-vi.mock('@/hooks/use-last-project-section', () => ({
-  useRecordProjectSection: () => {},
-  pruneProjectSections: () => {},
-}))
 
 vi.mock('./connection-band', () => ({
   ConnectionBand: ({ appearance = 'band' }: { appearance?: string }) =>

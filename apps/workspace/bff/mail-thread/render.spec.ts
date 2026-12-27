@@ -118,7 +118,7 @@ const ARCHIVE = entry({
 })
 
 function render(entries: MailThreadRenderEntry[], overrides: Partial<MailThreadRenderInput> = {}) {
-  return renderMailThread({ title: 'Stellplatznachweis Bauplatz 12', locale: 'de', continues: null, entries, ...overrides })
+  return renderMailThread({ title: 'Stellplatznachweis Bauplatz 12', locale: 'de', entries, ...overrides })
 }
 
 function sectionsOf(markdown: string): Map<string, string> {
@@ -149,7 +149,7 @@ describe('renderMailThread: golden files', () => {
 
   it('renders an archive section beside inbound ones, in English', async () => {
     const english = [BERGER, ARCHIVE].map((e) => ({ ...e, heading: mailThreadEntryHeading(e, [], 'en') }))
-    await expect(render(english, { locale: 'en', continues: 'Stellplätze 2025' }).markdown).toMatchFileSnapshot(
+    await expect(render(english, { locale: 'en' }).markdown).toMatchFileSnapshot(
       './__golden__/archive-and-inbound.en.md'
     )
   })

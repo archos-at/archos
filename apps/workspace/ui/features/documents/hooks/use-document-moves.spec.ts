@@ -175,10 +175,12 @@ describe('useDocumentMoves.dropInFolder', () => {
     ['a folder only readable', answer(403, { code: 'FORBIDDEN' }), /may only read/],
     ['an IFC model bound for a restricted folder', answer(409, { details: { code: 'IFC_IN_RESTRICTED_FOLDER' } }), /IFC/],
     ['a folder deleted meanwhile', answer(404, { details: { reason: 'folder_deleted' } }), /no longer exists/],
+    ['a name held by a document the person may not see', answer(409, { details: { reason: 'name_taken' } }), /“Site” already has a document named “a\.jpg”/],
+    ['a legal hold on it', answer(409, { details: { reason: 'legal_hold' } }), /“a\.jpg” is under a legal hold/],
     ['a failure that states nothing', answer(500), /try again/],
   ])('puts it back and says why for %s', async (_case, response, message) => {
     fetchMock.mockResolvedValue(response)
-    const { hook, rows } = harness([file('a', 'old')])
+    const { hook, rows } = harness([file('a', 'old')], undefined, [{ id: 'site', name: 'Site', parentId: null, path: 'Site' }])
 
     await act(async () => hook.result.current.dropInFolder('a', 'site'))
 

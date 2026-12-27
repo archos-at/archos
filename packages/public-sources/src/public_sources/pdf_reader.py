@@ -48,12 +48,14 @@ def _within(pages: list[str], limit: int) -> list[str]:
 
 
 MAX_FAILED_PAGE_FRACTION = 0.2
+PDFIUM_LINE_END_HYPHEN = "\ufffe"
 
 
 def _text_of(page) -> str:
     textpage = page.get_textpage()
     try:
-        return str(textpage.get_text_range() or "").replace("\r\n", "\n").strip()
+        text = str(textpage.get_text_range() or "")
+        return text.replace(PDFIUM_LINE_END_HYPHEN, "-\n").replace("\r\n", "\n").strip()
     finally:
         textpage.close()
 

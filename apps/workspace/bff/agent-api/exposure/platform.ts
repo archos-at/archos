@@ -1,5 +1,6 @@
 import type { Exposure } from '../exposure.config'
 import type { platformOperations } from '../catalog/platform'
+import type { VariantKey, VariantRouteName } from '../catalog/merged'
 
 export const PLATFORM_PUBLIC = {
   platform: true,
@@ -20,17 +21,11 @@ export const tenantContent = (reason: string): TenantContentExposure => ({
   withheld: { category: 'tenant-content', reason },
 })
 
-export interface RetiredExposure extends Exposure {
-  readonly withheld: { readonly category: 'product-config'; readonly reason: string }
-}
-
-export const retired = (reason: string): RetiredExposure => ({
-  withheld: { category: 'product-config', reason },
-})
-
-export type PlatformExposure = typeof PLATFORM_PUBLIC | typeof RATED_TURN | TenantContentExposure | RetiredExposure
+export type PlatformExposure = typeof PLATFORM_PUBLIC | typeof RATED_TURN | TenantContentExposure
 
 type PlatformOperationName = (typeof platformOperations)[number]['name']
+
+type PlatformRow = Exclude<PlatformOperationName, VariantRouteName> | Extract<VariantKey, `platform-${string}`>
 
 const CONVERSATIONS = 'the conversations of every office, their questions and answers'
 const FEEDBACK = 'product feedback people in offices wrote, with their names and emails'
@@ -61,12 +56,12 @@ export const PLATFORM_EXPOSURE = {
   'platform-lesson-sweep-run': tenantContent(`reads offices’ down-voted turns to distil ${LESSONS}`),
   'platform-lesson-update': tenantContent(`a write that answers with the lesson: ${LESSONS}`),
   'platform-model-defaults-get': PLATFORM_PUBLIC,
+  'platform-cad-release#get': PLATFORM_PUBLIC,
+  'platform-cad-release#rollout': PLATFORM_PUBLIC,
+  'platform-cad-release#withdraw': PLATFORM_PUBLIC,
   'platform-model-defaults-update': PLATFORM_PUBLIC,
   'platform-model-search': PLATFORM_PUBLIC,
   'platform-norm-registry-get': PLATFORM_PUBLIC,
-  'platform-norm-registry-update': retired(
-    'the norm registry takes no edits since ADR-0175 and answers 409: norms change through a change request (platform-knowledge-change-request-create)',
-  ),
   'platform-norm-verify': PLATFORM_PUBLIC,
   'platform-org-budget-get': PLATFORM_PUBLIC,
   'platform-org-budget-update': PLATFORM_PUBLIC,
@@ -91,4 +86,4 @@ export const PLATFORM_EXPOSURE = {
   'platform-skill-category-update': PLATFORM_PUBLIC,
   'platform-storage-overview': PLATFORM_PUBLIC,
   'platform-vectors-reconcile': tenantContent('changes what is searchable in every office at once, and its failures name the offices'),
-} as const satisfies Record<PlatformOperationName, PlatformExposure>
+} as const satisfies Record<PlatformRow, PlatformExposure>

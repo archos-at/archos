@@ -263,7 +263,7 @@ function opensAPage(request) {
 
 async function pageOrUnreachable(event) {
   try {
-    return (await event.preloadResponse) || (await fetch(event.request))
+    return await fetch(event.request)
   } catch (error) {
     return new Response(UNREACHABLE_PAGE, {
       status: 503,
@@ -272,17 +272,28 @@ async function pageOrUnreachable(event) {
   }
 }
 
-async function preloadPagesAndClaim(scope) {
-  if (scope.registration.navigationPreload) await scope.registration.navigationPreload.enable()
+var WRITING_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE']
+
+async function sendWritesPastTheWorker(event) {
+  if (!event.addRoutes) return
+  var routes = WRITING_METHODS.map(function (method) {
+    return { condition: { requestMethod: method }, source: 'network' }
+  })
+  await event.addRoutes(routes).catch(function () {})
+}
+
+async function stopPreloadingAndClaim(scope) {
+  if (scope.registration.navigationPreload) await scope.registration.navigationPreload.disable()
   await scope.clients.claim()
 }
 
 function register(scope) {
-  scope.addEventListener('install', function () {
+  scope.addEventListener('install', function (event) {
     scope.skipWaiting()
+    event.waitUntil(sendWritesPastTheWorker(event))
   })
   scope.addEventListener('activate', function (event) {
-    event.waitUntil(preloadPagesAndClaim(scope))
+    event.waitUntil(stopPreloadingAndClaim(scope))
   })
   scope.addEventListener('fetch', function (event) {
     if (opensAPage(event.request)) event.respondWith(pageOrUnreachable(event))

@@ -1,12 +1,6 @@
 import type { Translator } from '@/i18n'
 import { type LinkSelection } from '../../../lib/work-list'
 
-export const SPINE_FOLD_THRESHOLD = 3
-
-export function defaultFoldedRounds(_count: number): Set<number> {
-  return new Set()
-}
-
 const OPEN_TOOLS: ReadonlySet<string> = new Set(['read_file', 'read_passage'])
 
 const toolBase = (tool: string): string =>
@@ -76,7 +70,7 @@ export interface GraphInteraction {
   openFolds: ReadonlySet<string>
   onToggleFold: (key: string) => void
   everyStep: boolean
-  openSteps: ReadonlySet<number>
+  stepsOpened: ReadonlyMap<number, boolean>
   onStepOpenChange: (step: number, open: boolean) => void
 }
 
@@ -86,6 +80,6 @@ export const NO_INTERACTION: GraphInteraction = {
   openFolds: new Set<string>(),
   onToggleFold: () => {},
   everyStep: false,
-  openSteps: new Set<number>(),
+  stepsOpened: new Map<number, boolean>(),
   onStepOpenChange: () => {},
 }

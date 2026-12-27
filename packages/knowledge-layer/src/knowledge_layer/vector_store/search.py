@@ -254,6 +254,12 @@ def _cosine_ordered_ties(hits: list[Hit]) -> list[Hit]:
     return sorted(hits, key=_tie_order)
 
 
+class GroupedHits(list[tuple[str, list[Hit]]]):
+    def __init__(self, groups: Sequence[tuple[str, list[Hit]]] = (), *, passage_limit_reached: bool = False):
+        super().__init__(groups)
+        self.passage_limit_reached = passage_limit_reached
+
+
 def grouped_search(
     store: QdrantStore,
     scopes: Sequence[str],
@@ -268,10 +274,10 @@ def grouped_search(
     boost: Boost | None = None,
     exact_terms: Sequence[str] = (),
     candidates: int = 200,
-) -> list[tuple[str, list[Hit]]]:
+) -> GroupedHits:
     opened = _opened(store, scopes, office_id)
     if opened is None or groups <= 0:
-        return []
+        return GroupedHits()
     read, alias = opened
     query_filter = read.filter(filters)
     hits = _fused(
@@ -289,9 +295,13 @@ def grouped_search(
     collected = _group_in_order(hits, group_by, groups, group_size)
     kept = [hit.point_id for group in collected.values() for hit in group]
     lexical = _lexical_ids(store, alias, scopes, query_filter, vector, lexical_text, exact_terms, kept)
-    return [
-        (key, [replace(hit, lexical=str(hit.point_id) in lexical) for hit in group]) for key, group in collected.items()
-    ]
+    return GroupedHits(
+        [
+            (key, [replace(hit, lexical=str(hit.point_id) in lexical) for hit in group])
+            for key, group in collected.items()
+        ],
+        passage_limit_reached=len(hits) >= candidates or len(kept) < len(hits),
+    )
 
 
 def _lexical_ids(

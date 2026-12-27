@@ -59,6 +59,12 @@ describe('openFilePeek', () => {
     expect(shelves).toEqual(['session', 'office_shelf', 'project'])
   })
 
+  it('leaves no shelf of the file before on one from the person’s own', () => {
+    openFilePeek({ file: FILE, source: 'office' })
+    openFilePeek({ file: { ...FILE, id: 'own-1' }, source: 'personal' })
+    expect(useFilePreviewStore.getState().context).toMatchObject({ scope: 'personal', shelf: undefined })
+  })
+
   it('opens the peek and binds composerSubject to the filename', () => {
     openFilePeek({ file: FILE, source: 'project', projectId: 'p1' })
     const preview = useFilePreviewStore.getState()

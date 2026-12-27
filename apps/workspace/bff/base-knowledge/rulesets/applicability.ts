@@ -19,7 +19,7 @@ export interface BuildingScope {
 
 export type Applicability = UseApplicability
 
-const STRENGTH: Record<ApplicabilityVerdict, number> = { applies: 2, check: 1, not_applicable: 0 }
+export const APPLICABILITY_STRENGTH: Record<ApplicabilityVerdict, number> = { applies: 2, check: 1, not_applicable: 0 }
 
 function factsReadBy(condition: unknown, declared: ReadonlySet<string>, into: Set<string>): Set<string> {
   if (Array.isArray(condition)) {
@@ -68,8 +68,8 @@ export function applicabilityOf(table: AppliesWhenTable, scope: BuildingScope): 
     if (!(error instanceof RulesetEvaluationError)) throw error
     return { verdict: 'check', basis: [], open: [], provision: null }
   }
-  const strongest = Math.max(...answers.map((answer) => STRENGTH[answer.verdict]))
-  const deciding = answers.filter((answer) => STRENGTH[answer.verdict] === strongest)
+  const strongest = Math.max(...answers.map((answer) => APPLICABILITY_STRENGTH[answer.verdict]))
+  const deciding = answers.filter((answer) => APPLICABILITY_STRENGTH[answer.verdict] === strongest)
   const union = (pick: (answer: BuildingAnswer) => ReadonlySet<string>) =>
     inInputOrder(table, new Set(deciding.flatMap((answer) => [...pick(answer)])))
   return {

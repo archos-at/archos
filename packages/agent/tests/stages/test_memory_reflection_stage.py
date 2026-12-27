@@ -83,9 +83,6 @@ class TestGate:
         assert decision.run is False
         assert decision.reason == "research_truncated"
 
-    def test_a_turn_that_only_commissioned_a_run_is_skipped(self):
-        assert _gate(run_id="run_1").reason == "commissioned_run"
-
     def test_a_project_less_conversation_has_nothing_it_may_write(self):
         assert _gate(project_id=None).reason == "no_project"
 
@@ -156,7 +153,7 @@ class TestTemporaryConversation:
         assert (decision.run, decision.reason) == (False, "temporary_conversation")
 
     def test_it_outranks_every_other_reason(self):
-        assert _gate(temporary=True, project_id=None, run_id="run_1", answer="").reason == "temporary_conversation"
+        assert _gate(temporary=True, project_id=None, answer="").reason == "temporary_conversation"
 
 
 class TestPersonalNotes:

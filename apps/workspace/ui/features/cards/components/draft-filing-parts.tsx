@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FC, type MouseEvent } from 'react'
 import { MoreHorizontal, Trash2 } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -249,11 +250,13 @@ export const DraftMenu: FC<{
           onRemoved()
         }}
       >
-        {life.deleteFailed && (
-          <p className="text-destructive text-sm" role="alert" data-testid="draft-delete-error">
-            {t('cards.fileDraft.deleteError')}
-          </p>
-        )}
+        <Arrival>
+          {life.deleteFailed && (
+            <p className="text-destructive text-sm" role="alert" data-testid="draft-delete-error">
+              {t('cards.fileDraft.deleteError')}
+            </p>
+          )}
+        </Arrival>
       </ConfirmDialog>
     </>
   )

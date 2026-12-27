@@ -9,7 +9,6 @@ export interface LinkedDocumentsOptions {
   known: readonly FileItem[]
   ids: readonly (string | null | undefined)[]
   byName?: { name: string | null; resolve: (name: string) => Promise<DocumentWireRow[]> }
-  fetcher?: typeof fetch
 }
 
 export interface LinkedDocuments {
@@ -18,7 +17,7 @@ export interface LinkedDocuments {
   settled: boolean
 }
 
-export function useLinkedDocuments({ known, ids, byName, fetcher }: LinkedDocumentsOptions): LinkedDocuments {
+export function useLinkedDocuments({ known, ids, byName }: LinkedDocumentsOptions): LinkedDocuments {
   const [files, setFiles] = useState<FileItem[]>([])
   const [answered, setAnswered] = useState<ReadonlySet<string>>(() => new Set())
 
@@ -38,7 +37,7 @@ export function useLinkedDocuments({ known, ids, byName, fetcher }: LinkedDocume
     const controller = new AbortController()
     void Promise.all(
       wanted.map((id) =>
-        fetchDocumentRow(id, { signal: controller.signal, fetcher })
+        fetchDocumentRow(id, { signal: controller.signal })
           .then((row) => ({ id, row, answered: true }))
           .catch(() => ({ id, row: null, answered: false }))
       )
@@ -52,7 +51,7 @@ export function useLinkedDocuments({ known, ids, byName, fetcher }: LinkedDocume
       if (settledIds.length > 0) setAnswered((previous) => new Set([...previous, ...settledIds]))
     })
     return () => controller.abort()
-  }, [missingKey, answered, fetcher])
+  }, [missingKey, answered])
 
   const modelName = byName?.name ?? null
   const resolveByName = byName?.resolve

@@ -25,7 +25,7 @@ function useSigned(): (value: number | null) => string {
   return (value) => (value === null ? '—' : value === 0 ? '±0' : format.format(value))
 }
 
-function DeltaRow({ delta }: { delta: BimRevisionDelta }): JSX.Element {
+function DeltaRow({ delta, openErrors }: { delta: BimRevisionDelta; openErrors: number }): JSX.Element {
   const t = useTranslations(bimCopy)
   const signed = useSigned()
   const entries: Array<{ key: string; value: number | null; judged?: boolean }> = [
@@ -51,6 +51,9 @@ function DeltaRow({ delta }: { delta: BimRevisionDelta }): JSX.Element {
           >
             {signed(entry.value)}
           </span>
+          {entry.judged && openErrors > 0 && (
+            <span className="text-destructive">· {t('timeline.openErrors', { count: openErrors })}</span>
+          )}
         </li>
       ))}
     </ul>
@@ -110,12 +113,15 @@ export function IfcRevisionTimeline({
                 )}
               </div>
               <p className="text-xs text-muted-foreground">
-                {date.format(new Date(revision.model.updatedAt))}
+                {date.format(new Date(revision.model.arrivedAt))}
               </p>
 
               {revision.delta ? (
                 <div className="mt-1 space-y-1">
-                  <DeltaRow delta={revision.delta} />
+                  <DeltaRow
+                    delta={revision.delta}
+                    openErrors={revision.model.summary?.health?.totals.error ?? 0}
+                  />
                   {previous && (
                     <Button
                       type="button"

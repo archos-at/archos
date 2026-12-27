@@ -16,7 +16,7 @@ export interface ComparedText {
 export type TextComparison =
   | { rowKey: string; status: 'loading' }
   | { rowKey: string; status: 'failed' }
-  | { rowKey: string; status: 'done'; from: ComparedText; to: ComparedText }
+  | { rowKey: string; status: 'done'; from: ComparedText; to: ComparedText; startsOnly?: boolean }
 
 export function TextComparisonView({ comparison }: { comparison: TextComparison }): JSX.Element {
   const t = useTranslations(filesCopy)
@@ -40,6 +40,7 @@ export function TextComparisonView({ comparison }: { comparison: TextComparison 
       <DocumentVersionDiff
         from={{ versionNumber: comparison.from.number, content: comparison.from.content }}
         to={{ versionNumber: comparison.to.number, content: comparison.to.content }}
+        startsOnly={comparison.startsOnly}
       />
     </div>
   )

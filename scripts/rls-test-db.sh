@@ -92,7 +92,7 @@ export PGOPTIONS="-c client_min_messages=warning"
 start_cluster() {
   local data="$WORKDIR/pgdata-$PORT"
   echo "==> initialising a throwaway cluster on port $PORT"
-  run_pg "'$PGBIN/initdb' -D '$data' -U postgres --auth=trust --encoding=UTF8 --locale=C" >/dev/null
+  run_pg "'$PGBIN/initdb' --no-sync -D '$data' -U postgres --auth=trust --encoding=UTF8 --locale=C" >/dev/null
   run_pg "'$PGBIN/pg_ctl' -D '$data' -o '-p $PORT -k $WORKDIR -c max_connections=400 -c fsync=off -c synchronous_commit=off -c full_page_writes=off' -l '$data/server.log' -w start" >/dev/null
   PSQL="$PGBIN/psql -h $WORKDIR -p $PORT -U postgres"
 }
@@ -128,7 +128,7 @@ $PSQL -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE grid_app OWNER grid_app_owner;"
 
 echo "==> applying the migration chain as grid_app_owner (no CREATEROLE, no BYPASSRLS)"
 cd "$UI_DIR"
-mapfile -t JOURNAL < <(node -p 'require("./migrations/meta/_journal.json").entries.map((e) => e.tag).join("\n")')
+mapfile -t JOURNAL < <(node -e 'process.stdout.write(require("./migrations/meta/_journal.json").entries.map((e) => e.tag).join("\n"))')
 # One psql session for all of them: a process per migration was most of the
 # chain's time. DISCARD ALL gives each file the fresh session it had then.
 migrate_with() {
@@ -221,15 +221,18 @@ fi
 echo "==> renaming the row-level-security roles as the deploy does, after the migrations"
 rename_rls_roles
 mapfile -t specs < <(awk '$1 == "run" { print $2 }' "$PARTS/suites.txt")
-# RLS_CHANGED: a JSON list of changed files (ci/pr_selection.py), for the suites whose imports reach
-# one. The suites of bff/db/ prove the isolation itself and always run.
-if [ -n "${RLS_CHANGED:-}" ]; then
-  reached="$(node scripts/related-specs.mjs --changed "$RLS_CHANGED" "${specs[@]}")"
-  echo "==> the change reaches $(grep -c . <<<"$reached" || true) of ${#specs[@]} suites; every push to develop runs them all"
-  mapfile -t specs < <({ echo "$reached"; printf '%s\n' "${specs[@]}" | grep '^bff/db/'; } | grep . | sort -u)
+# RLS_SINCE: the commit ci/pr_selection.py diffs from, for the suites whose imports reach a file changed
+# since (`bun test --changed`). The suites of bff/db/ prove the isolation itself and always run.
+if [ -n "${RLS_SINCE:-}" ]; then
+  mapfile -t always < <(printf '%s\n' "${specs[@]}" | grep '^bff/db/')
+  mapfile -t reachable < <(printf '%s\n' "${specs[@]}" | grep -v '^bff/db/')
+  echo "==> running the ${#always[@]} suites of bff/db/ and those of ${#reachable[@]} more that the change since $RLS_SINCE reaches, as app_rw, each in its own copy of the database; every push to develop runs them all"
+  [ ${#always[@]} -eq 0 ] || run_specs --parallel "${always[@]}"
+  [ ${#reachable[@]} -eq 0 ] || run_specs --parallel --changed="$RLS_SINCE" --pass-with-no-tests "${reachable[@]}"
+else
+  echo "==> running ${#specs[@]} suites as app_rw, each in its own copy of the database"
+  run_specs --parallel "${specs[@]}"
 fi
-echo "==> running ${#specs[@]} suites as app_rw, each in its own copy of the database"
-run_specs --parallel "${specs[@]}"
 
 . "$PARTS/ownership-check.sh"
 

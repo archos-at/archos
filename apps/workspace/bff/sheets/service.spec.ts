@@ -94,6 +94,11 @@ describe('listing the sheet index', () => {
     await listSheets(session, PROJECT, sheetListQuerySchema.parse({ drawingNumber: 'EP 03' }))
     expect(listProjectSheets).toHaveBeenCalledWith(expect.objectContaining({ drawingKey: 'ep03' }), reader)
 
+    for (const [asked, drawingKey] of [['01', '01'], ['A-1', 'a1']]) {
+      await listSheets(session, PROJECT, sheetListQuerySchema.parse({ drawingNumber: asked }))
+      expect(listProjectSheets).toHaveBeenLastCalledWith(expect.objectContaining({ drawingKey }), reader)
+    }
+
     vi.mocked(listProjectSheets).mockClear()
     expect(await listSheets(session, PROJECT, sheetListQuerySchema.parse({ drawingNumber: 'Plan' }))).toEqual({
       sheets: [],

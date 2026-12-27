@@ -91,7 +91,6 @@ vi.mock('@/lib/authz/projects', () => ({
 }))
 
 vi.mock('@/lib/authz/folder-access-repository', () => ({
-  listProjectDocumentCollections: vi.fn(async () => []),
   projectHasCustomFolders: vi.fn(async () => true),
   projectHasCustomOrBinnedFolders: vi.fn(async () => true),
   listProjectFolderTree: vi.fn(

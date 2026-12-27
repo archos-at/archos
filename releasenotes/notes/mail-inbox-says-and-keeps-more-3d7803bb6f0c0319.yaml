@@ -1,0 +1,20 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    In Project mail, a mail that could not be filed after all is back in the
+    waiting list at once. Before, it stayed away until you reloaded the page.
+  - >
+    When the name of a new mail thread is stopped by your office's name check,
+    the message now leads back to the mail. There you see the word it stopped
+    at and can release the name.
+  - >
+    You can dismiss more than 20 selected mails in one go. Older mails you
+    loaded, and the ones you ticked, now stay when new mail arrives.
+  - >
+    A search in Project mail that finds nothing still offers to load older
+    mails, and a conversation stays together when you do.
+  - >
+    A mail you restore and file from "Handled" no longer keeps its button for
+    filing. A picture in a mail that cannot be loaded now says so.

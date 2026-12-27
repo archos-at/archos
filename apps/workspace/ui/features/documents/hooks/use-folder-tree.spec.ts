@@ -203,6 +203,30 @@ describe.each([
     expect(toastError).toHaveBeenLastCalledWith('“Planung” already has a folder named “Bestand”.')
   })
 
+  it('says a create, a rename, a description or a delete failed when the network is down, and changes nothing', async () => {
+    server.use(
+      http.post(foldersUrl, () => HttpResponse.error()),
+      http.patch(`${foldersUrl}/:id`, () => HttpResponse.error()),
+      http.delete(`${foldersUrl}/:id`, () => HttpResponse.error())
+    )
+    const { result } = render()
+    await waitFor(() => expect(result.current.folders).toHaveLength(2))
+
+    await act(async () => {
+      expect(await result.current.create('Neu')).toBe(false)
+      expect(await result.current.rename('f-2', 'Bestand')).toBe(false)
+      expect(await result.current.describe('f-2', 'Nur Bestand')).toBe(false)
+    })
+    expect((await removeAnswering(result, 'f-1', true)).removed).toBe(false)
+    expect(toastError.mock.calls.flat()).toEqual([
+      expect.stringMatching(/not create folder/),
+      expect.stringMatching(/could not be renamed/),
+      expect.stringMatching(/description could not be saved/),
+      expect.stringMatching(/could not be deleted/),
+    ])
+    expect(result.current.folders).toEqual(FOLDERS)
+  })
+
   it('says a folder only readable is why, not „please try again"', async () => {
     server.use(http.patch(`${foldersUrl}/:id`, () => HttpResponse.json({ error: 'Forbidden' }, { status: 403 })))
     const { result } = render()

@@ -2,16 +2,17 @@ import 'server-only'
 import { BadRequestError } from '@/lib/api/errors'
 import type { InboxItem } from '@/lib/db/schema/inbox'
 import type { InboxCursor, ListedInboxItem } from './repository'
+import { isUuid } from '@/lib/ids'
 
 export function encodeInboxCursor(cursor: InboxCursor): string {
   return Buffer.from([cursor.micros, cursor.id, ...(cursor.due ? [cursor.due] : [])].join('|'), 'utf8').toString('base64url')
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const LISTED_KEY = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}\.\d{6})?$/
 
 export function decodeInboxCursor(cursor: string): InboxCursor {
   const [micros, id, due, ...rest] = Buffer.from(cursor, 'base64url').toString('utf8').split('|')
-  if (rest.length > 0 || !id || !UUID.test(id) || !micros || !/^\d{1,19}$/.test(micros) || (due !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(due))) {
+  if (rest.length > 0 || !id || !isUuid(id) || !micros || !/^\d{1,19}$/.test(micros) || (due !== undefined && !LISTED_KEY.test(due))) {
     throw new BadRequestError('Invalid inbox cursor')
   }
   return { micros, id, ...(due !== undefined && { due }) }

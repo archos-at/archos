@@ -22,6 +22,7 @@ const providers = vi.hoisted(() => ({
   searchFolders: vi.fn(),
   searchProjects: vi.fn(),
   searchConversations: vi.fn(),
+  searchDecisions: vi.fn(),
 }))
 vi.mock('./providers', () => providers)
 vi.mock('@/lib/documents/shown-revision-links', () => ({ newestRevisions: vi.fn().mockResolvedValue(new Map()) }))
@@ -30,6 +31,8 @@ vi.mock('./reach', async (importOriginal) => ({
   reachFor: vi.fn(),
 }))
 vi.mock('./shelf-projection', () => ({ refreshStaleShelves: vi.fn().mockResolvedValue({ building: ['office_shelf'] }) }))
+const mails = vi.hoisted(() => ({ mailThreadsOfDocuments: vi.fn() }))
+vi.mock('@/lib/mail-thread/document-threads', () => mails)
 vi.mock('@/lib/sharing/directory', () => ({
   resolvePeople: vi.fn().mockResolvedValue(new Map([['user_1', { userId: 'user_1', name: 'Lena Huber' }]])),
   loadOrganizationDirectory: vi.fn().mockResolvedValue(
@@ -41,13 +44,19 @@ vi.mock('@/lib/sharing/directory', () => ({
 }))
 vi.mock('@/lib/documents/semantic-search', () => ({
   BACKEND_SEARCH_MAX_COLLECTIONS: 500,
-  fetchGroupedSemanticHits: vi.fn(),
+  ...(() => {
+    const fetchGroupedSemanticHits = vi.fn()
+    return {
+      fetchGroupedSemanticHits,
+      fetchGroupedSemanticSearch: vi.fn(async (...args: unknown[]) => ({ hits: await fetchGroupedSemanticHits(...args), passageLimitReached: false })),
+    }
+  })(),
 }))
 
 import { UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Project } from '@/lib/db/schema/projects'
-import { fetchGroupedSemanticHits } from '@/lib/documents/semantic-search'
+import { fetchGroupedSemanticHits, fetchGroupedSemanticSearch } from '@/lib/documents/semantic-search'
 import {
   contentPrefilter,
   documentOrder,
@@ -111,6 +120,7 @@ const row = (overrides: Partial<DocumentSearchRow> = {}): DocumentSearchRow => (
   matchedReading: true,
   matchedContentKey: true,
   similarOnly: false,
+  pageIcon: null,
   ...overrides,
 })
 
@@ -125,6 +135,7 @@ beforeEach(() => {
     cites: [{ value: 'norm:önorm b 1600', count: 1 }],
   })
   repository.countDocumentsWithoutDetails.mockResolvedValue(4)
+  mails.mailThreadsOfDocuments.mockResolvedValue(new Map())
   firstSteps.countDocumentsStillReading.mockResolvedValue(0)
   firstSteps.listDocumentNameWords.mockResolvedValue([])
   firstSteps.reachesPlanNumbers.mockResolvedValue(false)
@@ -151,7 +162,7 @@ describe('runSearch', () => {
 
     const answer = await runSearch(session, {}, { text: 'Brandschutz', filters })
 
-    expect(answer.setAside).toEqual({ folder: 'document_filters', project: 'document_filters', conversation: 'document_filters' })
+    expect(answer.setAside).toEqual({ decision: 'document_filters', folder: 'document_filters', project: 'document_filters', conversation: 'document_filters' })
     expect(Object.keys(answer.sections).sort()).toEqual(['annotation', 'document'])
     expect(providers.searchFolders).not.toHaveBeenCalled()
     expect(providers.searchProjects).not.toHaveBeenCalled()
@@ -165,6 +176,7 @@ describe('runSearch', () => {
 
     expect(answer.setAside).toEqual({
       document: 'annotation_filters',
+      decision: 'annotation_filters',
       folder: 'annotation_filters',
       project: 'annotation_filters',
       conversation: 'annotation_filters',
@@ -208,6 +220,32 @@ describe('runSearch', () => {
     expect(answer.building).toEqual(['office_shelf'])
   })
 
+  it('names the icon of a page that has one, and nothing for any other file', async () => {
+    repository.searchDocumentPage.mockResolvedValue({ rows: [row({ filename: 'Jour fixe.md', pageIcon: '📋' }), row({ id: 'd2' })], total: 2, similar: 0 })
+    const answer = await runSearch(session, {}, { text: 'Jour', kinds: ['document'] })
+    const [page, drawing] = answer.sections.document?.hits ?? []
+    expect(page.pageIcon).toBe('📋')
+    expect(drawing).not.toHaveProperty('pageIcon')
+  })
+
+  it('says which Markdown files are pages: not what the agent filed, and not a mail', async () => {
+    const markdown = { filename: 'Protokoll.md', contentType: 'text/markdown' }
+    repository.searchDocumentPage.mockResolvedValue({
+      rows: [row({ ...markdown, id: 'page' }), row({ ...markdown, id: 'report', authoredBy: 'agent' }), row({ ...markdown, id: 'mail' }), row({ id: 'plan' })],
+      total: 4,
+      similar: 0,
+    })
+    mails.mailThreadsOfDocuments.mockResolvedValue(new Map([['mail', { entryCount: 1, lastEntryAt: null }]]))
+    const answer = await runSearch(session, {}, { kinds: ['document'] })
+    expect(answer.sections.document?.hits.map(({ id, isPage }) => [id, isPage])).toEqual([
+      ['page', true],
+      ['report', false],
+      ['mail', false],
+      ['plan', false],
+    ])
+    expect(mails.mailThreadsOfDocuments).toHaveBeenCalledWith('org_1', ['page', 'mail'])
+  })
+
   it('reads *.ifc as the file-type filter alone: no text, newest first, only documents, and says so', async () => {
     const answer = await runSearch(session, {}, { text: '*.ifc' })
 
@@ -244,6 +282,19 @@ describe('runSearch', () => {
     expect(query.filters.uploadedBy).toEqual(['user_2'])
     expect(query.text.text).toBe('Grundriss')
     expect(answer.understood?.parts).toEqual([{ kind: 'uploader', token: 'von Thomas', value: 'Thomas Baumeister' }])
+  })
+
+  it('counts days back on the office’s calendar, reads "me" as the caller, and answers the days', async () => {
+    vi.useFakeTimers({ now: new Date('2026-10-17T22:30:00Z'), toFake: ['Date'] })
+    try {
+      const mine = { uploaded: { from: '-7d' }, uploadedBy: ['me'] }
+      const answer = await runSearch(session, {}, { kinds: ['document'], filters: mine })
+      expect(repository.searchDocumentPage.mock.calls[0][1].filters).toMatchObject({ uploaded: { from: '2026-10-11' }, uploadedBy: [session.userId] })
+      expect(answer.days).toEqual({ uploaded: { from: '2026-10-11' } })
+      expect(await runSearch(session, {}, { kinds: ['document'], filters: { uploaded: { from: '2026-10-01' } } })).not.toHaveProperty('days')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('narrows to a project named in the text, and keeps a name no project has as words', async () => {
@@ -391,6 +442,35 @@ describe('runSearch', () => {
     expect(await runSearch(session, {}, { text: 'Fluchtweg', kinds: ['document'] })).not.toHaveProperty('contentFailed')
   })
 
+  it('says the total may be more once one project’s content search stopped at its last file', async () => {
+    const passages = (count: number) =>
+      Array.from({ length: count }, (_, n) => ({ file_name: `${n}.pdf`, collection: 'proj_a', snippet: 'Fluchtweg', page_number: 1, score: 0.8, rank: n }))
+    const lowerBound = async (count: number) => {
+      vi.mocked(fetchGroupedSemanticHits).mockResolvedValue(passages(count))
+      return (await runSearch(session, {}, { text: 'Fluchtweg', kinds: ['document'] })).sections.document?.totalIsLowerBound
+    }
+
+    expect(await lowerBound(20)).toBe(true)
+    expect(await lowerBound(19)).toBe(false)
+  })
+
+  it('says the total may be more when few files own every passage the search read', async () => {
+    vi.mocked(fetchGroupedSemanticSearch).mockResolvedValueOnce({ hits: [], passageLimitReached: true })
+
+    const answer = await runSearch(session, {}, { text: 'Fluchtweg', kinds: ['document'] })
+
+    expect(answer.sections.document?.totalIsLowerBound).toBe(true)
+  })
+
+  it('passes on that a provider stopped counting, and offers the hits after the counted ones', async () => {
+    providers.searchAnnotations.mockResolvedValue({ hits: Array.from({ length: 100 }, () => ({ kind: 'annotation' })), total: 1001, totalIsLowerBound: true })
+
+    const cursor = encodeSearchCursor('annotation', 900)
+    const { sections } = await runSearch(session, {}, { kinds: ['annotation'], annotationFilters: {}, cursor, limit: 100 })
+
+    expect(sections.annotation).toMatchObject({ total: 1001, totalIsLowerBound: true, nextCursor: encodeSearchCursor('annotation', 1000) })
+  })
+
   it('labels facets: project names, reference spellings, statuses folded into their families', async () => {
     const answer = await runSearch(session, {}, { kinds: ['document'] })
 
@@ -477,7 +557,7 @@ describe('runSearch', () => {
   it('hands the project the reader is in to every kind it orders, and leaves the scope alone', async () => {
     await runSearch(session, {}, { text: 'Brandschutz', nearProjectId: PROJECT })
     expect(repository.searchDocumentPage).toHaveBeenLastCalledWith(reach, expect.anything(), expect.objectContaining({ nearProjectId: PROJECT }))
-    for (const provider of [providers.searchFolders, providers.searchAnnotations, providers.searchConversations]) {
+    for (const provider of [providers.searchFolders, providers.searchAnnotations, providers.searchConversations, providers.searchDecisions]) {
       expect(provider.mock.lastCall?.at(-1)).toMatchObject({ nearProjectId: PROJECT })
     }
   })

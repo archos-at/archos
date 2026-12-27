@@ -1,13 +1,14 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { useMemo, useState } from 'react'
-import { usePathname } from 'next/navigation'
+import { useMemo, useState, useTransition } from 'react'
+import { usePathname, useRouter } from 'next/navigation'
 import { Search } from 'lucide-react'
 import { RisoPrint } from '@/components/brand/riso-print'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Item } from '@/components/ui/item'
+import { LoadError } from '@/components/ui/load-error'
 import { SectionLabel } from '@/components/ui/section-label'
 import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
 import { SearchField } from '@/components/ui/search-field'
@@ -23,6 +24,7 @@ import { getProjectStatus } from './project-status'
 
 export interface ProjectOverviewProps {
   projects: OverviewProject[]
+  failed?: boolean
   viewerActivity?: Record<string, string>
   autoOpenCreate?: boolean
   officeCountry?: string | null
@@ -35,6 +37,7 @@ export const OVERVIEW_CARD_SLOTS = 6
 
 export function ProjectOverview({
   projects,
+  failed = false,
   viewerActivity = {},
   autoOpenCreate = false,
   officeCountry,
@@ -43,6 +46,8 @@ export function ProjectOverview({
 }: ProjectOverviewProps): JSX.Element {
   const t = useTranslations(projectsCopy)
   const currentId = projectIdFromPathname(usePathname() ?? '')
+  const router = useRouter()
+  const [reading, startReading] = useTransition()
   const [query, setQuery] = useState('')
   const needle = query.trim().toLowerCase()
   const shown = useMemo(
@@ -86,7 +91,9 @@ export function ProjectOverview({
         className="scroll-fade-y flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pt-1 pb-6 sm:px-6"
         data-testid="project-overview-scroll"
       >
-        {projects.length === 0 ? (
+        {failed ? (
+          <LoadError title={t('list.loadError')} onRetry={() => startReading(() => router.refresh())} retrying={reading} />
+        ) : projects.length === 0 ? (
           <EmptyState
             art={<RisoPrint id="vignetten/abstecken/empty" />}
             title={t('list.empty.title')}

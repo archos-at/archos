@@ -191,6 +191,17 @@ describe('PlatformSkillPage', () => {
     await waitFor(() => expect(screen.getByTestId('skill-delivery-hint')).toHaveTextContent('no office can switch it off'))
   })
 
+  test('categories that cannot be read say so and load on retry, never as "no category"', async () => {
+    client.getPlatformSkill.mockResolvedValue(detail({ categoryId: 'cat-1' }))
+    client.listPlatformSkillCategories.mockRejectedValueOnce(new Error('offline')).mockResolvedValue([{ id: 'cat-1', name: 'Fire safety' }])
+    render(<PlatformSkillPage skillId="ps-1" />)
+    expect(await screen.findByText('The categories could not be loaded.')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Category' })).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('combobox', { name: 'Category' })).toHaveTextContent('Fire safety')
+  })
+
   test('leaving with unsaved changes asks first', async () => {
     render(<PlatformSkillPage skillId="ps-1" />)
     await editSkillMd('changed')

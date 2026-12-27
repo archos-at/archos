@@ -1,7 +1,6 @@
 import { z } from 'zod'
 
 export const TURN_OUTCOMES = ['answered', 'refused', 'handed_off', 'stopped', 'failed'] as const
-export type TurnOutcome = (typeof TURN_OUTCOMES)[number]
 
 export const turnOutcomeRequestSchema = z
   .object({

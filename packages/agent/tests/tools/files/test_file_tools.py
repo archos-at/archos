@@ -93,13 +93,13 @@ class TestResolution:
             assert isinstance(resolve.resolve_document(name), resolve.Refusal)
 
     def test_the_folder_tree_includes_the_ancestors_of_a_filed_path(self):
-        assert resolve.known_folders() == ["Einreichung", "Einreichung/Pläne", "Nachweise"]
+        assert resolve.known_folders("project") == ["Einreichung", "Einreichung/Pläne", "Nachweise"]
 
     def test_a_folder_can_be_named_by_its_last_segment(self):
-        assert resolve.resolve_folder("pläne") == "Einreichung/Pläne"
+        assert resolve.resolve_folder("pläne", "project") == "Einreichung/Pläne"
 
     def test_an_unknown_folder_names_the_ones_that_exist(self):
-        refused = resolve.resolve_folder("Fotos")
+        refused = resolve.resolve_folder("Fotos", "project")
         assert isinstance(refused, resolve.Refusal)
         assert "Einreichung" in refused.message and "create_folder" in refused.message
 
@@ -195,6 +195,26 @@ class TestProposalsNeverWrite:
         result = await _move(document="Musterbescheid.pdf", target_folder="Fotos")
         assert len(registry.snapshot()) == 1
         assert "Not found" in result
+
+
+class TestAFolderOfTheOtherShelf:
+    @pytest.fixture(autouse=True)
+    def _office_folder(self):
+        norms = AvailableDocument(
+            file_name="Norm.pdf", shelf="office_shelf", collection="archiv_1", folder_path="Normen"
+        )
+        set_turn_documents([*INVENTORY, norms])
+
+    async def test_an_office_folder_does_not_stand_in_for_a_project_one(self, registry):
+        assert "Proposed: new folder „Normen“" in await _propose("create_folder", new_name="Normen")
+
+    async def test_a_project_file_is_not_moved_into_an_office_folder(self, registry):
+        refused = await _move(document="Grundriss OG.pdf", target_folder="Normen")
+        assert refused.startswith("Not found") and registry.snapshot() == []
+
+    async def test_an_office_file_is_not_moved_into_a_project_folder(self, registry):
+        refused = await _move(document="Musterbescheid.pdf", target_folder="Nachweise")
+        assert refused.startswith("Not found") and registry.snapshot() == []
 
 
 class TestRefusals:

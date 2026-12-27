@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/thread-index.json, ../contracts/thread-index.json, contracts/thread-index.json
 /**
  * @vitest-environment node
  */

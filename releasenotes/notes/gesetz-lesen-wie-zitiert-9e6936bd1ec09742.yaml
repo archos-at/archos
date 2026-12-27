@@ -1,0 +1,19 @@
+---
+# area: building-law
+# date: 2026-12-25
+fixes:
+  - >
+    When you open a law from an answer, the reader now shows the same text the
+    answer quotes. Until now it could still show a text up to a week older.
+  - >
+    When the assistant narrows a search by something your files are not sorted
+    by, it now learns that this does not work. Before, the search said that
+    nothing was found, although the passage was there.
+operators:
+  - >
+    A web page taken into the base knowledge keeps its umlauts, the space
+    between words and the address it was really read from. Watching a source by
+    its version tag no longer fails from the second check on.
+  - >
+    Four settings of the web search and the law search that had no effect are
+    gone from the platform console.

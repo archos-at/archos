@@ -64,6 +64,52 @@ export async function resolveOpenItemsAnchoredOn(input: {
   return [...new Set(rows.map((row) => row.recipientUserId))]
 }
 
+/** Every open item of these types whose anchor begins with `anchorPrefix`, such as all of one computer's. */
+export async function resolveOpenItemsAnchoredUnder(input: {
+  organizationId: string
+  types: readonly InboxItemType[]
+  anchorPrefix: string
+}): Promise<string[]> {
+  if (input.types.length === 0) return []
+  const startsWith = `${input.anchorPrefix.replace(/[\\%_]/g, (char) => `\\${char}`)}%`
+  const rows = await getDb()
+    .update(inboxItems)
+    .set({ resolvedAt: new Date() })
+    .where(
+      and(
+        eq(inboxItems.organizationId, input.organizationId),
+        inArray(inboxItems.type, storedInboxTypesOf(input.types)),
+        sql`${inboxItems.anchorId} LIKE ${startsWith}`,
+        isNull(inboxItems.resolvedAt),
+      ),
+    )
+    .returning({ recipientUserId: inboxItems.recipientUserId })
+  return [...new Set(rows.map((row) => row.recipientUserId))]
+}
+
+/** A later event about the same matter answers these for this one person. */
+export async function resolveItemsOfMatter(input: {
+  organizationId: string
+  recipientUserId: string
+  types: readonly InboxItemType[]
+  matterKey: string
+}): Promise<string[]> {
+  const rows = await getDb()
+    .update(inboxItems)
+    .set({ resolvedAt: new Date() })
+    .where(
+      and(
+        eq(inboxItems.organizationId, input.organizationId),
+        eq(inboxItems.recipientUserId, input.recipientUserId),
+        inArray(inboxItems.type, storedInboxTypesOf(input.types)),
+        eq(inboxItems.matterKey, input.matterKey),
+        isNull(inboxItems.resolvedAt),
+      ),
+    )
+    .returning({ recipientUserId: inboxItems.recipientUserId })
+  return [...new Set(rows.map((row) => row.recipientUserId))]
+}
+
 export async function reopenItemsAnchoredOn(input: {
   organizationId: string
   types: readonly InboxItemType[]

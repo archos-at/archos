@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within } from '@/test-utils'
-import { answerOf, specApp } from '../host/spec-app'
+import { answerOf, refusalWith, specApp } from '../host/spec-app'
 import { cutOf } from './building-stage'
 import { inkOf, readInks } from './building-inks'
 import { FIRST_LOOK, framing, onTheWay, viewMatrix, type Box } from './camera'
@@ -9,34 +9,36 @@ import { factsOfResult, modelOfResult, type NamedElement } from './model-of-resu
 import { ModelView } from './model-view'
 
 const MODEL = { id: 'm-1', filename: 'Haus B.ifc' }
-const verdict = (globalId: string, name: string, reading: string) => ({ globalId, name, storeyName: 'EG', status: 'fail', reading })
-const rule = (fields: object) => ({ clause: 'Pkt. 2.6.1', 'richtlinie': 'OIB-Richtlinie 4', titleDe: 'Türbreite', thresholdDe: 'mindestens 80 cm', applicable: true, failed: 0, undecidable: 0, failures: [], unknowns: [], ...fields })
+const named = (globalId: string, name: string) => ({ globalId, name, storeyName: 'EG' })
+const subject = (fields: object) => ({ read: 0, unread: 0, readings: [], unknowns: [], ...fields })
 const CHECK = {
   op: 'compliance',
   model: MODEL,
   summary: '',
   compliance: [
-    rule({ failed: 3, failures: [verdict('d-1', 'Tür 1', '76 cm'), verdict('d-2', 'Tür 2', '70 cm')] }),
-    rule({ titleDe: 'U-Wert', undecidable: 1, unknowns: [verdict('d-1', 'Tür 1', 'kein Wert')] }),
-    rule({ titleDe: 'Gilt nicht', applicable: false, failed: 9 }),
+    subject({ titleDe: 'Türbreite', read: 3, readings: [{ reading: '70 cm', total: 1, elements: [named('d-2', 'Tür 2')] }, { reading: '76 cm', total: 2, elements: [named('d-1', 'Tür 1')] }] }),
+    subject({ titleDe: 'U-Wert', unread: 1, unknowns: [{ ...named('d-1', 'Tür 1'), reading: 'kein Wert' }] }),
+    subject({ titleDe: 'Ohne Bauteile' }),
   ],
 }
 const DOOR = { globalId: 'd-1', name: 'Tür 1', storeyName: 'EG', ifcType: 'IfcDoor', materials: ['Eiche'], quantities: { Qto: { Width: 760, Area: 1.6 } }, properties: { Pset_DoorCommon: { IsExternal: false }, Pset_Other: { Secret: 'x' } } }
 
-const show = (result: Record<string, unknown>) => {
-  const host = specApp((name) => answerOf(name === 'model-view-element' ? { op: 'element', model: MODEL, summary: '', element: DOOR, units: { length: { symbol: 'mm' }, area: { symbol: 'm²' }, volume: null } } : {}))
+const FACTS = answerOf({ op: 'element', model: MODEL, summary: '', element: DOOR, units: { length: { symbol: 'mm' }, area: { symbol: 'm²' }, volume: null } })
+
+const show = (result: Record<string, unknown>, element = FACTS) => {
+  const host = specApp((name) => (name === 'model-view-element' ? element : answerOf({})))
   render(<ModelView app={host.app} input={{}} result={answerOf(result)} hostContext={undefined} />)
   return host
 }
 
 describe('ModelView', () => {
-  it('lists what fails by requirement, and says so where the browser cannot draw the building', async () => {
+  it('lists the values by subject, and says so where the browser cannot draw the building', async () => {
     show(CHECK)
-    expect(screen.getByTestId('model-headline')).toHaveTextContent('3 elements fail')
-    const [failing] = screen.getAllByTestId('model-group')
-    expect(within(failing as HTMLElement).getByRole('heading')).toHaveTextContent('Türbreitemindestens 80 cm · OIB-Richtlinie 4, Pkt. 2.6.1')
-    expect(failing).toHaveTextContent('The answer lists 2 of 3.')
-    expect(screen.queryByText('Gilt nicht')).toBeNull()
+    expect(screen.getByTestId('model-headline')).toHaveTextContent('3 values read from the model')
+    const [first] = screen.getAllByTestId('model-group')
+    expect(within(first as HTMLElement).getByRole('heading')).toHaveTextContent('Türbreite')
+    expect(first).toHaveTextContent('The answer lists 2 of 3.')
+    expect(screen.queryByText('Ohne Bauteile')).toBeNull()
     expect(await screen.findByTestId('model-undrawn')).toBeInTheDocument()
   })
 
@@ -46,10 +48,17 @@ describe('ModelView', () => {
     const picked = screen.getByTestId('model-picked')
     await waitFor(() => expect(picked).toHaveTextContent('760 mm'))
     expect(picked).not.toHaveTextContent('Secret')
-    expect(calls).toContainEqual(['model-view-element', { modelId: 'm-1', op: 'element', globalId: 'd-1' }])
-    expect(told.at(-1)).toContain('GlobalId d-1')
+    expect(calls).toContainEqual(['model-view-element', { modelId: 'm-1', op: 'element', globalId: 'd-2' }])
+    expect(told.at(-1)).toContain('GlobalId d-2')
     await userEvent.click(within(picked).getByTestId('ask-about'))
-    expect(asked[0]).toContain('76 cm')
+    expect(asked[0]).toContain('70 cm')
+  })
+
+  it('tells an element it could not read from one the model says nothing more about', async () => {
+    show(CHECK, refusalWith(500))
+    await userEvent.click(screen.getAllByTestId('model-element')[0] as HTMLElement)
+    expect(await screen.findByTestId('model-facts-unread')).toHaveTextContent('could not be loaded')
+    expect(screen.queryByText(/publishes nothing more/)).toBeNull()
   })
 
   it('sums the rooms in the unit of the model', () => {
@@ -67,19 +76,19 @@ describe('ModelView', () => {
 
 describe('the colours in the building', () => {
   const inks = readInks(false)
-  const door: NamedElement = { globalId: 'd-1', name: null, storey: 'EG', type: null, says: null, area: null, standing: 'fail' }
+  const door: NamedElement = { globalId: 'd-1', name: null, storey: 'EG', type: null, says: null, area: null, standing: 'unknown' }
   const marked = new Map([['d-1', door]])
   const wall = { globalId: 'w-1', ifcType: 'IfcWall' }
 
   it('let one see through the building to what the answer names, until a floor is cut open', () => {
-    expect(inkOf({ globalId: 'd-1', ifcType: 'IfcDoor' }, inks, { marked, picked: null, cut: false })).toEqual(inks.marks.fail)
+    expect(inkOf({ globalId: 'd-1', ifcType: 'IfcDoor' }, inks, { marked, picked: null, cut: false })).toEqual(inks.marks.unknown)
     expect(inkOf(wall, inks, { marked, picked: null, cut: false })).toEqual(inks.ghost)
     expect(inkOf(wall, inks, { marked, picked: null, cut: true })).toEqual(inks.clay)
     expect(inkOf(wall, inks, { marked: new Map(), picked: null, cut: false })).toEqual(inks.clay)
   })
 
-  it('keep a failing element in its colour while it is picked, and show a room only when the answer names it', () => {
-    expect(inkOf({ globalId: 'd-1', ifcType: 'IfcDoor' }, inks, { marked, picked: 'd-1', cut: true })).toEqual(inks.marks.fail)
+  it('keep a marked element in its colour while it is picked, and show a room only when the answer names it', () => {
+    expect(inkOf({ globalId: 'd-1', ifcType: 'IfcDoor' }, inks, { marked, picked: 'd-1', cut: true })).toEqual(inks.marks.unknown)
     expect(inkOf({ globalId: 'r-1', ifcType: 'IfcSpace' }, inks, { marked, picked: null, cut: false })[3]).toBe(0)
   })
 })
@@ -120,12 +129,12 @@ describe('the camera', () => {
 })
 
 describe('the result it reads', () => {
-  it('keeps an element of a rule that applies, and leaves out a rule that does not', () => {
-    expect(modelOfResult(answerOf(CHECK))).toMatchObject({ kind: 'check', failed: 3, undecided: 1 })
+  it('counts what was read and what is missing', () => {
+    expect(modelOfResult(answerOf(CHECK))).toMatchObject({ kind: 'check', read: 3, unread: 1 })
     expect(modelOfResult({ ...answerOf(CHECK), isError: true })).toBeNull()
   })
 
   it('names no unit the model does not', () => {
-    expect(factsOfResult(answerOf({ op: 'element', model: MODEL, summary: '', element: DOOR })).find((fact) => fact.name === 'Width')).toEqual({ name: 'Width', value: 760, unit: null })
+    expect(factsOfResult(answerOf({ op: 'element', model: MODEL, summary: '', element: DOOR }))?.find((fact) => fact.name === 'Width')).toEqual({ name: 'Width', value: 760, unit: null })
   })
 })

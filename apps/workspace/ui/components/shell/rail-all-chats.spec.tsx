@@ -38,7 +38,7 @@ test.each([
   ['goes to the chat first from another page', false, [[ALL]]],
 ])('all chats %s', async (_name, onAllHref, went) => {
   const onOpenAll = vi.fn()
-  render(<RailChatList chats={{ items: [{ id: 'c1', title: 'Garage', href: `${ALL}?session=c1`, current: true }], allHref: ALL, more: true, onAllHref, onOpenAll }} />)
+  render(<RailChatList chats={{ items: [{ id: 'c1', title: 'Garage', href: `${ALL}?session=c1`, current: true }], allHref: ALL, onAllHref, onOpenAll }} />)
   await userEvent.setup().click(screen.getByTestId('rail-all-chats'))
   expect(onOpenAll).toHaveBeenCalledOnce()
   expect(navigated.mock.calls).toEqual(went)

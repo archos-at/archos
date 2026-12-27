@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
+import type { DbExecutor } from '@/lib/db/executor'
 import { isUniqueViolation } from '@/lib/db/errors'
 import { PROJECT_MEMORY_MAX_RESTRICTED_FOLDERS, projectMemory } from '@/lib/db/schema/project-memory'
 import type { NewProjectMemoryItem, ProjectMemoryConfidence, ProjectMemoryItem } from '@/lib/db/schema/project-memory'
@@ -28,11 +29,20 @@ export interface CreateMemoryOptions {
   onSuperseded?: (supersededId: string) => void
 }
 
-async function refreshDuplicate(
-  duplicate: ProjectMemoryItem,
-  values: NewProjectMemoryItem,
-  rewrite = false
-): Promise<ProjectMemoryItem> {
+function takenOverByPerson(duplicate: ProjectMemoryItem, values: NewProjectMemoryItem): Partial<NewProjectMemoryItem> {
+  if (values.provenanceType !== 'user') return {}
+  return {
+    pinned: duplicate.pinned || (values.pinned ?? false),
+    verification: values.verification ?? duplicate.verification,
+    ...(duplicate.provenanceType === 'user' ? {} : { provenanceType: 'user', createdBy: values.createdBy }),
+  }
+}
+
+async function refreshDuplicate(duplicate: ProjectMemoryItem, values: NewProjectMemoryItem): Promise<ProjectMemoryItem> {
+  const rewrite =
+    isAgentSupersedable(duplicate) &&
+    values.content !== duplicate.content &&
+    (values.provenanceType === 'user' || assertionRelation(values.content, duplicate.content) === 'corrected')
   const incoming = (values.confidence ?? 'medium') as ProjectMemoryConfidence
   const best =
     CONFIDENCE_RANK[incoming] > CONFIDENCE_RANK[duplicate.confidence]
@@ -43,6 +53,7 @@ async function refreshDuplicate(
     .set({
       ...(rewrite ? { content: values.content, ...STALE_VECTOR } : {}),
       ...restatedTopicSet(values.topic),
+      ...takenOverByPerson(duplicate, values),
       confidence: best,
       lastReferencedAt: new Date(),
       updatedAt: new Date(),
@@ -50,6 +61,15 @@ async function refreshDuplicate(
     .where(eq(projectMemory.id, duplicate.id))
     .returning()
   return updated ?? duplicate
+}
+
+async function retire(executor: DbExecutor, item: ProjectMemoryItem, onSuperseded: CreateMemoryOptions['onSuperseded']): Promise<void> {
+  const retired = await executor
+    .update(projectMemory)
+    .set({ status: 'superseded', updatedAt: new Date() })
+    .where(and(eq(projectMemory.id, item.id), supersedable()))
+    .returning({ id: projectMemory.id })
+  if (retired.length > 0) onSuperseded?.(item.id)
 }
 
 export async function storableNote(organizationId: string, content: string, refuseContact: boolean): Promise<string> {
@@ -71,31 +91,23 @@ export async function createProjectMemoryItem(
   const restrictionJudge = restrictedFolderIds ? (input.restrictionJudge ?? null) : null
   const values: NewProjectMemoryItem = { ...input, content, restrictedFolderIds, restrictionJudge }
 
-  const exact = await findActiveDuplicate(values)
-  if (exact) {
-    const corrected = assertionRelation(values.content, exact.content) === 'corrected'
-    return refreshDuplicate(exact, values, corrected && isAgentSupersedable(exact))
+  const findNamed = async () =>
+    options.supersedesContent?.trim() ? resolveSupersedeTarget(values, options.supersedesContent) : null
+  const mergeInto = async (existing: ProjectMemoryItem, named: ProjectMemoryItem | null) => {
+    const refreshed = await refreshDuplicate(existing, values)
+    if (named && named.id !== existing.id && isAgentSupersedable(named)) await retire(db, named, options.onSuperseded)
+    return refreshed
   }
+
+  const exact = await findActiveDuplicate(values)
+  if (exact) return mergeInto(exact, await findNamed())
 
   const embedded = await embedNote(enrichForEmbedding(values.content, [values.kind]))
 
   const near =
     (await findSemanticNearMatch(values, embedded)) ?? (await findActiveNearMatch(values))
-  const named = options.supersedesContent?.trim()
-    ? await resolveSupersedeTarget(values, options.supersedesContent)
-    : null
-  if (near && near.relation !== 'corrected') {
-    const refreshed = await refreshDuplicate(near.item, values)
-    if (named && named.id !== refreshed.id && isAgentSupersedable(named)) {
-      const retired = await db
-        .update(projectMemory)
-        .set({ status: 'superseded', updatedAt: new Date() })
-        .where(and(eq(projectMemory.id, named.id), supersedable()))
-        .returning({ id: projectMemory.id })
-      if (retired.length > 0) options.onSuperseded?.(named.id)
-    }
-    return refreshed
-  }
+  const named = await findNamed()
+  if (near && near.relation !== 'corrected' && near.item.id !== named?.id) return mergeInto(near.item, named)
 
   const replaced = [near?.item, named].filter(
     (item, index, all): item is ProjectMemoryItem => !!item && all.findIndex((other) => other?.id === item.id) === index
@@ -121,14 +133,7 @@ export async function createProjectMemoryItem(
     }
     return await db.transaction(async (tx) => {
       const [item] = await tx.insert(projectMemory).values(insertValues).returning()
-      for (const target of retiring) {
-        const retired = await tx
-          .update(projectMemory)
-          .set({ status: 'superseded', updatedAt: new Date() })
-          .where(and(eq(projectMemory.id, target.id), supersedable()))
-          .returning({ id: projectMemory.id })
-        if (retired.length > 0) options.onSuperseded?.(target.id)
-      }
+      for (const target of retiring) await retire(tx, target, options.onSuperseded)
       return item
     })
   } catch (err) {

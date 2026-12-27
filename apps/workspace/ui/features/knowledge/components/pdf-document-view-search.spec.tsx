@@ -65,6 +65,19 @@ describe('PdfDocumentView', () => {
       expect(screen.queryAllByTestId('search-mark')).toHaveLength(0)
     })
 
+    it('keeps the hits of the other pages when one page cannot be read', async () => {
+      Object.defineProperty(state.pages[1], 'items', {
+        get: () => {
+          throw new Error('damaged page')
+        },
+      })
+      render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Find in document' }))
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search term' }), { target: { value: 'fluchtweg' } })
+
+      await waitFor(() => expect(screen.getByTestId('pdf-search-count')).toHaveTextContent('1 of 2'))
+    })
+
     it('says so when nothing matches', async () => {
       render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
       fireEvent.click(await screen.findByRole('button', { name: 'Find in document' }))

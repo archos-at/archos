@@ -4,7 +4,9 @@ use axum::routing::post;
 use axum::{Json, Router};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use qdrant_client::qdrant::{Condition, CountPointsBuilder, Filter, NamedVectors, PointStruct, ScrollPointsBuilder, UpsertPointsBuilder};
+use qdrant_client::qdrant::{
+    Condition, CountPointsBuilder, Filter, NamedVectors, PointStruct, ScrollPointsBuilder, SetPayloadPointsBuilder, UpsertPointsBuilder,
+};
 use qdrant_client::{Payload, Qdrant};
 use reqwest::{Client, Method, RequestBuilder, StatusCode};
 use serde_json::{Value, json};
@@ -27,8 +29,8 @@ use zip::write::SimpleFileOptions;
 pub(crate) type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
 
 pub(crate) const TOKEN: &str = "flow-token";
-pub(crate) const WEB: &str = "flow-web";
-pub(crate) const AGENT: &str = "flow-agent";
+pub(crate) const WEB: &str = "web";
+pub(crate) const AGENT: &str = "agent";
 pub(crate) const ORG: &str = "org_flow";
 const DENSE_SIZE: usize = 3072;
 const LOOK: Duration = Duration::from_millis(20);
@@ -216,8 +218,6 @@ impl World {
         let settings = [
             ("FILES_DATABASE_URL", format!("{server}/flow_{run}")),
             ("FILES_CALLBACK_TOKEN", TOKEN.to_owned()),
-            ("FILES_WEB_TOKEN", WEB.to_owned()),
-            ("FILES_AGENT_TOKEN", AGENT.to_owned()),
             ("FILES_CALLER_KEY", testing::CALLER_KEY.to_owned()),
             ("FILES_S3_ENDPOINT", endpoint.clone()),
             ("FILES_S3_BUCKET", bucket),
@@ -263,12 +263,16 @@ impl World {
         self.ask_as(WEB, method, path)
     }
 
-    pub(crate) fn ask_as(&self, token: &str, method: Method, path: &str) -> RequestBuilder {
-        self.ask_for(token, ORG, method, path)
+    pub(crate) fn ask_as(&self, actor: &str, method: Method, path: &str) -> RequestBuilder {
+        self.ask_for(actor, ORG, method, path)
     }
 
-    pub(crate) fn ask_for(&self, token: &str, org: &str, method: Method, path: &str) -> RequestBuilder {
-        self.http.request(method, format!("{}{path}", self.base)).header("x-internal-token", token).header("x-organization-id", org)
+    pub(crate) fn ask_for(&self, actor: &str, org: &str, method: Method, path: &str) -> RequestBuilder {
+        self.ask_unsigned(method, path).bearer_auth(testing::caller_token(org, actor))
+    }
+
+    pub(crate) fn ask_unsigned(&self, method: Method, path: &str) -> RequestBuilder {
+        self.http.request(method, format!("{}{path}", self.base))
     }
 
     pub(crate) async fn answer(&self, request: RequestBuilder) -> Fallible<(StatusCode, Value)> {
@@ -393,6 +397,13 @@ impl World {
             Payload::try_from(json!({ "scope": scope, "document_id": document.to_string(), "text": "Ein Absatz, wie ihn ein älterer Schnitt schnitt." }))?;
         let point = PointStruct::new(Uuid::new_v4().to_string(), NamedVectors::default().add_vector("dense", vec![0.5_f32; DENSE_SIZE]), payload);
         self.qdrant.upsert_points(UpsertPointsBuilder::new("piloti_office", vec![point]).wait(true)).await?;
+        Ok(())
+    }
+
+    pub(crate) async fn passage_otherwise_cut(&self, scope: &str, document: Uuid) -> Fallible<()> {
+        let one = Filter { must: [Self::of(scope, document).must, vec![Condition::matches("chunk_ordinal", 0_i64)]].concat(), ..Filter::default() };
+        let text = Payload::try_from(json!({ "text": "Derselbe Absatz, wie ihn ein älterer Schnitt ließ." }))?;
+        self.qdrant.set_payload(SetPayloadPointsBuilder::new("piloti_office", text).points_selector(one).wait(true)).await?;
         Ok(())
     }
 

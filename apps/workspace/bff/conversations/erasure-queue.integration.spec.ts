@@ -134,6 +134,27 @@ describe.skipIf(!url)('chat erasure retry queue against live Postgres (migration
     expect(await claimableIds()).not.toContain(CHAT)
   })
 
+  it('marks a chat that was to go only while empty, not once something was said in it', async () => {
+    const chat = `s_erase_said_${STAMP}`
+    await inOrg(() =>
+      db.execute(sql`insert into conversations (id, organization_id, created_by) values (${chat}, ${ORG}, ${USER})`),
+    )
+    const say = (id: string, type: string) =>
+      inOrg(() =>
+        db.execute(sql`
+          insert into messages (id, conversation_id, role, content, metadata)
+          values (${id}, ${chat}, 'user', 'x', jsonb_build_object('messageType', ${type}::text))`),
+      )
+    const onlyIfEmpty = () => inOrg(() => repo.markConversationDeleting(chat, ORG, USER, { onlyIfEmpty: true }))
+
+    await say(randomUUID(), 'user')
+    expect(await onlyIfEmpty()).toBeNull()
+    expect(await queueRows(chat)).toEqual([])
+
+    await inOrg(() => db.execute(sql`update messages set metadata = jsonb_build_object('messageType', 'status') where conversation_id = ${chat}`))
+    expect(await onlyIfEmpty()).toMatchObject({ id: chat })
+  })
+
   it('takes no finished answer into a chat marked deleted or erased, and waits only for one never created', async () => {
     const { withSystemReader } = await import('@/lib/db/tenant-context')
     const { persistInternalConversationMessages } = await import('./service')

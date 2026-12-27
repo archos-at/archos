@@ -1,7 +1,8 @@
 'use client'
 
 import type { JSX } from 'react'
-import { Check, ChevronDown, Copy, Info, Mail, MailPlus, MoreHorizontal } from 'lucide-react'
+import { ChevronDown, Copy, Info, Mail, MailPlus, MoreHorizontal } from 'lucide-react'
+import { ReceiptGlyph, ReceiptWord } from '@/components/motion/swap'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -48,8 +49,10 @@ export function InboundMailHeaderActions({
               </Button>
             ) : (
               <Button type="button" variant="secondary" size="sm" title={value} data-testid="inbound-mail-address-menu">
-                {copied ? <Check className="size-4" aria-hidden /> : <Mail className="size-4" aria-hidden />}
-                {t(copied ? 'header.addressCopied' : 'header.addressButton')}
+                <ReceiptGlyph done={copied} checkClassName="size-4">
+                  <Mail className="size-4" aria-hidden />
+                </ReceiptGlyph>
+                <ReceiptWord done={copied} word={t('header.addressButton')} doneWord={t('header.addressCopied')} />
                 <ChevronDown className="text-muted-foreground size-3.5" aria-hidden />
               </Button>
             )

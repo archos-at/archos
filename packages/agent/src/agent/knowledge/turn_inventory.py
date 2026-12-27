@@ -5,10 +5,7 @@ from contextvars import ContextVar
 from typing import Any
 
 from agent.common.source_kinds import Shelf
-from agent.common.source_kinds import parse_shelf
 from agent.knowledge.unread_shelves import set_turn_unread
-
-_listing_shelf: ContextVar[Shelf | None] = ContextVar("listing_shelf", default=None)
 
 _inventory_drops: ContextVar[dict[Shelf | None, int]] = ContextVar("inventory_drops", default={})
 
@@ -40,11 +37,3 @@ def set_norm_families(families: Sequence[Any] | None) -> None:
 
 def get_norm_families() -> tuple[Any, ...]:
     return _norm_families.get()
-
-
-def set_listing_shelf(shelf: Shelf | str | None) -> None:
-    _listing_shelf.set(parse_shelf(shelf))
-
-
-def get_listing_shelf() -> Shelf | None:
-    return _listing_shelf.get()

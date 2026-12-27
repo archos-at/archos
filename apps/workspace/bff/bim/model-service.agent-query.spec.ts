@@ -37,6 +37,7 @@ vi.mock('./repository', () => ({
     elementCount: 10,
     errorMessage: null,
     summary: null,
+    arrivedAt: new Date('2026-05-04T00:00:00.000Z'),
     updatedAt: new Date('2026-05-04T00:00:00.000Z'),
   })),
   findBimModelByDocument: vi.fn(),

@@ -1,7 +1,7 @@
 import { undoable } from '@/components/ui/undo-toast'
 import { toast } from 'sonner'
 import { useChatStore } from '@/features/chat/store'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import type { FileItem } from '../components/project-file-workspace'
 import { useFilePreviewStore, type FilePreviewMode } from '../stores/file-preview-store'
 
@@ -47,7 +47,7 @@ export function openFilePeek(options: OpenFilePeekOptions): void {
     projectId: options.source === 'project' ? (options.projectId ?? undefined) : undefined,
     projectName: options.projectName ?? undefined,
     scope: options.source === 'office' ? 'officeShelf' : options.source === 'personal' ? 'personal' : 'files',
-    ...(shelf ? { shelf } : {}),
+    shelf,
     canManage: false,
     canCollaborate: options.canCollaborate,
   })
@@ -58,7 +58,7 @@ export function openFilePeek(options: OpenFilePeekOptions): void {
   useChatStore.getState().setComposerSubject({
     resourceType: 'document',
     resourceId: options.file.id,
-    title: documentDisplayName(options.file),
+    title: documentTitle(options.file),
     filename: options.file.filename,
     ...(subjectShelf ? { shelf: subjectShelf } : {}),
   })

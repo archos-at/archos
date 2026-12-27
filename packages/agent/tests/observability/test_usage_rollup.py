@@ -1,109 +1,68 @@
 import pytest
 
-from agent.observability.usage_rollup import NO_CALLS_ERROR
-from agent.observability.usage_rollup import build_usage_rollup
-from agent.observability.usage_rollup import from_tracker
+from agent.common.cost_tracking import CostTracker
+from agent.common.cost_tracking import UsageEvent
+from agent.observability.langfuse_trace_attributes import reset_contributions
+from agent.observability.langfuse_trace_attributes import snapshot_contributions
 from agent.observability.usage_rollup import record_usage_turn
 
 
-class _Tracker:
-    def __init__(self, *, calls=0, prompt=0, completion=0, cost=0.0, job_id=None, cost_source=None):
-        self.events_recorded = calls
-        self.prompt_tokens = prompt
-        self.completion_tokens = completion
-        self.turn_cost_usd = cost
-        self.job_id = job_id
-        self.organization_id = "org_1"
-        self.conversation_id = "conv_1"
-        self.cost_source = cost_source
+@pytest.fixture(autouse=True)
+def _clean():
+    reset_contributions()
+    yield
+    reset_contributions()
 
 
-class TestBuildUsageRollup:
-    def test_totals_and_dollars_land_on_the_payload(self):
-        rollup = build_usage_rollup(llm_calls=3, prompt_tokens=1204, completion_tokens=331, cost_usd=0.00214)
-
-        assert rollup is not None
-        assert rollup.to_payload() == {
-            "llmCalls": 3,
-            "promptTokens": 1204,
-            "completionTokens": 331,
-            "totalTokens": 1535,
-            "costUsd": pytest.approx(0.00214),
-            "costSource": "usage_field",
-            "error": None,
-        }
-
-    def test_explicit_total_is_kept(self):
-        rollup = build_usage_rollup(
-            llm_calls=1, prompt_tokens=100, completion_tokens=20, total_tokens=130, cost_usd=0.0
+def _tracker(*calls: tuple[int, int, float, str]) -> CostTracker:
+    tracker = CostTracker(organization_id="org_1")
+    for prompt, completion, cost, source in calls:
+        tracker.record(
+            UsageEvent(
+                model="openai/gpt-x",
+                requested_model=None,
+                generation_id=None,
+                prompt_tokens=prompt,
+                completion_tokens=completion,
+                total_tokens=prompt + completion,
+                cached_tokens=0,
+                reasoning_tokens=0,
+                cost_usd=cost,
+                cost_source=source,
+                is_byok=None,
+            )
         )
-
-        assert rollup is not None
-        assert rollup.total_tokens == 130
-        assert rollup.cost_source == "missing"
-
-    def test_a_call_free_turn_records_a_zero_row_with_an_error_flag(self):
-        rollup = build_usage_rollup(llm_calls=0, prompt_tokens=0, completion_tokens=0)
-
-        assert rollup is not None
-        assert rollup.to_payload() == {
-            "llmCalls": 0,
-            "promptTokens": 0,
-            "completionTokens": 0,
-            "totalTokens": 0,
-            "costUsd": 0.0,
-            "costSource": "missing",
-            "error": NO_CALLS_ERROR,
-        }
+    return tracker
 
 
-class TestFromTracker:
-    def test_an_aggregated_provenance_beats_the_positive_cost_inference(self):
-        estimated = from_tracker(_Tracker(calls=2, prompt=500, completion=100, cost=0.001, cost_source="estimate"))
-        mixed = from_tracker(_Tracker(calls=3, prompt=500, completion=100, cost=0.002, cost_source="mixed"))
-
-        assert estimated is not None
-        assert estimated.cost_source == "estimate"
-        assert mixed is not None
-        assert mixed.cost_source == "mixed"
-
-    def test_empty_tracker_is_a_zero_row_not_an_error(self):
-        for rollup in (from_tracker(_Tracker()), from_tracker(None)):
-            assert rollup is not None
-            assert rollup.llm_calls == 0
-            assert rollup.error == NO_CALLS_ERROR
+def _stamped(tracker: CostTracker) -> dict:
+    record_usage_turn(tracker)
+    return snapshot_contributions()["metadata"]
 
 
-class TestRecordUsageTurn:
-    @pytest.fixture(autouse=True)
-    def _clean(self):
-        from agent.observability.langfuse_trace_attributes import reset_contributions
+def test_the_turns_calls_tokens_and_dollars_land_on_the_trace():
+    assert _stamped(_tracker((500, 100, 0.001, "usage_field"), (704, 231, 0.0011404, "usage_field"))) == {
+        "usage_llm_calls": 2,
+        "usage_prompt_tokens": 1204,
+        "usage_completion_tokens": 331,
+        "usage_total_tokens": 1535,
+        "usage_cost_usd": 0.00214,
+        "usage_cost_source": "usage_field",
+    }
 
-        reset_contributions()
-        yield
-        reset_contributions()
 
-    def test_rollup_lands_on_the_trace_and_returns_its_payload(self):
-        from agent.observability.langfuse_trace_attributes import snapshot_contributions
+def test_the_cost_source_is_the_trackers_own():
+    assert _stamped(_tracker((5, 1, 0.001, "estimate")))["usage_cost_source"] == "estimate"
+    assert _stamped(_tracker((5, 1, 0.001, "estimate"), (5, 1, 0.0, "missing")))["usage_cost_source"] == "mixed"
 
-        payload = record_usage_turn(tracker=_Tracker(calls=2, prompt=500, completion=100, cost=0.001))
 
-        assert payload is not None
-        assert payload["agent"] == "chat"
-        assert payload["rollup"]["costUsd"] == pytest.approx(0.001)
-        assert payload["rollup"]["llmCalls"] == 2
-        metadata = (snapshot_contributions() or {}).get("metadata", {})
-        assert metadata["usage_llm_calls"] == 2
-        assert metadata["usage_prompt_tokens"] == 500
-        assert metadata["usage_completion_tokens"] == 100
-        assert metadata["usage_total_tokens"] == 600
-        assert metadata["usage_cost_usd"] == pytest.approx(0.001)
-
-    def test_recording_never_raises_into_the_turn(self):
-        class _BrokenTracker:
-            @property
-            def events_recorded(self):
-                raise RuntimeError("trace store is gone")
-
-        assert from_tracker(_BrokenTracker()) is None
-        assert record_usage_turn(tracker=_BrokenTracker()) is None
+def test_a_turn_without_a_call_says_so():
+    assert _stamped(_tracker()) == {
+        "usage_llm_calls": 0,
+        "usage_prompt_tokens": 0,
+        "usage_completion_tokens": 0,
+        "usage_total_tokens": 0,
+        "usage_cost_usd": 0.0,
+        "usage_cost_source": "missing",
+        "usage_error": "no_llm_calls",
+    }

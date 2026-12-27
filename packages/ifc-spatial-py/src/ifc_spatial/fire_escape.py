@@ -15,6 +15,7 @@ from .envelope import MissingFact
 from .envelope import inferred
 from .envelope import undecidable
 from .model import SpatialModel
+from .operators_vertical import _storey_datum_drift
 
 
 def escape_level(model: SpatialModel) -> Answer[dict[str, Any]]:
@@ -75,20 +76,6 @@ def escape_level(model: SpatialModel) -> Answer[dict[str, Any]]:
 
     top = max(counted, key=lambda j: (j.elevation, j.global_id))
     ground = _ground_reference(model)
-    if ground is None:
-        return undecidable(
-            from_=[top.global_id],
-            method=method,
-            provenance="inferred",
-            missing=MissingFact(
-                what="ein Geländebezug (IfcSite mit Körpergeometrie, sonst eine Geschoßhöhenlage)",
-                remedy=(
-                    "Weder ein Geländemodell noch eine deklarierte Geschoßhöhenlage noch auswertbare "
-                    "Bauteilgeometrie ist vorhanden. Ohne einen unteren Bezugspunkt ist eine Höhe ÜBER etwas "
-                    "nicht bildbar. Abhilfe: das Gelände als IfcSite mit Körpergeometrie exportieren."
-                ),
-            ),
-        )
 
     value = round(float(top.elevation) - ground["z"], 4)
     because, confidence = _escape_level_reasons(judgements, top, ground)
@@ -107,6 +94,14 @@ def escape_level(model: SpatialModel) -> Answer[dict[str, Any]]:
         "Gemessen wird auf die deklarierte Geschoßebene (Rohbau-Oberkante), nicht auf den fertigen Fußboden; "
         "ein Fußbodenaufbau darüber hebt das wirkliche Fußbodenniveau um seine Dicke an."
     )
+
+    if ground["onItsOwnDatum"]:
+        caveat.append(
+            "Geschoßhöhen (IfcBuildingStorey.Elevation) und Modellgeometrie liegen in dieser Datei auf "
+            "verschiedenen Höhenbezügen. Ein Gelände- oder Bauteilpunkt lässt sich deshalb nicht von einer "
+            "Geschoßebene abziehen; gerechnet ist von Geschoßebene zu Geschoßebene. Abhilfe: im CAD Projekt- und "
+            "Vermessungspunkt angleichen und neu exportieren."
+        )
 
     return inferred(
         {
@@ -223,8 +218,9 @@ def _judge_one_storey(storey: Any, described: Sequence[dict[str, Any]]) -> tuple
     )
 
 
-def _ground_reference(model: SpatialModel) -> dict[str, Any] | None:
+def _ground_reference(model: SpatialModel) -> dict[str, Any]:
     candidates: list[dict[str, Any]] = []
+    datums_differ = _storey_datum_drift(model) > 0
 
     site_low: float | None = None
     site_id: str | None = None
@@ -235,7 +231,7 @@ def _ground_reference(model: SpatialModel) -> dict[str, Any] | None:
         low = float(geo.box[0][2])
         if site_low is None or low < site_low:
             site_low, site_id = low, site.GlobalId
-    if site_low is not None and site_id is not None:
+    if site_low is not None and site_id is not None and not datums_differ:
         candidates.append(
             {
                 "z": round(site_low, 4),
@@ -244,21 +240,19 @@ def _ground_reference(model: SpatialModel) -> dict[str, Any] | None:
             }
         )
 
-    elevations = [s for s in model.storeys if s.elevation is not None]
-    if elevations:
-        lowest = min(elevations, key=lambda s: (s.elevation, s.global_id))
-        candidates.append(
-            {
-                "z": round(float(lowest.elevation), 4),
-                "via": (
-                    f"tiefste deklarierte Geschoßebene „{lowest.name or lowest.global_id}“ "
-                    "(IfcBuildingStorey.Elevation) — eine FUSSBODENebene, kein Gelände"
-                ),
-                "from": [lowest.global_id],
-            }
-        )
+    lowest = min((s for s in model.storeys if s.elevation is not None), key=lambda s: (s.elevation, s.global_id))
+    candidates.append(
+        {
+            "z": round(float(lowest.elevation), 4),
+            "via": (
+                f"tiefste deklarierte Geschoßebene „{lowest.name or lowest.global_id}“ "
+                "(IfcBuildingStorey.Elevation) — eine FUSSBODENebene, kein Gelände"
+            ),
+            "from": [lowest.global_id],
+        }
+    )
 
-    if model.bounds is not None:
+    if model.bounds is not None and not datums_differ:
         candidates.append(
             {
                 "z": round(float(model.bounds[0][2]), 4),
@@ -266,9 +260,6 @@ def _ground_reference(model: SpatialModel) -> dict[str, Any] | None:
                 "from": [],
             }
         )
-
-    if not candidates:
-        return None
 
     chosen = dict(candidates[0])
     declared_elevations = [
@@ -282,6 +273,7 @@ def _ground_reference(model: SpatialModel) -> dict[str, Any] | None:
     ]
     chosen["candidates"] = candidates
     chosen["nichtVerwendet"] = declared_elevations
+    chosen["onItsOwnDatum"] = datums_differ
     return chosen
 
 
@@ -298,7 +290,10 @@ def _escape_level_reasons(
     if not ground["via"].startswith("IfcSite"):
         confidence -= 0.15
         because.append(
-            "Kein Geländemodell in dieser Datei — der untere Bezug ist eine Bauwerkskante, nicht das "
+            "Das Gelände liegt, wie jede Bauteilgeometrie dieser Datei, auf einem anderen Höhenbezug als die "
+            "Geschoße — der untere Bezug ist die tiefste Geschoßebene, nicht das anschließende Gelände."
+            if ground["onItsOwnDatum"]
+            else "Kein Geländemodell in dieser Datei — der untere Bezug ist eine Bauwerkskante, nicht das "
             "anschließende Gelände."
         )
     uncertain = [j for j in judgements if j.counted and "Im Zweifel" in j.why]

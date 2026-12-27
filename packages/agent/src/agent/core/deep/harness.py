@@ -20,6 +20,7 @@ from langchain_core.runnables import RunnableConfig
 
 from agent import project_context
 from agent.auth.errors import AuthError
+from agent.cards.registry import get_card_registry
 from agent.citations.passage_ids import passage_ids_in
 from agent.citations.session import begin_turn_capture
 from agent.citations.session import end_turn_capture
@@ -27,7 +28,6 @@ from agent.citations.session import get_session_registry
 from agent.citations.session import record_turn_capture
 from agent.citations.session import reset_session_registry
 from agent.common import LLMProvider
-from agent.common import LLMRole
 from agent.common.action_rows import ToolStepCallback
 from agent.common.budget_snapshot import BudgetExceededError
 from agent.common.canned_replies import GENERIC_ERROR_MESSAGE
@@ -53,7 +53,7 @@ from agent.common.turn_status import end_lane_capture
 from agent.common.turn_status import get_lane_captures
 from agent.common.wire_v2 import EventBody
 from agent.core.answer_check import PendingCheck
-from agent.core.answer_check import turn_check
+from agent.core.answer_check import answer_judge
 from agent.core.answer_pipeline import answer_index
 from agent.core.answer_pipeline import this_turn
 from agent.core.live_answer import LiveAnswer
@@ -155,13 +155,22 @@ def deep_pending_check(values: Mapping[str, Any], judge: Any) -> PendingCheck | 
     if not isinstance(raw, Mapping):
         return None
     evidence = Evidence(**{**raw, "passages": tuple(Passage(**passage) for passage in raw.get("passages") or ())})
-    drew = evidence.passages or evidence.records or evidence.measurements or evidence.readings
-    if not (result.get("source_lookup_attempted") or drew):
+    if not (result.get("source_lookup_attempted") or evidence.drew_on_anything()):
         return None
     return PendingCheck(evidence, judge)
 
 
+def _turn_cards() -> list[dict[str, Any]]:
+    registry = get_card_registry()
+    return registry.snapshot() if registry is not None else []
+
+
 async def _relayed(namespace: tuple, mode: str, chunk: Any, relay: MessagesAnswerRelay | None) -> list[Any]:
+    bodies = await _streamed(namespace, mode, chunk, relay)
+    return bodies if relay is None else [*bodies, *relay.new_proposals()]
+
+
+async def _streamed(namespace: tuple, mode: str, chunk: Any, relay: MessagesAnswerRelay | None) -> list[Any]:
     if mode == "custom":
         return [chunk]
     if mode != "messages" or namespace or relay is None:
@@ -182,17 +191,13 @@ def assembled_state(
     research = answer_research_state(values)
     lifted = {field: getattr(research, source) for source, field in ANSWER_LIFTS} if research is not None else {}
     kept = {name: values[name] for name in STATE_KEYS if values.get(name) is not None}
-    if skills is not None and research is not None and research.skills_applied:
-        skills.record_applied(research.skills_applied)
     update: dict[str, Any] = {
         "routing_decision": "shallow",
         **{field: value for field, value in lifted.items() if value is not None},
         **kept,
-        "reasoning_effort": effort_of(provider.get(LLMRole.RESEARCHER)),
+        "reasoning_effort": effort_of(provider.get()),
     }
-    update["retrieval_ledger"] = (
-        update.get("retrieval_ledger") or build_retrieval_ledger(values.get("retrieval_rounds"), lane_hits) or None
-    )
+    update["retrieval_ledger"] = build_retrieval_ledger(values.get("retrieval_rounds"), lane_hits) or None
     if skills is not None:
         update["skills_activated"] = list(skills.activated)
         update["skills_hidden"] = list(skills.hidden_activated) or None
@@ -326,7 +331,7 @@ class DeepChatHarness:
         skills = turn_skills(context)
         final = assembled_state(state, values, provider=provider, skills=skills, lane_hits=get_lane_captures())
         final.pending_interaction = await awaiting_input(self.graph, config)
-        final.confidence_pending = await asyncio.to_thread(self._hand_over_check, state, values, final)
+        final.confidence_pending = await asyncio.to_thread(self._hand_over_check, values, final)
         return final
 
     async def _run(self, context: ChatTurnContext, opening: list[BaseMessage]) -> AsyncIterator[EventBody]:
@@ -340,7 +345,7 @@ class DeepChatHarness:
             _capture_what_was_read(await self.history(context.thread_id))
         if start.extras:
             context = dataclasses.replace(context, extras={**context.extras, **start.extras})
-        relay = MessagesAnswerRelay.for_turn(_live)
+        relay = MessagesAnswerRelay.for_turn(_live, _turn_cards)
         run = self.graph.astream(
             start.graph_input, config=config, context=context, stream_mode=STREAM_MODES, subgraphs=True
         )
@@ -353,10 +358,10 @@ class DeepChatHarness:
         for body in await relay.close() if relay is not None else ():
             yield body
 
-    def _hand_over_check(self, state: ConversationState, values: Mapping[str, Any], final: ConversationState) -> bool:
-        if final.pending_interaction is not None or final.routing_decision == "error":
+    def _hand_over_check(self, values: Mapping[str, Any], final: ConversationState) -> bool:
+        if final.pending_interaction is not None:
             return False
-        pending = deep_pending_check(values, turn_check(state, self.chat.models.get("claim_judge")).judge)
+        pending = deep_pending_check(values, answer_judge(self.chat.models.get("claim_judge")))
         research = answer_research_state(values)
         if pending is None or research is None:
             return False

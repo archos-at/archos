@@ -36,16 +36,22 @@ function internalSweepScript(label: string, timeoutMs: number): string {
     "const url = process.env.SWEEP_URL;",
     "const token = process.env.INTERNAL_API_TOKEN;",
     `const signal = AbortSignal.timeout(${timeoutMs});`,
-    "fetch(url, { method: 'POST', headers: { 'x-internal-token': token }, signal })",
-    "  .then(async (response) => {",
-    "    const body = await response.text();",
-    "    if (!response.ok) throw new Error(`sweep failed: ${response.status} ${body}`);",
-    `    console.log(\`[${label}] \${body}\`);`,
-    "  })",
-    "  .catch((error) => {",
-    `    console.error('[${label}]', error.message);`,
-    "    process.exit(1);",
+    "const fail = (message) => {",
+    `  console.error('[${label}]', message);`,
+    "  process.exit(1);",
+    "};",
+    "const options = { method: 'POST', headers: { 'x-internal-token': token }, signal };",
+    // Not fetch: it gives up on the answer's headers after 300 s, below most of these budgets.
+    "require('node:http').request(url, options, (response) => {",
+    "  let body = '';",
+    "  response.setEncoding('utf8');",
+    "  response.on('data', (chunk) => (body += chunk));",
+    "  response.on('error', (error) => fail(error.message));",
+    "  response.on('end', () => {",
+    "    if (response.statusCode < 200 || response.statusCode > 299) fail(`sweep failed: ${response.statusCode} ${body}`);",
+    `    else console.log(\`[${label}] \${body}\`);`,
     "  });",
+    "}).on('error', (error) => fail(error.message)).end();",
   ].join("\n");
 }
 
@@ -90,7 +96,7 @@ function internalSweepJobSpec(
     template: {
       metadata: { labels: commonLabels(sweep.name), ...(podAnnotations ? { annotations: podAnnotations } : {}) },
       spec: {
-        enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+        enableServiceLinks: false,
         imagePullSecrets: w.imagePullSecrets,
         restartPolicy: "OnFailure",
         securityContext: { runAsNonRoot: true, runAsUser: UID.frontend, runAsGroup: UID.frontend },
@@ -170,7 +176,7 @@ export function installWorkers(
             annotations: secretChecksumAnnotations(withLangfuseKeysChecksum(cfg, secrets.checksum)),
           },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             imagePullSecrets: w.imagePullSecrets,
             securityContext: { runAsNonRoot: true, runAsUser: UID.frontend, runAsGroup: UID.frontend },
             terminationGracePeriodSeconds: shutdown.terminationGracePeriodSeconds,

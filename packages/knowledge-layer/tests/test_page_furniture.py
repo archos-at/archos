@@ -9,7 +9,6 @@ from knowledge_layer.search.grounding_hits import grounding_hits
 from knowledge_layer.search.page_furniture import page_furniture
 from knowledge_layer.search.page_furniture import quoted_text
 from knowledge_layer.vector_store import document_page_texts
-from knowledge_layer.vector_store import writes
 from knowledge_layer_testing.vector_store import record
 from knowledge_layer_testing.vector_store import write
 
@@ -158,8 +157,7 @@ class TestReadingADocumentsFurniture:
 class TestTheStoreRead:
     SCOPE = "base_corpus"
 
-    def test_it_answers_the_page_cut_text_of_one_document(self, local_qdrant_store, monkeypatch):
-        monkeypatch.setattr(writes, "facts_by_file", lambda scope, names=None, *, document_ids=None: {})
+    def test_it_answers_the_page_cut_text_of_one_document(self, local_qdrant_store):
         write(self.SCOPE, [record(PAGES[2], "a.pdf"), record(PAGES[3], "a.pdf", chunking="page")], {"document_id": "a"})
         write(
             self.SCOPE,
@@ -170,8 +168,7 @@ class TestTheStoreRead:
 
         assert sorted(document_page_texts(self.SCOPE, "a", 60)) == sorted([PAGES[2], PAGES[3]])
 
-    def test_it_reads_no_more_than_asked(self, local_qdrant_store, monkeypatch):
-        monkeypatch.setattr(writes, "facts_by_file", lambda scope, names=None, *, document_ids=None: {})
+    def test_it_reads_no_more_than_asked(self, local_qdrant_store):
         write(self.SCOPE, [record(text, "c.pdf") for text in PAGES.values()], {"document_id": "c"})
 
         assert len(document_page_texts(self.SCOPE, "c", 2)) == 2

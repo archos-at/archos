@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from collections.abc import Sequence
 from dataclasses import asdict
 from dataclasses import dataclass
+from functools import partial
 from typing import Annotated
 from typing import Any
 from typing import NotRequired
@@ -16,6 +17,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.tools import BaseTool
 from langgraph.runtime import Runtime
 
+from agent.cards.repair import repair_card
 from agent.citations.entries import is_look_place
 from agent.citations.registry import SourceRegistry
 from agent.citations.sanitize import sanitize_report
@@ -30,7 +32,6 @@ from agent.common.answer_markdown import answer_meta_from_fields
 from agent.common.answer_markdown import derive_answer_kind
 from agent.common.answer_markdown import header_text
 from agent.common.answer_markdown import proposed_work
-from agent.common.answer_markdown import skills_read
 from agent.common.answer_markdown import unread_parts
 from agent.common.answer_markdown import with_card_fences
 from agent.common.answer_markdown_stream import read_answer
@@ -39,7 +40,6 @@ from agent.common.focus_file import get_focused_document_id
 from agent.common.quote_stamps import stamp_quote_lines
 from agent.core.answer_check import Answered
 from agent.core.answer_check import evidence_for
-from agent.core.answer_check import prose_without_references
 from agent.core.answer_check import turn_check_context
 from agent.core.answer_pipeline import FinalAnswer
 from agent.core.answer_pipeline import _emit_answer_scores
@@ -54,6 +54,7 @@ from agent.core.answer_shape import drop_restated_mindmaps
 from agent.core.deep.middleware.grounding import is_measured
 from agent.core.deep.middleware.grounding import with_full_results
 from agent.core.deep.stack import BuildContext
+from agent.core.envelope_cards import CardRepairFn
 from agent.core.envelope_cards import _handed_markers
 from agent.core.envelope_cards import register_answer_cards
 from agent.core.ledger import answer_fields
@@ -75,11 +76,14 @@ class SettleState(AgentState):
 
 @dataclass(frozen=True)
 class SettleModels:
-    quote_patch: BaseChatModel | None = None
+    card_repair: BaseChatModel | None = None
     repair_pass: bool = True
 
     def patcher(self) -> QuotePatchFn | None:
-        return quote_patcher(self.quote_patch) if self.repair_pass and self.quote_patch is not None else None
+        return quote_patcher(self.card_repair) if self.repair_pass and self.card_repair is not None else None
+
+    def repairer(self) -> CardRepairFn | None:
+        return partial(repair_card, self.card_repair) if self.card_repair is not None else None
 
 
 @dataclass(frozen=True)
@@ -122,6 +126,7 @@ class AnswerSettleMiddleware(AgentMiddleware):
             registry=get_session_registry() or SourceRegistry(),
             tools=self._tools,
             patch=self._models.patcher(),
+            card_repair=self._models.repairer(),
             context=turn_check_context(asked) if asked is not None else (),
             focus=getattr(asked, "focus_file_name", None),
             focus_id=get_focused_document_id(),
@@ -155,6 +160,7 @@ async def settle_answer(
     registry: SourceRegistry,
     tools: Sequence[BaseTool],
     patch: QuotePatchFn | None,
+    card_repair: CardRepairFn | None = None,
     context: Sequence[str] = (),
     focus: str | None = None,
     focus_id: str | None = None,
@@ -163,12 +169,11 @@ async def settle_answer(
     beside_id: str | None = None,
 ) -> Settled:
     turn = with_full_results(this_turn(messages))
-    read = await read_settled_input(content_to_text(messages[index].content), turn)
+    read = await read_settled_input(content_to_text(messages[index].content), turn, card_repair)
     sources = registry.all_sources()
-    found_nothing = _lookup_found_nothing(sources, turn, tools)
     grounding = await _verified_grounding(read.content, registry, patch, turn, sources)
     dialect = _held_to_dialect(grounding.content, read.meta)
-    sanitized = sanitize_report(dialect.text)
+    sanitized = sanitize_report(dialect.text, registry.handed_links)
     content, _ = drop_restated_mindmaps(sanitized.sanitized_report)
     cited = _renumbered(grounding.cited, sanitized.renumber_map)
     _recite_surface_cards(sanitized.renumber_map, cited, grounding.removed_citations, grounding.cited_ids)
@@ -180,7 +185,9 @@ async def settle_answer(
         looks, sum(1 for e in looks if e["item"]["origin"] == "look"), content, cited, readings, grounding
     )
     measured = [measurement.value_text for measurement in get_measurement_captures()]
-    seen = [*get_turn_captures(), *sources]
+    captures = get_turn_captures()
+    found_nothing = _lookup_found_nothing([*captures, *(source.entry for source in cited)], turn, tools)
+    seen = [*captures, *sources]
     answered = Answered(messages, content, cited, seen, stamps, grounding.unverified_quotes, turn, measured, readings)
     final = FinalAnswer(
         messages=[*messages[:index], messages[index].model_copy(update={"content": content}), *messages[index + 1 :]],
@@ -190,13 +197,12 @@ async def settle_answer(
         quotes_verified=not grounding.unverified_quotes,
         unverified_quote_count=len(grounding.unverified_quotes),
         source_lookup_attempted=_source_lookup_attempted(turn),
-        answer_meta=_gated(read.meta, content, registry, lookup_found_nothing=found_nothing),
+        answer_meta=_gated(read.meta, registry, lookup_found_nothing=found_nothing),
         cited=cited,
         removed_citations=grounding.removed_citations,
         quote_stamps=tuple(stamps),
         dialect_repairs=tuple(dialect.repairs),
         lookup_found_nothing=found_nothing,
-        skills_applied=skills_read([call for m in turn for call in getattr(m, "tool_calls", None) or ()]),
     )
     kept = read.header + with_card_fences(content, read.cards)
     evidence = asdict(evidence_for(answered, context))
@@ -232,7 +238,7 @@ def _placed_looks(
     return looks, relied_readings(looks, cited)
 
 
-async def read_settled_input(text: str, turn: Sequence[Any]) -> Read:
+async def read_settled_input(text: str, turn: Sequence[Any], card_repair: CardRepairFn | None = None) -> Read:
     from agent.cards.registry import get_card_registry
 
     first = max(_handed_markers(turn), default=0) + 1
@@ -245,30 +251,23 @@ async def read_settled_input(text: str, turn: Sequence[Any]) -> Read:
     content = answer.prose.rstrip("\n") + (f"\n\n{sources}" if sources else "")
     placed = {first + offset: card for offset, card in enumerate(answer.cards)}
     if answer.cards and get_card_registry() is not None:
-        content, positions = await register_answer_cards(list(answer.cards), content, turn, None)
+        content, positions = await register_answer_cards(list(answer.cards), content, turn, card_repair)
         placed = {position: answer.cards[number - 1] for number, position in positions.items()}
     return Read(_derived_meta(written, turn), content, header_text(answer.fields), placed, unread)
 
 
 def _derived_meta(written: AnswerMeta | None, turn: Sequence[Any]) -> AnswerMeta:
     work = proposed_work(turn)
-    kind = derive_answer_kind(
-        written, handed_off=False, proposed=work is not None, retrieved=_source_lookup_attempted(turn)
-    )
+    kind = derive_answer_kind(written, proposed=work is not None, retrieved=_source_lookup_attempted(turn))
     fields = written.model_dump(exclude_none=True) if written is not None else {}
     return AnswerMeta.model_validate(
         {**fields, "kind": kind, "work": AnswerMetaWork.model_validate(work) if work else None}
     )
 
 
-def _gated(
-    meta: AnswerMeta, content: str, registry: SourceRegistry, *, lookup_found_nothing: bool
-) -> dict[str, Any] | None:
-    prose = prose_without_references(content)
+def _gated(meta: AnswerMeta, registry: SourceRegistry, *, lookup_found_nothing: bool) -> dict[str, Any] | None:
     gated = gate_answer_meta(
         meta,
-        prose_chars=len(prose),
-        prose=prose,
         agent_authored_documents=agent_authored_document_names(registry),
         lookup_found_nothing=lookup_found_nothing,
     )
@@ -279,7 +278,7 @@ def _gated(
 
 def settle_models(models: Mapping[str, Any] | None, config: Any = None) -> SettleModels:
     held = models or {}
-    return SettleModels(quote_patch=held.get("card_repair"), repair_pass=bool(getattr(config, "repair_pass", True)))
+    return SettleModels(card_repair=held.get("card_repair"), repair_pass=bool(getattr(config, "repair_pass", True)))
 
 
 def middleware(build: BuildContext) -> list[Any]:

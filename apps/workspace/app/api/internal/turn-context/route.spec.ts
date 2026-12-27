@@ -19,6 +19,7 @@ vi.mock('@/lib/projects/proposal-decisions', async (original) => ({
   ...(await original<typeof import('@/lib/projects/proposal-decisions')>()),
   buildProposalDecisionsBlock: vi.fn(),
 }))
+vi.mock('@/lib/project-decisions/prompt-block', () => ({ buildDecisionLogBlock: vi.fn(async () => 'Decision log') }))
 vi.mock('@/lib/documents/review-decisions', () => ({ buildReviewDecisionsBlock: vi.fn() }))
 vi.mock('@/lib/filing/folder-descriptions-block', () => ({
   buildFolderDescriptionBlocks: vi.fn(async () => ({ project: null, office: null })),
@@ -35,12 +36,13 @@ vi.mock('@/lib/conversations/restricted-use-repository', () => ({
   markAnswerRestrictedUse: vi.fn(async () => undefined),
 }))
 vi.mock('@/lib/conversation-context/record', () => ({ recordDecidedAnswer: vi.fn(async () => true) }))
+vi.mock('@/lib/connectors/turn-facts', () => ({ connectorsForTurn: vi.fn(async () => []) }))
 vi.mock('@/lib/db', () => ({ getDb: vi.fn(() => ({})) }))
 vi.mock('@/lib/inbox/repository', () => ({ EVERY_INBOX_TYPE: 'every-type', countInboxBadge: vi.fn(async () => ({ pending: 3, unread: 0 })) }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn() }))
 vi.mock('@/lib/tasks/repository', () => ({ listRunsInProject: vi.fn(async () => []) }))
+vi.mock('@/lib/tasks/run-chat', () => ({ buildConversationRunBlock: vi.fn(async () => 'CONVERSATION_RUN v1') }))
 vi.mock('@/lib/proposals/repository', () => ({ listConversationProposals: vi.fn(async () => []) }))
-vi.mock('@/lib/cross-project/reference-brief', () => ({ loadReferenceBrief: vi.fn(async () => null) }))
 vi.mock('@/lib/base-knowledge/office/service', () => ({ baseKnowledgeForTurn: vi.fn(async () => null) }))
 vi.mock('@/lib/base-knowledge/office/access', () => ({ officeStandardsEnabled: vi.fn(async () => false) }))
 const { UNAVAILABLE } = vi.hoisted(() => ({
@@ -79,12 +81,11 @@ import { closedContext } from '@/lib/conversation-context/context.fixtures'
 import { decisionOf, signDecision, TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE_HEADER } from '@/lib/conversation-context/wire'
 import { markAnswerRestrictedUse, readConversationAudience } from '@/lib/conversations/restricted-use-repository'
 import { recordDecidedAnswer } from '@/lib/conversation-context/record'
+import { connectorsForTurn } from '@/lib/connectors/turn-facts'
 import { countInboxBadge } from '@/lib/inbox/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { listConversationProposals } from '@/lib/proposals/repository'
-import { listRunsInProject } from '@/lib/tasks/repository'
 import type { ProposedChangeRow } from '@/lib/proposals/repository'
-import { loadReferenceBrief } from '@/lib/cross-project/reference-brief'
 import { ForbiddenError, NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
 import {
   buildRequestContextEnvelopeHeaders, REQUEST_CONTEXT_MAX_AGE_MS,
@@ -144,7 +145,6 @@ beforeEach(() => {
   vi.mocked(isSoloAudience).mockReturnValue(true)
   vi.mocked(readConversationAudience).mockResolvedValue({} as never)
   vi.mocked(countInboxBadge).mockResolvedValue({ pending: 3, unread: 0 })
-  vi.mocked(listRunsInProject).mockResolvedValue([])
   vi.mocked(listConversationProposals).mockResolvedValue([])
   vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-editor', closed: false, readsBecauseClosed: false })
   vi.mocked(findProjectInOrg).mockResolvedValue(null)
@@ -169,17 +169,6 @@ describe('POST /api/internal/turn-context', () => {
 
     expect(data.drewOnOtherProjects).toBe(true)
     expect(drewOnOtherProjects).toHaveBeenCalledWith('s_text-conversation', 'org_1')
-  })
-
-  it('hands the office’s reference projects to the turn, and answers without them when they fail to load', async () => {
-    vi.mocked(loadReferenceBrief).mockResolvedValueOnce('- Wohnbau Graz (id p1): 2019, GK 4')
-    expect((await (await call()).json()).data.referenceProjects).toBe('- Wohnbau Graz (id p1): 2019, GK 4')
-    expect(loadReferenceBrief).toHaveBeenCalledWith('org_1', 'proj_1')
-
-    vi.mocked(loadReferenceBrief).mockRejectedValueOnce(new Error('db down'))
-    const response = await call()
-    expect(response.status).toBe(200)
-    expect((await response.json()).data.referenceProjects).toBeNull()
   })
 
   it('carries the office’s own standards only for an office with the office-standards entitlement', async () => {
@@ -230,15 +219,16 @@ describe('POST /api/internal/turn-context', () => {
       standingProjectMemory: 'Standing digest',
       officeMemory: 'Office digest',
       recalledMemory: 'Recalled digest',
+      decisionLog: 'Decision log',
       proposalDecisions: 'Proposal decisions',
       reviewDecisions: 'Review decisions',
+      conversationRun: 'CONVERSATION_RUN v1',
       folderDescriptions: null,
       officeFolderDescriptions: null,
       orgInstructions: 'Standing instructions',
       personalMemory: null,
       temporary: false,
       drewOnOtherProjects: false,
-      referenceProjects: null,
       workspace: expect.stringContaining('WORKSPACE v1'),
       baseKnowledge: null,
       baseKnowledgeLabels: [],
@@ -381,7 +371,6 @@ describe('POST /api/internal/turn-context', () => {
     ['another organisation', { organizationId: 'org_2', userId: 'user_1' }],
   ])('closes a turn whose decision was made for %s, and gives it no project block', async (_, asker) => {
     vi.mocked(buildPersonalMemoryDigest).mockResolvedValue('PERSONAL_MEMORY v1')
-    vi.mocked(loadReferenceBrief).mockResolvedValue('- Wohnbau Graz (id p1): 2019, GK 4')
     const closed = closedContext('chat', 's_text-conversation')
     const decision = signDecision(
       decisionOf({ ...closed, may: { ...closed.may, personalMemory: true, workspaceRead: 'all' } }, asker, null, Date.now()),
@@ -398,9 +387,7 @@ describe('POST /api/internal/turn-context', () => {
     expect(loadProjectPromptView).not.toHaveBeenCalled()
     expect(buildMemoryDigests).toHaveBeenCalledWith(undefined, 'org_1', expect.anything())
     expect(buildReviewDecisionsBlock).not.toHaveBeenCalled()
-    expect(loadReferenceBrief).not.toHaveBeenCalled()
     expect(data.reviewDecisions).toBeNull()
-    expect(data.referenceProjects).toBeNull()
   })
 
   it('closes a turn whose decision names another conversation', async () => {
@@ -455,9 +442,44 @@ describe('POST /api/internal/turn-context', () => {
     expect(data.workspace).toContain('organization role member · project role project-editor')
     expect(data.workspace).toContain('conversation: s_text-conversation · solo')
     expect(data.workspace).toContain('inbox: 3 item(s) wait for the asker')
-    expect(data.workspace).toContain('- prop-2 · failed · operation: Create a folder (name: Fotos) · failed: folder exists')
+    expect(data.workspace).toContain('- prop-2 · failed · operation: Create a folder (name: Fotos) · failed: "folder exists"')
     expect(data.workspace).toContain('- prop-1 · waiting for the person · operation: Create a folder (name: Fotos)')
     expect(listConversationProposals).toHaveBeenCalledWith('org_1', 's_text-conversation', 9)
+  })
+
+  describe('the connectors of the chat', () => {
+    const decided = (kind: 'chat' | 'run', solo = true) => {
+      const closed = closedContext(kind, 's_text-conversation')
+      const context = { ...closed, audience: { ...closed.audience, solo }, may: { ...closed.may, workspaceRead: 'all' as const } }
+      const { header, signature } = signDecision(decisionOf(context, { organizationId: 'org_1', userId: 'user_1' }, null, Date.now()), SECRET)
+      return { ...signedHeaders(), [TURN_DECISION_HEADER]: header, [TURN_DECISION_SIGNATURE_HEADER]: signature }
+    }
+    const workspaceOf = async (headers: Record<string, string>) => (await (await call({}, headers)).json()).data.workspace as string
+
+    beforeEach(() => {
+      vi.stubEnv('REQUIRE_AUTH', 'true')
+      vi.mocked(connectorsForTurn).mockResolvedValue([{ name: 'Google Drive', signedIn: true }])
+      vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue({ ...SESSION, featureFlags: ['connectors'] })
+    })
+
+    it('are named in a chat only the asker reads', async () => {
+      expect(await workspaceOf(decided('chat'))).toContain('Google Drive')
+      expect(connectorsForTurn).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user_1' }), 's_text-conversation')
+    })
+
+    it('are not read for a shared chat, a run, a turn without a decision or an office without the feature', async () => {
+      expect(await workspaceOf(decided('chat', false))).not.toContain('Google Drive')
+      expect(await workspaceOf(decided('run'))).not.toContain('Google Drive')
+      expect(await workspaceOf(signedHeaders())).not.toContain('Google Drive')
+      vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue({ ...SESSION, featureFlags: [] })
+      expect(await workspaceOf(decided('chat'))).not.toContain('Google Drive')
+      expect(connectorsForTurn).not.toHaveBeenCalled()
+    })
+
+    it('leave the turn standing when they cannot be read', async () => {
+      vi.mocked(connectorsForTurn).mockRejectedValue(new Error('db down'))
+      expect(await workspaceOf(decided('chat'))).toContain('WORKSPACE v1')
+    })
   })
 
   it('says a shared conversation is shared, and answers without the parts it could not read', async () => {

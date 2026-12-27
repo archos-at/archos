@@ -14,13 +14,12 @@ vi.mock('@/lib/projects/document-copy-runs/client', () => ({
 
 import { toast } from 'sonner'
 import {
-  fetchDocumentCopyRun,
   resolveDocumentCopyRun,
   startDocumentCopyRun,
   undoDocumentCopyRun,
 } from '@/lib/projects/document-copy-runs/client'
 import { takeLastUndo } from '../lib/last-undo'
-import { copyRefusalCopy, followCopyRun, useCopyRun } from './use-copy-run'
+import { copyRefusalCopy, useCopyRun } from './use-copy-run'
 
 const file = (id: string, folderId: string | null): FileItem => ({
   id,
@@ -72,15 +71,6 @@ function harness(ask?: AskNameConflicts) {
   const hook = renderHook(() => useCopyRun({ files: [file('a', null), file('b', null)], folders: FOLDERS, askConflicts: ask, onSettled }))
   return { hook, onSettled }
 }
-
-describe('followCopyRun', () => {
-  it('reads the run until it stops working', async () => {
-    vi.mocked(fetchDocumentCopyRun).mockResolvedValueOnce(run({ status: 'copying' })).mockResolvedValueOnce(run({ status: 'copied' }))
-    const done = await followCopyRun(run({ status: 'copying' }), async () => undefined)
-    expect(done.status).toBe('copied')
-    expect(fetchDocumentCopyRun).toHaveBeenCalledTimes(2)
-  })
-})
 
 describe('useCopyRun', () => {
   beforeEach(() => vi.clearAllMocks())

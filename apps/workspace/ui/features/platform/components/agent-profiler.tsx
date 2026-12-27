@@ -15,22 +15,20 @@ import {
   ItemList,
   ItemTitle,
 } from '@/components/ui/item'
+import { LoadError } from '@/components/ui/load-error'
 import { SearchField } from '@/components/ui/search-field'
 import { useLocale, useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import { formatAbsoluteTime, formatRelativeTime } from '@/lib/format'
+import type { ConversationTimeline, ProfiledConversationList, ProfiledConversationSummary } from '@/lib/profiler/service'
 import { qualityScopeQuery, readQualityScope, type QualityScope } from '@/lib/quality/scope'
 import { cn } from '@/lib/utils'
 import { CopyableId, shortId } from './copyable-id'
 import { useQualityScopeLabel } from './quality-scope-label'
 import { formatSpanDuration } from './agent-profiler-format'
-import { ErrorAlert, ListSkeleton, TimelineSkeleton } from './agent-profiler-states'
-import type {
-  ConversationListDto,
-  ConversationSummaryDto,
-  TimelineDto,
-} from './agent-profiler-types'
+import { ListSkeleton, TimelineSkeleton } from './agent-profiler-states'
 import { KindLegend, TurnWaterfall } from './agent-profiler-waterfall'
+import { scrollTravel } from '@/components/motion/reduced-motion'
 
 export { barGeometry } from './agent-profiler-waterfall'
 export { formatSpanDuration }
@@ -51,7 +49,7 @@ export function AgentProfiler({
   const preselected = initialConversationId ?? searchParams?.get('conversation') ?? null
   const scopeQuery = qualityScopeQuery(scope)
 
-  const [conversations, setConversations] = useState<ConversationSummaryDto[] | null>(null)
+  const [conversations, setConversations] = useState<ProfiledConversationSummary[] | null>(null)
   const [capped, setCapped] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
@@ -60,9 +58,9 @@ export function AgentProfiler({
   const [shownScopeQuery, setShownScopeQuery] = useState<string | null>(null)
 
   const [selectedId, setSelectedId] = useState<string | null>(preselected)
-  const [selectedSummary, setSelectedSummary] = useState<ConversationSummaryDto | null>(null)
+  const [selectedSummary, setSelectedSummary] = useState<ProfiledConversationSummary | null>(null)
   const [droppedByScope, setDroppedByScope] = useState(false)
-  const [timeline, setTimeline] = useState<TimelineDto | null>(null)
+  const [timeline, setTimeline] = useState<ConversationTimeline | null>(null)
   const [timelineLoading, setTimelineLoading] = useState(false)
   const [timelineError, setTimelineError] = useState(false)
 
@@ -90,7 +88,7 @@ export function AgentProfiler({
     })
       .then(async (res) => {
         if (!res.ok) throw new Error(String(res.status))
-        const data = (await res.json()) as ConversationListDto
+        const data = (await res.json()) as ProfiledConversationList
         if (controller.signal.aborted) return
         const scopeChanged = landedScope.current !== null && landedScope.current !== requestedScope
         landedScope.current = requestedScope
@@ -133,7 +131,7 @@ export function AgentProfiler({
     })
       .then(async (res) => {
         if (!res.ok) throw new Error(String(res.status))
-        const data = (await res.json()) as TimelineDto
+        const data = (await res.json()) as ConversationTimeline
         if (!controller.signal.aborted) setTimeline(data)
       })
       .catch(() => {
@@ -154,7 +152,7 @@ export function AgentProfiler({
     setSelectedId(conversationId)
     setDroppedByScope(false)
     if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1023px)').matches) {
-      timelineCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      timelineCardRef.current?.scrollIntoView({ behavior: scrollTravel(), block: 'start' })
     }
   }
 
@@ -168,10 +166,10 @@ export function AgentProfiler({
     ? readQualityScope(new URLSearchParams(shownScopeQuery))
     : scope
 
-  const organizationLabel = (conversation: ConversationSummaryDto): string =>
+  const organizationLabel = (conversation: ProfiledConversationSummary): string =>
     conversation.organizationName ?? conversation.organizationId ?? t('profiler.noOrganization')
 
-  const summaryLine = (conversation: ConversationSummaryDto): string =>
+  const summaryLine = (conversation: ProfiledConversationSummary): string =>
     [
       organizationLabel(conversation),
       t('profiler.turnCount', { count: conversation.turnCount }),
@@ -183,10 +181,10 @@ export function AgentProfiler({
   const listBody = (): JSX.Element => {
     if (conversations === null) {
       return error ? (
-        <ErrorAlert
+        <LoadError
           title={t('profiler.loadError')}
           onRetry={() => load(search.trim(), scopeQuery)}
-          busy={loading}
+          retrying={loading}
         />
       ) : (
         <ListSkeleton />
@@ -195,10 +193,10 @@ export function AgentProfiler({
     return (
       <>
         {error ? (
-          <ErrorAlert
+          <LoadError
             title={t('profiler.loadError')}
             onRetry={() => load(search.trim(), scopeQuery)}
-            busy={loading}
+            retrying={loading}
           />
         ) : null}
         {conversations.length === 0 ? (
@@ -280,17 +278,17 @@ export function AgentProfiler({
       )
     if (timelineError) {
       return (
-        <ErrorAlert
+        <LoadError
           title={t('profiler.detailLoadError')}
           onRetry={() => loadTimeline(selectedId)}
-          busy={timelineLoading}
+          retrying={timelineLoading}
         />
       )
     }
     if (timelineLoading || !timeline) return <TimelineSkeleton />
     if (timeline.turns.length === 0)
       return <EmptyState variant="bare" icon={Clock} title={t('profiler.noSpans')} />
-    const totalTurns = Math.max(timeline.totalTurns ?? 0, timeline.turns.length)
+    const totalTurns = Math.max(timeline.totalTurns, timeline.turns.length)
     const firstTurnNumber = totalTurns - timeline.turns.length + 1
     return (
       <div className="usage-viz animate-in fade-in-0 duration-base flex flex-col gap-5 ease-out motion-reduce:animate-none">

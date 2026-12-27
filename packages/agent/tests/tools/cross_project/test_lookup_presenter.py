@@ -65,7 +65,7 @@ def _listed_project(**extra: Any) -> dict[str, Any]:
         "collection": OTHER_COLLECTION,
         "address": None,
         "period": {"start": "2019-03-01", "end": "2021-06-30"},
-        "oibEdition": None,
+        "filedOn": None,
         "current": False,
         **extra,
     }
@@ -81,6 +81,7 @@ SEARCH_BODY = {
     "hits": [_hit("Detail Traufe.pdf"), _hit("Honorar.pdf", FEES)],
     "projectsInScope": 12,
     "projectsSearched": 8,
+    "projectsUnread": [],
     "nextOffset": 8,
     "handOut": _hand_out(OTHER_COLLECTION, FEES, restricting=True),
 }
@@ -117,6 +118,8 @@ def _decision(content: str, **extra: Any) -> dict[str, Any]:
         "project": {"id": OTHER, "name": "Wohnbau Graz", "status": "closed", "federal_state": "styria"},
         "collection": OTHER_COLLECTION,
         "kind": "decision",
+        "decisionId": "3f0c1c9e-5a55-4b0e-9a55-1f6f0f6f7a10",
+        "reason": None,
         "content": content,
         "origin": "person",
         "confirmed": True,
@@ -282,6 +285,13 @@ class TestTheSearchAnswer:
         assert "Keine passenden Dokumente, Entscheidungen oder Bescheide" in result
         assert turn.admitted == set()
 
+    async def test_it_names_the_projects_that_could_not_be_read(self, door, turn) -> None:
+        door.answers({**SEARCH_BODY, "projectsUnread": ["Schule Nord", "Kita Süd"]})
+
+        result = await _lookup("search", query="x")
+
+        assert "Could not be read, so nothing from them is here: Schule Nord, Kita Süd." in result
+
     async def test_decisions_and_permits_come_before_passages_each_one_source(self, door, turn, schema) -> None:
         body = {**CLOSED_ONLY, "decisions": [_decision("Stiegenhaus in Stahlbeton.")], "permits": [_permit()]}
         _validator(schema, "CrossProjectSearchResponse").validate(body)
@@ -371,6 +381,16 @@ class TestFindAndBrief:
         assert "this chat's own project" in result
         assert turn.admitted == {OTHER_COLLECTION}
         assert not turn.drew_on_others
+
+    async def test_find_names_the_day_a_project_was_filed_and_whether_a_person_confirmed_it(self, door, turn) -> None:
+        read = _listed_project(filedOn={"value": "2019-03-14", "confirmed": False})
+        confirmed = _listed_project(id="b", name="Halle Wels", filedOn={"value": "2015-09-02", "confirmed": True})
+        door.answers({"projects": [read, confirmed], "total": 2, "handOut": _hand_out(OTHER_COLLECTION)})
+
+        result = await _lookup("find", query="Graz")
+
+        assert "Steiermark · filed 2019-03-14 (from the documents, unconfirmed) (project_id" in result
+        assert "Steiermark · filed 2015-09-02 (project_id" in result
 
     async def test_find_naming_a_running_project_shuts_the_doors(self, door, turn) -> None:
         running = _listed_project(status="active")

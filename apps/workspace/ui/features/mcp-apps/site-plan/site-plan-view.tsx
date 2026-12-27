@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { TriangleAlert } from 'lucide-react'
 import type { CallToolResult } from '@modelcontextprotocol/client'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { useLocale, useTranslations } from '@/i18n'
@@ -30,11 +31,10 @@ function Site({ app, input, result, hostContext }: ViewProps & { result: CallToo
   if (!shown) return <AsText result={result} />
   const { plan } = shown
   const asked = askedOf(shown.input)
-  const { between: _between, parcels: _parcels, ...kept } = shown.input
+  const { between: _between, parcels: _parcels, setbacks: _setbacks, ...kept } = shown.input
   const open = ({ number }: Parcel) => {
     setZoom(WHOLE_SHEET)
-    const { setbacks: _setbacks, ...sameSite } = kept
-    void ask({ ...sameSite, operation: asked.setback_m == null ? 'parcel' : 'buildable', parcel: number }, () => `The person opened parcel ${number} in the site plan.`)
+    void ask({ ...kept, operation: asked.setback_m == null ? 'parcel' : 'buildable', parcel: number }, () => `The person opened parcel ${number} in the site plan.`)
   }
   const trySetback = (metres: number) =>
     void ask(
@@ -63,11 +63,13 @@ function Site({ app, input, result, hostContext }: ViewProps & { result: CallToo
           ) : (
             <Parcels parcels={plan.parcels} onOpen={open} />
           )}
-          {failed && (
-            <p role="alert" className="text-destructive text-sm">
-              {t('sitePlan.failed')}
-            </p>
-          )}
+          <Arrival>
+            {failed && (
+              <p role="alert" className="text-destructive text-sm">
+                {t('sitePlan.failed')}
+              </p>
+            )}
+          </Arrival>
           {plan.subject && (
             <div>
               <AskAbout app={app} question={t('sitePlan.ask', { number: plan.subject.number })} />

@@ -1,7 +1,8 @@
 'use client'
 
 import type { FC } from 'react'
-import { ChevronDown, ChevronsUpDown, ChevronUp } from 'lucide-react'
+import { ChevronsUpDown, ChevronUp } from 'lucide-react'
+import { GlyphSwap } from '@/components/motion/swap'
 import { TableHead } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 
@@ -15,7 +16,7 @@ export const SortableHead: FC<{
   onSort: () => void
   className?: string
 }> = ({ label, ariaLabel, active, direction, onSort, className }) => {
-  const Icon = active ? (direction === 'asc' ? ChevronUp : ChevronDown) : ChevronsUpDown
+  const Icon = active ? ChevronUp : ChevronsUpDown
   return (
     <TableHead
       className={className}
@@ -31,7 +32,15 @@ export const SortableHead: FC<{
         )}
       >
         {label}
-        <Icon className={cn('size-3 shrink-0', !active && 'opacity-50')} aria-hidden />
+        <GlyphSwap name={active ? 'sorted' : 'sortable'}>
+          <Icon
+            className={cn(
+              'size-3 transition-transform duration-quick ease-out motion-reduce:transition-none',
+              active ? direction === 'desc' && 'rotate-180' : 'opacity-50'
+            )}
+            aria-hidden
+          />
+        </GlyphSwap>
       </button>
     </TableHead>
   )

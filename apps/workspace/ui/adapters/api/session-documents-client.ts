@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { AWAITING_DECLARATION } from '@/lib/documents/document-status'
 import { surfaceStateOf, type SurfaceState } from '@/lib/documents/surface-state'
 import { verdictSchema } from '@/lib/upload-screening/quarantine'
+import { refusalOf } from './api-error'
 import type { FileInfo, ListedFileStatus } from './documents-schemas'
 
 const SessionDocumentRowSchema = z.object({
@@ -54,12 +55,6 @@ export function sessionDocumentToFileInfo(row: SessionDocumentRow): FileInfo {
   }
 }
 
-async function errorMessage(response: Response, fallback: string): Promise<string> {
-  const body: unknown = await response.json().catch(() => null)
-  const message = (body as { error?: { message?: unknown } } | null)?.error?.message
-  return typeof message === 'string' && message ? message : `${fallback}: ${response.status}`
-}
-
 export async function listSessionDocuments(
   conversationId: string,
   signal?: AbortSignal
@@ -69,7 +64,7 @@ export async function listSessionDocuments(
     { signal }
   )
   if (response.status === 404) return null
-  if (!response.ok) throw new Error(await errorMessage(response, 'Failed to list attachments'))
+  if (!response.ok) throw await refusalOf(response, 'Failed to list attachments')
   const { documents } = SessionDocumentListSchema.parse(await response.json())
   return documents.map(sessionDocumentToFileInfo)
 }
@@ -79,5 +74,5 @@ export async function deleteSessionDocument(documentId: string): Promise<void> {
     method: 'DELETE',
   })
   if (response.ok || response.status === 404) return
-  throw new Error(await errorMessage(response, 'Failed to delete attachment'))
+  throw await refusalOf(response, 'Failed to delete attachment')
 }

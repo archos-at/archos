@@ -89,6 +89,8 @@ const reply = (body: string, createdBy = MIRIAM) =>
     mentions: [],
   }) as unknown as AnnotationRecord['replies'][number]
 
+const photo = { id: 'photo-1', replyId: null, addedBy: MIRIAM, addedAt: AT } as NonNullable<AnnotationRecord['photos']>[number]
+
 const context: GuestViewContext = {
   guestId: LENA,
   document: { id: 'doc_a', publishedVersionId: 'v4' } as Document,
@@ -177,6 +179,12 @@ describe('what a guest sees of an item', () => {
 })
 
 describe('a change on the sheet', () => {
+  it('shows the photos of an item they see, and none where they see the change alone', () => {
+    const change: Partial<AnnotationRecord> = { kind: 'change', authorKind: 'agent', photos: [photo] }
+    expect(guestItemView(record({ ...change, sharedWith: [LENA] }), context)?.photos?.map(({ id }) => id)).toEqual(['photo-1'])
+    expect(guestItemView(record(change), context)?.photos ?? []).toEqual([])
+  })
+
   it('found by the agent shows to every guest with its facts, never its thread', () => {
     const found = record({
       kind: 'change',

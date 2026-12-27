@@ -47,10 +47,6 @@ export function canManageSkills(session: SessionSlice): boolean {
   return hasPermission(session, ORG_PERMISSIONS.skillsManage)
 }
 
-export function canManageDesignSystems(session: SessionSlice): boolean {
-  return hasPermission(session, ORG_PERMISSIONS.designSystemsManage)
-}
-
 export const ORG_WIDGET_PERMISSIONS = [
   'widgets:users-table:manage',
   'widgets:sso:manage',

@@ -1,57 +1,51 @@
 import type { DocumentRequest, IntakeView, Need, Suggestion } from '@/lib/project-intake/types'
+import { classifyingContradictions } from './contradictions'
 
-export const ROUND_GROUPS = ['missing', 'location', 'contradiction'] as const
+export const ROUND_GROUPS = ['contradiction', 'missing', 'voluntary'] as const
 export type RoundGroup = (typeof ROUND_GROUPS)[number]
+export const MAX_DOCUMENTS_ASKED = 3
 
 export type RoundEntry =
   | { id: string; group: 'missing'; kind: 'need'; need: Need }
-  | { id: string; group: 'location'; kind: 'request'; request: DocumentRequest }
   | { id: string; group: 'contradiction'; kind: 'contradiction'; contradiction: Suggestion }
+  | { id: string; group: 'voluntary'; kind: 'documents'; requests: DocumentRequest[] }
 
 export interface QuestionRound {
   questions: Need[]
   requests: DocumentRequest[]
   contradictions: Suggestion[]
   entries: RoundEntry[]
-  settled: RoundEntry[]
+  /** What still changes the classification; the voluntary documents are never counted as open. */
   openIds: string[]
-  settledIds: string[]
   more: Need[]
 }
-
-const requestEntry = (request: DocumentRequest): RoundEntry => ({
-  id: `request:${request.determinant}`,
-  group: 'location',
-  kind: 'request',
-  request,
-})
 
 /** Everything not known yet, each once, those that decide something first. */
 export function openGaps(view: IntakeView): Need[] {
   const round = questionRound(view)
-  const byKey = new Map<string, Need>()
-  for (const need of [...round.questions, ...round.requests.flatMap((request) => request.needs), ...round.more]) {
-    if (need.state === 'open' && !byKey.has(need.key)) byKey.set(need.key, need)
-  }
-  return [...byKey.values()]
+  return [...round.questions, ...round.more]
 }
 
 export function questionRound(view: IntakeView): QuestionRound {
   const register = view.locationRegister
-  const asked = new Map<string, Need>()
-  for (const need of [...(register?.questions ?? []), ...view.questions]) if (!asked.has(need.key)) asked.set(need.key, need)
-  const questions = [...asked.values()]
-  const all = register?.documentRequests ?? []
-  const requests = all.filter((request) => !request.satisfied)
-  const contradictions = view.contradictions
-  const shown = new Set([
-    ...asked.keys(),
-    ...requests.flatMap((request) => request.keys),
-    ...contradictions.map((item) => item.key),
-  ])
-  const entries: RoundEntry[] = [
-    ...questions.map((need): RoundEntry => ({ id: `question:${need.key}`, group: 'missing', kind: 'need', need })),
-    ...requests.map(requestEntry),
+  const known = new Map<string, Need>()
+  const unsettled = (register?.documentRequests ?? []).filter((request) => !request.satisfied)
+  const named = [
+    ...(register?.questions ?? []),
+    ...view.questions,
+    ...unsettled.flatMap((request) => request.needs),
+    ...view.openQuestions,
+  ]
+  for (const need of named) if (need.state === 'open' && !known.has(need.key)) known.set(need.key, need)
+  const contradictions = classifyingContradictions(view)
+  const contested = new Set(view.contradictions.map((item) => item.key))
+  const gaps = [...known.values()].filter((need) => !contested.has(need.key))
+  // Without the place no law applies, so what places the project is asked like what decides its class.
+  const placing = new Set((register?.questions ?? []).map((need) => need.key))
+  const asked = (need: Need): boolean => need.decisive || placing.has(need.key)
+  const questions = gaps.filter(asked)
+  const requests = unsettled.slice(0, MAX_DOCUMENTS_ASKED)
+  const deciding: RoundEntry[] = [
     ...contradictions.map(
       (contradiction): RoundEntry => ({
         id: `contradiction:${contradiction.key}`,
@@ -60,16 +54,14 @@ export function questionRound(view: IntakeView): QuestionRound {
         contradiction,
       })
     ),
+    ...questions.map((need): RoundEntry => ({ id: `question:${need.key}`, group: 'missing', kind: 'need', need })),
   ]
-  const settled = all.filter((request) => request.satisfied).map(requestEntry)
   return {
     questions,
     requests,
     contradictions,
-    entries,
-    settled,
-    openIds: entries.map((entry) => entry.id),
-    settledIds: settled.map((entry) => entry.id),
-    more: view.openQuestions.filter((need) => !shown.has(need.key)),
+    entries: requests.length > 0 ? [...deciding, { id: 'documents', group: 'voluntary', kind: 'documents', requests }] : deciding,
+    openIds: deciding.map((entry) => entry.id),
+    more: gaps.filter((need) => !asked(need)),
   }
 }

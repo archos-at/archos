@@ -1,9 +1,10 @@
-import type { BimComplianceSummary, BimRuleResult } from './rules'
+import type { BimMissingTotal, BimReadingSummary } from './reading-summary'
+import type { BimSubjectReadings } from './reading-types'
 
 export interface CachedCompliance {
-  compliance: BimRuleResult[]
-  complianceSummary: BimComplianceSummary
-  complianceShoppingList: Array<{ path: string; elements: number; rules: string[] }>
+  compliance: BimSubjectReadings[]
+  complianceSummary: BimReadingSummary
+  complianceShoppingList: BimMissingTotal[]
   truncated: boolean
 }
 
@@ -22,23 +23,13 @@ export interface ComplianceCacheModel {
   updatedAt: Date
 }
 
-function key(
-  model: ComplianceCacheModel,
-  buildingClass: number | null,
-  mainUse: string | null,
-  basis: string
-): string {
-  return `${model.id}|${model.updatedAt.getTime()}|${buildingClass ?? ''}|${mainUse ?? ''}|${basis}`
-}
+const key = (model: ComplianceCacheModel): string => `${model.id}|${model.updatedAt.getTime()}`
 
 export function readComplianceCache(
   model: ComplianceCacheModel,
-  buildingClass: number | null,
-  mainUse: string | null,
-  basis: string,
   now: number = Date.now()
 ): CachedCompliance | null {
-  const id = key(model, buildingClass, mainUse, basis)
+  const id = key(model)
   const entry = cache.get(id)
   if (!entry) return null
   if (now - entry.storedAt > TTL_MS) {
@@ -52,13 +43,10 @@ export function readComplianceCache(
 
 export function writeComplianceCache(
   model: ComplianceCacheModel,
-  buildingClass: number | null,
-  mainUse: string | null,
-  basis: string,
   value: CachedCompliance,
   now: number = Date.now()
 ): void {
-  const id = key(model, buildingClass, mainUse, basis)
+  const id = key(model)
   cache.delete(id)
   cache.set(id, { value, storedAt: now })
   while (cache.size > MAX_ENTRIES) {

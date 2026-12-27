@@ -82,9 +82,6 @@ const payload: InboundMailFollowPayload = {
   requester: {
     userId: PERSON,
     email: 'petra@example.test',
-    organizationMembershipId: 'om_1',
-    role: 'member',
-    permissions: [],
   },
   waits: 0,
 }

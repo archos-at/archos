@@ -7,8 +7,10 @@ from typing import Any
 
 import numpy as np
 
+from .geometry import larger_plan_face
 from .model import AIR_TYPES
 from .model import SpatialModel
+from .operators_constants import FURNISHING
 
 CUT_ABOVE_STOREY = 1.2
 
@@ -19,8 +21,6 @@ MAX_RASTER_WIDTH = 8_000
 _MIN_RASTER_EDGE = 320
 
 _CAPTION_STRIP = 46
-
-_FURNITURE = {"IfcFurniture", "IfcFurnishingElement", "IfcSystemFurnitureElement"}
 
 _STRUCTURE = (
     "IfcWall",
@@ -49,10 +49,7 @@ def _font(size: int) -> Any:
             return ImageFont.truetype(path, size)
         except OSError:
             continue
-    try:
-        return ImageFont.load_default(size=size)
-    except TypeError:  # Pillow < 10.1
-        return ImageFont.load_default()
+    return ImageFont.load_default(size=size)
 
 
 def _shorten(label: str, limit: int = 34) -> str:
@@ -96,7 +93,6 @@ class Plan:
     height: int
     storey: str | None
     cut_z: float
-    scale_px_per_m: float
     drawn: int
     highlighted: list[str]
     rooms: list[str]
@@ -130,42 +126,9 @@ def _segments_at_z(triangles: np.ndarray, z: float) -> list[tuple[float, float, 
 
 
 def _footprint_rings(triangles: np.ndarray) -> list[list[tuple[float, float]]]:
-    import shapely
-    import shapely.ops
-
-    if triangles is None or len(triangles) == 0:
-        return []
-    edges = triangles[:, 1] - triangles[:, 0]
-    others = triangles[:, 2] - triangles[:, 0]
-    normals = np.cross(edges, others)
-    lengths = np.linalg.norm(normals, axis=1)
-    ok = lengths > 1e-12
-    unit_z = np.zeros(len(triangles))
-    unit_z[ok] = normals[ok][:, 2] / lengths[ok]
-
-    best: list[list[tuple[float, float]]] = []
-    best_area = 0.0
-    for sign in (1.0, -1.0):
-        facing = triangles[unit_z * sign > 0.01]
-        if len(facing) == 0:
-            continue
-        polygons = []
-        for tri in facing:
-            polygon = shapely.Polygon(tri[:, :2])
-            if polygon.is_valid and polygon.area > 0:
-                polygons.append(polygon)
-        if not polygons:
-            continue
-        try:
-            merged = shapely.ops.unary_union(polygons)
-        except Exception:
-            continue
-        if merged.area <= best_area:
-            continue
-        best_area = merged.area
-        geoms = merged.geoms if hasattr(merged, "geoms") else [merged]
-        best = [[(float(x), float(y)) for x, y in g.exterior.coords] for g in geoms if hasattr(g, "exterior")]
-    return best
+    footprint = larger_plan_face(triangles)
+    parts = getattr(footprint, "geoms", [footprint])
+    return [[(float(x), float(y)) for x, y in part.exterior.coords] for part in parts if hasattr(part, "exterior")]
 
 
 def _storey_of_interest(model: SpatialModel, storey: str | None) -> Any:
@@ -234,7 +197,7 @@ def plan(
 
         if ifc_type in AIR_TYPES:
             continue
-        drawable = ifc_type in _FURNITURE or ifc_type in _STRUCTURE or global_id in highlighted
+        drawable = ifc_type in FURNISHING or ifc_type in _STRUCTURE or global_id in highlighted
         if not drawable:
             continue
         geo = model.geometry(global_id)
@@ -243,7 +206,7 @@ def plan(
         segments = _segments_at_z(geo.triangles, cut_z)
         if not segments:
             continue
-        if ifc_type in _FURNITURE and global_id not in highlighted:
+        if ifc_type in FURNISHING and global_id not in highlighted:
             furniture.extend(segments)
         else:
             structure.append((global_id, segments))
@@ -320,7 +283,7 @@ def plan(
         canvas.text((label_x, label_y), text, fill=_HIGHLIGHT, anchor="mm", font=mark_font)
 
     _draw_scale_bar(canvas, margin_px, height_px - 30, scale, _font(15))
-    north = _true_north_degrees(model)
+    north = None if model.true_north is None else math.degrees(model.true_north)
     if north is not None:
         _draw_north_arrow(canvas, width_px - margin_px - 40, margin_px + 40, north, _font(16))
 
@@ -332,7 +295,6 @@ def plan(
         height=height_px,
         storey=storey_name,
         cut_z=cut_z,
-        scale_px_per_m=scale,
         drawn=len(structure),
         highlighted=sorted(highlighted),
         rooms=room_names,
@@ -349,15 +311,6 @@ def _draw_scale_bar(canvas: Any, x: int, y: int, scale: float, font: Any) -> Non
     for tick in (0.0, length):
         canvas.line([(x + tick, y - 6), (x + tick, y + 6)], fill=_INK, width=3)
     canvas.text((x + length + 8, y), f"{metres} m", fill=_INK, anchor="lm", font=font)
-
-
-def _true_north_degrees(model: SpatialModel) -> float | None:
-    for context in model.file.by_type("IfcGeometricRepresentationContext") or []:
-        direction = getattr(context, "TrueNorth", None)
-        ratios = getattr(direction, "DirectionRatios", None) if direction else None
-        if ratios and len(ratios) >= 2:
-            return math.degrees(math.atan2(float(ratios[0]), float(ratios[1])))
-    return None
 
 
 def _draw_north_arrow(canvas: Any, x: int, y: int, north_deg: float, font: Any) -> None:

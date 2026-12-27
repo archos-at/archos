@@ -10,8 +10,8 @@ vi.mock('@/lib/upload-screening/service', () => ({
 }))
 
 import { maskChatText } from '@/lib/upload-screening/service'
+import { documentEvidenceSchema, MAX_EVIDENCE_QUOTE_LENGTH } from '@/lib/project-profile/evidence-schema'
 import { documentEvidence, reasonFromEvidence } from './evidence'
-import { documentEvidenceSchema, MAX_EVIDENCE_QUOTE_LENGTH } from './types'
 
 const policy = { organizationId: 'org-1' }
 

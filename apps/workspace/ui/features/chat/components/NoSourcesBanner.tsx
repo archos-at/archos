@@ -12,6 +12,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { useLayoutStore } from '@/features/layout/store'
 import { selectSourceCatalogSettled } from '@/features/layout/source-catalog'
 import { useDocumentsStore } from '@/features/documents/store'
+import { holdsDrawnDesign } from '@/features/design-systems/drawn-design'
 import { useChatStore } from '../store'
 
 interface NoSourcesBannerProps {
@@ -50,7 +51,8 @@ export const NoSourcesBanner: FC<NoSourcesBannerProps> = ({ isAuthenticated = fa
     setIsDismissedByUser(true)
   }
 
-  const visible = isAuthenticated && shouldShow && !isDismissedByUser
+  const looksAtDraft = useChatStore((state) => holdsDrawnDesign(state.currentConversation?.messages.at(-1)?.cards))
+  const visible = isAuthenticated && shouldShow && !looksAtDraft && !isDismissedByUser
 
   return (
     <AnimatePresence initial={false}>

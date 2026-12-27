@@ -2,14 +2,11 @@ from __future__ import annotations
 
 from datetime import UTC
 from datetime import datetime
-from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 
 from agent.auth import Principal
 from agent_host.jobs import access as job_access
@@ -19,7 +16,6 @@ from agent_host.jobs.access import job_exists
 from agent_host.jobs.event_store import EventStore
 from agent_host.jobs.submit import DuplicateJobIdError
 from agent_host.jobs.submit import submit_agent_job
-from agent_host.routes import job_handlers
 
 
 @pytest.fixture
@@ -203,44 +199,3 @@ class TestRollbackHardening:
                                 )
 
         rollback.assert_not_called()
-
-
-@pytest.fixture
-async def submit_conflict_app(db_url, monkeypatch):
-    import agent_host.routes.jobs as jobs_routes
-    from agent_host.jobs import submit
-
-    monkeypatch.setattr(
-        job_handlers,
-        "require_verified_principal",
-        lambda: Principal(type="jwt", sub="user-1", email="user@example.com"),
-    )
-
-    submitted_job = AsyncMock(side_effect=DuplicateJobIdError("Job ID already exists: job-1"))
-    monkeypatch.setattr(submit, "submit_agent_job", submitted_job)
-
-    worker = SimpleNamespace(
-        _db_url=db_url,
-        _config_file_path="config.yml",
-        _log_level=20,
-        _front_end_config=SimpleNamespace(expiry_seconds=86400),
-    )
-
-    app = FastAPI()
-    await jobs_routes.register_job_routes(app, MagicMock(), worker)
-    return app, submitted_job
-
-
-@pytest.mark.asyncio
-async def test_submit_route_maps_duplicate_job_id_to_409(submit_conflict_app):
-    app, submitted_job = submit_conflict_app
-
-    with TestClient(app) as client:
-        response = client.post(
-            "/v1/jobs/async/submit",
-            json={"agent_type": "researcher", "input": "query", "job_id": "job-1"},
-        )
-
-    assert response.status_code == 409
-    assert response.json()["detail"] == "Job ID already exists: job-1"
-    submitted_job.assert_awaited_once()

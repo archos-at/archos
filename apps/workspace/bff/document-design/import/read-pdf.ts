@@ -3,7 +3,6 @@ import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf
 import { readFont } from '@/shared/document-design/compiler/font.mjs'
 import { emptyReading, namedPageSize, roundTo, say, type Reading } from './reading'
 
-export const PDF_MAGIC = '%PDF-'
 const PAGES_READ = 4
 const READ_MS = 8000
 const MM_PER_POINT = 25.4 / 72
@@ -12,6 +11,13 @@ const CHROMA = 0.25
 
 type Matrix = [number, number, number, number, number, number]
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0]
+
+interface GraphicsState {
+  readonly ctm: Matrix
+  readonly fill: string
+  readonly font: { readonly face: string | null; readonly size: number }
+}
+const INITIAL: GraphicsState = { ctm: IDENTITY, fill: '#000000', font: { face: null, size: 0 } }
 
 const multiply = (m: Matrix, n: Matrix): Matrix => [
   m[0] * n[0] + m[1] * n[2],
@@ -70,28 +76,33 @@ const glyphsIn = (glyphs: unknown): number =>
 
 async function tallyPage(page: PDFPageProxy, ops: Record<string, number>, tally: Tally): Promise<void> {
   const list = await page.getOperatorList()
-  let ctm: Matrix = IDENTITY
-  const saved: Matrix[] = []
+  let state = INITIAL
+  const saved: GraphicsState[] = []
   let textMatrix: Matrix = IDENTITY
-  let fill = '#000000'
-  let font: { face: string | null; size: number } = { face: null, size: 0 }
+  const transform = (matrix: ArrayLike<number>) => {
+    state = { ...state, ctm: multiply(Array.from(matrix).slice(0, 6) as Matrix, state.ctm) }
+  }
   list.fnArray.forEach((fn, index) => {
     const args = (list.argsArray[index] ?? []) as unknown[]
-    if (fn === ops.save) saved.push(ctm)
-    else if (fn === ops.restore) ctm = saved.pop() ?? IDENTITY
-    else if (fn === ops.transform) ctm = multiply((args as number[]).slice(0, 6) as Matrix, ctm)
+    if (fn === ops.save) saved.push(state)
+    else if (fn === ops.paintFormXObjectBegin) {
+      saved.push(state)
+      if (args[0]) transform(args[0] as ArrayLike<number>)
+    } else if (fn === ops.restore || fn === ops.paintFormXObjectEnd) state = saved.pop() ?? INITIAL
+    else if (fn === ops.transform) transform(args as number[])
     else if (fn === ops.beginText) textMatrix = IDENTITY
     else if (fn === ops.setTextMatrix) textMatrix = Array.from((Array.isArray(args[0]) || ArrayBuffer.isView(args[0]) ? args[0] : args) as ArrayLike<number>).slice(0, 6) as Matrix
-    else if (fn === ops.setFillRGBColor) fill = hexOf(args) ?? fill
+    else if (fn === ops.setFillRGBColor) state = { ...state, fill: hexOf(args) ?? state.fill }
     else if (fn === ops.setFont) {
       const loaded = page.commonObjs.has(String(args[0])) ? (page.commonObjs.get(String(args[0])) as Parameters<typeof faceOf>[0]) : undefined
       const face = faceOf(loaded)
       if (face && !tally.known.has(face.family)) tally.known.set(face.family, face)
-      font = { face: face?.family ?? null, size: Number(args[1]) || 0 }
+      state = { ...state, font: { face: face?.family ?? null, size: Number(args[1]) || 0 } }
     } else if (fn === ops.showText) {
       const count = glyphsIn(args[0])
       if (count === 0) return
-      const m = multiply(textMatrix, ctm)
+      const { fill, font } = state
+      const m = multiply(textMatrix, state.ctm)
       const size = roundTo(Math.abs(font.size) * Math.hypot(m[2], m[3]), 0.5)
       if (size <= 0) return
       add(tally.colors, fill, count)

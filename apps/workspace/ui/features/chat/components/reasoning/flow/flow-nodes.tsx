@@ -176,7 +176,7 @@ const SourceColumnFlowNode: FC<{ data: SourceColumnData }> = ({ data }) => {
   return (
     <div
       className="phone:-mt-2 max-w-full"
-      style={{ width: data.colW !== undefined ? `${data.colW}px` : 'var(--source-w)' }}
+      style={{ width: `${data.colW}px` }}
     >
       {stack}
     </div>
@@ -207,7 +207,7 @@ const FanSlotCard: FC<{
   ) : (
     <BareSourceCard
       name={fan.workspace ? fan.name : fanName(fan, t)}
-      {...(fan.workspace ? { workspace: true, ...(fan.title ? { title: fan.title } : {}) } : {})}
+      {...(fan.workspace ? { workspace: true, title: fan.title, connectorId: fan.connectorId } : {})}
       {...(fan.loci ? { loci: fan.loci } : {})}
     />
   )
@@ -245,7 +245,7 @@ const UncitedFoldCard: FC<{
       role="listitem"
       data-testid="uncited-fold"
       className={cn(
-        'duration-quick flex min-w-0 flex-col transition-opacity ease-out motion-reduce:transition-none',
+        'animate-arrive duration-quick flex min-w-0 flex-col transition-opacity ease-out motion-reduce:animate-none motion-reduce:transition-none',
         slot.receded && RECEDED
       )}
     >
@@ -331,15 +331,15 @@ const FindingsFlowNode: FC<{ data: FindingsData }> = ({ data }) => (
               {group.lines.map((line) => (
                 <p
                   key={line.text}
-                  className={line.numbers.length > 0 ? 'flex items-baseline gap-x-1.5 pointer-coarse:py-2' : undefined}
+                  className={line.numbers.length > 0 ? 'flex flex-wrap items-baseline gap-x-1.5 gap-y-1 pointer-coarse:py-2' : undefined}
                 >
                   {line.numbers.length > 0 && (
                     <CitationMarkers
                       numbers={line.numbers}
-                      className="-ml-0.5 shrink-0 font-medium tabular-nums"
+                      className="-ml-0.5 max-w-full shrink-0 font-medium tabular-nums"
                     />
                   )}{' '}
-                  <span className="min-w-0">{line.text}</span>
+                  <span className={line.numbers.length > 0 ? 'min-w-0 grow basis-48' : undefined}>{line.text}</span>
                 </p>
               ))}
             </dd>
@@ -351,9 +351,7 @@ const FindingsFlowNode: FC<{ data: FindingsData }> = ({ data }) => (
       <p className="border-base text-muted-foreground mt-1.5 border-t pt-1.5 text-xs leading-relaxed">
         {data.truncation.before}
         {data.truncation.step && (
-          <span className={data.truncation.mono ? 'font-mono' : undefined}>
-            {data.truncation.step}
-          </span>
+          <span>{data.truncation.step}</span>
         )}
         {data.truncation.after}
       </p>

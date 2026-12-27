@@ -6,6 +6,7 @@ import type {
 } from '@/features/chat/lib/viewer-actions'
 import { buildModelHref, buildOfficeShelfModelHref } from '@/features/bim/lib/model-link'
 import { placeRegions } from '@/features/knowledge/lib/page-place'
+import { isTextFile } from '@/lib/documents/preview-types'
 import type { RevisionLinks } from '@/lib/documents/revision-links'
 import type { CompareFile } from '../components/revision-compare/types'
 import { toFileItem, type DocumentWireRow } from './file-item'
@@ -82,11 +83,12 @@ function openAtPlace(call: ViewerActionCall, row: ReadRow, room: boolean): Viewe
     presentation: room ? 'peek' : 'modal',
   })
   const { page, passage } = call.args
+  const isTextual = isTextFile(row)
   useFilePreviewStore.getState().setViewerTarget({
     fileId: row.id,
-    page: page ?? null,
+    page: isTextual ? null : (page ?? null),
     passage: call.tool_call_name === 'highlight_passage' ? passage : null,
-    regions: call.tool_call_name === 'highlight_region' ? regionsOf(call) : null,
+    regions: call.tool_call_name === 'highlight_region' && !isTextual ? regionsOf(call) : null,
     key: call.tool_call_id,
   })
   const undo = (): boolean => {

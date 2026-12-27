@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-23
+fixes:
+  - >
+    When you leave elements out of a change to your Archicad model, its details, its title and the step in Archicad's
+    undo list now name the number of elements that are really changed, for example 7 instead of the 10 first proposed.

@@ -68,6 +68,13 @@ def test_every_image_names_only_inputs_this_commit_tracks(mod):
     assert set(mod.hashes("HEAD", week=WEEK)) == {image.name for image in mod.IMAGES}
 
 
+def test_the_command_names_the_repository_an_image_is_pushed_to(mod, capsys):
+    frontend = next(image for image in mod.IMAGES if image.name == "frontend")
+
+    assert mod.main(["repository", "frontend"]) == 0
+    assert capsys.readouterr().out == f"{frontend.repository}\n"
+
+
 def test_the_code_runner_image_is_published_where_the_stack_pulls_it(mod):
     runner = next(image for image in mod.IMAGES if image.name == "code-runner")
     assert runner.repository == "code-runner"

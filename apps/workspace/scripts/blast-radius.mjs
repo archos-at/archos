@@ -45,6 +45,7 @@ export const RECORD_FLOOR = 240
 export const SLACK = { ratio: 1.1, specs: 10 }
 
 const SPEC = /\.(spec|test)\.tsx?$/
+const ENTRY = 'every-entry-point.js'
 const NOT_SPEC_DIRS = new Set(['node_modules', '.next', 'e2e', 'eslint-rules', 'mocks'])
 
 /** Every spec `bun test` runs, relative to `root`: a new folder needs no entry anywhere. */
@@ -56,20 +57,20 @@ export function specFiles(root = UI) {
 export async function importGraph(entryPoints) {
   const result = await build({
     absWorkingDir: UI,
-    entryPoints,
+    stdin: { contents: entryPoints.map((entry) => `import ${JSON.stringify(`./${entry}`)}`).join('\n'), resolveDir: UI, sourcefile: ENTRY },
     bundle: true,
     write: false,
     metafile: true,
     outdir: 'out',
     platform: 'node',
     format: 'esm',
-    splitting: true,
     packages: 'external',
     logLevel: 'error',
     tsconfig: 'tsconfig.json',
     loader: { '.css': 'empty', '.svg': 'empty', '.png': 'empty', '.woff2': 'empty', '.md': 'text' },
   })
-  return result.metafile.inputs
+  const { [ENTRY]: _entry, ...modules } = result.metafile.inputs
+  return modules
 }
 
 /** The modules that import nothing of ours: neither specs nor anything with an in-tree import. */

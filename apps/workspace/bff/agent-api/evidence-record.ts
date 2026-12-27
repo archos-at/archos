@@ -5,6 +5,8 @@ export const EVIDENCE_KEY = 'evidence'
 
 export const MAX_EVIDENCE_CHARS = 12_000
 
+const EMPTY_LIST = '[]'
+
 const WRITTEN_BY_AN_AGENT: Readonly<Record<string, readonly string[]>> = {
   role: ['assistant'],
   authoredby: AGENT_KINDS,
@@ -26,6 +28,7 @@ function withoutAgentWritten(value: unknown): unknown {
 
 export function evidenceOf(body: unknown): string | undefined {
   if ((!isRecord(body) && !Array.isArray(body)) || isAgentWritten(body)) return undefined
+  if (Array.isArray(body) && body.length === 0) return EMPTY_LIST
   const kept = withoutAgentWritten(body)
   return Object.keys(kept as object).length === 0 ? undefined : JSON.stringify(kept).slice(0, MAX_EVIDENCE_CHARS)
 }

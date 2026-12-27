@@ -63,6 +63,7 @@ def _collection_filter(
             {"file_name": {"$in": sorted(files)}} if files is not None else None,
             {DOCUMENT_ID_FIELD: {"$nin": sorted(left_out)}} if left_out else None,
             {FOLDER_FIELD: folder_condition(folder_keys)} if folder_keys else None,
+            caller_filters,
         )
         if clause
     ]
@@ -72,9 +73,7 @@ def _collection_filter(
     from knowledge_layer.search import base_collection_filters
     from knowledge_layer.search import only_change_documents
 
-    extra = [clause for clause in (caller_filters, narrowing) if clause]
-    combined = extra[0] if len(extra) == 1 else ({"$and": extra} if extra else None)
-    return base_collection_filters(combined, changes=only_change_documents(files))
+    return base_collection_filters(narrowing, changes=only_change_documents(files))
 
 
 async def _candidate_counts(

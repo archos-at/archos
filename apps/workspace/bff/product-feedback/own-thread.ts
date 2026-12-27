@@ -1,4 +1,5 @@
 import 'server-only'
+import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { ConflictError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { ProductFeedback } from '@/lib/db/schema/product-feedback'
@@ -71,8 +72,9 @@ export async function getOwnProductFeedbackThread(
   const config = supportConfig()
   const live = await liveThread(row, config)
   const seenAt = new Date()
-  if (live && mine) await markOwnProductFeedbackSeen(session.organizationId, session.userId, row.id, seenAt)
-  const seen = live && mine ? { ...row, reporterSeenAt: seenAt } : row
+  const read = live !== null && mine && !actingReaderIsAgent()
+  if (read) await markOwnProductFeedbackSeen(session.organizationId, session.userId, row.id, seenAt)
+  const seen = read ? { ...row, reporterSeenAt: seenAt } : row
   return {
     report: toOwnSummary(seen, live?.ticket ?? null, config, session.userId),
     messages: threadMessages(row, live?.messages ?? [], config),

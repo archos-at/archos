@@ -1,0 +1,11 @@
+---
+# area: agents
+# date: 2026-12-23
+improvements:
+  - >
+    When the agent works with one of your connectors, the reasoning behind its answer now names what it did there, such
+    as "Create Notion pages".
+fixes:
+  - >
+    When the agent makes or finds something through one of your connectors, the link to it now stays in the answer. It
+    used to be removed.

@@ -70,13 +70,26 @@ export async function shelfFolders(session: AuthorizedSession, shelf: SharedShel
   }
 }
 
-export async function shelfDocTypes(organizationId: string, shelf: SharedShelf, folders: ShelfFolders) {
+async function shelfDocTypes(organizationId: string, shelf: SharedShelf, folders: ShelfFolders) {
   const sample = await listFiledDocuments(organizationId, shelf, SCREENED_ONLY)
   const enriched = await reconcileDocumentStatuses(sample, organizationId, 'read')
   const samples: FiledSample[] = enriched
     .filter((row) => hasPassedScreening(row) && !folders.isRestricted(row.folderId))
     .map((row) => ({ folderPath: folders.pathOf(row.folderId), tags: row.tags }))
   return docTypesByFolder(samples)
+}
+
+export const openFoldersOf = (folders: ShelfFolders) => folders.rows.filter((row) => !folders.isRestricted(row.id))
+
+export async function folderInputs(organizationId: string, shelf: SharedShelf, folders: ShelfFolders): Promise<FilingFolderInput[]> {
+  const docTypes = await shelfDocTypes(organizationId, shelf, folders)
+  return openFoldersOf(folders)
+    .slice(0, MAX_JUDGED_FOLDERS)
+    .map((row) => ({
+      path: row.path,
+      description: row.description,
+      docTypes: docTypes.get(folderPathKey(row.path)) ?? [],
+    }))
 }
 
 export async function conventionsFor(
@@ -171,19 +184,13 @@ export async function reviewUploadFiling(
   const [folders, documents] = await Promise.all([shelfFolders(session, shelf), batchDocuments(session, batch, basis)])
   const norms = await baseKnowledgeDocuments(organizationId, shelf, documents.all)
   const leftAlone = (row: Document) => folders.isRestricted(row.folderId) || norms.has(row.id)
-  const openFolders = folders.rows.filter((row) => !folders.isRestricted(row.id))
   const judgedDocuments = documents.judged
     .filter((row) => !leftAlone(row))
     .sort((a, b) => Number(a.folderId !== null) - Number(b.folderId !== null))
     .slice(0, MAX_JUDGED_DOCUMENTS)
   if (judgedDocuments.length === 0) return skipped('nothing-to-judge')
 
-  const docTypes = await shelfDocTypes(organizationId, shelf, folders)
-  const folderInputs: FilingFolderInput[] = openFolders.slice(0, MAX_JUDGED_FOLDERS).map((row) => ({
-    path: row.path,
-    description: row.description,
-    docTypes: docTypes.get(folderPathKey(row.path)) ?? [],
-  }))
+  const inputs = await folderInputs(organizationId, shelf, folders)
   const conventions =
     shelf.kind === 'project'
       ? await conventionsFor(session, shelf.projectId, folders.rows.map((row) => row.path), basis === 'content')
@@ -192,7 +199,7 @@ export async function reviewUploadFiling(
   const judgement = await judgeFiling(organizationId, {
     basis,
     locale: REASON_LOCALE,
-    folders: folderInputs,
+    folders: inputs,
     conventions,
     documents: judgedDocuments.map((row) => documentInput(row, folders, basis)),
     trace: { batchId: batch.id, projectId: batch.projectId, shelf: shelf.kind },

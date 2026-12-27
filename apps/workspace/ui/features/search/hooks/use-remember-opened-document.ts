@@ -17,6 +17,7 @@ export function useRememberOpenedDocument(owner: string | null): void {
       folderName: null,
       officeShelf: opened.shelf === 'office_shelf',
       href: documentHitHref(opened),
+      ...(opened.isPage && { page: true }),
     })
   }, [owner, opened])
 }

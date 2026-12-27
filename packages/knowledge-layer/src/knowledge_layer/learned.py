@@ -4,6 +4,7 @@ import logging
 from enum import StrEnum
 from typing import Any
 
+from agent.common.files_contract import Capture
 from agent.common.files_contract import Coverage
 from agent.common.files_contract import Document
 from agent.common.files_contract import DocumentFacts
@@ -97,6 +98,8 @@ def _write(document: DocumentSearchable) -> bool:
     from agent.knowledge.document_classification import MAX_TAGS
     from agent.knowledge.factory import adopt_document_id
     from agent.knowledge.factory import register_summary
+    from agent.knowledge.factory import set_document_added_at
+    from agent.knowledge.factory import set_document_capture
     from agent.knowledge.factory import set_document_folder_path
     from agent.knowledge.factory import set_document_page_count
     from agent.knowledge.factory import set_document_provenance
@@ -117,11 +120,15 @@ def _write(document: DocumentSearchable) -> bool:
     tags = [understood.tag, *understood.disciplines][:MAX_TAGS] if understood is not None else None
     register_summary(scope, name, summary, tags=tags, topics=understood.topics if understood else None, **key)
     _write_person_facts(document)
+    _write_mail_facts(document)
+    if document.reading.facts.added is not None:
+        set_document_added_at(scope, name, document.reading.facts.added, **key)
     pages = document.pages or (learned.coverage.pages if learned is not None else None)
     if not set_document_page_count(scope, name, pages or None, **key):
         raise NotWritten(f"the row of document {document.id} in {scope} was not written")
     sheet = normalise_revision_facts(learned.sheet.model_dump()) if learned and learned.sheet else None
     set_document_revision_facts(scope, name, sheet, **key)
+    set_document_capture(scope, name, _capture(learned.capture if learned is not None else None), **key)
     dossier = _dossier(understood)
     set_document_reading(
         scope,
@@ -148,6 +155,27 @@ def _write_person_facts(document: Document) -> None:
         set_document_tags_by_person(document.scope, document.name, person.tags, **key)
     if person.topics is not None:
         set_document_topics_by_person(document.scope, document.name, person.topics, **key)
+
+
+def _write_mail_facts(document: Document) -> None:
+    from agent.knowledge.factory_mail import set_document_mail_origin
+    from agent.knowledge.factory_mail import set_document_mail_thread
+
+    facts, key = document.reading.facts, {"document_id": document.id}
+    thread, origin = facts.mail_thread, facts.mail_origin
+    declared_without_them = facts.filed_mail and thread is None and origin is None
+    if declared_without_them:
+        return
+    set_document_mail_thread(document.scope, document.name, thread.model_dump() if thread else None, **key)
+    set_document_mail_origin(document.scope, document.name, origin.model_dump() if origin else None, **key)
+
+
+def _capture(photo: Capture | None) -> dict[str, Any] | None:
+    if photo is None:
+        return None
+    position = photo.position.model_dump() if photo.position is not None else {}
+    told = {"captured_at": photo.captured_at, **position, "camera": photo.camera}
+    return {fact: value for fact, value in told.items() if value is not None} or None
 
 
 def _is_corpus(scope: str) -> bool:

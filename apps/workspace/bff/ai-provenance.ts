@@ -72,29 +72,6 @@ export function aiProvenanceMarking(provenance: AiProvenance): AiProvenanceMarki
 }
 
 export function markingIsInBytes(bytes: Uint8Array, marking: AiProvenanceMarking): boolean {
-  return (
-    includesBytes(bytes, new TextEncoder().encode(marking)) ||
-    includesBytes(bytes, utf16beBytes(marking))
-  )
-}
-
-function utf16beBytes(text: string): Uint8Array {
-  const out = new Uint8Array(text.length * 2)
-  for (let index = 0; index < text.length; index += 1) {
-    const code = text.charCodeAt(index)
-    out[index * 2] = code >> 8
-    out[index * 2 + 1] = code & 0xff
-  }
-  return out
-}
-
-function includesBytes(haystack: Uint8Array, needle: Uint8Array): boolean {
-  if (needle.length === 0 || needle.length > haystack.length) return false
-  const last = haystack.length - needle.length
-  for (let start = 0; start <= last; start += 1) {
-    let matched = 0
-    while (matched < needle.length && haystack[start + matched] === needle[matched]) matched += 1
-    if (matched === needle.length) return true
-  }
-  return false
+  const held = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  return held.includes(marking) || held.includes(Buffer.from(marking, 'utf16le').swap16())
 }

@@ -1,6 +1,6 @@
 import 'server-only'
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
-import { userHoldsProjectPermission } from '@/lib/authz/project-membership'
+import { userHoldsAnyProjectPermission } from '@/lib/authz/any-project-permission'
 import type { UploadBatch } from '@/lib/db/schema/upload-batches'
 import { withTenant } from '@/lib/db/tenant-context'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
@@ -9,17 +9,10 @@ import { listProjectIdsTakingFiles } from './repository'
 
 const PROFILE_WRITE = ['project:memory:write', 'project:edit'] as const
 
-async function mayWriteProfile(organizationId: string, projectId: string, userId: string): Promise<boolean> {
-  for (const permission of PROFILE_WRITE) {
-    if (await userHoldsProjectPermission({ organizationId }, projectId, userId, permission)) return true
-  }
-  return false
-}
-
 export async function enqueueIntakeRead(organizationId: string, projectId: string, userId: string): Promise<boolean> {
   const session = await resolvePinnedRequesterSession({ userId, email: null, organizationId })
   if (!session) return false
-  if (!(await mayWriteProfile(organizationId, projectId, userId))) return false
+  if (!(await userHoldsAnyProjectPermission({ organizationId }, projectId, userId, PROFILE_WRITE))) return false
   const payload: ProjectIntakeReadPayload = { projectId, requester: requesterOf(session) }
   await withTenant({ organizationId }, () =>
     enqueueJob({

@@ -71,7 +71,7 @@ export default function DraftCardStatesPreview() {
   if (!ready) return null
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <div data-testid="draft-card-states-preview" className="flex min-h-screen flex-col items-center gap-10 bg-background p-4 sm:p-10">
         <Panel title="Abgelegt" note="Wer ablegt, segnet ab: die Datei liegt im Projekt, wie ein eigener Upload, ohne Freigabeschritt.">
           <FileDraftCard

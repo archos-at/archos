@@ -2,15 +2,19 @@ import 'server-only'
 import { and, asc, desc, eq, inArray, isNull, notInArray, or, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
+import { fromDayOn } from '@/lib/db/predicates'
 import { withTenant } from '@/lib/db/tenant-context'
+import { documentVersions } from '@/lib/db/schema/document-versions'
+import { pages } from '@/lib/db/schema/pages'
 import { projectFolders } from '@/lib/db/schema/project-folders'
-import { shelfFolderWhere, type DocumentShelf } from '../shelf'
-import { type DocumentLevelCursor, type DocumentLevelSort } from '../list-cursor'
+import { isPageRow } from '@/lib/pages/page-rows'
+import { projectShelf, shelfFolderWhere, type DocumentShelf } from '../shelf'
+import { CURSOR_TIMESTAMP_FORMAT, type DocumentLevelCursor, type DocumentLevelSort, type DocumentListCursor } from '../list-cursor'
 import type { DocumentLevelQuery } from '../list-query'
 import { DOCUMENT_READ_FAMILIES, declaredStatusesIn, type DocumentReadFamily } from '../document-status'
 import { documents } from '@/lib/db/schema/documents'
 import { nameKey } from '@/lib/search/query-syntax'
-import { boundListLimit, cursorCreatedAtColumn, documentListColumns, type DocumentListRow, listingWhere, type ListProjectDocumentsOptions } from './list'
+import { boundListLimit, cursorCreatedAtColumn, DOCUMENT_LIST_LIMIT, documentListColumns, type DocumentListRow, listingWhere, type ListProjectDocumentsOptions } from './list'
 
 export type ShelfReadFilters = Pick<ListProjectDocumentsOptions, 'authoredBy' | 'includeArchived' | 'hiddenFolderIds' | 'reader'>
 
@@ -29,10 +33,18 @@ export type CompleteLevelPage = (
 
 export const asRead: CompleteLevelPage = async (page) => page
 
+function lastEditOfPageOrNewestVersion(): SQL {
+  const page = sql`(SELECT ${pages.editedAt} FROM ${pages} WHERE ${pages.documentId} = ${documents.id} AND ${pages.organizationId} = ${documents.organizationId})`
+  const version = sql`(SELECT ${documentVersions.createdAt} FROM ${documentVersions} WHERE ${documentVersions.documentId} = ${documents.id} AND ${documentVersions.organizationId} = ${documents.organizationId} ORDER BY ${documentVersions.versionNumber} DESC LIMIT 1)`
+  return sql`coalesce(CASE WHEN ${isPageRow()} THEN ${page} END, ${version}, ${documents.createdAt})`
+}
+
 function levelSortKey(sort: DocumentLevelSort): SQL {
   switch (sort) {
     case 'added':
       return sql`${documents.createdAt}`
+    case 'edited':
+      return lastEditOfPageOrNewestVersion()
     case 'name':
       return sql`coalesce(${documents.displayName}, ${documents.filename}) COLLATE "natural_name"`
     case 'size':
@@ -44,6 +56,8 @@ function levelCursorValueColumn(sort: DocumentLevelSort): SQL<string> {
   switch (sort) {
     case 'added':
       return cursorCreatedAtColumn
+    case 'edited':
+      return sql<string>`to_char(${lastEditOfPageOrNewestVersion()} AT TIME ZONE 'UTC', ${CURSOR_TIMESTAMP_FORMAT})`
     case 'name':
       return sql<string>`coalesce(${documents.displayName}, ${documents.filename})`
     case 'size':
@@ -54,6 +68,7 @@ function levelCursorValueColumn(sort: DocumentLevelSort): SQL<string> {
 function levelCursorBound(cursor: DocumentLevelCursor): SQL {
   switch (cursor.sort) {
     case 'added':
+    case 'edited':
       return sql`(${cursor.value}::timestamp AT TIME ZONE 'UTC')`
     case 'name':
       return sql`${cursor.value}::text`
@@ -124,13 +139,14 @@ function folderPlaceWhere(shelf: DocumentShelf, organizationId: string, folderId
   return subtree ? folderSubtreeWhere(shelf, organizationId, folderId) : eq(documents.folderId, folderId)
 }
 
-function levelWhere(shelf: DocumentShelf, organizationId: string, { folderId, subtree, q, states, cursor }: DocumentLevelQuery): SQL[] {
+function levelWhere(shelf: DocumentShelf, organizationId: string, { folderId, subtree, q, states, since, cursor }: DocumentLevelQuery): SQL[] {
   const where: SQL[] = []
   if (folderId !== undefined) where.push(folderPlaceWhere(shelf, organizationId, folderId, subtree === true))
   const named = nameContains(q)
   if (named) where.push(named)
   const family = readFamilyWhere(states)
   if (family) where.push(family)
+  if (since) where.push(fromDayOn(documents.createdAt, since))
   if (cursor) where.push(afterDocumentLevelCursor(cursor))
   return where
 }
@@ -198,4 +214,22 @@ export async function listDocumentLevelPage(
       .limit(bounded + 1),
   )
   return readDocumentLevelPage(fetched, level, bounded)
+}
+
+export interface DocumentListPage {
+  rows: DocumentListRow[]
+  nextCursor: DocumentListCursor | null
+}
+
+export async function listProjectDocumentPage(
+  projectId: string,
+  organizationId: string,
+  { limit = DOCUMENT_LIST_LIMIT, cursor, ...filters }: ShelfReadFilters & { limit?: number; cursor?: DocumentListCursor },
+): Promise<DocumentListPage> {
+  const newestFirst = { sort: 'added', dir: 'desc' } as const
+  const { rows, nextCursor } = await listDocumentLevelPage(projectShelf(projectId), organizationId, {
+    ...filters,
+    level: { ...newestFirst, limit, cursor: cursor && { ...newestFirst, value: cursor.createdAt, id: cursor.id } },
+  })
+  return { rows, nextCursor: nextCursor && { createdAt: nextCursor.value, id: nextCursor.id } }
 }

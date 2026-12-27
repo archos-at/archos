@@ -1,8 +1,9 @@
 import type { ComponentProps } from 'react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@/test-utils'
+import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
+import { withSomethingOpening } from '@/components/motion/once-still.fixtures'
 import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
 import type { ShelfSummary } from '@/lib/documents/shelf-summary-types'
 import type { FileItem, FolderItem } from '../file-types'
@@ -85,6 +86,12 @@ describe('FolderBrief — the numbers add up', () => {
     expect(screen.queryByTestId('folder-brief-state-readable')).not.toBeInTheDocument()
     expect(screen.getByTestId('folder-brief-state-unindexed')).toHaveTextContent('1 more not in the knowledge base')
     expect(brief.textContent?.match(/\b2\b/g)).toHaveLength(1)
+  })
+
+  it('says a document is being read while it is, never that it is not read beside a row that says it is being read', () => {
+    renderBrief([file({ filename: 'Haus.ifc', status: 'processing' })], { missing: null })
+    expect(screen.getByTestId('folder-brief-toggle')).toHaveTextContent('The document is being read')
+    expect(screen.queryByText(/not read yet/)).not.toBeInTheDocument()
   })
 
   it('counts one document with three Fassungen once, and never asks to re-read a replaced one', () => {
@@ -200,6 +207,21 @@ describe('FolderBrief — what it found', () => {
     renderBrief(READ, { missing: null, collapsed: true, onCollapsedChange, findings })
     expect(onCollapsedChange).toHaveBeenCalledWith(false)
     window.history.replaceState(null, '', '#')
+  })
+
+  it('goes to the findings once the brief has opened as far as it will, not while it grows', async () => {
+    window.history.replaceState(null, '', '#document-findings')
+    const opening = withSomethingOpening()
+    try {
+      renderBrief(READ, { missing: null, findings })
+      await waitFor(() => expect(opening.lookedAt).toHaveBeenCalled())
+      expect(opening.goTo).not.toHaveBeenCalled()
+      opening.finish()
+      await waitFor(() => expect(opening.goTo).toHaveBeenCalledWith({ block: 'start' }))
+    } finally {
+      opening.restore()
+      window.history.replaceState(null, '', '#')
+    }
   })
 
   it('speaks for a folder without the project’s findings, and names how far it reaches, not the folder the title names', () => {

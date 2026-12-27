@@ -12,7 +12,7 @@ export async function runAgentWakeStop(
   _attempt: JobAttempt
 ): Promise<void> {
   const wake = await findWake(organizationId, payload.wakeId)
-  if (wake && wake.status !== 'started') return
+  if (wake && wake.status !== 'started' && wake.status !== 'suppressed') return
 
   const secret = process.env.INTERNAL_API_TOKEN
   if (!secret) throw new Error('INTERNAL_API_TOKEN is not set: a stop cannot sign its socket')

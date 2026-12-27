@@ -41,39 +41,9 @@ _PASSAGES_KEY = "passages"
 
 
 def _entry_from_cached(item: dict[str, Any]) -> SourceEntry:
-    return SourceEntry(
-        url=item.get("url"),
-        title=item.get("title"),
-        citation_key=item.get("citation_key"),
-        source_type=item.get("source_type", ""),
-        tool_name=item.get("tool_name", ""),
-        collection=item.get("collection"),
-        shelf=item.get("shelf"),
-        document_id=item.get("document_id"),
-        folder_path=item.get("folder_path"),
-        doc_class=item.get("doc_class"),
-        authored_by=item.get("authored_by"),
-        source_format=item.get("source_format"),
-        chunk_text=item.get("chunk_text"),
-        clause=item.get("clause", item.get("punkt")),
-        score=item.get("score"),
-        regions=[region for region in map(SourceRegion.from_cached, item.get("regions") or []) if region is not None],
-        read=item.get("read"),
-        page_end=item.get("page_end"),
-        project_id=item.get("project_id"),
-        project_name=item.get("project_name"),
-        project_status=item.get("project_status"),
-        project_federal_state_note=item.get("project_federal_state_note"),
-        work_id=item.get("work_id"),
-        edition_id=item.get("edition_id"),
-        public_url=item.get("public_url"),
-        retrieved_at=item.get("retrieved_at"),
-        revision_index=item.get("revision_index"),
-        revision_date=item.get("revision_date"),
-        version_id=item.get("version_id"),
-        version_number=item.get("version_number"),
-        content_hash=item.get("content_hash"),
-    )
+    known = {field.name: item[field.name] for field in dataclasses.fields(SourceEntry) if field.name in item}
+    regions = map(SourceRegion.from_cached, item.get("regions") or [])
+    return SourceEntry(**{**known, "regions": [region for region in regions if region is not None]})
 
 
 def _registry_from_cached_entries(entries: Any) -> SourceRegistry:

@@ -3,6 +3,7 @@
 import { createContext, useContext, type FC, type ReactNode } from 'react'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import { documentTitle } from '@/lib/documents/display-name'
 import { cn } from '@/lib/utils'
 import { motion, springPress } from '@/components/motion'
 import { HoverPeekPanel } from '@/components/ui/hover-peek-panel'
@@ -86,7 +87,7 @@ const FileReferenceChip: FC<{
           peek.dismiss()
           openFile(stored)
         }}
-        aria-label={t(askable ? 'fileReference.openAskAria' : 'fileReference.openAria', { name: stored.file.filename })}
+        aria-label={t(askable ? 'fileReference.openAskAria' : 'fileReference.openAria', { name: documentTitle(stored.file) })}
         className={FILE_REFERENCE_CLASS}
       >
         <FileGlyph contentType={stored.file.contentType} fileName={stored.file.filename} />

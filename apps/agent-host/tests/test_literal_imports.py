@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import ast
+import importlib
+import importlib.util
 from pathlib import Path
+from types import ModuleType
 
 REPO = Path(__file__).resolve().parents[3]
 SCANNED = (REPO / "apps/agent-host/src", REPO / "packages/agent/src")
@@ -59,3 +62,33 @@ def test_the_check_catches_a_computed_name():
     )
 
     assert _imports_by_value(ast.parse(source)) == [3, 4, 5]
+
+
+def _lazy_packages() -> dict[str, ModuleType]:
+    inits = (path for root in REPO.glob("packages/*/src") for path in root.rglob("__init__.py"))
+    lazy = (path for path in inits if "lazy_exports(__name__" in path.read_text(encoding="utf-8"))
+    names = (".".join(path.parent.relative_to(REPO).parts[3:]) for path in lazy)
+    return {name: importlib.import_module(name) for name in names}
+
+
+def test_a_package_that_re_exports_lazily_has_every_name_somebody_imports_from_it():
+    packages = _lazy_packages()
+    assert "agent.common" in packages
+
+    def has(name: str, imported: str) -> bool:
+        package = packages[name]
+        known = {*vars(package), *getattr(package, "_LAZY", ())}
+        return imported in known or importlib.util.find_spec(f"{name}.{imported}") is not None
+
+    missing = []
+    for path in sorted(path for root in REPO.glob("*/*/src") for path in root.rglob("*.py")):
+        nodes = [
+            node for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))) if isinstance(node, ast.ImportFrom)
+        ]
+        found = [
+            (node, alias.name) for node in nodes if node.module in packages and not node.level for alias in node.names
+        ]
+        missing += [
+            f"{path.relative_to(REPO)}:{node.lineno} {name}" for node, name in found if not has(node.module, name)
+        ]
+    assert not missing, f"an import inside a function whose ImportError may be swallowed: {missing}"

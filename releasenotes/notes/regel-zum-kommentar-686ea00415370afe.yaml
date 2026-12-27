@@ -1,0 +1,8 @@
+---
+# area: building-law
+# date: 2026-12-23
+improvements:
+  - >
+    When a search finds only the commentary on a rule, it now shows you the
+    rule itself as well, right before the commentary. You can quote the binding
+    text without looking it up separately.

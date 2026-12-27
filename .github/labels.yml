@@ -46,10 +46,6 @@
   color: "d93f0b"
   description: "Migration drops an old shape on purpose; prod is past every reader of it (ci/migration_contract.py)"
 
-- name: answer-suite
-  color: "5319e7"
-  description: "No CI reads this label; run task be:eval:answer-suite and attach the report to the PR"
-
 - name: stale
   color: "cfd3d7"
   description: "No activity for 7 days; stale-prs.yml closes it 3 days later unless it is touched"

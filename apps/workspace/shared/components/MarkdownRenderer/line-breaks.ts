@@ -1,4 +1,5 @@
 import type { PhrasingContent, Root, RootContent, Text } from 'mdast'
+import { withLineBreaks } from '@/lib/text/line-break-tags'
 
 const linesOf = (node: Text): PhrasingContent[] =>
   node.value
@@ -15,5 +16,7 @@ function breakLinesIn(parent: { children: RootContent[] }): void {
     return [child]
   })
 }
+
+export const remarkLineBreaks = () => (tree: Root) => void withLineBreaks(tree)
 
 export const remarkKeepLineBreaks = () => (tree: Root) => breakLinesIn(tree)

@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
+import { ReceiptWord } from '@/components/motion/swap'
 import { useAuth } from '@/adapters/auth'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
@@ -162,7 +163,7 @@ function Kept({ entry }: { entry: KeptText }): JSX.Element {
       <p className="max-h-32 overflow-y-auto break-words whitespace-pre-wrap">{entry.text}</p>
       <div className="flex gap-2">
         <Button type="button" size="sm" variant="secondary" data-attr="kept-text-copy" onClick={() => void copy()}>
-          {t(copied ? 'waitingText.copied' : 'waitingText.copy')}
+          <ReceiptWord done={copied} word={t('waitingText.copy')} doneWord={t('waitingText.copied')} />
         </Button>
         <Button type="button" size="sm" variant="ghost" data-attr="kept-text-discard" onClick={() => discardKept(entry)}>
           {t('waitingText.discard')}

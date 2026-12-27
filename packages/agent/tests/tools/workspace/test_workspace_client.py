@@ -186,7 +186,7 @@ async def test_a_run_outside_a_conversation_names_no_answer(monkeypatch, sent) -
 async def test_two_functions_reach_the_servers_four_tools(monkeypatch, sent) -> None:
     bind(monkeypatch, turn_of("anna"))
     await workspace.run_search("x", domain="projects", limit=3)
-    await workspace.run_call("describe-operation", {"name": "a", "field": "body.files"})
+    await workspace.run_call("describe-operation", {"name": "a", "field": "body.files", "variant": "preview"})
     await workspace.run_call("a")
     await workspace.run_call("report-missing-operation", {"body": {"description": "cannot do b", "category": ""}})
 
@@ -194,8 +194,28 @@ async def test_two_functions_reach_the_servers_four_tools(monkeypatch, sent) -> 
     assert names == ["search-operations", "describe-operation", "call-operation", "report-missing-operation"]
     arguments = [json.loads(r.data)["params"]["arguments"] for r in sent]
     assert arguments[0] == {"query": "x", "limit": 3, "domain": "projects"}
-    assert arguments[1] == {"name": "a", "field": "body.files"}
+    assert arguments[1] == {"name": "a", "field": "body.files", "variant": "preview"}
     assert arguments[3] == {"description": "cannot do b"}
+
+
+async def test_a_described_variant_reaches_the_server(monkeypatch, sent) -> None:
+    bind(monkeypatch, turn_of("anna"))
+    await workspace.run_call("describe-operation", {"name": "a", "variant": "preview"})
+
+    (request,) = sent
+    assert json.loads(request.data)["params"]["arguments"] == {"name": "a", "variant": "preview"}
+
+
+@pytest.mark.parametrize("wrapped", ["call_operation", "call-operation"])
+async def test_a_call_wrapped_in_a_call_runs_the_inner_operation(monkeypatch, sent, wrapped) -> None:
+    bind(monkeypatch, turn_of("anna"))
+    await workspace.call_operation(wrapped, {"name": "a", "input": {"view": "overview"}})
+
+    (request,) = sent
+    params = json.loads(request.data)["params"]
+    assert params["name"] == "call-operation"
+    assert params["arguments"]["name"] == "a"
+    assert params["arguments"]["input"]["view"] == "overview"
 
 
 @pytest.mark.parametrize("headers", [{}, {"x-request-context": "h"}, {"x-request-context-sig": "s"}])
@@ -260,6 +280,62 @@ async def test_a_call_whose_answer_was_lost_is_never_reported_as_not_done(monkey
 
     assert "Nothing was changed" not in text
     assert "may have been made" in text
+
+
+@pytest.mark.parametrize(
+    "ask",
+    [
+        lambda: workspace.run_call("project-get", {}),
+        lambda: workspace.run_search("x"),
+    ],
+)
+async def test_a_read_that_did_not_get_through_may_be_tried_again(monkeypatch, sent, ask) -> None:
+    def _down(request: Any, timeout: float) -> _Response:
+        raise OSError("connection refused")
+
+    monkeypatch.setattr(bff_http._opener, "open", _down)
+    bind(monkeypatch, turn_of("anna"))
+
+    text = await ask()
+
+    assert "You may try once more" in text
+    assert "do not repeat" not in text
+
+
+def _answer_lost(request: Any, timeout: float) -> _Response:
+    raise TimeoutError("timed out")
+
+
+@pytest.mark.parametrize(
+    "name", ["project-cleanup-propose", "project-consistency-check", "skill-review", "document-look"]
+)
+async def test_a_read_that_starts_a_model_is_not_offered_again(monkeypatch, sent, name) -> None:
+    monkeypatch.setattr(bff_http._opener, "open", _answer_lost)
+    bind(monkeypatch, turn_of("anna"))
+
+    text = await workspace.run_call(name, {})
+
+    assert "Do not repeat the call" in text
+    assert "try once more" not in text
+    assert "may have been made" not in text
+
+
+@pytest.mark.parametrize("name", ["knowledge-search", "passage-read", "files-browse"])
+async def test_a_search_of_the_office_knowledge_is_a_read(monkeypatch, sent, name) -> None:
+    monkeypatch.setattr(bff_http._opener, "open", _answer_lost)
+    bind(monkeypatch, turn_of("anna"))
+
+    assert "You may try once more" in await workspace.run_call(name, {})
+
+
+async def test_an_unknown_operation_is_treated_as_one_that_writes(monkeypatch, sent) -> None:
+    def _lost(request: Any, timeout: float) -> _Response:
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(bff_http._opener, "open", _lost)
+    bind(monkeypatch, turn_of("anna"))
+
+    assert "do not repeat the call" in await workspace.run_call("something-new", {})
 
 
 def test_an_event_stream_answer_is_read() -> None:

@@ -6,7 +6,7 @@ vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
 const nav = vi.hoisted(() => ({ params: new URLSearchParams(), replace: vi.fn() }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: nav.replace, back: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
-  usePathname: () => '/app/projects/proj_1/files/open-points',
+  usePathname: () => '/app/projects/proj_1/open-points',
   useSearchParams: () => nav.params,
 }))
 
@@ -15,7 +15,8 @@ import { render, screen, within } from '@/test-utils'
 import { captureDownloads } from '@/test-utils/downloads'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import type { ProjectMarksResponse, ProjectMarkView } from '@/lib/annotations/project-types'
-import { SectionActionsInline } from '@/components/shell/project-section-frame'
+import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
+import { UndecidedLine } from '@/features/decisions/components/undecided-line'
 import { OpenPointsPanel } from './open-points-panel'
 import { TOOL_ROW_SEARCH_CLASS } from '../file-search-bar'
 
@@ -23,6 +24,8 @@ const mark = (overrides: Partial<ProjectMarkView> = {}): ProjectMarkView => ({
   id: `${overrides.documentId ?? 'doc_a'}_${overrides.number ?? 1}`,
   documentId: 'doc_a',
   documentName: 'Grundriss EG.pdf',
+  projectId: 'proj_1',
+  projectName: 'Wohnhaus Lend',
   number: 1,
   page: 2,
   shape: 'point',
@@ -68,6 +71,11 @@ const PAGE: ProjectMarksResponse = {
   nextCursor: null,
 }
 
+const ISSUE = {
+  id: 'i1', projectId: 'proj_1', projectName: 'Wohnhaus Lend', number: 1, body: 'Fluchtweg zu lang', status: 'open' as const, assigneeUserId: null, assigneeName: null, dueOn: null,
+  createdBy: 'anna', createdByName: 'Anna', createdAt: '2026-12-20T10:00:00.000Z', closedByName: null, closedAt: null,
+}
+
 const fetchMock = vi.fn()
 const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 
@@ -80,17 +88,20 @@ beforeEach(() => {
   Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:protokoll'), revokeObjectURL: vi.fn() })
 })
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.stubEnv('TZ', 'UTC')
+})
 
 const show = (initial: ProjectMarksResponse | null = PAGE) =>
   render(
-    <SectionActionsInline>
+    <ProjectSectionFrame projectId="proj_1" projectName="Lend" pathname="/app/projects/proj_1/open-points">
       <OpenPointsPanel projectId="proj_1" currentUserId="user_anna" initial={initial} />
-    </SectionActionsInline>
+    </ProjectSectionFrame>
   )
 
 const backOf = (href: string | null) => new URL(href ?? '', 'https://example.test').searchParams.get('back')
-const HERE = '/app/projects/proj_1/files/open-points'
+const HERE = '/app/projects/proj_1/open-points'
 
 describe('OpenPointsPanel', () => {
   it('groups the marks by document, each row a link into that document’s review at the mark', () => {
@@ -119,7 +130,7 @@ describe('OpenPointsPanel', () => {
     fetchMock.mockImplementation(async () => answer({ marks: [PAGE.marks[2]], nextCursor: null }))
     show()
     expect(screen.getAllByTestId('open-point-row')).toHaveLength(3)
-    expect(fetchMock).toHaveBeenCalledWith('/api/projects/proj_1/annotations', { method: 'GET' })
+    expect(fetchMock).toHaveBeenCalledWith('/api/issues?projectId=proj_1', { method: 'GET' })
     await vi.waitFor(() => expect(screen.getAllByTestId('open-point-row')).toHaveLength(1))
   })
 
@@ -139,7 +150,7 @@ describe('OpenPointsPanel', () => {
     const user = userEvent.setup()
     show()
     await vi.waitFor(() => expect(screen.getAllByTestId('open-point-row')).toHaveLength(3))
-    expect(fetchMock).toHaveBeenCalledWith('/api/projects/proj_1/annotations?assignee=me', { method: 'GET' })
+    expect(fetchMock).toHaveBeenCalledWith('/api/issues?projectId=proj_1&assignee=me', { method: 'GET' })
 
     await user.click(screen.getByTestId('open-points-due-overdue'))
     expect(replaceState).toHaveBeenLastCalledWith(null, '', `${HERE}?assignee=me&due=overdue`)
@@ -148,6 +159,15 @@ describe('OpenPointsPanel', () => {
       expect(backOf(screen.getAllByTestId('open-point-row')[0].getAttribute('href'))).toBe(`${HERE}?assignee=me&due=overdue`)
     )
     replaceState.mockRestore()
+  })
+
+  it('says which words of a text a mark is about, where a mark on a sheet says its page', () => {
+    const onWords = mark({ number: 5, page: 1, passage: { exact: 'Die Tür ist 80 cm breit', prefix: '', suffix: '' } })
+    show({ marks: [onWords, mark({ number: 6 })], issues: [], nextCursor: null })
+
+    expect(screen.getAllByTestId('mark-row-words').map((words) => words.textContent)).toEqual(['Die Tür ist 80 cm breit'])
+    expect(screen.queryByText('Page 1')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('review-row-meta')[1]).toHaveTextContent('Page 2')
   })
 
   it('names each row by its number and state for a screen reader, as the review list does', () => {
@@ -172,7 +192,7 @@ describe('OpenPointsPanel', () => {
     expect(screen.getByTestId('open-points-assignee-me')).toHaveTextContent('For you')
     await user.click(screen.getByTestId('open-points-assignee-me'))
 
-    expect(fetchMock).toHaveBeenCalledWith('/api/projects/proj_1/annotations?assignee=me', { method: 'GET' })
+    expect(fetchMock).toHaveBeenCalledWith('/api/issues?projectId=proj_1&assignee=me', { method: 'GET' })
     expect(await screen.findByText('Nothing in this selection')).toBeInTheDocument()
   })
 
@@ -188,11 +208,14 @@ describe('OpenPointsPanel', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it('says the day a handed over point was made on the reader’s clock, as its dialog does', () => {
+    vi.stubEnv('TZ', 'Europe/Vienna')
+    show({ marks: [], issues: [{ ...ISSUE, createdAt: '2026-05-04T22:30:00.000Z' }], nextCursor: null })
+    expect(screen.getByTestId('issue-row')).toHaveTextContent('May 5, 2026')
+  })
+
   it('lists the points handed over from chats, and opens one with its answer and no way into a closed chat', async () => {
-    const issue = {
-      id: 'i1', projectId: 'proj_1', number: 1, body: 'Fluchtweg zu lang', status: 'open' as const, assigneeUserId: null, assigneeName: null, dueOn: null,
-      createdBy: 'anna', createdByName: 'Anna', createdAt: '2026-12-20T10:00:00.000Z', closedByName: null, closedAt: null,
-    }
+    const issue = ISSUE
     const list = { marks: [], issues: [issue], nextCursor: null }
     let replyFails = false
     const said = (id: string, body: string, createdByName: string) => ({ id, body, createdBy: createdByName.toLowerCase(), createdByName, byAgent: false, createdAt: issue.createdAt })
@@ -231,6 +254,14 @@ describe('OpenPointsPanel', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/projects/proj_1/issues/i1', expect.objectContaining({ body: JSON.stringify({ status: 'resolved', expectedStatus: 'open' }) }))
   })
 
+  it('does not call it all clear while decisions wait', () => {
+    fetchMock.mockImplementation(async () => answer({ marks: [], nextCursor: null }))
+    render(<OpenPointsPanel projectId="proj_1" currentUserId="user_1" initial={{ marks: [], issues: [], nextCursor: null }} alsoOpen={<UndecidedLine projectId="proj_1" questions={2} unconfirmed={1} />} />)
+    expect(screen.queryByText('Nothing open')).not.toBeInTheDocument()
+    expect(screen.queryByText('No open points')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Under Decisions: 2 open questions, one not confirmed yet' })).toHaveAttribute('href', '/app/projects/proj_1/files/decisions?undecided')
+  })
+
   it('says nothing is open when the project has nothing open', async () => {
     fetchMock.mockImplementation(async () => answer({ marks: [], nextCursor: null }))
     show({ marks: [], issues: [], nextCursor: null })
@@ -249,7 +280,7 @@ describe('OpenPointsPanel', () => {
 
     await user.click(screen.getByTestId('load-more-button'))
 
-    expect(fetchMock).toHaveBeenCalledWith('/api/projects/proj_1/annotations?cursor=abc', { method: 'GET' })
+    expect(fetchMock).toHaveBeenCalledWith('/api/issues?projectId=proj_1&cursor=abc', { method: 'GET' })
     await vi.waitFor(() => expect(screen.getAllByTestId('open-point-row')).toHaveLength(4))
     expect(screen.getAllByTestId('open-points-document')).toHaveLength(2)
   })
@@ -303,9 +334,9 @@ describe('filing the project’s Protokoll', () => {
   }
   const showFiling = () =>
     render(
-      <SectionActionsInline>
+      <ProjectSectionFrame projectId="proj_1" projectName="Lend" pathname="/app/projects/proj_1/open-points">
         <OpenPointsPanel projectId="proj_1" currentUserId="user_anna" initial={PAGE} filing={{ projectName: 'Lend' }} />
-      </SectionActionsInline>
+      </ProjectSectionFrame>
     )
 
   it('files the Protokoll the filters show into the project root, through the upload, named after the project and the day', async () => {

@@ -14,7 +14,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }))
 
-const NOTES = { ...mockFile, id: 'doc-md', filename: 'Brandschutz.md', displayName: null, contentType: 'text/markdown' }
+const NOTES = { ...mockFile, id: 'doc-md', filename: 'Brandschutz.md', displayName: null, contentType: 'text/markdown', authoredBy: 'agent' as const }
 const CLAUSE = 'Die Fluchtweglänge darf 40 m nicht überschreiten.'
 
 const answer = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as Response

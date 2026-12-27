@@ -6,7 +6,6 @@ import pytest
 from agent.common.prompt_utils import PromptError
 from agent.common.prompt_utils import load_prompt
 from agent.common.prompt_utils import render_prompt_template
-from agent.common.source_kinds import Shelf
 
 
 class TestLoadPrompt:
@@ -29,11 +28,3 @@ class TestRenderPromptTemplate:
             render_prompt_template(template)
 
         assert "Failed to render template" in str(exc_info.value)
-
-    def test_empty_docs_still_show_in_scope_empty_office_shelf(self, monkeypatch):
-        from agent.knowledge import inventory as inventory_mod
-
-        monkeypatch.setattr(inventory_mod, "in_scope_shelves_from_context", lambda: [Shelf.OFFICE_SHELF, Shelf.BASE])
-        rendered = render_prompt_template("{{ document_inventory }}", available_documents=[])
-        assert "### Bürobibliothek" in rendered
-        assert "empty" in rendered.lower()

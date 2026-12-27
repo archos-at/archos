@@ -20,6 +20,7 @@ import {
   Scissors,
   Trash2,
   Undo2,
+  UserRound,
   FolderKanban,
   Keyboard,
   ListOrdered,
@@ -34,7 +35,9 @@ import {
   X,
 } from 'lucide-react'
 
-import { jumpSections, type ProjectSectionFlags } from './project-sections'
+import { jumpSections, type ProjectSectionFlags, type ProjectSectionKey } from './project-sections'
+import { NEW_PERSONAL_CHAT_HREF, PERSONAL_CHAT_PATH, PERSONAL_SHELF_PATH } from './rail-mode'
+import type { RailSide } from './rail-side'
 
 export type ShortcutIcon = ComponentType<{ className?: string }>
 
@@ -61,6 +64,9 @@ export const LEADER_KEY = 'g'
 
 export const LEADER_TIMEOUT_MS = 1500
 
+/** Whoever knows the second key has pressed it by now; whoever waits is shown it. */
+export const JUMP_HINTS_AFTER_MS = 180
+
 const MODIFIER_KEYS: ReadonlySet<string> = new Set([
   'Alt',
   'AltGraph',
@@ -84,7 +90,6 @@ export function isModifierKey(key: string): boolean {
 }
 
 export interface ShortcutFlags extends ProjectSectionFlags {
-  canViewOrganization?: boolean
   inboundMail?: boolean
 }
 
@@ -92,31 +97,42 @@ export interface JumpTarget {
   key: string
   label: { namespace: 'nav' | 'collaboration' | 'shortcuts'; key: string }
   href: (projectId: string | null) => string | null
+  /** Where the same key leads on the personal side, for a section that has its counterpart there. */
+  personalHref?: string
   scoped: boolean
   icon: ShortcutIcon
 }
 
-function globalJumpTargets(flags: ShortcutFlags): JumpTarget[] {
-  const targets: JumpTarget[] = [
-    {
-      key: 'p',
-      label: { namespace: 'nav', key: 'projectSwitcher.allProjects' },
-      href: () => '/app/projects',
-      scoped: false,
-      icon: FolderKanban,
-    },
-  ]
-  if (flags.canViewOrganization) {
-    targets.push({
-      key: 'o',
-      label: { namespace: 'nav', key: 'userMenu.organization' },
-      href: () => '/app/organization',
-      scoped: false,
-      icon: Building2,
-    })
-  }
-  return targets
+export const PERSONAL_JUMP_KEY = 'm'
+
+const PERSONAL_COUNTERPART: Partial<Record<ProjectSectionKey, string>> = {
+  chat: NEW_PERSONAL_CHAT_HREF,
+  files: PERSONAL_SHELF_PATH,
 }
+
+const OFFICE_JUMP_TARGETS: readonly JumpTarget[] = [
+  {
+    key: PERSONAL_JUMP_KEY,
+    label: { namespace: 'nav', key: 'railModePersonal' },
+    href: () => PERSONAL_CHAT_PATH,
+    scoped: false,
+    icon: UserRound,
+  },
+  {
+    key: 'p',
+    label: { namespace: 'nav', key: 'projectSwitcher.allProjects' },
+    href: () => '/app/projects',
+    scoped: false,
+    icon: FolderKanban,
+  },
+  {
+    key: 'o',
+    label: { namespace: 'nav', key: 'userMenu.organization' },
+    href: () => '/app/organization',
+    scoped: false,
+    icon: Building2,
+  },
+]
 
 export function jumpTargets(flags: ShortcutFlags): JumpTarget[] {
   const sections: JumpTarget[] = jumpSections(flags).map((section) => ({
@@ -127,48 +143,23 @@ export function jumpTargets(flags: ShortcutFlags): JumpTarget[] {
       if (!projectId) return null
       return section.segment ? `/app/projects/${projectId}/${section.segment}` : `/app/projects/${projectId}`
     },
+    personalHref: PERSONAL_COUNTERPART[section.key],
     scoped: !section.href,
     icon: section.icon,
   }))
 
-  return [...globalJumpTargets(flags), ...sections]
-}
-
-if (process.env.NODE_ENV !== 'production') {
-  const keys = jumpTargets({
-    canViewOrganization: true,
-    showKnowledge: true,
-    canAccessOfficeShelf: true,
-    canAccessOfficeStandards: true,
-    canCollaborate: true,
-    canAccessInbox: true,
-  }).map((target) => target.key)
-  const duplicate = keys.find((key, index) => keys.indexOf(key) !== index)
-  if (duplicate) {
-    throw new Error(`[shortcuts] duplicate leader key "${LEADER_KEY} ${duplicate}"`)
-  }
+  return [...OFFICE_JUMP_TARGETS, ...sections]
 }
 
 export function resolveJump(
   key: string,
   flags: ShortcutFlags,
-  projectId: string | null,
+  side: RailSide | null,
 ): string | null {
   const target = jumpTargets(flags).find((candidate) => candidate.key === key.toLowerCase())
-  return target ? target.href(projectId) : null
+  if (!target) return null
+  return target.href(side?.projectId ?? null) ?? (side?.mode === 'personal' ? (target.personalHref ?? null) : null)
 }
-
-export type ShortcutOwner =
-  | 'shell'
-  | 'composer'
-  | 'prompt'
-  | 'overlay'
-  | 'review'
-  | 'inbox'
-  | 'search'
-  | 'inboundMail'
-  | 'files'
-  | 'model'
 
 export type ShortcutGroupId = 'general' | 'navigation' | 'chat' | 'search' | 'files' | 'model' | 'review' | 'inbox' | 'inboundMail'
 
@@ -176,14 +167,12 @@ export interface ShortcutRow {
   id: string
   label: { namespace: 'nav' | 'collaboration' | 'shortcuts'; key: string }
   keys: readonly KeySegment[]
-  owner: ShortcutOwner
   icon: ShortcutIcon
   gate?: keyof ShortcutFlags
 }
 
 export interface ShortcutSection {
   id: ShortcutGroupId
-  i18nKey: ShortcutGroupId
   rows: ShortcutRow[]
   note: boolean
 }
@@ -196,68 +185,58 @@ export function shortcutSections(flags: ShortcutFlags): ShortcutSection[] {
   const sections: ShortcutSection[] = [
     {
       id: 'general',
-      i18nKey: 'general',
       note: false,
       rows: [
         {
           id: 'palette',
           label: shortcutLabel('palette'),
           keys: [chord(MOD, 'K')],
-          owner: 'shell',
           icon: Command,
         },
         {
           id: 'cheatsheet',
           label: shortcutLabel('cheatsheet'),
           keys: [chord('?')],
-          owner: 'shell',
           icon: Keyboard,
         },
         {
           id: 'dismiss',
           label: shortcutLabel('dismiss'),
           keys: [chord('Esc')],
-          owner: 'overlay',
           icon: X,
         },
       ],
     },
     {
       id: 'navigation',
-      i18nKey: 'navigation',
       note: targets.some((target) => target.scoped),
       rows: targets.map((target) => ({
         id: `jump-${target.key}`,
         label: target.label,
         keys: [chord(LEADER_KEY.toUpperCase()), THEN, chord(target.key.toUpperCase())],
-        owner: 'shell' as const,
         icon: target.icon,
       })),
     },
     {
       id: 'chat',
-      i18nKey: 'chat',
       note: false,
       rows: [
         {
           id: 'sendMessage',
           label: shortcutLabel('sendMessage'),
           keys: [chord('Enter'), OR, chord(MOD, 'Enter')],
-          owner: 'composer',
           icon: CornerDownLeft,
         },
         {
           id: 'newLine',
           label: shortcutLabel('newLine'),
           keys: [chord('Shift', 'Enter')],
-          owner: 'composer',
           icon: WrapText,
         },
         {
           id: 'mention',
           label: shortcutLabel('mention'),
           keys: [chord('@')],
-          owner: 'composer',
           icon: AtSign,
           gate: 'canCollaborate',
         },
@@ -265,92 +244,84 @@ export function shortcutSections(flags: ShortcutFlags): ShortcutSection[] {
           id: 'reference',
           label: shortcutLabel('reference'),
           keys: [chord('#')],
-          owner: 'composer',
           icon: Hash,
         },
         {
           id: 'chooseOption',
           label: shortcutLabel('chooseOption'),
           keys: [chord('1'), RANGE, chord('9')],
-          owner: 'prompt',
           icon: ListOrdered,
         },
       ],
     },
     {
       id: 'search',
-      i18nKey: 'search',
       note: false,
       rows: [
-        { id: 'searchHitActions', label: shortcutLabel('searchHitActions'), keys: [chord('Shift', 'F10')], owner: 'search', icon: MoreHorizontal },
+        { id: 'searchHitActions', label: shortcutLabel('searchHitActions'), keys: [chord('Shift', 'F10')], icon: MoreHorizontal },
       ],
     },
     {
       id: 'files',
-      i18nKey: 'files',
       note: false,
       rows: [
-        { id: 'filesSelectAll', label: shortcutLabel('filesSelectAll'), keys: [chord(MOD, 'A')], owner: 'files', icon: SquareCheck },
-        { id: 'filesExtend', label: shortcutLabel('filesExtend'), keys: [chord('Shift', '↑'), OR, chord('Shift', '↓')], owner: 'files', icon: ArrowDownUp },
-        { id: 'filesClear', label: shortcutLabel('filesClear'), keys: [chord('Esc')], owner: 'files', icon: X },
-        { id: 'filesRename', label: shortcutLabel('filesRename'), keys: [chord('F2')], owner: 'files', icon: Pencil },
-        { id: 'filesDelete', label: shortcutLabel('filesDelete'), keys: [chord('⌦'), OR, chord('⌘', '⌫')], owner: 'files', icon: Trash2 },
-        { id: 'filesUp', label: shortcutLabel('filesUp'), keys: [chord('Alt', '↑'), OR, chord('⌫')], owner: 'files', icon: FolderUp },
-        { id: 'filesCut', label: shortcutLabel('filesCut'), keys: [chord(MOD, 'X'), THEN, chord(MOD, 'V')], owner: 'files', icon: Scissors },
-        { id: 'filesCopy', label: shortcutLabel('filesCopy'), keys: [chord(MOD, 'C'), THEN, chord(MOD, 'V')], owner: 'files', icon: Copy },
-        { id: 'filesCopyDrop', label: shortcutLabel('filesCopyDrop'), keys: [chord('Alt')], owner: 'files', icon: Copy },
-        { id: 'filesUndo', label: shortcutLabel('filesUndo'), keys: [chord(MOD, 'Z')], owner: 'files', icon: Undo2 },
+        { id: 'filesSelectAll', label: shortcutLabel('filesSelectAll'), keys: [chord(MOD, 'A')], icon: SquareCheck },
+        { id: 'filesExtend', label: shortcutLabel('filesExtend'), keys: [chord('Shift', '↑'), OR, chord('Shift', '↓')], icon: ArrowDownUp },
+        { id: 'filesClear', label: shortcutLabel('filesClear'), keys: [chord('Esc')], icon: X },
+        { id: 'filesRename', label: shortcutLabel('filesRename'), keys: [chord('F2')], icon: Pencil },
+        { id: 'filesDelete', label: shortcutLabel('filesDelete'), keys: [chord('⌦'), OR, chord('⌘', '⌫')], icon: Trash2 },
+        { id: 'filesUp', label: shortcutLabel('filesUp'), keys: [chord('Alt', '↑'), OR, chord('⌫')], icon: FolderUp },
+        { id: 'filesCut', label: shortcutLabel('filesCut'), keys: [chord(MOD, 'X'), THEN, chord(MOD, 'V')], icon: Scissors },
+        { id: 'filesCopy', label: shortcutLabel('filesCopy'), keys: [chord(MOD, 'C'), THEN, chord(MOD, 'V')], icon: Copy },
+        { id: 'filesCopyDrop', label: shortcutLabel('filesCopyDrop'), keys: [chord('Alt')], icon: Copy },
+        { id: 'filesUndo', label: shortcutLabel('filesUndo'), keys: [chord(MOD, 'Z')], icon: Undo2 },
       ],
     },
     {
       id: 'model',
-      i18nKey: 'model',
       note: false,
       rows: [
-        { id: 'modelAddPick', label: shortcutLabel('modelAddPick'), keys: [chord('Shift'), OR, chord(MOD)], owner: 'model', icon: SquareCheck },
-        { id: 'modelMarquee', label: shortcutLabel('modelMarquee'), keys: [chord(MOD)], owner: 'model', icon: SquareDashed },
-        { id: 'modelPan', label: shortcutLabel('modelPan'), keys: [chord('Shift')], owner: 'model', icon: Move },
-        { id: 'modelFit', label: shortcutLabel('modelFit'), keys: [chord('F')], owner: 'model', icon: Maximize2 },
-        { id: 'modelBack', label: shortcutLabel('modelBack'), keys: [chord('Esc')], owner: 'model', icon: Box },
+        { id: 'modelAddPick', label: shortcutLabel('modelAddPick'), keys: [chord('Shift'), OR, chord(MOD)], icon: SquareCheck },
+        { id: 'modelMarquee', label: shortcutLabel('modelMarquee'), keys: [chord(MOD)], icon: SquareDashed },
+        { id: 'modelPan', label: shortcutLabel('modelPan'), keys: [chord('Shift')], icon: Move },
+        { id: 'modelFit', label: shortcutLabel('modelFit'), keys: [chord('F')], icon: Maximize2 },
+        { id: 'modelBack', label: shortcutLabel('modelBack'), keys: [chord('Esc')], icon: Box },
       ],
     },
     {
       id: 'review',
-      i18nKey: 'review',
       note: false,
       rows: [
-        { id: 'filesStep', label: shortcutLabel('filesStep'), keys: [chord('←'), OR, chord('→')], owner: 'files', icon: ArrowLeftRight },
-        { id: 'reviewPoint', label: shortcutLabel('reviewPoint'), keys: [chord('C')], owner: 'review', icon: MessageSquarePlus },
-        { id: 'reviewRegion', label: shortcutLabel('reviewRegion'), keys: [chord('R')], owner: 'review', icon: SquareDashed },
-        { id: 'reviewAsk', label: shortcutLabel('reviewAsk'), keys: [chord('P')], owner: 'review', icon: Sparkles },
-        { id: 'reviewStep', label: shortcutLabel('reviewStep'), keys: [chord('J'), OR, chord('K')], owner: 'review', icon: ArrowDownUp },
-        { id: 'reviewSettle', label: shortcutLabel('reviewSettle'), keys: [chord('E')], owner: 'review', icon: CircleCheck },
-        { id: 'reviewDismiss', label: shortcutLabel('reviewDismiss'), keys: [chord('⌫')], owner: 'review', icon: Delete },
-        { id: 'reviewChat', label: shortcutLabel('reviewChat'), keys: [chord('/')], owner: 'review', icon: MessageCircle },
+        { id: 'filesStep', label: shortcutLabel('filesStep'), keys: [chord('←'), OR, chord('→')], icon: ArrowLeftRight },
+        { id: 'reviewPoint', label: shortcutLabel('reviewPoint'), keys: [chord('C')], icon: MessageSquarePlus },
+        { id: 'reviewRegion', label: shortcutLabel('reviewRegion'), keys: [chord('R')], icon: SquareDashed },
+        { id: 'reviewAsk', label: shortcutLabel('reviewAsk'), keys: [chord('P')], icon: Sparkles },
+        { id: 'reviewStep', label: shortcutLabel('reviewStep'), keys: [chord('J'), OR, chord('K')], icon: ArrowDownUp },
+        { id: 'reviewSettle', label: shortcutLabel('reviewSettle'), keys: [chord('E')], icon: CircleCheck },
+        { id: 'reviewDismiss', label: shortcutLabel('reviewDismiss'), keys: [chord('⌫')], icon: Delete },
+        { id: 'reviewChat', label: shortcutLabel('reviewChat'), keys: [chord('/')], icon: MessageCircle },
       ],
     },
     {
       id: 'inbox',
-      i18nKey: 'inbox',
       note: false,
       rows: [
-        { id: 'inboxStep', label: shortcutLabel('inboxStep'), keys: [chord('J'), OR, chord('K')], owner: 'inbox', icon: ArrowDownUp, gate: 'canAccessInbox' },
-        { id: 'inboxOpen', label: shortcutLabel('inboxOpen'), keys: [chord('Enter')], owner: 'inbox', icon: CornerDownLeft, gate: 'canAccessInbox' },
-        { id: 'inboxArchive', label: shortcutLabel('inboxArchive'), keys: [chord('E')], owner: 'inbox', icon: Archive, gate: 'canAccessInbox' },
-        { id: 'inboxToggleRead', label: shortcutLabel('inboxToggleRead'), keys: [chord('U')], owner: 'inbox', icon: MailOpen, gate: 'canAccessInbox' },
+        { id: 'inboxStep', label: shortcutLabel('inboxStep'), keys: [chord('J'), OR, chord('K')], icon: ArrowDownUp, gate: 'canAccessInbox' },
+        { id: 'inboxOpen', label: shortcutLabel('inboxOpen'), keys: [chord('Enter')], icon: CornerDownLeft, gate: 'canAccessInbox' },
+        { id: 'inboxArchive', label: shortcutLabel('inboxArchive'), keys: [chord('E')], icon: Archive, gate: 'canAccessInbox' },
+        { id: 'inboxToggleRead', label: shortcutLabel('inboxToggleRead'), keys: [chord('U')], icon: MailOpen, gate: 'canAccessInbox' },
       ],
     },
     {
       id: 'inboundMail',
-      i18nKey: 'inboundMail',
       note: false,
       rows: [
-        { id: 'inboundMailStep', label: shortcutLabel('inboundMailStep'), keys: [chord('J'), OR, chord('K')], owner: 'inboundMail', icon: ArrowDownUp, gate: 'inboundMail' },
-        { id: 'inboundMailOpen', label: shortcutLabel('inboundMailOpen'), keys: [chord('Enter')], owner: 'inboundMail', icon: CornerDownLeft, gate: 'inboundMail' },
-        { id: 'inboundMailSelect', label: shortcutLabel('inboundMailSelect'), keys: [chord('X')], owner: 'inboundMail', icon: SquareCheck, gate: 'inboundMail' },
-        { id: 'inboundMailPreview', label: shortcutLabel('inboundMailPreview'), keys: [chord('Space')], owner: 'inboundMail', icon: Eye, gate: 'inboundMail' },
-        { id: 'inboundMailFile', label: shortcutLabel('inboundMailFile'), keys: [chord('E')], owner: 'inboundMail', icon: CircleCheck, gate: 'inboundMail' },
-        { id: 'inboundMailDismiss', label: shortcutLabel('inboundMailDismiss'), keys: [chord('⌫')], owner: 'inboundMail', icon: Delete, gate: 'inboundMail' },
+        { id: 'inboundMailStep', label: shortcutLabel('inboundMailStep'), keys: [chord('J'), OR, chord('K')], icon: ArrowDownUp, gate: 'inboundMail' },
+        { id: 'inboundMailOpen', label: shortcutLabel('inboundMailOpen'), keys: [chord('Enter')], icon: CornerDownLeft, gate: 'inboundMail' },
+        { id: 'inboundMailSelect', label: shortcutLabel('inboundMailSelect'), keys: [chord('X')], icon: SquareCheck, gate: 'inboundMail' },
+        { id: 'inboundMailPreview', label: shortcutLabel('inboundMailPreview'), keys: [chord('Space')], icon: Eye, gate: 'inboundMail' },
+        { id: 'inboundMailFile', label: shortcutLabel('inboundMailFile'), keys: [chord('E')], icon: CircleCheck, gate: 'inboundMail' },
+        { id: 'inboundMailDismiss', label: shortcutLabel('inboundMailDismiss'), keys: [chord('⌫')], icon: Delete, gate: 'inboundMail' },
       ],
     },
   ]

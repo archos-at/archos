@@ -3,7 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/conversations/personal-shelf-use', () => ({ personalShelfUseOf: vi.fn(async () => null) }))
+vi.mock('@/lib/conversations/personal-use', () => ({ personalUseOf: vi.fn(async () => null) }))
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
 
 const files = vi.hoisted(() => ({ upload: vi.fn(), forgetFile: vi.fn() }))

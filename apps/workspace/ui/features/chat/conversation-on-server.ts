@@ -1,23 +1,13 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
+import { createListeners } from '@/shared/utils/listeners'
 
 const notOnServer = new Set<string>()
 const mintedHere = new Set<string>()
 const confirmedAt = new Map<string, number>()
 const seenOnServer = new Set<string>()
-const listeners = new Set<() => void>()
-
-function emit(): void {
-  for (const listener of listeners) listener()
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
+const { subscribe, emit } = createListeners()
 
 export function markConversationMinted(conversationId: string): void {
   mintedHere.add(conversationId)
@@ -53,12 +43,11 @@ export function whenConversationOnServer(conversationId: string, callback: () =>
     callback()
     return
   }
-  const listener = (): void => {
+  const stop = subscribe(() => {
     if (notOnServer.has(conversationId)) return
-    listeners.delete(listener)
+    stop()
     callback()
-  }
-  listeners.add(listener)
+  })
 }
 
 export function isConversationOnServer(conversationId: string | null | undefined): boolean {

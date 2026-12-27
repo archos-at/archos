@@ -99,6 +99,18 @@ async def test_against_returns_both_documents_verbatim_with_their_citations(stor
     assert "rewritten" not in output and "drops" not in output
 
 
+async def test_against_finds_a_heading_by_the_label_a_block_showed(store):
+    store.chunks = [
+        chunk.model_copy(update={"metadata": {"clause_id": "-- BÜRO › Fluchtwege"}}) for chunk in (OLD, NEW)
+    ]
+
+    output = await _read(
+        document="oib-rl_2_ausgabe_april_2019.pdf", against="oib-rl_2_ausgabe_mai_2023.pdf", clause="Fluchtwege"
+    )
+
+    assert OLD.content in output and NEW.content in output
+
+
 async def test_against_needs_a_place_to_compare(store):
     output = await _read(document="oib-rl_2_ausgabe_april_2019.pdf", against="oib-rl_2_ausgabe_mai_2023.pdf")
 

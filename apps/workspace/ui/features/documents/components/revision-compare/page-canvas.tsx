@@ -2,11 +2,10 @@
 
 import type { CSSProperties, JSX } from 'react'
 import { useEffect, useRef } from 'react'
-import { cn } from '@/lib/utils'
+import { isCoarsePointer } from '@/components/ui/overlay-focus'
 import { detailCovers, detailPlan, devicePixelRatioOf, maxCanvasPixels, visiblePart, type Box } from '@/features/knowledge/lib/pdf-raster'
 import type { PageSize, PageSource } from './types'
 import { pageRaster } from './lib/page-source'
-import { tintCanvas, type Rgb } from './lib/tint'
 import { FRAME_ATTRIBUTE } from './use-stage-gestures'
 
 const DETAIL_SETTLE_MS = 160
@@ -16,9 +15,7 @@ export interface PageCanvasProps {
   page: number
   size: PageSize
   scale: number
-  ink?: Rgb
   label: string
-  className?: string
   style?: CSSProperties
 }
 
@@ -29,14 +26,12 @@ export function PageCanvas({
   page,
   size,
   scale,
-  ink,
   label,
-  className,
   style,
 }: PageCanvasProps): JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const detailRef = useRef<HTMLDivElement | null>(null)
-  const paintedRef = useRef<{ source: PageSource; page: number; ink?: Rgb } | null>(null)
+  const paintedRef = useRef<{ source: PageSource; page: number } | null>(null)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -51,11 +46,10 @@ export function PageCanvas({
       render.promise
         .then(() => {
           if (cancelled || scratch.width === 0) return
-          if (ink) tintCanvas(scratch, ink)
           canvas.width = scratch.width
           canvas.height = scratch.height
           canvas.getContext('2d')?.drawImage(scratch, 0, 0)
-          paintedRef.current = { source, page, ink }
+          paintedRef.current = { source, page }
         })
         .catch(() => {
           // A page that cannot be painted leaves its sheet blank; the other side
@@ -66,7 +60,7 @@ export function PageCanvas({
         })
     }
     const painted = paintedRef.current
-    const sameDrawing = painted?.source === source && painted.page === page && painted.ink === ink && canvas.width > 0
+    const sameDrawing = painted?.source === source && painted.page === page && canvas.width > 0
     const timer = sameDrawing ? window.setTimeout(paint, REPAINT_DELAY_MS) : null
     if (!sameDrawing) paint()
     return () => {
@@ -74,7 +68,7 @@ export function PageCanvas({
       if (timer !== null) window.clearTimeout(timer)
       handle?.cancel()
     }
-  }, [source, page, scale, ink])
+  }, [source, page, scale])
 
   useEffect(() => {
     const host = detailRef.current
@@ -108,13 +102,12 @@ export function PageCanvas({
         { x: view.left, y: view.top, width: frame.clientWidth, height: frame.clientHeight },
       )
       const dpr = devicePixelRatioOf(typeof window === 'undefined' ? 1 : window.devicePixelRatio)
-      const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
       const plan = detailPlan({
         page: { width, height },
         visible,
         base: pageRaster(size, scale, dpr),
         dpr,
-        maxPixels: maxCanvasPixels(coarse),
+        maxPixels: maxCanvasPixels(isCoarsePointer()),
       })
       if (!plan) return drop()
       if (drawn && detailCovers({ drawn, drawnWidth: width, pageWidth: width, visible })) return
@@ -134,7 +127,6 @@ export function PageCanvas({
       render.promise
         .then(() => {
           if (cancelled || next.width === 0) return
-          if (ink) tintCanvas(next, ink)
           drop()
           host.appendChild(next)
           drawn = region
@@ -156,7 +148,7 @@ export function PageCanvas({
       frame.removeEventListener('scroll', schedule)
       handle?.cancel()
     }
-  }, [source, page, size, scale, ink])
+  }, [source, page, size, scale])
 
   useEffect(() => {
     const host = detailRef.current
@@ -169,7 +161,7 @@ export function PageCanvas({
       }
       host?.replaceChildren()
     }
-  }, [source, page, ink])
+  }, [source, page])
 
   return (
     <>
@@ -178,7 +170,7 @@ export function PageCanvas({
       role="img"
       aria-label={label}
       data-testid="compare-page"
-      className={cn('block max-w-none', className)}
+      className="block max-w-none"
       style={{ width: size.width * scale, height: size.height * scale, ...style }}
     />
     {/* Over the page's own box: its parent is positioned at the page's corner in every view. */}

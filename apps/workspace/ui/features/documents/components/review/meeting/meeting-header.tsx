@@ -108,7 +108,7 @@ export function MeetingPeople({ meeting }: { meeting: Pick<ReviewMeeting, 'meeti
         {state === 'ending' ? t('header.ending') : t('header.end')}
       </Button>
       {(state === 'failed-present' || state === 'failed-end') && (
-        <span role="alert" className="text-destructive text-xs">
+        <span role="alert" className="arrives text-destructive text-xs">
           {state === 'failed-end' ? t('header.endFailed') : t('header.whoFailed')}
         </span>
       )}

@@ -51,9 +51,34 @@ const LINK_TARGET = /^(https?:|mailto:)/i
 const MACRO_RELATIONSHIP = /\/(vbaProject|wordVbaData)$/i
 const EMBEDDED_RELATIONSHIP = /\/(oleObject|control|activeXControl|activeXControlBinary)$/i
 
-const decoder = new TextDecoder('utf-8', { fatal: false })
+const PERMITTED_ENCODING = /^(utf-?8|utf-16|(us-)?ascii|iso-8859-1|windows-1252)$/i
+const DECLARED_ENCODING = /^\s*<\?xml\b[^>]*?\bencoding\s*=\s*["']([^"']*)["']/
 
-const textOf = (bytes: Uint8Array): string => decoder.decode(bytes)
+function encodingOf([first, second]: Uint8Array): 'utf-8' | 'utf-16le' | 'utf-16be' {
+  if ((first === 0xff && second === 0xfe) || (first > 0 && second === 0)) return 'utf-16le'
+  if ((first === 0xfe && second === 0xff) || (first === 0 && second > 0)) return 'utf-16be'
+  return 'utf-8'
+}
+
+const COMMENT_INSTRUCTION_OR_CDATA = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[([\s\S]*?)\]\]>|(<(?:!--|\?|!\[CDATA\[))/g
+
+function elementsAndTextOnly(name: string, xml: string): string {
+  return xml.replace(COMMENT_INSTRUCTION_OR_CDATA, (_whole, cdata?: string, unclosed?: string) => {
+    if (unclosed) throw new OoxmlRefusalError('malformed', `${name}: ${unclosed} is never closed`)
+    return (cdata ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  })
+}
+
+function markupOf(entries: OoxmlEntries, name: string): string {
+  const xml = new TextDecoder(encodingOf(entries[name])).decode(entries[name])
+  const declared = DECLARED_ENCODING.exec(xml)?.[1]
+  if (xml.includes('\0') || (declared !== undefined && !PERMITTED_ENCODING.test(declared))) {
+    throw new OoxmlRefusalError('malformed', `${name}: neither UTF-8 nor UTF-16`)
+  }
+  const markup = elementsAndTextOnly(name, xml)
+  if (/<!DOCTYPE/i.test(markup)) throw new OoxmlRefusalError('malformed', `${name}: document type declaration`)
+  return markup
+}
 
 export function isZip(bytes: Uint8Array): boolean {
   return bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04
@@ -98,10 +123,8 @@ export function decodeXmlText(text: string): string {
   })
 }
 
-const CDATA = /<!\[CDATA\[([\s\S]*?)\]\]>/g
-
-const unwrapCdata = (xml: string): string =>
-  xml.replace(CDATA, (_whole, content: string) => content.replace(/&/g, '&amp;').replace(/</g, '&lt;'))
+const PREFIX = `(?:[^\\s<>/:]+:)?`
+const ATTRIBUTES = `(?=[\\s/>])(?:"[^"<]*"|'[^'<]*'|[^<>"'])*`
 
 export function xmlAttributes(tag: string): Record<string, string> {
   const attributes: Record<string, string> = {}
@@ -109,7 +132,7 @@ export function xmlAttributes(tag: string): Record<string, string> {
   return attributes
 }
 
-const XML_ELEMENT = /<(?:[\w.-]+:)?([\w.-]+)\b([^>]*?)\/?>/g
+const XML_ELEMENT = new RegExp(`<${PREFIX}([\\w.-]+)(${ATTRIBUTES})>`, 'g')
 
 export function xmlElements(xml: string, localName: string): Record<string, string>[] {
   return [...xml.matchAll(XML_ELEMENT)].filter((match) => match[1] === localName).map((match) => xmlAttributes(match[2]))
@@ -124,7 +147,7 @@ interface ContentTypeEntry {
 function contentTypesOf(entries: OoxmlEntries): ContentTypeEntry[] {
   const part = partNamed(entries, CONTENT_TYPES_PART)
   if (!part) throw new OoxmlRefusalError('not-the-declared-type', `no ${CONTENT_TYPES_PART}`)
-  const xml = textOf(entries[part])
+  const xml = markupOf(entries, part)
   const overrides = xmlElements(xml, 'Override').map((a) => ({ partName: a.PartName, contentType: a.ContentType ?? '' }))
   const defaults = xmlElements(xml, 'Default').map((a) => ({ extension: a.Extension, contentType: a.ContentType ?? '' }))
   return [...overrides, ...defaults]
@@ -144,7 +167,7 @@ function refuseContentTypes(types: readonly ContentTypeEntry[]): void {
 function refuseRelationships(entries: OoxmlEntries): void {
   for (const name of Object.keys(entries)) {
     if (!name.toLowerCase().endsWith('.rels')) continue
-    for (const relationship of xmlElements(textOf(entries[name]), 'Relationship')) {
+    for (const relationship of xmlElements(markupOf(entries, name), 'Relationship')) {
       const type = relationship.Type ?? ''
       if (MACRO_RELATIONSHIP.test(type)) throw new OoxmlRefusalError('macro', `${name}: ${type}`)
       if (EMBEDDED_RELATIONSHIP.test(type)) throw new OoxmlRefusalError('embedded-object', `${name}: ${type}`)
@@ -156,22 +179,24 @@ function refuseRelationships(entries: OoxmlEntries): void {
   }
 }
 
-const FIELD_INSTRUCTIONS =
-  /<(?:[\w.-]+:)?instrText\b[^>]*>([^<]*)<\/(?:[\w.-]+:)?instrText>|(?:[\w.-]+:)?\binstr\s*=\s*(?:"([^"]*)"|'([^']*)')/g
+const FIELD_INSTRUCTIONS = new RegExp(
+  `<${PREFIX}instrText${ATTRIBUTES}>([^<]*)</${PREFIX}instrText\\s*>|\\binstr\\s*=\\s*(?:"([^"]*)"|'([^']*)')`,
+  'g',
+)
 const ACTIVE_FIELD = /\b(DDE|DDEAUTO|INCLUDETEXT|INCLUDEPICTURE|IMPORT)\b/i
 
 function refuseActiveFields(name: string, xml: string): void {
-  const instructions = [...unwrapCdata(xml).matchAll(FIELD_INSTRUCTIONS)]
+  const instructions = [...xml.matchAll(FIELD_INSTRUCTIONS)]
     .map((match) => decodeXmlText(match[1] ?? match[2] ?? match[3] ?? ''))
     .join('')
   const field = ACTIVE_FIELD.exec(instructions)
   if (field) throw new OoxmlRefusalError('active-content', `${name}: field ${field[1].toUpperCase()}`)
 }
 
-const FORMULA = /<(?:\w+:)?f\b[^>]*>([^<]*)<\/(?:\w+:)?f>/g
+const FORMULA = new RegExp(`<${PREFIX}f${ATTRIBUTES}>([^<]*)</${PREFIX}f\\s*>`, 'g')
 
 function refuseDdeFormulas(name: string, xml: string): void {
-  for (const match of unwrapCdata(xml).matchAll(FORMULA)) {
+  for (const match of xml.matchAll(FORMULA)) {
     const outsideStrings = decodeXmlText(match[1]).replace(/"[^"]*"/g, '')
     if (outsideStrings.includes('|')) throw new OoxmlRefusalError('active-content', `${name}: DDE formula`)
   }
@@ -193,8 +218,9 @@ function refuseParts(entries: OoxmlEntries, depth: number): void {
       throw new OoxmlRefusalError('embedded-object', name)
     }
     if (!/\.xml$/i.test(name)) continue
-    refuseActiveFields(name, textOf(entries[name]))
-    refuseDdeFormulas(name, textOf(entries[name]))
+    const xml = markupOf(entries, name)
+    refuseActiveFields(name, xml)
+    refuseDdeFormulas(name, xml)
   }
 }
 

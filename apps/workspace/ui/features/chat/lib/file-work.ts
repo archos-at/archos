@@ -13,6 +13,7 @@ const OFFICE_SKILLS: Readonly<Record<string, readonly DraftFileFormat[] | 'any'>
   'xlsx': ['excel', 'csv'],
   'pptx': ['powerpoint'],
   'pdf': ['pdf', 'image'],
+  'plan-revision': ['pdf', 'drawing'],
   'office-word': ['word'],
   'office-excel': ['excel', 'csv'],
   'office-powerpoint': ['powerpoint'],
@@ -311,8 +312,6 @@ export const fileWorkHeading = (works: readonly FileWork[]): 'both' | 'files' | 
   const calculations = works.some((work) => !work.file)
   return files && calculations ? 'both' : files ? 'files' : 'calculations'
 }
-
-export const hasFileWork = (steps: readonly StoredThinkingStep[]): boolean => steps.some(isFileRun)
 
 export const fileDisplayName = (file: string): string => file.slice(file.lastIndexOf('/') + 1)
 

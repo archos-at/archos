@@ -63,7 +63,7 @@ def committed(monkeypatch, tmp_path):
 
 
 def _run(monkeypatch, client, *argv):
-    monkeypatch.setattr(push, "build_client", lambda: client)
+    monkeypatch.setattr(push, "build_langfuse_client", lambda timeout: client)
     return push.main(list(argv))
 
 

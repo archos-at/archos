@@ -5,7 +5,7 @@ import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
 import { corrected } from './call-repair'
 import { backendCall } from './backend-input'
 import { findOperation, renamedTo } from './catalog'
-import { MAX_SEARCH_QUERY_LENGTH, rank } from './discovery-search'
+import { MAX_SEARCH_QUERY_LENGTH, ranked } from './discovery-search'
 import { checkedInput } from './dispatch'
 import { problemFailure, refusalResult } from './door-problem'
 import { NOT_FOUND } from './first-words'
@@ -13,7 +13,9 @@ import { type Flat, doorInputOf, flatFieldsGiven } from './flat-call'
 import { placeOfRoute } from './place-of-route'
 import { placeFields } from './flat-input'
 import { notRun, sendLine } from './input-refusal'
+import { isRecord } from './json-record'
 import { nearName } from './near-name'
+import { CALL_TOOLS } from './operation-class'
 import { type DoorOperation, isMerged } from './operation'
 import {
   findCallableOperation,
@@ -61,8 +63,14 @@ export function correctedCall(ctx: McpCallContext, near: string, given: Flat): s
   return backend ? backendCall(ctx.principal, backend, given) : null
 }
 
+function callInsideACall(tool: string, { name, input }: Flat): string {
+  const call = typeof name === 'string' ? sendLine(name, isRecord(input) ? input : {}) : null
+  return notRun(`${tool} was called inside itself; give it the name and the input of the operation to run`, call)
+}
+
 export function unknownOperation(ctx: McpCallContext, name: string, given: Flat = {}): CallToolResult {
   const { principal } = ctx
+  if (CALL_TOOLS.has(name)) return refused(callInsideACall(name, given))
   const retired = retiredNameRefusal(principal, name)
   if (retired) return refused(notRun(retired, callUnderNewName(ctx, name, given)))
   const feature = withheldFeature(principal, name)
@@ -70,7 +78,7 @@ export function unknownOperation(ctx: McpCallContext, name: string, given: Flat 
   const names = [...visibleOperations(principal), ...visibleBackendOperations(principal)].map((op) => op.name)
   const near = nearName(name, names)
   if (near !== undefined) return refused(notRun(`no operation is called "${name}"; it is ${near}`, correctedCall(ctx, near, given)))
-  const closest = rank(ctx, name.slice(0, MAX_SEARCH_QUERY_LENGTH), undefined).slice(0, 5).map((hit) => hit.name)
+  const closest = ranked(ctx, name.slice(0, MAX_SEARCH_QUERY_LENGTH)).slice(0, 5).map((hit) => hit.name)
   const hint = closest.length > 0 ? ` Closest: ${closest.join(', ')}.` : ''
   return refused(`${NOT_FOUND} no operation is called "${name}".${hint} search-operations finds the right name.`)
 }

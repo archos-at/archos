@@ -37,7 +37,6 @@ import type { InboxItemView } from '@/lib/inbox/types'
 import { namespaceRoot, translatorFor } from '@/i18n/namespace'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import {
-  markAuthor,
   markParticipants,
   onAssigneeChanged,
   onDueChanged,
@@ -60,6 +59,7 @@ import {
 } from './attention'
 import { findDocumentAnnotation, type AnnotationRecord } from './repository'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { raiserOf } from '@/lib/drawing-reviews/holder'
 
 const ref: MarkRef = {
   organizationId: 'org_1',
@@ -433,7 +433,7 @@ describe('markParticipants', () => {
   })
 
   it('takes the person who took the agent’s mark over as its author, and nobody for an untaken proposal', () => {
-    expect(markAuthor(people({ authorKind: 'piloti', createdBy: 'user_asker', acceptedBy: 'user_taker' }))).toBe('user_taker')
+    expect(raiserOf(people({ authorKind: 'piloti', createdBy: 'user_asker', acceptedBy: 'user_taker' }))).toBe('user_taker')
     expect(markParticipants(people({ authorKind: 'piloti', createdBy: 'user_asker', acceptedBy: null }))).toEqual([])
   })
 })

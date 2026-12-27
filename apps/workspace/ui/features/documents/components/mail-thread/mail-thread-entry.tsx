@@ -1,7 +1,7 @@
 'use client'
 
-import type { JSX } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import type { JSX, Ref } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Archive, Bot, FileText, Folder, Forward, MailCheck, MoreHorizontal, Paperclip, Repeat2, ShieldAlert, ShieldCheck, ShieldQuestion, Sparkles } from 'lucide-react'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
@@ -18,6 +18,8 @@ import { TextComparisonView, type TextComparison } from '../revision-text-compar
 import type { MailThreadClient } from './client'
 import { EntryOriginal, originalState } from './entry-original'
 import { attachmentLines, comparedVersions, filedSenderTrust, headingParts, receivedAtLabel, type AttachmentLine } from './mail-thread-model'
+import { partyLabel } from '@/lib/project-parties/party-vocabulary'
+import { TopicChips } from './topic-chips'
 import { mailThreadCopy } from '@/i18n/namespaces/mail-thread'
 
 const FILED_VIA_ICON: Partial<Record<MailThreadFiledVia, typeof Bot>> = {
@@ -29,6 +31,7 @@ const FILED_VIA_ICON: Partial<Record<MailThreadFiledVia, typeof Bot>> = {
 }
 
 export interface MailThreadEntryItemProps {
+  ref?: Ref<HTMLLIElement>
   projectId: string
   documentId: string
   threadId: string
@@ -37,13 +40,29 @@ export interface MailThreadEntryItemProps {
   focused: boolean
   showTrust?: boolean
   onDetach?: (entry: MailThreadEntryView) => void
+  canEditTopics?: boolean
+  onTopicsChanged?: () => void
   client: MailThreadClient
 }
 
-export function MailThreadEntryItem({ projectId, documentId, threadId, entry, versions, focused, showTrust = true, onDetach, client }: MailThreadEntryItemProps): JSX.Element {
+export function MailThreadEntryItem({
+  ref: handed,
+  projectId,
+  documentId,
+  threadId,
+  entry,
+  versions,
+  focused,
+  showTrust = true,
+  onDetach,
+  canEditTopics = false,
+  onTopicsChanged = () => undefined,
+  client,
+}: MailThreadEntryItemProps): JSX.Element {
   const t = useTranslations(mailThreadCopy)
   const { locale } = useLocale()
   const ref = useRef<HTMLLIElement>(null)
+  useImperativeHandle(handed, () => ref.current as HTMLLIElement)
   const [comparison, setComparison] = useState<TextComparison | null>(null)
   const reduceMotion = usePrefersReducedMotion()
   const trust = filedSenderTrust(entry.senderTrust)
@@ -129,11 +148,13 @@ export function MailThreadEntryItem({ projectId, documentId, threadId, entry, ve
             )}
           </h4>
           <div className="text-muted-foreground flex flex-wrap items-baseline gap-x-2.5 text-xs leading-snug">
+            {entry.party && <span className="min-w-0 [overflow-wrap:anywhere]" data-testid="mail-thread-entry-party">{partyLabel(entry.party, locale)}</span>}
             <span className="tabular-nums" data-testid="mail-thread-entry-received">
               {t('entry.received', { time: receivedAtLabel(entry, locale) })}
             </span>
             {originalOnLine && original}
           </div>
+          <TopicChips projectId={projectId} topics={entry.topics} target={{ kind: 'mail', entryId: entry.id }} canEdit={canEditTopics} onChanged={onTopicsChanged} />
         </div>
         {menu.length > 0 && (
           <ActionMenu
@@ -245,8 +266,7 @@ function AttachmentItem({ projectId, line }: { projectId: string; line: Attachme
       </span>
     )
   return (
-    // A file's name is one line in a row, cut in its middle with the whole of it as its title (`FittedName`): broken
-    // over three lines it carried three underlines, and the only words broken anywhere are a file's.
+    // A file's name is one line, cut in its middle.
     <li className="flex min-w-0 flex-col gap-0.5 text-xs leading-snug" data-testid="mail-thread-attachment" data-disposition={line.kind}>
       {named}
       {line.kind !== 'not_filed' && line.folderPath !== null && (

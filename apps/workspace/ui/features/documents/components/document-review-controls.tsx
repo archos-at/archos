@@ -75,11 +75,10 @@ export interface DocumentReviewControlsProps {
       orderMessage?: string
       dueAt?: string
     },
-  ) => void
+  ) => void | Promise<boolean>
   reviewers?: readonly ReviewerOption[]
   actingName?: string | null
   revisionNumber?: number
-  publishBare?: boolean
   openMarks?: OpenMarksAtApproval | null
   className?: string
 }
@@ -98,7 +97,6 @@ export function DocumentReviewControls({
   reviewers = [],
   actingName = null,
   revisionNumber,
-  publishBare = false,
   openMarks = null,
   className,
 }: DocumentReviewControlsProps): JSX.Element | null {
@@ -110,6 +108,8 @@ export function DocumentReviewControls({
   const [order, setOrder] = useState('')
   const [due, setDue] = useState('')
   const submission = useRef<HTMLDivElement>(null)
+  const shownVersionId = useRef(version?.id)
+  shownVersionId.current = version?.id
   const [approving, setApproving] = useState(false)
   const [approvedChecked, setApprovedChecked] = useState(false)
 
@@ -145,19 +145,22 @@ export function DocumentReviewControls({
       setTyping(gesture)
       return
     }
-    onAct(gesture)
+    void onAct(gesture)
   }
 
-  const send = () => {
+  const send = async () => {
     if (!typing || comment.trim() === '') return
-    onAct(typing, { comment: comment.trim() })
+    const reasonFor = version?.id
     setTyping(null)
     setComment('')
+    if ((await onAct(typing, { comment: comment.trim() })) !== false || shownVersionId.current !== reasonFor) return
+    setTyping(typing)
+    setComment(comment)
   }
 
   const confirmApprove = () => {
     if (!approvedChecked) return
-    onAct('approve')
+    void onAct('approve')
     setApproving(false)
     setApprovedChecked(false)
   }
@@ -207,10 +210,10 @@ export function DocumentReviewControls({
     const orderMessage = order.trim()
     const dueAt = due.trim() !== '' ? due.trim() : undefined
     if (reviewer === '') {
-      onAct('submit', dueAt === undefined ? { orderMessage } : { orderMessage, dueAt })
+      void onAct('submit', dueAt === undefined ? { orderMessage } : { orderMessage, dueAt })
       return
     }
-    onAct(
+    void onAct(
       'submit',
       dueAt === undefined
         ? { reviewerUserIds: [reviewer], orderMessage }
@@ -474,7 +477,7 @@ export function DocumentReviewControls({
               className="h-8"
               disabled={comment.trim() === '' || pending !== null}
               data-testid="document-review-comment-send"
-              onClick={send}
+              onClick={() => void send()}
             >
               {t(ACTION_LABEL[typing])}
             </Button>
@@ -483,15 +486,7 @@ export function DocumentReviewControls({
       )}
 
       {offersPublish && version && (
-        <div className={cn('space-y-1.5', !publishBare && 'border-t pt-3')} data-testid="document-review-publish">
-          {!publishBare && (
-            <>
-              <p className="text-xs font-medium">{t('lifecycle.publishSection.heading')}</p>
-              <p className="text-muted-foreground text-xs">
-                {t('lifecycle.publishSection.blurb', { number: shownNumber })}
-              </p>
-            </>
-          )}
+        <div data-testid="document-review-publish">
           <div>
             <Button
               type="button"

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { measureResponseSchema, type TapeCount, type TapeRooms } from '@/lib/drawing-tape/wire'
-import { boundsOfBoxes, counted, hitsWithin, roomAt, toCheck, symbolAt, symbolCountOf, traceClose, traceDrag, traceShape, type ShareBox } from './sheet-pointing'
+import { boundsOfBoxes, counted, hitsWithin, roomIndexAt, toCheck, symbolAt, symbolCountOf, traceClose, traceDrag, traceShape, type ShareBox } from './sheet-pointing'
 
 const SIZE = { width: 1000, height: 1000 }
 
@@ -30,13 +30,12 @@ const countOf = (answer: unknown): TapeCount => {
 
 describe('what a click on the sheet points at', () => {
   it('picks the smallest room that holds the point', () => {
-    expect(roomAt(ROOMS, [0.15, 0.15])).toBe(1)
-    expect(roomAt(ROOMS, [0.6, 0.6])).toBe(0)
+    expect(roomIndexAt(ROOMS.rooms, [0.15, 0.15])).toBe(1)
+    expect(roomIndexAt(ROOMS.rooms, [0.6, 0.6])).toBe(0)
   })
 
   it('finds no room outside every outline, nor in a room whose walls do not close', () => {
-    expect(roomAt(ROOMS, [0.9, 0.9])).toBeNull()
-    expect(roomAt(null, [0.1, 0.1])).toBeNull()
+    expect(roomIndexAt(ROOMS.rooms, [0.9, 0.9])).toBeNull()
   })
 
   it('takes three short strokes close together for a symbol and boxes them', () => {
@@ -61,7 +60,7 @@ describe('a count as the sheet shows it', () => {
       [0.6, 0.6, 0.02, 0.02],
     ],
     unsure: [[0.8, 0.8, 0.02, 0.02]],
-    symbol: { kind: 'door', sure: 0.9, meaning: null },
+    symbol: { kind: 'door' },
     kinds: [
       { kind: 'door', found: 4 },
       { kind: 'window', found: 4 },

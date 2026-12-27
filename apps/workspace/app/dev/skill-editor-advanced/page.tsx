@@ -23,7 +23,7 @@ Handle als Brandschutzprüfer.`
 
 export default function SkillEditorAdvancedPreviewPage(): JSX.Element {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main
         data-testid="skill-editor-advanced-preview"
         className="text-foreground mx-auto flex w-full max-w-[680px] flex-col gap-8 p-6"

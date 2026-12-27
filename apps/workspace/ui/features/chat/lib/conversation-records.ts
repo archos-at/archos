@@ -1,4 +1,3 @@
-import { v4 as uuidv4 } from 'uuid'
 import type { ChatStore, Conversation } from '../types'
 
 export const updateConversationInList = (
@@ -7,6 +6,14 @@ export const updateConversationInList = (
 ): Conversation[] => {
   return conversations.map((c) => (c.id === updatedConversation.id ? updatedConversation : c))
 }
+
+export const conversationById = (
+  { currentConversation, conversations }: { currentConversation: Conversation | null; conversations: readonly Conversation[] },
+  conversationId: string
+): Conversation | undefined =>
+  currentConversation?.id === conversationId
+    ? currentConversation
+    : conversations.find((conversation) => conversation.id === conversationId)
 
 export const withConversation = (
   state: Pick<ChatStore, 'conversations' | 'currentConversation'>,
@@ -18,12 +25,3 @@ export const withConversation = (
     ...(currentConversation?.id === conversation.id && { currentConversation: conversation }),
   }
 }
-
-export const createNewConversation = (userId: string): Conversation => ({
-  id: `s_${uuidv4().replace(/-/g, '_')}`,
-  userId,
-  title: '',
-  messages: [],
-  createdAt: new Date(),
-  updatedAt: new Date(),
-})

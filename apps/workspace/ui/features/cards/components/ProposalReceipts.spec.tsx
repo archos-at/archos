@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@/test-utils'
+import { cleanup, render, screen, waitFor } from '@/test-utils'
 import { I18nProvider } from '@/i18n/context'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -42,7 +42,7 @@ vi.mock('@/features/chat/store', () => {
   return { useChatStore }
 })
 
-vi.mock('@/features/chat/hooks/use-project-facts', () => ({
+vi.mock('@/hooks/use-project-facts', () => ({
   invalidateProjectFacts: (projectId: string) => invalidateProjectFacts(projectId),
   useProjectFacts: () => null,
 }))
@@ -71,7 +71,7 @@ const memoryCard = (
   />
 )
 
-const PATCH: ProjectProfilePatchOperation[] = [{ op: 'add', path: '/facts/heat_supply', value: 'heat_pump' }]
+const PATCH = [{ op: 'add' as const, path: '/facts/heat_supply', value: 'heat_pump' }] satisfies ProjectProfilePatchOperation[]
 
 const profileProposal = (patch: Partial<ProfileProposal> = {}): ProfileProposal => ({
   ...proposalBase(),
@@ -114,6 +114,7 @@ beforeEach(() => {
 
 afterEach(() => {
   resetKit()
+  cleanup()
   resetDecidedProposals()
 })
 
@@ -212,7 +213,7 @@ describe('memory proposal with a proposal_id', () => {
     expect(follows(apply, project)).toBe(true)
     expect(follows(project, discard)).toBe(true)
     for (const button of [apply, project, discard]) {
-      expect(button).toHaveClass('max-sm:w-full', 'max-sm:h-11')
+      expect(button).toHaveClass('max-sm:pointer-coarse:w-full', 'max-sm:pointer-coarse:h-11')
     }
   })
 
@@ -308,7 +309,7 @@ describe('memory proposal with a proposal_id', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Apply' }))
 
     await screen.findByTestId('proposal-status')
-    expect(useDecidedProposals.getState().byId[PROPOSAL_ID]).toMatchObject({ status: 'applied' })
+    await waitFor(() => expect(useDecidedProposals.getState().byId[PROPOSAL_ID]).toMatchObject({ status: 'applied' }))
     expect(setCardDecision).not.toHaveBeenCalled()
   })
 
@@ -317,7 +318,7 @@ describe('memory proposal with a proposal_id', () => {
     render(memoryCard)
 
     await screen.findByTestId('proposal-status')
-    expect(useDecidedProposals.getState().byId[PROPOSAL_ID]).toMatchObject({ status: 'dismissed' })
+    await waitFor(() => expect(useDecidedProposals.getState().byId[PROPOSAL_ID]).toMatchObject({ status: 'dismissed' }))
   })
 
   it('shows the colleague’s decision instead of an error when the click comes second (409)', async () => {
@@ -491,7 +492,7 @@ describe('AnswerCards hands a card its proposal_id', () => {
     ],
     [
       'project_profile_patch',
-      { type: 'project_profile_patch', title: 'Update', rationale: 'Because.', patch: PATCH.map((op) => ({ ...op, value: op.value })), proposal_id: PROPOSAL_ID },
+      { type: 'project_profile_patch', title: 'Update', rationale: 'Because.', patch: PATCH, proposal_id: PROPOSAL_ID },
     ],
     [
       'file_operation_proposal',
@@ -626,7 +627,7 @@ describe('operation proposal with a proposal_id', () => {
   const inGerman = (operation: string, summary: string) => {
     serve(operationProposal({ payload: { operation, input: { params: { id: 'd-1' }, body: { name: 'Neu.pdf' } }, summary } }))
     return render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <OperationReceipt proposalId={PROPOSAL_ID} title={summary} operation={operation} input={{}} />
       </I18nProvider>
     )

@@ -34,7 +34,6 @@ async def test_a_task_run_offers_the_skills_a_chat_turn_by_the_same_person_in_th
             job = _create_agent_instance(
                 agent_cls=agent_cls,
                 llm_provider=provider,
-                llm=model,
                 tools=[web_search],
                 fn_config=ResearchAgentConfig(llm="research_llm", tools=["web_search"]),
                 verbose=False,

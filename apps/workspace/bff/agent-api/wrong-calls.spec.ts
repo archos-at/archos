@@ -47,7 +47,7 @@ function detailOf(result: { structuredContent?: unknown }): unknown {
   return (result.structuredContent as { problem?: { detail?: unknown } } | undefined)?.problem?.detail
 }
 
-const SEND = /^Send: call-operation (\{.*\})$/m
+const SEND = /^Send: (?:read|change|delete)-operation (\{.*\})$/m
 
 beforeEach(() => {
   ran.length = 0

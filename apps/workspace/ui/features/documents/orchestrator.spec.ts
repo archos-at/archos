@@ -3,6 +3,7 @@
  */
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { FALLBACK_POLL_MS, UploadOrchestrator } from './orchestrator'
+import { ApiRequestError } from '@/adapters/api/api-error'
 import { onDocumentsChanged } from '@/lib/documents/document-changes'
 import { getStoreTranslator } from '@/i18n/store-translator'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -13,6 +14,7 @@ const mockToast = vi.hoisted(() => ({ info: vi.fn(), error: vi.fn() }))
 vi.mock('sonner', () => ({ toast: mockToast }))
 
 const STILL_READING = getStoreTranslator(filesCopy)('uploads.stillReading')
+const NOT_LOADED = getStoreTranslator(filesCopy)('errors.attachmentsNotLoaded')
 
 const mockListSessionDocuments = vi.fn()
 vi.mock('@/adapters/api/session-documents-client', () => ({
@@ -27,10 +29,12 @@ const mockDocumentsStore = {
   setError: vi.fn(),
   clearError: vi.fn(),
   updateTrackedFile: vi.fn(),
+  dismissTrackedFiles: vi.fn(),
   setLoadingFiles: vi.fn(),
   trackedFiles: [] as TrackedFile[],
   isUploading: false,
   isPolling: false,
+  error: null as string | null,
 }
 
 vi.mock('./store', () => ({
@@ -79,8 +83,18 @@ describe('UploadOrchestrator', () => {
     vi.clearAllMocks()
     mockSessionHasKnownCollection.mockReturnValue(false)
     mockDocumentsStore.trackedFiles = []
+    mockDocumentsStore.error = null
+    mockDocumentsStore.setError.mockImplementation((error: string) => {
+      mockDocumentsStore.error = error
+    })
+    mockDocumentsStore.clearError.mockImplementation(() => {
+      mockDocumentsStore.error = null
+    })
     mockDocumentsStore.updateTrackedFile.mockImplementation((id: string, patch: Partial<TrackedFile>) => {
       mockDocumentsStore.trackedFiles = mockDocumentsStore.trackedFiles.map((file) => (file.id === id ? { ...file, ...patch } : file))
+    })
+    mockDocumentsStore.dismissTrackedFiles.mockImplementation((ids: string[]) => {
+      mockDocumentsStore.trackedFiles = mockDocumentsStore.trackedFiles.filter((file) => !ids.includes(file.id))
     })
     UploadOrchestrator.cleanup()
   })
@@ -172,7 +186,7 @@ describe('UploadOrchestrator', () => {
       expect(fetchMock).not.toHaveBeenCalled()
       expect(mockListSessionDocuments).not.toHaveBeenCalled()
       expect(mockDocumentsStore.setFilesFromServer).not.toHaveBeenCalled()
-      expect(mockDocumentsStore.setLoadingFiles).toHaveBeenLastCalledWith(false)
+      expect(mockDocumentsStore.setLoadingFiles).not.toHaveBeenCalledWith(true)
     })
   })
 
@@ -246,6 +260,36 @@ describe('UploadOrchestrator', () => {
 
       expect(mockDocumentsStore.trackedFiles[0]).toMatchObject({ status: 'ingesting', inFlight: waiting })
       expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    test('leaves the tray when its document is gone, and is not asked about again', async () => {
+      mockDocumentsStore.trackedFiles = [reading(), reading({ id: 'row-2', serverFileId: 'doc-2' })]
+      const fetchMock = vi.fn(async (url: string) =>
+        url.includes('doc-1')
+          ? new Response(null, { status: 404 })
+          : new Response(JSON.stringify({ id: 'doc-2', status: 'processing' }), { status: 200 }),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+
+      UploadOrchestrator.watchDocuments(['row-1', 'row-2'])
+      await vi.advanceTimersByTimeAsync(2 * FALLBACK_POLL_MS)
+
+      expect(mockDocumentsStore.trackedFiles.map((file) => file.id)).toEqual(['row-2'])
+      expect(fetchMock.mock.calls.filter(([url]) => url.includes('doc-1'))).toHaveLength(1)
+    })
+
+    test('held by the screening keeps the verdict that says why', async () => {
+      mockDocumentsStore.trackedFiles = [reading()]
+      const quarantine = { reasons: [{ kind: 'term', term: 'Honorar', count: 1 }] }
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response(JSON.stringify({ id: 'doc-1', status: 'quarantined', quarantine }), { status: 200 })),
+      )
+
+      UploadOrchestrator.watchDocuments(['row-1'])
+      await vi.advanceTimersByTimeAsync(FALLBACK_POLL_MS)
+
+      expect(mockDocumentsStore.trackedFiles[0]).toMatchObject({ status: 'held', quarantine })
     })
 
     test('with nothing followed a hint asks nothing', async () => {
@@ -405,6 +449,60 @@ describe('UploadOrchestrator', () => {
       await vi.advanceTimersByTimeAsync(10000)
 
       expect(mockListSessionDocuments).not.toHaveBeenCalledWith(CHAT, expect.any(AbortSignal))
+    })
+
+    test('a project shelf opened beside the chat leaves the chat’s attachments and their reading alone', async () => {
+      mockListSessionDocuments.mockResolvedValueOnce([row('ingesting')]).mockResolvedValue([row('success')])
+      await UploadOrchestrator.handleSessionChange(CHAT, 'session')
+
+      await UploadOrchestrator.handleSessionChange('proj-1', 'corpus')
+      await vi.advanceTimersByTimeAsync(5000)
+
+      expect(mockDocumentsStore.clearFilesForCollection).not.toHaveBeenCalled()
+      expect(mockDocumentsStore.setFilesFromServer).toHaveBeenLastCalledWith(CHAT, [row('success')])
+    })
+
+    test('back from a project shelf the chat is listed again, and the project’s rows go', async () => {
+      mockListSessionDocuments.mockResolvedValue([row('success')])
+      await UploadOrchestrator.handleSessionChange(CHAT, 'session')
+      await UploadOrchestrator.handleSessionChange('proj-1', 'corpus')
+
+      await UploadOrchestrator.handleSessionChange(CHAT, 'session')
+
+      expect(mockListSessionDocuments).toHaveBeenCalledTimes(2)
+      expect(mockDocumentsStore.clearFilesForCollection.mock.calls).toEqual([['proj-1']])
+    })
+
+    test('attachments that could not be loaded are said to be missing, asked for again, and shown', async () => {
+      mockListSessionDocuments
+        .mockRejectedValueOnce(new ApiRequestError('Failed to list attachments', 500))
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockResolvedValue([row('success')])
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+      await UploadOrchestrator.handleSessionChange(CHAT, 'session')
+      expect(mockDocumentsStore.error).toBe(NOT_LOADED)
+
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(mockDocumentsStore.error).toBe(NOT_LOADED)
+
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(mockDocumentsStore.setFilesFromServer).toHaveBeenLastCalledWith(CHAT, [row('success')])
+      expect(mockDocumentsStore.error).toBeNull()
+
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(mockListSessionDocuments).toHaveBeenCalledTimes(3)
+      logged.mockRestore()
+    })
+
+    test('a chat whose content the reader may no longer see is not asked for again', async () => {
+      mockListSessionDocuments.mockRejectedValue(new ApiRequestError('Rights lost', 403))
+
+      await UploadOrchestrator.handleSessionChange(CHAT, 'session')
+      await vi.advanceTimersByTimeAsync(10_000)
+
+      expect(mockListSessionDocuments).toHaveBeenCalledTimes(1)
+      expect(mockDocumentsStore.setError).not.toHaveBeenCalled()
     })
   })
 })

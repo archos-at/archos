@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import { useAuth } from '@/adapters/auth'
 import { MainLayout } from '@/features/layout'
 import { useChatStore } from '@/features/chat/store'
+import { useCarriedToChat } from '@/features/chat/hooks/use-carried-to-chat'
 import { useNewChatParam } from '@/features/chat/hooks/use-new-chat-param'
 import { ChatArrivalProvider, type ChatArrival } from '@/features/layout/hooks/use-thread-phase'
 import { linkedSession } from '@/features/chat/stores/server-sides'
@@ -46,6 +47,7 @@ const PersonalChatContent = ({ canCollaborate, arrival }: PersonalChatClientProp
   }, [startNewSessionDraft])
   useNewChatParam(newParam, isAuthenticated && Boolean(userId), startNewChat)
   useDocumentQuestionArrival(Boolean(newParam))
+  useCarriedToChat(Boolean(newParam))
 
   const linked = useChatStore((s) => (sessionParam ? linkedSession(s, null, sessionParam) : null))
   useEffect(() => {

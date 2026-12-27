@@ -8,7 +8,6 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel
 
-from .legacy_names import LEGACY_METADATA_KEYS
 from .legacy_names import canonical_metadata_key
 from .legacy_names import metadata_value
 
@@ -28,12 +27,6 @@ TITLE_KEY = "title"
 MAX_TITLE_CHARS = 60
 
 HIDDEN_KEY = "hidden"
-
-AUTO_INVOKE_KEY = "auto-invoke"
-
-_RESERVED_KEYS = frozenset({"agents", "catalog", ANSWER_CARDS_KEY, TITLE_KEY, HIDDEN_KEY, AUTO_INVOKE_KEY})
-
-SKILL_METADATA_KEYS = _RESERVED_KEYS | frozenset(LEGACY_METADATA_KEYS[key] for key in _RESERVED_KEYS)
 
 _HIDDEN_TRUE = frozenset({"true", "1", "yes"})
 _HIDDEN_FALSE = frozenset({"false", "0", "no"})
@@ -72,7 +65,7 @@ class Skill(BaseModel):
     files: tuple[SkillFile, ...] = ()
 
 
-def _validate_name(name: Any, expected_dir_name: str | None) -> str:
+def _validate_name(name: Any) -> str:
     if not isinstance(name, str) or not name.strip():
         raise SkillValidationError("Skill 'name' must be a non-empty string")
     name = name.strip()
@@ -84,8 +77,6 @@ def _validate_name(name: Any, expected_dir_name: str | None) -> str:
         )
     if XML_TAG_RE.search(name):
         raise SkillValidationError(f"Skill name {name!r} must not contain XML tags")
-    if expected_dir_name is not None and name != expected_dir_name:
-        raise SkillValidationError(f"Skill name {name!r} does not match its directory name {expected_dir_name!r}")
     return name
 
 
@@ -174,21 +165,6 @@ def _validate_hidden(value: str, *, strict: bool, key: str) -> str | None:
     return None
 
 
-def _validate_auto_invoke(value: str, *, strict: bool, key: str) -> str | None:
-    token = value.strip().lower()
-    if token in _HIDDEN_FALSE:
-        return "false"
-    if token in _HIDDEN_TRUE or not token:
-        return None
-    if strict:
-        raise SkillValidationError(
-            f"Skill metadata {key} must be a boolean-ish value "
-            f"(one of {sorted(_HIDDEN_TRUE | _HIDDEN_FALSE)}); got {value!r}"
-        )
-    logger.warning("Dropping unrecognised %s value %r", key, value)
-    return None
-
-
 def _stringify_metadata_value(key: str, value: Any) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
@@ -227,12 +203,6 @@ def _validate_metadata(metadata: Any, *, strict: bool = True) -> dict[str, str]:
             if hidden is None:
                 continue
             validated[key] = hidden
-            continue
-        if reserved == AUTO_INVOKE_KEY:
-            auto_invoke = _validate_auto_invoke(value, strict=strict, key=key)
-            if auto_invoke is None:
-                continue
-            validated[key] = auto_invoke
             continue
         validated[key] = value
     return validated
@@ -294,7 +264,7 @@ def build_skill_from_payload(
     scope: str | None = None,
 ) -> Skill:
     payload = dict(payload)
-    name = _validate_name(payload.get("name"), expected_dir_name=None)
+    name = _validate_name(payload.get("name"))
     description = _validate_description(payload.get("description"))
     metadata = _validate_metadata(payload.get("metadata"), strict=origin != "org")
     body = payload.get("body")
@@ -325,12 +295,7 @@ def build_skill_from_payload(
     )
 
 
-def parse_skill_md(
-    text: str,
-    expected_dir_name: str | None = None,
-    *,
-    origin: Literal["platform", "org"] = "platform",
-) -> Skill:
+def parse_skill_md(text: str, *, origin: Literal["platform", "org"] = "platform") -> Skill:
     match = FRONTMATTER_RE.match(text)
     if match is None:
         raise SkillValidationError("SKILL.md must start with a `---` YAML frontmatter block")
@@ -340,28 +305,4 @@ def parse_skill_md(
         raise SkillValidationError(f"Invalid YAML frontmatter: {exc}") from exc
     if not isinstance(raw, dict):
         raise SkillValidationError("SKILL.md frontmatter must be a YAML mapping")
-
-    payload = dict(raw)
-    name = _validate_name(payload.pop("name", None), expected_dir_name)
-    description = _validate_description(payload.pop("description", None))
-    metadata = _validate_metadata(payload.pop("metadata", None))
-    compatibility = payload.pop("compatibility", None)
-    if compatibility is not None and (
-        not isinstance(compatibility, str) or len(compatibility) > MAX_COMPATIBILITY_CHARS
-    ):
-        raise SkillValidationError(
-            f"Skill {name!r} compatibility must be a string of at most {MAX_COMPATIBILITY_CHARS} characters"
-        )
-    license_ = payload.pop("license", None)
-    allowed_tools = _pop_allowed_tools(payload)
-    body = text[match.end() :].strip()
-    return Skill(
-        name=name,
-        description=description,
-        body=body,
-        metadata=metadata,
-        origin=origin,
-        license=license_ if isinstance(license_, str) else None,
-        compatibility=compatibility,
-        allowed_tools=allowed_tools,
-    )
+    return build_skill_from_payload({**raw, "body": text[match.end() :].strip()}, origin=origin)

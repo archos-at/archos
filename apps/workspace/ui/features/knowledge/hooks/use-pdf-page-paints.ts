@@ -19,10 +19,10 @@ export const DETAIL_SAMPLE = 0.1
 export const paintClock = (): number => (typeof performance === 'undefined' ? Date.now() : performance.now())
 
 export const countingOperators =
-  (tally: OperatorTally) =>
+  (tally: OperatorTally, runs: (index: number) => boolean = () => true) =>
   (index: number): boolean => {
     if (index >= tally.operators) tally.operators = index + 1
-    return true
+    return runs(index)
   }
 
 interface PagePaintsArgs {

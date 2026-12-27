@@ -96,12 +96,10 @@ function resyncPlan(): FolderUploadPlan {
 const REFUSING: FileUploadConfig = {
   acceptedTypes: '.pdf',
   acceptedMimeTypes: [],
-  maxTotalSizeMB: 100,
   maxFileSize: 50_000_000,
   maxIfcFileSize: 0,
   maxTotalSize: 100_000_000,
   maxFileCount: 100,
-  fileExpirationCheckIntervalHours: 0,
 }
 
 const DEEP_ON_WINDOWS =
@@ -398,7 +396,12 @@ function OfferedPreview({ drop, kind }: { drop: () => OfferedDrop; kind: 'folder
         currentFolderId: null,
         documents: built.documents ?? [],
         digests: built.digests,
-        revisionOffers: built.offers,
+        revisionOffers: new Map(
+          built.files.flatMap((file) => {
+            const offer = built.offers.get(file.name)
+            return offer ? [[file, offer] as const] : []
+          })
+        ),
         revisionChoices: choices,
       }),
     [built, choices]

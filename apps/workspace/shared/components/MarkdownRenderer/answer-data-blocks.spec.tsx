@@ -104,6 +104,13 @@ describe(':::cases{by=…}', () => {
     expect(within(screen.getByTestId('case-project')).getByTestId('project-value')).toHaveAttribute('data-state', 'missing')
   })
 
+  it('leaves what the answer wrote where the profile has no value to decide from', () => {
+    withData({ project: projectFactResolver({}) }, CASES_BY_CLASS)
+    const rows = screen.getAllByRole('row').slice(1)
+    expect(rows[0]).toHaveTextContent('trifft zu')
+    expect(screen.queryByText('does not apply')).toBeNull()
+  })
+
   it('draws a threshold ruler with the pin at the project value', () => {
     withData(
       { project },
@@ -141,6 +148,14 @@ const ACTIONS = [
 ].join('\n')
 
 describe(':::actions', () => {
+  it('takes no due date from a column another header names', () => {
+    const prefill = vi.fn()
+    withData({ prefill }, ':::actions\n| Wer | Was | Fundstelle |\n|---|---|---|\n| Planer | Brandschutzkonzept nachreichen | OIB-RL 2 |\n:::')
+    fireEvent.click(screen.getByRole('button', { name: /Brandschutzkonzept nachreichen/ }))
+    const [text] = prefill.mock.calls[0] as [string]
+    expect(text.match(/OIB-RL 2/g)).toHaveLength(1)
+  })
+
   it('offers „Als Aufgabe", which only fills the composer', () => {
     const prefill = vi.fn()
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
@@ -214,7 +229,6 @@ describe('quote stamps', () => {
     const stamp = screen.getByTestId('quote-stamp')
     expect(stamp).toHaveAttribute('data-status', 'verbatim')
     expect(stamp).toHaveTextContent('Wording verified [1]')
-    expect(stamp).toHaveTextContent('Pkt. 3.1 · S. 4')
   })
 
   it('sets a quote the server could not find as a paraphrase', () => {

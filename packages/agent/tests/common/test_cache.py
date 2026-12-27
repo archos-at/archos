@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 
@@ -61,7 +62,7 @@ class _FailingClient:
     def _raise(self, *_args, **_kwargs):
         raise self.exc
 
-    get = set = delete = eval = _raise
+    get = set = eval = _raise
 
 
 class _DictClient:
@@ -75,34 +76,8 @@ class _DictClient:
         self.store[key] = value
         return True
 
-    def delete(self, key: str):
-        return self.store.pop(key, None) is not None
-
     def eval(self, *args, **kwargs):
         return 1
-
-
-class _DeleteFailGetOkClient:
-    def __init__(self, exc: BaseException, value: str) -> None:
-        self._exc = exc
-        self._value = value
-        self.get_calls = 0
-
-    def get(self, _key: str):
-        self.get_calls += 1
-        return self._value
-
-    def set(self, *_a, **_k):
-        return True
-
-    def delete(self, _key: str):
-        raise self._exc
-
-    def eval(self, *_a, **_k):
-        raise self._exc
-
-    def pipeline(self):
-        raise self._exc
 
 
 @pytest.fixture
@@ -152,23 +127,6 @@ class TestFailOpen:
         assert cache._local_store == {}
         assert isinstance(cache._client, _FailingClient), "per-key must not trip the breaker"
 
-    def test_delete_reports_failure_and_tombstones(self, monkeypatch):
-        now = [1000.0]
-        monkeypatch.setattr(cache.time, "monotonic", lambda: now[0])
-        client = _DeleteFailGetOkClient(ResponseError("nope"), json.dumps({"v": 1}))
-        _install(client)
-        assert cache.delete("k") is False
-        assert cache.get_json("k") is None
-        assert client.get_calls == 0, "tombstone must hide the server copy without a read"
-        now[0] += cache._TOMBSTONE_TTL_SECONDS + 1.0
-        assert cache.get_json("k") == {"v": 1}
-
-    def test_delete_success_returns_true(self):
-        _install(_DictClient())
-        cache.set_json("k", 1, ttl_seconds=60)
-        assert cache.delete("k") is True
-        assert cache.get_json("k") is None
-
     def test_a_non_json_value_is_refused_not_raised(self, monkeypatch):
         monkeypatch.setattr(cache, "_get_client", lambda: None)
         cache.set_json("k", object(), ttl_seconds=60)
@@ -184,14 +142,14 @@ class TestFailOpen:
 @pytest.mark.usefixtures("_shared_store")
 class TestCooldownIsAboutTheStore:
     @pytest.mark.parametrize("exc", [c[0] for c in _store_down_cases()], ids=_STORE_DOWN_IDS)
-    @pytest.mark.parametrize("op", ["get", "set", "delete", "eval"])
+    @pytest.mark.parametrize("op", ["get", "set", "eval"])
     def test_store_down_engages_the_cooldown(self, exc, op):
         _install(_FailingClient(exc))
         _run_op(op)
         assert cache._client is None, f"{op} with store-down error must trip the breaker"
 
     @pytest.mark.parametrize("exc", [c[0] for c in _per_key_cases()], ids=_PER_KEY_IDS)
-    @pytest.mark.parametrize("op", ["get", "set", "delete", "eval"])
+    @pytest.mark.parametrize("op", ["get", "set", "eval"])
     def test_per_key_never_engages_the_cooldown(self, exc, op):
         client = _FailingClient(exc)
         _install(client)
@@ -226,8 +184,6 @@ def _run_op(op: str) -> None:
         cache.get_json("k")
     elif op == "set":
         cache.set_json("k", 1, ttl_seconds=60)
-    elif op == "delete":
-        cache.delete("k")
     elif op == "eval":
         cache.eval_script("return 1", [], [])
     else:  # pragma: no cover - test helper
@@ -244,8 +200,6 @@ def test_no_shared_url_uses_local_only(monkeypatch):
         assert cache._get_client() is None
         cache.set_json("k", {"a": 1}, ttl_seconds=60)
         assert cache.get_json("k") == {"a": 1}
-        assert cache.delete("k") is True
-        assert cache.get_json("k") is None
     finally:
         cache._client = None
         cache._client_failed_at = None
@@ -282,7 +236,6 @@ def test_cold_start_builds_the_client_whatever_the_uptime(monkeypatch, uptime):
 _PUBLIC_OPS: tuple[tuple[str, ...], ...] = (
     ("get_json", "read"),
     ("set_json", "write"),
-    ("delete", "delete"),
     ("eval_script", "eval"),
 )
 
@@ -292,8 +245,6 @@ def _call_public(name: str):
         return cache.get_json("k")
     if name == "set_json":
         return cache.set_json("k", {"a": 1}, ttl_seconds=60)
-    if name == "delete":
-        return cache.delete("k")
     if name == "eval_script":
         return cache.eval_script("return 1", [], [])
     raise AssertionError(name)  # pragma: no cover - test helper
@@ -307,10 +258,6 @@ class TestAClientThatRefusesEverything:
         assert cache.set_json("k", {"a": 1}, ttl_seconds=60) is None
         cache._client = _FailingClient(refuse)
         assert cache.get_json("k") == {"a": 1}, "the local tier did not answer the read"
-        cache._client = _FailingClient(refuse)
-        assert cache.delete("k") is False, "a failed shared delete must not report success"
-        cache._client = _FailingClient(refuse)
-        assert cache.get_json("k") is None, "the tombstone must hide the not-deleted server copy"
         cache._client = _FailingClient(refuse)
         assert cache.eval_script("return 1", [], []) is None
 
@@ -356,6 +303,20 @@ class TestCounters:
             counters = cache.cache_counters()
         assert counters.errors >= 1
         assert counters.shared_misses == 0
+
+    async def test_reads_in_a_thread_and_in_a_child_task_count_for_the_turn(self, monkeypatch):
+        monkeypatch.delenv("REDIS_URL", raising=False)
+        cache.reset_local_store()
+
+        async def read(key: str) -> None:
+            cache.get_json(key)
+
+        with cache.count_cache_operations():
+            cache.get_json("direct")
+            await asyncio.to_thread(cache.get_json, "in a thread")
+            await asyncio.create_task(read("in a task"))
+            counters = cache.cache_counters()
+        assert counters.local_misses == 3
 
     def test_a_scope_does_not_leak_into_the_next_turn(self, monkeypatch):
         monkeypatch.delenv("REDIS_URL", raising=False)

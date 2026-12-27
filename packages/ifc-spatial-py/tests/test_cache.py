@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 from ifc_spatial.cache import SpatialCache
-from ifc_spatial.cache import hash_bytes
 from ifc_spatial.cache import hash_file
 from ifc_spatial.model import SpatialModel
 
@@ -15,10 +14,9 @@ OTHER = FIXTURES / "floor-slab-and-window.ifc"
 
 
 def test_the_key_is_the_content_and_not_the_name(tmp_path: Path) -> None:
-    original = SMALL.read_bytes()
     copy = tmp_path / "ganz-anders-benannt.ifc"
-    copy.write_bytes(original)
-    assert hash_file(SMALL) == hash_file(copy) == hash_bytes(original)
+    copy.write_bytes(SMALL.read_bytes())
+    assert hash_file(SMALL) == hash_file(copy)
 
     cache = SpatialCache()
     first = cache.load(SMALL)
@@ -84,9 +82,6 @@ def test_the_lid_is_an_entry_count_and_evicts_oldest_first() -> None:
     first = cache.load(SMALL)
     cache.load(OTHER)
     assert cache.stats["entries"] == 1
-    assert cache.has(hash_file(SMALL)) is False
-    assert cache.has(hash_file(OTHER)) is True
-
     again = cache.load(SMALL)
     assert again is not first
     assert cache.stats["misses"] == 3
@@ -95,29 +90,4 @@ def test_the_lid_is_an_entry_count_and_evicts_oldest_first() -> None:
 def test_never_evicts_the_entry_it_just_admitted() -> None:
     cache = SpatialCache(max_entries=1)
     model = cache.load(SMALL)
-    assert cache.get(hash_file(SMALL)) is model
-
-
-def test_bytes_and_path_reach_the_same_model() -> None:
-    cache = SpatialCache()
-    from_path = cache.load(SMALL)
-    from_bytes = cache.load_bytes(SMALL.read_bytes())
-    assert from_path is from_bytes
-    assert cache.stats["misses"] == 1
-
-
-def test_a_handle_resolves_by_abbreviated_hash() -> None:
-    cache = SpatialCache()
-    model = cache.load(SMALL)
-    digest = hash_file(SMALL)
-    assert cache.resolve(digest[:12]) is model
-    assert cache.resolve("ab") is None
-    assert cache.resolve("f" * 40) is None
-
-
-def test_asking_about_the_cache_does_not_change_what_it_evicts() -> None:
-    cache = SpatialCache()
-    cache.load(SMALL)
-    before = cache.stats
-    assert cache.has(hash_file(SMALL)) is True
-    assert cache.stats == before, "has() was counted as a use"
+    assert cache.load(SMALL) is model

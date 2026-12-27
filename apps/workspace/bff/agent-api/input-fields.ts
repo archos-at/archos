@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { schemaLayers } from './field-description'
+import { isRecord } from './json-record'
 
 export type Schema = z.core.$ZodType
 
@@ -12,9 +13,6 @@ export interface Fields {
   readonly known: ReadonlyMap<string, Field>
   readonly open: boolean
 }
-
-export const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 export function accepts(schema: Schema, value: unknown): boolean {
   return z.core.safeParse(schema, value).success
@@ -57,7 +55,7 @@ function contradicts(branch: Schema, value: Record<string, unknown>): boolean {
 
 function branchesFor(options: readonly Schema[], value: unknown): readonly Schema[] {
   const objects = options.filter((option) => fieldsOf(option) !== null)
-  if (!isObject(value)) return objects
+  if (!isRecord(value)) return objects
   const whole = objects.find((option) => accepts(option, value))
   if (whole) return [whole]
   const open = objects.filter((option) => !contradicts(option, value))
@@ -96,7 +94,7 @@ export function recordValueOf(schema: Schema): Schema | null {
 export function schemasAt(schema: Schema, path: readonly PropertyKey[], value: unknown): readonly Schema[] {
   const [step, ...rest] = path
   if (step === undefined) return [schema]
-  const inner = isObject(value) || Array.isArray(value) ? (value as Record<PropertyKey, unknown>)[step] : undefined
+  const inner = isRecord(value) || Array.isArray(value) ? (value as Record<PropertyKey, unknown>)[step] : undefined
   const next =
     typeof step === 'number'
       ? [elementOf(schema)]

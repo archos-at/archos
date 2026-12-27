@@ -7,18 +7,8 @@ vi.mock('@/lib/backend-proxy', () => ({
   getBackendUrl: vi.fn().mockReturnValue('http://backend:8000'),
 }))
 
-const { recordAuditEvent, getPlatformOrganizationId, isOrgFeatureEnabled } = vi.hoisted(() => ({
-  recordAuditEvent: vi.fn(),
-  getPlatformOrganizationId: vi.fn(),
-  isOrgFeatureEnabled: vi.fn(),
-}))
-vi.mock('@/lib/audit/service', () => ({ recordAuditEvent }))
-vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled }))
-vi.mock('@/lib/authz/platform', () => ({ getPlatformOrganizationId }))
-
 import { UpstreamError } from '@/lib/api/errors'
-import type { UserSession } from '@/lib/auth/types'
-import { getNormRegistry, putNormRegistry, verifyNormPointer } from './service'
+import { getNormRegistry, verifyNormPointer } from './service'
 import type { NormEntry, NormsFile } from './schemas'
 
 const fetchMock = vi.fn()
@@ -42,37 +32,14 @@ const entry: NormEntry = {
 
 const registry: NormsFile = {
   version: 1,
-  corpus_collection: 'base_corpus',
-  language: '',
   states: {},
-  corpus_note: '',
-  doctrine: '',
-  parcel_tags: [],
   entries: [entry],
-}
-
-const session: UserSession = {
-  userId: 'user_1',
-  email: 'admin@grid.at',
-  name: 'Admin',
-  accessToken: 'tok',
-  organizationId: 'org_active',
-  organizationMembershipId: 'mem_1',
-  role: 'org-platform-owner',
-  permissions: [],
-  featureFlags: null,
 }
 
 describe('norm registry service', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock)
     fetchMock.mockReset()
-    recordAuditEvent.mockReset()
-    recordAuditEvent.mockResolvedValue(undefined)
-    getPlatformOrganizationId.mockReset()
-    getPlatformOrganizationId.mockResolvedValue('org_platform')
-    isOrgFeatureEnabled.mockReset()
-    isOrgFeatureEnabled.mockResolvedValue(false)
     vi.stubEnv('ADMIN_TOKEN', 'admin-secret')
   })
 
@@ -103,12 +70,6 @@ describe('norm registry service', () => {
   it('getNormRegistry throws UpstreamError on an unexpected shape', async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ nope: true }), { status: 200 }))
     await expect(getNormRegistry()).rejects.toBeInstanceOf(UpstreamError)
-  })
-
-  it('putNormRegistry always answers 409: the platform records own the norms (ADR-0175), and nothing is sent', async () => {
-    await expect(putNormRegistry(session, { version: 4, registry })).rejects.toThrow(/platform change request/)
-    expect(fetchMock).not.toHaveBeenCalled()
-    expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 
   it('verifyNormPointer returns candidates', async () => {

@@ -89,11 +89,11 @@ const ROWS = [
     started: true,
     state: sharingState('conv-project', 'project', [
       ME_ENTRY,
-      entry('u-anna', 'Anna Berger', 'collaborator', 'visibility-project'),
-      entry('u-tom', 'Tom Kainz', 'collaborator', 'visibility-project'),
-      entry('u-lena', 'Lena Fuchs', 'collaborator', 'visibility-project'),
-      entry('u-paul', 'Paul Huber', 'collaborator', 'visibility-project'),
-      entry('u-ida', 'Ida Moser', 'collaborator', 'visibility-project'),
+      entry('u-anna', 'Anna Berger', 'collaborator', 'grant'),
+      entry('u-tom', 'Tom Kainz', 'collaborator', 'grant'),
+      entry('u-lena', 'Lena Fuchs', 'collaborator', 'grant'),
+      entry('u-paul', 'Paul Huber', 'collaborator', 'grant'),
+      entry('u-ida', 'Ida Moser', 'collaborator', 'grant'),
     ]),
   },
 ] as const
@@ -244,7 +244,7 @@ export default function ChatToolbarPreviewPage(): JSX.Element {
   }, [])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AppConfigProvider config={config}>
         <main
           className="bg-background flex min-h-dvh flex-col gap-8 p-6"

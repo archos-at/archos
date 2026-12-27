@@ -8,9 +8,13 @@ vi.mock('@/lib/db', () => ({ getDb: vi.fn(() => { throw new Error('no database i
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn().mockResolvedValue(new Map()) }))
-vi.mock('@/lib/tasks/repository', () => ({ findDefinition: vi.fn() }))
+vi.mock('@/lib/tasks/repository', () => ({ findDefinition: vi.fn(async () => ({ projectId: 'p1', plan: {} })) }))
+vi.mock('@/lib/tasks/subject-access', async () => {
+  const { NotFoundError } = await import('@/lib/api/errors')
+  return { requireMaySeeSubject: vi.fn(async () => { throw new NotFoundError('Task not found.') }) }
+})
 
-const { deleteTaskTemplate, editTaskTemplate, mayEditTemplate } = await import('./service')
+const { deleteTaskTemplate, editTaskTemplate, mayEditTemplate, saveTaskAsTemplate } = await import('./service')
 
 const member = { userId: 'user-a', role: 'member', permissions: [] as string[] }
 
@@ -39,5 +43,13 @@ describe('a built-in template is not the office’s to change', () => {
 
   it('answers not found to a delete', async () => {
     await expect(deleteTaskTemplate(session, 'p1', 'builtin:compare-files')).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('saving a task as a template', () => {
+  it('copies nothing from a task about a document the person may no longer read', async () => {
+    const session = { ...member, organizationId: 'org-1' } as unknown as AuthorizedSession
+
+    await expect(saveTaskAsTemplate(session, 'p1', 't1', {})).rejects.toMatchObject({ status: 404 })
   })
 })

@@ -4,10 +4,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 
-const zip = vi.hoisted(() => vi.fn())
+const { zip, upload, forgetHome } = vi.hoisted(() => ({ zip: vi.fn(), upload: vi.fn(), forgetHome: vi.fn() }))
 vi.mock('@/lib/files/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/files/client')>()),
-  files: { zip },
+  files: { zip, upload, forgetHome },
 }))
 vi.mock('./plan', async () => {
   const { ApiError } = await import('@/lib/api/errors')
@@ -20,12 +20,14 @@ vi.mock('./plan', async () => {
     },
   }
 })
+vi.mock('@/lib/pages/page-rendition', () => ({ renderWikiPage: vi.fn() }))
 vi.mock('../access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('@/lib/download-log/service', () => ({ recordDocumentAccess: vi.fn() }))
 
-import { NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
+import { NotFoundError, ServiceUnavailableError, UpstreamError } from '@/lib/api/errors'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { FilesRefusal } from '@/lib/files/client'
+import { renderWikiPage } from '@/lib/pages/page-rendition'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { getAccessibleDocument } from '../access'
 import { planZip } from './plan'
@@ -72,8 +74,8 @@ beforeEach(() => {
     bytes: 30,
     directories: ['Pläne', 'Pläne/Leer'],
     entries: [
-      { documentId: 'a', path: 'Pläne/Grundriss.pdf', size: 10 },
-      { documentId: 'b', path: 'Pläne/LP5/Schnitt.pdf', size: 20 },
+      { documentId: 'a', path: 'Pläne/Grundriss.pdf', size: 10, isPage: false },
+      { documentId: 'b', path: 'Pläne/LP5/Schnitt.pdf', size: 20, isPage: false },
     ],
   })
   vi.mocked(getAccessibleDocument).mockImplementation(async (_session, id) => {
@@ -87,7 +89,7 @@ beforeEach(() => {
 
 describe('checkZipDownload', () => {
   it('answers how many files the archive would hold, their bytes and its name, and asks the file service nothing', async () => {
-    expect(await checkZipDownload(session, REQUEST)).toEqual({ files: 2, bytes: 30, filename: 'Pläne.zip' })
+    expect(await checkZipDownload(session, REQUEST)).toEqual({ files: 2, pages: 0, bytes: 30, filename: 'Pläne.zip' })
     expect(planZip).toHaveBeenCalledWith(session, REQUEST)
     expect(zip).not.toHaveBeenCalled()
     expect(recordDocumentAccess).not.toHaveBeenCalled()
@@ -213,6 +215,94 @@ describe('streamZipDownload', () => {
     vi.mocked(getAccessibleDocument).mockRejectedValue(new ServiceUnavailableError('database down'))
 
     await expect(streamZipDownload(session, REQUEST)).rejects.toMatchObject({ status: 503 })
+    expect(zip).not.toHaveBeenCalled()
+  })
+})
+
+describe('pages in an archive', () => {
+  const PAGE_FILE = '00000000-0000-4000-8000-0000000000c3'
+  const SECOND_PAGE_FILE = '00000000-0000-4000-8000-0000000000d4'
+  const PAGES = {
+    c: makeDocument({ id: 'c', organizationId: 'org-1', fileId: PAGE_FILE, filename: 'Bemusterung.md' }),
+    d: makeDocument({ id: 'd', organizationId: 'org-1', fileId: SECOND_PAGE_FILE, filename: 'Protokoll.md' }),
+  }
+  const pdfOf = (id: string): string => `%PDF ${id}`
+  const packedEntries = (): { file: string; path: string }[] => zip.mock.calls[0][1].entries
+  const homesUsed = (): string[] => [...new Set(upload.mock.calls.map(([, , sent]) => sent.home as string))]
+
+  beforeEach(() => {
+    vi.mocked(planZip).mockResolvedValue({
+      name: 'Pläne.zip',
+      bytes: 30,
+      directories: ['Pläne'],
+      entries: [
+        { documentId: 'a', path: 'Pläne/Grundriss.pdf', size: 10, isPage: false },
+        { documentId: 'c', path: 'Pläne/Bemusterung.pdf', size: 1, isPage: true },
+        { documentId: 'd', path: 'Pläne/Protokoll.pdf', size: 1, isPage: true },
+      ],
+    })
+    vi.mocked(getAccessibleDocument).mockImplementation(async (_session, id) => ({ ...stored, ...PAGES })[id as 'a']!)
+    vi.mocked(renderWikiPage).mockImplementation(async (_session, id) => new Response(pdfOf(id)))
+    upload.mockResolvedValue({})
+    forgetHome.mockResolvedValue(undefined)
+  })
+
+  it('are counted for the person who asks what the archive will hold', async () => {
+    expect(await checkZipDownload(session, REQUEST)).toMatchObject({ files: 3, pages: 2 })
+  })
+
+  it('are drawn as the caller and go in as PDF, the files beside them as they are stored', async () => {
+    await streamZipDownload(session, REQUEST)
+
+    const uploaded = new Map(upload.mock.calls.map(([, id, sent]) => [id as string, new TextDecoder().decode(sent.body)]))
+    expect(packedEntries().map(({ file, path }) => [path, uploaded.get(file) ?? file])).toEqual([
+      ['Pläne/Grundriss.pdf', FILE_A],
+      ['Pläne/Bemusterung.pdf', pdfOf('c')],
+      ['Pläne/Protokoll.pdf', pdfOf('d')],
+    ])
+    expect(vi.mocked(renderWikiPage).mock.calls.every(([who]) => who === session)).toBe(true)
+  })
+
+  it('leave nothing behind in the file service once the archive is read, and not before', async () => {
+    const res = await streamZipDownload(session, REQUEST)
+    expect(forgetHome).not.toHaveBeenCalled()
+    expect(await res.text()).toBe('PKmore')
+    expect(forgetHome.mock.calls).toEqual(homesUsed().map((home) => ['org-1', home]))
+  })
+
+  it('leave nothing behind when the person stops the download or the archive cannot be packed', async () => {
+    await (await streamZipDownload(session, REQUEST)).body!.cancel()
+    expect(forgetHome).toHaveBeenCalledTimes(1)
+
+    zip.mockRejectedValue(new FilesRefusal('zip', 503, { error: 'unavailable', message: 'the store is down' }))
+    await expect(streamZipDownload(session, REQUEST)).rejects.toMatchObject({ status: 503 })
+    expect(forgetHome.mock.calls.map(([, home]) => home)).toEqual(homesUsed())
+  })
+
+  it('go in as their text when they cannot be drawn, so the archive is whole all the same', async () => {
+    vi.mocked(renderWikiPage).mockImplementation(async (_session, id) => {
+      if (id === 'c') throw new UpstreamError('The file could not be shown as a PDF')
+      return new Response(pdfOf(id))
+    })
+    await streamZipDownload(session, REQUEST)
+    expect(packedEntries()).toContainEqual({ file: PAGE_FILE, path: 'Pläne/Bemusterung.md' })
+    expect(packedEntries().map(({ path }) => path)).toContain('Pläne/Protokoll.pdf')
+  })
+
+  it('are not drawn any further once the person is gone', async () => {
+    const gone = new AbortController()
+    vi.mocked(renderWikiPage).mockImplementation(async () => {
+      gone.abort()
+      return new Response('%PDF')
+    })
+    vi.mocked(planZip).mockResolvedValue({
+      name: 'Seiten.zip',
+      bytes: 40,
+      directories: [],
+      entries: Array.from({ length: 40 }, (_, number) => ({ documentId: 'c', path: `${number}.pdf`, size: 1, isPage: true })),
+    })
+    await expect(streamZipDownload(session, REQUEST, gone.signal)).rejects.toMatchObject({ name: 'AbortError' })
+    expect(vi.mocked(renderWikiPage).mock.calls.length).toBeLessThan(10)
     expect(zip).not.toHaveBeenCalled()
   })
 })

@@ -76,7 +76,7 @@ async function listFromPosthog(
   const status = query.status === 'active' ? ACTIVE_SUPPORT_TICKET_STATUSES : query.status
   const [page, counts] = await Promise.all([
     listFeedbackTickets(config, { status, kind: query.kind, assignee, limit: pageLimit(query), offset }),
-    countFeedbackTicketsByStatus(config, fetch, { assignee }),
+    countFeedbackTicketsByStatus(config, fetch, { kind: query.kind, assignee }),
   ])
   const since = new Date(Date.now() - UNTICKETED_WINDOW_DAYS * 24 * 60 * 60 * 1000)
   const [byTicket, unticketedRows, views] = await Promise.all([
@@ -118,7 +118,7 @@ export async function listProductFeedbackForPlatform(
     } catch (error) {
       if (!(error instanceof PosthogSupportUnavailableError)) throw error
       console.warn('[product-feedback] PostHog Support unreadable; listing the local log:', error.message)
-      return listLocal({ ...query, cursor: undefined }, config)
+      return listLocal(query, config)
     }
   })
 }

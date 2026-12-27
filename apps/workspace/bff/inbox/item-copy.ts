@@ -48,6 +48,7 @@ export function inboxItemCopy(item: InboxItemView, t: Translator, dictionary: un
     revision: item.marksRevision ?? '',
     changes: item.changes ?? 0,
     guarded: item.guarded ?? 0,
+    waiting: item.waiting ?? 0,
     restoreDays: INBOUND_MAIL_RESTORE_DAYS,
     noticeDays: INBOUND_MAIL_EXPIRING_NOTICE_DAYS,
     followNoticeDays: MAIL_THREAD_FOLLOW_EXPIRING_NOTICE_DAYS,
@@ -70,6 +71,8 @@ export function inboxItemCopy(item: InboxItemView, t: Translator, dictionary: un
     ]),
   ])
   const titleLeaf = pickKey(dictionary, presentation.i18nKey, titleCandidates) ?? 'title'
+  const wording = getByPath(dictionary, `${TYPES_PATH}.${presentation.i18nKey}.${titleLeaf}`)
+  if (redacted && item.subject === null && typeof wording === 'string' && wording.includes('{subject}')) return { title: t('inbox.inert'), body: null }
   const title = t(`inbox.types.${presentation.i18nKey}.${titleLeaf}`, vars)
   const bodyLeaf = pickKey(
     dictionary,

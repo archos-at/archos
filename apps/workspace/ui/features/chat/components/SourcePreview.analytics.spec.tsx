@@ -14,7 +14,7 @@ vi.mock('../store', () => ({
 }))
 
 vi.mock('@/features/knowledge/components/ris-document-dialog', () => ({
-  RisDocumentDialog: ({ title }: { title: string }) => <div data-testid="ris-dialog">{title}</div>,
+  LawTextDialog: ({ title }: { title: string }) => <div data-testid="ris-dialog">{title}</div>,
 }))
 
 const ref = (overrides: Partial<CitationSource>, locusKeySuffix = ''): CitationRef => {

@@ -7,7 +7,7 @@ const box = z.tuple([z.number(), z.number(), z.number(), z.number(), z.number(),
 const shapeHeaderSchema = z.object({
   part: z.number(),
   parts: z.number(),
-  /** Elements too many to draw: the smallest ones, which no part holds. */
+  /** Elements no part holds: the smallest ones of a model too large to draw, and any too large by itself. */
   leftOut: z.number(),
   whole: box,
   storeys: z.array(z.object({ name: z.string(), floor: z.number() })),

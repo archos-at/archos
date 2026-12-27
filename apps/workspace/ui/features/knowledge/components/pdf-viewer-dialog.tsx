@@ -49,7 +49,6 @@ export interface PdfViewerDialogProps {
   pageOverlay?: (page: number) => ReactNode
   quoteFormat?: (quote: { text: string; page: number }) => string
   onFindSimilar?: (passage: { text: string; page: number }) => void
-  imageUnoptimized?: boolean
   headerChip?: ReactNode
   headerActions?: ReactNode
   /** Entries of ⋯ above the reader's own: finding text and the browser's viewer. */
@@ -63,7 +62,7 @@ export interface PdfViewerDialogProps {
 }
 
 /** A file read by name or address, in the frame, header and bar of the one document view (ADR-0218). */
-export function PdfViewerDialog({ open, onOpenChange, fileName, page, title, src: srcOverride, isImage, picture, imageUnoptimized = true, highlight, highlightColor, regions, zoomToRegion, pageOverlay, quoteFormat, onFindSimilar, headerChip, headerActions, menu = [], description, toolbarLead, children, aside, returnFocusTo }: PdfViewerDialogProps) {
+export function PdfViewerDialog({ open, onOpenChange, fileName, page, title, src: srcOverride, isImage, picture, highlight, highlightColor, regions, zoomToRegion, pageOverlay, quoteFormat, onFindSimilar, headerChip, headerActions, menu = [], description, toolbarLead, children, aside, returnFocusTo }: PdfViewerDialogProps) {
   const t = useTranslations(knowledgeCopy)
   const tCommon = useTranslations(commonCopy)
   const root = useRef<HTMLDivElement | null>(null)
@@ -167,7 +166,7 @@ export function PdfViewerDialog({ open, onOpenChange, fileName, page, title, src
                       width={0}
                       height={0}
                       sizes="95vw"
-                      unoptimized={imageUnoptimized}
+                      unoptimized
                       className="block h-auto w-auto max-w-full"
                     />
                     {regions?.length ? <RegionMarks regions={regions} color={highlightColor} /> : null}

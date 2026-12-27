@@ -55,6 +55,7 @@ export const common: typeof en.common = {
   },
   states: {
     loading: 'Wird geladen…',
+    loadingName: 'Wird geladen',
     saving: 'Wird gespeichert…',
     saved: 'Gespeichert',
     error: 'Etwas ist schiefgelaufen',
@@ -70,6 +71,7 @@ export const common: typeof en.common = {
   copyableValue: {
     copy: 'Kopieren: {value}',
     copied: 'Kopiert',
+    failed: 'Bitte von Hand kopieren',
   },
   richText: {
     toolbar: 'Formatierung',
@@ -81,6 +83,7 @@ export const common: typeof en.common = {
     linkPlaceholder: 'https://…',
     linkApply: 'Übernehmen',
     linkRemove: 'Link entfernen',
+    linkRefused: 'Nur Web- und E-Mail-Adressen lassen sich verlinken.',
     bulletList: 'Aufzählung',
     orderedList: 'Nummerierte Liste',
     quote: 'Zitat',
@@ -137,6 +140,11 @@ export const common: typeof en.common = {
     excerptSource: 'Fundstelle',
     energyClass: 'Energieeffizienzklasse {rating}',
     placeLetter: 'Stelle {letter}, auf der Seite eingezeichnet',
+    countedPlace: '{what} · {position} von {of}',
+    countedPlaceUnnamed: '{position} von {of}',
+    uncertainOne: 'Unsicher, ob {what}',
+    uncertainOneUnnamed: 'Unsicher',
+    uncertainPlace: 'Unsicher · {position} von {of}',
     placeLetterOpen: 'Stelle {letter} im Dokument zeigen',
     details: 'Details',
     figureLimit: 'Grenzwert',

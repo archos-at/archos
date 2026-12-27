@@ -1,7 +1,5 @@
 import { z } from 'zod'
-import { DESIGNATION_KEY, identifierSchemeSchema } from '../wire/source'
-
-export { DESIGNATION_KEY }
+import { identifierSchemeSchema } from '../wire/source'
 
 export const MAX_SOURCE_REFS = 8
 

@@ -186,6 +186,13 @@ describe.skipIf(!url)('a document name is unique per folder, against Postgres (0
     expect(await repo.findFreeDocumentName(ORG, { folderId: archive }, 'plan.pdf')).toBe('plan 2.pdf')
   })
 
+  it('lets a document keep the number it has when it asks for the taken name again', async () => {
+    const numbered = await admit('Besprechung 2.md', plans)
+
+    expect(await repo.findFreeDocumentName(ORG, { folderId: plans }, 'Besprechung.md')).toBe('Besprechung 3.md')
+    expect(await repo.findFreeDocumentName(ORG, { folderId: plans }, 'Besprechung.md', { excluding: numbered })).toBe('Besprechung 2.md')
+  })
+
   it('never moves the row a replacement lands on: the folder is what it expects', async () => {
     const inPlans = (await repo.findLiveDocumentByFilename(ORG, { folderId: plans }, 'Plan.pdf'))!.id
     const next = {

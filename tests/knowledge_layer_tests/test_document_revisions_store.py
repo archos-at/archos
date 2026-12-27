@@ -106,11 +106,6 @@ class TestTheLink:
         pair.set_superseded_by("coll", "B.pdf", "gone.pdf")
         assert pair.get_superseded_files("coll") == {}
 
-    def test_the_batch_getter_answers_only_rows_that_have_a_link(self, pair):
-        pair.set_superseded_by("coll", "B.pdf", "C.pdf")
-        assert pair.get_superseded_by_batch("coll", ["B.pdf", "C.pdf", "ghost.pdf"]) == {"B.pdf": "C.pdf"}
-        assert pair.get_superseded_by_batch("coll", []) == {}
-
 
 class TestAPurgeThatCanBeUndone:
     def test_the_older_files_link_comes_back_when_it_is_read_again(self, pair):
@@ -400,12 +395,6 @@ class TestTheSuggestion:
     @pytest.mark.parametrize("raw", [None, "", "not json", "[1]", '{"of": "B.pdf"}'])
     def test_the_decoder_fails_open(self, raw):
         assert DocumentMetadataStore._decode_suggestion(raw) is None
-
-    def test_the_raw_batch_getter_returns_the_stored_json(self, pair):
-        pair.set_revision_suggestion("coll", "C.pdf", SUGGESTION)
-        raw = pair.get_revision_suggestions_batch("coll", ["B.pdf", "C.pdf"])
-        assert list(raw) == ["C.pdf"]
-        assert DocumentMetadataStore._decode_suggestion(raw["C.pdf"]) == SUGGESTION
 
     def test_a_re_register_keeps_it(self, pair):
         pair.set_revision_suggestion("coll", "C.pdf", SUGGESTION)

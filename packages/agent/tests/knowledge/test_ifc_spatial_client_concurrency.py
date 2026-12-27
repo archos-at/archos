@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import hashlib
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -39,15 +41,12 @@ def engine(monkeypatch):
         )
 
     monkeypatch.setattr(ifc_spatial_client, "model_file", described)
+    monkeypatch.setattr(
+        ifc_spatial_client, "_download", lambda _organization_id, stored: MODELS[stored.id].read_bytes()
+    )
     ifc_spatial_client.reset_cache_for_tests()
     yield ifc_spatial_client
     ifc_spatial_client.reset_cache_for_tests()
-
-
-def _seed(client: Any) -> None:
-    client._engine()
-    for key, path in MODELS.items():
-        client._PATH_BY_SOURCE[f"sha256:{key}"] = str(path)
 
 
 def _source(key: str) -> dict[str, Any]:
@@ -84,7 +83,6 @@ def test_a_cold_process_builds_one_engine_no_matter_how_many_turns_arrive(engine
 def test_a_table_rebuild_cannot_land_between_a_parse_and_its_registration(engine, monkeypatch) -> None:
     import ifc_spatial.tools as tools_module
 
-    _seed(engine)
     engine.open_model(ORGANISATION, _source("a"))
     engine.open_model(ORGANISATION, _source("b"))
     assert len(engine._OPEN_HANDLES) == engine.MAX_RESIDENT_MODELS
@@ -144,7 +142,6 @@ def test_a_table_rebuild_cannot_land_between_a_parse_and_its_registration(engine
 def test_the_second_question_about_one_building_does_not_queue_behind_another_parse(engine, monkeypatch) -> None:
     import ifc_spatial.tools as tools_module
 
-    _seed(engine)
     known = engine.open_model(ORGANISATION, _source("a"))
 
     release = threading.Event()
@@ -171,6 +168,16 @@ def test_the_second_question_about_one_building_does_not_queue_behind_another_pa
         blocker.join(60)
 
 
+def test_no_model_file_stays_on_the_disk_and_the_model_still_answers(engine, monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    handles = {key: engine.open_model(ORGANISATION, _source(key)) for key in ("a", "b", "c", "a")}
+
+    assert list(tmp_path.iterdir()) == []
+    assert handles == {key: hashlib.sha256(MODELS[key].read_bytes()).hexdigest() for key in handles}
+    briefing = engine.call_spatial_tool(handles["a"], "briefing", {"format": "json"})
+    assert briefing["contentHash"] == handles["a"]
+
+
 _OPEN_A_LOOP_THEN_A_BUILDING = """
 import sys
 from agent.common.files_contract import File
@@ -186,8 +193,8 @@ def described(organization_id, result):
     return File(id=key, created=created, home="project_p1", media="application/x-step", size=1, sha256=key)
 
 engine.model_file = described
-engine._engine()
-engine._PATH_BY_SOURCE.update({"sha256:looped": sys.argv[1], "sha256:building": sys.argv[2]})
+files = {"looped": sys.argv[1], "building": sys.argv[2]}
+engine._download = lambda organization_id, stored: open(files[stored.id], "rb").read()
 try:
     engine.open_model("org_stand_in", source("looped"))
 except ModelSourceUnavailableError as refused:

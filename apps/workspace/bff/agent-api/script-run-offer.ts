@@ -2,6 +2,7 @@ import { doorOfPrincipal } from './policy'
 import type { AgentPrincipal } from './principal'
 
 export const SCRIPT_RUN = 'script-run'
+export const SCRIPT_READ = 'script-read'
 
 export function codeRunnerUrl(): string | null {
   const url = process.env.CODE_RUNNER_URL?.trim()

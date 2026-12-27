@@ -7,9 +7,8 @@ from agent.memory import restriction as R
 from agent.memory.restriction import JudgeVerdict
 from agent.memory.restriction import RestrictionDecision
 from agent.memory.restriction import RestrictionEvidence
-from agent.memory.restriction import decide_restriction
-from agent.memory.restriction import decide_restrictions
 from agent.memory.restriction import parse_judge_reply
+from agent.memory.restriction import restriction_decisions
 from agent.memory.restriction import restriction_evidence
 
 PROJECT = "proj_abc"
@@ -51,6 +50,15 @@ def _reply(*verdicts: list[int]) -> str:
 
 def _evidence(*, sources=(), rows=(CONTRACT_ROW, OPEN_ROW), scope=SCOPE) -> RestrictionEvidence:
     return restriction_evidence(scope, source_collections=sources, listed_documents=rows)
+
+
+async def decide_restrictions(contents, evidence, *, llm):
+    return [decision.restriction for decision in await restriction_decisions(contents, evidence, llm=llm)]
+
+
+async def decide_restriction(content, evidence, *, llm):
+    [restriction] = await decide_restrictions([content], evidence, llm=llm)
+    return restriction
 
 
 class TestEvidence:

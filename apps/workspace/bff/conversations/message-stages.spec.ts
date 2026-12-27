@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MAX_FOLLOW_UPS,
   MAX_MEMORY_ITEMS,
+  sanitizeConfidenceStage,
   sanitizeFollowUpsStage,
   sanitizeMemoryReflectionStage,
   sanitizeStages,
@@ -137,6 +138,25 @@ describe('sanitizeMemoryReflectionStage', () => {
     expect(sanitizeMemoryReflectionStage({ items: [] })).toBeNull()
     expect(sanitizeMemoryReflectionStage({ items: [{ id: 'a', kind: 'decision' }] })).toBeNull()
     expect(sanitizeMemoryReflectionStage(null)).toBeNull()
+  })
+})
+
+describe('sanitizeConfidenceStage', () => {
+  const nothingChecked = { status: 'judged', level: 'high', findings: [], sourcesChecked: 0 }
+
+  it('drops the level of an answer nothing was checked in, also one stored as high before', () => {
+    expect(sanitizeConfidenceStage({ answerConfidence: 'high', confidenceCheck: nothingChecked })).toEqual({
+      confidenceCheck: { status: 'judged', findings: [], sourcesChecked: 0 },
+    })
+  })
+
+  it('keeps the level when something other than the check held it down', () => {
+    const stored = { answerConfidence: 'medium', answerConfidenceCappedReason: 'open_point', confidenceCheck: nothingChecked }
+
+    expect(sanitizeConfidenceStage(stored)).toMatchObject({
+      answerConfidence: 'medium',
+      answerConfidenceCappedReason: 'open_point',
+    })
   })
 })
 

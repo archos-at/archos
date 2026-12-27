@@ -6,7 +6,7 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { DocumentActionsMenu } from '@/features/documents/components/document-actions'
+import { DocumentActionsTrigger, DocumentObjectMenu } from '@/features/documents/components/document-actions'
 import { RenameDocumentDialog } from '@/features/documents/components/document-actions/rename-document-dialog'
 
 const DOCUMENT = {
@@ -121,13 +121,15 @@ function HeaderRow({
         <Download className="size-3.5" aria-hidden />
         Herunterladen
       </Button>
-      <DocumentActionsMenu
+      <DocumentObjectMenu
         document={document}
         scope="files"
         actions={drawing ? ['downloadPdf', 'rename', 'move', 'delete'] : ['rename', 'move', 'cancel', 'delete']}
         folders={FOLDERS}
         onMoved={onMoved ?? (() => {})}
-      />
+      >
+        <DocumentActionsTrigger />
+      </DocumentObjectMenu>
     </div>
   )
 }

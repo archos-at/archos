@@ -13,7 +13,7 @@ const SHELF_PROJECT_ID_SCHEMA = {
   type: 'string',
   description:
     `The project whose documents this call also reaches, ${WHOSE_PROJECT} ` +
-    'Without it: the conversation’s own files, the office shelf and the shared building-law corpus.',
+    'Without it: the person’s own shelf, the conversation’s own files, the office shelf and the shared building-law corpus.',
 } as const
 
 export function withProjectId(schema: JsonSchemaObject, reads: Reads): JsonSchemaObject {

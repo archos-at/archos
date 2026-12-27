@@ -72,12 +72,20 @@ def answered_label(messages: Sequence[BaseMessage], reply: Reply) -> str | None:
     )
     if asked is None:
         return None
-    return resume_value(Interrupt(value={**asked, "options": normalize_options(asked.get("options"))}), reply)
+    return resume_value(
+        Interrupt(value={"question": asked.get("question"), "options": normalize_options(asked.get("options"))}), reply
+    )
 
 
 async def open_interrupts(graph: Any, config: Mapping[str, Any]) -> tuple[Interrupt, ...]:
     snapshot = await graph.aget_state(config)
     return tuple(snapshot.interrupts or ())
+
+
+async def _ledger_to_renew(graph: Any, config: Mapping[str, Any]) -> dict[str, Any]:
+    saved = await graph.checkpointer.aget_tuple(config)
+    from_a_broken_resume = {channel for _task, channel, _value in (saved.pending_writes if saved else None) or ()}
+    return {channel: value for channel, value in NEW_LEDGER.items() if channel not in from_a_broken_resume}
 
 
 async def turn_input(graph: Any, config: Mapping[str, Any], messages: Sequence[BaseMessage]) -> TurnStart:
@@ -87,7 +95,7 @@ async def turn_input(graph: Any, config: Mapping[str, Any], messages: Sequence[B
     answered = next((interrupt for interrupt in pending if reply and interrupt.id == reply.interaction_id), None)
     if answered is not None and reply is not None:
         resume = {answered.id: resume_value(answered, reply)}
-        return TurnStart(Command(resume=resume, update=NEW_LEDGER), resumed=True)
+        return TurnStart(Command(resume=resume, update=await _ledger_to_renew(graph, config)), resumed=True)
     if not pending and reply is not None:
         label = answered_label(snapshot.values.get("messages") or (), reply) or reply.text
         messages = [m.model_copy(update={"content": label}) if m.content == reply.text else m for m in messages]
@@ -98,7 +106,7 @@ async def turn_input(graph: Any, config: Mapping[str, Any], messages: Sequence[B
         for index, message in enumerate(messages)
     ]
     unanswered = {interrupt.id: NOT_ANSWERED for interrupt in pending}
-    return TurnStart(Command(resume=unanswered, update=NEW_LEDGER), {FOLLOW_UP: follow_up})
+    return TurnStart(Command(resume=unanswered, update=await _ledger_to_renew(graph, config)), {FOLLOW_UP: follow_up})
 
 
 async def awaiting_input(graph: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -114,6 +122,8 @@ def open_question(interrupt: Interrupt) -> InteractionRequestValue:
         input="choice" if labels else "text",
         text=str(value.get("question") or ""),
         options=[InteractionOption(id=str(index), label=label) for index, label in enumerate(labels, start=1)],
+        questions=list(value.get("questions") or ()),
+        proposal_id=value.get("proposal_id"),
         expires_at=OPEN_UNTIL_ANSWERED,
     )
 

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useState, type JSX } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { DateInput } from '@/components/ui/date-input'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -76,7 +77,9 @@ export function IssueFields({
             ))}
           </SelectContent>
         </Select>
-        {failure !== null && <FieldError>{t('openPoints.issue.fields.peopleFailed')}</FieldError>}
+        <Arrival>
+          {failure !== null && <FieldError>{t('openPoints.issue.fields.peopleFailed')}</FieldError>}
+        </Arrival>
       </Field>
       <Field>
         <FieldLabel htmlFor={`${id}-due`}>{t('openPoints.issue.fields.dueOn')}</FieldLabel>

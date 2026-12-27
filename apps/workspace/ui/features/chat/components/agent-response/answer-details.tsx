@@ -27,7 +27,6 @@ export interface AnswerDetailsProps {
   confidencePending?: true
   skillsActivated?: string[]
   skillsHidden?: string[]
-  showReasoning?: boolean
   researchTruncated?: true
   truncationReason?: string
   degradedReasons?: string[]
@@ -118,7 +117,6 @@ export const AnswerDetailsBody = memo(function AnswerDetailsBody({
   confidencePending,
   skillsActivated,
   skillsHidden,
-  showReasoning,
   researchTruncated,
   truncationReason,
   degradedReasons,
@@ -147,7 +145,6 @@ export const AnswerDetailsBody = memo(function AnswerDetailsBody({
       <SkillsUsedDisclosure
         skillsActivated={skillsActivated}
         hiddenSkills={skillsHidden}
-        showReasoning={showReasoning}
       />
       <ResearchTruncatedNote
         researchTruncated={researchTruncated}

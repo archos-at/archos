@@ -33,14 +33,14 @@ class TestFetchingTheFlags:
             flags.fetch_turn_flags(organization_id="org_1")
         assert "organizationId=org_1" in urlopen.call_args.args[0].full_url
 
-    def test_the_project_is_asked_for_too_so_a_closed_one_can_withdraw_research(self):
+    def test_the_project_is_asked_for_too(self):
         with patch.object(
             bff_http._opener,
             "open",
-            return_value=_body({"enabled": [], "features": {"deepResearch": False, "tasks": False}}),
+            return_value=_body({"enabled": [], "features": {"licensedSeam": True}}),
         ) as urlopen:
             turn = flags.fetch_turn_flags(organization_id="org_1", project_id="p-closed")
-        assert turn.tasks_allowed is False
+        assert turn.licensed_text_allowed is True
         assert "projectId=p-closed" in urlopen.call_args.args[0].full_url
 
     def test_a_malformed_body_raises_so_the_caller_can_fall_back(self):
@@ -77,7 +77,7 @@ class TestResolveEnabledStages:
 
 
 class TestFetchTurnFlags:
-    def test_an_older_bff_without_features_keeps_deep_research(self):
+    def test_an_older_bff_without_features_still_names_the_stages(self):
         with patch.object(bff_http._opener, "open", return_value=_body({"enabled": ["memory_reflection"]})):
             resolved = flags.fetch_turn_flags(organization_id="org_1")
         assert resolved.enabled_stages == frozenset({"memory_reflection"})
@@ -89,15 +89,3 @@ class TestFetchTurnFlags:
     def test_folder_cards_is_an_entitlement_only_an_explicit_true_grants(self, features, expected):
         with patch.object(bff_http._opener, "open", return_value=_body({"enabled": [], "features": features})):
             assert flags.fetch_turn_flags(organization_id="org_1").folder_cards_allowed is expected
-
-    def test_an_older_bff_keeps_tasks_too(self):
-        with patch.object(bff_http._opener, "open", return_value=_body({"enabled": []})):
-            assert flags.fetch_turn_flags(organization_id="org_1").tasks_allowed is True
-
-
-class TestResolveTurnFlags:
-    @pytest.mark.asyncio
-    async def test_a_bff_failure_without_a_decision_keeps_deep_research_and_tasks_off(self):
-        with patch.object(bff_http._opener, "open", side_effect=OSError("connection refused")):
-            resolved = await flags.resolve_turn_flags(organization_id="org_1", memory_reflection_enabled=False)
-        assert resolved.tasks_allowed is False

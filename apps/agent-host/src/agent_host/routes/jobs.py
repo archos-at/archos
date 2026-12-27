@@ -18,12 +18,8 @@ if TYPE_CHECKING:
 
 from .internal_auth import _require_internal_token
 from .job_event_cleanup import run_event_cleanup
-from .job_models import AgentListResponse
 from .job_models import DataSourcesResponse
 from .job_models import InternalJobOutcomeResponse
-from .job_models import JobReportResponse
-from .job_models import JobStateResponse
-from .job_models import JobStatusResponse
 from .job_reaper import checkpoint_retention_seconds
 from .job_reaper import job_info_delete_grace_seconds
 from .job_reaper import reap_stale_jobs_once
@@ -32,17 +28,6 @@ logger = logging.getLogger(__name__)
 
 
 _CATALOG_ROUTES: tuple[tuple[str, str, str, dict[str, Any]], ...] = (
-    (
-        "GET",
-        "/v1/jobs/async/agents",
-        "list_agents",
-        dict(
-            response_model=AgentListResponse,
-            tags=["async jobs"],
-            summary="List available agents",
-            description="Returns all registered agent types that can be used with the submit endpoint.",
-        ),
-    ),
     (
         "GET",
         "/v1/data_sources",
@@ -58,63 +43,6 @@ _CATALOG_ROUTES: tuple[tuple[str, str, str, dict[str, Any]], ...] = (
 _JOB_ROUTES: tuple[tuple[str, str, str, dict[str, Any]], ...] = (
     (
         "POST",
-        "/v1/jobs/async/submit",
-        "submit_job",
-        dict(
-            response_model=JobStatusResponse,
-            tags=["async jobs"],
-            summary="Submit a new async job",
-            description=(
-                "Submit a research query to a registered agent. Returns a job ID for tracking progress via SSE stream."
-            ),
-            responses={
-                400: {"description": "Unknown agent type or invalid request"},
-                409: {"description": "A job with the supplied job_id already exists"},
-                422: {"description": "One or more unknown or agent-unavailable data source IDs"},
-            },
-        ),
-    ),
-    (
-        "GET",
-        "/v1/jobs/async/job/{job_id}",
-        "get_job_status",
-        dict(
-            response_model=JobStatusResponse,
-            tags=["async jobs"],
-            summary="Get job status",
-            description="Get the current status of an async job by its ID.",
-            responses={404: {"description": "Job not found"}},
-        ),
-    ),
-    (
-        "GET",
-        "/v1/jobs/async/job/{job_id}/stream",
-        "stream_job_events",
-        dict(
-            tags=["async jobs"],
-            summary="Stream job events",
-            description=(
-                "Server-Sent Events (SSE) stream of job progress from the beginning."
-                " Includes tool calls, intermediate results, and the final report."
-            ),
-            responses={404: {"description": "Job not found"}},
-        ),
-    ),
-    (
-        "GET",
-        "/v1/jobs/async/job/{job_id}/stream/{last_event_id}",
-        "stream_job_events_from",
-        dict(
-            tags=["async jobs"],
-            summary="Resume job event stream",
-            description=(
-                "Resume an SSE stream from a specific event ID. Use for reconnection after network interruption."
-            ),
-            responses={404: {"description": "Job not found"}},
-        ),
-    ),
-    (
-        "POST",
         "/v1/jobs/async/job/{job_id}/cancel",
         "cancel_job",
         dict(
@@ -127,30 +55,6 @@ _JOB_ROUTES: tuple[tuple[str, str, str, dict[str, Any]], ...] = (
                 400: {"description": "Job is not in a cancellable (SUBMITTED or RUNNING) state"},
                 404: {"description": "Job not found"},
             },
-        ),
-    ),
-    (
-        "GET",
-        "/v1/jobs/async/job/{job_id}/state",
-        "get_job_state",
-        dict(
-            response_model=JobStateResponse,
-            tags=["async jobs"],
-            summary="Get job artifacts",
-            description="Get tool calls, outputs, and sources collected during job execution.",
-            responses={404: {"description": "Job not found"}},
-        ),
-    ),
-    (
-        "GET",
-        "/v1/jobs/async/job/{job_id}/report",
-        "get_job_report",
-        dict(
-            response_model=JobReportResponse,
-            tags=["async jobs"],
-            summary="Get final report",
-            description="Get the final research report from a completed job.",
-            responses={404: {"description": "Job not found"}},
         ),
     ),
     (
@@ -214,7 +118,7 @@ async def register_job_routes(app: FastAPI, builder: WorkflowBuilder, worker: Fa
             "data source toggles in the UI."
         )
     _add_routes(app, job_handlers, _CATALOG_ROUTES)
-    logger.info("Registered /v1/data_sources and /v1/jobs/async/agents routes")
+    logger.info("Registered /v1/data_sources")
 
     db_url = getattr(worker, "_db_url", None) or os.environ.get("NAT_JOB_STORE_DB_URL", "sqlite:///./data/jobs.db")
     job_store = JobStore(scheduler_address="", db_url=db_url)
@@ -234,7 +138,7 @@ async def register_job_routes(app: FastAPI, builder: WorkflowBuilder, worker: Fa
         EventStore._ensure_table_exists(db_url)
 
     await asyncio.to_thread(retry_connection, ensure_job_tables, what="job tables")
-    handlers = job_handlers.JobRouteHandlers(builder, job_store, db_url, default_expiry_seconds)
+    handlers = job_handlers.JobRouteHandlers(job_store, db_url)
     _add_routes(app, handlers, _JOB_ROUTES)
     logger.info("Registered async job routes at /v1/jobs/async")
 

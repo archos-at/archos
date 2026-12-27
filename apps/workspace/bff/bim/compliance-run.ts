@@ -1,7 +1,8 @@
 import 'server-only'
-import { contextForPage } from '@/lib/base-knowledge/context/service'
-import type { KnowledgeContext } from '@/lib/base-knowledge/context/wire'
 import { readComplianceCache, writeComplianceCache, type CachedCompliance } from './compliance-cache'
+import { askOnlyForCarried, notCarriedBy } from './not-carried'
+import { missingPropertyShoppingList, summarizeReadings } from './reading-summary'
+import { readBimSubjects } from './readings'
 import {
   loadBimElementsForSchedule,
   loadBimRuleInputs,
@@ -9,12 +10,6 @@ import {
   type BimModelHeader,
 } from './repository'
 import { buildStoredRuleInputs, readStoredRuleInputs } from './rule-inputs'
-import { basisKey, ruleBases } from './rule-basis'
-import { BIM_RULES, missingPropertyShoppingList, runBimRules, summarizeBimRules } from './rules'
-
-export async function contextOfModel(header: BimModelHeader, organizationId: string): Promise<KnowledgeContext | null> {
-  return header.projectId ? contextForPage(organizationId, header.projectId) : null
-}
 
 export function storeyFacts(
   summary: BimModelHeader['summary']
@@ -27,13 +22,9 @@ export function storeyFacts(
 
 export async function complianceRun(
   header: BimModelHeader,
-  organizationId: string,
-  facts: { buildingClass: number | null; mainUse: string | null },
-  given?: KnowledgeContext | null
+  organizationId: string
 ): Promise<CachedCompliance> {
-  const bases = ruleBases(BIM_RULES, given === undefined ? await contextOfModel(header, organizationId) : given)
-  const basis = basisKey(bases)
-  const cached = readComplianceCache(header, facts.buildingClass, facts.mainUse, basis)
+  const cached = readComplianceCache(header)
   if (cached) return cached
 
   const rawRuleInputs = await loadBimRuleInputs(header.id, organizationId)
@@ -53,18 +44,17 @@ export async function complianceRun(
 
   const truncated = loaded.truncated || header.summary?.truncatedAt != null
 
-  const compliance = runBimRules(loaded.elements, {
-    ...facts,
-    bases,
+  const results = readBimSubjects(loaded.elements, {
     lengthScale: header.summary?.units.length?.siScale ?? null,
     storeys: storeyFacts(header.summary),
   })
+  const compliance = askOnlyForCarried(results, notCarriedBy(header.summary?.header))
   const computed: CachedCompliance = {
     truncated,
     compliance,
-    complianceSummary: summarizeBimRules(compliance),
+    complianceSummary: summarizeReadings(compliance),
     complianceShoppingList: missingPropertyShoppingList(compliance),
   }
-  writeComplianceCache(header, facts.buildingClass, facts.mainUse, basis, computed)
+  writeComplianceCache(header, computed)
   return computed
 }

@@ -9,6 +9,7 @@ import {
   type LevelPageRequest,
 } from '@/lib/documents/level-client'
 import { toFileItem, type DocumentWireRow } from '../lib/file-item'
+import { mergeById } from '../lib/merge-by-id'
 import type { FileItem } from '../file-types'
 import type { LevelOrder } from '../lib/level-view'
 import { useSettlingRefresh } from './use-settling-refresh'
@@ -23,7 +24,6 @@ export interface LevelListingOptions {
   resetKey: string
   pageSize?: number
   initialPage?: { rows: readonly DocumentWireRow[]; nextCursor: string | null }
-  fetcher?: typeof fetch
   onSortFailed?: (rowsAreIn: LevelOrder) => void
 }
 
@@ -41,13 +41,6 @@ export interface LevelListing {
   suggestion: string | null
   loadMore: () => void
   reload: (quiet?: boolean) => Promise<void>
-}
-
-function appendPage(previous: FileItem[], page: FileItem[]): FileItem[] {
-  if (page.length === 0) return previous
-  const held = new Set(previous.map((file) => file.id))
-  const fresh = page.filter((file) => !held.has(file.id))
-  return fresh.length === 0 ? previous : [...previous, ...fresh]
 }
 
 function orderOf(url: string): { order: LevelOrder; rest: string } {
@@ -70,7 +63,6 @@ export function useLevelListing({
   resetKey,
   pageSize = LEVEL_PAGE_SIZE,
   initialPage,
-  fetcher,
   onSortFailed,
 }: LevelListingOptions): LevelListing {
   const url = request ? levelPageUrl({ ...request, limit: pageSize }) : null
@@ -108,7 +100,7 @@ export function useLevelListing({
     setNextCursorState(next)
   }, [])
 
-  const settlingReads = useSettlingStatusReads(files, setFiles, { fetcher })
+  const settlingReads = useSettlingStatusReads(files, setFiles)
   const { beginLoad } = settlingReads
   useSettlingRefresh(files, settlingReads.tick)
 
@@ -135,10 +127,7 @@ export function useLevelListing({
         setError(false)
       }
       try {
-        const page = await fetchLevelPage(limit ? withQueryParam(target, 'limit', String(limit)) : target, {
-          signal: own.signal,
-          fetcher,
-        })
+        const page = await fetchLevelPage(limit ? withQueryParam(target, 'limit', String(limit)) : target, { signal: own.signal })
         if (stamp !== generation.current) return
         const showPage = (): void => {
           setFiles(withNewerReads(page.documents.map(toFileItem)))
@@ -150,7 +139,6 @@ export function useLevelListing({
         setSuggestion(page.suggestion ?? null)
         if (page.collectionName) setCollectionName(page.collectionName)
         setError(false)
-        setIsLoading(false)
       } catch {
         if (own.signal.aborted || stamp !== generation.current) return
         if (sortedFrom) {
@@ -158,16 +146,16 @@ export function useLevelListing({
           sortFailed(orderOf(sortedFrom).order)
           return
         }
-        if (quiet) return
+        if (quiet && rowsUrlNow.current === target) return
         setFiles([])
         setRowsUrl(null)
         setNextCursor(null)
         setError(true)
       } finally {
-        if (!quiet && stamp === generation.current) setIsLoading(false)
+        if (stamp === generation.current) setIsLoading(false)
       }
     },
-    [beginLoad, fetcher, setNextCursor, setRowsUrl, sortFailed]
+    [beginLoad, setNextCursor, setRowsUrl, sortFailed]
   )
 
   const seededUrl = useRef<string | null>(initialPage !== undefined ? url : null)
@@ -222,10 +210,10 @@ export function useLevelListing({
     const stamp = generation.current
     const signal = controller.current?.signal
     const withNewerReads = beginLoad()
-    fetchLevelPage(withQueryParam(target, 'cursor', after), { signal, fetcher })
+    fetchLevelPage(withQueryParam(target, 'cursor', after), { signal })
       .then((page) => {
         if (stamp !== generation.current || cursor.current !== after) return
-        setFiles((previous) => appendPage(previous, withNewerReads(page.documents.map(toFileItem))))
+        setFiles((previous) => mergeById(previous, withNewerReads(page.documents.map(toFileItem))))
         setNextCursor(page.nextCursor)
       })
       .catch(() => {
@@ -237,7 +225,7 @@ export function useLevelListing({
         loadingMore.current = false
         setIsLoadingMore(false)
       })
-  }, [beginLoad, fetcher, setNextCursor])
+  }, [beginLoad, setNextCursor])
 
   const reload = useCallback(
     (quiet = true): Promise<void> => {

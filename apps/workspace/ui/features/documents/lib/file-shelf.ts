@@ -7,6 +7,7 @@ import type { LiveShelf } from '@/lib/documents/shelf-live-events'
 import type { DocumentLifecyclePermission } from '@/lib/documents/lifecycle-types'
 import type { TrackedFile } from '../types'
 import type { UploadRefusal } from '../validation'
+import { isPageFile, type ListedDocument } from '../document-kind'
 
 export interface ShelfUploadApi {
   uploadFiles: (files: File[], options?: UploadFilesOptions) => Promise<number>
@@ -52,8 +53,7 @@ export interface FileShelf {
   canManage: boolean
   folderAccess?: ShelfFolderAccess
   bin?: { href: string }
-  openPoints?: { href: string }
-  inboundMail?: { href: string; waiting: number | null; more: boolean; openAddress: () => void }
+  inboundMail?: { openAddress: () => void }
   canCollaborate: boolean
   currentUserId?: string
   askAbout?: (file: FileItem) => void
@@ -72,6 +72,13 @@ export interface FileShelf {
   showModels: boolean
   lifecyclePermissions?: readonly DocumentLifecyclePermission[]
 }
+
+type KeptShelf = Pick<FileShelf, 'source' | 'canManage'>
+
+/** The pages of the office library belong to everyone in the office; its files and folders to who manages it. */
+export const mayWritePages = ({ source, canManage }: KeptShelf): boolean => canManage || source === 'office'
+
+export const mayChangeFile = (shelf: KeptShelf, file: ListedDocument): boolean => shelf.canManage || (mayWritePages(shelf) && isPageFile(file))
 
 const SHELF_SEARCH_BODY = { kinds: ['document'], facets: false } as const
 

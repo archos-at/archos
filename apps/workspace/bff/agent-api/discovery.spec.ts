@@ -43,12 +43,12 @@ vi.mock('./conversation-audience', async (importOriginal) => ({
 }))
 
 import { z } from 'zod'
+import { NEEDS_PERSON } from '@/lib/connectors/wire'
 import { BACKEND_OPERATIONS, callBackendOperation } from './backend-operations'
 import { OperationInputError, callOperation, validateOperationInput } from './dispatch'
 import {
   RECORDS_META_KEY,
   MAX_SEARCH_QUERY_LENGTH,
-  SENSITIVE_MATCH_NOTE,
   callOperationTool,
   describeOperation,
   inputSchemaOf,
@@ -57,6 +57,7 @@ import {
   runBackendOperation,
   searchOperations,
 } from './discovery'
+import { runRoute } from './discovery-call'
 import { outlineSchemaOf } from './discovery-input-schema'
 import { type AgentOperation } from './operation'
 import { LABEL_CHANGE, LABEL_ROUTES } from './test-operations'
@@ -151,7 +152,7 @@ describe('search-operations', () => {
   it('says a hidden operation would have answered, without naming it, when it outranks every hit', () => {
     const result = searchOperations(ctx(inProduct), { query: 'widen folder access' })
     expect(names(result)).not.toContain('project-folder-access-set')
-    expect(structured(result).next).toMatch(/^An operation that changes who may do what/)
+    expect(structured(result).next).toMatch(/^What fits best is “.*”, and that is not offered to you/)
     expect(JSON.stringify(result)).not.toContain('project-folder-access-set')
     expect(structured(searchOperations(ctx(inProduct), { query: 'list projects' })).next).not.toMatch(/who may do what/)
   })
@@ -178,7 +179,7 @@ describe('search-operations', () => {
 
   it('never offers the platform domain on the office door, to anyone, and refuses it when named', () => {
     for (const caller of [inProduct, person]) {
-      const domains = (metaToolsFor(caller)['search-operations'].inputSchema as { properties: { domain: { enum: string[] } } })
+      const domains = (metaToolsFor(caller)['search-operations']!.inputSchema as { properties: { domain: { enum: string[] } } })
         .properties.domain.enum
       expect(domains).not.toContain('platform')
       expect(searchOperations(ctx(caller), { query: '', domain: 'platform' }).isError).toBe(true)
@@ -188,13 +189,13 @@ describe('search-operations', () => {
   it('never finds a withheld operation, nor hints at one', () => {
     const found = text(searchOperations(ctx(person), { query: 'web search', limit: 50 }))
     expect(found).not.toContain('organization-web-search-set')
-    expect(found).not.toContain(SENSITIVE_MATCH_NOTE)
+    expect(found).not.toContain('not offered to you')
   })
 
   it('answers a table of names, what each does to the workspace, and one line on it', () => {
     const said = text(searchOperations(ctx(person), { query: 'add a person to a project', limit: 2 }))
-    expect(said).toMatch(/^2 of \d+ operations match, best first\.\nAll rows: area projects\.\n\nname \| effect \| what it does\n/)
-    expect(said).toMatch(/^project-member-add \| writes \| Add a person to a project$/m)
+    expect(said).toMatch(/^2 of \d+ operations match, best first\.\n(All rows: area projects\.\n)?\nname \| effect \| call with \| what it does \| input/)
+    expect(said).toMatch(/^project-member-add \| writes \| change-operation \| Add a person to a project \| projectId, userId, role/m)
   })
 })
 
@@ -210,8 +211,8 @@ describe('describe-operation', () => {
       annotations: { readOnlyHint: false, destructiveHint: false },
       inputSchema: {
         type: 'object',
-        required: ['id', 'userId', 'role'],
-        properties: { id: { type: 'string' }, userId: { type: 'string' }, role: { type: 'string', enum: ['viewer', 'editor'] } },
+        required: ['projectId', 'userId', 'role'],
+        properties: { projectId: { type: 'string' }, userId: { type: 'string' }, role: { type: 'string', enum: ['viewer', 'editor'] } },
         additionalProperties: false,
       },
     })
@@ -240,7 +241,7 @@ describe('an operation the in-product agent writes directly (ADR-0221)', () => {
       expect.anything(),
       session,
       'agent',
-      expect.objectContaining({ turn: { conversationId: 's_turn', answerMessageId: turn.answerMessageId, focus: null } }),
+      expect.objectContaining({ turn: { conversationId: 's_turn', answerMessageId: turn.answerMessageId, focus: null, kind: null } }),
     )
     expect(result.isError).toBeUndefined()
   })
@@ -254,6 +255,50 @@ describe('an operation the in-product agent writes directly (ADR-0221)', () => {
     expect((await read({ ...ctx(person), codeRun: true })).structuredContent).toEqual(body)
     expect(await read(ctx(person))).not.toHaveProperty('structuredContent')
     expect(text(await read(ctx(turn)))).toBe(text(await read(ctx(person))))
+  })
+
+  it('puts the write an answer prepared before the person at once, for the in-product agent only', async () => {
+    const adding = { params: { id: 'p1' }, body: { userId: 'u2', role: 'viewer' } }
+    const preview: AgentOperation = {
+      name: 'project-list',
+      domain: 'projects',
+      summary: 'Preview',
+      description: 'Works out a change',
+      method: 'GET',
+      path: '/api/projects',
+      load: async () => ({}),
+      readOnly: true,
+      preparesWrite: (answer) => ((answer as { changes: number }).changes > 0 ? { operation: 'project-member-add', input: adding, summary: 'Ben sieht mit' } : null),
+    }
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: { changes: 2 } })
+
+    const forAgent = await runRoute(ctx(turn), preview, {})
+    expect(recordsIn(forAgent)?.proposal).toMatchObject({ id: 'prop_1', operation: 'project-member-add', input: { params: adding.params } })
+    expect(recordsIn(forAgent)?.evidence).toBe((forAgent.content[0] as { text: string }).text)
+    expect(proposeOperation).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Ben sieht mit' }))
+    expect(forAgent.content.map((part) => (part as { text: string }).text).join(' ')).toContain('Waits for the person')
+
+    vi.mocked(proposeOperation).mockClear()
+    await runRoute(ctx(person), preview, {})
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: { changes: 0 } })
+    await runRoute(ctx(turn), preview, {})
+    expect(proposeOperation).not.toHaveBeenCalled()
+  })
+
+  it('files a proposal under the operation’s own name, which its card is drawn by, whatever name it was called as', async () => {
+    const op: AgentOperation = {
+      name: 'project-member-add',
+      domain: 'projects',
+      summary: 'Add a member',
+      description: 'Adds a member',
+      method: 'POST',
+      path: '/api/projects/[id]/members',
+      params: z.object({ id: z.string() }),
+      load: async () => ({}),
+      personDecides: true,
+    }
+    const asked = await runRoute(ctx(turn), op, { params: { id: 'p1' } }, { calledAs: 'project-change act: member-add' })
+    expect(recordsIn(asked)?.proposal).toMatchObject({ operation: 'project-member-add' })
   })
 
   it('turns a direct write the route refuses as another’s work (403 not-agent-own) into a proposal the person decides, for the in-product agent only', async () => {
@@ -275,6 +320,34 @@ describe('an operation the in-product agent writes directly (ADR-0221)', () => {
 
     expect(proposeOperation).not.toHaveBeenCalled()
     expect(forOutsider.isError).toBe(true)
+  })
+
+  it('files a direct write the route wants a yes for (403 needs-person) under the words the route gave, for the in-product agent only', async () => {
+    const summary = 'Create a page in Notion (title: Protokoll)'
+    const asks = { status: 403, ok: false, body: { error: 'needs a yes', code: 'FORBIDDEN', details: { reason: NEEDS_PERSON, summary } } }
+    vi.mocked(callOperation).mockResolvedValue(asks)
+
+    const forAgent = await callOperationTool(ctx(turn), delegate)
+
+    expect(proposeOperation).toHaveBeenCalledWith(expect.objectContaining({ principal: turn, summary }))
+    expect(structured(forAgent)).toMatchObject({ decision: 'propose', proposalId: 'prop_1' })
+
+    vi.mocked(proposeOperation).mockClear()
+    expect((await callOperationTool(ctx(person), delegate)).isError).toBe(true)
+    const wordless = { ...asks, body: { ...asks.body, details: { reason: NEEDS_PERSON } } }
+    vi.mocked(callOperation).mockResolvedValue(wordless)
+    expect((await callOperationTool(ctx(turn), delegate)).isError).toBe(true)
+    expect(proposeOperation).not.toHaveBeenCalled()
+  })
+
+  it('names the route itself in the card of a merged call, since the chat draws a card by its route', async () => {
+    const asks = { status: 403, ok: false, body: { error: 'needs a yes', code: 'FORBIDDEN', details: { reason: NEEDS_PERSON, summary: 'Add a label' } } }
+    vi.mocked(callOperation).mockResolvedValue(asks)
+
+    const answer = await callOperationTool(ctx(turn), { name: 'label-change', input: { act: 'add', params: { id: 'doc_1' }, body: { label: 'A' } } })
+
+    expect(structured(answer)).toMatchObject({ operation: 'label-change' })
+    expect(recordsIn(answer)).toMatchObject({ proposal: { id: 'prop_1', operation: 'label-add', awaited: false } })
   })
 
   it('files one proposal for one idempotencyKey, also when the call is repeated', async () => {
@@ -496,7 +569,7 @@ describe('call-operation', () => {
     vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body })
     const first = text(await callOperationTool(ctx(person), { name: 'project-list' }))
     expect(first.length).toBeLessThanOrEqual(20_000)
-    expect(first).toMatch(/^More: call-operation \{"name":"project-list","input":\{"answerPage":2\}\}$/m)
+    expect(first).toMatch(/^More: read-operation \{"name":"project-list","input":\{"answerPage":2\}\}$/m)
     const second = text(await callOperationTool(ctx(person), { name: 'project-list', input: { answerPage: 2 } }))
     expect(second).toMatch(/^Page 2 of \d+ of this answer\.$/m)
     expect(vi.mocked(callOperation).mock.calls.at(-1)?.[1]).toEqual({})
@@ -517,6 +590,7 @@ describe('call-operation', () => {
   })
 
   it('declares sources in the answer of an operation that answers with them, and the versionDate only as stated', () => {
+    vi.stubEnv('CODE_RUNNER_URL', 'https://runner.example.test')
     const law = structured(describeOperation(ctx(person), { name: 'law-lookup' }))
     expect(law.answer).toMatch(/^Text to read\./)
     expect(law.answer).toMatch(/script-run call resolves to \{ result, sources \}/)
@@ -680,7 +754,7 @@ describe('the Python agent’s read tools', () => {
       const result = await callOperationTool(ctx(person), { name: 'law-lookup', input: { instrument: 'BO für Wien', provisions: ['§ 63'] } })
 
       expect(text(result).length).toBeLessThanOrEqual(50_000)
-      expect(text(result)).toMatch(/^More: call-operation \{"name":"law-lookup","input":\{"instrument":"BO für Wien","provisions":\["§ 63"\],"answerPage":2\}\}$/m)
+      expect(text(result)).toMatch(/^More: read-operation \{"name":"law-lookup","input":\{"instrument":"BO für Wien","provisions":\["§ 63"\],"answerPage":2\}\}$/m)
       expect(recordsIn(result)).toEqual({ sources: [SOURCE] })
     })
 
@@ -764,7 +838,7 @@ describe('the Python agent’s read tools', () => {
       vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { tool: 'knowledge_search', result: [...head, ...quoted].join('\n'), sources: [] } })
 
       const pages = [text(await callOperationTool(ctx(person), call))]
-      for (let next = /^More: call-operation (\{.*\})$/m.exec(pages[0] as string); next; next = /^More: call-operation (\{.*\})$/m.exec(pages.at(-1) as string)) {
+      for (let next = /^More: (?:read|change|delete)-operation (\{.*\})$/m.exec(pages[0] as string); next; next = /^More: (?:read|change|delete)-operation (\{.*\})$/m.exec(pages.at(-1) as string)) {
         expect(JSON.parse(next[1] as string)).toEqual({ ...call, input: { ...call.input, answerPage: pages.length + 1 } })
         pages.push(text(await callOperationTool(ctx(person), JSON.parse(next[1] as string))))
       }
@@ -774,6 +848,33 @@ describe('the Python agent’s read tools', () => {
       expect(pages.slice(1).map((page) => page.split('\n')[0])).toEqual(pages.slice(0, -1).map((_, at) => quoted[pages.slice(0, at + 1).flatMap(bodyOf).length - head.length]))
       expect(pages.flatMap(bodyOf)).toEqual([...head, ...quoted])
       expect(pages.flatMap(bodyOf).every((line) => lines.has(line))).toBe(true)
+    })
+  })
+
+  describe('the person’s own shelf, which their own client reads as it reads a project', () => {
+    const signedTurn = { envelope: { header: 'env', signature: 'sig' }, decision: { header: 'dec', signature: 'dsig' } }
+    const asked = async (origin: Parameters<typeof callOperationTool>[0], input: Record<string, unknown>) => {
+      vi.mocked(callBackendOperation).mockResolvedValueOnce({ status: 200, ok: true, body: { result: 'hits' } })
+      await callOperationTool(origin, { name: 'knowledge-search', input: { query: 'Attika', ...input } })
+      return vi.mocked(callBackendOperation).mock.calls.at(-1)![3].ownShelf
+    }
+
+    it('is searched without a project, and where the call names it', async () => {
+      expect(await asked(ctx(person), {})).toBe(true)
+      expect(await asked(ctx(person), { shelf: 'personal' })).toBe(true)
+    })
+
+    it('stays out of a search in a project, which others’ answers draw on', async () => {
+      expect(await asked(ctx(person), { shelf: PROJECT })).toBeUndefined()
+      expect(await asked(ctx(person), { projectId: PROJECT })).toBeUndefined()
+    })
+
+    it.each(['a2a', 'platform'] as const)('is not signed for the %s door', async (door) => {
+      expect(await asked({ ...ctx(person), door }, {})).toBeUndefined()
+    })
+
+    it('is left to the chat’s own decision in a turn', async () => {
+      expect(await asked(ctx({ ...inProduct, signedTurn }), {})).toBeUndefined()
     })
   })
 
@@ -910,6 +1011,24 @@ describe('the Python agent’s read tools', () => {
       ])
       expect(recordsIn(answer)).toEqual({ reads: RECORDS.reads })
     })
+
+    it('attach the file they made for a client that has no working directory, and hand it to a turn as a record', async () => {
+      const file = { name: 'fehlt-1a2b3c4d.ids', mediaType: 'application/xml', text: '<ids/>' }
+      const data = { tool: 'ifc_measure', operation: 'shopping_list', file }
+      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result: 'IDS file written: fehlt-1a2b3c4d.ids', data } })
+      const signedTurn = { envelope: { header: 'env', signature: 'sig' }, decision: { header: 'dec', signature: 'dsig' } }
+      const input = { name: 'ifc-measure', input: { operation: 'shopping_list' } }
+
+      const asPerson = await callOperationTool(ctx(person), input)
+      const asTurn = await callOperationTool(ctx({ ...inProduct, projectId: PROJECT, signedTurn }), input)
+
+      expect(asPerson.content).toEqual([
+        { type: 'text', text: 'IDS file written: fehlt-1a2b3c4d.ids' },
+        { type: 'resource', resource: { uri: 'workspace://operation/ifc-measure/fehlt-1a2b3c4d.ids', mimeType: 'application/xml', text: '<ids/>' } },
+      ])
+      expect(asTurn.content).toEqual([{ type: 'text', text: 'IDS file written: fehlt-1a2b3c4d.ids' }])
+      expect(recordsIn(asTurn)).toEqual({ data })
+    })
   })
 
   it('are described to the in-product agent like to every agent, the files of the office included', () => {
@@ -933,7 +1052,7 @@ describe('an operation with variants', () => {
   it('describes its values one line each, and the input of the one asked for', () => {
     const all = structured(describeOperation(ctx(person), { name: 'label-change' }))
     expect(all.discriminator).toBe('act')
-    expect(all.variants).toEqual({ add: 'Add a label', remove: 'Remove a label (destructive)' })
+    expect(all.variants).toEqual({ add: 'Add a label [change-operation]', remove: 'Remove a label (destructive) [delete-operation]' })
     expect(all.destructiveWhen).toBe('act: remove')
     const one = structured(describeOperation(ctx(person), { name: 'label-change', variant: 'remove' }))
     expect(one).toMatchObject({ variant: 'remove', annotations: { destructiveHint: true } })

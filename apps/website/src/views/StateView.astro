@@ -1,0 +1,47 @@
+---
+import GuidelineMap from '../components/knowledge/GuidelineMap.astro';
+import TopicPage from '../components/knowledge/TopicPage.astro';
+import type { StateSlug } from '../i18n/knowledge-paths';
+import copy from '../i18n/pages/knowledge';
+import type { Locale } from '../i18n/paths';
+import { format } from '../i18n/ui';
+import { guidelinesOf } from '../lib/guideline-editions';
+import { topicCopy } from '../lib/topics';
+
+interface Props {
+  locale: Locale;
+  slug: StateSlug;
+}
+
+const { locale, slug } = Astro.props;
+const c = copy[locale];
+const { ordinance, guidelines1to5, guideline6 } = guidelinesOf(slug);
+const day = (iso: string) => new Intl.DateTimeFormat(locale === 'de' ? 'de-AT' : 'en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
+const facts = [
+  { name: c.guidelines1to5, ...guidelines1to5 },
+  { name: c.guideline6, ...guideline6 },
+];
+---
+
+<TopicPage locale={locale} topic={`state/${slug}`}>
+  <GuidelineMap slot="drawing" locale={locale} focus={slug} label={topicCopy(`state/${slug}`, locale).drawing} />
+  <div slot="facts" class="ui-container state-facts">
+    {facts.map(({ name, edition, since }) => (
+      <div>
+        <p class="body">{name}</p>
+        <p class="display">{edition}</p>
+        <p class="body">{format(c.since, { date: day(since) })}</p>
+      </div>
+    ))}
+    <p class="body state-bound">{c.boundBy} <a class="ui-link" href={ordinance.url} rel="noopener" lang="de">{ordinance.title}</a></p>
+  </div>
+</TopicPage>
+
+<style>
+  .state-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-8); padding-top: var(--space-12); }
+  .state-facts p { margin: 0; }
+  .state-facts .display { font-variant-numeric: tabular-nums; }
+  .state-facts .body { color: var(--ink-muted); }
+  .state-bound { align-self: end; }
+  @media (max-width: 767px) { .state-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .state-bound { grid-column: 1 / -1; } }
+</style>

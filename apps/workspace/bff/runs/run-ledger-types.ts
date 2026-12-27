@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { TASK_RUN_STATUSES } from '@/lib/tasks/task-vocabulary'
+import { BRIEF_FORMATS } from '@/lib/tasks/brief'
+import { RUN_APPROVALS, TASK_RUN_STATUSES } from '@/lib/tasks/task-vocabulary'
 import { defineLifecycle } from '@/shared/lifecycle/define-lifecycle'
 
 export const RUN_PHASES = ['planning', 'researching', 'checking', 'writing', 'filed'] as const
@@ -34,7 +35,16 @@ export const RUN_LEDGER_LIFECYCLE = defineLifecycle<
   id: 'run-ledger',
   initial: 'created',
   states: {
-    created: { on: { start: 'running', ask: 'waiting', finish: 'done', fail: 'failed', cancel: 'cancelled' } },
+    created: {
+      on: {
+        start: 'running',
+        ask: 'waiting',
+        finish: 'done',
+        fail: 'failed',
+        cancel: 'cancelled',
+        salvage: 'interrupted',
+      },
+    },
     running: {
       on: { ask: 'waiting', finish: 'done', fail: 'failed', cancel: 'cancelled', salvage: 'interrupted' },
     },
@@ -45,52 +55,6 @@ export const RUN_LEDGER_LIFECYCLE = defineLifecycle<
     interrupted: { type: 'final' },
   },
 })
-
-export const LEGACY_RUN_PHASE: Readonly<Record<string, RunPhase>> = {
-  planen: 'planning',
-  recherchieren: 'researching',
-  pruefen: 'checking',
-  schreiben: 'writing',
-  abgelegt: 'filed',
-}
-
-export const LEGACY_RUN_STATUS: Readonly<Record<string, RunStatus>> = {
-  angelegt: 'created',
-  laeuft: 'running',
-  wartet: 'waiting',
-  fertig: 'done',
-  fehlgeschlagen: 'failed',
-  abgebrochen: 'cancelled',
-  unterbrochen: 'interrupted',
-}
-
-const isLooseRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const mapped = (value: unknown, table: Readonly<Record<string, string>>): unknown =>
-  typeof value === 'string' && Object.hasOwn(table, value) ? table[value] : value
-
-const mapPhaseOf = (entry: unknown): unknown =>
-  isLooseRecord(entry) ? { ...entry, phase: mapped(entry.phase, LEGACY_RUN_PHASE) } : entry
-
-export function modernizeRunLedger(raw: unknown): unknown {
-  if (!isLooseRecord(raw)) return raw
-  const out: Record<string, unknown> = { ...raw }
-  if ('status' in out) out.status = mapped(out.status, LEGACY_RUN_STATUS)
-  if (Array.isArray(out.phases)) out.phases = out.phases.map(mapPhaseOf)
-  if (Array.isArray(out.steps)) out.steps = out.steps.map(mapPhaseOf)
-  if (isLooseRecord(out.error) && Array.isArray(out.error.completedBefore)) {
-    out.error = {
-      ...out.error,
-      completedBefore: out.error.completedBefore.map((phase) => mapped(phase, LEGACY_RUN_PHASE)),
-    }
-  }
-  if ('grundlage' in out) {
-    if (!('basis' in out)) out.basis = out.grundlage
-    delete out.grundlage
-  }
-  return out
-}
 
 export const MAX_RUN_ID_CHARS = 64
 export const MAX_STEPS = 50
@@ -110,7 +74,6 @@ export const MAX_ERROR_REASON_CHARS = 400
 export const MAX_REFERENCE_ID_CHARS = 128
 export const MAX_BASIS_DOCS = 20
 export const MAX_RUN_TITLE_CHARS = 200
-export const MAX_TIMESTAMP_CHARS = 40
 
 const instantSchema = z.string().datetime({ offset: true })
 
@@ -218,8 +181,6 @@ export const runLedgerRequestSchema = z.discriminatedUnion('op', [
   runLedgerFinishRequestSchema,
 ])
 
-export type RunLedgerAppendRequest = z.infer<typeof runLedgerAppendRequestSchema>
-export type RunLedgerFinishRequest = z.infer<typeof runLedgerFinishRequestSchema>
 export type RunLedgerRequest = z.infer<typeof runLedgerRequestSchema>
 
 export const runLedgerResponseSchema = z
@@ -236,6 +197,18 @@ export const runReportSchema = z
   })
   .strict()
 
+export const runApprovalSchema = z
+  .object({
+    state: z.enum(RUN_APPROVALS),
+    format: z.enum(BRIEF_FORMATS),
+    approverUserId: z.string(),
+    approverName: z.string().nullable(),
+    folder: z.string().nullable(),
+  })
+  .strict()
+
+export type RunApproval = z.infer<typeof runApprovalSchema>
+
 export const runViewSchema = z
   .object({
     runId: z.string().min(1).max(MAX_RUN_ID_CHARS),
@@ -245,6 +218,7 @@ export const runViewSchema = z
     status: z.enum(TASK_RUN_STATUSES),
     ledger: runLedgerSchema.nullable(),
     report: runReportSchema.optional(),
+    approval: runApprovalSchema.nullable().optional(),
     backendJobId: z.string().nullable().optional(),
     createdAt: instantSchema.optional(),
     updatedAt: instantSchema.optional(),

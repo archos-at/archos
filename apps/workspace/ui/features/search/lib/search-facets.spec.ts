@@ -6,9 +6,11 @@ import { describe, expect, it } from 'vitest'
 import { SEARCH_FACET_DIMENSIONS, type SearchFacetDimension } from '@/lib/search/search-wire'
 import { activeFilters, clearFilters, splitList } from './active-filters'
 import { isFacetActive, toggleFacet } from './search-facets'
-import { EMPTY_SEARCH_STATE, type SearchUrlState } from './search-url'
+import { activeFilterCount, EMPTY_SEARCH_STATE, parseSearchParams, writeSearchParams, type SearchUrlState } from './search-url'
 
 const PROJECT = '0b6f0c1e-3a55-4c0e-9a1d-7f2b5d0e1a01'
+
+const DOCUMENT = 'd0000000-0000-4000-8000-000000000001'
 
 const VALUE: Record<SearchFacetDimension, string> = {
   documentType: 'permit',
@@ -27,6 +29,7 @@ describe('a facet click', () => {
   it.each(SEARCH_FACET_DIMENSIONS)('switches %s on, and off again', (dimension) => {
     const on = toggleFacet(EMPTY_SEARCH_STATE, dimension, VALUE[dimension])
     expect(isFacetActive(on, dimension, VALUE[dimension])).toBe(true)
+    expect(isFacetActive(parseSearchParams(writeSearchParams(on)), dimension, VALUE[dimension])).toBe(true)
     const off = toggleFacet(on, dimension, VALUE[dimension])
     expect(isFacetActive(off, dimension, VALUE[dimension])).toBe(false)
     expect(off).toEqual(EMPTY_SEARCH_STATE)
@@ -87,8 +90,58 @@ describe('the chips of the filters that are set', () => {
     expect(chips[0].next.filters).toEqual({ currentOnly: true, changedFacts: ['building_class', 'units'] })
   })
 
+  it('names every filter a saved search can hold, and removes each on its own', () => {
+    const held: SearchUrlState = {
+      ...EMPTY_SEARCH_STATE,
+      filters: {
+        currentOnly: true,
+        projectIds: [PROJECT],
+        municipalities: ['Wien', 'Graz'],
+        citedBy: DOCUMENT,
+        citing: DOCUMENT,
+        documentDate: { from: '2026-01-01' },
+        photographed: { to: '2026-09-30' },
+      },
+      annotationFilters: { statuses: ['open', 'proposed'], kinds: ['defect'], assignedToMe: true, createdByMe: true },
+    }
+    const chips = activeFilters(held)
+    expect(chips.map((chip) => chip.id)).toEqual([
+      `projectIds:${PROJECT}`,
+      'municipalities:Wien',
+      'municipalities:Graz',
+      'citedBy',
+      'citing',
+      'documentDate',
+      'photographed',
+      'annotationStatus:open',
+      'annotationStatus:proposed',
+      'annotationKind:defect',
+      'assignedToMe',
+      'createdByMe',
+    ])
+    expect(activeFilterCount(held)).toBe(chips.length)
+    expect(activeFilters(chips[7].next).map((chip) => chip.id)).toEqual(chips.map((chip) => chip.id).filter((id) => id !== 'annotationStatus:open'))
+    expect(activeFilters(clearFilters(held))).toEqual([])
+  })
+
   it('clears every filter and keeps the words', () => {
     expect(clearFilters(state)).toEqual({ ...state, filters: { currentOnly: true }, projectId: null })
+  })
+
+  it('names several kinds in one chip, and one kind or the plan list not at all: those have their own control', () => {
+    const several: SearchUrlState = { ...EMPTY_SEARCH_STATE, kinds: ['document', 'annotation', 'folder'] }
+    const chips = activeFilters(several)
+    expect(chips.map((chip) => chip.value)).toEqual([{ kind: 'kinds', kinds: ['document', 'annotation', 'folder'] }])
+    expect(chips[0].next).toEqual(EMPTY_SEARCH_STATE)
+    expect(activeFilterCount(several)).toBe(1)
+    expect(clearFilters(several).kinds).toBeNull()
+
+    const one: SearchUrlState = { ...EMPTY_SEARCH_STATE, kinds: ['folder'] }
+    expect(activeFilters(one)).toEqual([])
+    expect(activeFilterCount(one)).toBe(0)
+    expect(clearFilters(one).kinds).toEqual(['folder'])
+    expect(activeFilters({ ...several, view: 'register' })).toEqual([])
+    expect(activeFilterCount({ ...several, view: 'register' })).toBe(0)
   })
 
   it('names older revisions once the list shows them, and removing the chip hides them again', () => {

@@ -1,6 +1,8 @@
-export type DraftFileFormat = 'word' | 'excel' | 'powerpoint' | 'pdf' | 'image' | 'csv' | 'markdown' | 'html' | 'text'
+import type { AgentFileContentType } from '@/lib/documents/agent-file-types'
 
-export type DraftPreviewKind = 'office' | 'pdf' | 'image' | 'table' | 'html' | 'text'
+export type DraftFileFormat = 'word' | 'excel' | 'powerpoint' | 'pdf' | 'image' | 'drawing' | 'csv' | 'markdown' | 'html' | 'text'
+
+export type DraftPreviewKind = 'office' | 'pdf' | 'image' | 'table' | 'html' | 'text' | 'none'
 
 export type DraftFilingMode = 'file' | 'markdown' | 'refused'
 
@@ -12,7 +14,9 @@ export interface DraftFileType {
   filing: DraftFilingMode
 }
 
-const TYPES: readonly DraftFileType[] = [
+type FileableOnlyAsAccepted = { filing: 'file'; contentType: AgentFileContentType } | { filing: 'markdown' | 'refused' }
+
+const TYPES: readonly (DraftFileType & FileableOnlyAsAccepted)[] = [
   {
     extension: 'docx',
     contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -36,9 +40,10 @@ const TYPES: readonly DraftFileType[] = [
   },
   { extension: 'pdf', contentType: 'application/pdf', format: 'pdf', preview: 'pdf', filing: 'file' },
   { extension: 'png', contentType: 'image/png', format: 'image', preview: 'image', filing: 'file' },
-  { extension: 'jpg', contentType: 'image/jpeg', format: 'image', preview: 'image', filing: 'file' },
-  { extension: 'jpeg', contentType: 'image/jpeg', format: 'image', preview: 'image', filing: 'file' },
+  { extension: 'jpg', contentType: 'image/jpeg', format: 'image', preview: 'image', filing: 'refused' },
+  { extension: 'jpeg', contentType: 'image/jpeg', format: 'image', preview: 'image', filing: 'refused' },
   { extension: 'svg', contentType: 'image/svg+xml', format: 'image', preview: 'image', filing: 'file' },
+  { extension: 'dxf', contentType: 'application/dxf', format: 'drawing', preview: 'none', filing: 'file' },
   { extension: 'csv', contentType: 'text/csv', format: 'csv', preview: 'table', filing: 'refused' },
   { extension: 'md', contentType: 'text/markdown', format: 'markdown', preview: 'text', filing: 'markdown' },
   { extension: 'txt', contentType: 'text/plain', format: 'text', preview: 'text', filing: 'markdown' },

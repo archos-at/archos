@@ -15,18 +15,25 @@ from pydantic import model_validator
 class ReadPassageInput(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    document: str = ""
-    citation: str | None = None
-    clause: str | int | None = Field(default=None, validation_alias=AliasChoices("clause", "punkt"))
+    document: str = Field(
+        default="", description="Id, file name or title, exactly as a listing or a hit printed it; alone, its outline."
+    )
+    citation: str | None = Field(default=None, description="A source's citation, instead of `document` and `page`.")
+    clause: str | int | None = Field(
+        default=None,
+        validation_alias=AliasChoices("clause", "punkt"),
+        description="A number (`3.5` brings 3.5.1 and the rest) or a table's caption.",
+    )
     page: int | str | None = None
-    pages: str | int | None = None
-    cursor: str | None = None
+    pages: str | int | None = Field(default=None, description="A range (`4-6`), at most 30 pages.")
+    cursor: str | None = Field(default=None, description="From a read that stopped early, to go on.")
     shelf: str | None = None
     jurisdiction: str | None = Field(
         default=None,
         description=(
             "The Land whose binding editions this read is for: a full name, alias or territory id the binding data "
-            "names. Omitted, the read uses the project's site or the office's default. An unknown or "
+            "names. Omitted, the read uses the project's site, and without one pass it, or ask the person "
+            "where the project is. An unknown or "
             "ambiguous jurisdiction is refused with the names it accepts."
         ),
     )
@@ -46,7 +53,7 @@ class ReadPassageInput(BaseModel):
             "Requires `clause` or `page`."
         ),
     )
-    changes: bool = False
+    changes: bool = Field(default=False, description="Of a change list: only the changes it marks.")
     conclusion: str = ""
 
     @model_validator(mode="after")

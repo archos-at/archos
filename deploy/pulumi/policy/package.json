@@ -10,11 +10,11 @@
   "dependencies": {
     "@pulumi/kubernetes": "^4.35.2",
     "@pulumi/policy": "^1.22.0",
-    "@pulumi/pulumi": "^3.280.0"
+    "@pulumi/pulumi": "^3.281.0"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
-    "tsrs": "7.1.0-rc.4",
+    "tsrs": "7.1.0-rc.5",
     "typescript": "^6.0.3"
   }
 }

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import os
 import re
 import subprocess
 import sys
@@ -135,15 +136,6 @@ FULL_PY = ["backend", "backend-coverage", "backend-suites"]
 FULL_ONLY = ["agent-engine", "image"]
 
 
-def test_a_light_pull_request_run_skips_what_only_the_full_suite_runs():
-    light = plan(event="pull_request", py_mode="full", ui_mode="full", depth="light")
-    full = plan(event="pull_request", py_mode="full", ui_mode="full", depth="full")
-
-    assert light["depth"] == "light"
-    assert not [job for job in FULL_ONLY if runs(job, event="pull_request", outputs=light)]
-    assert all(runs(job, event="pull_request", outputs=full) for job in FULL_ONLY)
-
-
 @pytest.mark.parametrize("mode", ["select", "full"])
 def test_a_light_run_runs_every_test_a_push_would_fail_on(mode):
     light = plan(event="pull_request", py_mode=mode, ui_mode=mode, depth="light")
@@ -238,6 +230,16 @@ def test_the_last_green_lookup_runs_on_push_and_may_not_fail_quietly():
     assert green["run"] == "python3 ci/last_green.py"
 
 
+def test_nothing_a_release_waits_for_commits_the_translations():
+    script = "ci/commit_release_note_translations.sh"
+    kept = load("release-note-translations.yml")
+
+    assert not [name for name, job in JOBS.items() if any(script in step.get("run", "") for step in job["steps"])]
+    assert kept["on"]["workflow_run"]["branches"] == ["develop"]
+    assert "workflow_run.event == 'push'" in kept["jobs"]["keep"]["if"]
+    assert script in kept["jobs"]["keep"]["steps"][-1]["run"]
+
+
 def test_a_branch_coalesces_its_pushes_and_a_pull_request_cancels_its_older_run():
     concurrency = CI["concurrency"]
 
@@ -272,16 +274,37 @@ def test_the_next_push_of_a_pull_request_repeats_only_the_checks_of_the_whole_tr
 
 
 def test_only_a_pull_request_runs_part_of_the_isolation_suite():
-    step = next(step for step in JOBS["workspace-rls"]["steps"] if "RLS_CHANGED" in step.get("env", {}))
-    changed = step["env"]["RLS_CHANGED"]
-    outputs = {"rls_mode": "select", "ui_files": '["bff/a.ts"]'}
+    step = next(step for step in JOBS["workspace-rls"]["steps"] if "RLS_SINCE" in step.get("env", {}))
+    since = step["env"]["RLS_SINCE"]
+    outputs = {"rls_mode": "select", "ui_since": "b4se"}
 
     def given(event, **more):
-        return resolve(changed, github={"event_name": event}, needs={"changes": {"outputs": outputs | more}})
+        return resolve(since, github={"event_name": event}, needs={"changes": {"outputs": outputs | more}})
 
-    assert given("pull_request") == '["bff/a.ts"]'
+    assert given("pull_request") == "b4se"
     assert given("pull_request", rls_mode="full") == ""
     assert given("push") == ""
+
+
+@pytest.mark.parametrize("job", ["workspace-test", "workspace-rls"])
+def test_a_selecting_job_fetches_the_commit_bun_diffs_from_before_it_runs(job):
+    steps = JOBS[job]["steps"]
+    reads = [i for i, step in enumerate(steps) if "needs.changes.outputs.ui_since" in str(step.get("env", {}))]
+    fetches = [i for i in reads if 'git fetch --no-tags --quiet --depth=1 origin "$SINCE"' in steps[i]["run"]]
+
+    assert fetches
+    assert fetches[0] == reads[0]
+    assert ". ci/git_auth.sh" in steps[fetches[0]]["run"]
+    assert steps[fetches[0]]["env"]["GH_TOKEN"] == "${{ github.token }}"
+
+
+def test_every_output_the_jobs_read_from_the_plan_is_one_it_writes():
+    plan = (ROOT / "ci" / "pr_selection.py").read_text(encoding="utf-8")
+    outputs = JOBS["changes"]["outputs"]
+
+    for name in ("ui_mode", "ui_specs", "ui_since", "rls_mode"):
+        assert f"steps.pysel.outputs.{name}" in outputs[name]
+        assert f"{name}=" in plan
 
 
 def test_a_selected_result_counts_only_where_it_is_proven():
@@ -461,7 +484,8 @@ def test_no_image_job_runs_with_an_empty_build_plan():
 
 def test_the_commit_is_tagged_only_after_every_check_on_its_push_passed():
     publish = JOBS["publish"]
-    can_run_on_push = {job for job in CHECKS if runs(job, event="push", outputs=plan(event="push"))}
+    plans = [plan(event="push"), plan(event="push", proven=(), py_mode="select", ui_mode="select")]
+    can_run_on_push = {job for job in CHECKS if any(runs(job, event="push", outputs=outputs) for outputs in plans)}
 
     assert can_run_on_push <= set(publish["needs"])
     assert "image-push" in publish["needs"]
@@ -581,8 +605,8 @@ def test_the_files_jobs_run_the_tasks_a_contributor_runs():
     assert _tasks_of("files-memory") == ["files:test:memory"]
     assert _tasks_of("files-lint") == ["files:deny", "files:lint", "files:clean:own"]
     assert _tasks_of("files") == [
-        "files:test:code",
         "files:stores:up",
+        "files:test:code",
         "files:test:index",
         "files:test:contract",
         "files:clean:own",
@@ -847,10 +871,9 @@ def test_a_prod_rollback_is_a_dispatch_tag_checked_before_it_reaches_a_command_l
     assert "^sha-[0-9a-f]{40}$" in steps[verify]["run"]
     validate = steps[_step_index(steps, "Validate plan (CRD schemas + policy pack)")]
     assert all(key in validate["run"] for key in ("backendImage", "frontendImage", "webImage"))
-    for name in ("Validate plan (CRD schemas + policy pack)", "Pulumi up"):
-        index = _step_index(steps, name)
-        assert index > verify
-        assert 'pulumi config set imageTag "$ROLLBACK_TAG"' in steps[index]["run"]
+    plan = _step_index(steps, "Validate plan (CRD schemas + policy pack)")
+    assert verify < plan < _step_index(steps, "Pulumi up")
+    assert 'pulumi config set imageTag "$ROLLBACK_TAG"' in steps[plan]["run"]
 
 
 def test_a_pull_request_must_not_take_away_what_a_rollback_reads():
@@ -984,6 +1007,45 @@ def test_both_frontend_builds_start_from_turbopack_cache_and_only_a_push_writes_
     assert keep["if"] == "inputs.next-cache == 'true' && inputs.push == 'true'"
 
 
+def test_the_local_stack_job_opens_the_pages_with_both_sets_of_flags_on_the_real_file_service():
+    assert [half["flags"] for half in JOBS["chat-path"]["strategy"]["matrix"]["include"]] == ["usual", "all"]
+    assert JOBS["chat-path"]["env"]["LOCAL_STACK_FILES"] == "real"
+    assert "task local:check -- ${{ matrix.flags }}" in [step.get("run") for step in JOBS["chat-path"]["steps"]]
+
+
+def test_the_local_stack_job_builds_with_the_settings_turbopack_cache_was_written_with():
+    dockerfile = (WORKFLOWS.parents[1] / "apps/workspace/deploy/Dockerfile").read_text(encoding="utf-8")
+    written_with = re.findall(r"^\s*&& (?:(\w+)=(\S+) )bun run build\b", dockerfile, flags=re.MULTILINE)
+
+    assert written_with
+    assert dict(written_with).items() <= JOBS["chat-path"]["env"].items()
+
+
+def test_a_job_waits_for_everything_it_started_beside_its_steps():
+    for name, job in JOBS.items():
+        runs = "\n".join(step.get("run", "") for step in job.get("steps", []))
+        started = re.findall(r"ci/beside\.sh start (\S+)", runs)
+        assert sorted(started) == sorted(re.findall(r"ci/beside\.sh wait (\S+)", runs)), name
+
+
+@pytest.mark.parametrize(
+    ("command", "code"),
+    [("echo fetched", 0), ("echo refused >&2; exit 7", 7), ("echo killed; kill -9 $PPID", 137)],
+)
+def test_what_ran_beside_the_steps_ends_the_waiting_step_as_it_ended_itself(tmp_path, command, code):
+    def beside(*args: str) -> subprocess.CompletedProcess[str]:
+        script = WORKFLOWS.parents[1] / "ci" / "beside.sh"
+        env = {"PATH": os.environ["PATH"], "RUNNER_TEMP": str(tmp_path)}
+        return subprocess.run(["bash", script, *args], env=env, capture_output=True, text=True, timeout=20, check=False)
+
+    assert beside("start", "it", "bash", "-c", f"sleep 0.3; {command}").returncode == 0
+    waited = beside("wait", "it")
+
+    assert waited.returncode == code
+    assert command.split()[1].rstrip(";") in waited.stdout
+    assert beside("wait", "another").returncode == 2
+
+
 def test_every_ci_job_runs_the_node_version_the_repository_pins():
     pinned = (WORKFLOWS.parents[1] / ".node-version").read_text(encoding="utf-8").strip()
 
@@ -1022,6 +1084,38 @@ def test_dependabot_auto_merge_waits_for_ci_ok_and_starts_the_push_run():
     disable = steps["Turn off auto-merge on an update a person must read"]
     assert disable["if"] == "always() && steps.decide.outputs.merge != 'true'"
     assert "gh pr merge --disable-auto" in disable["run"]
+    assert "ASK_THE_OWNER" not in disable["run"]
+    ask = steps["Ask the owner about a security fix that does not merge itself"]
+    assert ask["if"] == "steps.decide.outputs.ask == 'true'"
+
+
+def test_a_failed_update_is_tried_again_before_it_asks_a_person():
+    job = yaml.safe_load((WORKFLOWS / "dependabot-auto-merge.yml").read_text())["jobs"]["broken"]
+    assert "workflow_run.run_attempt == 1" in job["if"]
+    assert "workflow_run.actor.login == 'dependabot[bot]'" in job["if"]
+    assert "workflow_run.head_repository.full_name == github.repository" in job["if"]
+    checkout, again, ask = job["steps"]
+    assert "ref" not in checkout["with"]
+    assert "gh run rerun" in again["run"] and "--failed" in again["run"]
+    assert '["success", "cancelled", "held"]' in ask["if"]
+    assert again["run"].index("conclusion=held") < again["run"].index("gh run rerun")
+    assert ask["run"] == 'bash -c "$ASK_THE_OWNER"'
+
+
+def test_only_the_robot_asks_a_person_for_a_dependency_update():
+    lines = (ROOT / ".github" / "CODEOWNERS").read_text(encoding="utf-8").splitlines()
+    rules = [line.split() for line in lines if line and not line.startswith("#")]
+    assert rules[0][0] == "*" and rules[0][1].startswith("@")
+    unowned = {pattern for pattern, *owners in rules if not owners}
+    manifests = {
+        "bun": {"package.json", "bun.lock"},
+        "uv": {"pyproject.toml", "uv.lock"},
+        "cargo": {"Cargo.toml", "Cargo.lock"},
+        "docker": {"Dockerfile"},
+    }
+    updates = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))["updates"]
+    for ecosystem in {update["package-ecosystem"] for update in updates} - {"github-actions"}:
+        assert manifests[ecosystem] <= unowned, ecosystem
 
 
 def test_the_named_test_files_reach_every_path_their_suite_runs():
@@ -1318,3 +1412,22 @@ def test_only_the_shard_with_the_tests_that_run_the_workspace_installs_its_packa
         installs = [step for step in jobs[job]["steps"] if "setup-workspace" in step.get("uses", "")]
         assert len(installs) == 1
         assert "matrix.shard" in installs[0]["if"], job
+
+
+def test_only_the_setup_rust_action_keys_the_file_services_crates():
+    own = [
+        f"{path.name}: {step.get('name')}"
+        for path in sorted(WORKFLOWS.glob("*.yml"))
+        for job in load(path.name)["jobs"].values()
+        for step in job.get("steps", [])
+        if "files-crates-" in json.dumps(step.get("with", {}))
+    ]
+    assert not own, f"restore the crates with ./.github/actions/setup-rust, whose key the saving jobs use: {own}"
+
+
+def test_no_job_of_the_cad_release_restores_a_cache_before_it_uploads_its_build():
+    jobs = load("archicad-addon.yml")["jobs"].values()
+    uses = [[step.get("uses", "") for step in job["steps"]] for job in jobs]
+    uploading = [steps for steps in uses if any(one.startswith("actions/upload-artifact") for one in steps)]
+    assert uploading, "a cache restored beside a build could change it before it is signed"
+    assert [steps for steps in uploading if any(one.startswith("actions/cache") for one in steps)] == []

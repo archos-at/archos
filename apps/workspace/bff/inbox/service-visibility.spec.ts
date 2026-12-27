@@ -87,6 +87,7 @@ describe('visibleInboxTypes gate — the inbox is not collaboration-only', () =>
       cursor: null,
       limit: 51,
       types: [...OPERATIONAL_TYPES],
+      since: null,
     })
   })
 
@@ -108,6 +109,7 @@ describe('visibleInboxTypes gate — the inbox is not collaboration-only', () =>
       cursor: null,
       limit: 51,
       types: [...ALL_TYPES],
+      since: null,
     })
   })
 

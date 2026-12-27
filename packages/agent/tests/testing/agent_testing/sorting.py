@@ -9,6 +9,8 @@ import pytest
 from agent.common import decisions
 from agent.common.decisions import Decision
 from agent.drawings import sheet_kinds
+from agent.drawings import symbol_views
+from agent_testing.pictures import encoded_once
 
 Said = tuple[str, float] | None
 
@@ -62,4 +64,5 @@ def install(
     monkeypatch.setenv("DECISIONS_ENABLED", "true")
     monkeypatch.setattr(decisions, "decide_many_blocking", fake.many)
     monkeypatch.setattr(decisions, "decide_blocking", fake.one)
+    monkeypatch.setattr(symbol_views, "_encoded", encoded_once)
     return fake

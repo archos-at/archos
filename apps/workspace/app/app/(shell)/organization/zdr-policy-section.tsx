@@ -4,35 +4,37 @@ import { type FC, useState } from 'react'
 import { ShieldAlert, ShieldCheck, ShieldOff } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
-import { cn } from '@/lib/utils'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { organizationCopy } from '@/i18n/namespaces/organization'
+import { modelName } from '@/lib/model-config/model-makers'
+import { keepingStatus, keepingTone, providerKeeping } from '@/lib/model-config/provider-keeping'
 import type { ZdrBlockedGroup, ZdrCoverage } from '@/lib/model-config/zdr-coverage'
-import { isKnownProvider } from './llm-credentials-card'
+import { isKnownProvider } from '@/lib/llm-credentials/providers'
 
 export type { ZdrBlockedGroup, ZdrCoverage }
 
 export const ZdrPolicySection: FC<{
   zdrOnly: boolean
-  zdrApplicable: boolean
+  zdrApplicable: boolean | null
   provider: string | null
   coverage: ZdrCoverage | null
   onChanged: () => Promise<void>
 }> = ({ zdrOnly, zdrApplicable, provider, coverage, onChanged }) => {
   const t = useTranslations(organizationCopy)
   const tc = useTranslations(commonCopy)
+  const { locale } = useLocale()
   const providerLabel = (id: string | null): string =>
-    isKnownProvider(id) ? t(`byok.providers.${id}`) : (id ?? 'BYOK')
+    id !== null && isKnownProvider(id) ? t(`byok.providers.${id}`) : (id ?? 'BYOK')
   const [saving, setSaving] = useState(false)
   const [disableOpen, setDisableOpen] = useState(false)
   const [acknowledged, setAcknowledged] = useState(false)
-  const [hintOpen, setHintOpen] = useState(false)
 
   const apply = async (enabled: boolean): Promise<void> => {
     setSaving(true)
@@ -64,8 +66,9 @@ export const ZdrPolicySection: FC<{
     setDisableOpen(true)
   }
 
-  const enforced = zdrOnly && zdrApplicable
-  const blockedCount = coverage ? new Set(coverage.blockedGroups.map((entry) => entry.group)).size : 0
+  const reaches = zdrApplicable !== false
+  const enforced = zdrOnly && reaches
+  const keeping = providerKeeping({ zdrOnly, zdrApplicable, zdrCoverage: coverage }, modelName)
 
   return (
     <div className="flex flex-col gap-3">
@@ -99,53 +102,59 @@ export const ZdrPolicySection: FC<{
           <ShieldCheck className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
           <div className="min-w-0">
             <FieldLabel htmlFor="zdr-only-toggle">{t('models.zdrTitle')}</FieldLabel>
-            {/* The legal paragraph is long: beside a switch on a phone it was
-                about 25 lines, and the state the admin came for sat above a
-                wall of text. Three lines and a toggle there; whole from `sm`. */}
-            <FieldDescription className={cn('mt-0.5', !hintOpen && 'max-sm:line-clamp-3')}>
-              {zdrApplicable
-                ? t('models.zdrHint')
-                : t('models.zdrNotApplicable', { provider: providerLabel(provider) })}
+            <FieldDescription className="mt-0.5 text-pretty">
+              {reaches ? (
+                <>
+                  {t('models.zdrHint')} <ZdrDetails />
+                </>
+              ) : (
+                t('models.zdrNotApplicable', { provider: providerLabel(provider) })
+              )}
             </FieldDescription>
-            <button
-              type="button"
-              aria-expanded={hintOpen}
-              onClick={() => setHintOpen((open) => !open)}
-              className="text-muted-foreground hover:text-foreground pointer-coarse:min-h-11 -ml-1 rounded-sm px-1 text-xs underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 sm:hidden"
-            >
-              {hintOpen ? t('models.zdrHintLess') : t('models.zdrHintMore')}
-            </button>
           </div>
         </div>
         <Switch
           id="zdr-only-toggle"
           checked={enforced}
-          disabled={saving || !zdrApplicable}
+          disabled={saving || !reaches}
           onCheckedChange={onToggle}
           aria-label={t('models.zdrTitle')}
         />
       </Field>
 
-      {zdrApplicable && !zdrOnly && (
-        <Alert variant="destructive" data-testid="zdr-off-banner">
-          <ShieldOff />
-          <AlertTitle>{t('models.zdrOffTitle')}</AlertTitle>
-          <AlertDescription>{t('models.zdrOffBody')}</AlertDescription>
-        </Alert>
-      )}
-      {enforced && coverage?.status === 'unknown' && (
-        <Alert variant="warning" data-testid="zdr-coverage-unknown">
-          <ShieldAlert />
-          <AlertDescription>{t('models.zdrCoverageUnknown')}</AlertDescription>
-        </Alert>
-      )}
-      {enforced && blockedCount > 0 && (
-        <Alert variant="warning" data-testid="zdr-blocked-summary">
-          <ShieldAlert />
-          <AlertDescription>{t('models.zdrBlockedSummary', { count: blockedCount })}</AlertDescription>
-        </Alert>
-      )}
+      <Alert variant={keepingTone(keeping)} data-testid="zdr-standing" data-standing={keeping.kind}>
+        {keeping.kind === 'met' ? <ShieldCheck /> : keeping.kind === 'allowed' ? <ShieldOff /> : <ShieldAlert />}
+        <AlertDescription>{keepingStatus(keeping, t, locale)}</AlertDescription>
+      </Alert>
     </div>
+  )
+}
+
+const ZdrDetails: FC = () => {
+  const t = useTranslations(organizationCopy)
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <button
+          type="button"
+          data-testid="zdr-details"
+          className="text-foreground pointer-coarse:min-h-11 rounded-sm underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring/60"
+        >
+          {t('models.zdrDetails')}
+        </button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{t('models.zdrDetailsTitle')}</DialogTitle>
+          <DialogDescription>{t('models.zdrDetailsWho')}</DialogDescription>
+        </DialogHeader>
+        <div className="text-muted-foreground flex flex-col gap-3 text-sm text-pretty">
+          <p>{t('models.zdrDetailsWhat')}</p>
+          <p>{t('models.zdrDetailsFallback')}</p>
+          <p>{t('models.zdrDetailsExcept')}</p>
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }
 

@@ -32,4 +32,3 @@ export const conversationReads = pgTable(
 )
 
 export type ConversationRead = typeof conversationReads.$inferSelect
-export type NewConversationRead = typeof conversationReads.$inferInsert

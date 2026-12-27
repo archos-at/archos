@@ -13,6 +13,8 @@ vi.mock('@/lib/db/tenant-context', () => ({
   }),
 }))
 
+vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
+vi.mock('./inbox-return', () => ({ enqueueInboxReturn: vi.fn() }))
 vi.mock('./repository', () => ({
   INBOX_LIST_LIMIT: 50,
   listInboxItems: vi.fn(),
@@ -24,8 +26,11 @@ vi.mock('./repository', () => ({
   markInboxItemsRead: vi.fn(),
   markAllInboxItemsRead: vi.fn(),
   archiveInboxItem: vi.fn(),
+  findInboxItemForRecipient: vi.fn(async () => null),
   archiveAllInboxItems: vi.fn(),
   unarchiveInboxItemsArchivedAt: vi.fn(),
+  snoozeInboxItem: vi.fn(),
+  unsnoozeInboxItem: vi.fn(),
   markResourceItemsRead: vi.fn(),
   markItemsInertAnchoredOn: vi.fn(),
   markItemsInertForResource: vi.fn(),
@@ -38,6 +43,8 @@ vi.mock('./repository', () => ({
 import { NotFoundError } from '@/lib/api/errors'
 import { publishToUser } from '@/lib/events/bus'
 import { getPlatformOrganizationId, hasPlatformPermission } from '@/lib/authz/platform'
+import { requireProjectAccess } from '@/lib/authz/projects'
+import { enqueueInboxReturn } from './inbox-return'
 import * as repository from './repository'
 import {
   archiveAll,
@@ -51,8 +58,10 @@ import {
   markUnread,
   unarchiveAll,
   unarchiveItem,
+  unsnoozeItem,
 } from './service'
-import { ALL_TYPES, featureGrants, session } from './service.fixtures'
+import { snoozeItem } from './inbox-snooze'
+import { ALL_TYPES, featureGrants, row, session } from './service.fixtures'
 
 beforeEach(() => {
   vi.stubEnv('REQUIRE_AUTH', 'true')
@@ -101,7 +110,7 @@ describe('mutations are scoped to the caller\'s own inbox', () => {
 
     expect(result).toEqual({ affected: 20, pending: 0, archivedAt: expect.any(String) })
     const at = vi.mocked(repository.archiveAllInboxItems).mock.calls[0]?.[3]
-    expect(repository.archiveAllInboxItems).toHaveBeenCalledWith('org_1', 'user_1', [...ALL_TYPES], at)
+    expect(repository.archiveAllInboxItems).toHaveBeenCalledWith('org_1', 'user_1', [...ALL_TYPES], at, {})
     expect(at?.toISOString()).toBe(result.archivedAt)
     expect(publishToUser).toHaveBeenCalledWith('user_1', { kind: 'inbox.changed', pending: 0, unread: 0 })
 
@@ -121,8 +130,23 @@ describe('mutations are scoped to the caller\'s own inbox', () => {
       'user_1',
       'item_of_another_user',
       [...ALL_TYPES],
+      undefined,
     )
+    expect(repository.archiveInboxItem).toHaveBeenCalledTimes(1)
     expect(publishToUser).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['refuses to put away what only an answer settles', true],
+    ['lets go of it once the person left the project it is about', false],
+  ])('%s', async (_what, stillThere) => {
+    vi.mocked(repository.findInboxItemForRecipient).mockResolvedValue(row({ id: 'asked', type: 'decision.confirm_requested', resourceType: 'project', resourceId: 'p1' }))
+    vi.mocked(repository.archiveInboxItem).mockImplementation(async (_org, _user, _id, _types, options) => options?.outOfReach === true)
+    if (stillThere) vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-viewer' } as never)
+    else vi.mocked(requireProjectAccess).mockRejectedValue(new NotFoundError())
+    const put = archiveItem(session, 'asked')
+    if (stillThere) await expect(put).rejects.toBeInstanceOf(NotFoundError)
+    else expect((await put).affected).toBe(1)
   })
 
   it('narrows both mutations to the types the caller may see', async () => {
@@ -216,4 +240,33 @@ describe('the reader’s own read state and archive', () => {
     expect(await markAnchorItemsReadFor(session, 'document', 'doc_1', 'mark_4')).toEqual({ affected: 0, pending: 4 })
     expect(publishToUser).not.toHaveBeenCalled()
   })
+})
+
+describe('postponing an item', () => {
+  const until = new Date(Date.now() + 3 * 3_600_000).toISOString()
+
+  it('puts it off for the caller only, and arranges its return', async () => {
+    vi.mocked(repository.snoozeInboxItem).mockResolvedValue(true)
+    expect(await snoozeItem(session, 'item_1', until)).toEqual({ affected: 1, pending: 3 })
+    expect(repository.snoozeInboxItem).toHaveBeenCalledWith('org_1', 'user_1', 'item_1', new Date(until), [...ALL_TYPES])
+    expect(enqueueInboxReturn).toHaveBeenCalledExactlyOnceWith({ organizationId: 'org_1', recipientUserId: 'user_1', itemId: 'item_1', until: new Date(until) })
+  })
+
+  it('answers 404 for one that is not the caller’s or is over, and arranges nothing', async () => {
+    vi.mocked(repository.snoozeInboxItem).mockResolvedValue(false)
+    await expect(snoozeItem(session, 'item_x', until)).rejects.toBeInstanceOf(NotFoundError)
+    expect(enqueueInboxReturn).not.toHaveBeenCalled()
+  })
+
+  it('brings one back before its time', async () => {
+    vi.mocked(repository.unsnoozeInboxItem).mockResolvedValue(true)
+    expect((await unsnoozeItem(session, 'item_1')).affected).toBe(1)
+    expect(repository.unsnoozeInboxItem).toHaveBeenCalledWith('org_1', 'user_1', 'item_1', [...ALL_TYPES])
+  })
+})
+
+it('finishes the news alone, up to the newest the person saw', async () => {
+  vi.mocked(repository.archiveAllInboxItems).mockResolvedValue(4)
+  await archiveAll(session, { newsUpTo: '2026-12-22T08:00:00.123Z' })
+  expect(repository.archiveAllInboxItems).toHaveBeenLastCalledWith('org_1', 'user_1', [...ALL_TYPES], expect.any(Date), { newsUpTo: new Date('2026-12-22T08:00:00.123Z') })
 })

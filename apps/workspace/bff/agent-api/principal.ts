@@ -21,6 +21,7 @@ import { INTERNAL_TOKEN_HEADER, requireInternalToken } from '@/lib/internal-auth
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import {
   type DoorResource,
+  MCP_SCOPES_SUPPORTED,
   acceptedAudiences,
   authkitDomain,
   authkitIssuer,
@@ -67,6 +68,8 @@ export interface AgentPrincipal {
   answerMessageId?: string | null
   decision?: ConversationDecision | null
   signedTurn?: SignedTurn | null
+  /** The shelves a call was signed for that the person’s own client made from outside, in no conversation. */
+  shelvesFromOutside?: readonly string[]
   sensitiveGrant?: readonly Sensitivity[]
   door?: AgentDoor
   runProposals?: ProposalBudget
@@ -135,7 +138,7 @@ function acceptedAudienceOf(aud: unknown, accepted: readonly string[]): URL | nu
   return match ? new URL(match) : null
 }
 
-function keysUnavailable(error: unknown): boolean {
+export function keysUnavailable(error: unknown): boolean {
   if (error instanceof OAuthError) return false
   if (!(error instanceof joseErrors.JOSEError)) return true
   return error instanceof joseErrors.JWKSTimeout || error instanceof joseErrors.JWKSInvalid || error.code === joseErrors.JOSEError.code
@@ -197,7 +200,7 @@ async function externalPrincipal(request: Request, deps: PrincipalDeps): Promise
     })
   } catch (error) {
     if (error instanceof ServiceUnavailableError) throw error
-    return challenge(bearerAuthChallengeResponse(error, { resourceMetadataUrl }))
+    return challenge(bearerAuthChallengeResponse(error, { requiredScopes: [...MCP_SCOPES_SUPPORTED], resourceMetadataUrl }))
   }
 
   const userId = stringClaim(auth.extra?.sub)
@@ -290,6 +293,7 @@ async function agentPrincipal(request: Request): Promise<AgentPrincipal | AuthCh
       ...runProposalsOf(request, session),
       decision,
       signedTurn: signedTurnOf(request, decision),
+      ...(context.contextKind === 'external' && !context.conversationId ? { shelvesFromOutside: context.collectionScope } : {}),
     }
   } catch (error) {
     if (error instanceof ApiError) {

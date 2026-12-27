@@ -208,6 +208,7 @@ async fn flow_tell_a_refused_document_waits_alone_and_is_told_again() -> Fallibl
     let others = [world.declared(ORG, "A.pdf").await?, world.declared(ORG, "B.pdf").await?];
 
     world.until("the web app refused the document twice", async || Ok(world.refusals(Listener::WebApp, refused).await? >= 2)).await?;
+    world.until("the documents beside it were heard", async || Ok(others.iter().all(|other| !world.web_app.heard(*other).is_empty()))).await?;
     for other in others {
         assert_eq!(world.web_app.heard(other).len(), 1, "a document beside a refused one is heard once and not held back");
     }

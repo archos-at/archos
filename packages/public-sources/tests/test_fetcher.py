@@ -3,6 +3,7 @@ from __future__ import annotations
 import httpx
 import pytest
 from public_sources import routing
+from public_sources.capture import capture_page
 from public_sources.egress import EgressRefused
 from public_sources.fetcher import make_app
 from public_sources_testing import SOURCES_DIR
@@ -44,6 +45,35 @@ async def test_a_request_goes_through_the_fetcher_and_comes_back_unchanged(monke
     [upstream] = calls
     assert str(upstream.url) == "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LWI40000066/LWI40000066.html"
     assert "x-organization-id" not in upstream.headers
+
+
+async def test_a_page_that_moved_names_the_address_it_was_read_from(monkeypatch):
+    def moved(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/old":
+            return httpx.Response(301, headers={"location": "https://ris.bka.gv.at/new"})
+        return httpx.Response(200, headers={"content-type": "text/html"}, text="<p>law</p>")
+
+    monkeypatch.setenv(routing.ENV_FETCHER_URL, "http://public-source-fetcher:8095")
+    fetcher = httpx.ASGITransport(app=make_app(transport=httpx.MockTransport(moved)))
+
+    page = await capture_page("at-ris", "https://www.ris.bka.gv.at/old", inner=fetcher)
+
+    assert (page.url, page.final_url, page.text) == (
+        "https://www.ris.bka.gv.at/old",
+        "https://ris.bka.gv.at/new",
+        "law",
+    )
+
+
+async def test_a_fetcher_that_names_no_final_address_leaves_the_one_asked_for(monkeypatch):
+    async def older_fetcher(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, headers={"content-type": "text/html"}, text="<p>law</p>")
+
+    monkeypatch.setenv(routing.ENV_FETCHER_URL, "http://public-source-fetcher:8095")
+
+    page = await capture_page("at-ris", "https://www.ris.bka.gv.at/x", inner=httpx.MockTransport(older_fetcher))
+
+    assert page.final_url == "https://www.ris.bka.gv.at/x"
 
 
 async def test_a_host_off_the_source_is_refused_before_the_fetcher_is_asked(monkeypatch):

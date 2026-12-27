@@ -1,6 +1,7 @@
 import { PERSONAL_SHELF_PATH } from '@/components/shell/rail-mode'
 import type { UploadHistoryEntry, UploadSummary, UploadSummaryDocument } from '@/adapters/api/upload-batches-client'
 import { documentFilesHref } from '@/features/documents/lib/document-question'
+import { documentTitle } from '@/lib/documents/display-name'
 import { documentTypeOf } from '@/lib/documents/tag-vocabulary'
 
 export const TALLY_KEYS = ['ready', 'reading', 'quarantined', 'failed', 'stored', 'unchanged', 'excluded'] as const
@@ -75,7 +76,7 @@ export function formatFolderPath(path: string): string {
 }
 
 export function displayNameOf(document: Pick<UploadSummaryDocument, 'displayName' | 'filename'>): string {
-  return document.displayName?.trim() || document.filename
+  return documentTitle(document)
 }
 
 export function documentTypeCounts(documents: readonly UploadSummaryDocument[]): Array<{ type: string; count: number }> {
@@ -95,7 +96,8 @@ export function otherTags(tags: readonly string[]): string[] {
 }
 
 export function isSettling(summary: UploadSummary): boolean {
-  return summary.completedAt === null && summary.documents.some((document) => document.outcome === 'reading')
+  if (summary.completedAt !== null) return false
+  return summary.sealedAt === null || summary.documents.some((document) => document.outcome === 'reading')
 }
 
 export function documentHref(summary: Pick<UploadSummary, 'scope' | 'projectId'>, documentId: string): string | null {

@@ -23,6 +23,14 @@ export const nav: typeof en.nav = {
   chatWaiting: '(wartet auf Ihre Antwort)',
   chatAnswered: '(Antwort fertig)',
   chatFailed: '(Antwort fehlgeschlagen)',
+  chatState: {
+    working: 'Schreibt gerade',
+    waiting: 'Wartet auf Ihre Antwort',
+    answered: 'Neue Antwort',
+    failed: 'Antwort fehlgeschlagen',
+  },
+  chatLast: 'Zuletzt {when}',
+  chatsWaiting: '{count, plural, one {# Chat wartet auf Sie} other {# Chats warten auf Sie}}',
   temporaryChatTitle: '{title} (temporärer Chat: daraus wird nichts gemerkt)',
   allProjects: '{productName} — alle Projekte',
   collapseSidebar: 'Seitenleiste einklappen',
@@ -35,8 +43,10 @@ export const nav: typeof en.nav = {
   sections: {
     chat: 'Chat',
     files: 'Ablage',
+    'open-points': 'Offene Punkte',
     knowledge: 'Wissen',
     research: 'Recherche',
+    model: 'Modell',
     automation: 'Automatisierung',
     referenzen: 'Ähnliche Projekte',
     skills: 'Skills',
@@ -45,6 +55,7 @@ export const nav: typeof en.nav = {
     officeShelf: 'Bürobibliothek',
     baseKnowledge: 'Normen & Richtlinien',
     search: 'Suche',
+    connectors: 'Meine Konnektoren',
     settings: 'Projekteinstellungen',
     intake: 'Projekt-Briefing',
     setup: 'Einrichtung',
@@ -55,10 +66,11 @@ export const nav: typeof en.nav = {
   },
   sectionSubtitles: {
     automation:
-      'Was {productName} erledigt hat, während Sie weg waren, und was als Nächstes ansteht.',
+      '{productName} arbeitet auf Abruf oder nach Zeitplan. Jeder Lauf ist ein Chat.',
     knowledge: 'Was die Wissensbasis derzeit enthält.',
     settings: 'Wo dieses Projekt steht und wie es eingerichtet ist.',
-    intake: 'Geführtes Briefing für dieses Projekt.',
+    intake:
+      'Etwa 2 Minuten. Mit diesem Briefing arbeitet {productName} auf Ihr Gebäude zugeschnitten und zeigt, welche OIB-Richtlinien gelten.',
     setup: 'Unterlagen ablegen, {productName} liest sie, Sie fragen. Angaben zum Projekt prüfen Sie, wann Sie wollen.',
   },
   subpages: {
@@ -72,20 +84,22 @@ export const nav: typeof en.nav = {
     'files/bin': {
       title: 'Papierkorb',
     },
-    'files/open-points': {
-      title: 'Offene Punkte',
+    'files/decisions': {
+      title: 'Entscheidungen',
     },
   },
   filesPlaces: 'Orte der Ablage',
   projectTeam: 'Projektteam',
   backTo: 'Zurück zu {label}',
   returnTargets: {
-    project: 'zum Projekt',
-    members: 'zum Projektteam',
-    model: 'zum Modell',
-    organization: 'zur Organisation',
-    platform: 'zur Plattform',
-    profile: 'zum Profil',
+    project: 'Zurück zum Projekt',
+    members: 'Zurück zum Projektteam',
+    model: 'Zurück zum Modell',
+    organization: 'Zurück zur Organisation',
+    platform: 'Zurück zur Plattform',
+    profile: 'Zurück zu Ihrem Profil',
+    connectors: 'Zurück zu Ihren Konnektoren',
+    help: 'Zurück zur Hilfe',
   },
   tabTitle: {
     intake: 'Projekt-Briefing',
@@ -140,7 +154,9 @@ export const nav: typeof en.nav = {
     switchingOrganization: 'Wechselt…',
     switchOrganizationFailed: 'Wechsel fehlgeschlagen. Bitte erneut versuchen.',
     settings: 'Einstellungen',
+    help: 'Hilfe',
     whatsNew: 'Neuerungen',
+    whatsNewUnseen: 'Neu',
     productTour: 'Produkttour',
   },
 }

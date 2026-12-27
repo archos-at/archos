@@ -10,6 +10,7 @@ import pytest
 from ifc_spatial import daylight as dl
 from ifc_spatial import daylight_sun as dls
 from ifc_spatial import operators as op
+from ifc_spatial.daylight_depth_notes import _no_facade
 from ifc_spatial.model import SpatialModel
 from ifc_spatial.model import UnknownElementError
 from ifc_spatial.model import WrongKindError
@@ -103,7 +104,7 @@ def test_the_corner_room_says_which_facade_it_did_not_choose(model: SpatialModel
     assert ranked[SOUTH_WALL] == pytest.approx(2.1901, abs=1e-3)
 
     assert "Eckraum" in answer.caveat
-    assert f"facade={SOUTH_WALL}" in answer.caveat
+    assert SOUTH_WALL in answer.caveat
 
 
 def test_an_explicit_facade_turns_the_measurement_ninety_degrees(model: SpatialModel) -> None:
@@ -167,7 +168,6 @@ def test_a_room_whose_external_walls_carry_no_aperture_is_undecidable(model: Spa
     assert answer.provenance == "computed"
     assert answer.missing.what == "keine außenliegende Fensteröffnung an den Außenwänden dieses Raums"
     assert "Öffnungen und Füllungen" in answer.missing.remedy
-    assert "roomDepth()" in answer.missing.remedy
     assert answer.missing.elements == [LOFT]
 
 
@@ -282,7 +282,28 @@ def test_a_grid_that_tested_nothing_refuses_instead_of_answering_empty(model: Sp
     assert not answer.decidable
     assert answer.value is None
     assert answer.missing.what == "kein Rasterpunkt lag über bzw. unter diesem Bauteil"
-    assert "samples" in answer.missing.remedy
+    assert "clearance()" in answer.missing.remedy
+
+
+def test_no_answer_asks_for_an_argument_the_tools_do_not_take(model: SpatialModel, no_north: SpatialModel) -> None:
+    pane = model.file.by_guid(CURTAIN_WALL_PANE)
+    texts = {
+        "corner room and curtain wall": dl.room_depth(model, LIVING_ROOM).caveat,
+        "external walls without an opening": dl.room_depth(model, LOFT).missing.remedy,
+        "no external wall": _no_facade(model, LOFT, "roomDepth()", [], [pane]).missing.remedy,
+        "a grid that hit nothing": dl.above(model, BEDROOM, samples=0).missing.remedy,
+        "no coordinates": dl.sun_position(no_north, "2026-06-21T12:00:00Z").missing.remedy,
+        "a sun position": dl.sun_position(model, "2026-06-21T12:00:00Z").caveat,
+    }
+    for case, text in texts.items():
+        for asked in ("facade", "Fassade aufrufen", "Argument", "samples", "latitude", "übergeben", "ray()"):
+            assert asked not in text, case
+
+
+def test_a_wall_counts_as_external_by_what_it_bounds_too_and_the_refusal_says_so(model: SpatialModel) -> None:
+    remedy = _no_facade(model, LOFT, "roomDepth()", [], []).missing.remedy
+    assert "IsExternal" in remedy
+    assert "nur auf einer Seite" in remedy
 
 
 SPA_REFERENCE = {

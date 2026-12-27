@@ -185,7 +185,6 @@ describe('DocumentRevisions — the decisions on the newest Fassung', () => {
     await userEvent.click(await toggle())
     const line = await screen.findByTestId('document-lifecycle-archive')
     expect(line).toHaveTextContent('Datei stilllegen')
-    expect(screen.getByTestId('document-archive-action')).not.toHaveTextContent(copy.lifecycle.archiveSection.blurb)
     await userEvent.click(line)
     await userEvent.click(await screen.findByTestId('document-archive-confirm'))
 

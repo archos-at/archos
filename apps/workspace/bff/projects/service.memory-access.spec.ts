@@ -11,15 +11,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn(async () => undefined) }))
 
+vi.mock('@/lib/projects/deletion-repository', () => ({ restoreProjectIfPending: vi.fn(), softDeleteProjectAndEnqueue: vi.fn() }))
 vi.mock('./repository', () => ({
   findProjectCollectionName: vi.fn(async () => 'proj_x'),
   findProjectInOrg: vi.fn(),
   insertProject: vi.fn(),
   listProjectsInOrg: vi.fn(),
   renameProjectInOrg: vi.fn(),
-  restoreProjectIfPending: vi.fn(),
   setProjectWorkosResourceId: vi.fn(),
-  softDeleteProjectAndEnqueue: vi.fn(),
   deleteProjectRow: vi.fn(),
 }))
 

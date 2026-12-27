@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 from collections.abc import Sequence
 from typing import Any
 
@@ -13,11 +12,7 @@ from ifctester.facet import Property
 from ifctester.facet import Restriction
 
 from .briefing import DECISIVE_PROPERTIES
-from .envelope import Answer
-from .ids_export_classes import _classes_of
 from .ids_export_classes import _intersect
-from .ids_export_classes import _object_class
-from .ids_export_classes import _pset_classes
 from .ids_export_targets import _CONVENTION_NOTE
 from .ids_export_targets import _DOORS
 from .ids_export_targets import _WINDOWS
@@ -30,7 +25,6 @@ from .ids_export_targets import WHY_NO_SPACE_BOUNDARY
 from .ids_export_targets import WHY_NO_TRUE_NORTH
 from .ids_export_targets import WHY_NOT_ABOUT_THE_MODEL
 from .ids_export_targets import PropertyTarget
-from .model import SpatialModel
 
 IFC_VERSIONS: tuple[str, ...] = ("IFC2X3", "IFC4", "IFC4X3_ADD2")
 
@@ -60,8 +54,7 @@ def _specification(
     return spec
 
 
-def _property_specification(target: PropertyTarget, present: Sequence[str] | None) -> Any:
-    classes = _intersect(target.classes, present) if present is not None else list(target.classes)
+def _property_specification(target: PropertyTarget, present: Sequence[str]) -> Any:
     footing = _CONVENTION_NOTE.get(target.property) if not target.standard else None
     description = (
         f"{target.concept} ist in diesem Export nirgends befüllt. Eine Abfrage darauf liefert leer — das "
@@ -75,7 +68,7 @@ def _property_specification(target: PropertyTarget, present: Sequence[str] | Non
         instructions=(
             f"{target.concept} im CAD pflegen und im Property-Set {target.pset} mitexportieren. {NO_THRESHOLD_NOTE}"
         ),
-        applicability=[_entity_facet(classes)],
+        applicability=[_entity_facet(_intersect(target.classes, present))],
         requirements=[Property(propertySet=target.pset, baseName=target.property, cardinality="required")],
     )
 
@@ -116,8 +109,8 @@ def _blind_spot_specification(what: str, remedy: str, present: Sequence[str]) ->
     return None, WHY_NO_FACET
 
 
-def _openings_hosted_specification(remedy: str, present: Sequence[str] | None) -> Any:
-    classes = (_intersect((*_WINDOWS, *_DOORS), present) if present else []) or [*_WINDOWS, *_DOORS]
+def _openings_hosted_specification(remedy: str, present: Sequence[str]) -> Any:
+    classes = _intersect((*_WINDOWS, *_DOORS), present) or [*_WINDOWS, *_DOORS]
     return _specification(
         name="Fenster und Türen einer Öffnung zugeordnet",
         description=(
@@ -152,146 +145,6 @@ def _georeference_specification(remedy: str) -> Any:
         ],
         required=True,
     )
-
-
-def _missing_specification(
-    answer: Answer[Any], model: SpatialModel | None, present: Sequence[str] | None
-) -> tuple[list[Any] | None, str | None]:
-    missing = answer.missing
-    assert missing is not None  # guarded by the caller
-    what = missing.what
-    remedy = missing.remedy
-    head = re.split(r"\s+[(„]|\s+für\s+", what)[0].strip()
-
-    if head in ("IfcRelVoidsElement + IfcRelFillsElement", "IfcRelFillsElement", "IfcRelVoidsElement"):
-        return [_openings_hosted_specification(remedy, present)], None
-
-    if head == "IfcRelContainedInSpatialStructure":
-        return _storey_specification(model, missing.elements, remedy)
-
-    if head.startswith("IfcRel"):
-        return None, (
-            WHY_NO_SPACE_BOUNDARY
-            if head.startswith("IfcRelSpaceBoundary")
-            else (
-                f"{head} gehört nicht zu den fünf Beziehungen, die das partOf-Facet von IDS 1.0 kennt "
-                "(IfcRelAggregates, IfcRelAssignsToGroup, IfcRelContainedInSpatialStructure, IfcRelNests, "
-                "IfcRelVoidsElement+IfcRelFillsElement)."
-            )
-        )
-
-    dotted = re.fullmatch(r"([A-Za-z][\w]*)\.([A-Za-z][\w]*)", head)
-    if dotted:
-        return _dotted_specification(dotted.group(1), dotted.group(2), remedy, present)
-
-    if re.fullmatch(r"Ifc[A-Za-z0-9]+", head):
-        return _class_specification(head, remedy)
-
-    return None, WHY_NO_FACET
-
-
-def _storey_specification(
-    model: SpatialModel | None, elements: Sequence[str] | None, remedy: str
-) -> tuple[list[Any] | None, str | None]:
-    classes = _classes_of(model, elements)
-    if not classes:
-        return None, (
-            "IfcRelContainedInSpatialStructure ist als partOf-Facet ausdrückbar, aber eine "
-            "IDS-Spezifikation braucht dafür konkrete Bauteilklassen. Diese Antwort nennt nur GlobalIds; "
-            "ohne das Modell ist nicht bestimmbar, für welche Klassen die Zuordnung verlangt werden soll."
-        )
-    return [
-        _specification(
-            name="Bauteile einem Geschoß zugeordnet",
-            description=(
-                "Ohne IfcRelContainedInSpatialStructure ist zu diesen Bauteilen kein Geschoß bestimmbar — "
-                "jede Auswertung je Geschoß lässt sie aus, ohne dass es auffällt."
-            ),
-            instructions=f"{remedy}. {NO_THRESHOLD_NOTE}",
-            applicability=[_entity_facet(classes)],
-            requirements=[
-                PartOf(
-                    name=Restriction(options={"pattern": ["IFCBUILDINGSTOREY|IFCBUILDING|IFCSITE"]}),
-                    relation="IFCRELCONTAINEDINSPATIALSTRUCTURE",
-                    cardinality="required",
-                )
-            ],
-        )
-    ], None
-
-
-def _dotted_specification(
-    owner: str, member: str, remedy: str, present: Sequence[str] | None
-) -> tuple[list[Any] | None, str | None]:
-    if owner.startswith(("Pset_", "Qto_", "CPset_")):
-        return _property_path_specification(owner, member, remedy, present)
-    if _object_class(owner):
-        return [
-            _specification(
-                name=f"{owner}.{member} vorhanden",
-                description=(
-                    f"Dieser Export lässt {member} an {owner} offen. Die Frage ist damit nicht "
-                    "unbeantwortbar, sondern unbeantwortet — die Angabe fehlt in der Datei."
-                ),
-                instructions=f"{remedy} {NO_THRESHOLD_NOTE}",
-                applicability=[Entity(name=owner.upper())],
-                requirements=[Attribute(name=member, cardinality="required")],
-                required=False,
-            )
-        ], None
-    return None, (
-        f"{owner} ist kein IfcObjectDefinition — eine IDS-Spezifikation kann darauf nicht anwendbar sein, "
-        f"und {member} ist damit weder als Attribut- noch als Merkmals-Facet erreichbar."
-    )
-
-
-def _class_specification(head: str, remedy: str) -> tuple[list[Any] | None, str | None]:
-    if not _object_class(head):
-        return None, (
-            f"{head} ist im IFC-Schema kein IfcObjectDefinition — als Anwendbarkeit einer "
-            "IDS-Spezifikation ist die Klasse nicht erreichbar."
-        )
-    return [
-        _specification(
-            name=f"{head} im Modell vorhanden",
-            description=f"Dieser Export enthält keine {head}. Alles, was darauf aufbaut, bleibt offen.",
-            instructions=f"{remedy} {NO_THRESHOLD_NOTE}",
-            applicability=[Entity(name=head.upper())],
-            required=True,
-        )
-    ], None
-
-
-def _property_path_specification(
-    pset: str, name: str, remedy: str, present: Sequence[str] | None
-) -> tuple[list[Any] | None, str | None]:
-    known = [t for t in PROPERTY_TARGETS if t.pset == pset and t.property == name]
-    if known:
-        target = known[0]
-        classes = _intersect(target.classes, present) if present is not None else list(target.classes)
-        if not classes:
-            return None, WHY_NO_ELEMENTS
-        return [_property_specification(target, classes)], None
-
-    classes = _pset_classes(pset)
-    if not classes:
-        return None, (
-            f"Zu {pset} ist keine Bauteilklasse bestimmbar — weder aus der IFC-Vorlage noch aus der Tabelle "
-            "dieses Moduls. Eine IDS-Spezifikation ohne Anwendbarkeit gibt es nicht."
-        )
-    narrowed = _intersect(classes, present) if present is not None else classes
-    if not narrowed:
-        return None, WHY_NO_ELEMENTS
-    target = PropertyTarget(concept=name, property=name, pset=pset, classes=tuple(narrowed), standard=True)
-    return [
-        _specification(
-            name=f"{pset}.{name} vorhanden",
-            description=f"Dieser Export befüllt {pset}.{name} nicht. Eine Abfrage darauf liefert leer.",
-            instructions=f"{remedy} {NO_THRESHOLD_NOTE}",
-            applicability=[_entity_facet(narrowed)],
-            requirements=[Property(propertySet=pset, baseName=name, cardinality="required")],
-        )
-    ], None
 
 
 def _entity_facet(classes: Sequence[str]) -> Entity:

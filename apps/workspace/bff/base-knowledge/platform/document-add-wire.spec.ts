@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest'
-import { keyPart, quoteNaming, uploadDocumentFieldsSchema } from './document-add-wire'
+import { keyPart, nameKey, quoteNaming, uploadDocumentFieldsSchema } from './document-add-wire'
 import { citationProblems } from './validate'
 import { proposedRecordSchema } from './wire'
 
@@ -8,6 +8,15 @@ describe('document-add wire', () => {
   test('a key part is lower case, unaccented and dashed', () => {
     expect(keyPart('Ö-Norm B 1600: Barrierefreies Bauen')).toBe('o-norm-b-1600-barrierefreies-bauen')
     expect(keyPart('Straße 2019')).toBe('strasse-2019')
+  })
+
+  test('a name longer than a key keeps apart what it no longer spells out, and a short one stays as it reads', () => {
+    const long = 'Verordnung über die Anforderungen an die Standsicherheit, den Brandschutz und den Schallschutz'
+    expect(nameKey('RL 1')).toBe('rl-1')
+    expect(nameKey(`${long} 2019`)).not.toBe(nameKey(`${long} 2023`))
+    expect(nameKey(`${long} 2019`)).toBe(nameKey(`${long.toUpperCase()}  2019`))
+    expect(nameKey(long).length).toBeLessThanOrEqual(60)
+    expect(nameKey(long)).toMatch(/^verordnung-uber-die-anforderungen-[a-z-]*-[0-9a-f]{8}$/)
   })
 
   test('the quote naming a label is words of the document that KC-6 accepts for the record', () => {

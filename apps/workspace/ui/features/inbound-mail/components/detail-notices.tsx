@@ -8,7 +8,7 @@ import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
 import type { InboundMailPartView } from '@/lib/inbound-mail/inbound-mail-wire'
-import { formatCalendarDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { QuietPanel } from './inbound-mail-atoms'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
@@ -76,7 +76,7 @@ export function RestorablePanel({ parts, restoring, onRestore }: { parts: readon
   const until = parts.map((part) => part.restorableUntil).find((date): date is string => !!date)
   if (ended.length === 0 || !until) return null
   const expired = ended.some((part) => part.state === 'expired')
-  const date = formatCalendarDate(until, locale)
+  const date = formatDate(until, locale)
   return (
     <QuietPanel className="sm:flex-row sm:items-center sm:justify-between" data-testid="detail-restorable">
       <p className="text-sm">

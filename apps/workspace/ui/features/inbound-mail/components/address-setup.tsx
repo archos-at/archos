@@ -2,7 +2,8 @@
 
 import type { JSX, ReactNode } from 'react'
 import { useState } from 'react'
-import { Check, ChevronDown, Copy, Forward, Plus, X } from 'lucide-react'
+import { ChevronDown, Copy, Forward, Plus, X } from 'lucide-react'
+import { ReceiptGlyph, ReceiptWord } from '@/components/motion/swap'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { EmailAddress } from '@/components/ui/email-address'
@@ -34,8 +35,10 @@ function CopyLineButton({ text, testId }: { text: string; testId: string }): JSX
       onClick={() => void navigator.clipboard?.writeText(text).then(raise, () => {})}
       data-testid={testId}
     >
-      {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-      {copied ? t('address.setup.copied') : t('address.setup.copy')}
+      <ReceiptGlyph done={copied} checkClassName="size-3.5">
+        <Copy className="size-3.5" aria-hidden />
+      </ReceiptGlyph>
+      <ReceiptWord done={copied} word={t('address.setup.copy')} doneWord={t('address.setup.copied')} />
     </Button>
   )
 }

@@ -1,5 +1,6 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
+import { admitHandOver } from '@/lib/agent-api/acting-session'
 import { contentDisposition } from './content-disposition'
 import { deliveredFilename } from './agent-namespace'
 import { isFolderVisibleToMember } from '@/lib/authz/folder-access'
@@ -13,6 +14,12 @@ import { decodeTextBytes } from '@/lib/text/decode-text'
 import { getAccessibleDocument } from './access'
 import { hasPassedScreening, SCREENED_ONLY } from './document-reader'
 import { recordDocumentAccess } from '@/lib/download-log/service'
+import { isIfcModelsEnabled } from '@/lib/authz/feature-flags'
+import { MODEL_PICTURE_TYPE, pictureOfDocument, queueModelPicture } from '@/lib/bim/model-picture-store'
+import { isIfcFilename } from '@/lib/bim/types'
+import { isPage } from '@/lib/pages/page-document'
+import type { PageOpening } from '@/lib/pages/opening-wire'
+import { shownOpening } from '@/lib/pages/shown-opening'
 import { answered, firstBytes, passedOn } from './file-answers'
 import { fileOf } from './file-of'
 import { INLINE_PREVIEW_CONTENT_TYPES, isPagePicture, mediaTypeOf, pagePictureType, TEXT_PREVIEW_CONTENT_TYPES as SHARED_TEXT_PREVIEW_CONTENT_TYPES } from './preview-types'
@@ -134,6 +141,18 @@ export async function streamDocumentFile(
   return streamPagesOf(doc, served, asked)
 }
 
+export async function streamOriginalFile(session: AuthorizedSession, documentId: string): Promise<Response> {
+  const doc = await getAccessibleDocument(session, documentId)
+  const bytes = await answered(files.bytes(doc.organizationId, fileOf(doc), { form: 'original' }))
+  await releasedAfter(bytes, deliveredFilename(doc.filename), () => recordDocumentAccess(session, doc, 'download', { asPdf: false }))
+  return passedOn(bytes, {
+    'Content-Type': doc.contentType || 'application/octet-stream',
+    'Content-Disposition': contentDisposition('attachment', deliveredFilename(doc.filename)),
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, no-cache',
+  })
+}
+
 const servedTag = (doc: Pick<Document, 'contentHash' | 'updatedAt'>, file: string, form: 'original' | 'pdf'): string => {
   const stamp = [file, form, doc.contentHash ?? '', String(new Date(doc.updatedAt ?? 0).getTime())].join('\u0000')
   return `"${createHash('sha256').update(stamp).digest('base64url').slice(0, 27)}"`
@@ -160,7 +179,7 @@ export async function streamPagesOf(
     files.bytes(doc.organizationId, file, { form, range: range ?? undefined }),
     unsupported('Only PDF documents and pictures stream from this route', doc.contentType || 'application/octet-stream')
   )
-  await releasedAfter(bytes, served)
+  await releasedAfter(bytes, name, served)
 
   return passedOn(bytes, {
     'Content-Type': picture ?? PDF,
@@ -172,13 +191,23 @@ export async function streamPagesOf(
   })
 }
 
-async function releasedAfter(bytes: Response, served: () => Promise<unknown>): Promise<void> {
+async function releasedAfter(bytes: Response, name: string, served: () => Promise<unknown>): Promise<void> {
   try {
+    admitHandOver(name, bytes)
     await served()
   } catch (error) {
     await bytes.body?.cancel().catch(() => undefined)
     throw error
   }
+}
+
+function readsInstead(doc: Document, contentType: string): string {
+  if (isIfcFilename(doc.filename)) return `This is a building model: read it with document-read {"how":"model","id":"${doc.id}"}.`
+  if (mediaTypeOf(contentType).startsWith('image/')) {
+    return `This is a picture: read what was seen on it with document-read {"how":"visual","id":"${doc.id}"}, or look at it with document-look {"document":"${doc.id}"}.`
+  }
+  const where = doc.projectId ? `"projectId":"${doc.projectId}"` : `"shelf":"${doc.scope === 'personal' ? 'personal' : 'office_shelf'}"`
+  return `Read its pages with passage-read {"document":"${doc.id}",${where}}, adding "page" or "clause".`
 }
 
 export async function getDocumentTextPreview(
@@ -192,8 +221,7 @@ export async function getDocumentTextPreview(
     throw new ApiError(
       415,
       'UNSUPPORTED_MEDIA_TYPE',
-      'Not a text document: only plain text, Markdown and CSV files are served as text. Read a PDF or an office ' +
-        'document by its pages with passage-read, or a version’s text with document-version-get `view: content`.',
+      `Not a text document: only plain text, Markdown and CSV files are served as text. ${readsInstead(doc, contentType)}`,
       { contentType }
     )
   }
@@ -228,12 +256,34 @@ async function thumbnailOf(doc: Pick<Document, 'id' | 'organizationId'>, fileId:
   return thumbnail
 }
 
-export async function getDocumentThumbnail(
-  session: AuthorizedSession,
-  documentId: string
-): Promise<{ url: string | null }> {
+async function modelPictureOf(doc: Pick<Document, 'id' | 'organizationId'>): Promise<Response | null> {
+  const picture = await pictureOfDocument(doc.organizationId, doc.id)
+  if (picture.state !== 'drawn') return null
+  return answered(files.bytes(doc.organizationId, picture.fileId))
+}
+
+export interface DocumentThumbnail {
+  url: string | null
+  /** The thumbnail is being drawn: ask again in a few seconds. */
+  pending?: true
+  /** How a page starts: it has no image, its picture is drawn from these. */
+  opening?: PageOpening
+}
+
+export async function getDocumentThumbnail(session: AuthorizedSession, documentId: string): Promise<DocumentThumbnail> {
   const doc = await getAccessibleDocument(session, documentId)
   if (!hasPassedScreening(doc) || doc.fileId === null) return { url: null }
+  if (isPage(doc)) return { url: null, opening: await shownOpening(doc) }
+
+  if (isIfcFilename(doc.filename)) {
+    if (!isIfcModelsEnabled(session)) return { url: null }
+    const picture = await pictureOfDocument(session.organizationId, doc.id)
+    if (picture.state === 'none') return { url: null }
+    if (picture.state === 'to_draw') {
+      await queueModelPicture(session.organizationId, doc.id, picture)
+      return { url: null, pending: true }
+    }
+  }
 
   return { url: buildDocumentImageUrl(session.organizationId, session.userId, documentId, 'thumb') }
 }
@@ -261,11 +311,14 @@ export async function streamDocumentImage(
     throw new NotFoundError()
   }
 
-  const contentType = variant === 'thumb' ? 'image/jpeg' : doc.contentType || ''
+  const isModel = variant === 'thumb' && isIfcFilename(doc.filename)
+  const drawnType = isModel ? MODEL_PICTURE_TYPE : 'image/jpeg'
+  const contentType = variant === 'thumb' ? drawnType : doc.contentType || ''
   if (!contentType.startsWith('image/')) throw new NotFoundError()
 
   const fileId = fileOf(doc)
-  const image = variant === 'thumb' ? await thumbnailOf(doc, fileId) : await originalImageOf(doc.organizationId, fileId)
+  const thumbnail = () => (isModel ? modelPictureOf(doc) : thumbnailOf(doc, fileId))
+  const image = variant === 'thumb' ? await thumbnail() : await originalImageOf(doc.organizationId, fileId)
   if (!image) throw new NotFoundError('Image not available')
 
   return passedOn(image, {

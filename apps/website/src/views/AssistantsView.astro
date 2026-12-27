@@ -1,0 +1,75 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CTABand from '../components/CTABand.astro';
+import Fan from '../components/Fan.astro';
+import FAQ from '../components/FAQ.astro';
+import Hero from '../components/Hero.astro';
+import InfoList from '../components/InfoList.astro';
+import Outcomes from '../components/Outcomes.astro';
+import SectionIntro from '../components/SectionIntro.astro';
+import TextLink from '../components/TextLink.astro';
+import { navigation } from '../i18n/nav';
+import copy from '../i18n/pages/assistants';
+import { localePath, type Locale } from '../i18n/paths';
+import { t } from '../i18n/ui';
+import { MCP_ADDRESS } from '../lib/app-address';
+import { WORK, type Work } from '../lib/assistant-work';
+import { withName } from '../lib/identity';
+import { shareCardPath } from '../lib/share-card-path';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const c = withName(copy[locale]);
+const nav = navigation(locale);
+const security = { label: t(locale).navSecurity, href: localePath('security', locale), key: 'security' };
+const outcomes = (Object.keys(WORK) as Work[]).map((work) => c.work[work]);
+const faq = c.faq.map(({ q, a }) => ({ q, a: a.replace('{address}', MCP_ADDRESS) }));
+---
+
+<BaseLayout locale={locale} title={c.title} description={c.description} faq={faq} image={{ path: shareCardPath('assistants', locale), alt: c.fan.drawing }}>
+  <Hero class="assistants-hero" title={c.hero.title} text={c.hero.text} />
+
+  <div class="ui-container">
+    <Fan words={c.fan} />
+  </div>
+
+  <section class="ui-container ui-section">
+    <SectionIntro layout="split" title={c.onePlace.title} lead={c.onePlace.text} />
+  </section>
+
+  <section class="ui-container page-section">
+    <Outcomes items={outcomes} />
+  </section>
+
+  <section class="ui-band">
+    <div class="ui-container ui-section">
+      <SectionIntro size="display" title={c.memory.title} lead={c.memory.text}>
+        <TextLink href={localePath('firms', locale)} arrow cta="assistants_memory" ctaLabel="firms">{c.memory.link}</TextLink>
+      </SectionIntro>
+    </div>
+  </section>
+
+  <section class="ui-container ui-section">
+    <InfoList title={c.trust.title} items={c.trust.items} />
+  </section>
+
+  <section class="ui-container page-section">
+    <FAQ title={c.faqTitle} items={faq} open={-1} />
+  </section>
+
+  <section class="ui-container page-section">
+    <CTABand title={c.cta.title} text={c.cta.text} primary={nav.demo} secondary={security} area="assistants_cta" />
+    <p class="assistants-trademarks small">{c.trademarks}</p>
+  </section>
+</BaseLayout>
+
+<style>
+  @media (min-width: 1024px) {
+    :global(.assistants-hero .ui-hero-title), :global(.assistants-hero .ui-hero-text) { grid-row: 1; }
+    :global(.assistants-hero .ui-hero-title) { grid-column: 1 / -1; }
+  }
+  .assistants-trademarks { margin: var(--space-6) 0 0; color: var(--ink-muted); }
+</style>

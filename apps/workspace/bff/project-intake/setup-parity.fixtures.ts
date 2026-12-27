@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { emptyProjectProfile } from '@/lib/project-profile/patch-engine'
 import type { ProjectPrimitiveValue, ProjectProfile } from '@/lib/project-profile/types'
@@ -71,8 +71,8 @@ function placementOf(country: string | undefined, federalState: string | undefin
   return federalState === undefined ? 'unplaced' : 'austria'
 }
 
-export function parityCases(): ParityCase[] {
-  const sample = fc.sample(fc.tuple(site, project, buildingInputs), { seed: 20261110, numRuns: 400 })
+export async function parityCases(): Promise<ParityCase[]> {
+  const sample = await fc.sample(fc.tuple(site, project, buildingInputs), { seed: 20261110, numRuns: 400 })
   return sample.map(([where, what, building], index) => {
     const profile = emptyProjectProfile()
     const put = (key: string, value: ProjectPrimitiveValue | undefined, suggested: boolean) => {

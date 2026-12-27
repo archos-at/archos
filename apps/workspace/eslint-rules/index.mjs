@@ -7,6 +7,7 @@
  * live in `.oxlintrc.json`; this file only names the rules.
  */
 
+import arrivalPlace from './arrival-place.mjs'
 import cardTypeScale from './card-type-scale.mjs'
 import clickLabel from './click-label.mjs'
 import deadClass from './dead-class.mjs'
@@ -25,6 +26,7 @@ export default {
     'require-tenant-scope': requireTenantScope,
     'require-tenant-cache-key': requireTenantCacheKey,
     'motion-vocabulary': motionVocabulary,
+    'arrival-place': arrivalPlace,
     'card-type-scale': cardTypeScale,
     'dead-class': deadClass,
     'field-focus-inside': fieldFocusInside,

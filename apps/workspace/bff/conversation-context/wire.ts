@@ -108,7 +108,7 @@ export function decisionOf(
     answerMessageId,
     kind: context.kind,
     solo: context.audience.solo,
-    recordedRestricted: context.recorded.folders.length > 0 || context.recorded.personalShelf,
+    recordedRestricted: context.recorded.folders.length > 0 || context.recorded.personalShelf || context.recorded.connectors,
     audienceVersion: context.audience.version,
     issuedAt,
     may: { shelves, restrictedCollections, otherProjects, personalMemory, personalShelf, workspaceRead, features },

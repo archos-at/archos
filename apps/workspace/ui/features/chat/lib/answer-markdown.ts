@@ -1,7 +1,7 @@
 import type { CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
 import { stripDirectives, type StripOptions } from '@/lib/text/answer-directives'
 import { stripCardMarkers, type CardMarkerLabel } from '@/lib/text/card-markers'
-import { sourceListEntries, sourceListMarkdown, withSourceList } from '@/shared/citation-sources'
+import { sourceListEntries, withSourceList } from '@/shared/citation-sources'
 import { answerDocuments, type CitedDocument } from './citations'
 
 export { stripCardMarkers }
@@ -11,9 +11,6 @@ export interface AnswerSourceLabels {
   untitled: string
   styles?: CitationStylePayload
 }
-
-export const sourcesMarkdown = (documents: CitedDocument[], labels: AnswerSourceLabels): string =>
-  sourceListMarkdown(sourceListEntries(documents, labels), labels.heading)
 
 export const hasCopyableSources = (documents: CitedDocument[]): boolean =>
   answerDocuments(documents).length > 0

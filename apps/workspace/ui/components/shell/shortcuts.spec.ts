@@ -3,23 +3,27 @@
  */
 import { describe, test, expect } from 'vitest'
 
-import { railSections } from './project-sections'
+import { isSectionPathActive, railSections } from './project-sections'
+import type { RailSide } from './rail-side'
+import { PERSONAL_SIDE } from './shell-side'
 import {
   jumpTargets,
   modifierLabel,
+  PERSONAL_JUMP_KEY,
   resolveJump,
   type ShortcutFlags,
 } from './shortcuts'
 
 const ALL: ShortcutFlags = {
-  canViewOrganization: true,
   showKnowledge: true,
   canAccessOfficeShelf: true,
   canCollaborate: true,
   canAccessInbox: true,
 }
 
-const MINIMAL: ShortcutFlags = { canViewOrganization: false }
+const MINIMAL: ShortcutFlags = {}
+
+const IN_PROJECT: RailSide = { mode: 'project', projectId: 'p1' }
 
 describe('jumpTargets', () => {
   test('every leader key is unique under every flag combination', () => {
@@ -37,7 +41,7 @@ describe('jumpTargets', () => {
   test('flag-gated destinations appear only with their flag', () => {
     const minimal = jumpTargets(MINIMAL).map((target) => target.key)
     expect(minimal).toContain('p') // the projects list is always reachable
-    expect(minimal).not.toContain('o') // organization
+    expect(minimal).toContain('o') // organization, everybody's
     expect(minimal).not.toContain('a') // archiv
     expect(minimal).not.toContain('i') // inbox
     expect(minimal).not.toContain('k') // knowledge
@@ -65,18 +69,39 @@ describe('jumpTargets', () => {
 })
 
 describe('resolveJump', () => {
+  test('the open points keep their key without a line in the side bar', () => {
+    expect(railSections(ALL).map(({ key }) => key)).not.toContain('openPoints')
+    expect(resolveJump('l', ALL, { mode: 'project', projectId: 'p1' })).toBe('/app/projects/p1/open-points')
+  })
+
+  test('the open points belong to the files: their line stays marked there', () => {
+    const marked = railSections(ALL).filter((section) => isSectionPathActive(section, '/app/projects/p1', '/app/projects/p1/open-points'))
+    expect(marked.map(({ key }) => key)).toEqual(['files'])
+  })
+
   test('project sections resolve to null without a project', () => {
     expect(resolveJump('f', ALL, null)).toBeNull()
     expect(resolveJump('c', ALL, null)).toBeNull()
   })
 
+  test('on the personal side the same keys lead to the chats and files of the person', () => {
+    expect(resolveJump('c', ALL, PERSONAL_SIDE)).toBe('/app/personal/chat?new=1')
+    expect(resolveJump('f', ALL, PERSONAL_SIDE)).toBe('/app/personal-shelf')
+    expect(resolveJump('s', ALL, PERSONAL_SIDE)).toBeNull()
+  })
+
+  test('one key leads to the personal side from anywhere', () => {
+    expect(resolveJump(PERSONAL_JUMP_KEY, ALL, IN_PROJECT)).toBe('/app/personal/chat')
+    expect(resolveJump(PERSONAL_JUMP_KEY, MINIMAL, null)).toBe('/app/personal/chat')
+  })
+
   test('unbound and gated-off keys resolve to null', () => {
-    expect(resolveJump('z', ALL, 'p1')).toBeNull()
-    expect(resolveJump('a', MINIMAL, 'p1')).toBeNull()
+    expect(resolveJump('z', ALL, IN_PROJECT)).toBeNull()
+    expect(resolveJump('a', MINIMAL, IN_PROJECT)).toBeNull()
   })
 
   test('the second key is matched case-insensitively', () => {
-    expect(resolveJump('F', ALL, 'p1')).toBe('/app/projects/p1/files')
+    expect(resolveJump('F', ALL, IN_PROJECT)).toBe('/app/projects/p1/files')
   })
 })
 

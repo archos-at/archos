@@ -5,13 +5,14 @@ export { emitInboxItems, upsertWaves } from './inbox-emission'
 export {
   markInboxItemsInertAnchoredOn,
   markInboxItemsInertWithin,
-  markItemsInertForDeletedResource,
   markItemsInertForSubject,
   nudgeInbox,
   openRecipientsOf,
   reopenInboxItemsAnchoredOn,
   resolveInboxItemsAnchoredOn,
+  resolveInboxItemsAnchoredUnder,
   resolveInboxItemsFor,
+  resolveInboxItemsOfMatter,
   resolveInboxItemsOfType,
   retractInboxOccurrenceAnchoredOn,
   rewriteInboxPayloadsAnchoredOn,
@@ -33,6 +34,7 @@ export {
   markResourceItemsReadFor,
   markRevisionReadFor,
   markUnread,
+  unsnoozeItem,
   unarchiveAll,
   unarchiveItem,
 } from './inbox-mutations'

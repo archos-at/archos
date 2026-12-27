@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -23,8 +24,22 @@ export function installProblem(root) {
   return null
 }
 
+const SETUP_BUN = path.join('.github', 'actions', 'setup-bun', 'action.yml')
+
+export function runtimeProblem(pinned, running) {
+  if (running === pinned) return null
+  return `Bun ${running} runs here, but ${SETUP_BUN} pins ${pinned}, the Bun CI and the images use. Fix: npm i -g bun@${pinned}, or mise use -g bun@${pinned}`
+}
+
+function pinnedBun(root) {
+  const action = path.join(root, '..', '..', SETUP_BUN)
+  return existsSync(action) ? readFileSync(action, 'utf8').match(/default:\s*"(\d+\.\d+\.\d+)"/)?.[1] : undefined
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const problem = installProblem(path.resolve(process.argv[2] ?? path.join(path.dirname(process.argv[1]), '..')))
+  const root = path.resolve(process.argv[2] ?? path.join(path.dirname(process.argv[1]), '..'))
+  const pinned = pinnedBun(root)
+  const problem = installProblem(root) ?? (pinned ? runtimeProblem(pinned, execFileSync('bun', ['--version'], { encoding: 'utf8' }).trim()) : null)
   if (problem) {
     console.error(`check-install: ${problem}`)
     process.exit(1)

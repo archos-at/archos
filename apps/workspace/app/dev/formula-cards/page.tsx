@@ -52,7 +52,7 @@ const CARDS = [...previews.map((entry) => entry.card), LATER_EDITION, VARIANTS] 
 
 export default function FormulaCardsPreview() {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <div data-testid="formula-cards-preview" className="flex min-h-screen flex-col items-center gap-8 bg-background px-4 py-8 sm:p-10">
         {CARDS.map((card, index) => (
           <section key={index} className="flex w-[680px] max-w-full flex-col gap-2" data-preview-index={index}>

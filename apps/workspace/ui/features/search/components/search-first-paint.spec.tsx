@@ -34,7 +34,7 @@ function viewport(mobile: boolean): void {
 }
 
 const register = (): ReactElement => (
-  <I18nProvider initialLocale="de" fixedLocale>
+  <I18nProvider initialLocale="de">
     <SearchWorkspaceView
       surface={{ kind: 'office' }}
       state={{ ...EMPTY_SEARCH_STATE, view: 'register' }}

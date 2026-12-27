@@ -75,7 +75,7 @@ function BcfRow({ model }: { model: ModelViewController }): JSX.Element | null {
   return (
     <Item className="gap-2.5 px-3 py-1 hover:bg-transparent" data-testid="model-details-bcf">
       <ItemContent>
-        <ItemTitle className="text-name">{t('details.bcf')}</ItemTitle>
+        <ItemTitle className="text-name whitespace-normal">{t('details.bcf')}</ItemTitle>
       </ItemContent>
       <ItemActions>
         <ModelMarksBcf marks={marks} />

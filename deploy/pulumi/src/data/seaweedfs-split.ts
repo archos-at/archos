@@ -163,7 +163,7 @@ export function installSplitSeaweedFS(
         template: {
           metadata: { labels: masterLabels, annotations: scrapeAnnotations(PORT.seaweedMetrics) },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             securityContext: { fsGroup: 1000 },
             topologySpreadConstraints: spreadAcrossNodes(masterLabels),
             ...onNodeGroup(cfg.nodeGroups.data),

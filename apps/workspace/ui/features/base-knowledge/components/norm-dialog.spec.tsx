@@ -42,7 +42,7 @@ const RECOGNITION: NormRecognition = {
 
 function renderDialog(onSettled = vi.fn(), onClose = vi.fn()) {
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <NormDialog recognition={RECOGNITION} onClose={onClose} onSettled={onSettled} />
     </I18nProvider>,
   )
@@ -81,7 +81,7 @@ describe('NormDialog', () => {
       ],
     }
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <NormDialog recognition={recognition} onClose={vi.fn()} onSettled={vi.fn()} />
       </I18nProvider>,
     )
@@ -112,7 +112,7 @@ describe('NormDialog', () => {
       ],
     }
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <NormDialog recognition={recognition} onClose={vi.fn()} onSettled={vi.fn()} />
       </I18nProvider>,
     )
@@ -157,6 +157,12 @@ describe('NormDialog', () => {
     expect(toast.success).toHaveBeenCalledWith('1 als normale Datei behalten, 1 Duplikat verworfen')
   })
 
+  it('offers no other kind for a new edition, whose kind is the one of the norm it belongs to', async () => {
+    renderDialog()
+    await userEvent.click(screen.getByRole('combobox', { name: 'Art: dup.pdf' }))
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['Norm', 'Keine Norm'])
+  })
+
   it('leaves everything proposed on Später', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
@@ -178,7 +184,7 @@ describe('NormDialog with a destination', () => {
   function renderWithDestination(confirm = vi.fn(async () => undefined)) {
     const onSettled = vi.fn()
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <NormDialog
           recognition={recognition}
           onClose={vi.fn()}

@@ -17,7 +17,7 @@ export const POST = apiRoute(
         : shelf.kind === 'personal'
           ? await resolvePersonalShelfDocumentsByName(session, names)
           : await resolveOfficeShelfDocumentsByName(session, names)
-    return { documents: await toDocumentWireRows(session.organizationId, await withNewestRevision(session, shelf, documents)) }
+    return { documents: await toDocumentWireRows(session, await withNewestRevision(session, shelf, documents)) }
   },
   {
     authz: {

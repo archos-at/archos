@@ -110,5 +110,3 @@ export function createRoster<E extends PeerEvent, S>(options: RosterOptions<E, S
     },
   }
 }
-
-export type Roster<E extends PeerEvent, S> = ReturnType<typeof createRoster<E, S>>

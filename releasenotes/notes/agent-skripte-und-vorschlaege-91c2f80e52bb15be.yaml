@@ -1,0 +1,14 @@
+---
+# area: agents
+# date: 2026-12-25
+fixes:
+  - >
+    When the agent's script could not get a free browser, it no longer starts over and creates the same tasks or
+    proposals again. It also no longer overwrites a draft you changed while it was starting, or cuts a long task
+    description off without saying so.
+  - >
+    The agent now keeps office library folders and project folders apart when it proposes moving files, and no longer
+    calls open annotations resolved when a document has more than a hundred.
+security:
+  - >
+    Scripts follow the same rule for licensed and unconfirmed copies of standards as the rest of the agent.

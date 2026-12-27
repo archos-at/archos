@@ -37,7 +37,7 @@ and that no file names:
 | A default model id (`DICTATION_MODEL = "elevenlabs/…"`, `model_name: ${DEFAULT_MODEL:-openai/…}`) | a row's `model_vendors`, or `not-flows.yaml` |
 | A `.hog` file under `deploy/posthog/` | a row's `hog_files` |
 | A destination id in `deploy/posthog/README.md`, whole or cut short (`01a15d7e…`) | a row's `posthog_destinations` (a short id is claimed by a full one it starts), or `not-flows.yaml` |
-| A direct runtime dependency (the `pyproject.toml` of the agent, its packages and `ifc-spatial-py`; the `package.json` of the workspace, the CMS and the website): an SDK reaches its vendor's default host with no URL in our code | a row's `sdks` (`py:<name>` or `js:<name>`), or `not-flows.yaml`'s `packages`, grouped under the reason it opens no flow of its own |
+| A direct runtime dependency (every `pyproject.toml`, `package.json` and `Cargo.toml` under `apps/` and `packages/`, and the root `pyproject.toml`): an SDK reaches its vendor's default host with no URL in our code | a row's `sdks` (`py:<name>`, `js:<name>` or `rs:<name>`), or `not-flows.yaml`'s `packages`, grouped under the reason it opens no flow of its own |
 | A latent row's `activation_config` pattern in a config under `configs/` | nothing: the vendor must become `active` first |
 
 Every row must name at least one thing the scan finds (`hosts`, `env`,
@@ -75,8 +75,7 @@ process starts (both web roles, the job worker, the folder-cards worker) and ref
 start a deployment people sign in to (`REQUIRE_AUTH=true`) while one of them is
 set to anything but empty, `0`, `false`, `no` or `off`, or one of its files exists. To use such a vendor,
 set its row to `active` with the copy the page needs, which lists it publicly,
-and the boot passes. A latent row whose switch no process can see (Datadog's
-browser SDK, injected by an overlay) says why in `no_boot_check`.
+and the boot passes.
 
 Beside it, `agent.common.residency.assert_residency` runs in the same three
 places. With `RESIDENCY_CELL` set it refuses a cell `configs/residency/cells.yaml`
@@ -98,7 +97,6 @@ cannot ship unlisted.
 
 | Field | Values |
 |---|---|
-| `kind` | `processor` |
 | `status` | `active` (in use), `conditional` (only when an office or the operator configures it), `latent` (refused at boot) |
 | `name`, `entity_country`, `processing_countries` | the legal entity, its seat, where the data is processed (ISO 3166, or `various`/`global`) |
 | `transfer` | `eea` (no third-country transfer), `eu_storage_us_access` (stored in the EU by a US group), `third_country`. The page renders the safeguard from it |

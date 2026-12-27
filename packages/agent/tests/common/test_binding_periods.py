@@ -60,8 +60,8 @@ def test_the_history_lists_each_edition_once_with_its_span_and_a_change_without_
         "- Edition May 2023: since 2026-07-16, by § 43",
         "Procedures pending at each change:",
         "- 2026-07-16: the binding data holds no transitional provision for this change; Building Ordinance "
-        'states it: call-operation {"name":"law-lookup","input":{"query":"Schlussbestimmungen Inkrafttreten '
-        'Übergangsbestimmungen anhängige Verfahren","instrument":"Building Ordinance","jurisdiction":"West"}}',
+        'states it: call-operation {"name":"law-lookup","input":{"query":"Kraft",'
+        '"instrument":"Building Ordinance","jurisdiction":"West"}}',
     ]
 
 

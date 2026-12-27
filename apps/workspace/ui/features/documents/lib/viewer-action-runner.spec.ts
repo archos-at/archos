@@ -121,6 +121,16 @@ describe('a place beside the chat', () => {
     expect(useFilePreviewStore.getState().file).toBeNull()
   })
 
+  it.each([
+    ['highlight_passage', { page: 2, passage: '**Frist** am 3. Mai' }, '**Frist** am 3. Mai'],
+    ['highlight_region', { page: 2, region: [0.1, 0.2, 0.3, 0.4] }, null],
+    ['open_document', { page: 2 }, null],
+  ] as const)('drops the page the agent names in a text file, and any box on it (%s)', async (name, args, passage) => {
+    const runner = createViewerActionRunner(deps(documents([row('doc-1', 'Protokoll.md', { contentType: 'text/markdown' })])))
+    await runner.run(call(name, { ...args, region: 'region' in args ? [...args.region] : null }))
+    expect(useFilePreviewStore.getState().viewerTarget).toEqual({ fileId: 'doc-1', page: null, passage, regions: null, key: `va_${name}` })
+  })
+
   it('puts back the document that was open before', async () => {
     const before = { id: 'mine', filename: 'Eigenes.pdf' } as FileItem
     useFilePreviewStore.getState().open(before, 'peek')

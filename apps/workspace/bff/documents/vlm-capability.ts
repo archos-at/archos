@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { getBackendUrl } from '@/lib/backend-proxy'
 
 const PROBE_TIMEOUT_MS = 5_000
@@ -23,7 +24,7 @@ export async function isVlmConfigured(now: number = Date.now()): Promise<boolean
 
   let value = false
   try {
-    const response = await fetch(`${getBackendUrl()}/v1/data_sources`, {
+    const response = await agentHostFetch(`${getBackendUrl()}/v1/data_sources`, {
       method: 'GET',
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),

@@ -208,6 +208,22 @@ describe('MailThreadTab', () => {
       expect(toast.success).toHaveBeenCalledWith('Mail moved into “Fassadenmuster Hofseite”', expect.objectContaining({ description: 'Replies are no longer filed without a click for 1 person' }))
     })
 
+    it('offers every other thread of the project, however many pages they fill', async () => {
+      const fixture = MAIL_THREAD_VARIANTS['detach-confirm']
+      const client = fixtureMailThreadClient(fixture)
+      const [other] = fixture.others
+      vi.spyOn(client, 'list').mockImplementation(async (_projectId, query) =>
+        query?.cursor === undefined
+          ? { items: [other], nextCursor: 'page-2' }
+          : { items: [{ ...other, id: `${query.cursor}-thread`, name: `Bodengutachten ${query.cursor}` }], nextCursor: query.cursor === 'page-2' ? 'page-3' : null },
+      )
+      renderTab('detach-confirm', { client })
+      await userEvent.click(within((await entries())[1]).getByTestId('mail-entry-menu'))
+      await userEvent.click(await screen.findByTestId('mail-entry-detach'))
+      await userEvent.click(await screen.findByTestId('mail-thread-detach-target'))
+      expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual([other.name, 'Bodengutachten page-2', 'Bodengutachten page-3'])
+    })
+
     it('says a refusal inside the dialog, which stays open', async () => {
       renderTab('detach-refused')
       const statik = (await entries())[1]

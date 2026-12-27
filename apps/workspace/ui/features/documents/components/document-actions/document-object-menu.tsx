@@ -10,7 +10,7 @@ import {
 } from './action-entries'
 import {
   useDocumentActionMenu,
-  type DocumentActionsMenuProps,
+  type DocumentActionMenuProps,
 } from './document-actions-menu'
 import { MoreHorizontal } from 'lucide-react'
 import { Slot } from '@radix-ui/react-slot'
@@ -25,10 +25,7 @@ export function DocumentActionsTrigger(): ReactNode {
   return useContext(TriggerContext)
 }
 
-export interface DocumentObjectMenuProps extends Omit<
-  DocumentActionsMenuProps,
-  'trigger' | 'align' | 'side' | 'actions'
-> {
+export interface DocumentObjectMenuProps extends Omit<DocumentActionMenuProps, 'actions' | 'live' | 'returnsFocusToObject' | 'downloads'> {
   actions?: readonly DocumentActionKind[]
   children: ReactNode
   asChild?: boolean

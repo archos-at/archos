@@ -38,6 +38,7 @@ describe('AuthKit v4 proxy', () => {
             '/api/mcp/server-card',
             '/api/a2a',
             '/api/platform/mcp',
+            '/api/connectors/client-metadata',
             '/api/webhooks/posthog-support',
             '/.well-known/(.*)',
             '/api/documents/(.*)/image',
@@ -45,6 +46,8 @@ describe('AuthKit v4 proxy', () => {
             '/g',
             '/g/(.*)',
             '/api/guest/(.*)',
+            '/api/cad/connector/(.*)',
+            '/api/cad/installer/reports',
           ],
         }),
       })
@@ -76,6 +79,15 @@ describe('AuthKit v4 proxy', () => {
 
     expect(matcher.test(viewLibraryUrl('three', 'three.module.js'))).toBe(false)
     expect(matcher.test('/view-libsx/a.js')).toBe(true)
+  })
+
+  test('leaves the PDF reader outside the auth redirect, since a review guest has no account', async () => {
+    const { config } = await import('./proxy')
+    const { loadPdfjs } = await import('@/features/knowledge/lib/pdfjs-runtime')
+    const matcher = new RegExp(`^${config.matcher[0]}$`)
+
+    expect(matcher.test((await loadPdfjs()).GlobalWorkerOptions.workerSrc)).toBe(false)
+    expect(matcher.test('/pdfjsx/a.js')).toBe(true)
   })
 
   test('lets only the exact public file names past, not paths that start like them', async () => {

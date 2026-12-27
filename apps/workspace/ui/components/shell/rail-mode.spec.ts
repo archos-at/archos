@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { NEW_PERSONAL_CHAT_HREF, PERSONAL_CHAT_PATH, PERSONAL_SHELF_PATH, personalChatHref, railModeOf } from './rail-mode'
+import { NEW_PERSONAL_CHAT_HREF, PERSONAL_CHAT_PATH, PERSONAL_SHELF_PATH, railModeOf } from './rail-mode'
 import { projectModeHref } from './rail-mode-switch'
 
 describe('railModeOf: which side of the rail a page belongs to (ADR-0193)', () => {
@@ -19,9 +19,7 @@ describe('railModeOf: which side of the rail a page belongs to (ADR-0193)', () =
 })
 
 describe('the rail’s links', () => {
-  it('opens a personal chat by its id, and a new one without', () => {
-    expect(personalChatHref('s_1')).toBe(`${PERSONAL_CHAT_PATH}?session=s_1`)
-    expect(personalChatHref()).toBe(PERSONAL_CHAT_PATH)
+  it('opens a new personal chat', () => {
     expect(NEW_PERSONAL_CHAT_HREF).toBe(`${PERSONAL_CHAT_PATH}?new=1`)
   })
 

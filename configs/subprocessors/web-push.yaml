@@ -1,5 +1,4 @@
 id: web-push
-kind: processor
 status: active
 order: 90
 name: Browser push services (Google FCM, Mozilla, Apple, Microsoft)

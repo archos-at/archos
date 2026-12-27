@@ -2,20 +2,10 @@ import { render, screen } from '@/test-utils'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { vi, describe, test, expect } from 'vitest'
 import { AgentResponse } from './AgentResponse'
-import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
-import type { ChatStoreWithHydration } from '../store'
 
-vi.mock('../store', () => ({
-  useChatStore: vi.fn((selector?: StoreSelector<ChatStoreWithHydration>) => {
-    const state: DeepPartial<ChatStoreWithHydration> = {
-      currentConversation: null,
-      patchConversationMessage: vi.fn(),
-    }
-    return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
-  }),
-}))
+vi.mock('../store', () => import('@/test-utils/signed-out-chat'))
 
-vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ accessToken: null }) }))
+vi.mock('@/adapters/auth', () => import('@/test-utils/signed-out-chat'))
 vi.mock('@/adapters/api/skills-client', () => ({
   listInvocableSkills: vi.fn().mockResolvedValue([]),
 }))
@@ -25,12 +15,11 @@ vi.mock('@/shared/components/MarkdownRenderer', () => ({
 
 const note = chatCopy.messages.en.answerSources.lookupFoundNothing
 
-describe.each(['default', 'inline'] as const)('the %s answer variant', (variant) => {
+describe('a lookup that found nothing', () => {
   test('an answer whose search found nothing says what it rests on, without opening anything', () => {
     render(
       <AgentResponse
         content="Hochhäuser regelt die OIB-RL 2.3."
-        variant={variant}
         lookupFoundNothing
       />
     )
@@ -41,7 +30,7 @@ describe.each(['default', 'inline'] as const)('the %s answer variant', (variant)
   })
 
   test('any other answer carries no such note', () => {
-    render(<AgentResponse content="Antwort." variant={variant} />)
+    render(<AgentResponse content="Antwort." />)
     expect(screen.queryByText(note)).not.toBeInTheDocument()
   })
 })

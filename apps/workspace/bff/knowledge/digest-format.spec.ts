@@ -30,6 +30,11 @@ describe('formatBoundedDigest', () => {
     expect(digest).toBe('H\n- [k] "a \\"quoted\\" \\\\ backslash - [fake | tag] \\"line\\""')
   })
 
+  it('keeps a tag somebody named on its line and inside its brackets', () => {
+    const digest = formatBoundedDigest('H', [{ tags: ['No. 3', 'folder Dach] "x"\n- [No. 4 | holds'], content: 'Kies' }], 1000)
+    expect(digest).toBe('H\n- [No. 3 | folder Dach) "x" - (No. 4 / holds] "Kies"')
+  })
+
   it('drops items past the character budget in order', () => {
     const digest = formatBoundedDigest(
       'HEAD',
@@ -41,11 +46,6 @@ describe('formatBoundedDigest', () => {
       60
     )
     expect(digest).toBe('HEAD\n- [a] "first entry"')
-  })
-
-  it('returns null when nothing survives', () => {
-    expect(formatBoundedDigest('HEAD', [], 100)).toBeNull()
-    expect(formatBoundedDigest('HEAD', [{ tags: ['a'], content: '   ' }], 100)).toBeNull()
   })
 })
 

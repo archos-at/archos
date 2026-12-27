@@ -1,0 +1,97 @@
+---
+import '../../styles/pictures/notes.css';
+import plan from '../../assets/pictures/plan.webp';
+import copy from '../../i18n/pages/pictures';
+import type { Locale } from '../../i18n/paths';
+import identity, { withName } from '../../lib/identity';
+import Cursor from './Cursor.astro';
+import Face from './Face.astro';
+import Icon from './Icon.astro';
+import Mark from './Mark.astro';
+import MovingPicture from './MovingPicture.astro';
+import PhoneNotes from './PhoneNotes.astro';
+import Peek from './Peek.astro';
+import Source from './Source.astro';
+
+interface Props {
+  locale: Locale;
+  alt: string;
+  class?: string;
+}
+
+const { locale, alt, class: className } = Astro.props;
+const c = withName(copy[locale]);
+const { notes } = c;
+const { people, agent } = notes;
+const short = (name: string) => name.split(' ')[0];
+const present = [['jonathan', people.jonathan], ['lena', people.lena], ['tobias', people.tobias]] as const;
+const threads = [
+  { number: 1, by: 'tobias', name: people.tobias, ...notes.first, answers: true },
+  { number: 2, by: 'jonathan', name: people.jonathan, ...notes.second, answers: false },
+] as const;
+---
+
+<MovingPicture name="notes" locale={locale} alt={alt} class={className}>
+  <div class="app-window" data-looking={notes.says.looking} data-thanks={notes.says.thanks} data-soon={notes.says.soon}>
+    <div class="app-bar">
+      <p class="app-file"><span class="is-desktop">{notes.project}_</span>{notes.file}</p>
+      <div class="app-faces">
+        {present.map(([person, name]) => <button type="button" data-show={person} ><Face name={name} person={person} /><span class="app-unseen">{name} {notes.show}</span></button>)}
+      </div>
+      <button type="button" class="app-button is-desktop" data-ask>{c.askAgent}</button>
+      <span class="app-button is-desktop" aria-hidden="true">{c.details}</span>
+      <span class="app-button is-icon is-desktop" aria-hidden="true"><Icon name="ellipsis" /></span>
+      <span class="app-button is-icon is-bare" aria-hidden="true"><Icon name="x" /></span>
+    </div>
+    <div class="app-desk">
+      <div class="app-sheet" data-plan>
+        <img src={plan.src} width={plan.width} height={plan.height} alt={notes.drawing} draggable="false" />
+        <button type="button" class="notes-area" data-area><i></i><Mark number={1} label={agent.mark} /></button>
+        {threads.map((thread) => (
+          <>
+            <button type="button" class="app-pin" data-pin={thread.number} data-person={thread.by} aria-expanded="false" aria-label={`${notes.note} ${thread.number}, ${thread.name}`}>{thread.number}</button>
+            <div class="app-card app-pops" data-card={thread.number} data-person={thread.by}>
+              <div class="app-head">
+                <span class="app-pin is-filled" aria-hidden="true">{thread.number}</span>{notes.note}
+                <button type="button" class="app-button is-icon is-bare" data-close aria-label={c.close}><Icon name="x" /></button>
+              </div>
+              <p class="app-turn"><Face name={thread.name} person={thread.by} />{short(thread.name)}<Icon name="arrow-right" /><Face name={people.lena} person="lena" />{short(people.lena)}<em>· {thread.ask}</em></p>
+              <div class="app-thread">
+                <div class="app-message"><Face name={thread.name} person={thread.by} /><div><strong>{thread.name}</strong> <small>{thread.when}</small><p>{thread.body}</p></div></div>
+                {thread.answers && <div class="grows" data-answer><div><div class="app-message"><Face name={people.lena} person="lena" /><div><strong>{people.lena}</strong> <small>{c.now}</small><p>{notes.first.answer}</p></div></div></div></div>}
+              </div>
+              <form class="app-entry" data-entry={thread.number}><span aria-hidden="true"></span><input aria-label={`${notes.reply} ${short(thread.name)}`} placeholder={notes.reply} maxlength="60" autocomplete="off" /><span class="app-mention" aria-hidden="true">{notes.askHere}</span><button class="app-send" aria-label={notes.send}><Icon name="arrow-up" /></button></form>
+            </div>
+          </>
+        ))}
+        {(['jonathan', 'lena'] as const).map((person) => (
+          <Cursor person={person} name={people[person]} />
+        ))}
+      </div>
+      <span class="app-pager is-desktop" aria-hidden="true"><Icon name="chevron-left" /><b>1</b><span>/ 1</span><Icon name="chevron-right" /><i></i><Icon name="minus" /><Icon name="plus" /></span>
+      <button type="button" class="app-tool is-desktop" data-add aria-label={notes.mine.send}><Icon name="message-square-plus" /></button>
+    </div>
+    <section class="app-card app-pops notes-agent" data-agent>
+      <div class="app-head notes-agent-head"><span class="app-glyph"><Icon name="sparkles" /></span><strong>{identity.name}</strong><small>{agent.region}</small></div>
+      <div class="notes-agent-body">
+        <p class="app-quote">{agent.question}</p>
+        <div class="takes-turns">
+          <p class="fades" data-working-line><span class="app-shimmer">{agent.working}</span></p>
+          <div class="grows" data-spoken><p class="notes-agent-answer"><span class="app-dot" aria-hidden="true">1</span><span data-text={agent.answer}>{agent.answer}</span></p></div>
+        </div>
+        <div class="grows" data-sources><div><p class="notes-agent-sources">{notes.sources.map((source, i) => <Source index={i} source={source} />)}</p></div></div>
+      </div>
+      {notes.sources.map((source, i) => <Peek index={i} source={source} locale={locale} />)}
+    </section>
+  </div>
+  <template data-said-by-you><div class="app-message" data-said><span class="app-face" data-person="guest" aria-hidden="true">{c.you}</span><div><strong>{c.you}</strong> <small>{c.now}</small><p></p></div></div></template>
+  <template data-mine>
+    <button type="button" class="app-pin" data-pin="3" data-person="guest" aria-expanded="true" aria-label={notes.mine.label}>3</button>
+    <div class="app-card app-pops" data-card="3" data-person="guest">
+      <div class="app-head"><span class="app-pin is-filled" aria-hidden="true">3</span>{notes.note}<button type="button" class="app-button is-icon is-bare" data-close aria-label={c.close}><Icon name="x" /></button></div>
+      <form class="app-entry"><input aria-label={notes.mine.label} placeholder={notes.mine.placeholder} maxlength="80" autocomplete="off" /><button class="app-send" aria-label={notes.mine.send}><Icon name="arrow-up" /></button></form>
+      <div class="app-thread" hidden><div class="app-message"><div><strong>{c.you}</strong> <small>{c.now}</small><p data-body></p></div></div></div>
+    </div>
+  </template>
+  <PhoneNotes slot="phone" locale={locale} />
+</MovingPicture>

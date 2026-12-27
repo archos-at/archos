@@ -19,7 +19,7 @@ export function AlsoWaitingRow({ count, open, onToggle }: { count: number; open:
       data-testid="review-also-waiting"
       className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 flex min-h-11 w-full items-center gap-2 px-4 text-left text-[13px] focus-visible:ring-2"
     >
-      <ChevronRight className={cn('size-4 shrink-0 transition-transform', open && 'rotate-90')} aria-hidden />
+      <ChevronRight className={cn('size-4 shrink-0 transition-transform duration-quick ease-out motion-reduce:transition-none', open && 'rotate-90')} aria-hidden />
       {t('review.revisionChanges.alsoWaiting', { count })}
     </button>
   )

@@ -1,0 +1,12 @@
+---
+# area: tasks
+# date: 2026-12-25
+fixes:
+  - >
+    A task whose document could not be filed now says so in the inbox, and a finished revision no longer turns into a failed one with its link gone. A due time without a time zone counts in the office's time, and a due date for a recurring task is refused instead of being dropped.
+  - >
+    Background work you started now tries again when your membership cannot be checked for a moment, instead of stopping as if you had left the office.
+  - >
+    A notification that reaches one of your devices late no longer alerts the others a second time.
+  - >
+    A switched-off skill can no longer be pinned to a task and no longer hides the built-in skill of the same name. The person who created a chat or a file can no longer be given a lesser role that would have changed nothing.

@@ -7,8 +7,9 @@ import { toOverviewProject, type OverviewProject } from '@/lib/projects/overview
 import { ProjectOverview } from './project-overview'
 
 let pathname = '/app/projects/p1/files'
+const refresh = vi.fn()
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh }),
   usePathname: () => pathname,
 }))
 vi.mock('./create-project-form', () => ({ CreateProjectForm: () => <div data-testid="create-project-form" /> }))
@@ -70,6 +71,14 @@ describe('the project overview that replaces the start page', () => {
     await userEvent.type(search, 'zzz')
     expect(screen.queryAllByTestId('project-overview-card')).toHaveLength(0)
     expect(screen.getByRole('button', { name: /clear search/i })).toBeInTheDocument()
+  })
+
+  test('a list that could not be read says so and can be read again, and never claims there are no projects', async () => {
+    show({ projects: [], failed: true })
+    expect(screen.getByText('Your projects could not be loaded.')).toBeInTheDocument()
+    expect(screen.queryByText('You are not in a project yet')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('load-error-retry'))
+    expect(refresh).toHaveBeenCalledTimes(1)
   })
 
   test('an office with no project yet still gets the way to make one', () => {

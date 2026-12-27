@@ -15,6 +15,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { MEMBERSHIP_TTL_MS } from '@/lib/authz/project-membership'
 import { buildRequestContextEnvelope, REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
+import { protectedResourceMetadata } from './mcp-config'
 import {
   ANSWER_MESSAGE_HEADER,
   type AgentPrincipal,
@@ -124,6 +125,24 @@ describe('external agent (bearer token)', () => {
     expect(response.headers.get('www-authenticate')).toContain(
       'resource_metadata="https://app.example.test/.well-known/oauth-protected-resource/api/mcp"',
     )
+  })
+
+  it('names in the challenge the scopes its metadata lists, on every door, so a client asks for the same ones either way', async () => {
+    const PLATFORM_RESOURCE = 'https://app.example.test/api/platform/mcp'
+    for (const [url, door] of [[RESOURCE, 'mcp'], [A2A_RESOURCE, 'a2a'], [PLATFORM_RESOURCE, 'platform']] as const) {
+      const listed = protectedResourceMetadata(process.env, door)?.scopes_supported?.join(' ')
+      expect(listed, door).toBeTruthy()
+      for (const request of [new Request(url, { method: 'POST' }), bearerAt(url, 'not-a-token')]) {
+        const { response } = challengeOf(await resolvePrincipal(request, { jwks }))
+        expect(response.status, door).toBe(401)
+        expect(response.headers.get('www-authenticate'), door).toContain(`scope="${listed}"`)
+      }
+    }
+  })
+
+  it('names those scopes without demanding them: a token that carries none of them still opens the door', async () => {
+    const result = await resolvePrincipal(bearer(await token({ scope: undefined })), { jwks })
+    expect(isChallenge(result) ? null : result.scopes).toEqual([])
   })
 
   it('refuses a token minted for another audience', async () => {

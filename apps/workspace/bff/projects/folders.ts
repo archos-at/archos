@@ -92,3 +92,18 @@ export function normalizeFolderDescription(value: string | null | undefined): st
   const text = (value ?? '').replace(/\s+/g, ' ').trim()
   return text ? text : null
 }
+
+export function subtreeOf(folderId: string, folders: readonly { id: string; parentId: string | null }[]): Set<string> {
+  const subtree = new Set([folderId])
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const folder of folders) {
+      if (folder.parentId && subtree.has(folder.parentId) && !subtree.has(folder.id)) {
+        subtree.add(folder.id)
+        grew = true
+      }
+    }
+  }
+  return subtree
+}

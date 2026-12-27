@@ -8,6 +8,10 @@ import type { RevisionBasis, RevisionDoubt, RevisionLinks } from './revision-lin
 
 export const renameDocumentSchema = z.object({
   displayName: z.string().max(MAX_DOCUMENT_NAME_LENGTH).nullable(),
+  onConflict: nameConflictResolutionSchema
+    .extract(['keep_both'])
+    .optional()
+    .describe('When another document in the folder has the name: `keep_both` takes the next free one („Besprechung 2“). Without it the rename is refused.'),
 })
 
 export const moveDocumentSchema = z.object({
@@ -77,6 +81,13 @@ export const documentFileQuerySchema = z.object({
     .optional()
     .describe('A published or superseded version, from document-version-get `view: list`.'),
   download: z.string().max(8).optional(),
+  form: z
+    .enum(['pages', 'original'])
+    .optional()
+    .describe(
+      'pages: what the viewer draws, a PDF or a picture (the default of a direct call). original: the stored file itself, ' +
+        'an .xlsx as .xlsx (the default in a script-run script). No effect with versionId.'
+    ),
 })
 
 export const documentDownloadQuerySchema = z.object({

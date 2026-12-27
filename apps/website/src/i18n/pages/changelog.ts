@@ -9,7 +9,6 @@ const de = {
   },
   inApp: 'Jede einzelne Änderung, nach Bereich sortiert, finden Sie nach der Anmeldung in {name} unter Neuerungen.',
   formerName: 'Einträge aus der Zeit vor der Umbenennung nennen {name} bei seinem früheren Namen.',
-  unreleased: 'In Kürze',
   empty: 'Noch keine Einträge. Die erste Zusammenfassung erscheint hier, sobald die Woche vorbei ist.',
   feed: {
     rssTitle: '{name} Neuerungen',
@@ -28,7 +27,6 @@ const en: typeof de = {
   },
   inApp: 'Every single change, sorted by area, is in {name} under What’s new once you sign in.',
   formerName: 'Entries from before the rename call {name} by its former name.',
-  unreleased: 'Coming up',
   empty: 'No entries yet. The first summary appears here once its week is over.',
   feed: {
     rssTitle: '{name} What’s new',

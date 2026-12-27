@@ -37,7 +37,6 @@ MODEL_BASE_URL_ENVS = (
     "RERANKER_BASE_URL",
     "SUMMARY_LLM_BASE_URL",
     "CONSISTENCY_LLM_BASE_URL",
-    "BACKFILL_SUMMARY_BASE_URL",
     "SKILL_REVIEW_LLM_BASE_URL",
     "DECISIONS_URL",
 )
@@ -266,7 +265,12 @@ async def acheck_current_organization() -> None:
     if cell is None:
         return
     organization_id = _organization_to_place(cell)
-    if not organization_id:
+    if organization_id:
+        await acheck_named_organization(organization_id)
+
+
+async def acheck_named_organization(organization_id: str) -> None:
+    if active_cell() is None:
         return
     import asyncio
 

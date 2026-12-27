@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { getBackendUrl } from '@/lib/backend-url'
 import { internalServiceHeaders } from '@/lib/internal-auth'
@@ -9,6 +10,7 @@ import { parseRevisionLinkNames, type RawRevisionLinkFields, type RevisionBasis,
 const FETCH_TIMEOUT_MS = 5000
 const LISTING_TTL_MS = 15_000
 const LISTING_MIN_AGE_MS = 1_000
+const READING_UNAVAILABLE_HEADER = 'X-Reading-Unavailable'
 
 interface ListedDocument extends RawRevisionLinkFields {
   file_name?: unknown
@@ -66,11 +68,11 @@ function linksOf(rows: readonly ListedDocument[]): CollectionLinks {
 async function listCollection(collectionName: string): Promise<CollectionLinks | null> {
   try {
     const backendUrl = getBackendUrl()
-    const response = await fetch(`${backendUrl}/v1/collections/${encodeURIComponent(collectionName)}/documents`, {
+    const response = await agentHostFetch(`${backendUrl}/v1/collections/${encodeURIComponent(collectionName)}/documents`, {
       headers: internalServiceHeaders(backendUrl),
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     })
-    if (!response.ok) return null
+    if (!response.ok || response.headers.has(READING_UNAVAILABLE_HEADER)) return null
     const body: unknown = await response.json()
     return Array.isArray(body) ? linksOf(body as ListedDocument[]) : null
   } catch {
@@ -79,6 +81,7 @@ async function listCollection(collectionName: string): Promise<CollectionLinks |
 }
 
 function listFresh(collectionName: string): Promise<CollectionLinks | null> {
+  for (const [name, { expiresAt }] of listings) if (expiresAt <= Date.now()) listings.delete(name)
   const links = listCollection(collectionName)
   listings.set(collectionName, { links, readAt: Date.now(), expiresAt: Date.now() + LISTING_TTL_MS })
   void links.then((value) => {
@@ -139,7 +142,7 @@ export async function refreshRevisionLinkNames(collectionName: string): Promise<
 export const REVISION_LINK_SOURCES = ['upload', 'plan', 'details'] as const
 export type RevisionLinkFrom = (typeof REVISION_LINK_SOURCES)[number]
 
-interface LinkActor {
+export interface LinkActor {
   organizationId: string
   userId: string
 }

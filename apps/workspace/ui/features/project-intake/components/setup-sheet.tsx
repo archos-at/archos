@@ -7,23 +7,19 @@ import { LoadError } from '@/components/ui/load-error'
 import { PageSheet } from '@/components/ui/page-sheet'
 import { useTranslations } from '@/i18n'
 import { intakeShellCopy } from '@/i18n/namespaces/intake-shell'
-import {
-  createProjectIntakeClient,
-  ProjectIntakeRequestError,
-  type ProjectIntakeClient,
-} from '@/lib/project-intake/client'
+import { RequestError } from '@/lib/api/json-client'
+import { createProjectIntakeClient, type ProjectIntakeClient } from '@/lib/project-intake/client'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { useAskProject } from '../hooks/use-ask-project'
 import { useIntake } from '../hooks/use-intake'
 import { SETUP_DROP_PARAM, SETUP_PARAM, withoutSetup } from '@/components/shell/setup-address'
 import { useSetupProgressStore } from '@/components/shell/setup-progress'
 import { setupProgressOf } from '../lib/setup-sheet'
-import { startsWithAQuestion } from '../lib/start'
 import { IntakeSetupSession, NoIntakeSetup } from './intake-setup'
 import { resumeSetupStep } from './intake-setup-view'
 import { isSetupStepId, type SetupStepId } from './steps/types'
 
-export interface ProjectSetupSheetProps {
+export interface ProjectSetupWindowProps {
   projectId: string
   projectName: string
   collectionName: string
@@ -34,7 +30,7 @@ export interface ProjectSetupSheetProps {
 
 type Loaded = { kind: 'idle' } | { kind: 'none' } | { kind: 'failed' } | { kind: 'ready'; view: IntakeView }
 
-export function ProjectSetupSheet(props: ProjectSetupSheetProps): JSX.Element {
+export function ProjectSetupWindow(props: ProjectSetupWindowProps): JSX.Element {
   return (
     <Suspense fallback={null}>
       <SetupSheetHost {...props} />
@@ -49,7 +45,7 @@ function SetupSheetHost({
   projectClosed,
   setupOpen,
   client,
-}: ProjectSetupSheetProps): JSX.Element | null {
+}: ProjectSetupWindowProps): JSX.Element | null {
   const tShell = useTranslations(intakeShellCopy)
   const api = useMemo(() => client ?? createProjectIntakeClient(), [client])
   const router = useRouter()
@@ -68,7 +64,7 @@ function SetupSheetHost({
     try {
       setLoaded({ kind: 'ready', view: await api.get(projectId) })
     } catch (error) {
-      if (error instanceof ProjectIntakeRequestError && error.status === 404) setLoaded({ kind: 'none' })
+      if (error instanceof RequestError && error.status === 404) setLoaded({ kind: 'none' })
       else {
         console.error('[project-intake] the setup could not be loaded:', error)
         setLoaded({ kind: 'failed' })
@@ -150,6 +146,7 @@ function SetupSheetFrame({
       title={title}
       closeLabel={tShell('head.later')}
       headerless
+      presentation="window"
       bodyClassName="flex flex-col"
     >
       {children}
@@ -217,15 +214,9 @@ function SetupSession({
     wasOpen.current = open
   }, [open, refresh])
 
-  const { complete } = intake
-  const leave = useCallback(() => {
-    onClose()
-    if (view.status === 'ready' && view.canComplete && startsWithAQuestion(view)) void complete()
-  }, [complete, onClose, view])
-
   const askProject = useAskProject(projectId, open)
   const ask = (question: string): void => {
-    leave()
+    onClose()
     askProject(question)
   }
 
@@ -236,7 +227,7 @@ function SetupSession({
   }, [progress, projectId, publish])
 
   return (
-    <SetupSheetFrame open={open} title={title} onClose={leave}>
+    <SetupSheetFrame open={open} title={title} onClose={onClose}>
       <IntakeSetupSession
         intake={intake}
         projectId={projectId}
@@ -246,7 +237,7 @@ function SetupSession({
         dropKey={dropKey}
         onStepShown={onStepShown}
         heldStep={step}
-        onLeave={leave}
+        onLeave={onClose}
         onAsk={ask}
       />
     </SetupSheetFrame>

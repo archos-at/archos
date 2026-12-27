@@ -185,7 +185,7 @@ function planMessage(
       throw refusal('target_unknown', 'The mail thread was not found', { partId: part.id, mailThreadId: threadId })
     }
     if (threadIsFull(thread)) {
-      throw refusal('thread_full', 'The mail thread is full; file the message as a new thread that continues it', {
+      throw refusal('thread_full', 'The mail thread is full; file the message into a new thread', {
         partId: part.id,
         mailThreadId: threadId,
       })
@@ -313,7 +313,7 @@ export function requireThreadsHoldBatch(
     const count = (entries.get(row.mailThreadId) ?? threads.get(row.mailThreadId)?.entryCount ?? 0) + 1
     entries.set(row.mailThreadId, count)
     if (count > MAIL_THREAD_MAX_ENTRIES) {
-      throw refusal('thread_full', 'The mail thread cannot hold every message of this decision; file the rest as a new thread that continues it', {
+      throw refusal('thread_full', 'The mail thread cannot hold every message of this decision; file the rest into a new thread', {
         partId: row.partId,
         mailThreadId: row.mailThreadId,
       })

@@ -6,8 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const isOwner = { value: false }
 
 
-vi.mock('@/lib/auth/require-auth', () => ({
-  requireAuthorizedSession: vi.fn().mockResolvedValue({
+vi.mock('@/lib/auth/session', () => ({
+  getUserSession: vi.fn().mockResolvedValue({
     userId: 'user_1',
     organizationId: 'org_1',
     email: 'support@grid.com',

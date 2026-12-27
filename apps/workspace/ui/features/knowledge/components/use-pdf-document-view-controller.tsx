@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 
-import { InsetStage } from '@/components/ui/inset-stage'
-
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { useTranslations } from '@/i18n'
 import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
@@ -16,12 +14,15 @@ import { usePdfDocumentLoad } from '../hooks/use-pdf-document-load'
 import { usePdfPagePaints } from '../hooks/use-pdf-page-paints'
 import { usePdfPageNavigation } from '../hooks/use-pdf-page-navigation'
 import { usePdfPassageScroll } from '../hooks/use-pdf-passage-scroll'
+import { useArrivesAtPassage } from '../hooks/use-arrives-at-passage'
 import { usePassageLandingReport } from '../hooks/use-passage-landing-report'
 import { usePassageAcrossDocument } from '../hooks/use-passage-across-document'
 import { usePdfQuoteSelection } from '../hooks/use-pdf-quote-selection'
 import { usePdfTextSearch } from '../hooks/use-pdf-text-search'
 import { usePdfRegionFrame } from '../hooks/use-pdf-region-frame'
 import { usePdfFocusFrame } from '../hooks/use-pdf-focus-frame'
+import { usePdfGlide } from '../hooks/use-pdf-glide'
+import { useNamedPages } from '../hooks/use-named-pages'
 import { usePdfZoom } from '../hooks/use-pdf-zoom'
 
 import {
@@ -38,7 +39,6 @@ import {
   type SearchHit,
   type ZoomAnchor,
 } from './pdf-document-view-helpers'
-import { HostGround } from './pdf-document-view-chrome'
 import type { PdfDocumentViewProps } from './pdf-document-view-props'
 
 export type { PdfDocumentViewProps } from './pdf-document-view-props'
@@ -55,11 +55,9 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   quoteFormat,
   onFindSimilar,
   onLoadError,
-  ground = 'stage',
   bleed = false,
   pageOverlay,
   toolbarLead,
-  toolbarLeadFirst = false,
   toolbarNote,
   controls = 'full',
   searchRequest = 0,
@@ -93,6 +91,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   const [firstPageWidth, setFirstPageWidth] = useState<number | null>(null)
   const [ping, setPing] = useState(0)
   const [currentPage, setCurrentPage] = useState(1)
+  const namedPages = useNamedPages(doc)
   const [announced, setAnnounced] = useState('')
   const [missed, setMissed] = useState<number[]>([])
   const [quote, setQuote] = useState<QuoteSelection | null>(null)
@@ -155,7 +154,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   const maxZoomRef = useRef(maxZoom)
   maxZoomRef.current = maxZoom
 
-  const { setContentNode, applyAnchor, commitZoom, zoomTo, fitAgain } = usePdfZoom({
+  const { setContentNode, zoomTo, fitAgain } = usePdfZoom({
     scrollRef,
     contentRef,
     pageRefs,
@@ -200,6 +199,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     pageRefs,
     pageWidths,
     foundRef,
+    fitWidth: baseWidth,
   })
 
   usePdfRegionFrame({
@@ -215,6 +215,8 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     setPing,
   })
 
+  const glide = usePdfGlide({ contentRef, pageRefs, zoomRef, setZoom, stackTransform, targetWidth })
+
   usePdfFocusFrame({
     focus,
     ready: Boolean(doc) && defaultAspect !== null && targetWidth > 0,
@@ -222,13 +224,13 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     pageRefs,
     zoomRef,
     maxZoomRef,
-    setZoom,
+    glide,
     foot: sheetIsAboutFocus ? coveredFootPx : 0,
   })
 
   const position = doc ? t('viewer.pagePosition', { page: currentPage, count: doc.numPages }) : ''
 
-  const { goToPage, focusKey, focusRef, onViewportRef, reportsViewport } = usePdfPageNavigation({
+  const { goToPage } = usePdfPageNavigation({
     focus,
     onViewport,
     position,
@@ -240,7 +242,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     pageRefs,
   })
 
-  const { readSelection, copyQuote } = usePdfQuoteSelection({
+  const { copyQuote } = usePdfQuoteSelection({
     quoteFormat,
     onFindSimilar,
     doc,
@@ -255,7 +257,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     currentPageRef,
   })
 
-  const { queryTooShort, shownHit, stepHit, searchMarks, openSearch, closeSearch } = usePdfTextSearch({
+  const { stepHit, searchMarks, openSearch, closeSearch } = usePdfTextSearch({
     doc,
     query,
     setQuery,
@@ -318,6 +320,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   }, [doc, picture])
 
   const passageMissing = !hit && across.exhausted
+  const isInPlace = useArrivesAtPassage(doc, { seeksPassage: Boolean(page && highlight), isFound: hit !== null || passageMissing })
   usePassageLandingReport({ page, highlight, hit, passageMissing })
 
   const revealCited =
@@ -329,40 +332,21 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
         }
       : undefined
 
-  const Ground = ground === 'stage' ? InsetStage : HostGround
   return {
-    Ground,
+    isInPlace,
     activeHit,
-    anchorRef,
     announced,
-    applyAnchor,
-    attempt,
-    baseWidth,
     bleed,
-    candidatePages,
-    chosenFit,
     className,
     closeSearch,
-    coarse,
-    commitZoom,
-    contentRef,
     copied,
     copyQuote,
     currentPage,
-    currentPageRef,
     defaultAspect,
     doc,
-    firstPageWidth,
     fit,
     fitAgain,
-    focus,
-    focusKey,
-    focusRef,
-    foundRef,
-    frame,
     goToPage,
-    ground,
-    gutter,
     handleMiss,
     handlePassage,
     highlight,
@@ -372,72 +356,38 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     loadState,
     maxZoom,
     maxZoomRef,
-    missed,
     onFindSimilar,
     onKeyDown,
     onLoadError,
     onPaint,
-    onViewport,
-    onViewportRef,
     openSearch,
     page,
-    pageIndexes,
+    namedPages,
     pageOverlay,
-    pageRefs,
-    pageWidths,
     pages,
     passageMissing,
     passagePage,
-    password,
     ping,
-    position,
     query,
-    queryTooShort,
     quote,
     quoteFormat,
-    quotedRef,
     radius,
     railOpen,
-    readSelection,
-    regions,
     regionsOnPage,
     registerPage,
     registerWidth,
-    reportsViewport,
     revealCited,
-    revealPassage,
     scrollRef,
-    scrollToRects,
-    scrollToRegion,
     searchFocus,
     searchMarks,
     searchOpen,
-    searchedQuery,
-    setActiveHit,
-    setAnnounced,
     setAttempt,
     setContentNode,
-    setCopied,
-    setCurrentPage,
-    setDefaultAspect,
-    setDoc,
-    setFirstPageWidth,
     setFit,
-    setFrame,
-    setHit,
-    setHits,
-    setLoadState,
-    setMissed,
     setPassword,
-    setPing,
     setQuery,
-    setQuote,
     setRailOpen,
-    setSearchFocus,
-    setSearchOpen,
-    setSearchedQuery,
     setZoom,
-    shownHit,
     src,
     stackTransform,
     stepHit,
@@ -445,7 +395,6 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     targetWidth,
     title,
     toolbarLead,
-    toolbarLeadFirst,
     toolbarNote,
     controls,
     toolbarZoomLead,

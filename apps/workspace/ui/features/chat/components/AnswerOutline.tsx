@@ -11,6 +11,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
 import { markdownHeadings, type MarkdownHeading } from '@/shared/components/MarkdownRenderer/headings'
 import { OutlineProvider } from '@/shared/components/MarkdownRenderer/outline-context'
+import { scrollTravel } from '@/components/motion/reduced-motion'
 
 export const MIN_SECTIONS = 4
 
@@ -41,8 +42,7 @@ export const AnswerOutline: FC<{
     window.requestAnimationFrame(() => {
       const target = headingElement(scopeRef.current, id)
       if (!target) return
-      const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-      target.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+      target.scrollIntoView({ block: 'start', behavior: scrollTravel() })
     })
   }
 

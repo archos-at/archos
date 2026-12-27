@@ -11,7 +11,7 @@ import { HOME_COUNTRIES, homeCountrySchema } from '@/lib/organizations/home-coun
 import { placeOrganization } from '@/lib/organizations/repository'
 
 const createOrganizationSchema = z.object({
-  name: z.string().min(1).max(100).trim(),
+  name: z.string().trim().min(1).max(100),
   homeCountry: homeCountrySchema,
 })
 

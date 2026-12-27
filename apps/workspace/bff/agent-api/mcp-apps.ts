@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { McpUiResourceMeta } from '@modelcontextprotocol/ext-apps'
 import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from '@modelcontextprotocol/ext-apps/server'
-import { type McpServer, fromJsonSchema } from '@modelcontextprotocol/server'
+import type { McpServer } from '@modelcontextprotocol/server'
 import type { CallToolResult, ReadResourceResult } from '@modelcontextprotocol/server'
 import { toJsonSchema } from '@/lib/api/zod-json-schema'
 import { findOperation } from './catalog'
@@ -13,17 +13,15 @@ import { appOriginOf } from '@/lib/app-origin'
 import { executeOperation, fromOperationResult } from './discovery'
 import { RESOURCE_ICONS } from './icons'
 import { offersAppViews, offersPresses } from './app-host'
+import { recordingRefusals, refusedTool } from './argument-refusal'
 import { isAppToolFor, isOnDoor } from './exposure'
 import { type AgentOperation, annotationsOf } from './operation'
 import type { BackendOperation } from './backend-operations'
 import { findVisibleBackendOperation, findVisibleRouteOperation } from './policy'
 import type { McpCallContext } from './telemetry'
+import { isRecord } from './json-record'
 
 export { UI_EXTENSION, appHostOf, declaresMcpApps, offersAppViews, offersPresses } from './app-host'
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 export const VIEW_UI_META: McpUiResourceMeta = {
   csp: { connectDomains: [], resourceDomains: [], frameDomains: [], baseUriDomains: [] },
@@ -132,7 +130,7 @@ function registerAppTools(server: McpServer, ctx: McpCallContext): void {
       {
         title: tool.title,
         description: tool.description,
-        inputSchema: fromJsonSchema(toJsonSchema(tool.input) as Parameters<typeof fromJsonSchema>[0]),
+        inputSchema: recordingRefusals(ctx, toJsonSchema(tool.input) as object, refusedTool(op.name, op.domain)),
         annotations: { readOnlyHint, destructiveHint: false, idempotentHint: false, openWorldHint: false },
         _meta: { ui: { resourceUri: tool.view, visibility: ['app'] } },
       },

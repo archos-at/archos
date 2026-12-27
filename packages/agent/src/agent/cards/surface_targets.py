@@ -79,16 +79,20 @@ def _scope_targets(scope: list[str] | None, wanted: object) -> list[str]:
     return targets
 
 
-def _target_shelves(targets: list[str], scoped: list | None) -> set[str]:
+def _shelf_sources(scoped: list | None) -> dict[str, str]:
     from agent.common.source_kinds import Shelf
 
-    by_collection = {}
+    sources = {Shelf.PROJECT: "project", Shelf.OFFICE_SHELF: "office"}
+    by_collection: dict[str, str] = {}
     for entry in scoped or []:
-        entry_shelf = getattr(entry, "shelf", None)
-        if entry_shelf == Shelf.PROJECT:
-            by_collection[getattr(entry, "collection", None)] = "project"
-        elif entry_shelf == Shelf.OFFICE_SHELF:
-            by_collection[getattr(entry, "collection", None)] = "office"
+        source = sources.get(getattr(entry, "shelf", None))
+        if source is not None:
+            by_collection[entry.collection] = source
+    return by_collection
+
+
+def _target_shelves(targets: list[str], scoped: list | None) -> set[str]:
+    by_collection = _shelf_sources(scoped)
     shelves: set[str] = set()
     for collection in targets:
         source = _source_for_target(collection, by_collection)

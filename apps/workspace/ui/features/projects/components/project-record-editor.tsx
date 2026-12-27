@@ -1,8 +1,10 @@
 'use client'
 
-import { useState, type FormEvent, type JSX } from 'react'
+import { useRef, useState, type FormEvent, type JSX } from 'react'
 import { Pencil, Trash2, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
+import { Arrival } from '@/components/motion/height-arrival'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -189,76 +191,80 @@ export function ProjectRecordPeople({
     />
   )
   const open = editKey(editing)
+  const peopleRef = useRef<HTMLDivElement>(null)
+  useHeightGlide(peopleRef, open)
 
   return (
-    <div className="space-y-3">
+    <div ref={peopleRef} className="space-y-3">
       {hint && projectRecord.canEdit && <p className="text-muted-foreground text-xs leading-relaxed">{t('projectRecord.peopleHint')}</p>}
       {!projectRecord.rosterKnown && <p className="text-muted-foreground text-xs">{t('projectRecord.rosterUnknown')}</p>}
 
       {projectRecord.people.length === 0 && editing?.kind !== 'new' ? (
         <p className="text-muted-foreground text-sm">{t('projectRecord.noPeople')}</p>
       ) : (
-        <ItemList as="ul" aria-label={t('projectRecord.people')}>
-          {projectRecord.people.map((person) => {
-            const key = person.id ?? person.userId ?? person.name
-            if (open === key) {
+        <div className="arrives">
+          <ItemList as="ul" aria-label={t('projectRecord.people')}>
+            {projectRecord.people.map((person) => {
+              const key = person.id ?? person.userId ?? person.name
+              if (open === key) {
+                return (
+                  <Item as="li" key={key} className="block hover:bg-transparent">
+                    {form(person)}
+                  </Item>
+                )
+              }
+              const details = [person.function ?? (person.kind === 'member' ? t('projectRecord.functionMissing') : null), person.company, span(person.startedOn, person.endedOn)]
+                .filter(Boolean)
+                .join(' · ')
               return (
-                <Item as="li" key={key} className="block hover:bg-transparent">
-                  {form(person)}
+                <Item as="li" key={key} className="py-2.5" data-testid="project-record-person">
+                  <ItemContent>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <ItemTitle>{person.name}</ItemTitle>
+                      {person.kind !== 'added' && (
+                        <Chip size="sm" variant={person.kind === 'member' ? 'muted' : 'outline'}>
+                          {t(`projectRecord.${person.kind}`)}
+                        </Chip>
+                      )}
+                    </div>
+                    {details && <ItemDescription>{details}</ItemDescription>}
+                  </ItemContent>
+                  <ItemActions className="gap-0.5">
+                    {projectRecord.canEdit && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8"
+                        aria-label={t('projectRecord.editPerson', { name: person.name })}
+                        disabled={pending}
+                        onClick={() => setEditing({ kind: 'person', person })}
+                      >
+                        <Pencil className="size-3.5" aria-hidden />
+                      </Button>
+                    )}
+                    {projectRecord.canErase && person.id && person.kind !== 'member' && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="hover:text-destructive size-8"
+                        aria-label={t('projectRecord.remove', { name: person.name })}
+                        disabled={pending}
+                        onClick={() => setRemoving(person)}
+                      >
+                        <Trash2 className="size-3.5" aria-hidden />
+                      </Button>
+                    )}
+                  </ItemActions>
                 </Item>
               )
-            }
-            const details = [person.function ?? (person.kind === 'member' ? t('projectRecord.functionMissing') : null), person.company, span(person.startedOn, person.endedOn)]
-              .filter(Boolean)
-              .join(' · ')
-            return (
-              <Item as="li" key={key} className="py-2.5" data-testid="project-record-person">
-                <ItemContent>
-                  <div className="flex min-w-0 items-center gap-2">
-                    <ItemTitle>{person.name}</ItemTitle>
-                    {person.kind !== 'added' && (
-                      <Chip size="sm" variant={person.kind === 'member' ? 'muted' : 'outline'}>
-                        {t(`projectRecord.${person.kind}`)}
-                      </Chip>
-                    )}
-                  </div>
-                  {details && <ItemDescription>{details}</ItemDescription>}
-                </ItemContent>
-                <ItemActions className="gap-0.5">
-                  {projectRecord.canEdit && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-8"
-                      aria-label={t('projectRecord.editPerson', { name: person.name })}
-                      disabled={pending}
-                      onClick={() => setEditing({ kind: 'person', person })}
-                    >
-                      <Pencil className="size-3.5" aria-hidden />
-                    </Button>
-                  )}
-                  {projectRecord.canErase && person.id && person.kind !== 'member' && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="hover:text-destructive size-8"
-                      aria-label={t('projectRecord.remove', { name: person.name })}
-                      disabled={pending}
-                      onClick={() => setRemoving(person)}
-                    >
-                      <Trash2 className="size-3.5" aria-hidden />
-                    </Button>
-                  )}
-                </ItemActions>
+            })}
+            {open === 'new' && (
+              <Item as="li" className="block hover:bg-transparent">
+                {form()}
               </Item>
-            )
-          })}
-          {open === 'new' && (
-            <Item as="li" className="block hover:bg-transparent">
-              {form()}
-            </Item>
-          )}
-        </ItemList>
+            )}
+          </ItemList>
+        </div>
       )}
 
       {projectRecord.canEdit && !editing && (
@@ -346,7 +352,9 @@ function PersonForm({
       <Field data-invalid={backwards || undefined}>
         <FieldLabel htmlFor="person-to">{t('projectRecord.to')}</FieldLabel>
         <MonthInput id="person-to" value={draft.endedOn} onChange={set('endedOn')} {...monthProps} />
-        {backwards && <FieldError>{t('projectRecord.periodBackwards')}</FieldError>}
+        <Arrival>
+          {backwards && <FieldError>{t('projectRecord.periodBackwards')}</FieldError>}
+        </Arrival>
       </Field>
       <div className="flex gap-2 sm:col-span-2">
         <Button type="submit" size="sm" disabled={pending || backwards || draft.name.trim().length === 0}>

@@ -5,6 +5,8 @@ import { FileListView } from './file-list-view'
 import { FolderRow } from './folder-table-row'
 import type { FolderItem } from '../file-types'
 import type { FileItem } from './project-file-workspace'
+import type { ModelCopying } from '@/lib/cad/states/state-wire'
+import type { ModelCopy } from '@/lib/documents/model-copy'
 
 const doc = (filename: string, overrides: Partial<FileItem> = {}): FileItem => ({
   id: filename,
@@ -37,6 +39,9 @@ const renderList = (files = FILES, overrides: Partial<Parameters<typeof FileList
 
 const rowNames = (): string[] =>
   screen.getAllByTestId('file-list-row').map((row) => row.querySelector('[data-row-text] .sr-only, [data-row-text] .truncate')?.textContent ?? '')
+
+const NEWEST = { at: '2026-06-03T11:22:00Z', by: 'Anna Berger' }
+const copyOf = (copying: ModelCopying): ModelCopy => ({ name: 'Haus', standing: { newest: NEWEST, copying, answers: { kind: 'newest' } } })
 
 describe('FileListView', () => {
   it('shows the newest first without being asked', () => {
@@ -269,6 +274,31 @@ describe('FileListView — the plan’s Index and who has it', () => {
     expect(within(line.parentElement!).getByText('Anna Erste')).toBeInTheDocument()
   })
 
+  it('names one time for a model that is copied by itself: when its current version came', () => {
+    renderList([doc('Haus 2.ifc', { fileSize: 300, modelCopy: copyOf({ kind: 'on', since: '2026-06-01T08:00:00Z' }) })])
+    expect(screen.getByTestId('file-list-meta')).toHaveTextContent(/^300 B$/)
+    expect(screen.getByText(/^Current version: .+, Anna Berger · from Archicad$/)).toBeInTheDocument()
+    expect(screen.getByText('Haus')).toBeInTheDocument()
+    expect(screen.queryByText('Haus 2.ifc')).not.toBeInTheDocument()
+  })
+
+  it('calls the copy the last one, not the current one, once copying is off, and never says somebody released it', () => {
+    const paused = copyOf({ kind: 'paused', since: '2026-06-03T12:51:00Z', by: 'Anna Berger' })
+    renderList([doc('Haus 2.ifc', { versionState: 'published', versionCount: 3, modelCopy: paused })])
+    expect(screen.getByText(/^Last version: .+, Anna Berger · Copying switched off .+, Anna Berger$/)).toBeInTheDocument()
+    expect(screen.queryByText('Published')).not.toBeInTheDocument()
+  })
+
+  it('says no approval of a copy even where the approval column stands for the files beside it', () => {
+    const copy = copyOf({ kind: 'on', since: '2026-06-01T08:00:00Z' })
+    renderList([
+      doc('Haus 2.ifc', { id: 'copy', versionState: 'published', versionCount: 3, modelCopy: copy }),
+      doc('Plan.pdf', { id: 'plan', versionState: 'draft', versionCount: 2 }),
+    ])
+    expect(screen.getAllByText('Draft').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Published')).not.toBeInTheDocument()
+  })
+
   it('lets the current drawing stand out from the one it replaced', () => {
     const supersededBy = { id: 'new', filename: 'Grundriss_C.pdf' }
     renderList([
@@ -348,7 +378,7 @@ describe('FileListView — folders in the arrow-key chain', () => {
         selectedFileId={null}
         onSelectFile={onSelectFile}
         folderRows={FOLDERS.map((folder) => (
-          <FolderRow key={folder.id} folder={folder} itemCount={2} onOpen={onOpen} onRenameFolder={vi.fn()} onDeleteFolder={vi.fn()} />
+          <FolderRow key={folder.id} folder={folder} itemCount={2} onOpen={onOpen} onRenameFolder={vi.fn()} actions={null} editing={false} onEditingChange={vi.fn()} />
         ))}
       />
     )
@@ -393,5 +423,46 @@ describe('FileListView — folders in the arrow-key chain', () => {
     screen.getAllByTestId('file-list-row')[2].focus()
     await user.keyboard('{Home}')
     expect(folderRow('f-plans')).toHaveFocus()
+  })
+})
+
+describe('a page in the list', () => {
+  const page = (overrides: Partial<FileItem> = {}) => doc('Baubesprechung 12.md', { contentType: 'text/markdown', authoredBy: 'user', ...overrides })
+
+  it('goes by its title, with the page glyph and the word for it in place of the format and the size', () => {
+    renderList([page()])
+    expect(rowNames()).toEqual(['Baubesprechung 12'])
+    const row = screen.getByTestId('file-list-row')
+    expect(within(row).getByTestId('file-list-page')).toBeInTheDocument()
+    expect(within(row).getByTestId('file-list-meta')).toHaveTextContent(/^Page/)
+    expect(row).not.toHaveTextContent(/\bMD\b|\.md/)
+  })
+
+  it('goes by the title it was given later', () => {
+    renderList([page({ displayName: 'Jour fixe.md' })])
+    expect(rowNames()).toEqual(['Jour fixe'])
+  })
+
+  it('says which page it lies in, when it was last written in, and nothing of being filed or its size', () => {
+    renderList([
+      page({
+        status: 'stored',
+        createdAt: '2026-01-05T09:00:00Z',
+        editedAt: '2026-06-03T09:00:00Z',
+        fileSize: 2_000,
+        pageFacts: { parent: { id: 'p-1', title: 'Handbuch' }, icon: null, editedAt: '2026-06-03T09:00:00Z', editedBy: 'Anna Berger' },
+      }),
+    ])
+    const row = screen.getByTestId('file-list-row')
+    expect(within(row).getByTestId('file-list-in-page')).toHaveTextContent('In “Handbuch”')
+    expect(within(row).queryByText('Filed')).not.toBeInTheDocument()
+    expect(row).not.toHaveTextContent(/\d\s?kB/i)
+    expect(row.querySelector('time')).toHaveAttribute('datetime', '2026-06-03T09:00:00Z')
+  })
+
+  it('gives a Markdown file of the agent its title, and leaves it a file', () => {
+    renderList([page({ authoredBy: 'agent' })])
+    expect(rowNames()).toEqual(['Baubesprechung 12'])
+    expect(screen.queryByTestId('file-list-page')).not.toBeInTheDocument()
   })
 })

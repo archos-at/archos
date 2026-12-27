@@ -44,21 +44,6 @@ export function RaisedCard({
   )
 }
 
-export function RaisedCardMedia({
-  className,
-  children,
-  ...rest
-}: ComponentProps<'div'>): JSX.Element {
-  return (
-    <div
-      className={cn('relative w-full overflow-hidden border-b bg-card', className)}
-      {...rest}
-    >
-      {children}
-    </div>
-  )
-}
-
 export function RaisedCardBody({
   className,
   children,

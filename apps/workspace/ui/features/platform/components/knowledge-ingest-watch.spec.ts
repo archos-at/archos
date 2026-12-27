@@ -1,13 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { KnowledgeBaseStatus, KnowledgeFile } from '@/lib/knowledge/service'
-import {
-  MAX_POLLS,
-  MISSING_AFTER_MS,
-  POLL_INTERVAL_MS,
-  classifyWatched,
-  useIngestWatch,
-} from './knowledge-ingest-watch'
+import { MAX_POLLS, POLL_INTERVAL_MS, useIngestWatch } from './knowledge-ingest-watch'
 
 function file(fileName: string, state: KnowledgeFile['state']): KnowledgeFile {
   return {
@@ -56,24 +50,6 @@ function deferredFetch() {
   return { fetchStatus, resolveNext: (value: KnowledgeBaseStatus) => pending.shift()?.(value) }
 }
 
-describe('classifyWatched', () => {
-  test('a listed file is working while pending and done in any other state', () => {
-    const watched = new Map([
-      ['a.pdf', 0],
-      ['b.pdf', 0],
-    ])
-    const items = classifyWatched([file('a.pdf', 'pending'), file('b.pdf', 'failed')], watched, 1)
-    expect(items.map((item) => item.phase)).toEqual(['working', 'done'])
-    expect(items[1].state).toBe('failed')
-  })
-
-  test('an unlisted file is working at first and missing once the window has passed', () => {
-    const watched = new Map([['ghost.pdf', 1_000]])
-    expect(classifyWatched([], watched, 1_000 + MISSING_AFTER_MS - 1)[0].phase).toBe('working')
-    expect(classifyWatched([], watched, 1_000 + MISSING_AFTER_MS)[0].phase).toBe('missing')
-  })
-})
-
 describe('useIngestWatch', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -85,7 +61,7 @@ describe('useIngestWatch', () => {
   test('a tick awaiting the status when the component unmounts schedules nothing', async () => {
     const { fetchStatus, resolveNext } = deferredFetch()
     const onStatus = vi.fn()
-    const { result, unmount } = renderHook(() => useIngestWatch(fetchStatus, onStatus, []))
+    const { result, unmount } = renderHook(() => useIngestWatch(fetchStatus, onStatus))
 
     act(() => result.current.watch(['a.pdf']))
     await act(async () => {
@@ -105,7 +81,7 @@ describe('useIngestWatch', () => {
 
   test('a second upload while a tick is in flight joins the one loop', async () => {
     const { fetchStatus, resolveNext } = deferredFetch()
-    const { result } = renderHook(() => useIngestWatch(fetchStatus, vi.fn(), []))
+    const { result } = renderHook(() => useIngestWatch(fetchStatus, vi.fn()))
 
     act(() => result.current.watch(['a.pdf']))
     await act(async () => {
@@ -118,7 +94,6 @@ describe('useIngestWatch', () => {
       resolveNext(status(file('a.pdf', 'ingested')))
       await vi.advanceTimersByTimeAsync(0)
     })
-    expect(result.current.items.map((item) => item.name)).toEqual(['a.pdf', 'b.pdf'])
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS)
@@ -134,36 +109,13 @@ describe('useIngestWatch', () => {
       resolveNext(status(file('a.pdf', 'ingested'), file('b.pdf', 'ingested')))
       await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3)
     })
-    expect(result.current.items).toEqual([])
+    expect(result.current.timedOut).toBe(false)
     expect(fetchStatus).toHaveBeenCalledTimes(3)
   })
 
-  test('a file the status never lists ends the loop as missing instead of polling to the ceiling', async () => {
-    const fetchStatus = vi.fn(async () => status(file('other.pdf', 'ingested')))
-    const { result } = renderHook(() => useIngestWatch(fetchStatus, vi.fn(), []))
-
-    act(() => result.current.watch(['ghost.pdf']))
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(MISSING_AFTER_MS + POLL_INTERVAL_MS)
-    })
-
-    expect(result.current.missing).toEqual(['ghost.pdf'])
-    expect(result.current.items).toEqual([])
-    expect(result.current.timedOut).toBe(false)
-    const fetched = fetchStatus.mock.calls.length
-    expect(fetched).toBeLessThan(MAX_POLLS)
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 5)
-    })
-    expect(fetchStatus).toHaveBeenCalledTimes(fetched)
-  })
-
-  test('a file still pending at the ceiling times out and can be re-armed', async () => {
+  test('a file still pending at the ceiling times out and can be followed further', async () => {
     const fetchStatus = vi.fn(async () => status(file('slow.pdf', 'pending')))
-    const { result } = renderHook(() =>
-      useIngestWatch(fetchStatus, vi.fn(), [file('slow.pdf', 'pending')])
-    )
+    const { result } = renderHook(() => useIngestWatch(fetchStatus, vi.fn()))
 
     act(() => result.current.watch(['slow.pdf']))
     await act(async () => {
@@ -172,7 +124,7 @@ describe('useIngestWatch', () => {
     expect(result.current.timedOut).toBe(true)
     expect(fetchStatus).toHaveBeenCalledTimes(MAX_POLLS)
 
-    act(() => result.current.rearm())
+    act(() => result.current.watch([]))
     expect(result.current.timedOut).toBe(false)
     await act(async () => {
       await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS)

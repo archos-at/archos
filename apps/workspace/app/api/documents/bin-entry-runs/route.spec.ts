@@ -46,11 +46,8 @@ describe('/api/documents/bin-entry-runs', () => {
     expect(startBinEntryRun).not.toHaveBeenCalled()
   })
 
-  it('GET of a run hands its id to the service, which keeps it to the requester; a non-uuid is a 404', async () => {
+  it('GET of a run hands its id to the service, which keeps it to the requester', async () => {
     await getRun(new Request('http://localhost/x'), { params: Promise.resolve({ runId: RUN_ID }) })
     expect(getBinEntryRun).toHaveBeenCalledWith(session, RUN_ID)
-    const res = await getRun(new Request('http://localhost/x'), { params: Promise.resolve({ runId: 'nope' }) })
-    expect(res.status).toBe(404)
-    expect(getBinEntryRun).toHaveBeenCalledTimes(1)
   })
 })

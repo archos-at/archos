@@ -18,8 +18,6 @@ from agent.knowledge.schema import FileInfo
 
 from .collection_routes import _require_ingestor
 from .collection_routes import require_collection
-from .document_edits import update_document_display_title_by_id_route
-from .document_edits import update_document_display_title_route
 from .document_revisions import put_revision_route
 
 logger = logging.getLogger(__name__)
@@ -130,11 +128,15 @@ async def list_documents(
     try:
         summaries = await get_available_documents_async(collection_name)
         await asyncio.to_thread(_merge_summaries, files, summaries)
-        await asyncio.to_thread(_attach_derived_suggestions, files, summaries)
     except Exception as e:
         logger.warning(f"Failed to merge summaries for {collection_name}: {e}")
         response.headers[READING_UNAVAILABLE_HEADER] = "1"
+        return files
 
+    try:
+        await asyncio.to_thread(_attach_derived_suggestions, files, summaries)
+    except Exception as e:
+        logger.warning("Failed to derive revision suggestions for %s: %s", collection_name, e)
     return files
 
 
@@ -145,7 +147,7 @@ async def _visual_details(collection_name: str, http_request: Request, read: Cal
         return {"details": await read_as_internal_office(http_request, read)}
     except Exception as e:
         logger.warning("Failed to fetch visual details for a document in %s: %s", collection_name, e)
-        return {"details": []}
+        raise HTTPException(status_code=503, detail="Vector store unavailable") from e
 
 
 async def get_document_visual_details_route(
@@ -175,11 +177,6 @@ def _add_document_by_id_routes(router: APIRouter) -> None:
         tags=["documents"],
         summary="Per-page VLM descriptions of one document's visual chunks, addressed by its id",
     )(get_document_visual_details_by_id_route)
-    router.patch(
-        f"{by_id}/display-title",
-        tags=["documents"],
-        summary="Rename one document (user-facing display title), addressed by its id",
-    )(update_document_display_title_by_id_route)
 
 
 def add_document_routes(router: APIRouter):
@@ -200,9 +197,3 @@ def add_document_routes(router: APIRouter):
         tags=["documents"],
         summary="Confirm or refuse that one file replaces another (a Fassung across different names)",
     )(put_revision_route)
-    router.put("/v1/collections/{collection_name}/fassung", include_in_schema=False)(put_revision_route)
-    router.patch(
-        "/v1/collections/{collection_name}/documents/{file_name}/display-title",
-        tags=["documents"],
-        summary="Rename a document (user-facing display title)",
-    )(update_document_display_title_route)

@@ -107,6 +107,7 @@ def start_visual_bff(out: Path, look: bool = True) -> tuple[Any, Any]:
             "INTERNAL_API_TOKEN": token,
             "EVAL_ENVELOPE": header,
             "EVAL_ENVELOPE_SIG": signature,
+            "FILES_GRANT_TOKEN": token,
             **workspace.env(bff.url, look),
             **turn_input.env_for(question),
         }

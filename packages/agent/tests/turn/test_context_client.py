@@ -73,6 +73,13 @@ def test_posts_only_query_and_echoes_signed_requester_bytes(request_context, ope
     assert opener.open.call_args.kwargs["timeout"] == client.REQUEST_TIMEOUT_SECONDS
 
 
+def test_names_the_computer_the_question_was_typed_on(request_context, opener, monkeypatch):
+    monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://bff:3000/")
+    computer = "0b8f2a8e-5a1c-4c62-9f0e-3d7d0e6b1a11"
+    client.fetch_turn_context(request_context, query="Wie hoch?", asked_on_computer=computer)
+    assert json.loads(opener.open.call_args.args[0].data) == {"query": "Wie hoch?", "askedOnComputer": computer}
+
+
 @pytest.mark.parametrize("query", [None, "", "  \n "])
 def test_empty_query_is_omitted(request_context, opener, query):
     client.fetch_turn_context(request_context, query=query)
@@ -197,36 +204,6 @@ def test_missing_signed_credentials_fails_before_network(request_context, opener
     with pytest.raises(TurnContextError, match="signed requester credentials"):
         client.fetch_turn_context(request_context)
     opener.open.assert_not_called()
-
-
-def test_reference_projects_are_read_and_cut_at_a_whole_line(request_context, opener):
-    lines = [f"- Projekt {index} (id p{index}): 2019, GK 4" + " x" * 120 for index in range(40)]
-    opener.open.return_value.read.return_value = json.dumps(
-        {
-            "data": {
-                "projectContext": None,
-                "projectMemory": None,
-                "orgInstructions": None,
-                "referenceProjects": "\n".join(lines),
-            }
-        }
-    ).encode("utf-8")
-
-    blocks = client.fetch_turn_context(request_context)
-
-    assert blocks.reference_projects is not None
-    assert len(blocks.reference_projects) <= client.REFERENCE_PROJECTS_MAX_CHARS
-    assert blocks.reference_projects.splitlines() == lines[: len(blocks.reference_projects.splitlines())]
-
-
-@pytest.mark.parametrize("value", [None, 42, "  "])
-def test_reference_projects_absent_or_malformed_read_as_none(request_context, opener, value):
-    body = {"projectContext": None, "projectMemory": None, "orgInstructions": None}
-    if value is not None:
-        body["referenceProjects"] = value
-    opener.open.return_value.read.return_value = json.dumps({"data": body}).encode("utf-8")
-
-    assert client.fetch_turn_context(request_context).reference_projects is None
 
 
 @pytest.mark.parametrize(
@@ -389,3 +366,13 @@ def test_temporary_is_true_only_when_the_bff_says_so(request_context, opener, se
     _answer(opener, **({} if sent is None else {"temporary": sent}))
 
     assert client.fetch_turn_context(request_context).temporary is read
+
+
+def test_the_run_a_chat_opened_with_arrives_whole_and_an_older_bff_sends_none(request_context, opener):
+    data = {"projectContext": None, "projectMemory": None, "orgInstructions": None}
+    run = "CONVERSATION_RUN v1\nassignment:\nWas ist neu?\n\nresult:\n" + "Zeile\n" * 3000
+    opener.open.return_value.read.return_value = json.dumps({"data": {**data, "conversationRun": run}}).encode("utf-8")
+    assert client.fetch_turn_context(request_context).conversation_run == run.strip()
+
+    opener.open.return_value.read.return_value = json.dumps({"data": data}).encode("utf-8")
+    assert client.fetch_turn_context(request_context).conversation_run is None

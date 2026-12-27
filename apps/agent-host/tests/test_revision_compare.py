@@ -94,13 +94,15 @@ def looked(monkeypatch):
     """What the decision model answers per crop; nothing by default, as when it is off."""
     answers: list = []
     seen: list = []
+    offices: list = []
 
     async def decide_many(states, questions, **kwargs):
         seen.append(states)
+        offices.append(kwargs.get("organization_id"))
         return answers[: len(states)] or [None] * len(states)
 
     monkeypatch.setattr("agent.knowledge.revision_triage.decisions.decide_many", decide_many)
-    return {"answers": answers, "seen": seen}
+    return {"answers": answers, "seen": seen, "offices": offices}
 
 
 @pytest.fixture
@@ -324,7 +326,7 @@ class TestTracing:
         assert (event["promptTokens"], event["completionTokens"], event["costUsd"]) == (8000, 120, 0.0014)
         assert event["costSource"] == "usage_field"
 
-    async def test_a_person_waits_in_the_interactive_queue_and_a_notice_is_refused(self, pages, ingested, monkeypatch):
+    async def test_a_person_waits_in_the_interactive_queue(self, pages, ingested, monkeypatch):
         classes: list[str] = []
         real = route.limited_async_http_client
 
@@ -333,12 +335,10 @@ class TestTracing:
             return real(*args, **kwargs)
 
         monkeypatch.setattr(route, "limited_async_http_client", spy)
-        await _post({**BODY, "purpose": "person"})
+        await _post(BODY)
         await _post({**BODY, "page": 2})
-        refused, _ = await _post({**BODY, "purpose": "notice"})
 
         assert classes == ["interactive", "interactive"]
-        assert refused.status_code == 422
 
     async def test_a_cache_hit_makes_no_generation(self, pages, ingested, exporter):
         gateway = _gateway()
@@ -537,6 +537,14 @@ class TestTheDrawingsThemselves:
         triaged = [region["triage"] for region in regions if region["triage"]]
         assert [t["matters"] for t in triaged] == sorted((t["matters"] for t in triaged), reverse=True)
         assert triaged[0] == {"kind": "dimension", "sure": 0.9, "matters": 0.95}
+
+    async def test_the_changes_are_judged_for_the_office_that_asks(self, pages, ingested, stored_pdfs, looked):
+        stored_pdfs[OLDER] = _floor_plan()
+        stored_pdfs[NEWER] = _floor_plan(width_label="3,26")
+
+        await _post(headers={"x-organization-id": "org-1"})
+
+        assert looked["offices"] == ["org-1"]
 
     async def test_a_licensed_copy_not_confirmed_for_ai_is_compared_but_not_shown_to_a_model(
         self, pages, ingested, stored_pdfs, looked, licence

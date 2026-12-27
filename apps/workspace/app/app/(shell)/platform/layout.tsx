@@ -1,11 +1,10 @@
 import type { JSX } from 'react'
 import { redirect } from 'next/navigation'
-import { ShieldAlert } from 'lucide-react'
 import { getUserSession } from '@/lib/auth/session'
 import { runWithTenantSlot } from '@/lib/db/tenant-context'
 import { getNavFlags } from '@/lib/authz/nav'
 import { BackLink, ShellContent } from '@/components/shell'
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { NoAccessCard } from '@/components/settings/no-access-card'
 import { getTranslations } from '@/i18n/server'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { platformCopy } from '@/i18n/namespaces/platform'
@@ -29,23 +28,15 @@ export default async function PlatformLayout({
     const tOrg = await getTranslations(organizationCopy)
 
     const shell = (body: React.ReactNode): JSX.Element => (
-      <ShellContent data-titled-above="">
-        <BackLink className="mb-6" fallbackHref="/app" fallbackLabel={tOrg('backToApp')} />
+      <ShellContent data-titled-above="" width="page">
+        <BackLink fallbackHref="/app" fallbackLabel={tOrg('backToApp')} />
         {body}
       </ShellContent>
     )
 
     if (!navFlags.canManagePlatform) {
       return shell(
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ShieldAlert className="text-muted-foreground size-4" aria-hidden />
-              {t('notOwner.title')}
-            </CardTitle>
-            <CardDescription>{t('notOwner.description')}</CardDescription>
-          </CardHeader>
-        </Card>
+        <NoAccessCard title={t('notOwner.title')} description={t('notOwner.description')} />
       )
     }
 

@@ -1,7 +1,7 @@
 import 'server-only'
-import { BadRequestError } from '@/lib/api/errors'
+import { BadRequestError, isAuthzRefusal } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { forgetSendGrant, isAccessRefusal, type AnyChannel } from './channel'
+import { forgetSendGrant, type AnyChannel } from './channel'
 import { personInk } from '@/lib/person-inks/repository'
 import { subscribe } from './hub'
 import { CHANNELS, resolveChannel, type ResolvedChannel } from './registry'
@@ -53,7 +53,7 @@ async function authorizeAll(
         await resolved.channel.authorize(session, resolved.params)
         allowed.push(resolved)
       } catch (error) {
-        if (!isAccessRefusal(error)) throw error
+        if (!isAuthzRefusal(error)) throw error
         refused.push({ kind: 'revoked', ch: key })
       }
     })
@@ -129,7 +129,7 @@ export async function openRealtimeStream(
       channel.authorize(session, params).then(
         () => undefined,
         (error: unknown) => {
-          if (isAccessRefusal(error)) revoke(key)
+          if (isAuthzRefusal(error)) revoke(key)
           else console.warn(`[realtime] re-check of ${key} failed, keeping it until the next one:`, error)
         }
       )

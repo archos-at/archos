@@ -1,5 +1,4 @@
 id: elevenlabs
-kind: processor
 status: active
 order: 35
 name: ElevenLabs, Inc. (via OpenRouter)

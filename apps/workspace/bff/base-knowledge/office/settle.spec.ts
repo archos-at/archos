@@ -146,9 +146,8 @@ describe('settling the norm dialog', () => {
       MANAGER,
       'edition_norm',
       { editionLabel: '2020-03-15', issuedOn: '2020-03-15', kind: 'guideline', designation: 'ÖNORM B 8110-3' },
-      { licenceStep: false },
     )
-    expect(confirmBaseKnowledge).toHaveBeenCalledWith(MANAGER, 'edition_new', { editionLabel: '2023-02-01', issuedOn: '2023-02-01' }, { licenceStep: false })
+    expect(confirmBaseKnowledge).toHaveBeenCalledWith(MANAGER, 'edition_new', { editionLabel: '2023-02-01', issuedOn: '2023-02-01' })
     expect(confirmBaseKnowledge).toHaveBeenCalledTimes(2)
     expect(vi.mocked(moveEntry).mock.calls.map(([, entryId, folderId]) => [entryId, folderId])).toEqual([
       ['edition_norm', 'topic-waerme'],
@@ -249,7 +248,7 @@ describe('settling the norm dialog', () => {
       const { results } = await settleProposals(MANAGER, { rows: [{ entryId: 'edition_licensed', editionLabel: '2023-02-01' }] }, request)
 
       expect(results[0]).toEqual({ entryId: 'edition_licensed', outcome: 'edition_added', error: null })
-      expect(confirmBaseKnowledge).toHaveBeenCalledWith(MANAGER, 'edition_licensed', expect.anything(), { licenceStep: false })
+      expect(confirmBaseKnowledge).toHaveBeenCalledWith(MANAGER, 'edition_licensed', expect.anything())
     } finally {
       PROPOSALS.delete('edition_licensed')
     }
@@ -258,7 +257,7 @@ describe('settling the norm dialog', () => {
   it('files a row without a topic at the base-knowledge root, and keeps the read edition when none is sent', async () => {
     await settleProposals(MANAGER, { rows: [{ entryId: 'edition_norm' }] }, request)
 
-    expect(confirmBaseKnowledge).toHaveBeenCalledWith(MANAGER, 'edition_norm', expect.objectContaining({ editionLabel: '2020-03-15' }), { licenceStep: false })
+    expect(confirmBaseKnowledge).toHaveBeenCalledWith(MANAGER, 'edition_norm', expect.objectContaining({ editionLabel: '2020-03-15' }))
     expect(moveEntry).toHaveBeenCalledWith(MANAGER, 'edition_norm', 'folder-root')
   })
 

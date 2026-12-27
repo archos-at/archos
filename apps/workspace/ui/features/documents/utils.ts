@@ -30,8 +30,6 @@ export const mapToDisplayStatus = (status: TrackedFileStatus): FileSourceStatus 
       return 'error'
     case 'held':
       return 'held'
-    case 'deleting':
-      return 'deleting'
     case 'canceled':
       return 'canceled'
     default: {

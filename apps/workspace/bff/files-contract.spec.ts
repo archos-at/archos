@@ -1,4 +1,4 @@
-// @disk-inputs: tests/fixtures/files-changed.json, ../files/openapi.json
+// @disk-inputs: ../files/openapi.json, tests/fixtures/files-changed.json
 /**
  * @vitest-environment node
  */

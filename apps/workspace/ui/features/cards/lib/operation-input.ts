@@ -106,15 +106,4 @@ export type NamedInputKey = (typeof NAMED_INPUT_KEYS)[number]
 
 export const isNamedInputKey = (key: string): key is NamedInputKey => (NAMED_INPUT_KEYS as readonly string[]).includes(key)
 
-export function humanizeKey(key: string): string {
-  const words = key
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .split(/[\s_-]+/)
-    .filter(Boolean)
-    .map((word) => (/^id$/i.test(word) ? 'ID' : word.toLowerCase()))
-  if (words.length === 0) return key
-  const [first, ...rest] = words
-  return [first === 'ID' ? first : first.charAt(0).toUpperCase() + first.slice(1), ...rest].join(' ')
-}
-
 export const rowKey = (row: OperationInputRow, index: number) => `${index}:${row.key}`

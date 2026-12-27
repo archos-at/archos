@@ -25,6 +25,7 @@ from matplotlib.patches import PathPatch
 from matplotlib.patches import Polygon
 
 from agent.drawings.dxf_source import DxfSource
+from agent.drawings.dxf_source import UnreadableDrawingError
 from agent.drawings.parcels import read_parcels
 
 from . import cadastre_style
@@ -48,7 +49,7 @@ _fonts_ready = False
 _UNIT_NAMES = {0.001: "Millimeter", 0.01: "Zentimeter", 0.1: "Dezimeter", 1.0: "Meter", 0.0254: "Zoll", 0.3048: "Fuß"}
 
 
-class EmptyDrawingError(ValueError): ...
+class EmptyDrawingError(UnreadableDrawingError): ...
 
 
 def render_pdf(source: DxfSource, *, title: str, source_name: str | None = None) -> bytes:

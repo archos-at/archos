@@ -19,7 +19,7 @@ vi.mock('@/features/chat/store', () => {
 
 const renderDe = (ui: ReactElement) =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {ui}
     </I18nProvider>,
   )

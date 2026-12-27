@@ -57,7 +57,7 @@ export function runMigrations(
         template: {
           metadata: { labels: commonLabels(logicalName("grid-app-migrate")) },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             imagePullSecrets: w.imagePullSecrets,
             restartPolicy: "OnFailure",
             securityContext: { runAsNonRoot: true, runAsUser: UID.frontend, runAsGroup: UID.frontend },

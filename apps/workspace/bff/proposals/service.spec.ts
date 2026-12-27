@@ -17,6 +17,7 @@ const SESSION = vi.hoisted(() => ({
 
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn(async () => SESSION) }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
+vi.mock('@/lib/search/reach', () => ({ reachFor: vi.fn() }))
 vi.mock('@/lib/sharing/access', () => ({ requireResourceAccess: vi.fn() }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn() }))
 vi.mock('@/lib/conversations/repository', () => ({ findConversationInOrg: vi.fn() }))
@@ -85,6 +86,8 @@ import type { ProposedChangeRow } from '@/lib/db/schema/proposed-changes'
 import { actingDecision } from '@/lib/agent-api/acting-session'
 import { PersonDecisionRequiredError } from '@/lib/agent-api/person-decision'
 import { applyProposal, createProposal, dismissProposal, listOpenProposals } from '@/lib/proposals/service'
+import { NotFoundError } from '@/lib/api/errors'
+import { reachFor } from '@/lib/search/reach'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { ID, CONVERSATION, MOVE, NOTE, PROFILE, PROJECT, assertChecks, folder, listed, memoryRow, person, profileRow, row, undecided } from '@/lib/proposals/proposal.fixtures'
@@ -303,6 +306,35 @@ describe('the open proposals of a project', () => {
     expect((await open()).map((entry) => entry.documents)).toEqual([[{ id: 'doc:Schnitt A-A.pdf', name: 'Schnitt A-A.pdf' }]])
     lying({ 'grundriss eg.pdf': 'f_ein', 'Schnitt A-A.pdf': 'f_ein' })
     expect(await open()).toEqual([])
+  })
+})
+
+describe('the open proposals with neither a project nor a shelf', () => {
+  const OTHER = '7f3c9a51-2b6d-4e80-9c14-5a8d2e7b1f06'
+  const note = (projectId: string) => row({ id: projectId, kind: 'memory', projectId, originConversationId: null, payload: NOTE })
+
+  it('are those of every project the person can open and of the office, each with its project and its own right to decide', async () => {
+    vi.mocked(reachFor).mockResolvedValue({
+      projects: [PROJECT, OTHER].map((id) => ({ project: { id, name: `Project ${id}` } })),
+    } as never)
+    vi.mocked(listShelfProposals).mockResolvedValue([note(PROJECT), note(OTHER)])
+    vi.mocked(requireProjectAccess).mockImplementation(async (_session, projectId) => {
+      if (projectId === OTHER) throw new NotFoundError()
+      return { role: 'project-editor', closed: false, readsBecauseClosed: false }
+    })
+
+    const { proposals } = await listOpenProposals(SESSION as never, { limit: 50 })
+
+    expect(vi.mocked(listShelfProposals).mock.lastCall?.[1]).toEqual([
+      { scope: 'project', projectId: PROJECT },
+      { scope: 'project', projectId: OTHER },
+      { scope: 'office_shelf' },
+      { scope: 'organization' },
+    ])
+    expect(proposals.map(({ projectName, proposal }) => [projectName, proposal.canDecide])).toEqual([
+      [`Project ${PROJECT}`, true],
+      [`Project ${OTHER}`, false],
+    ])
   })
 })
 

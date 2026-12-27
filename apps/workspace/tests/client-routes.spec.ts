@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { exportedNames, lineOf, nodesOf, parseSource, parseSourceText, productionSources, ts } from '@/test-utils/source-ast'
+import { exportedNames, lineOf, nodesOf, parseSource, parseSourceText, productionSources, sourcesNaming, ts } from '@/test-utils/source-ast'
 
 const ANY = '\u0000'
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
@@ -81,10 +81,10 @@ function unanswered(request: Request, routes: readonly Route[]): string | null {
   return `no ${request.method} on this path`
 }
 
-const ROUTES = productionSources()
+const ROUTES = productionSources(process.cwd(), ['app/api'])
   .filter((file) => /^app\/api\/.*\/route\.ts$/.test(file))
   .map((file) => routeOf(file, exportedNames(parseSource(file))))
-const CLIENTS = productionSources().filter((file) => file.startsWith('ui/'))
+const CLIENTS = sourcesNaming(['api'], process.cwd(), ['ui'])
 const REQUESTS = CLIENTS.flatMap((file) => requestsIn(parseSource(file)).map((request) => ({ ...request, file })))
 
 describe('every request the UI sends has a route that answers it', () => {

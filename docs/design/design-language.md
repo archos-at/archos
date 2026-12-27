@@ -15,7 +15,9 @@ sheets rise, one black action per area.
    outranks what it holds; a label is muted, its value ink.
 4. **The shape says what a press does.** One look never serves two of these:
    - *Press*: 36px (32px small), radius 4, the 12% edge, no shadow (`variant="secondary"`).
-   - *Thumb*: white with a 1px shadow, only inside a desk track; the current choice.
+   - *Thumb*: white with a 1px shadow, only inside a desk track; the current choice. In the rail's switch the person's
+     own side is ink and a project is white, so the two are told apart without reading.
+   - *Lit row*: the sheet's white, flat, radius 4; the place the reader is at, one in the whole rail.
    - *Sheet*: radius 8, elevation 1; an object that opens.
    - *Chip*: 28px, radius full, the desk's fill and no edge; picked, the selected grey and a tick.
    - Bare words or a bare glyph only for navigation, disclosure, a menu row, or an icon whose row is the target.
@@ -51,12 +53,22 @@ sheets rise, one black action per area.
 | `HoverPeekPanel` | A glance at what a reference in running text stands for |
 | `Collapsible` | More of this row, in place |
 | `DockedSplit` | A panel read against the page, which it never redraws |
+| `PageSheet` as a `window` | A flow of several steps a person may leave and take up again, with the page it belongs to around it: the project setup |
 | No overlay | A flow of several steps that owns its section |
 
 ## Motion
 
 Movement says where something came from, that a press landed, or that a change took. Everything is a tween of 120–240 ms,
 and droppable under `prefers-reduced-motion` without losing information.
+
+What opens in place grows out of its trigger and folds back into it (`Collapsible`). A list that shows more glides to
+its new height (`useHeightGlide`). What takes a view's place fades in where it stands (`animate-arrive`, `useSwapFade`,
+`arrives`). The rail folds as one movement: its edge and the page beside it travel together, its icons stand still, and
+its words fade (`useSidebarFold`, `glideFrom`). The switch between the two sides takes the page with it (`PageSwipe`):
+the old one stands until the new one is there, then both move the way the switch points. Nothing a press brings lands in
+one frame, and nothing it takes away leaves in one: a message comes and goes in an `Arrival`, a row or a chip in
+`PresentRows` or `PresentChips`, a window in `WhileOpen`.
+Rows that change places stand in `MovingRows`; a table that is sorted anew names its `order` on `TableBody`.
 
 A spring is earned only when its path says what its end does not: it continues a gesture of the last 400 ms, it shows
 where something came from, or it snaps back because the move failed. At most 1–2 pixels of visible overshoot; no

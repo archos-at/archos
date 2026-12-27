@@ -2,19 +2,21 @@
 
 import type { JSX, ReactNode } from 'react'
 import { Fragment, createContext, useContext } from 'react'
-import { Building2, FileText, Folder, MessageSquare, MessageSquareWarning } from 'lucide-react'
+import { Building2, CircleCheck, CircleDashed, FileText, Folder, MessageSquare, MessageSquareWarning, NotebookText } from 'lucide-react'
 
 import { LoadMore } from '@/components/ui/load-more'
 import { useLocale, useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { ANNOTATION_KINDS, ANNOTATION_STATUSES } from '@/lib/annotations/types'
-import { formatRelativeTime } from '@/lib/format'
+import { passageForReader } from '@/lib/documents/passage-in-words'
+import { formatCalendarDay, formatRelativeTime } from '@/lib/format'
 import { keepUnitsTogether } from '@/lib/text/keep-units'
 import { termSegments } from '@/lib/text/term-segments'
 import {
   SEARCH_KINDS,
   type AnnotationHit,
   type ConversationHit,
+  type DecisionHit,
   type DocumentHit,
   type FolderHit,
   type ProjectHit,
@@ -25,7 +27,7 @@ import {
 } from '@/lib/search/search-wire'
 import { useSearchLabels } from '../hooks/use-search-labels'
 import { DocumentHitMenu, useHitMenus } from './hit-actions-menu'
-import { annotationHitHref, conversationHitHref, documentHitHref, folderHitHref, projectHitHref } from '../lib/search-hrefs'
+import { annotationHitHref, conversationHitHref, documentHitHref, folderHitHref, hitHref, projectHitHref } from '../lib/search-hrefs'
 import { useSearchReturn } from '../hooks/use-search-return'
 import type { SectionView } from '../lib/sections'
 import {
@@ -86,6 +88,8 @@ export function HitRow({ hit, text, active = false, id }: { hit: SearchHit; text
   switch (hit.kind) {
     case 'document':
       return <DocumentRow hit={hit} text={text} active={active} id={id} />
+    case 'decision':
+      return <DecisionRow hit={hit} active={active} id={id} />
     case 'annotation':
       return <AnnotationRow hit={hit} active={active} id={id} />
     case 'folder':
@@ -170,10 +174,9 @@ function useWhere(): (shelf: SearchShelf, projectId: string | null, projectName:
   const wrap = !useCompactRow()
   return (shelf, projectId, projectName, folderName = null) => {
     const said =
-      shelf === 'personal' ||
-      (shelf === 'office_shelf' ? scope.scope === 'office_shelf' : scope.scope === 'project' && scope.projectId === projectId)
-    const mark = said ? null : shelf === 'office_shelf' ? (
-      <ShelfMark key="shelf" shelf="office_shelf" label={tWhere('officeShelf')} wrap={wrap} quiet={!wrap} />
+      shelf === 'project' ? scope.scope === 'project' && scope.projectId === projectId : scope.scope === shelf
+    const mark = said ? null : shelf !== 'project' ? (
+      <ShelfMark key="shelf" shelf={shelf} label={tWhere(shelf === 'personal' ? 'personalShelf' : 'officeShelf')} wrap={wrap} quiet={!wrap} />
     ) : projectName ? (
       <ShelfMark key="shelf" shelf="project" label={projectName} wrap={wrap} quiet={!wrap} />
     ) : null
@@ -198,10 +201,12 @@ function DocumentRow({ hit, text, active, id }: { hit: DocumentHit; text: string
   const shown = hit.passage !== null || title.some((segment) => segment.match)
   const matchedOn = text.trim() && !shown ? hit.matchedOn : []
   const compact = useCompactRow()
+  const passage = hit.passage && passageForReader(hit.filename, hit.passage)
   return (
     <ResultRow
       href={documentHitHref(hit, from)}
-      icon={FileText}
+      icon={hit.isPage ? NotebookText : FileText}
+      ownIcon={hit.pageIcon}
       title={
         <>
           <MatchedText segments={title} />
@@ -228,10 +233,10 @@ function DocumentRow({ hit, text, active, id }: { hit: DocumentHit; text: string
       actions={menus ? <DocumentHitMenu hit={hit} /> : undefined}
     >
       {/* The palette shows a passage only where the name did not match: there it is why the row is here; under a name that matched it was a third line saying it twice. */}
-      {hit.passage && !(compact && title.some((segment) => segment.match)) ? (
+      {passage && !(compact && title.some((segment) => segment.match)) ? (
         <PassageQuote
-          segments={termSegments(hit.passage.text, text)}
-          page={hit.passage.page !== null ? t('passage.page', { page: hit.passage.page }) : undefined}
+          segments={termSegments(passage.text, text)}
+          page={passage.page !== null ? t('passage.page', { page: passage.page }) : undefined}
         />
       ) : matchedOn.length > 0 ? (
         <MatchHint label={t('matchedOn.label')} parts={matchedOn.map((reason) => t(`matchedOn.${reason}`))} />
@@ -248,6 +253,36 @@ function DocumentRow({ hit, text, active, id }: { hit: DocumentHit; text: string
           })}
         />
       ) : null}
+    </ResultRow>
+  )
+}
+
+function DecisionRow({ hit, active, id }: { hit: DecisionHit; active: boolean; id?: string }): JSX.Element {
+  const t = useTranslations(searchCopy)
+  const { locale } = useLocale()
+  const where = useWhere()
+  const holds = hit.standing === 'confirmed'
+  return (
+    <ResultRow
+      href={hitHref(hit)}
+      icon={holds ? CircleCheck : CircleDashed}
+      title={holds ? hit.statement : <span className="text-muted-foreground">{hit.statement}</span>}
+      active={active}
+      id={id}
+      meta={
+        <MetaLine
+          lead={where('project', hit.projectId, hit.projectName)}
+          parts={[
+            holds ? null : <MetaPart key="standing">{t(`decision.standings.${hit.standing}`)}</MetaPart>,
+            hit.appliesTo ? <MetaPart key="part">{t('decision.appliesTo', { part: hit.appliesTo })}</MetaPart> : null,
+            hit.folder ? <MetaPart key="folder">{hit.folder}</MetaPart> : null,
+            <MetaPart key="day">{formatCalendarDay(hit.day, locale)}</MetaPart>,
+          ]}
+        />
+      }
+      testId={`search-hit-decision-${hit.id}`}
+    >
+      {hit.excerpt ? <Excerpt>{hit.excerpt}</Excerpt> : null}
     </ResultRow>
   )
 }

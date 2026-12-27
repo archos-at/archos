@@ -18,10 +18,12 @@ export default async function SearchPage(): Promise<JSX.Element> {
   return withPageSession(async (session) => {
     const t = await getTranslations(searchCopy)
     return (
-      <ShellContent data-titled-above="" width="tool">
-        <Suspense fallback={null}>
-          <SearchBackLink className="touch-target mb-4" />
-        </Suspense>
+      <ShellContent data-titled-above="" width="page">
+        <div className="md:h-5">
+          <Suspense fallback={null}>
+            <SearchBackLink />
+          </Suspense>
+        </div>
         <PageHeader className="mb-6" title={t('title')} />
         <Suspense fallback={null}>
           <SearchWorkspace surface={{ kind: 'office' }} currentUserId={session.userId} autoFocus />

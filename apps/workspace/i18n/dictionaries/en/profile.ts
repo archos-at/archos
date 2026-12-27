@@ -1,6 +1,7 @@
 export const profile = {
   title: 'Profile',
   subtitle: 'Manage your account, appearance, and language preferences.',
+  subtitleWithCad: 'Your account, Archicad, appearance and language.',
   loading: 'Loading profile…',
   backToApp: 'Back to chat',
   savedToast: 'Preferences saved',
@@ -8,6 +9,11 @@ export const profile = {
   memory: {
     title: 'My memory',
     description: 'What {productName} keeps about you and how you want to work. Only you see these notes.',
+    open: 'Open',
+  },
+  connectors: {
+    title: 'My connectors',
+    description: 'Services {productName} may use for you, and what it may do there without asking.',
     open: 'Open',
   },
   account: {
@@ -18,7 +24,6 @@ export const profile = {
     organization: 'Organization',
     role: 'Role',
     noName: 'Not set',
-    noOrganization: 'No organization',
     roles: {
       'org-platform-owner': 'Platform owner',
       admin: 'Administrator',
@@ -84,12 +89,12 @@ export const profile = {
       orgDisabledAdmin:
         'You hold the right to manage this organization. Switching it on lets every member connect their own assistant, each with their own rights. Nothing changes for anyone until a person connects one.',
       orgDisabledMember: 'Ask an administrator of your organization to switch it on.',
-      notConfiguredTitle: 'Not available on this installation',
+      notConfiguredTitle: 'Your own assistants are not switched on',
       notConfiguredBody:
-        'The external sign-in for agents is not set up on this {productName} installation yet, so no assistant can connect.',
+        'This is an optional feature: it would let you connect your own AI assistant, such as Claude or ChatGPT, to {productName} and use it with your rights. It is not switched on for your office. Everything else works as usual.',
       notConfiguredAdmin:
-        'Whoever operates this installation has to set it up first. Your organization’s setting then takes effect.',
-      notConfiguredMember: 'Ask an administrator of your organization.',
+        'If your office wants to use it, contact whoever runs {productName} for you.',
+      notConfiguredMember: 'If you want to use it, ask an administrator of your organization.',
     },
     steps: {
       title: 'Connect a client',

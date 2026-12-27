@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type JSX, type ReactNode } from 'react'
 import { Search, X } from 'lucide-react'
+import { PresentRows } from '@/components/motion/presence-list'
+import { Arrival } from '@/components/motion/height-arrival'
 import { PersonAvatar } from '@/components/ui/avatar-stack'
 import { Button } from '@/components/ui/button'
 import { DateInput, everyFieldReads } from '@/components/ui/date-input'
@@ -58,8 +60,14 @@ export function StartReviewDialog({
   const [note, setNote] = useState('')
   const [state, setState] = useState<'idle' | 'sending' | 'failed'>('idle')
 
+  const filledFor = useRef<boolean | null>(null)
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      filledFor.current = null
+      return
+    }
+    if (filledFor.current === editing) return
+    filledFor.current = editing
     const current = editing ? fromRound(round.review) : []
     const withMe = me && !current.some((person) => person.personId === me.userId)
       ? [{ personId: me.userId, name: me.name, role: 'reviews' as const, label: null, external: false }, ...current]
@@ -153,46 +161,48 @@ export function StartReviewDialog({
         </div>
         {invite?.(add)}
         <ul className="-mt-1 flex flex-col" data-testid="start-review-people">
-          {people.map((person) => (
-            <li key={person.personId} className="flex min-h-12 items-center gap-2.5 border-b last:border-b-0" data-testid="start-review-person">
-              <PersonAvatar person={{ userId: person.personId, name: person.name }} size="sm" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">
-                  {person.name}
-                  {(person.personId === me?.userId || person.label) && (
-                    <span className="text-muted-foreground font-normal">{` · ${person.personId === me?.userId ? t('review.start.you') : person.label}`}</span>
-                  )}
+          <PresentRows>
+            {people.map((person) => (
+              <li key={person.personId} className="flex min-h-12 items-center gap-2.5 border-b last:border-b-0" data-testid="start-review-person">
+                <PersonAvatar person={{ userId: person.personId, name: person.name }} size="sm" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">
+                    {person.name}
+                    {(person.personId === me?.userId || person.label) && (
+                      <span className="text-muted-foreground font-normal">{` · ${person.personId === me?.userId ? t('review.start.you') : person.label}`}</span>
+                    )}
+                  </span>
+                  {person.external && <span className="text-muted-foreground block text-xs">{t('review.start.viaLink')}</span>}
                 </span>
-                {person.external && <span className="text-muted-foreground block text-xs">{t('review.start.viaLink')}</span>}
-              </span>
-              <select
-                value={person.role}
-                onChange={(event) => setRole(person.personId, event.target.value as ReviewRole)}
-                aria-label={t('review.start.roleOf', { name: person.name })}
-                className="bg-card h-8 w-36 rounded-sm border px-2 text-sm pointer-coarse:h-11"
-                data-attr="start-review-role"
-              >
-                {REVIEW_ROLES.map((role) => (
-                  <option key={role} value={role}>
-                    {t(`review.key.does.${role}`)}
-                  </option>
-                ))}
-              </select>
-              {person.personId !== me?.userId && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-8"
-                  aria-label={t('review.start.remove', { name: person.name })}
-                  onClick={() => remove(person.personId)}
-                  data-attr="start-review-remove"
+                <select
+                  value={person.role}
+                  onChange={(event) => setRole(person.personId, event.target.value as ReviewRole)}
+                  aria-label={t('review.start.roleOf', { name: person.name })}
+                  className="bg-card h-8 w-36 rounded-sm border px-2 text-sm pointer-coarse:h-11"
+                  data-attr="start-review-role"
                 >
-                  <X className="size-3.5" aria-hidden />
-                </Button>
-              )}
-            </li>
-          ))}
+                  {REVIEW_ROLES.map((role) => (
+                    <option key={role} value={role}>
+                      {t(`review.key.does.${role}`)}
+                    </option>
+                  ))}
+                </select>
+                {person.personId !== me?.userId && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-8"
+                    aria-label={t('review.start.remove', { name: person.name })}
+                    onClick={() => remove(person.personId)}
+                    data-attr="start-review-remove"
+                  >
+                    <X className="size-3.5" aria-hidden />
+                  </Button>
+                )}
+              </li>
+            ))}
+          </PresentRows>
         </ul>
         <div className="flex gap-3">
           <div ref={due} className="w-36 shrink-0">
@@ -206,11 +216,13 @@ export function StartReviewDialog({
             <Input value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} className="mt-1.5" data-testid="start-review-note" />
           </label>
         </div>
-        {state === 'failed' && (
-          <p role="alert" className="text-destructive text-sm">
-            {t('review.start.failed')}
-          </p>
-        )}
+        <Arrival>
+          {state === 'failed' && (
+            <p role="alert" className="text-destructive text-sm">
+              {t('review.start.failed')}
+            </p>
+          )}
+        </Arrival>
         <DialogFooter>
           {editing && (
             <Button type="button" variant="ghost" className="mr-auto" disabled={state === 'sending'} onClick={() => void closeRound()} data-attr="start-review-close-round">

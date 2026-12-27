@@ -24,7 +24,7 @@ const MODELS = {
       elementCount: 1284,
       errorMessage: null,
       summary: null,
-      updatedAt: '2026-05-04T09:30:15.400Z',
+      arrivedAt: '2026-05-04T09:30:15.400Z',
     },
     {
       id: 'model-v2',
@@ -36,13 +36,13 @@ const MODELS = {
       elementCount: 1240,
       errorMessage: null,
       summary: null,
-      updatedAt: '2026-03-18T14:05:00.000Z',
+      arrivedAt: '2026-03-18T14:05:00.000Z',
     },
   ],
 }
 
 const PROFILE = {
-  facts: { building_class: { value: 4 }, main_use: { value: 'residential' } },
+  facts: { 'building_class@bldg1': { value: 4 }, 'uses@bldg1': { value: ['residential'] } },
 }
 
 const SCHEDULE = {

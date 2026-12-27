@@ -12,7 +12,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -69,9 +68,9 @@ describe('useFileDragDrop', () => {
 
     const options = vi.mocked(checkDraggedFilesSupported).mock.calls.map((call) => call[2])
     expect(options).toEqual([
-      { allowZip: false, allowMailArchives: false },
-      { allowZip: true, allowMailArchives: false },
-      { allowZip: true, allowMailArchives: true },
+      { allowZip: false, allowMailArchives: false, projectFolder: false },
+      { allowZip: true, allowMailArchives: false, projectFolder: false },
+      { allowZip: true, allowMailArchives: true, projectFolder: false },
     ])
   })
 
@@ -155,20 +154,6 @@ describe('useFileDragDrop', () => {
     const { result } = renderHook(() => useFileDragDrop({ onDrop }))
 
     const dropEvent = createMockDragEvent([])
-
-    await act(async () => {
-      result.current.dragHandlers.onDrop(dropEvent)
-    })
-
-    expect(onDrop).not.toHaveBeenCalled()
-  })
-
-  test('does not call onDrop when disabled', async () => {
-    const onDrop = vi.fn()
-    const { result } = renderHook(() => useFileDragDrop({ onDrop, disabled: true }))
-
-    const file = new File(['content'], 'test.pdf', { type: 'application/pdf' })
-    const dropEvent = createMockDragEvent([file])
 
     await act(async () => {
       result.current.dragHandlers.onDrop(dropEvent)

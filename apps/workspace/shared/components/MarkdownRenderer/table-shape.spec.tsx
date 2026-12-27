@@ -49,6 +49,58 @@ describe('an answer table', () => {
   })
 })
 
+describe('how a table stands on a phone', () => {
+  const SENTENCE = 'Die Fläche eines Brandabschnitts darf in oberirdischen Geschoßen 1.200 m² nicht überschreiten.'
+  const PROSE = `${SENTENCE} ${SENTENCE}`
+  const tableOf = (content: string) => render(<MarkdownRenderer content={content} />).container.querySelector('table')!
+  const widthsOf = (table: HTMLElement) =>
+    [...table.querySelectorAll('tbody tr:first-child td')].map((cell) => cell.getAttribute('data-width'))
+
+  it('stays a table however many columns of values it has', () => {
+    const table = tableOf(
+      [
+        '| Tür | Geschoß | Breite | Höhe | Schallschutz | Anschlag |',
+        '|---|---|---|---|---|---|',
+        '| T 0.01 | EG | 1,00 m | 2,10 m | 42 dB | links |',
+      ].join('\n')
+    )
+    expect(table).not.toHaveAttribute('data-stack')
+    expect(widthsOf(table)).toEqual(Array(6).fill('value'))
+  })
+
+  it('stays a table with sentences in one column, which gets the room to read them', () => {
+    const table = tableOf(`| Thema | Klasse | Anmerkung |\n|---|---|---|\n| Brandabschnitte | GK 5 | ${SENTENCE} |`)
+    expect(table).not.toHaveAttribute('data-stack')
+    expect(widthsOf(table)).toEqual(['text', 'value', 'sentence'])
+  })
+
+  it('becomes a list on a phone when several columns hold sentences', () => {
+    expect(tableOf(`| Thema | Regel | Folge |\n|---|---|---|\n| Abschnitt | ${SENTENCE} | ${SENTENCE} |`)).toHaveAttribute(
+      'data-stack',
+      'phone'
+    )
+  })
+
+  it('is a list at every width when a cell holds a paragraph', () => {
+    expect(tableOf(`| Thema | Regel |\n|---|---|\n| Abschnitt | ${PROSE} |`)).toHaveAttribute('data-stack', 'always')
+  })
+
+  it('counts what a cell says, not the citations behind it', () => {
+    const table = tableOf('| Bauteil | Klasse |\n|---|---|\n| Wand | REI 90 [1] [2] [3] |')
+    expect(widthsOf(table)).toEqual(['value', 'value'])
+  })
+
+  it('leaves a status the room for its chip', () => {
+    expect(widthsOf(tableOf(CHECK))).toEqual(['text', 'value', 'status'])
+  })
+
+  it('makes a list of what is still to do', () => {
+    expect(
+      tableOf(':::actions\n| Wer | Was | bis |\n|---|---|---|\n| Planer | Konzept nachreichen | Einreichung |\n:::')
+    ).toHaveAttribute('data-stack', 'phone')
+  })
+})
+
 describe('what live answers wrote into their tables', () => {
   it('drops the trailing citation a row’s Fundstelle already carries', () => {
     const table = [

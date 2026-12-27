@@ -78,15 +78,6 @@ describe('sanitizeFindings', () => {
     })
   })
 
-  it('reads the German spellings a row stored before the rename still carries', () => {
-    const findings = sanitizeFindings({
-      items: [{ requirement: 'A', status: 'nicht_erfuellt', grounding: 'abgeleitet' }],
-    })
-    expect(findings?.items).toEqual([
-      { requirement: 'A', status: 'not_met', grounding: 'derived', citations: [] },
-    ])
-  })
-
   it('is null for nothing usable, never an empty table', () => {
     expect(sanitizeFindings({ items: [] })).toBeNull()
     expect(sanitizeFindings(null)).toBeNull()

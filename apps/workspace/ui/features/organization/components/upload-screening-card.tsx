@@ -11,6 +11,7 @@ import {
   type UploadScreeningState,
 } from '@/adapters/api/upload-screening-client'
 import { forgetPendingUploadScreeningPolicyRead } from '@/adapters/api/upload-screening-policy'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -47,10 +48,10 @@ export function normalizeScreeningPolicy(policy: UploadScreeningPolicy): UploadS
 const samePolicy = (a: UploadScreeningPolicy, b: UploadScreeningPolicy): boolean =>
   JSON.stringify(normalizeScreeningPolicy(a)) === JSON.stringify(normalizeScreeningPolicy(b))
 
-export const UploadScreeningCard: FC<{ canEdit: boolean }> = ({ canEdit }) => {
+export const UploadScreeningCard: FC<{ canEdit: boolean; initial?: UploadScreeningState }> = ({ canEdit, initial }) => {
   const t = useTranslations(organizationCopy)
   const tc = useTranslations(commonCopy)
-  const [state, setState] = useState<UploadScreeningState | null>(null)
+  const [state, setState] = useState<UploadScreeningState | null>(initial ?? null)
   const [failed, setFailed] = useState(false)
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -62,11 +63,13 @@ export const UploadScreeningCard: FC<{ canEdit: boolean }> = ({ canEdit }) => {
     }
   }, [])
 
+  const known = initial !== undefined
   useEffect(() => {
+    if (known) return
     const controller = new AbortController()
     void load(controller.signal)
     return () => controller.abort()
-  }, [load])
+  }, [known, load])
 
   if (failed) {
     return (
@@ -182,13 +185,15 @@ export const UploadScreeningForm: FC<{ initial: UploadScreeningState; canEdit: b
         />
       </Field>
 
-      {suggested && (
-        <Alert variant="info" data-testid="upload-screening-suggested">
-          <Info />
-          <AlertTitle>{t('screening.suggestedTitle')}</AlertTitle>
-          <AlertDescription>{t('screening.suggestedBody')}</AlertDescription>
-        </Alert>
-      )}
+      <Arrival>
+        {suggested && (
+          <Alert variant="info" data-testid="upload-screening-suggested">
+            <Info />
+            <AlertTitle>{t('screening.suggestedTitle')}</AlertTitle>
+            <AlertDescription>{t('screening.suggestedBody')}</AlertDescription>
+          </Alert>
+        )}
+      </Arrival>
 
       <FieldGroup>
         <div>

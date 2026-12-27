@@ -24,13 +24,6 @@ VALUE = {
 
 class TestTheWireContract:
     @pytest.mark.parametrize(
-        "name",
-        [REQUEST, "InternalIntakeProgressResponse", "InternalIntakeFinishResponse"],
-    )
-    def test_the_fixture_is_where_the_contract_lives(self, intake_schema, name):
-        assert name in intake_schema["$defs"]
-
-    @pytest.mark.parametrize(
         "body",
         [
             client.finish_request(JOB, "Drei Dokumente gelesen.", ["Baubeschreibung.pdf"], "a" * 32),
@@ -84,7 +77,7 @@ class TestTheReadingOperations:
         assert message["params"]["name"] == "call-operation"
         assert message["params"]["arguments"] == {
             "name": "project-get",
-            "input": {"view": "intake-needs", "id": PROJECT, "jobId": JOB},
+            "input": {"view": "intake-needs", "projectId": PROJECT, "jobId": JOB},
         }
         assert request.get_header("X-request-context") == HEADER
         assert request.get_header("X-request-context-sig") == SIGNATURE
@@ -102,14 +95,14 @@ class TestTheReadingOperations:
         assert record["name"] == "project-intake-change"
         assert record["input"] == {
             "act": "reading-record",
-            "id": PROJECT,
+            "projectId": PROJECT,
             "jobId": JOB,
             "values": [VALUE],
         }
         assert withdraw["name"] == "project-intake-change"
         assert withdraw["input"] == {
             "act": "reading-withdraw",
-            "id": PROJECT,
+            "projectId": PROJECT,
             "jobId": JOB,
             "keys": ["project_phase"],
         }

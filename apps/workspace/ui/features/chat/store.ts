@@ -9,6 +9,7 @@ import { createMessagesSlice } from './stores/messages-store'
 import { createSessionsSlice } from './stores/sessions-store'
 import { resetDraftDataSources } from './stores/session-navigation'
 import { createInteractionSlice } from './stores/interaction-store'
+import { createChatReadingSlice } from './stores/chat-reading'
 import { chatIndexKey, createResilientStorage, type PersistedChatState } from './stores/chat-storage'
 import { moveStoredChat } from './stores/chat-storage-rename'
 export { linkedSession, serverSideKey } from './stores/server-sides'
@@ -39,6 +40,7 @@ export const useChatStore = create<ChatStoreWithHydration>()(
         ...createMessagesSlice(set, get, store),
         ...createSessionsSlice(set, get, store),
         ...createInteractionSlice(set, get, store),
+        ...createChatReadingSlice(set, get, store),
         hasHydrated: false,
       }),
       {
@@ -49,6 +51,7 @@ export const useChatStore = create<ChatStoreWithHydration>()(
           conversations: state.conversations,
           currentConversation: state.currentConversation,
           composerDrafts: state.composerDrafts,
+          composerMentions: state.composerMentions,
           lastChatBySide: state.lastChatBySide,
         }),
         onRehydrateStorage: () => (state) => {
@@ -84,7 +87,7 @@ export const selectHasRecoverableConnectionError = (state: ChatStore): boolean =
 
 if (typeof window !== 'undefined') {
   const initialState = useChatStore.getState()
-  logStoreHydration(true, initialState.conversations?.length ?? 0, initialState.currentUserId)
+  logStoreHydration(initialState.conversations?.length ?? 0, initialState.currentUserId)
 
   window.addEventListener('storage', (event) => {
     if (event.key === chatIndexKey(CHAT_STORE_NAME)) {

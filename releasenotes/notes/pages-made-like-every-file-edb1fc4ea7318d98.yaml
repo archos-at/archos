@@ -1,0 +1,22 @@
+---
+# area: documents
+# date: 2026-12-23
+improvements:
+  - >
+    One button "New" adds everything to your files, on the phone and on the
+    computer: a page, a folder, files, a whole folder or pages from Notion.
+    "Upload" and "New page" are no longer two separate places.
+  - >
+    A new page opens at once with the cursor in its title, and you can start
+    typing while it is still being made. When you close it, it stands in the
+    list with its name.
+  - >
+    A page you made and left without a title, an icon or any text goes to the
+    bin by itself, so no more rows of untitled pages.
+  - >
+    Downloading a page gives you a PDF instead of a technical text file, and a
+    ZIP of a folder or a selection holds its pages as PDFs under their titles,
+    up to 200 pages at a time.
+  - >
+    An open file can be moved and duplicated from its own menu, as in the list,
+    and you can ask a colleague about a page as you can about a file.
