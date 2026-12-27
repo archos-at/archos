@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, type JSX, type ReactNode, useRef } from 'react'
-import { CircleCheck, CircleSlash, Sparkles } from 'lucide-react'
+import { CircleCheck, CircleSlash, Info } from 'lucide-react'
 import { useHeightGlide } from '@/components/motion/height-glide'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -223,7 +223,7 @@ export function CloseProjectDialog({
             {proposal && (
               <div className="arrives space-y-3">
                 <Alert variant="info" data-testid="cleanup-notice">
-                  <Sparkles aria-hidden />
+                  <Info aria-hidden />
                   <AlertDescription>{proposal.aiUsed ? t('cleanup.aiNotice') : t('cleanup.aiUnavailable')}</AlertDescription>
                 </Alert>
                 <p className="text-muted-foreground text-xs">{t('cleanup.considered', { count: proposal.considered })}</p>

@@ -68,6 +68,13 @@ project. It is in use now and may still be refined.
 - **Never beside the wordmark.** The symbol replaces the word where the word would fall below
   its minimum size (an icon, a PDF cover's foot); it is never set next to it.
 
+Beyond icons, the symbol stands in the workspace, flat and in the text colour around it. It
+means ARCHOS wrote or did something: the agent's avatar among people, a mention of it, a button
+that hands work to it. It is never a decoration that says „AI“: where the label already says who,
+there is no icon, and a thing (skills, what's new) has an icon of its own. No sparkle or wand icon
+(`grid/no-sparkle-icon`). `BrandMarkIcon` draws it at 3/4 of its box. The product's name set in
+running type beside the agent's avatar is an author's name, not the wordmark.
+
 The share card (`apps/website/public/media/share-card.png`, 1200 × 630, every page's
 `og:image`) is the stacked lockup on the warm white: the wordmark, the tagline below it at the
 gap X, left-aligned with at least X of clear space, and the domain in ink-muted at the foot.

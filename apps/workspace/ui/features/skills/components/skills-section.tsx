@@ -2,7 +2,7 @@
 
 import type { JSX, Ref } from 'react'
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
-import { Library, MoreHorizontal, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { Library, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { PresentRows } from '@/components/motion/presence-list'
 import { useHeightGlide } from '@/components/motion/height-glide'
@@ -159,7 +159,6 @@ export function SkillsSection({ holder, projectId, canWrite, initial }: SkillsSe
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1.5">
             <CardTitle className="flex items-center gap-2">
-              <Sparkles className="text-muted-foreground size-4" aria-hidden />
               {t(`section.${holder}.title`)}
             </CardTitle>
             <CardDescription>{t(`section.${holder}.description`)}</CardDescription>

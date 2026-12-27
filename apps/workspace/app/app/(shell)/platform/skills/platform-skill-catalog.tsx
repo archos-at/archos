@@ -4,7 +4,7 @@ import type { JSX } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { FileArchive, Lock, Plus, Sparkles, Tags, Trash2 } from 'lucide-react'
+import { FileArchive, Lock, Plus, Tags, Trash2, Toolbox } from 'lucide-react'
 import { toast } from 'sonner'
 import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -219,7 +219,7 @@ export function PlatformSkillCatalog(): JSX.Element {
         errorMessage={t('skills.loadError')}
         onRetry={load}
         empty={skills !== null && skills.length === 0}
-        emptyIcon={Sparkles}
+        emptyIcon={Toolbox}
         emptyTitle={t('skills.empty.title')}
         emptyDescription={t('skills.empty.description')}
         emptyAction={canManage ? newButton : undefined}

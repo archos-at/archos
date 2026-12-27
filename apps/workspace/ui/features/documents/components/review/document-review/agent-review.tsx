@@ -2,7 +2,8 @@
 
 import type { JSX } from 'react'
 import Link from 'next/link'
-import { RotateCcw, Sparkles, X } from 'lucide-react'
+import { RotateCcw, X } from 'lucide-react'
+import { BrandMarkIcon } from '@/components/ui/brand-mark-icon'
 import { AgentGlyph } from '@/components/ui/agent-glyph'
 import { Button } from '@/components/ui/button'
 import { ShimmerText } from '@/components/ui/shimmer-text'
@@ -32,7 +33,7 @@ export function AgentReview({ review, onWalk }: { review: ReviewState; onWalk: (
         disabled={agent.busy}
         onClick={() => agent.ask({ text: t('review.reviewSeed'), region: null, effort: 'medium' })}
       >
-        <Sparkles className="size-3.5" aria-hidden />
+        <BrandMarkIcon className="size-3.5" aria-hidden />
         {/* On a phone the glyph carries it; the words stay for a screen reader. */}
         <span className="max-sm:sr-only">{t('review.reviewWithAgent')}</span>
       </Button>

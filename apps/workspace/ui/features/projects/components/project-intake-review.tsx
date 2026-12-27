@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { AlertTriangle, Loader2, PencilLine, Sparkles } from 'lucide-react'
+import { AlertTriangle, Loader2, PencilLine } from 'lucide-react'
 
 import { scrollTravel } from '@/components/motion'
 
@@ -194,14 +194,11 @@ export function ReviewStep({
       })}
 
       <div className="bg-muted/30 rounded-surface border border-dashed p-5">
-        <div className="flex items-start gap-2">
-          <Sparkles className="text-primary size-4 shrink-0 translate-y-0.5" aria-hidden />
-          <div>
-            <p className="text-sm font-medium">{t('intake.classification.title')}</p>
-            <p className="text-muted-foreground mt-1 text-sm">
-              {t('intake.classification.description')}
-            </p>
-          </div>
+        <div>
+          <p className="text-sm font-medium">{t('intake.classification.title')}</p>
+          <p className="text-muted-foreground mt-1 text-sm">
+            {t('intake.classification.description')}
+          </p>
         </div>
       </div>
     </div>

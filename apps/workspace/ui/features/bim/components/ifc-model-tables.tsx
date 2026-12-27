@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { useMemo, useState } from 'react'
-import { AlertTriangle, Download, Ruler, Sparkles, Table2 } from 'lucide-react'
+import { AlertTriangle, Download, Ruler, Table2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -459,7 +459,6 @@ export function IfcProfileSuggestions({
   return (
     <section aria-labelledby="bim-profile-heading" className="space-y-2">
       <h2 id="bim-profile-heading" className="flex items-center gap-2 text-sm font-medium">
-        <Sparkles className="size-4 text-muted-foreground" aria-hidden="true" />
         {t('profile.title')}
       </h2>
       <p className="text-xs text-muted-foreground">{t('profile.description')}</p>

@@ -11,7 +11,8 @@ import {
   useRef,
   useState,
 } from 'react'
-import { AtSign, Sparkles, UserPlus } from 'lucide-react'
+import { AtSign, UserPlus } from 'lucide-react'
+import { BrandMarkIcon } from '@/components/ui/brand-mark-icon'
 
 import { PersonAvatar } from '@/components/ui/avatar-stack'
 import { Badge } from '@/components/ui/badge'
@@ -183,7 +184,7 @@ function CandidateAvatar({
         className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-lg"
         title={agentLabel}
       >
-        <Sparkles className="size-4" />
+        <BrandMarkIcon className="size-4" />
       </span>
     )
   }

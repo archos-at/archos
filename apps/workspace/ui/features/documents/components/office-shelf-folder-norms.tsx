@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useState, type JSX } from 'react'
-import { Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { BusyButton } from '@/components/ui/busy-button'
@@ -70,7 +69,6 @@ export function OfficeShelfFolderNorms({ folderId, onChanged, onRecorded, classN
   return (
     <div className={className}>
       <Alert data-testid="office-shelf-folder-norms">
-        <Sparkles aria-hidden />
         <AlertTitle className="line-clamp-none">
           {total === 1 ? t('folderNorms.foundOne') : t('folderNorms.foundMany', { count: total })}
         </AlertTitle>

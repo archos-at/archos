@@ -3,7 +3,7 @@
 import type { JSX, Ref } from 'react'
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Archive, Bot, FileText, Folder, Forward, MailCheck, MoreHorizontal, Paperclip, Repeat2, ShieldAlert, ShieldCheck, ShieldQuestion, Sparkles } from 'lucide-react'
+import { Archive, Bot, FileText, Folder, Forward, MailCheck, MoreHorizontal, Paperclip, Repeat2, ShieldAlert, ShieldCheck, ShieldQuestion, FolderCheck } from 'lucide-react'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { FactLine } from '@/components/ui/fact-line'
@@ -24,7 +24,7 @@ import { mailThreadCopy } from '@/i18n/namespaces/mail-thread'
 
 const FILED_VIA_ICON: Partial<Record<MailThreadFiledVia, typeof Bot>> = {
   agent: Bot,
-  agent_proposal: Sparkles,
+  agent_proposal: FolderCheck,
   follow: Repeat2,
   archive_import: Archive,
   sender: MailCheck,

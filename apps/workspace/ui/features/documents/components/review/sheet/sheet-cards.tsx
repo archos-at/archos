@@ -1,7 +1,8 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { Check, ChevronDown, Sparkles, X } from 'lucide-react'
+import { Check, ChevronDown, X } from 'lucide-react'
+import { BrandMarkIcon } from '@/components/ui/brand-mark-icon'
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { Spinner } from '@/components/ui/spinner'
@@ -133,7 +134,7 @@ export function RoomCard({
         )}
         {onAsk && (
           <Button type="button" variant="secondary" size="sm" onClick={onAsk} data-testid="sheet-room-ask" data-attr="review-room-ask" className="gap-1.5">
-            <Sparkles className="size-3.5" aria-hidden />
+            <BrandMarkIcon className="size-3.5" aria-hidden />
             {t('room.ask')}
           </Button>
         )}
