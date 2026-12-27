@@ -1924,6 +1924,10 @@
     "de": "Ein Ort, den Piloti Ihnen zeigen möchte, wird direkt unter der Antwort angezeigt, sobald diese beginnt, als wartend markiert und kann sofort geöffnet werden."
   },
   {
+    "en": "A plan can now be downloaded as a PDF with its drawings in it, from the menu ⋯ or by asking the agent, together with those of older versions that are switched on. The stored plan stays as it is.",
+    "de": "Ein Plan kann jetzt über das Menü ⋯ oder auf Anfrage beim Agenten als PDF mit seinen Zeichnungen und denen aktivierter älterer Versionen heruntergeladen werden. Der gespeicherte Plan bleibt unverändert."
+  },
+  {
     "en": "A plan comparison in the chat now opens in the plan itself. Press a change in the answer, and the view beside the chat goes to it: what is new is orange, what is gone is blue, everything else is grey.",
     "de": "Ein Planvergleich im Chat öffnet sich jetzt direkt im Plan. Klicken Sie in der Antwort auf eine Änderung, und die Ansicht neben dem Chat springt zu dieser Stelle: Neues ist orange, Entferntes blau, alles andere grau."
   },
