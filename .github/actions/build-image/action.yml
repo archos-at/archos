@@ -53,7 +53,9 @@ inputs:
       "true" (the frontend) starts `next build` from Turbopack's cache of the
       last push, the image `<repository>:next-cache` (the Dockerfile's
       `next-cache-seed` context), and on a push writes this build's cache back
-      to that tag. Warm, the build compiles in seconds instead of two minutes.
+      to that tag once the one there is six hours old: writing it takes over a
+      minute, which every deploy would wait for. Warm, the build compiles in
+      seconds instead of two minutes.
     required: false
     default: "false"
 
@@ -103,6 +105,11 @@ runs:
       run: |
         if digest=$(docker buildx imagetools inspect "$CACHE_REF" --format '{{json .Manifest}}' | jq -er .digest); then
           echo "context=next-cache-seed=docker-image://${CACHE_REF%:next-cache}@$digest" >> "$GITHUB_OUTPUT"
+          created=$(docker buildx imagetools inspect "${CACHE_REF%:next-cache}@$digest" --format '{{json .Image}}' | jq -r '.created // empty') || created=""
+          if [ -n "$created" ] && [ $(( $(date +%s) - $(date -d "$created" +%s) )) -lt 21600 ]; then
+            echo "::notice::Turbopack's cache is from $created: kept as it is"
+            echo "fresh=true" >> "$GITHUB_OUTPUT"
+          fi
         else
           echo "::notice::No Turbopack cache at $CACHE_REF yet: this next build starts cold"
           mkdir -p "$RUNNER_TEMP/next-cache-empty"
@@ -168,7 +175,7 @@ runs:
         if-no-files-found: error
 
     - name: Keep Turbopack's cache for the next build
-      if: inputs.next-cache == 'true' && inputs.push == 'true'
+      if: inputs.next-cache == 'true' && inputs.push == 'true' && steps.seed.outputs.fresh != 'true'
       uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
       with:
         context: ${{ inputs.context }}
