@@ -85,6 +85,20 @@ describe('the two mails', () => {
   });
 });
 
+describe('a demo request', () => {
+  const demo = { ...enquiry(), form: 'demo' as const };
+
+  test('is told apart from a message in the inbox', () => {
+    expect(notification(demo, 'sender@office.example', look).text).toContain('Neue Demo-Anfrage.');
+    expect(notification(enquiry(), 'sender@office.example', look).text).not.toContain('Demo-Anfrage');
+  });
+
+  test('is confirmed with the next step, in the language of the page', () => {
+    expect(confirmation(demo, look).text).toContain('um einen Termin zu vereinbaren');
+    expect(confirmation({ ...demo, locale: 'en' }, look).text).toContain('to arrange a date');
+  });
+});
+
 describe('delivering an enquiry', () => {
   const delivery = { smtp: { user: 'sender@office.example', password: 'pw' } }; // pragma: allowlist secret
   const quiet = () => {};

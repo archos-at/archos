@@ -5,7 +5,7 @@ const de = {
   },
   hero: {
     title: 'Kontakt.',
-    text: 'Fragen zu {name}, zu einem Pilotprojekt oder zur Zusammenarbeit? Schreiben Sie uns.',
+    text: 'Schreiben Sie uns.\nWir antworten in der Regel innerhalb eines Werktags.',
   },
   info: {
     email: 'E-Mail',
@@ -13,15 +13,26 @@ const de = {
     addressValue: '{street}, {postalCode} {city}, Österreich',
     linkedin: 'LinkedIn',
     linkedinValue: '{name} auf LinkedIn',
-    demoLead: 'Sie möchten {name} in Ihrem Büro sehen?',
+  },
+  demo: {
+    title: 'Möchten Sie {name} sehen?',
+    text: 'Fragen Sie direkt eine Demo an. Wir zeigen Ihnen {name} an einem echten Projekt, unverbindlich.',
+    security: 'Fragen zu Datenschutz und IT beantworten wir unter',
   },
   form: {
     name: 'Name *',
     email: 'E-Mail *',
     emailPlaceholder: 'name@buero.at',
-    office: 'Büro',
+    office: 'Büro (optional)',
     officePlaceholder: 'Name des Planungsbüros',
-    message: 'Nachricht *',
+    message: 'Womit können wir helfen? *',
+    missing: {
+      name: 'Bitte geben Sie Ihren Namen an.',
+      email: 'Bitte geben Sie Ihre E-Mail-Adresse an, damit wir antworten können.',
+      message: 'Bitte schreiben Sie uns kurz, worum es geht.',
+    },
+    malformedEmail: 'Diese E-Mail-Adresse ist unvollständig. Beispiel: name@buero.at',
+    sending: 'Wird gesendet …',
     noteBefore:
       'Pflichtfelder sind mit * markiert. Wir verwenden Ihre Angaben nur, um Ihre Anfrage zu beantworten. Mehr dazu in der',
     noteLink: 'Datenschutzerklärung',
@@ -48,7 +59,7 @@ const en: typeof de = {
   },
   hero: {
     title: 'Contact.',
-    text: 'Questions about {name}, a pilot project or working together? Write to us.',
+    text: 'Write to us.\nWe usually reply within one working day.',
   },
   info: {
     email: 'Email',
@@ -56,15 +67,26 @@ const en: typeof de = {
     addressValue: '{street}, {postalCode} {city}, Austria',
     linkedin: 'LinkedIn',
     linkedinValue: '{name} on LinkedIn',
-    demoLead: 'Would you like to see {name} in your office?',
+  },
+  demo: {
+    title: 'Would you like to see {name}?',
+    text: 'Request a demo directly. We will show you {name} on a real project, with no obligation.',
+    security: 'Questions about data protection and IT are answered under',
   },
   form: {
     name: 'Name *',
     email: 'Email *',
-    emailPlaceholder: 'name@office.at',
-    office: 'Office',
+    emailPlaceholder: 'name@office.com',
+    office: 'Office (optional)',
     officePlaceholder: 'Name of the planning firm',
-    message: 'Message *',
+    message: 'How can we help? *',
+    missing: {
+      name: 'Please enter your name.',
+      email: 'Please enter your email address so that we can reply.',
+      message: 'Please tell us briefly what it is about.',
+    },
+    malformedEmail: 'This email address is incomplete. Example: name@office.com',
+    sending: 'Sending …',
     noteBefore:
       'Required fields are marked with *. We use your details only to answer your enquiry. More on this in the',
     noteLink: 'privacy policy',

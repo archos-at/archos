@@ -14,8 +14,13 @@ export interface Enquiry {
 export const FORMS = ['contact', 'demo'] as const;
 export const TRAP_FIELD = 'website';
 
-const LIMIT = { subject: 200, email: 254, name: 200, label: 80, value: 500, lines: 20, message: 5000 };
+export const LIMIT = { subject: 200, email: 254, name: 200, label: 80, value: 500, lines: 20, message: 5000 };
 const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]+$/;
+
+export function isEmailAddress(value: string): boolean {
+  return EMAIL.test(value.trim());
+}
+
 const LINE_BREAK = /[\r\n]+/g;
 
 function text(value: unknown, max: number): string | undefined {
@@ -42,7 +47,7 @@ export function parseEnquiry(body: unknown): Parsed {
   const email = text(raw.email, LIMIT.email);
   const name = text(raw.name, LIMIT.name);
   const message = text(raw.message ?? '', LIMIT.message);
-  if (!form || !locale || !subject || !email || !EMAIL.test(email) || !name || message === undefined) {
+  if (!form || !locale || !subject || !email || !isEmailAddress(email) || !name || message === undefined) {
     return { ok: false, trap: false };
   }
   if (!Array.isArray(raw.lines) || raw.lines.length > LIMIT.lines) return { ok: false, trap: false };

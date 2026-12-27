@@ -7,6 +7,7 @@ import LogoRow from '../components/LogoRow.astro';
 import MailForm from '../components/MailForm.astro';
 import Select from '../components/Select.astro';
 import SplitPage from '../components/SplitPage.astro';
+import TextLink from '../components/TextLink.astro';
 import copy from '../i18n/pages/demo';
 import { localePath, type Locale } from '../i18n/paths';
 import { t } from '../i18n/ui';
@@ -44,8 +45,16 @@ const f = c.form;
     <p class="lead" style="margin: var(--space-8) 0 0; max-width: 480px; color: var(--ink);">
       {c.lead}
     </p>
+    <div class="demo-next">
+      <h2 class="heading-3">{c.next.title}</h2>
+      <ol class="body">
+        {c.next.steps.map((step) => <li>{step}</li>)}
+      </ol>
+    </div>
     <div class="ui-split-logos">
+      <p class="demo-logos-label small">{c.logosLabel}</p>
       <LogoRow
+        label={c.logosLabel}
         logos={[
           { src: '/media/pilot-office-gerner-gerner-plus.svg', alt: 'Gerner Gerner Plus', height: 40 },
           { src: '/media/pilot-office-zz-architecture.svg', alt: 'Z/Z architecture', height: 37 },
@@ -56,20 +65,35 @@ const f = c.form;
     </div>
 
     <div slot="aside">
-      <MailForm id="demo" to={identity.email} subject={f.subject} sent={f.sent} delivered={f.delivered} checkbox={f.newsletterMail} locale={locale}>
-        <Input id="demo-first-name" name="first-name" label={f.firstName} placeholder={f.firstNamePlaceholder} autocomplete="given-name" required />
-        <Input id="demo-last-name" name="last-name" label={f.lastName} placeholder={f.lastNamePlaceholder} autocomplete="family-name" required />
-        <Input id="demo-email" name="email" type="email" label={f.email} placeholder={f.emailPlaceholder} autocomplete="email" required />
-        <Input id="demo-office" name="office" label={f.office} placeholder={f.officePlaceholder} autocomplete="organization" required />
-        <Input id="demo-role" name="role" label={f.role} placeholder={f.rolePlaceholder} autocomplete="organization-title" required />
-        <Select id="demo-office-size" name="office-size" label={f.officeSize} options={f.officeSizes} placeholder={f.selectPlaceholder} required />
-        <Select id="demo-country" name="country" label={f.country} options={f.countries} placeholder={f.selectPlaceholder} required />
+      <MailForm id="demo" to={identity.email} subject={f.subject} sent={f.sent} delivered={f.delivered} sending={f.sending} checkbox={f.newsletterMail} locale={locale}>
+        <Input id="demo-name" name="name" label={f.name} placeholder={f.namePlaceholder} autocomplete="name" missing={f.missing.name} required />
+        <Input
+          id="demo-email"
+          name="email"
+          type="email"
+          label={f.email}
+          placeholder={f.emailPlaceholder}
+          autocomplete="email"
+          missing={f.missing.email}
+          malformed={f.malformedEmail}
+          required
+        />
+        <Input id="demo-office" name="office" label={f.office} placeholder={f.officePlaceholder} autocomplete="organization" missing={f.missing.office} required />
+        <Select id="demo-size" name="size" label={f.officeSize} options={f.officeSizes} placeholder={f.selectPlaceholder} missing={f.missing.officeSize} required />
+        <Input id="demo-focus" name="focus" label={f.focus} placeholder={f.focusPlaceholder} multiline rows={3} class="ui-form-full demo-focus" />
         <Checkbox name="newsletter" class="ui-form-full">
           {f.newsletter}
         </Checkbox>
         <div class="ui-form-full">
           <Button type="submit" variant="primary" size="lg" class="ui-btn-block">{f.submit}</Button>
+          <p class="demo-no-obligation small">{f.noObligation}</p>
         </div>
+        <p slot="delivered" class="body">
+          {f.delivered.meanwhile.lead}{' '}
+          <TextLink href={localePath('firms', locale)} cta="demo_sent" ctaLabel="firms">{f.delivered.meanwhile.firms}</TextLink>{' '}
+          {f.delivered.meanwhile.and}{' '}
+          <TextLink href={localePath('security', locale)} cta="demo_sent" ctaLabel="security">{f.delivered.meanwhile.security}</TextLink>.
+        </p>
       </MailForm>
     </div>
 
