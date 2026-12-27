@@ -35,7 +35,7 @@ function observeRoom(documentId: string, organizationId: string, events: Readonl
   const key = rosterKey(organizationId, documentChannelKey(documentId))
   for (const raw of events) {
     const event = raw as RoomEvent
-    if (event.kind === 'annotations.changed' || event.kind === 'content.changed' || event.kind === 'standing.changed' || event.kind === 'bin.changed' || event.kind === 'name.changed') continue
+    if (event.kind === 'annotations.changed' || event.kind === 'drawings.changed' || event.kind === 'content.changed' || event.kind === 'standing.changed' || event.kind === 'bin.changed' || event.kind === 'name.changed') continue
     if (event.kind === 'presence') {
       if (event.state === 'gone') forgetRosterPeer(key, event.peer.peerId)
       else noteRosterPeer(key, event.peer, event.ttlMs)

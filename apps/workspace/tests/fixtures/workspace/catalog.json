@@ -1141,11 +1141,11 @@
   {
    "name": "document-read",
    "domain": "documents",
-   "summary": "Read what a document holds: a text file’s text, what was seen on a drawing, its building model, the rooms of a PDF drawing",
-   "description": "What one document holds, read from the stored file (`id`, a document id from document-list, workspace-search or document-find), by `how`. The passages of any document: passage-read or knowledge-search; a page as an image: document-look. `text` the text of a plain text, Markdown or CSV file (any other type answers 415, naming where to read it). `page` a wiki page with its links, before you edit it. `page-sources` the sources a wiki page cites, and which quotes no longer stand there. `visual` what the visual reading saw on the pages of a drawing or image. `model` the building model record behind an IFC document (question the model with bim-model-query). `rooms` the rooms read on each page of a PDF drawing’s current version, with outline, area and how it was measured. `rooms-export` those rooms as an Excel room list.",
+   "summary": "Read what a document holds: a text file’s text, what was seen on a drawing, its building model, the rooms of a PDF drawing, what was drawn over a plan",
+   "description": "What one document holds, read from the stored file (`id`, a document id from document-list, workspace-search or document-find), by `how`. The passages of any document: passage-read or knowledge-search; a page as an image: document-look. `text` the text of a plain text, Markdown or CSV file (any other type answers 415, naming where to read it). `page` a wiki page with its links, before you edit it. `page-sources` the sources a wiki page cites, and which quotes no longer stand there. `visual` what the visual reading saw on the pages of a drawing or image. `model` the building model record behind an IFC document (question the model with bim-model-query). `rooms` the rooms read on each page of a PDF drawing’s current version, with outline, area and how it was measured. `rooms-export` those rooms as an Excel room list. `drawings` what people and the agent drew over a plan, on the current version or an older one.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"document-read\",\"domain\":\"documents\",\"summary\":\"Read what a document holds: a text file’s text, what was seen on a drawing, its building model, the rooms of a PDF drawing\",\"description\":\"What one document holds, read from the stored file (`id`, a document id from document-list, workspace-search or document-find), by `how`. The passages of any document: passage-read or knowledge-search; a page as an image: document-look. `text` the text of a plain text, Markdown or CSV file (any other type answers 415, naming where to read it). `page` a wiki page with its links, before you edit it. `page-sources` the sources a wiki page cites, and which quotes no longer stand there. `visual` what the visual reading saw on the pages of a drawing or image. `model` the building model record behind an IFC document (question the model with bim-model-query). `rooms` the rooms read on each page of a PDF drawing’s current version, with outline, area and how it was measured. `rooms-export` those rooms as an Excel room list.\",\"annotations\":{\"title\":\"Read what a document holds: a text file’s text, what was seen on a drawing, its building model, the rooms of a PDF drawing\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"how\",\"variants\":{\"text\":\"Read a text file’s contents\",\"page\":\"Read a wiki page with its links and backlinks\",\"page-sources\":\"Check the sources a wiki page cites: which quotes still stand\",\"visual\":\"Read what ARCHOS saw on a drawing or image\",\"model\":\"Read the building model of an IFC document\",\"rooms\":\"List the rooms read on the pages of a PDF drawing\",\"rooms-export\":\"Export the rooms read on a PDF drawing as an Excel room list\",\"calibrations\":\"List the calibrations of a PDF drawing\",\"measure\":\"Measure lengths, areas and rooms, or count a symbol, on a page of a PDF drawing\"},\"next\":\"describe-operation with { name: \\\"document-read\\\", variant: <how> } shows one how's input.\",\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A variant that answers a file: A file: an MCP resource item (base64, up to 5 MiB) beside a one-line text, or a time-limited resource_link.\",\"inputSchema\":{\"type\":\"object\",\"description\":\"The other fields depend on the how and stand beside it; describe-operation with variant shows them.\",\"properties\":{\"how\":{\"type\":\"string\",\"enum\":[\"text\",\"page\",\"page-sources\",\"visual\",\"model\",\"rooms\",\"rooms-export\",\"calibrations\",\"measure\"]}},\"required\":[\"how\"]}}",
+   "describe": "{\"name\":\"document-read\",\"domain\":\"documents\",\"summary\":\"Read what a document holds: a text file’s text, what was seen on a drawing, its building model, the rooms of a PDF drawing, what was drawn over a plan\",\"description\":\"What one document holds, read from the stored file (`id`, a document id from document-list, workspace-search or document-find), by `how`. The passages of any document: passage-read or knowledge-search; a page as an image: document-look. `text` the text of a plain text, Markdown or CSV file (any other type answers 415, naming where to read it). `page` a wiki page with its links, before you edit it. `page-sources` the sources a wiki page cites, and which quotes no longer stand there. `visual` what the visual reading saw on the pages of a drawing or image. `model` the building model record behind an IFC document (question the model with bim-model-query). `rooms` the rooms read on each page of a PDF drawing’s current version, with outline, area and how it was measured. `rooms-export` those rooms as an Excel room list. `drawings` what people and the agent drew over a plan, on the current version or an older one.\",\"annotations\":{\"title\":\"Read what a document holds: a text file’s text, what was seen on a drawing, its building model, the rooms of a PDF drawing, what was drawn over a plan\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"how\",\"variants\":{\"text\":\"Read a text file’s contents\",\"page\":\"Read a wiki page with its links and backlinks\",\"page-sources\":\"Check the sources a wiki page cites: which quotes still stand\",\"visual\":\"Read what ARCHOS saw on a drawing or image\",\"model\":\"Read the building model of an IFC document\",\"rooms\":\"List the rooms read on the pages of a PDF drawing\",\"rooms-export\":\"Export the rooms read on a PDF drawing as an Excel room list\",\"drawings\":\"List the drawings people and the agent made on a plan\",\"calibrations\":\"List the calibrations of a PDF drawing\",\"measure\":\"Measure lengths, areas and rooms, or count a symbol, on a page of a PDF drawing\"},\"next\":\"describe-operation with { name: \\\"document-read\\\", variant: <how> } shows one how's input.\",\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A variant that answers a file: A file: an MCP resource item (base64, up to 5 MiB) beside a one-line text, or a time-limited resource_link.\",\"inputSchema\":{\"type\":\"object\",\"description\":\"The other fields depend on the how and stand beside it; describe-operation with variant shows them.\",\"properties\":{\"how\":{\"type\":\"string\",\"enum\":[\"text\",\"page\",\"page-sources\",\"visual\",\"model\",\"rooms\",\"rooms-export\",\"drawings\",\"calibrations\",\"measure\"]}},\"required\":[\"how\"]}}",
    "describeText": "document-read: {summary}. It reads. Area: documents.\n\n{description}\n\nValues of how:\n{values}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A variant that answers a file: A file: an MCP resource item (base64, up to 5 MiB) beside a one-line text, or a time-limited resource_link.\n\ndescribe-operation with { name: \"document-read\", variant: <how> } shows one how's input.",
    "discriminator": "how",
    "defaultValue": null,
@@ -1240,6 +1240,19 @@
      },
      "describe": "{\"name\":\"document-read\",\"variant\":\"rooms-export\",\"domain\":\"documents\",\"summary\":\"Export the rooms read on a PDF drawing as an Excel room list\",\"description\":\"The rooms read on the current version, or one `page`, as an xlsx room list with areas, stamps, storeys and totals (outdoor rooms apart, rooms of a changed scale left out). Refused while no page is read (409, `not-read`).\",\"annotations\":{\"title\":\"Export the rooms read on a PDF drawing as an Excel room list\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"answer\":\"A file: an MCP resource item (base64, up to 5 MiB) beside a one-line text, or a time-limited resource_link.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"how\":{\"type\":\"string\",\"const\":\"rooms-export\",\"description\":\"Export the rooms read on a PDF drawing as an Excel room list\"},\"id\":{\"type\":\"string\",\"description\":\"The document id.\"},\"page\":{\"description\":\"Only this page.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":100000}},\"required\":[\"how\",\"id\"],\"additionalProperties\":false}}",
      "describeText": "document-read, variant rooms-export: {summary}. It reads. Area: documents.\n\n{description}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: A file: an MCP resource item (base64, up to 5 MiB) beside a one-line text, or a time-limited resource_link."
+    },
+    "drawings": {
+     "summary": "List the drawings people and the agent made on a plan",
+     "domains": [
+      "review"
+     ],
+     "readOnly": true,
+     "destructive": false,
+     "routes": {
+      "any": "plan-drawing-list"
+     },
+     "describe": "{\"name\":\"document-read\",\"variant\":\"drawings\",\"domain\":\"documents\",\"summary\":\"List the drawings people and the agent made on a plan\",\"description\":\"The drawings over the pages of one version, with author, page and Excalidraw `elements`: `form` `skeleton` is what drawing-change `act: draw` takes, `scene` a person’s own hand, in thousandths of the page width both ways. `versions` names every version of this plan, and of the plans it replaced, that was drawn on.\",\"annotations\":{\"title\":\"List the drawings people and the agent made on a plan\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"how\":{\"type\":\"string\",\"const\":\"drawings\",\"description\":\"List the drawings people and the agent made on a plan\"},\"id\":{\"type\":\"string\",\"description\":\"The document id.\"},\"versionId\":{\"description\":\"A version from `versions`; default the current one.\",\"type\":\"string\",\"format\":\"uuid\"},\"page\":{\"type\":\"integer\",\"minimum\":1},\"limit\":{\"description\":\"Default 50, max 200.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":200},\"cursor\":{\"type\":\"string\",\"maxLength\":64}},\"required\":[\"how\",\"id\"],\"additionalProperties\":false}}",
+     "describeText": "document-read, variant drawings: {summary}. It reads. Area: documents.\n\n{description}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more."
     },
     "calibrations": {
      "summary": "List the calibrations of a PDF drawing",
@@ -3176,12 +3189,12 @@
   {
    "name": "drawing-change",
    "domain": "review",
-   "summary": "Work on the rooms of a PDF drawing: read a page’s rooms, keep the rooms a measurement detected",
-   "description": "Changes the rooms kept on the current version of a PDF drawing (`id`, a document id). `act`: `rooms-read` reads one page’s rooms once and keeps them; `rooms-keep` keeps rooms a measurement detected, each a polygon with its area. Read the rooms kept with document-read `how: rooms`; the scale of a drawing: drawing-calibration-change.",
+   "summary": "Draw over a plan, or work on its rooms: read a page’s rooms, keep the rooms a measurement detected",
+   "description": "Changes what lies over a plan (`id`, a document id), by `act`; what is there: document-read. The scale of a drawing: drawing-calibration-change. `rooms-read` reads one page’s rooms once and keeps them. `rooms-keep` keeps rooms a measurement detected, each a polygon with its area. `draw` lays an Excalidraw drawing over a page of one version. `drawings-copy` copies an older version’s drawings onto this one. `drawing-delete` removes one drawing for good.",
    "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"drawing-change\",\"domain\":\"review\",\"summary\":\"Work on the rooms of a PDF drawing: read a page’s rooms, keep the rooms a measurement detected\",\"description\":\"Changes the rooms kept on the current version of a PDF drawing (`id`, a document id). `act`: `rooms-read` reads one page’s rooms once and keeps them; `rooms-keep` keeps rooms a measurement detected, each a polygon with its area. Read the rooms kept with document-read `how: rooms`; the scale of a drawing: drawing-calibration-change.\",\"annotations\":{\"title\":\"Work on the rooms of a PDF drawing: read a page’s rooms, keep the rooms a measurement detected\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"act\",\"variants\":{\"rooms-read\":\"Read every room of a page of a PDF drawing\",\"rooms-keep\":\"Keep detected rooms of a PDF drawing on the sheet\",\"room-correct\":\"Correct a room’s outline on a PDF drawing\",\"room-revert\":\"Undo the latest correction of a room on a PDF drawing\"},\"next\":\"describe-operation with { name: \\\"drawing-change\\\", variant: <act> } shows one act's input.\",\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more.\",\"inputSchema\":{\"type\":\"object\",\"description\":\"The other fields depend on the act and stand beside it; describe-operation with variant shows them.\",\"properties\":{\"act\":{\"type\":\"string\",\"enum\":[\"rooms-read\",\"rooms-keep\",\"room-correct\",\"room-revert\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\"]}}",
-   "describeText": "drawing-change: {summary}. It writes. Area: review.\n\n{description}\n\nValues of act:\n{values}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more.\n\ndescribe-operation with { name: \"drawing-change\", variant: <act> } shows one act's input.",
+   "destructive": true,
+   "describe": "{\"name\":\"drawing-change\",\"domain\":\"review\",\"summary\":\"Draw over a plan, or work on its rooms: read a page’s rooms, keep the rooms a measurement detected\",\"description\":\"Changes what lies over a plan (`id`, a document id), by `act`; what is there: document-read. The scale of a drawing: drawing-calibration-change. `rooms-read` reads one page’s rooms once and keeps them. `rooms-keep` keeps rooms a measurement detected, each a polygon with its area. `draw` lays an Excalidraw drawing over a page of one version. `drawings-copy` copies an older version’s drawings onto this one. `drawing-delete` removes one drawing for good.\",\"annotations\":{\"title\":\"Draw over a plan, or work on its rooms: read a page’s rooms, keep the rooms a measurement detected\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"destructiveWhen\":\"act: drawing-delete\",\"sensitivity\":null,\"discriminator\":\"act\",\"variants\":{\"rooms-read\":\"Read every room of a page of a PDF drawing\",\"rooms-keep\":\"Keep detected rooms of a PDF drawing on the sheet\",\"room-correct\":\"Correct a room’s outline on a PDF drawing\",\"room-revert\":\"Undo the latest correction of a room on a PDF drawing\",\"draw\":\"Draw over a page of a plan\",\"drawings-copy\":\"Copy the drawings of an older version onto this one\",\"drawing-delete\":\"Remove a drawing from a plan (destructive)\"},\"next\":\"describe-operation with { name: \\\"drawing-change\\\", variant: <act> } shows one act's input.\",\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more.\",\"inputSchema\":{\"type\":\"object\",\"description\":\"The other fields depend on the act and stand beside it; describe-operation with variant shows them.\",\"properties\":{\"act\":{\"type\":\"string\",\"enum\":[\"rooms-read\",\"rooms-keep\",\"room-correct\",\"room-revert\",\"draw\",\"drawings-copy\",\"drawing-delete\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\"]}}",
+   "describeText": "drawing-change: {summary}. It writes, destroys with act: drawing-delete. Area: review.\n\n{description}\n\nValues of act:\n{values}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more.\n\ndescribe-operation with { name: \"drawing-change\", variant: <act> } shows one act's input.",
    "discriminator": "act",
    "defaultValue": null,
    "variants": {
@@ -3236,6 +3249,45 @@
      },
      "describe": "{\"name\":\"drawing-change\",\"variant\":\"room-revert\",\"domain\":\"review\",\"summary\":\"Undo the latest correction of a room on a PDF drawing\",\"description\":\"Undoes a room’s latest correction, back to the one before or the read outline. An older one is refused (409, `not-latest`), as is a room changed since `expectedRevision` (409, `room-changed`). Returns the room.\",\"annotations\":{\"title\":\"Undo the latest correction of a room on a PDF drawing\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"room-revert\",\"description\":\"Undo the latest correction of a room on a PDF drawing\"},\"id\":{\"type\":\"string\",\"description\":\"The document id.\"},\"roomId\":{\"type\":\"string\",\"description\":\"From document-read `how: rooms`.\"},\"correctionId\":{\"type\":\"string\",\"description\":\"The room’s `correction.id` in document-read `how: rooms`.\"},\"expectedRevision\":{\"description\":\"The `revision` read.\",\"type\":\"integer\",\"minimum\":1},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\",\"id\",\"roomId\",\"correctionId\"],\"additionalProperties\":false}}",
      "describeText": "drawing-change, variant room-revert: {summary}. It writes. Area: review.\n\n{description}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more."
+    },
+    "draw": {
+     "summary": "Draw over a page of a plan",
+     "domains": [
+      "review"
+     ],
+     "readOnly": false,
+     "destructive": false,
+     "routes": {
+      "any": "plan-drawing-draw"
+     },
+     "describe": "{\"name\":\"drawing-change\",\"variant\":\"draw\",\"domain\":\"review\",\"summary\":\"Draw over a page of a plan\",\"description\":\"Lays a drawing over one page of one version (`versionId`, default the current one), marked with who drew it. It is not an issue: nobody has to answer it, and the file stays as it is. Returns the drawing.\",\"annotations\":{\"title\":\"Draw over a page of a plan\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"draw\",\"description\":\"Draw over a page of a plan\"},\"id\":{\"type\":\"string\",\"description\":\"The document id.\"},\"versionId\":{\"description\":\"Default the current version.\",\"type\":\"string\",\"format\":\"uuid\"},\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100000},\"title\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120},\"elements\":{\"minItems\":1,\"maxItems\":150,\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":{}},\"description\":\"Excalidraw skeletons over the page: `x` and `width` in thousandths of the page width, `y` and `height` of the page height, from the top left. `rectangle`, `ellipse`, `diamond`, `arrow`, `line` (`points` relative to `x`, `y`), `text`.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\",\"id\",\"page\",\"elements\"],\"additionalProperties\":false,\"examples\":[{\"act\":\"draw\",\"id\":\"5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e\",\"page\":1,\"title\":\"Escape route\",\"elements\":[{\"type\":\"rectangle\",\"x\":230,\"y\":465,\"width\":440,\"height\":82,\"strokeColor\":\"#7048e8\"},{\"type\":\"text\",\"x\":310,\"y\":560,\"text\":\"Escape route 1.20 m\",\"strokeColor\":\"#7048e8\"}]}]}}",
+     "describeText": "drawing-change, variant draw: {summary}. It writes. Area: review.\n\n{description}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more."
+    },
+    "drawings-copy": {
+     "summary": "Copy the drawings of an older version onto this one",
+     "domains": [
+      "review"
+     ],
+     "readOnly": false,
+     "destructive": false,
+     "routes": {
+      "any": "plan-drawing-copy"
+     },
+     "describe": "{\"name\":\"drawing-change\",\"variant\":\"drawings-copy\",\"domain\":\"review\",\"summary\":\"Copy the drawings of an older version onto this one\",\"description\":\"Copies every drawing of an older version (`from`, an entry of document-read `how: drawings`); those copied before are left out.\",\"annotations\":{\"title\":\"Copy the drawings of an older version onto this one\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"drawings-copy\",\"description\":\"Copy the drawings of an older version onto this one\"},\"id\":{\"type\":\"string\",\"description\":\"The document id.\"},\"from\":{\"type\":\"object\",\"properties\":{\"documentId\":{\"type\":\"string\",\"format\":\"uuid\"},\"versionId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"documentId\",\"versionId\"],\"additionalProperties\":false,\"description\":\"An entry of `versions`.\"},\"versionId\":{\"description\":\"Default the current version.\",\"type\":\"string\",\"format\":\"uuid\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\",\"id\",\"from\"],\"additionalProperties\":false}}",
+     "describeText": "drawing-change, variant drawings-copy: {summary}. It writes; sending it twice changes nothing more. Area: review.\n\n{description}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more."
+    },
+    "drawing-delete": {
+     "summary": "Remove a drawing from a plan",
+     "domains": [
+      "review"
+     ],
+     "readOnly": false,
+     "destructive": true,
+     "routes": {
+      "any": "plan-drawing-delete"
+     },
+     "describe": "{\"name\":\"drawing-change\",\"variant\":\"drawing-delete\",\"domain\":\"review\",\"summary\":\"Remove a drawing from a plan\",\"description\":\"Removes one drawing for good: your own, or one the agent made.\",\"annotations\":{\"title\":\"Remove a drawing from a plan\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"drawing-delete\",\"description\":\"Remove a drawing from a plan\"},\"id\":{\"type\":\"string\",\"description\":\"The document id.\"},\"drawingId\":{\"type\":\"string\",\"description\":\"From document-read `how: drawings`.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\",\"id\",\"drawingId\"],\"additionalProperties\":false}}",
+     "describeText": "drawing-change, variant drawing-delete: {summary}. It destroys; sending it twice changes nothing more. Area: review.\n\n{description}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more."
     }
    }
   },
@@ -7021,8 +7073,8 @@
    "mail-topic-change",
    "design-system-change",
    "design-system-get",
-   "base-knowledge-change",
    "project-update",
+   "base-knowledge-change",
    "skill-change"
   ],
   "inbox unread": [
@@ -7103,8 +7155,8 @@
    "project-create",
    "task-change",
    "document-list",
-   "inbound-mail-change",
    "skill-change",
+   "inbound-mail-change",
    "people-list",
    "design-system-change",
    "folder-list"
@@ -7119,7 +7171,7 @@
    "people-list",
    "folder-list",
    "document-list",
-   "task-change"
+   "file-run-start"
   ],
   "document versions": [
    "document-version-get",
@@ -7128,10 +7180,10 @@
    "document-version-change",
    "people-list",
    "document-upload",
+   "document-read",
    "document-version-decide",
    "issue-get",
-   "document-reingest",
-   "document-list"
+   "document-reingest"
   ],
   "Fassungen eines Dokuments": [
    "document-version-get",
@@ -7139,11 +7191,11 @@
    "people-list",
    "document-version-decide",
    "document-version-change",
+   "document-read",
    "document-get",
    "document-find",
    "document-upload",
-   "document-update",
-   "passage-read"
+   "drawing-change"
   ],
   "request review release": [
    "document-update",

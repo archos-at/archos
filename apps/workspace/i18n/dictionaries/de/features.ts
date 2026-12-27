@@ -84,6 +84,7 @@ export const features: typeof en.features = {
       measure: 'Pläne messen',
       measure_scale: 'Maßstab festlegen',
       measure_rooms: 'Räume messen',
+      plan_drawings: 'Auf Pläne zeichnen',
       versions: 'Fassungen vergleichen und freigeben',
       search: 'Suchen',
       filing: 'Dateien einsortieren',

@@ -72,6 +72,7 @@ export type ServerEvent =
   // Measuring from drawings (ADR-0183): a person's calibration set or withdrawn, and any proposal decided.
   | 'drawing_calibration_set'
   | 'drawing_calibration_withdrawn'
+  | 'plan_drawing_changed'
   | 'document_rooms_read'
   | 'document_room_corrected'
   | 'report_exported'

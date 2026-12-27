@@ -2892,6 +2892,13 @@
       "when": 1798377300000,
       "tag": "0412_skills_work_as_they_say",
       "breakpoints": true
+    },
+    {
+      "idx": 413,
+      "version": "7",
+      "when": 1798377400000,
+      "tag": "0413_plan_drawings",
+      "breakpoints": true
     }
   ]
 }

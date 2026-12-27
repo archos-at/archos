@@ -11,6 +11,7 @@ import { modelMarkOperations } from './model-marks'
 import { pageOperations } from './pages'
 import { reviewOperations } from './review'
 import { reviewMeetingOperations } from './review-meetings'
+import { planDrawingOperations } from './plan-drawings'
 import { projectIssueOperations } from './project-issues'
 import { routesNamed } from './route-named'
 import { sheetRevisionOperations } from './sheet-revisions'
@@ -28,6 +29,7 @@ const ROUTES = [
   ...modelMarkOperations,
   ...sitePhotoOperations,
   ...documentRoomOperations,
+  ...planDrawingOperations,
   ...bimOperations,
   ...conversationsOperations,
   ...collaborationOperations,
@@ -275,12 +277,17 @@ export const bimCheckChange = mergeOperations({
 export const drawingChange = mergeOperations({
   name: 'drawing-change',
   domain: 'review',
-  summary: 'Work on the rooms of a PDF drawing: read a page’s rooms, keep the rooms a measurement detected',
+  summary: 'Draw over a plan, or work on its rooms: read a page’s rooms, keep the rooms a measurement detected',
   description:
-    'Changes the rooms kept on the current version of a PDF drawing (`id`, a document id). `act`: ' +
-    '`rooms-read` reads one page’s rooms once and keeps them; `rooms-keep` keeps rooms a measurement detected, each ' +
-    'a polygon with its area. Read the rooms kept with document-read `how: rooms`; the scale of a drawing: ' +
+    'Changes what lies over a plan (`id`, a document id), by `act`; what is there: document-read. The scale of a drawing: ' +
     'drawing-calibration-change.',
+  valueText: {
+    draw: '`draw` lays an Excalidraw drawing over a page of one version.',
+    'drawings-copy': '`drawings-copy` copies an older version’s drawings onto this one.',
+    'drawing-delete': '`drawing-delete` removes one drawing for good.',
+    'rooms-read': '`rooms-read` reads one page’s rooms once and keeps them.',
+    'rooms-keep': '`rooms-keep` keeps rooms a measurement detected, each a polygon with its area.',
+  },
   discriminator: 'act',
   variants: routesNamed(ROUTES, MERGED_ROUTES['drawing-change']),
 })

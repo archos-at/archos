@@ -20,6 +20,8 @@ import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from '
 import { offersWords } from './plan-tools'
 import { TouchHint } from './plan-hint'
 import { PlaceOffView } from './place-off-view'
+import { DrawingsLayer } from '../../plan-drawings/drawings-layer'
+import { DrawingStage } from '../../plan-drawings/drawing-stage'
 import { PlanRail } from './plan-rail'
 import { useSheetMenuHost } from './use-sheet-menu-host'
 import { DeskMenu, type DeskSpot } from './desk-menu'
@@ -183,7 +185,7 @@ function PlanText({ state, fileMenu }: { state: DocumentViewState; fileMenu: rea
 }
 
 function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewState; meeting: ViewMeeting; well: HTMLElement | null; fileMenu: readonly ActionMenuEntry[] }): JSX.Element {
-  const { actions, calibration, changes, file, fileView, linkedLocus, plan, review, rooms, reportedPage, sentTo, shownFinding, shownPage, viewPage, viewerTarget } = state
+  const { actions, calibration, changes, drawings, file, fileView, linkedLocus, plan, review, rooms, reportedPage, sentTo, shownFinding, shownPage, viewPage, viewerTarget } = state
   const { see } = rooms
   useEffect(() => {
     if (reportedPage !== null) see(reportedPage)
@@ -280,6 +282,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
           interactive
             ? (page) => (
                 <>
+                  {review.revisions.isCurrent && <DrawingsLayer page={page} drawings={drawings} />}
                   {state.comparison?.page === page ? (
                     <PlanComparisonLayer page={page} comparison={state.comparison} newer={compared} isNamedElsewhere={stepsThroughChanges} inert={!looking(fileView.state)} />
                   ) : (
@@ -299,7 +302,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
             : undefined
         }
         stageCorner={
-          interactive && !(narrow && (measuring || asking)) && !questionNamesTheSheet ? (
+          interactive && drawings.page === null && !(narrow && (measuring || asking)) && !questionNamesTheSheet ? (
             <div className="flex flex-wrap items-center gap-1">
               <IndexChip file={file} review={review} changes={changes} onOpenDocument={state.onOpenDocument} />
               {review.revisions.isCurrent && (
@@ -316,7 +319,8 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
           <>
             {stepsThroughChanges && state.comparison && !awaitsSheet && <PlanComparisonSteps comparison={state.comparison} />}
             {state.answer && interactive && <PlaceOffView answer={state.answer} />}
-            {wordsShown && !stepsThroughChanges && <PlanRail state={state} footPx={wide ? 0 : coveredFoot} />}
+            {drawings.page !== null && <DrawingStage key={drawings.page} page={drawings.page} drawings={drawings} well={well} />}
+            {wordsShown && !stepsThroughChanges && drawings.page === null && <PlanRail state={state} footPx={wide ? 0 : coveredFoot} />}
             {desk && marks.menu && <DeskMenu at={desk} state={state} host={marks.menu} onClose={() => setDesk(null)} />}
           </>
         }

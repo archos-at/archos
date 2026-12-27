@@ -3,6 +3,7 @@ import { baseKnowledgeOperations } from './base-knowledge'
 import { bimOperations } from './bim'
 import { conversationsOperations } from './conversations'
 import { documentRoomOperations } from './document-rooms'
+import { planDrawingOperations } from './plan-drawings'
 import { documentsOperations } from './documents'
 import { foldersOperations } from './folders'
 import { MERGED_ROUTES } from './merged-routes'
@@ -19,6 +20,7 @@ const ROUTES = [
   ...foldersOperations,
   ...reviewOperations,
   ...documentRoomOperations,
+  ...planDrawingOperations,
   ...sheetRevisionOperations,
   ...bimOperations,
   ...baseKnowledgeOperations,
@@ -74,7 +76,7 @@ export const documentGet = mergeOperations({
 export const documentRead = mergeOperations({
   name: 'document-read',
   domain: 'documents',
-  summary: 'Read what a document holds: a text file’s text, what was seen on a drawing, its building model, the rooms of a PDF drawing',
+  summary: 'Read what a document holds: a text file’s text, what was seen on a drawing, its building model, the rooms of a PDF drawing, what was drawn over a plan',
   description:
     `What one document holds, read from the stored file (${DOCUMENT_ID}), by \`how\`. The passages of any ` +
     'document: passage-read or knowledge-search; a page as an image: document-look.',
@@ -86,6 +88,7 @@ export const documentRead = mergeOperations({
     model: '`model` the building model record behind an IFC document (question the model with bim-model-query).',
     rooms: '`rooms` the rooms read on each page of a PDF drawing’s current version, with outline, area and how it was measured.',
     'rooms-export': '`rooms-export` those rooms as an Excel room list.',
+    drawings: '`drawings` what people and the agent drew over a plan, on the current version or an older one.',
   },
   discriminator: 'how',
   variants: routesNamed(ROUTES, MERGED_ROUTES['document-read']),

@@ -30,6 +30,10 @@ interface Exemption {
 }
 
 const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
+  'PUT /api/documents/[id]/drawings': {
+    category: 'other',
+    reason: 'the canvas saving a person’s own hand on a page; an agent draws beside it with drawing-change `act: draw`',
+  },
   'GET /api/cad/connection': {
     category: 'other',
     reason: 'the person’s own machines, for their settings; an agent reads what is open on them through cad-read `view: status`',

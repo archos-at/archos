@@ -1936,6 +1936,20 @@
     "document-rooms-export"
    ]
   },
+  "document-read#drawings": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "plan-drawing-list"
+   ]
+  },
   "document-read#calibrations": {
    "kind": "variant",
    "domain": "review",
@@ -4156,6 +4170,48 @@
    "reason": null,
    "routes": [
     "document-room-correction-revert"
+   ]
+  },
+  "drawing-change#draw": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from",
+   "routes": [
+    "plan-drawing-draw"
+   ]
+  },
+  "drawing-change#drawings-copy": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "plan-drawing-copy"
+   ]
+  },
+  "drawing-change#drawing-delete": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "plan-drawing-delete"
    ]
   },
   "drawing-calibration-change#set": {
