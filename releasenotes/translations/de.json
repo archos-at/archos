@@ -6452,6 +6452,10 @@
     "de": "Im 3D-Modell befinden sich Messen, Schnitt und Anmerkung jetzt wie im Plan in einer Leiste am rechten Rand. Beim Messen folgt die nächste Klickanweisung Ihrem Mauszeiger."
   },
   {
+    "en": "In the ARCHOS window inside Archicad, the menu now holds only your chats, the switch to another project and the Archicad connection. Mail, files, settings and the office pages are in the browser, so the window stays a chat beside your drawing.",
+    "de": "Im ARCHOS-Fenster in Archicad umfasst das Menü jetzt nur noch Ihre Chats, den Wechsel zu einem anderen Projekt und die Archicad-Verbindung. Mail, Dateien, Einstellungen und die Seiten Ihres Büros finden Sie im Browser, sodass das Fenster als Chat neben Ihrer Zeichnung bleibt."
+  },
+  {
     "en": "In the Archicad palette, a table of rooms or elements now stays a table with its columns side by side when a long word does not fit its column, and becomes a list only when the columns truly cannot fit.",
     "de": "In der Archicad-Palette bleibt eine Tabelle mit Räumen oder Elementen auch dann eine Tabelle mit nebeneinanderstehenden Spalten, wenn ein langes Wort nicht in seine Spalte passt, und wird erst dann zur Liste, wenn für die Spalten tatsächlich nicht genug Platz ist."
   },
@@ -13390,6 +13394,10 @@
   {
     "en": "You can now download several selected files, or a whole folder with its subfolders, as one ZIP from a project's files, the Archiv or Meine Ablage: choose „Als ZIP herunterladen“ and the file arrives once it is prepared, with your folders and file names as you see them.",
     "de": "Sie können jetzt mehrere ausgewählte Dateien oder einen ganzen Ordner mit Unterordnern aus den Projektdateien, dem Archiv oder „Meine Ablage“ als ZIP herunterladen: Wählen Sie „Als ZIP herunterladen“. Sobald die Datei vorbereitet ist, wird sie mit den Ordnern und Dateinamen so heruntergeladen, wie Sie sie sehen."
+  },
+  {
+    "en": "You can now draw by hand on a plan: the pencil beside it opens the drawing tools, and the switch \"Zeichnungen\" on the plan hides and shows what was drawn, by you, your colleagues or the agent. Drawings belong to a version; those of older versions can be laid over the current plan, faded, and taken over.",
+    "de": "Sie können jetzt von Hand auf einem Plan zeichnen: Über den Stift daneben öffnen Sie die Zeichenwerkzeuge. Mit dem Schalter „Zeichnungen“ auf dem Plan blenden Sie die Zeichnungen aus und ein, die Sie, Ihre Kolleginnen und Kollegen oder der Agent erstellt haben. Zeichnungen gehören zu einer Version; Zeichnungen älterer Versionen können Sie abgeblendet über den aktuellen Plan legen und übernehmen."
   },
   {
     "en": "You can now edit or delete your own reply in an Anmerkung's thread while the Anmerkung is open and Piloti has not answered it yet. The Postfach follows: it quotes the new words, and a deleted reply leaves the thread's other news and the colleagues the Anmerkung still asks untouched.",
