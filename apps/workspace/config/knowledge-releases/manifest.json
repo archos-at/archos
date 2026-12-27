@@ -12,12 +12,12 @@
       "texts": {}
     },
     {
-      "file": "at-746.json.gz",
+      "file": "at-774.json.gz",
       "countryId": "AT",
-      "seq": 746,
-      "sha256": "5328838178b3c8d453dbc48adf5385b537d95adb4aba158f36853b0d879e3591",
+      "seq": 774,
+      "sha256": "81e43cb1d1ceb9daec9720200516386d3a745d889418025e1ebdd4c2e3e3586c",
       "records": 341,
-      "captures": 106,
+      "captures": 123,
       "texts": {
         "oib-begriffsbestimmungen-2019-text-883955666f89.pdf": {
           "docClass": "oib_definitions",
