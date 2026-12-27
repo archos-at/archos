@@ -1000,11 +1000,11 @@ export const platform = {
       description:
         'Normally {productName} asks you before every change that reaches all offices. What you switch on here, your own agent may do without asking. It holds only for agents connected with your account, and the audit log records each change as handed over.',
       loadError: 'The handovers could not be loaded.',
-      saveError: 'That could not be saved. What applied before still applies.',
+      saveError: 'Saving could not be confirmed. The switches show what applies now.',
       readOnly: 'Only platform owners can hand confirmations over.',
       asks: '{productName} asks you every time.',
       since: 'Handed over since {date}',
-      given: 'Handed over. Your agent will no longer ask for this.',
+      given: 'Handed over. {productName} no longer asks for this. Your agent’s own app may still ask.',
       taken: 'Taken back. {productName} asks you again.',
       confirmTitle: 'Hand this confirmation over?',
       confirmCta: 'Hand over',
@@ -1013,13 +1013,13 @@ export const platform = {
           title: 'Set models, reasoning effort and retrieval',
           hint: 'Applies to all offices at once and can be set back at any time. Prices are not included.',
           confirm:
-            'Your agent can then change default models, reasoning effort and retrieval settings for all offices without asking you first. You can take this back at any time.',
+            'Your agent can then change default models, reasoning effort and retrieval settings for all offices without {productName} asking you first. Its own app may still ask. You can take this back at any time.',
         },
         knowledge_publish: {
           title: 'Publish approved base knowledge',
           hint: 'Only change requests a person approved, first to preview, then to all offices.',
           confirm:
-            'Your agent can then publish approved change requests to all offices without asking you first. Approving stays with you. You can take this back at any time.',
+            'Your agent can then publish approved change requests to all offices without {productName} asking you first. Its own app may still ask. Approving stays with you. You can take this back at any time.',
         },
       },
       always: {

@@ -6,10 +6,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UserSession } from '@/lib/auth/types'
 
-const audit = vi.hoisted(() => ({ record: vi.fn(async (..._args: unknown[]) => undefined) }))
+const audit = vi.hoisted(() => ({ record: vi.fn(async (..._args: unknown[]): Promise<void> => undefined) }))
 const held = vi.hoisted(() => ({ permissions: new Set<string>() }))
 
-vi.mock('@/lib/audit/platform-event', () => ({ recordPlatformAuditEvent: audit.record }))
+vi.mock('@/lib/audit/platform-event', () => ({ recordPlatformAuditEvent: audit.record, recordPlatformAuditEventOrThrow: audit.record }))
 vi.mock('@/lib/authz/platform', () => ({
   hasPlatformPermission: async (_session: unknown, permission: string) => held.permissions.has(permission),
 }))
@@ -52,6 +52,13 @@ describe.skipIf(!url)('what a platform operator hands over, against live Postgre
       expect.objectContaining({ action: 'platform.handover.changed', targetId: 'fleet_settings', metadata: { handedOver: true } }),
       expect.objectContaining({ action: 'platform.handover.changed', targetId: 'fleet_settings', metadata: { handedOver: false } }),
     ])
+  })
+
+  it('hands nothing over that the audit log did not take', async () => {
+    const unrecorded = person('unrecorded')
+    audit.record.mockRejectedValueOnce(new Error('WorkOS is down'))
+    await expect(handover.setHandover(unrecorded, 'fleet_settings', true)).rejects.toThrow('WorkOS is down')
+    expect(await handover.isHandedOver(unrecorded, 'fleet_settings')).toBe(false)
   })
 
   it('stops with the role that may give it', async () => {

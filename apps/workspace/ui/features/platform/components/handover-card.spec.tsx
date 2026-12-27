@@ -50,6 +50,20 @@ describe('HandoverCard', () => {
     expect(writes()[0]?.[1]).toMatchObject({ body: '{"handedOver":false}' })
   })
 
+  test('shows what really applies when the answer to a change got lost', async () => {
+    let stored = false
+    fetchMock.mockImplementation(async (_url, init) => {
+      if (init?.method !== 'PUT') return Response.json(view(stored))
+      stored = true
+      return new Response(null, { status: 502 })
+    })
+    render(<HandoverCard />)
+
+    await userEvent.click(await screen.findByRole('switch', { name: 'Set models, reasoning effort and retrieval' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Hand over' }))
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Set models, reasoning effort and retrieval' })).toBeChecked())
+  })
+
   test('platform support sees the state and cannot change it', async () => {
     fetchMock.mockImplementation(async () => Response.json(view(false)))
     render(

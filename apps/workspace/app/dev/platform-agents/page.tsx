@@ -10,7 +10,7 @@ import { PLATFORM_MCP_RUNBOOK_URL } from '@/features/agent-connect/lib/guide'
 import { HandoverCard } from '@/features/platform/components/handover-card'
 import type { HandoversView } from '@/lib/agent-api/handover-wire'
 
-const HANDOVERS: HandoversView = {
+let shown: HandoversView = {
   handovers: [
     { act: 'fleet_settings', handedOver: true, since: '2026-12-27T14:30:00.000Z' },
     { act: 'knowledge_publish', handedOver: false, since: null },
@@ -24,7 +24,13 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
     const real = window.fetch.bind(window)
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-      return url.startsWith('/api/platform/handovers') ? Response.json(HANDOVERS) : real(input, init)
+      if (!url.startsWith('/api/platform/handovers')) return real(input, init)
+      if (init?.method === 'PUT') {
+        const { handedOver } = JSON.parse(String(init.body)) as { handedOver: boolean }
+        const since = handedOver ? new Date().toISOString() : null
+        shown = { handovers: shown.handovers.map((each) => (url.endsWith(`/${each.act}`) ? { ...each, handedOver, since } : each)) }
+      }
+      return Response.json(shown)
     }
   }
 }

@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { and, eq } from 'drizzle-orm'
-import { recordPlatformAuditEvent } from '@/lib/audit/platform-event'
+import { recordPlatformAuditEvent, recordPlatformAuditEventOrThrow } from '@/lib/audit/platform-event'
 import type { UserSession } from '@/lib/auth/types'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { hasPlatformPermission } from '@/lib/authz/platform'
@@ -21,30 +21,37 @@ export async function handoversOf(userId: string): Promise<HandoversView> {
   return { handovers: HANDOVER_ACTS.map((act) => ({ act, handedOver: since.has(act), since: since.get(act) ?? null })) }
 }
 
+/** Nothing is handed over that the audit log did not take; taking back never waits for it. */
 export async function setHandover(session: UserSession, act: HandoverAct, handedOver: boolean, request?: Request): Promise<HandoversView> {
   requireInTheApp('Handing a confirmation over to an agent, or taking it back,')
-  const changed = await withPlatformAccess(PLATFORM_SCOPE, () =>
-    handedOver
-      ? getDb().insert(platformHandovers).values({ userId: session.userId, act }).onConflictDoNothing().returning({ act: platformHandovers.act })
-      : getDb()
-          .delete(platformHandovers)
-          .where(and(eq(platformHandovers.userId, session.userId), eq(platformHandovers.act, act)))
-          .returning({ act: platformHandovers.act }),
-  )
-  if (changed.length > 0) {
-    await recordPlatformAuditEvent({
-      actor: { userId: session.userId, email: session.email },
-      action: 'platform.handover.changed',
-      targetType: 'platform_handover',
-      targetId: act,
-      metadata: { handedOver },
-      request,
-    })
+  const event = {
+    actor: { userId: session.userId, email: session.email },
+    action: 'platform.handover.changed',
+    targetType: 'platform_handover',
+    targetId: act,
+    metadata: { handedOver },
+    request,
+  } as const
+  if (handedOver) {
+    await withPlatformAccess(PLATFORM_SCOPE, () =>
+      getDb().transaction(async (tx) => {
+        const given = await tx.insert(platformHandovers).values({ userId: session.userId, act }).onConflictDoNothing().returning({ act: platformHandovers.act })
+        if (given.length > 0) await recordPlatformAuditEventOrThrow(event)
+      }),
+    )
+  } else {
+    const taken = await withPlatformAccess(PLATFORM_SCOPE, () =>
+      getDb()
+        .delete(platformHandovers)
+        .where(and(eq(platformHandovers.userId, session.userId), eq(platformHandovers.act, act)))
+        .returning({ act: platformHandovers.act }),
+    )
+    if (taken.length > 0) await recordPlatformAuditEvent(event)
   }
   return handoversOf(session.userId)
 }
 
-/** Read on every call, so taking a handover back or losing the role holds from the next one on. A failed read asks the person. */
+/** Read on every call, so taking a handover back holds from the next one on; losing the role holds once the cached membership expires, as on every platform route. A failed read asks the person. */
 export async function isHandedOver(session: UserSession, act: HandoverAct): Promise<boolean> {
   try {
     const { handovers } = await handoversOf(session.userId)
