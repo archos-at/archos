@@ -80,7 +80,7 @@ On the website the symbol stands where it says something, never as decoration:
 - **The homepage**: beside the founders as a small building on its plan (`RaisedSymbol`: the plan,
   then both walls rise to the symbol; what is drawn around it, shade included, lies on the ground,
   never on the symbol). Never on its own above a heading.
-- **The page on Claude and ChatGPT**: in a box like the app icon, whose edge every line of the drawing leaves from.
+- **The page on Claude and ChatGPT**: in a box like the app icon, from which every line of the drawing fans out.
 - **After an enquiry is sent**: its walls rise above the confirmation.
 - **The page for a wrong address**: one wall stands, the other is an outline.
 - **Drawn pictures of the workspace**: the agent's avatar, as in the workspace.

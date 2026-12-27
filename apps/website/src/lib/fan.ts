@@ -6,7 +6,7 @@ export const BOX = 104
 
 const LINES = 82
 const MARGIN = 8
-const LEAVING = 0.86 * BOX
+const LEAVING = 10
 
 export type LineKind = 'searched' | 'named' | 'found'
 
@@ -22,7 +22,7 @@ const reach = (line: number): number =>
 const drawn = (line: number): { line: number; kind: LineKind; d: string } => ({
   line,
   kind: kindOf(line),
-  d: `M0 ${leavesAt(line)}C300 ${leavesAt(line)} 230 ${heightOf(line)} 540 ${heightOf(line)}H${reach(line)}`,
+  d: `M0 ${leavesAt(line)}C270 ${leavesAt(line)} 230 ${heightOf(line)} 540 ${heightOf(line)}H${reach(line)}`,
 })
 
 export const lines = (): { line: number; kind: LineKind; d: string }[] =>
