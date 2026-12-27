@@ -42,11 +42,14 @@ class PlatformKey:
 class OrgKeys:
     byok: OrgLLMCredential | None = None
     platform: PlatformKey | None = None
+    platform_unavailable: bool = False
 
     def replacement_for(self, sent_key: object) -> str | None:
-        if self.platform is None or sent_key == self.platform.api_key:
-            return None
         if self.byok is not None and sent_key == self.byok.api_key:
+            return None
+        if self.platform_unavailable:
+            raise OrgCredentialUnavailable("the key held for the organization could not be had")
+        if self.platform is None or sent_key == self.platform.api_key:
             return None
         return self.platform.api_key
 
@@ -112,7 +115,11 @@ def _fetch_keys(organization_id: str) -> OrgKeys:
     )
     if not isinstance(payload, dict):
         raise bff_http.BffMalformedResponseError("the credential answer is not an object")
-    return OrgKeys(byok=_byok_of(payload.get("credential")), platform=_platform_key_of(payload.get("platformKey")))
+    return OrgKeys(
+        byok=_byok_of(payload.get("credential")),
+        platform=_platform_key_of(payload.get("platformKey")),
+        platform_unavailable=payload.get("platformKeyUnavailable") is True,
+    )
 
 
 def _remember(organization_id: str, keys: OrgKeys) -> None:

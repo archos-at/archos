@@ -155,6 +155,20 @@ class TestResolveOrgKeys:
         with pytest.raises(OrgCredentialUnavailable):
             resolve_org_keys("org_1")
 
+    def test_our_key_that_cannot_be_had_stops_only_the_calls_that_need_it(self, web):
+        own = {
+            "id": "cred-1",
+            "provider": "openrouter",
+            "baseUrl": "https://openrouter.ai/api/v1",
+            "apiKey": "sk-tenant-key",
+            "keyFingerprint": "deadbeef",
+        }
+        web.answer = {"credential": own, "platformKey": None, "platformKeyUnavailable": True}
+        keys = resolve_org_keys("org_1")
+        assert keys.replacement_for("sk-tenant-key") is None
+        with pytest.raises(OrgCredentialUnavailable):
+            keys.replacement_for("sk-platform")
+
     def test_without_an_internal_token_there_are_no_office_keys(self, web, monkeypatch):
         monkeypatch.delenv("INTERNAL_API_TOKEN")
         assert resolve_org_keys("org_1") == OrgKeys()
