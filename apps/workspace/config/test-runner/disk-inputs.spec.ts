@@ -22,6 +22,9 @@ const SPECS = {
   'globbing-elsewhere.spec.ts': `import { globSync } from 'node:fs'
 it('globs outside the tree', () => expect(globSync('**/*.{spec,test}.ts', { cwd: '/proc/self/fdinfo' })).toEqual([]))
 `,
+  'loading-the-queue-sdk.spec.ts': `import { ConfigLoader } from '@hatchet-dev/typescript-sdk/util/config-loader'
+it('finds no config file', () => expect(ConfigLoader.loadYamlConfig()).toBeUndefined())
+`,
   'reading-a-bun-file.spec.ts': `it('reads through Bun.file', async () => expect(await Bun.file('package.json').text()).toContain('{'))\n`,
 }
 
@@ -66,8 +69,8 @@ describe('a spec file that reads the tree, run under this app’s bunfig', () =>
     expect(run.output).toContain(`${run.spec('reading-a-bun-file.spec.ts')} read 1 path(s) from the tree and declares no`)
   })
 
-  it('passes when it reads what it declares, reads nothing, or globs outside the tree', () => {
-    for (const name of ['declared.spec.ts', 'reading-nothing.spec.ts', 'globbing-elsewhere.spec.ts']) {
+  it('passes when it reads what it declares, reads nothing, globs outside the tree, or loads the queue SDK', () => {
+    for (const name of ['declared.spec.ts', 'reading-nothing.spec.ts', 'globbing-elsewhere.spec.ts', 'loading-the-queue-sdk.spec.ts']) {
       expect(run.output, run.output.slice(-4000)).not.toContain(`${run.spec(name)} read`)
     }
     expect(run.output).toMatch(new RegExp(`\\b${Object.keys(SPECS).length} pass\\b`))

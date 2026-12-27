@@ -31,6 +31,9 @@ export const DECLARATION = /^\s*\/\/\s*@disk-inputs:\s*(.+)$/m
 
 export const SPAWNS = /['"](?:node:)?child_process['"]/
 
+/** The Hatchet SDK probes for its optional config on load. The app configures it from the environment and ships no such file. */
+const SDK_CONFIG = path.join(UI_ROOT, '.hatchet.yaml')
+
 type State = { reads: Set<string>; installed: boolean }
 const KEY = Symbol.for('vitest.disk-inputs')
 const state: State = ((globalThis as Record<symbol, State>)[KEY] ??= { reads: new Set(), installed: false })
@@ -47,6 +50,7 @@ export function asInput(target: unknown): string | null {
   else if (isFileUrl(target)) file = target.pathname
   else return null
   const absolute = path.resolve(file)
+  if (absolute === SDK_CONFIG) return null
   const relative = path.relative(REPO_ROOT, absolute)
   if (relative.startsWith('..') || path.isAbsolute(relative)) return null
   if (/(^|\/)(node_modules|\.next|coverage|\.git|\.disk-inputs)(\/|$)/.test(relative)) return null
