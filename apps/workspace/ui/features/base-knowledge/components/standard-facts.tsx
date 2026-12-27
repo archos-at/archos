@@ -44,7 +44,7 @@ export function StandardFacts({ entry, canManage, onManage, onOpenEdition, onCha
       icon={Library}
       action={
         canManage ? (
-          <Button variant="link" size="sm" className="h-auto p-0" onClick={onManage} data-testid="standard-facts-manage">
+          <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={onManage} data-testid="standard-facts-manage">
             {t('facts.manage')}
           </Button>
         ) : undefined

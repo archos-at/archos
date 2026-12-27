@@ -167,7 +167,7 @@ export function FilesHeaderControls({
     />
   )
   return (
-    <div className={cn('flex min-w-0 flex-1 items-center [&_[data-slot=button]]:text-sm', narrow ? 'gap-2' : 'gap-3')} data-testid="files-controls">
+    <div className={cn('flex min-w-0 flex-1 items-center', narrow ? 'gap-2' : 'gap-3')} data-testid="files-controls">
       {searchField(TOOL_ROW_SEARCH_CLASS)}
       {search.within}
       <div className={cn('ml-auto flex shrink-0 items-center', narrow ? 'gap-2' : 'gap-3')}>

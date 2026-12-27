@@ -432,7 +432,7 @@ export function FilingDialog({
                             type="button"
                             size="sm"
                             variant="secondary"
-                            className="shrink-0 px-2.5 text-xs"
+                            className="shrink-0 px-2.5"
                             onClick={() => {
                               onInclude(line.partId)
                               say(t('filing.overview.included', { name: words.subject(line) }))

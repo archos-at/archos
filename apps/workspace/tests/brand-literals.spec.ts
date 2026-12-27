@@ -558,6 +558,26 @@ describe('a choice sits on its track', () => {
   })
 })
 
+describe('a small button has one text size', () => {
+  const TEXT_SIZE = /^text-(xs|sm|base|lg|xl|name|meta|section|\[[0-9.]+(px|rem)\])$/
+  const COMPACT_HEIGHT = /^h-(5|6|7|\[\d+px\])$/
+  const resizes = (element: Opening): boolean => {
+    const utilities = classesOfAttributes(element).filter(unvaried)
+    const bordered = [undefined, 'default', 'secondary', 'destructive'].includes(stringAttribute(element, 'variant')) && (attributeOf(element, 'variant') === undefined || stringAttribute(element, 'variant') !== undefined)
+    return stringAttribute(element, 'size') === 'sm' && bordered && utilities.some((utility) => TEXT_SIZE.test(utility)) && !utilities.some((utility) => COMPACT_HEIGHT.test(utility))
+  }
+
+  it('a filled or bordered 32px button takes the kit’s size; only one made lower sets its own', () => {
+    const offenders = tsFilesNaming('Button').filter((path) => elementsNamed(parseSourceOnce(path), ['Button']).some(resizes))
+    expect(offenders).toEqual([])
+  })
+
+  it('no row sets the text size of the buttons in it', () => {
+    const offenders = tsFilesNaming('[data-slot=button]').filter((path) => classesOf(path).some((token) => /\[data-slot=button\]\]:text-(xs|sm|base|name|\[\d)/.test(token)))
+    expect(offenders).toEqual([])
+  })
+})
+
 describe('one ramp, one scale', () => {
   const surface = (): string[] => tsFiles().filter(inDateien)
   const offending = (test: (utility: string) => boolean): string[] => surface().filter((path) => classesOf(path).some((token) => test(utilityOf(token))))

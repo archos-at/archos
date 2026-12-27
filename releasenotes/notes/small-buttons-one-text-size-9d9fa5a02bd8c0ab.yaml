@@ -1,0 +1,6 @@
+# area: general
+# date: 2026-12-27
+improvements:
+  - >
+    Small buttons now have the same text size on every page. Before, the same button could be larger in the files than in
+    the e-mail inbox.
