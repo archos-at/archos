@@ -454,6 +454,8 @@ class FixtureBFF:
         conversation: str | None = None,
         answer_message_id: str | None = None,
     ) -> tuple[int, dict[str, Any]] | None:
+        if path == "/api/internal/llm-credential":
+            return 200, {"credential": None, "platformKey": None, "platformKeyUnavailable": False}
         if path == MCP_PATH and (served := self.door.operation(body, conversation, answer_message_id)) is not None:
             return served
         if self.workspace is not None:

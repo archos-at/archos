@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from dataclasses import field
 
 from agent.common import residency
+from agent.common.llm_credentials import OrgCredentialUnavailable
 from agent.common.llm_credentials import OrgLLMCredential
 from agent.common.llm_credentials import get_org_llm_credential_from_context
 from agent.common.llm_provider import LLMProvider
@@ -81,6 +82,8 @@ async def _read_model_overrides() -> dict[str, str]:
 async def _read_org_credential() -> OrgLLMCredential | None:
     try:
         return await asyncio.to_thread(get_org_llm_credential_from_context)
+    except OrgCredentialUnavailable:
+        raise
     except Exception:  # noqa: BLE001 - see above; the env chain still has a credential
         logger.debug("Org-credential lookup failed; continuing without", exc_info=True)
         return None

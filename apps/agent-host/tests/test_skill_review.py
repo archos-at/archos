@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport
 from httpx import AsyncClient
 
+from agent.common.llm_credentials import OrgKeys
 from agent_host.routes.skill_review import MAX_CHECK_CHARS
 from agent_host.routes.skill_review import RULEBOOK_VERSION
 from agent_host.routes.skill_review import SYSTEM_PROMPT
@@ -303,7 +304,7 @@ async def test_byok_credential_from_request_body(app, monkeypatch):
     mock_post = AsyncMock(side_effect=_capture)
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("agent.common.llm_credentials.resolve_org_llm_credential", return_value=byok):
+        with patch("agent.common.llm_credentials.resolve_org_keys", return_value=OrgKeys(byok=byok)):
             with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
                 response = await client.post("/v1/skills/review", json=_body(organization_id="org-1"))
 

@@ -21,6 +21,9 @@ from agent.common.decisions import score
 from agent.common.licensed_text import LICENSED
 from agent.common.licensed_text import LicenceTerms
 from agent.common.licensed_text import licensed_document_scope
+from agent.common.llm_credentials import OrgCredentialUnavailable
+from agent.common.llm_credentials import OrgKeys
+from agent.common.llm_credentials import PlatformKey
 from agent.common.wire_steps import StatusStep
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -271,6 +274,29 @@ class TestFailOpen:
         assert await decide("s", QUESTIONS, slot="t", transport=_transport(lambda r: called.append(r))) is None
         assert not called
         assert records.call_args.args[1] == {"skipped": "breaker"}
+
+    async def test_an_offices_failing_key_opens_only_that_offices_breaker(self, records):
+        spent = decisions._Endpoint(
+            url="https://openrouter.ai/api/alpha/decisions", api_key="k", model="m", own_key_of="org_1"
+        )
+        with patch.object(decisions, "_resolve_endpoint_blocking", return_value=(spent, None)):
+            for _ in range(decisions._BREAKER_THRESHOLD):
+                await decide("s", QUESTIONS, slot="t", transport=_transport(lambda r: httpx.Response(503)))
+            assert await decide("s", QUESTIONS, slot="t", transport=_transport(_ok)) is None
+            assert records.call_args.args[1] == {"skipped": "breaker"}
+        assert await decide("s", QUESTIONS, slot="t", transport=_transport(_ok)) is not None
+
+    def test_an_office_key_is_counted_per_office_and_is_not_byok(self, monkeypatch):
+        keys = OrgKeys(platform=PlatformKey(api_key="sk-office"))
+        with patch("agent.common.llm_credentials.resolve_org_keys", return_value=keys):
+            endpoint, _ = _RESOLVE_ENDPOINT("org_1")
+        assert (endpoint.api_key, endpoint.own_key_of, endpoint.byok) == ("sk-office", "org_1", False)
+
+    def test_an_unreadable_office_key_skips_instead_of_using_the_shared_one(self, monkeypatch):
+        monkeypatch.setenv("OPENROUTER_API_KEY", "sk-shared")
+        down = OrgCredentialUnavailable("down")
+        with patch("agent.common.llm_credentials.resolve_org_keys", side_effect=down):
+            assert _RESOLVE_ENDPOINT("org_1") == (None, "credential_unavailable")
 
     async def test_licensed_text_held_back_from_another_host_never_opens_the_breaker(self, records):
         elsewhere = decisions._Endpoint(url="https://elsewhere.example/decisions", api_key="k", model="m")

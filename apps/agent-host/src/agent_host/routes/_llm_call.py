@@ -13,6 +13,7 @@ from agent.common.cost_tracking import record_completion_usage
 from agent.common.credential_resolution import ResolvedCredential
 from agent.common.credential_resolution import read_api_key_env
 from agent.common.credential_resolution import resolve_llm_credential
+from agent.common.llm_credentials import OrgCredentialUnavailable
 from agent.common.openrouter import DataPolicy
 from agent.common.openrouter import limited_async_http_client
 from agent.observability.direct_trace import failure_message
@@ -58,14 +59,20 @@ def llm_settings(
     default_model = "openai/gpt-6-luna" if openrouter_key else "gpt-4o-mini"
     default_base = "https://openrouter.ai/api/v1" if openrouter_key else "https://api.openai.com/v1"
 
-    cred = resolve_llm_credential(
-        primary_env=env.key_name,
-        fallback_envs=("LLM_API_KEY", "OPENROUTER_API_KEY"),
-        default_base_url=os.getenv(env.base_url, os.getenv("LLM_BASE_URL", default_base)),
-        default_model=os.getenv(env.model, os.getenv("LLM_MODEL", default_model)),
-        organization_id=organization_id,
-        data_policy=data_policy,
-    )
+    base_url = os.getenv(env.base_url, os.getenv("LLM_BASE_URL", default_base))
+    model = os.getenv(env.model, os.getenv("LLM_MODEL", default_model))
+    try:
+        cred = resolve_llm_credential(
+            primary_env=env.key_name,
+            fallback_envs=("LLM_API_KEY", "OPENROUTER_API_KEY"),
+            default_base_url=base_url,
+            default_model=model,
+            organization_id=organization_id,
+            data_policy=data_policy,
+        )
+    except OrgCredentialUnavailable as exc:
+        logger.warning("No model call for this organization: %s", exc)
+        return ResolvedCredential(api_key="", base_url=base_url, model=model, source="unavailable")
     if not cred.api_key:
         logger.warning("No model API key (BYOK / %s / LLM_API_KEY / OPENROUTER_API_KEY)", env.key_name)
     return cred

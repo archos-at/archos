@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport
 from httpx import AsyncClient
 
+from agent.common.llm_credentials import OrgKeys
 from agent_host.models.review_requests import MAX_DIGEST_SAMPLES
 from agent_host.models.review_requests import FeedbackDigestRequest
 from agent_host.routes.feedback_digest import _build_brief
@@ -95,7 +96,7 @@ async def test_the_digest_is_pinned_to_zdr_whatever_the_callers_setting(app, mon
         with (
             patch("httpx.AsyncClient", _fake_async_client(mock_post)),
             patch("agent.common.model_overrides.resolve_org_zdr_only", return_value=False),
-            patch("agent.common.llm_credentials.resolve_org_llm_credential", return_value=None),
+            patch("agent.common.llm_credentials.resolve_org_keys", return_value=OrgKeys()),
         ):
             await client.post("/v1/feedback-digest", json=_BODY, headers={"x-organization-id": "org_platform"})
 
