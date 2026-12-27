@@ -2,7 +2,7 @@ import type { BimConfirmedReadings } from '@/lib/bim/rule-confirmations'
 import { bothEnds } from '@/lib/bim/reading-summary'
 import type { BimReadElement } from '@/lib/bim/reading-types'
 import type { JudgedGroup } from './judgement'
-import type { BimHighlightStatus } from './model-index'
+import type { BimHighlightStatus, BimViewerElement } from './model-index'
 import { cutOverFloor, type BimSection, type BimViewerCameraState } from './viewer-camera'
 
 const MOST_NAMED_PER_JUDGEMENT = 25
@@ -116,9 +116,19 @@ export function judgedFindings(
     .map((finding, index) => ({ ...finding, number: index + 1 }))
 }
 
-/** Cut open just over the floor the findings share, so all of them are seen; over several floors nothing is cut and the rest turns to glass. */
-export function checkCut(findings: readonly Pick<CheckFinding, 'storeyName'>[], floorOf: (storey: string | null) => number | null): BimSection | null {
-  const floors = new Set(findings.map((finding) => floorOf(finding.storeyName)))
+export type FloorOf = (finding: Pick<CheckFinding, 'globalId' | 'storeyName'>) => number | null
+
+export function floorToCutOver(
+  elements: readonly Pick<BimViewerElement, 'globalId' | 'ifcType' | 'predefinedType'>[],
+  floorOf: (storey: string | null) => number | null,
+): FloorOf {
+  const roofs = new Set(elements.filter(({ ifcType, predefinedType }) => ifcType === 'IfcRoof' || predefinedType === 'ROOF').map(({ globalId }) => globalId))
+  return ({ globalId, storeyName }) => (roofs.has(globalId) ? null : floorOf(storeyName))
+}
+
+/** Cut open just over the floor the findings share, so all of them are seen; over several floors, or for a roof, nothing is cut and the rest turns to glass. */
+export function checkCut(findings: readonly Pick<CheckFinding, 'globalId' | 'storeyName'>[], floorOf: FloorOf): BimSection | null {
+  const floors = new Set(findings.map(floorOf))
   const [floor] = floors
   return floors.size === 1 && floor !== null ? { atMetres: cutOverFloor(floor), flipped: false } : null
 }

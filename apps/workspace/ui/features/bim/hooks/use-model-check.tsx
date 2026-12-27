@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { AnnotationView } from '@/lib/annotations/types'
 import { FindingDots } from '../components/finding-dots'
 import { ModelPins } from '../components/model-pins'
-import { checkCamera, checkCut, coloured, type CheckFinding } from '../lib/check-stage'
+import { checkCamera, checkCut, coloured, type CheckFinding, type FloorOf } from '../lib/check-stage'
 import type { BimHighlightStatus } from '../lib/model-index'
 import { withModelView, type BimModelView } from '../lib/model-link'
 import type { ViewerBridge, ViewerPin } from '../lib/viewpoint-bridge'
@@ -16,7 +16,7 @@ export interface ModelCheckOptions {
   view: BimModelView
   viewRef: RefObject<BimModelView>
   showView: (view: BimModelView) => void
-  floorOf: (storey: string | null) => number | null
+  floorOf: FloorOf
   fit: () => void
   marks: ModelMarks
 }
@@ -57,8 +57,8 @@ const grouped = (findings: readonly CheckFinding[]): BimModelView['highlights'] 
 
 /** With one finding chosen the building is cut open at its floor, so only what stands on that floor is seen with it. */
 function besideChosen(findings: readonly CheckFinding[], chosen: CheckFinding | null, floorOf: ModelCheckOptions['floorOf']): readonly CheckFinding[] {
-  const floor = chosen ? floorOf(chosen.storeyName) : null
-  return floor === null ? findings : findings.filter(({ storeyName }) => floorOf(storeyName) === floor)
+  const floor = chosen ? floorOf(chosen) : null
+  return floor === null ? findings : findings.filter((finding) => floorOf(finding) === floor)
 }
 
 /** The requirement check's own stage: it takes the view over while it is open and hands it back as it was. */
