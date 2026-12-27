@@ -16,6 +16,7 @@ from agent.common.brand import PRODUCT_NAME
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "packages" / "brand" / "identity.json"
 UI_BRAND = Path("apps/workspace/bff/brand.ts")
+SITE_MARK = Path("apps/website/src/lib/brand-mark.ts")
 MCP_SERVER = Path("apps/workspace/bff/agent-api/mcp-server.ts")
 MCP_CONFIG = Path("apps/workspace/bff/agent-api/mcp-config.ts")
 AGENT_BRAND = Path("packages/agent/src/agent/common/brand.py")
@@ -120,7 +121,7 @@ def drill(tmp_path_factory: pytest.TempPathFactory) -> Path:
     brand = scratch / "packages" / "brand"
     shutil.copytree(ROOT / "packages" / "brand", brand, ignore=shutil.ignore_patterns("node_modules"))
     shutil.copytree(ROOT / DOCUMENT_DESIGN, scratch / DOCUMENT_DESIGN, ignore=shutil.ignore_patterns("test"))
-    for path in (UI_BRAND, SERVICE_WORKER, *ICONS, Path("apps/workspace/tsconfig.json"), AGENT_BRAND):
+    for path in (UI_BRAND, SITE_MARK, SERVICE_WORKER, *ICONS, Path("apps/workspace/tsconfig.json"), AGENT_BRAND):
         (scratch / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / path, scratch / path)
     (scratch / AGENT_BRAND).with_name("__init__.py").write_text("", encoding="utf-8")
