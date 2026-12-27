@@ -14,7 +14,7 @@ export type BlockGroup = (typeof BLOCK_GROUPS)[number]
 
 export const BLOCK_IDS = {
   text: ['paragraph', 'heading1', 'heading2', 'heading3', 'bulletList', 'orderedList', 'taskList', 'toggle', 'quote'],
-  layout: ['callout', 'divider', 'table', 'columns', 'columns3', 'contents', 'image', 'code'],
+  layout: ['callout', 'divider', 'table', 'columns', 'columns3', 'contents', 'image', 'sketch', 'code'],
   links: ['subpage', 'link', 'citation', 'date', 'file', 'openPoints'],
   office: ['check', 'procedure', 'metrics', 'diagram', 'formula'],
 } as const satisfies Record<BlockGroup, readonly string[]>
@@ -27,6 +27,7 @@ export interface BlockHost {
   readonly template: (id: 'check' | 'procedure' | 'metrics' | 'diagram' | 'formula') => string
   readonly addSubpage: (range: Range) => void
   readonly pickImage: (range: Range) => void
+  readonly drawSketch: (range: Range) => void
   readonly pickFromList: (range: Range, as: InsertAs) => void
   readonly cite: (range: Range) => void
   readonly blocksFrom: (markdown: string) => JSONContent[]
@@ -116,6 +117,8 @@ export function runBlock(id: BlockId, editor: Editor, range: Range, host: BlockH
       return host.addSubpage(range)
     case 'image':
       return host.pickImage(range)
+    case 'sketch':
+      return host.drawSketch(range)
     case 'citation':
       return host.cite(range)
     case 'file':

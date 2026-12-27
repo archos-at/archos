@@ -30,9 +30,9 @@ describe('the sketch editor stays out of the chat bundle', () => {
   })
 
   it.each([
-    [CANVAS, 'ui/features/diagrams/sketch/sketch-dialog.tsx'],
-    [RENDERER, 'ui/features/diagrams/components/sketch-figure.tsx'],
-  ])('reaches %s only through a dynamic import, and only from %s', (module, importer) => {
+    [CANVAS, ['shared/components/SketchDrawing/sketch-drawing.tsx', 'ui/features/diagrams/sketch/sketch-dialog.tsx']],
+    [RENDERER, ['ui/features/diagrams/components/sketch-figure.tsx']],
+  ])('reaches %s only through a dynamic import, and only from %s', (module, importers) => {
     const statics = modules
       .filter(({ edges }) => edges.some((edge) => isStatic(edge) && !edge.typeOnly && edge.specifier.endsWith(module)))
       .map(({ file }) => file)
@@ -40,6 +40,6 @@ describe('the sketch editor stays out of the chat bundle', () => {
     const dynamics = modules
       .filter(({ edges }) => edges.some((edge) => !isStatic(edge) && edge.specifier.endsWith(module)))
       .map(({ file }) => file)
-    expect(dynamics).toEqual([importer])
+    expect(dynamics.sort()).toEqual(importers)
   })
 })

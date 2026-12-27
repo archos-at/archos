@@ -145,6 +145,15 @@ describe('a page on paper', () => {
     expect(bodyOf(page(markdown)).match(/<w:tbl>/g)).toHaveLength(1)
   })
 
+  it('shows a sketch as the picture it was saved as, with its caption', () => {
+    const markdown = `![Hof, nicht maßstäblich](/api/documents/${PHOTO}/file "sketch")`
+
+    expect(picturesOn(markdown)).toEqual([PHOTO])
+    const sheet = page(markdown, { pictures: new Map([[PHOTO, PICTURE]]) })
+    expect(partsOf(sheet)['word/media/1.jpeg']).toEqual(PICTURE.bytes)
+    expect(linesOf(sheet).slice(1)).toEqual(['Hof, nicht maßstäblich'])
+  })
+
   it('shows a picture it was given no wider than the page, and one it was not by its words', () => {
     const markdown = `![Foto](/api/documents/${PHOTO}/file)\n\n![Fremd](https://example.com/x.png)`
     const pictures = new Map([[PHOTO, PICTURE]])
