@@ -51,7 +51,7 @@ async def _stop(producer: asyncio.Task[None]) -> None:
     done, _ = await asyncio.wait({producer}, timeout=PRODUCER_TEARDOWN_SECONDS)
     if not done:
         logger.warning(
-            "The workflow's teardown did not finish within %.0fs of the stop; the turn ends without waiting for it",
+            "The workflow's teardown did not finish within %gs of the stop; the turn ends without waiting for it",
             PRODUCER_TEARDOWN_SECONDS,
         )
 
