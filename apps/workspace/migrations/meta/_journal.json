@@ -2885,6 +2885,13 @@
       "when": 1798289340000,
       "tag": "0411_skills_say_what_the_door_does",
       "breakpoints": true
+    },
+    {
+      "idx": 412,
+      "version": "7",
+      "when": 1798377300000,
+      "tag": "0412_skills_work_as_they_say",
+      "breakpoints": true
     }
   ]
 }

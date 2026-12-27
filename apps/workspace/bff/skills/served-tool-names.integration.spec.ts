@@ -17,6 +17,7 @@ import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
 const url = process.env.TEST_DATABASE_URL
 
 const CLIENT_SIDE: Readonly<Record<string, string>> = {
+  ask_user: 'ask-person, or the question in the reply',
   call_operation: 'the call by the operation\'s name, `tools.<name>` in a script-run',
   execute: 'script-run',
   present_draft: 'the files a script-run returns',
@@ -68,6 +69,15 @@ export function retiredMeasuresNamed(text: string): string[] {
   return [...text.matchAll(RETIRED_MEASURES)].map(([name]) => `\`${name}\` is no measure: a door has openingWidth and passageWidth`)
 }
 
+const RUN_FOLDER = /\/workspace\/([\w-]+)\//g
+const FOLDERS_IN_A_RUN: ReadonlySet<string> = new Set(['design', 'in', 'skills'])
+
+export function foldersNoRunHolds(text: string): string[] {
+  return [...text.matchAll(RUN_FOLDER)]
+    .filter(([, folder]) => !FOLDERS_IN_A_RUN.has(folder ?? ''))
+    .map(([named]) => `${named}: a run holds no such folder and writing into it fails, so name a file directly under /workspace/`)
+}
+
 const OWN = `${PRODUCT_NAME}'s own chat`
 
 describe('the tool names a skill may use', () => {
@@ -103,6 +113,13 @@ describe('the input a skill may show', () => {
   })
 })
 
+describe('the folder a skill may send a file to', () => {
+  it('lets the folders of a run and a file beside them stand, and fails any other', () => {
+    expect(foldersNoRunHolds('Read `/workspace/in/a.dxf`, `/workspace/design/README.md` and `/workspace/skills/docx/x.js`, write `/workspace/<name>.dxf`.')).toEqual([])
+    expect(foldersNoRunHolds('Write it to `/workspace/out/` under a new name.')).toHaveLength(1)
+  })
+})
+
 describe.skipIf(!url)('the platform skills as the door serves them, against live Postgres', () => {
   beforeAll(() => {
     vi.stubEnv('APP_DATABASE_URL', url)
@@ -112,7 +129,7 @@ describe.skipIf(!url)('the platform skills as the door serves them, against live
     vi.unstubAllEnvs()
   })
 
-  it('name no tool the door does not serve and no retired measure, and show every input flat', async () => {
+  it('name no tool the door does not serve, no retired measure and no folder a run lacks, and show every input flat', async () => {
     const { withPlatformAccess } = await import('@/lib/db/tenant-context')
     const { getDb, closeDb } = await import('@/lib/db')
     const { platformSkillFiles, platformSkills } = await import('@/lib/db/schema/platform-skills')
@@ -128,7 +145,7 @@ describe.skipIf(!url)('the platform skills as the door serves them, against live
       expect(rows.length).toBeGreaterThan(0)
       const said = (row: (typeof rows)[number], problemsOf: (text: string) => string[]) =>
         problemsOf(Buffer.from(row.content).toString('utf8')).map((problem) => `${row.skill}/${row.path}: ${problem}`)
-      const found = rows.flatMap((row) => [...said(row, toolNamesNotServable), ...said(row, callToolsNamed), ...said(row, retiredMeasuresNamed), ...(row.path.endsWith('.md') ? said(row, nestedInputsShown) : [])])
+      const found = rows.flatMap((row) => [...said(row, toolNamesNotServable), ...said(row, callToolsNamed), ...said(row, retiredMeasuresNamed), ...(row.path.endsWith('.md') ? [...said(row, nestedInputsShown), ...said(row, foldersNoRunHolds)] : [])])
       expect(found).toEqual([])
     } finally {
       await closeDb()
