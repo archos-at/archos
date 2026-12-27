@@ -9,6 +9,8 @@ from fastapi import FastAPI
 from httpx import ASGITransport
 from httpx import AsyncClient
 
+from agent.common.llm_credentials import OrgCredentialUnavailable
+from agent.common.llm_credentials import OrgKeys
 from agent_host.routes.generate_summary import add_generate_summary_routes
 
 
@@ -52,7 +54,7 @@ async def test_the_request_follows_the_organizations_zdr_setting(app, monkeypatc
         with (
             patch("httpx.AsyncClient", _fake_async_client(mock_post)),
             patch("agent.common.model_overrides.resolve_org_zdr_only", return_value=zdr),
-            patch("agent.common.llm_credentials.resolve_org_llm_credential", return_value=None),
+            patch("agent.common.llm_credentials.resolve_org_keys", return_value=OrgKeys()),
         ):
             await client.post(
                 "/v1/generate-summary", json={"profile_text": "Büro."}, headers={"x-organization-id": "org_1"}
@@ -60,6 +62,24 @@ async def test_the_request_follows_the_organizations_zdr_setting(app, monkeypatc
 
     sent = mock_post.call_args.kwargs["json"]
     assert ("provider" in sent and sent["provider"]["zdr"] is True) is zdr
+
+
+@pytest.mark.asyncio
+async def test_an_unreadable_organization_key_calls_no_model(app, monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "platform-key")
+    mock_post = AsyncMock(return_value=_summary_response("Ein Projekt."))
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        with (
+            patch("httpx.AsyncClient", _fake_async_client(mock_post)),
+            patch("agent.common.llm_credentials.resolve_org_keys", side_effect=OrgCredentialUnavailable("down")),
+        ):
+            response = await client.post(
+                "/v1/generate-summary", json={"profile_text": "Büro."}, headers={"x-organization-id": "org_1"}
+            )
+
+    assert response.status_code < 500
+    mock_post.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -164,7 +184,7 @@ async def test_generate_summary_uses_byok_credential_when_org_header_present(app
     mock_post = AsyncMock(side_effect=_capture)
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("agent.common.llm_credentials.resolve_org_llm_credential", return_value=byok):
+        with patch("agent.common.llm_credentials.resolve_org_keys", return_value=OrgKeys(byok=byok)):
             with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
                 response = await client.post(
                     "/v1/generate-summary",
@@ -191,7 +211,7 @@ async def test_generate_summary_env_fallback_when_byok_absent(app, monkeypatch):
     mock_post = AsyncMock(side_effect=_capture)
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("agent.common.llm_credentials.resolve_org_llm_credential", return_value=None):
+        with patch("agent.common.llm_credentials.resolve_org_keys", return_value=OrgKeys()):
             with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
                 response = await client.post(
                     "/v1/generate-summary",

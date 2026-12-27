@@ -259,6 +259,10 @@ export const AUDIT_SCHEMAS = /** @type {const} */ ({
     targets: [{ type: 'platform_retrieval_settings' }],
     metadata: { settings: 'string', changed: 'number', note: 'string' },
   },
+  'platform.handover.changed': {
+    targets: [{ type: 'platform_handover' }],
+    metadata: { handedOver: 'boolean' },
+  },
   'platform.pricing.updated': {
     targets: [{ type: 'platform_pricing_version' }],
     metadata: {

@@ -444,3 +444,16 @@ class TestStageSpendNamesTheAnswer:
         from agent.stages.spec import TurnFacts
 
         assert _answer_message_id(TurnFacts(conversation_id="conv_1")) is None
+
+
+@pytest.mark.parametrize("failing", ["get_org_llm_credential_from_context", "apply_org_credential"])
+def test_a_stage_model_without_the_offices_key_does_not_run(monkeypatch, failing):
+    import agent.common
+    from agent.common.llm_credentials import OrgCredentialUnavailable
+
+    def refuse(*_args):
+        raise OrgCredentialUnavailable("down")
+
+    monkeypatch.setattr(agent.common, failing, refuse)
+
+    assert runner.resolve_group_llm(object(), AgentGroup.SMALL, label="stage") is None

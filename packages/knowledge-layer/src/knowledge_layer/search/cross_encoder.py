@@ -9,10 +9,11 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
+from agent.common.llm_credentials import OrgCredentialUnavailable
+from agent.common.llm_credentials import ambient_organization_id
 from agent.common.openrouter import PLATFORM_FIXED
 from agent.common.openrouter import limited_async_http_client
 from agent.common.openrouter import targets_openrouter
-from agent.project_context import get_organization_id_from_context
 from knowledge_layer.env import env_float
 
 from .binding_edition import with_relevance
@@ -120,9 +121,10 @@ class _Credential:
     api_key: str
     base_url: str
     own_key_of: str | None = None
+    byok: bool = False
 
 
-def _resolve_credential(base_url: str, model: str, organization_id: str | None) -> _Credential:
+def _resolve_credential(base_url: str, model: str, organization_id: str | None) -> _Credential | None:
     from agent.common.credential_resolution import resolve_llm_credential
 
     try:
@@ -137,8 +139,12 @@ def _resolve_credential(base_url: str, model: str, organization_id: str | None) 
             return _Credential(
                 api_key=resolved.api_key,
                 base_url=_normalize_base_url(resolved.base_url) or base_url,
-                own_key_of=organization_id if resolved.source == "byok" else None,
+                own_key_of=organization_id if resolved.on_office_key else None,
+                byok=resolved.source == "byok",
             )
+    except OrgCredentialUnavailable as e:
+        _throttled_warning("Reranking skipped: %s", e)
+        return None
     except Exception as e:
         logger.warning("Reranker credential resolution failed (%s); trying the env directly", type(e).__name__)
 
@@ -147,7 +153,8 @@ def _resolve_credential(base_url: str, model: str, organization_id: str | None) 
 
 
 def _resolve_api_key(base_url: str, model: str, organization_id: str | None) -> str:
-    return _resolve_credential(base_url, model, organization_id).api_key
+    credential = _resolve_credential(base_url, model, organization_id)
+    return credential.api_key if credential else ""
 
 
 def _pinned_body(body: dict[str, Any], base_url: str, *, licensed: bool = False) -> dict[str, Any] | None:
@@ -252,12 +259,12 @@ class CrossEncoderReranker:
             body["top_n"] = min(top_n, len(documents))
         return body
 
-    async def _credential_for_search(self) -> _Credential:
-        organization_id = get_organization_id_from_context()
+    async def _credential_for_search(self) -> _Credential | None:
+        organization_id = ambient_organization_id()
         if not organization_id:
             return _Credential(api_key=self._api_key, base_url=self.base_url)
         resolved = await asyncio.to_thread(_resolve_credential, self.base_url, self.model, organization_id)
-        if resolved.api_key:
+        if resolved is None or resolved.api_key:
             return resolved
         return _Credential(api_key=self._api_key, base_url=self.base_url)
 
@@ -268,6 +275,8 @@ class CrossEncoderReranker:
             _throttled_warning("Cross-encoder provider %r has no API key resolved; skipping", self.provider)
             return None
         credential = await self._credential_for_search()
+        if credential is None:
+            return None
         if _breaker_open(credential.own_key_of):
             logger.debug("Cross-encoder breaker tripped; keeping retrieval order")
             return None
@@ -307,7 +316,7 @@ class CrossEncoderReranker:
             return None
 
         _record_success(credential.own_key_of)
-        _record_usage(self.model, query, documents, payload, byok=credential.own_key_of is not None)
+        _record_usage(self.model, query, documents, payload, byok=credential.byok)
 
         ranked = [with_relevance(chunks[index], score) for index, score in scores.items()]
         return ranked + [chunk for index, chunk in enumerate(chunks) if index not in scores]

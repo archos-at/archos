@@ -5,7 +5,7 @@ config:
 
   grid-oib:imageRegistry: ghcr.io/archos-at
 
-  grid-oib:imageTag: sha-1843a20e46a4056f13a32b604873031711ab4fa6
+  grid-oib:imageTag: sha-dd29b3a23bf6645b82bbf461885a4a916783dbcc
   grid-oib:knowledgeCarry: "true"
 
   grid-oib:storageClass: premium
@@ -102,6 +102,7 @@ config:
   grid-oib:backendMaxReplicas: "1"
   grid-oib:providerLimitCeiling: "128"
   grid-oib:providerModelLimitCeiling: "32"
+  grid-oib:openrouterWorkspaceId: df64b8a6-4c39-4863-96d8-7e7159c7d390 # the production workspace; the management key covers the organization to read the balance
   grid-oib:pgPoolerInstances: "2"
   grid-oib:apiMinReplicas: "1"
   grid-oib:apiMaxReplicas: "3"

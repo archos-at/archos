@@ -5,13 +5,18 @@ import { sqlTextArray } from '@/lib/db/sql-list'
 import { ConflictError } from '@/lib/api/errors'
 import { knowledgeManifestationRevisions, knowledgeRecords } from '@/lib/db/schema/knowledge-records'
 import { knowledgeIndexRuns, knowledgeReleaseMoves } from '@/lib/db/schema/knowledge-platform'
-import type { ReleaseChannel, ReleaseDecisionSource } from '@/lib/base-knowledge/wire/vocab'
+import type { ReleaseChannel, ReleaseDecisionSource, ReleaseMoveSource } from '@/lib/base-knowledge/wire/vocab'
 import type { Tx } from '../store/repository'
 import { lockChangeRequest, newestPerRecord, platformTransaction, requestRevisions, setChangeRequestStatus } from './store'
 
 export interface ReleaseActor {
   by: string
   decisionSource: ReleaseDecisionSource
+}
+
+export interface PublishActor {
+  by: string
+  decisionSource: ReleaseMoveSource
 }
 
 export interface PublishOutcome {
@@ -97,7 +102,7 @@ async function unreleasedFiles(tx: Tx, revisionIds: readonly (string | null)[]):
   return [...new Set((await textsNoHeadNames(tx, revisionIds)).map((text) => text.corpusFile))]
 }
 
-export async function publishChangeRequest(requestId: string, channel: ReleaseChannel, actor: ReleaseActor): Promise<PublishOutcome> {
+export async function publishChangeRequest(requestId: string, channel: ReleaseChannel, actor: PublishActor): Promise<PublishOutcome> {
   return platformTransaction(async (tx) => {
     const request = await lockChangeRequest(tx, requestId)
     if (!request) throw new ConflictError('No such change request.')

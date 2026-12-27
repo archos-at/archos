@@ -15,6 +15,7 @@ export const HATCHET_CALLERS = [
   "folder-cards-worker",
   "frontend",
   "bff-jobs",
+  "knowledge-carry",
 ] as const;
 
 const byName = (name: string) => ({ podSelector: { matchLabels: { "app.kubernetes.io/name": name } } });

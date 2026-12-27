@@ -21,14 +21,14 @@ from agent.common.image_view_budget import try_consume_image_view
 from agent.common.image_view_budget import view_kind
 from agent.common.source_kinds import office_shelf_organization_id
 from agent.common.source_records import SourceVersion
-from agent.common.stored_file import VERSION_REFUSALS
+from agent.common.stored_file import TOLD_REFUSALS
 from agent.common.stored_file import AmbiguousDocumentName
 from agent.common.stored_file import StoredFile
 from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
 from agent.common.stored_file import locate_stored_file
 from agent.common.stored_file import read_stored_file
-from agent.common.stored_file import version_refusal_message
+from agent.common.stored_file import told_refusal_message
 from agent.common.version_ref import VersionSelector
 from agent.knowledge.restricted_use import note_collections_read
 
@@ -110,7 +110,7 @@ async def locate(
         if unavailable.reason == "ambiguous":
             raise AmbiguousDocumentName(file_name) from None
         logger.warning("look: no stored file for %s/%s (%s)", collection, file_name, unavailable.reason)
-        if strict or unavailable.reason in VERSION_REFUSALS:
+        if strict or unavailable.reason in TOLD_REFUSALS:
             raise
         return None
 
@@ -306,7 +306,7 @@ async def _located(
     try:
         return await locate(collection, file_name, document_id=document_id, version=version)
     except StoredFileUnavailable as refused:
-        return f"[{tool}] {version_refusal_message(file_name, version, refused.reason)}"
+        return f"[{tool}] {told_refusal_message(file_name, version, refused.reason)}"
 
 
 def _image_text(file_name: str, collection: str, size: str) -> str:

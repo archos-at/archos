@@ -2120,6 +2120,10 @@
     "de": "Bei einer Frage zu einer Landesbauordnung wird jetzt die heute geltende Fassung oder die am von Ihnen genannten Tag geltende Fassung gefunden, statt bei älteren, nicht mehr geltenden Fassungen desselben Paragraphen stehenzubleiben."
   },
   {
+    "en": "A question about a file that is still being read, could not be read or is held back now gets a clear answer that says so. Before, the assistant could take a file just attached for one of the building law documents and leave the question open.",
+    "de": "Eine Frage zu einer Datei, die noch eingelesen wird, nicht eingelesen werden konnte oder zurückgehalten wird, erhält nun eine klare Antwort mit diesem Hinweis. Zuvor konnte der Assistent eine gerade angehängte Datei für eines der baurechtlichen Dokumente halten und die Frage offenlassen."
+  },
+  {
     "en": "A question about a file you just attached now waits until the file can be searched, instead of being answered from everything except that document. The chat says what it is waiting for, and one click asks right away.",
     "de": "Eine Frage zu einer gerade angehängten Datei wartet jetzt, bis die Datei durchsuchbar ist, statt aus allem außer diesem Dokument beantwortet zu werden. Der Chat sagt, worauf er wartet, und ein Klick fragt sofort."
   },
@@ -2992,6 +2996,10 @@
     "de": "ARCHOS findet mit weniger Rechenaufwand die passende Funktion für Ihre Anfrage und kann sie dadurch etwas früher bearbeiten."
   },
   {
+    "en": "ARCHOS hands you a checked construction detail as a DXF at the first try, and door numbers from ten onwards no longer get an extra zero.",
+    "de": "ARCHOS liefert Ihnen gleich beim ersten Versuch ein geprüftes Baudetail als DXF, und Türnummern ab zehn erhalten keine zusätzliche Null mehr."
+  },
+  {
     "en": "ARCHOS in Archicad now keeps itself up to date on each computer: a newer version installs while Archicad is closed, and everyone's settings and sign-in stay as they were. Your IT can hold updates back for some days, only be told of them, or turn them off, on Windows and on the Mac alike.",
     "de": "ARCHOS in Archicad hält sich jetzt auf jedem Computer selbst aktuell: Eine neuere Version wird installiert, während Archicad geschlossen ist, und die Einstellungen sowie der Login aller bleiben unverändert. Ihre IT kann Updates auf Windows und Mac um einige Tage zurückhalten, sich nur darüber informieren lassen oder sie deaktivieren."
   },
@@ -3550,6 +3558,10 @@
   {
     "en": "An answer shows a model element or a highlighted view only for elements {productName} actually found in the model, never for one it made up.",
     "de": "Eine Antwort zeigt ein Modellelement oder eine hervorgehobene Ansicht nur für Elemente von {productName}, die tatsächlich im Modell gefunden wurden – niemals für erfundene Elemente."
+  },
+  {
+    "en": "An answer that arrived just as {productName} was being updated is no longer missing from the chat when you open it again.",
+    "de": "Eine Antwort, die während eines Updates von {productName} eingegangen ist, fehlt beim erneuten Öffnen des Chats nicht mehr."
   },
   {
     "en": "An answer that cites several points of one guideline from the same page now lists each source at its own point. Before, every source from that page showed the first point, for example \"Pkt. 11.2.2\" for the rows on 11.2.3 and 11.2.4.",
@@ -4162,6 +4174,10 @@
   {
     "en": "Ask what is open for you and get your issues from all projects in one answer, with the number of reviews and tasks that also wait. Ask what changed since a day and see the uploaded files by name.",
     "de": "Fragen Sie, was für Sie offen ist, und erhalten Sie Ihre Issues aus allen Projekten in einer Antwort – inklusive der Anzahl ausstehender Reviews und Tasks. Fragen Sie, was sich im letzten Tag geändert hat, und sehen Sie die hochgeladenen Dateien nach Namen."
+  },
+  {
+    "en": "Ask which open points a new revision of a plan has settled, and ARCHOS checks each open mark on the plan against the new drawing.",
+    "de": "Fragen Sie, welche offenen Punkte eine neue Planrevision erledigt hat, und ARCHOS prüft jede offene Markierung im Plan anhand der neuen Zeichnung."
   },
   {
     "en": "Ask who is on a project and get the members together with a pointer to the firms and people named only in its files.",
@@ -8742,6 +8758,10 @@
   {
     "en": "Skills that Piloti used to run for every organization are now offered on your Skills tab, switched off until someone switches them on. What should apply to every answer in your office now belongs under Organization → Instructions.",
     "de": "Skills, die Piloti früher für jede Organisation ausgeführt hat, sind jetzt im Skills-Tab angeboten, ausgeschaltet, bis jemand sie einschaltet. Was für jede Antwort in Ihrem Büro gelten soll, gehört jetzt unter Organisation → Anweisungen."
+  },
+  {
+    "en": "Small buttons now have the same text size on every page, and the bin and menu buttons in the files are as high as the buttons beside them.",
+    "de": "Kleine Buttons haben jetzt auf jeder Seite dieselbe Schriftgröße, und die Papierkorb- und Menü-Buttons in den Dateien sind genauso hoch wie die danebenliegenden Buttons."
   },
   {
     "en": "Some PDFs, exported by certain drawing programs or scanners, contain text that comes out as gibberish. Piloti now reads such a PDF as page images, and the gibberish no longer ends up in search.",
@@ -13398,6 +13418,10 @@
   {
     "en": "You can now sign in to more connectors without entering a client ID first.",
     "de": "Sie können sich jetzt bei weiteren Konnektoren anmelden, ohne vorher eine Client-ID einzugeben."
+  },
+  {
+    "en": "You can now sketch directly on a page: type /Skizze, draw freehand in place, and the sketch stays there as a picture that also prints with the page. \"Skizze bearbeiten\" opens it again, and does the same for sketches the agent drew into the page.",
+    "de": "Sie können jetzt direkt auf einer Seite skizzieren: Geben Sie /Skizze ein, zeichnen Sie freihändig direkt auf der Seite, und die Skizze bleibt dort als Bild erhalten und wird auch mit der Seite gedruckt. „Skizze bearbeiten“ öffnet sie erneut und funktioniert auch für Skizzen, die der Agent auf die Seite gezeichnet hat."
   },
   {
     "en": "You can now tell a project which file is its Bebauungsplan, by uploading it right where the project wizard asks for it or by picking a document already in the project. Piloti then cites the Bebauungsplan by name.",

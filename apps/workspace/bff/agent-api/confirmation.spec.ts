@@ -60,14 +60,27 @@ vi.mock('./catalog', async () => {
     },
     load: async () => ({}),
   }
+  const release: import('./operation').AgentOperation = {
+    name: 'release-publish',
+    domain: 'documents',
+    summary: 'Publish a release',
+    description: 'Publishes an approved release. Only the person decides it, unless they handed it over.',
+    method: 'POST',
+    path: '/api/releases/[id]/publish',
+    params: z.object({ id: z.string().min(1) }),
+    personDecides: true,
+    requiresPersonConfirmation: { decideAt: () => '/app/platform/countries' },
+    handedOverAs: 'knowledge_publish',
+    load: async () => ({}),
+  }
   const { LABEL_CHANGE, LABEL_ROUTES, fakeCatalog } = await import('./test-operations')
-  return fakeCatalog([...FAKE_OPERATIONS, personDecides, decidedOnly, named, ...LABEL_ROUTES], [LABEL_CHANGE])
+  return fakeCatalog([...FAKE_OPERATIONS, personDecides, decidedOnly, named, release, ...LABEL_ROUTES], [LABEL_CHANGE])
 })
 vi.mock('./exposure.config', async (importOriginal) => {
   const faked = (await import('./test-operations')).withFakeExposure(await importOriginal<typeof import('./exposure.config')>())
   return {
     ...faked,
-    EXPOSURE: { ...faked.EXPOSURE, 'held-item-file': faked.EXPOSURE['organization-get#holds'], 'offer-apply': faked.EXPOSURE['organization-get#holds'], 'drawer-delete': faked.EXPOSURE['organization-get#holds'] },
+    EXPOSURE: { ...faked.EXPOSURE, 'held-item-file': faked.EXPOSURE['organization-get#holds'], 'offer-apply': faked.EXPOSURE['organization-get#holds'], 'drawer-delete': faked.EXPOSURE['organization-get#holds'], 'release-publish': faked.EXPOSURE['organization-get#holds'] },
   }
 })
 vi.mock('./dispatch', async (importOriginal) => ({
@@ -84,11 +97,13 @@ vi.mock('./operation-proposals', async (importOriginal) => ({
 }))
 vi.mock('@/lib/db/tenant-context', () => ({ withTenant: vi.fn((_tenant: unknown, run: () => unknown) => run()) }))
 vi.mock('@/lib/audit/after-commit', () => ({ recordAuditEventAfterCommit: vi.fn() }))
+vi.mock('./handover', () => ({ isHandedOver: vi.fn() }))
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
 import { recordAuditEventAfterCommit } from '@/lib/audit/after-commit'
 import { CONFIRMATION_TTL_SECONDS } from './confirmation'
 import { callOperation } from './dispatch'
+import { isHandedOver } from './handover'
 import { createAgentDoorHandler } from './mcp-server'
 import { annotationsOf } from './operation'
 import { describeTargets } from './operation-targets'
@@ -128,6 +143,7 @@ beforeEach(() => {
   vi.mocked(proposeOperation).mockReset().mockResolvedValue({ proposalId: 'prop_1', summary: 'Delete a project (id: p-1)' })
   vi.mocked(recordAuditEventAfterCommit).mockReset()
   vi.mocked(recordOperationCalled).mockReset()
+  vi.mocked(isHandedOver).mockReset().mockResolvedValue(false)
 })
 
 afterEach(() => {
@@ -476,6 +492,63 @@ describe('everyone the feature does not reach is answered as before', () => {
     const legacy = JSON.parse(await legacyCall(inProductAgent, DELETE_P1)) as Rpc
     expect(legacy.result?.structuredContent).toMatchObject({ decision: 'propose', proposalId: 'prop_1' })
     expect(callOperation).not.toHaveBeenCalled()
+  })
+})
+
+describe('a confirmation the person handed over', () => {
+  const PUBLISH = { name: 'release-publish', arguments: { name: 'release-publish', input: { params: { id: 'r-1' } } } }
+
+  it('asks as before while nothing is handed over', async () => {
+    const { first } = await askFor(outside, PUBLISH)
+    expect(first.result?.resultType).toBe('input_required')
+    expect(isHandedOver).toHaveBeenCalledWith(session, 'knowledge_publish')
+    expect(callOperation).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['can', ELICITS],
+    ['cannot', {}],
+  ])('runs without asking for a client that %s ask, and records on whose behalf and through which client', async (_label, capabilities) => {
+    vi.mocked(isHandedOver).mockResolvedValue(true)
+    const { result } = await modernCall(outside, PUBLISH, { capabilities })
+    expect(result?.isError).toBeUndefined()
+    expect(callOperation).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(callOperation).mock.calls[0][4]).toMatchObject({ decisionSource: 'handed_over', clientId: 'client_a' })
+    expect(recordAuditEventAfterCommit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'agent.operation.decided',
+        actor: { userId: 'user_1', email: 'a@example.test' },
+        metadata: { operation: 'release-publish', decision: 'applied', decisionSource: 'handed_over', clientId: 'client_a' },
+      }),
+    )
+  })
+
+  it('never reaches an operation that names no handover: deleting still asks', async () => {
+    vi.mocked(isHandedOver).mockResolvedValue(true)
+    const { first } = await askFor()
+    expect(first.result?.resultType).toBe('input_required')
+    expect(isHandedOver).not.toHaveBeenCalled()
+    expect(callOperation).not.toHaveBeenCalled()
+  })
+
+  it('does not overrule a no the person just gave', async () => {
+    const { state } = await askFor(outside, PUBLISH)
+    vi.mocked(isHandedOver).mockResolvedValue(true)
+    const second = await modernCall(outside, PUBLISH, { extra: { inputResponses: { confirm: { action: 'decline' } }, requestState: state } })
+    expect(second.result?.isError).toBe(true)
+    expect(callOperation).not.toHaveBeenCalled()
+  })
+
+  it('is offered in the real catalog for exactly these operations: adding one is a decision somebody reads', async () => {
+    const real = await vi.importActual<typeof import('./catalog')>('./catalog')
+    const handed = real.AGENT_OPERATIONS.filter((op) => op.handedOverAs)
+    expect(Object.fromEntries(handed.map((op) => [op.name, op.handedOverAs]))).toEqual({
+      'platform-model-defaults-update': 'fleet_settings',
+      'platform-reasoning-efforts-update': 'fleet_settings',
+      'platform-retrieval-settings-update': 'fleet_settings',
+      'platform-knowledge-publish': 'knowledge_publish',
+    })
+    expect(handed.filter((op) => op.method === 'DELETE' || op.sensitivity)).toEqual([])
   })
 })
 

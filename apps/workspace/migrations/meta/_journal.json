@@ -2892,6 +2892,27 @@
       "when": 1798377300000,
       "tag": "0412_skills_work_as_they_say",
       "breakpoints": true
+    },
+    {
+      "idx": 413,
+      "version": "7",
+      "when": 1798377900000,
+      "tag": "0413_skills_after_the_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 414,
+      "version": "7",
+      "when": 1798378200000,
+      "tag": "0414_platform_handovers",
+      "breakpoints": true
+    },
+    {
+      "idx": 415,
+      "version": "7",
+      "when": 1798378260000,
+      "tag": "0415_office_model_keys",
+      "breakpoints": true
     }
   ]
 }

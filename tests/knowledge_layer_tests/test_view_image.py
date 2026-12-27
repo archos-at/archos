@@ -595,6 +595,6 @@ async def test_look_resolves_a_base_corpus_name_only_when_released(
     resolved = await resolve.resolve_document("OIB-3.pdf")
 
     if readable:
-        assert resolved == resolve.Resolved("OIB-3.pdf")
+        assert resolved == resolve.Resolved("OIB-3.pdf", base_corpus=True)
     else:
         assert resolved == resolve.NOT_FOUND.format(name="OIB-3.pdf")

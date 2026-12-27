@@ -105,9 +105,13 @@ def last_envelope(research: list[dict]) -> tuple[dict | None, int | None]:
 
 def provider_refusal(log_text: str, answer: str) -> str:
     from agent.common.canned_replies import GENERIC_ERROR_MESSAGE
+    from agent.common.canned_replies import OFFICE_KEY_LIMIT_MESSAGE
+    from agent.common.canned_replies import OFFICE_KEY_UNAVAILABLE_MESSAGE
 
     codes = re.findall(r"Error code: [45]\d\d", _ANSI.sub("", log_text))
-    return f"the model provider refused the turn ({codes[-1]})" if codes and GENERIC_ERROR_MESSAGE in answer else ""
+    failed = (GENERIC_ERROR_MESSAGE, OFFICE_KEY_LIMIT_MESSAGE, OFFICE_KEY_UNAVAILABLE_MESSAGE)
+    refused = codes and any(message in answer for message in failed)
+    return f"the model provider refused the turn ({codes[-1]})" if refused else ""
 
 
 def _no_answer(log_text: str) -> str:

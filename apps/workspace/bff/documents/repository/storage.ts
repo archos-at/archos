@@ -5,7 +5,7 @@ import { withOptionalTenant } from '@/lib/db/tenant-context'
 import { documents } from '@/lib/db/schema/documents'
 import { outsideTheBin } from '../shelf'
 import type { DocumentScreeningOutcome } from '@/lib/db/schema/documents'
-import { documentVisibleTo, internalRead, screenedFor, underLiveNameIndex } from '../visibility'
+import { documentVisibleTo, internalRead, memberReader, screenedFor, underLiveNameIndex, type DocumentReader } from '../visibility'
 
 export interface StoredDocumentFile {
   id: string
@@ -37,14 +37,20 @@ export interface StoredFileReader {
   readonly userId?: string
 }
 
-function readableFileIn(collectionName: string, organizationId: string | undefined, reader: StoredFileReader): SQL[] {
+export type StoredFileName = { readonly documentId: string } | { readonly filename: string }
+
+function storedFileIn(collectionName: string, organizationId: string | undefined, reader: DocumentReader): SQL[] {
   return [
     eq(documents.collectionName, collectionName),
     ...(organizationId ? [eq(documents.organizationId, organizationId)] : []),
     eq(documents.lifecycle, 'active'),
     outsideTheBin(),
-    documentVisibleTo(screenedFor(reader.userId)),
+    documentVisibleTo(reader),
   ].filter((condition): condition is SQL => condition !== undefined)
+}
+
+function readableFileIn(collectionName: string, organizationId: string | undefined, reader: StoredFileReader): SQL[] {
+  return storedFileIn(collectionName, organizationId, screenedFor(reader.userId))
 }
 
 const NAME_AMBIGUITY_PROBE = 2
@@ -91,6 +97,28 @@ export async function findReadableStoredFileById(
         .select(storedFileColumns)
         .from(documents)
         .where(and(eq(documents.id, documentId), ...readableFileIn(collectionName, organizationId, reader)))
+        .limit(1),
+  )
+  return row ?? null
+}
+
+/** What a person's own upload waits for, once no screened document answers to the name. Its state only, never its file. */
+export async function findUncheckedDocumentOf(
+  userId: string,
+  name: StoredFileName,
+  collectionName: string,
+  organizationId: string,
+): Promise<{ status: string } | null> {
+  const named = 'documentId' in name ? eq(documents.id, name.documentId) : eq(documents.filename, name.filename)
+  const [row] = await withOptionalTenant(
+    organizationId,
+    'internal document-file lookup: why the document it names is not served yet',
+    () =>
+      getDb()
+        .select({ status: documents.status })
+        .from(documents)
+        .where(and(named, eq(documents.createdBy, userId), ...storedFileIn(collectionName, organizationId, memberReader(userId))))
+        .orderBy(desc(documents.createdAt))
         .limit(1),
   )
   return row ?? null

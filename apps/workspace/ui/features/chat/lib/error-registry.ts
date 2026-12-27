@@ -86,6 +86,21 @@ export const ERROR_REGISTRY: Record<ErrorCode, ErrorMeta> = {
     defaultMessage: 'The AI provider is at capacity for the moment, so there is no answer. Please ask again in a minute.',
     messageKey: 'errorRegistry.providerBusy.message',
   },
+  'agent.office_key_limit': {
+    status: 'error',
+    titleKey: 'errorRegistry.officeKeyLimit.title',
+    defaultMessage:
+      'Your office has reached its limit for AI requests, so there is no answer. An administrator can change it under Organization → Usage & budgets. If the office uses its own OpenRouter key, the limit set there applies.',
+    messageKey: 'errorRegistry.officeKeyLimit.message',
+    retryable: false,
+  },
+  'agent.office_key_unavailable': {
+    status: 'warning',
+    titleKey: 'errorRegistry.officeKeyUnavailable.title',
+    defaultMessage:
+      "Your office's AI access is not available at the moment, so there is no answer. Please try again in a few minutes. If the office uses its own key, an administrator can check it under Organization → Artificial intelligence.",
+    messageKey: 'errorRegistry.officeKeyUnavailable.message',
+  },
   'agent.no_response': {
     status: 'warning',
     titleKey: 'errorRegistry.noResponse.title',

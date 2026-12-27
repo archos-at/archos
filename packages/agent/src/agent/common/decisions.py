@@ -13,11 +13,14 @@ from collections.abc import Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from dataclasses import field
+from functools import partial
 from typing import Any
 from urllib.parse import urlsplit
 
 from agent.common import residency
 from agent.common.licensed_text import UnattestedLicensedText
+from agent.common.llm_credentials import OrgCredentialUnavailable
+from agent.common.llm_credentials import ambient_organization_id
 from agent.common.openrouter import PLATFORM_FIXED
 from agent.common.openrouter import limited_async_http_client
 
@@ -54,12 +57,13 @@ SKIPPED_TIMEOUT = "timeout"
 SKIPPED_ERROR = "error"
 SKIPPED_DEADLINE = "deadline"
 SKIPPED_RESIDENCY = "residency"
+SKIPPED_CREDENTIAL = "credential_unavailable"
 
 _BREAKER_THRESHOLD = 5
 _BREAKER_COOLDOWN_S = 300.0
 _breaker_lock = threading.Lock()
-_consecutive_failures = 0
-_breaker_open_until = 0.0
+_consecutive_failures: dict[str | None, int] = {}
+_breaker_open_until: dict[str | None, float] = {}
 
 
 def noul(instructions: str, *, true: str, false: str) -> dict[str, Any]:
@@ -179,6 +183,7 @@ class _Endpoint:
     api_key: str
     model: str
     byok: bool = False
+    own_key_of: str | None = None
 
 
 @dataclass
@@ -193,20 +198,23 @@ def enabled() -> bool:
     return os.environ.get(ENABLED_ENV, "true").strip().lower() not in {"0", "false", "off", "no"}
 
 
-def _breaker_open() -> bool:
+def _breaker_open(own_key_of: str | None = None) -> bool:
     with _breaker_lock:
-        return time.monotonic() < _breaker_open_until
+        return time.monotonic() < _breaker_open_until.get(own_key_of, 0.0)
 
 
-def _record_failure() -> None:
-    global _consecutive_failures, _breaker_open_until
+def _record_failure(own_key_of: str | None = None) -> None:
     with _breaker_lock:
-        _consecutive_failures += 1
-        if _consecutive_failures >= _BREAKER_THRESHOLD:
-            _breaker_open_until = time.monotonic() + _BREAKER_COOLDOWN_S
-            _consecutive_failures = 0
+        failures = _consecutive_failures.get(own_key_of, 0) + 1
+        _consecutive_failures[own_key_of] = failures
+        if failures >= _BREAKER_THRESHOLD:
+            _breaker_open_until[own_key_of] = time.monotonic() + _BREAKER_COOLDOWN_S
+            del _consecutive_failures[own_key_of]
             logger.warning(
-                "Decision endpoint failed %d times in a row; off for %.0fs", _BREAKER_THRESHOLD, _BREAKER_COOLDOWN_S
+                "Decision endpoint failed %d times in a row%s; off for %.0fs",
+                _BREAKER_THRESHOLD,
+                " on an office's own key" if own_key_of else "",
+                _BREAKER_COOLDOWN_S,
             )
 
 
@@ -214,17 +222,15 @@ def _leave_breaker() -> None:
     return None
 
 
-def _record_success() -> None:
-    global _consecutive_failures
+def _record_success(own_key_of: str | None = None) -> None:
     with _breaker_lock:
-        _consecutive_failures = 0
+        _consecutive_failures.pop(own_key_of, None)
 
 
 def reset_breaker() -> None:
-    global _consecutive_failures, _breaker_open_until
     with _breaker_lock:
-        _consecutive_failures = 0
-        _breaker_open_until = 0.0
+        _consecutive_failures.clear()
+        _breaker_open_until.clear()
 
 
 def _resolve_endpoint_blocking(organization_id: str | None) -> tuple[_Endpoint | None, str | None]:
@@ -235,15 +241,19 @@ def _resolve_endpoint_blocking(organization_id: str | None) -> tuple[_Endpoint |
         resolved = resolve_llm_credential(
             primary_env=DEDICATED_ENV,
             fallback_envs=(_FALLBACK_KEY_ENV,),
-            default_base_url=_DEFAULT_BASE_URL,
+            default_base_url=os.environ.get(URL_ENV, "").strip() or _DEFAULT_BASE_URL,
             default_model=model,
             organization_id=organization_id,
         )
         api_key, base_url, byok = resolved.api_key, resolved.base_url, resolved.source == "byok"
+        own_key_of = organization_id if resolved.source in ("byok", "office") else None
+    except OrgCredentialUnavailable:
+        logger.warning("Decision skipped: the organization's model key could not be read")
+        return None, SKIPPED_CREDENTIAL
     except Exception:  # noqa: BLE001 — type only; the message can carry the key
         logger.warning("Decision credential resolution failed; trying the environment directly")
         api_key = os.environ.get(DEDICATED_ENV, "") or os.environ.get(_FALLBACK_KEY_ENV, "")
-        base_url, byok = _DEFAULT_BASE_URL, False
+        base_url, byok, own_key_of = _DEFAULT_BASE_URL, False, None
     if not api_key:
         return None, SKIPPED_NO_KEY
     parts = urlsplit(base_url or _DEFAULT_BASE_URL)
@@ -253,28 +263,27 @@ def _resolve_endpoint_blocking(organization_id: str | None) -> tuple[_Endpoint |
         os.environ.get(URL_ENV, "").strip()
         or f"{parts.scheme or 'https'}://{parts.netloc or _OPENROUTER_HOST}{DEFAULT_PATH}"
     )
-    return _Endpoint(url=url, api_key=api_key, model=model, byok=byok), None
+    return _Endpoint(url=url, api_key=api_key, model=model, byok=byok, own_key_of=own_key_of), None
 
 
 async def _endpoint(organization_id: str | None) -> tuple[_Endpoint | None, str | None]:
     if not enabled():
         return None, SKIPPED_DISABLED
-    if _breaker_open():
-        return None, SKIPPED_BREAKER
     organization_id = organization_id or _context_organization_id()
     try:
         if organization_id:
             await residency.acheck_named_organization(organization_id)
     except residency.ResidencyViolation:
         return None, SKIPPED_RESIDENCY
-    return await asyncio.to_thread(_resolve_endpoint_blocking, organization_id)
+    endpoint, skipped = await asyncio.to_thread(_resolve_endpoint_blocking, organization_id)
+    if endpoint is not None and _breaker_open(endpoint.own_key_of):
+        return None, SKIPPED_BREAKER
+    return endpoint, skipped
 
 
 def _context_organization_id() -> str | None:
     try:
-        from agent.project_context import get_organization_id_from_context
-
-        return get_organization_id_from_context()
+        return ambient_organization_id()
     except Exception:  # noqa: BLE001 — no request context is no organization
         return None
 
@@ -325,9 +334,11 @@ async def _post(
     *,
     timeout: float,
     client: Any,
-    on_failure: Callable[[], None] = _record_failure,
+    on_failure: Callable[[], None] | None = None,
 ) -> _Outcome:
     import httpx
+
+    on_failure = on_failure or partial(_record_failure, endpoint.own_key_of)
 
     images = _shows_images(state)
     model = (os.environ.get(IMAGE_MODEL_ENV, "").strip() or DEFAULT_IMAGE_MODEL) if images else endpoint.model
@@ -360,7 +371,7 @@ async def _post(
     except Exception as exc:  # noqa: BLE001
         on_failure()
         return _Outcome(skipped=SKIPPED_ERROR, detail=f"payload_{type(exc).__name__}")
-    _record_success()
+    _record_success(endpoint.own_key_of)
     usage = payload.get("usage") if isinstance(payload.get("usage"), Mapping) else {}
     cost = usage.get("cost")
     decision = Decision(
@@ -487,7 +498,7 @@ async def decide(
             questions,
             timeout=timeout,
             client=client,
-            on_failure=_record_failure if may_open_breaker else _leave_breaker,
+            on_failure=None if may_open_breaker else _leave_breaker,
         )
     if outcome.decision is None:
         record_skipped(slot, outcome.skipped or SKIPPED_ERROR, outcome.detail, questions=questions)
