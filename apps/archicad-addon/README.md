@@ -19,8 +19,10 @@ so macOS ends Archicad the moment a page asks, and the hosted sign-in page asks 
 
 The browser inside Archicad (Chromium 118 in Archicad 30) can lose the process behind the page, and the DevKit does not
 say so: the palette stays blank. So the palette asks the page every few seconds whether it is alive, and opens it anew
-where it was after about 25 seconds of silence. Known cause: a click after the workspace was updated, which makes the
-page load itself again.
+where it was after about 25 seconds of silence. Known cause: a click after the workspace was updated makes the page
+load itself again, and Chromium 118 crashes when it reuses a stylesheet with a bare `@starting-style`. The workspace wraps
+that rule in `@supports`, which Chromium 118 does not look into
+([`guarded-starting-style.cjs`](../workspace/config/postcss/guarded-starting-style.cjs)).
 
 | Folder | What is in it |
 |---|---|

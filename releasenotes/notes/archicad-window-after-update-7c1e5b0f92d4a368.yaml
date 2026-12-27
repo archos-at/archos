@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-27
+fixes:
+  - >
+    The ARCHOS window inside Archicad no longer goes blank for a moment on the
+    first click after ARCHOS was updated, and opens the chat you clicked.
