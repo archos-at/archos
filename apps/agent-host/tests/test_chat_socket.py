@@ -1292,20 +1292,27 @@ async def test_a_stop_ends_the_turn_even_when_the_workflow_teardown_hangs(harnes
     from agent_host import workflow_stream
 
     monkeypatch.setattr(workflow_stream, "PRODUCER_TEARDOWN_SECONDS", 0.05)
-    started, unstuck = asyncio.Event(), asyncio.Event()
+    unstuck = asyncio.Event()
+    publish = chat_turn.RunningTurn.publish
+
+    async def slow_to_deliver_the_delta(turn, body):
+        if isinstance(body, TextMessageContentBody):
+            await asyncio.sleep(0.2)  # the workflow is past its yield while the delta has not reached the window
+        await publish(turn, body)
+
+    monkeypatch.setattr(chat_turn.RunningTurn, "publish", slow_to_deliver_the_delta)
 
     async def stubborn(request):
         try:
             yield TextMessageStartBody(message_id="m")
             yield TextMessageContentBody(message_id="m", delta="Bis hier")
-            started.set()
             await asyncio.sleep(3600)
         finally:
             await asyncio.shield(unstuck.wait())  # a checkpoint flush or an MCP close that hangs
 
     sock = harness(stubborn).connect()
     sock.client(type="user_message", message_id="t1", text="?")
-    await until(started.is_set)
+    await until(lambda: "Bis hier" in [e.get("delta") for e in sock.events()])  # a stop keeps what the window got
     sock.client(type="cancel_turn", turn_id="t1")
     try:
         await until(lambda: _last(sock) == "RUN_FINISHED")
