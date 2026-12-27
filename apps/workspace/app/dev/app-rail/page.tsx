@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import { useEffect } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { AppSidebar } from '@/components/shell/app-sidebar'
+import { CadWayIn } from '@/components/shell/cad-way-in'
 import { KeyboardShortcuts } from '@/components/shell/keyboard-shortcuts'
 import { recordRecentProject } from '@/components/shell/recent-projects'
 import { useShellOverlays } from '@/components/shell/shell-overlays'
@@ -76,6 +77,7 @@ export default function AppRailPreview(): JSX.Element {
   }, [open, setSheetOpen])
 
   return (
+    <CadWayIn open>
     <DevRailChats pathname={previewPath} empty={params?.get('chats') === 'empty'} quiet={params?.get('chats') === 'quiet'}>
     <div
       className="bg-background text-foreground flex h-dvh flex-col overflow-hidden md:flex-row"
@@ -117,5 +119,6 @@ export default function AppRailPreview(): JSX.Element {
       <KeyboardShortcuts authRequired canAccessInbox canAccessOfficeShelf={!viewer} canAccessOfficeStandards={!viewer} showAutomation={!viewer} />
     </div>
     </DevRailChats>
+    </CadWayIn>
   )
 }
