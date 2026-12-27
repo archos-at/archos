@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils'
 import { projectInitials, switcherSections, type ProjectSwitcherProject } from './project-list'
 import { readRecentProjectIds } from './recent-projects'
 import { NEW_PROJECT_PATH, PROJECT_OVERVIEW_PATH } from './landing'
+import { useInsideProgram } from './inside-program'
 import { openOverviewFor } from './project-overview-entry'
 import { switchProjectHref } from './project-switch-target'
 import { moveTo, useRailSide } from './rail-side'
@@ -40,6 +41,7 @@ const projectSettingsHref = (projectId: string): string => `/app/projects/${proj
 
 export function ProjectSwitcher({ projects, activeProjectId, collapsed, besideOfficePage = false, navigate }: ProjectSwitcherProps) {
   const router = useRouter()
+  const inside = useInsideProgram()
   const t = useTranslations(navCopy)
   const tProjects = useTranslations(projectsCopy)
   const begin = useRailSide((state) => state.begin)
@@ -136,38 +138,40 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed, besideOf
             )}
             {isCurrent && <Check className="size-4 shrink-0" aria-hidden />}
           </div>
-          <div role="gridcell" className="contents">
-            <Button
-              asChild
-              variant="secondary"
-              size="icon"
-              className={cn(
-                'text-muted-foreground hover:text-foreground size-7 shrink-0 pointer-coarse:size-11 pointer-coarse:border-transparent pointer-coarse:bg-transparent pointer-coarse:shadow-none',
-                !isCurrent &&
-                  'hidden group-hover:inline-flex group-data-[selected=true]:inline-flex pointer-coarse:inline-flex'
-              )}
-            >
-              <Link
-                href={projectSettingsHref(project.id)}
-                aria-label={t('projectSwitcher.projectSettings', { name: project.name })}
-                title={t('projectSwitcher.projectSettingsTitle')}
-                data-testid="project-switcher-settings"
-                tabIndex={project.id === cursor ? undefined : -1}
-                onPointerDown={(event) => event.stopPropagation()}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') event.stopPropagation()
-                  if (event.key === 'ArrowUp' || event.key === 'ArrowDown')
-                    inputRef.current?.focus()
-                }}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  setOpen(false)
-                }}
+          {!inside && (
+            <div role="gridcell" className="contents">
+              <Button
+                asChild
+                variant="secondary"
+                size="icon"
+                className={cn(
+                  'text-muted-foreground hover:text-foreground size-7 shrink-0 pointer-coarse:size-11 pointer-coarse:border-transparent pointer-coarse:bg-transparent pointer-coarse:shadow-none',
+                  !isCurrent &&
+                    'hidden group-hover:inline-flex group-data-[selected=true]:inline-flex pointer-coarse:inline-flex'
+                )}
               >
-                <Settings className="size-3.5" aria-hidden />
-              </Link>
-            </Button>
-          </div>
+                <Link
+                  href={projectSettingsHref(project.id)}
+                  aria-label={t('projectSwitcher.projectSettings', { name: project.name })}
+                  title={t('projectSwitcher.projectSettingsTitle')}
+                  data-testid="project-switcher-settings"
+                  tabIndex={project.id === cursor ? undefined : -1}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') event.stopPropagation()
+                    if (event.key === 'ArrowUp' || event.key === 'ArrowDown')
+                      inputRef.current?.focus()
+                  }}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    setOpen(false)
+                  }}
+                >
+                  <Settings className="size-3.5" aria-hidden />
+                </Link>
+              </Button>
+            </div>
+          )}
         </div>
       </CommandItem>
     )
@@ -282,29 +286,33 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed, besideOf
             </ProjectGrid>
           </CommandList>
         </Command>
-        <div className="bg-desk mx-1 my-1.5 h-px" aria-hidden />
-        <div className="grid grid-cols-2 gap-1.5 p-1">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => go(PROJECT_OVERVIEW_PATH)}
-            data-testid="project-switcher-overview"
-          >
-            <LayoutGrid className="size-3.5" aria-hidden />
-            {t('projectSwitcher.overview')}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => go(NEW_PROJECT_PATH)}
-            data-testid="project-switcher-new"
-          >
-            <Plus className="size-3.5" aria-hidden />
-            {t('projectSwitcher.newProject')}
-          </Button>
-        </div>
+        {!inside && (
+          <>
+            <div className="bg-desk mx-1 my-1.5 h-px" aria-hidden />
+            <div className="grid grid-cols-2 gap-1.5 p-1">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => go(PROJECT_OVERVIEW_PATH)}
+                data-testid="project-switcher-overview"
+              >
+                <LayoutGrid className="size-3.5" aria-hidden />
+                {t('projectSwitcher.overview')}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => go(NEW_PROJECT_PATH)}
+                data-testid="project-switcher-new"
+              >
+                <Plus className="size-3.5" aria-hidden />
+                {t('projectSwitcher.newProject')}
+              </Button>
+            </div>
+          </>
+        )}
       </PopoverContent>
     </Popover>
   )

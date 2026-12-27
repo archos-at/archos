@@ -25640,14 +25640,12 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "`versionId`s of `versions`, by commas: their drawings are added faded and named.",
-              "type": "array",
-              "items": {
-                "type": "string",
-                "format": "uuid"
-              }
+              "description": "`versionId`s of `versions`, separated by commas: their drawings are added faded and named.",
+              "type": "string",
+              "maxLength": 740,
+              "pattern": "^[0-9a-f-]{36}(,[0-9a-f-]{36})*$"
             },
-            "description": "`versionId`s of `versions`, by commas: their drawings are added faded and named."
+            "description": "`versionId`s of `versions`, separated by commas: their drawings are added faded and named."
           }
         ],
         "responses": {

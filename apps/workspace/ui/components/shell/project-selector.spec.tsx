@@ -54,6 +54,18 @@ describe('the project selector is one press', () => {
     useProjectOverview.getState().setOpen(false)
   })
 
+  test('beside a drawing it only switches: no overview, no new project and no settings', async () => {
+    Object.assign(window, { CadHost: {} })
+    const user = userEvent.setup()
+    show()
+    await user.click(selector())
+    expect(await screen.findByRole('row', { name: 'Sanierung Amtshaus Favoriten' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Overview' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'New project' })).toBeNull()
+    expect(screen.queryByTestId('project-switcher-settings')).toBeNull()
+    Reflect.deleteProperty(window, 'CadHost')
+  })
+
   test('the menu names itself, so a screen reader says what opened', async () => {
     const user = userEvent.setup()
     show()
