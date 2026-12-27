@@ -1,56 +1,36 @@
 'use client'
 
-import { type FC, useMemo } from 'react'
-import { PenLine } from 'lucide-react'
+import type { FC } from 'react'
 import { FadeIn } from '@/components/motion'
-import {
-  FollowUpChips,
-  usableFollowUps,
-  type FollowUpAction,
-} from '@/features/cards/components/FollowUpChips'
-import { useTranslations } from '@/i18n'
-import { chatCopy } from '@/i18n/namespaces/chat'
+import { FollowUpChips, usableFollowUps } from '@/features/cards/components/FollowUpChips'
 import type { StoredFollowUp } from '@/lib/conversations/message-stages'
+import { AnswerOffer, useOfferUnder, type AnswerUnderOffer } from './AnswerOffer'
 
 const NO_ITEMS: StoredFollowUp[] = []
+const QUESTIONS_BESIDE_AN_OFFER = 2
 
 interface FollowUpsRailProps {
   items?: StoredFollowUp[]
-  offerFileNote?: boolean
+  /** The answer above, once it has settled; without it nothing is offered. */
+  answer?: AnswerUnderOffer
   animateIn?: boolean
 }
 
-export const FollowUpsRail: FC<FollowUpsRailProps> = ({
-  items = NO_ITEMS,
-  offerFileNote = false,
-  animateIn = true,
-}) => {
-  const t = useTranslations(chatCopy)
-  const actions = useMemo<FollowUpAction[]>(
-    () =>
-      offerFileNote
-        ? [
-            {
-              key: 'aktenvermerk',
-              label: t('cards.followUps.fileNote'),
-              prefill: t('cards.followUps.fileNotePrefill'),
-              icon: PenLine,
-            },
-          ]
-        : [],
-    [offerFileNote, t]
-  )
+export const FollowUpsRail: FC<FollowUpsRailProps> = ({ items = NO_ITEMS, answer, animateIn = true }) => {
+  const { offer, take } = useOfferUnder(answer)
+  const questions = usableFollowUps(items).slice(0, offer ? QUESTIONS_BESIDE_AN_OFFER : undefined)
 
-  if (usableFollowUps(items).length === 0 && actions.length === 0) return null
+  if (questions.length === 0 && !offer) return null
 
   return (
     <FadeIn
       distance={4}
-      className="w-full"
+      className="flex w-full flex-col gap-4"
       data-testid="follow-ups-rail"
       {...(animateIn ? {} : { initial: false as const })}
     >
-      <FollowUpChips items={items} actions={actions} />
+      {offer && answer && <AnswerOffer offer={offer} answer={answer} onTake={take} />}
+      <FollowUpChips items={questions} />
     </FadeIn>
   )
 }

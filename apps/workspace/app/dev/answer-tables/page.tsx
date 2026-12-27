@@ -96,6 +96,19 @@ const TABLES: { id: string; title: string; source: string }[] = [
 | Schnitt A | Schnitt_A.pdf | Index B |`,
   },
   {
+    id: 'history',
+    title: 'Verlauf mit Widerspruch und Lücke',
+    source: `| Datum | Was | Wer | Quelle | Hinweis |
+|---|---|---|---|---|
+| 04.03.2026 | Einreichplan mit 16 cm Dämmung | Architektur | Einreichplan Blatt 7.pdf, S. 1 [1] | |
+| 22.05.2026 | Bauphysik verlangt mindestens 18 cm | Bauphysik | Bericht Bauphysik.pdf, S. 12 [2] | |
+| 10.06.2026 | Ausführung mit 18 cm festgelegt | Planungsteam | Protokoll 12.pdf, S. 2 [3] | |
+| 09.09.2026 | Statik rechnet weiterhin mit 16 cm | Statik | Mail zur Attika [4] | **Widerspruch zu 22.05.2026** |
+| | Zwischen Protokoll 13.pdf und Protokoll 15.pdf fehlt eine Nummer | | | **Lücke** |
+| 14.10.2026 | Protokoll vom 14.10.2026 liegt nicht im Projekt | | | **Lücke** |
+| 17.12.2026 | Rücklauf mit 20 cm | Prüfung | Detail A-07 Rücklauf.pdf, S. 1 [5] | Grund nicht festgehalten |`,
+  },
+  {
     id: 'prose',
     title: 'Sätze in den Zellen',
     source: `| Thema | Was die Richtlinie verlangt | Folge für das Projekt |

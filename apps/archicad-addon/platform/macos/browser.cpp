@@ -14,4 +14,10 @@ void openInSystemBrowser (const std::string& address)
     }
 }
 
+/* macOS ends any program that reaches for Bluetooth without declaring it, and Archicad does not declare it. */
+bool canUseBluetooth ()
+{
+    return false;
+}
+
 }

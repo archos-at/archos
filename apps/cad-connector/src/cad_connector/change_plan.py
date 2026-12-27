@@ -7,6 +7,7 @@ from typing import Any
 
 from cad_connector import created_elements
 from cad_connector.archicad_port import canonical
+from cad_connector.asked_elements import FLOOR_PLAN
 from cad_connector.attribute_names import COMPOSITE, KIND_WORDS, LAYER, AttributeProperty
 from cad_connector.automatic_rooms import finds_rooms, refuse_overlapping_rooms
 from cad_connector.build_up import Fields, from_tool_settings, item_fields, refuse_unnamed_build_up
@@ -146,6 +147,12 @@ class PlannedStep:
     @property
     def places(self) -> bool:
         return self.action == "create" or self.places_anew
+
+    @property
+    def in_a_drawing(self) -> bool:
+        named = self.params.get(DATABASE)
+        guid = named.get("guid", "") if isinstance(named, dict) else ""
+        return bool(guid) and guid.lower() != FLOOR_PLAN[0]["databaseId"]["guid"]
 
     def touched(self) -> list[str]:
         own = [guid for guid in map(own_guid, self.items) if guid]

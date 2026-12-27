@@ -418,6 +418,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'proposal-get': { step: 'workspace', phrase: 'proposalsRead', card: null },
   'proposal-list': { step: 'workspace', phrase: 'proposalsRead', card: null },
   'quarantine-list': { step: 'documents', phrase: 'heldListRead', card: null },
+  'help-get': { step: 'office', phrase: 'helpRead', card: null },
   'release-note-list': { step: 'office', phrase: 'releaseNotesRead', card: null },
   'review-guest-link-list': { step: 'people', phrase: 'guestLinksRead', card: null },
   'review-meeting-change': { step: 'review', phrase: 'meetingChange', card: 'operation_proposal' },

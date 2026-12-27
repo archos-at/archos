@@ -86,6 +86,8 @@ class Archicad:
     project: Project = field(default_factory=Project)
     elements: dict[str, Element] = field(default_factory=apartment_building)
     layouts: dict[str, Layout] = field(default_factory=layout_book)
+    windows: dict[str, Any] = field(default_factory=dict)
+    axes: dict[str, tuple] = field(default_factory=dict)
     selection: tuple[str, ...] = ()
     highlight: Highlight = field(default_factory=Highlight)
     window: str = "3DModel"
@@ -107,6 +109,7 @@ class Archicad:
     undo_steps: list[UndoStep] = field(default_factory=list)
     undone: list[tuple[UndoStep, dict[str, Element]]] = field(default_factory=list)
     zone_updates: list[tuple[str, ...]] = field(default_factory=list)
+    areas_kept: dict[str, float] = field(default_factory=dict)
     captured: dict[str, dict[str, int]] = field(default_factory=dict)
     restless: set[str] = field(default_factory=set)
     groups: list[set[str]] = field(default_factory=list)

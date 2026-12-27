@@ -2,68 +2,71 @@ import { toggle, type Player, type Scene } from '../player'
 import { cameraOf, type View } from './camera'
 import { asksAgain, chatOf } from './chat'
 
-const ALL: View = { at: [660, 735], zoom: 0.36 }
+const ALL: View = { at: [660, 669], zoom: 0.35 }
 const CLOSE: readonly View[] = [
-  { at: [560, 600], zoom: 0.62 },
-  { at: [640, 830], zoom: 0.62 },
-  { at: [800, 1010], zoom: 0.62 },
+  { at: [570, 530], zoom: 0.7 },
+  { at: [618, 798], zoom: 0.7 },
+  { at: [765, 900], zoom: 0.7 },
 ]
 const GLIDE_MS = 1000
-const ASKED_FOR = 1
+const READ_MS = 2200
+const LOOKS_MS = 700
+const FOLLOW_UPS = [
+  { message: 1, place: 1 },
+  { message: 2, place: 2 },
+] as const
 
 export function directRevision(player: Player, takePart: () => void): Scene {
   const { one, all, wait } = player
   const look = cameraOf(player)
-  const [rows, places, leads] = [all('[data-shows]'), all('[data-place]'), all('[data-lead]')]
-
+  const [places, answers] = [all('[data-place]'), all('[data-answer]')]
   const chat = chatOf(player)
 
-  const works = (on: boolean): void => {
-    if (on) toggle(one('[data-agent]'), true)
-    toggle(one('[data-working-line]'), on)
+  const works = (on: boolean): void => toggle(one('[data-working-line]'), on)
+  const says = (answer: number | null): void => {
+    toggle(one('[data-agent]'), answer !== null)
+    answers.forEach((each, at) => toggle(each, at === answer))
   }
-  const answers = (index: number | null): void => leads.forEach((lead, at) => toggle(lead, at === index))
-  const show = (index: number | null): void => {
-    look(index === null ? ALL : CLOSE[index])
-    for (const list of [rows, places]) list.forEach((each, at) => each.setAttribute('aria-pressed', String(at === index)))
-    one('[data-stage]').toggleAttribute('data-close', index !== null)
+  const looksInto = (): void => {
+    says(null)
+    toggle(one('[data-agent]'), true)
+    works(true)
   }
-  const found = (index: number, on: boolean): void => {
-    for (const part of [rows[index], one(`[data-new="${index}"]`), one(`[data-place="${index}"] > .app-mark`)]) toggle(part, on)
+  const show = (place: number | null): void => {
+    look(place === null ? ALL : CLOSE[place])
+    places.forEach((each, at) => each.setAttribute('aria-pressed', String(at === place)))
+    one('[data-stage]').toggleAttribute('data-close', place !== null)
+    all('[data-new]').forEach((each, at) => each.toggleAttribute('data-aside', place !== null && at !== place))
+    works(false)
+    says(place === null ? 0 : place + 1)
   }
-  const compares = (on: boolean): void => {
-    answers(on ? 0 : null)
-    for (const part of ['[data-stage]', '[data-dropped]', '[data-legend]']) toggle(one(part), on)
+  const found = (place: number, on: boolean): void => {
+    for (const part of [`[data-new="${place}"]`, `[data-place="${place}"] > .app-mark`]) toggle(one(part), on)
   }
+
+  places.forEach((each, place) => each.addEventListener('click', () => {
+    const was = each.getAttribute('aria-pressed') === 'true'
+    takePart()
+    show(was ? null : place)
+  }))
+
   const shows = (on: boolean): void => {
     chat.rest()
     chat.stands(on ? 0 : null)
-    toggle(one('[data-agent]'), on)
-    compares(on)
-    works(false)
     show(null)
-    for (const index of rows.keys()) found(index, on)
+    if (!on) says(null)
+    for (const place of places.keys()) found(place, on)
   }
-
-  for (const list of [rows, places]) {
-    list.forEach((each, index) => each.addEventListener('click', () => {
-      const was = each.getAttribute('aria-pressed') === 'true'
-      takePart()
-      show(was ? null : index)
-    }))
-  }
-
   const reset = (): void => shows(false)
   const story = async (): Promise<void> => {
     await chat.sends(0)
-    works(true)
-    await wait(1300)
+    looksInto()
+    await wait(LOOKS_MS)
     works(false)
-    compares(true)
-    await wait(500)
-    for (const index of rows.keys()) {
-      found(index, true)
-      await wait(600)
+    says(0)
+    for (const place of places.keys()) {
+      found(place, true)
+      await wait(260)
     }
   }
   asksAgain(player, () => {
@@ -73,19 +76,21 @@ export function directRevision(player: Player, takePart: () => void): Scene {
   })
 
   return {
-    lookMs: 2400,
+    lookMs: 1600,
     finish: () => shows(true),
     reset,
     story,
     tour: async () => {
-      await chat.sends(ASKED_FOR, () => answers(null))
-      answers(ASKED_FOR)
-      show(ASKED_FOR)
-      await wait(GLIDE_MS + 2600)
+      for (const { message, place } of FOLLOW_UPS) {
+        await chat.sends(message, () => says(null))
+        looksInto()
+        await wait(LOOKS_MS)
+        show(place)
+        await wait(GLIDE_MS + READ_MS)
+      }
       chat.stands(0)
-      answers(0)
       show(null)
-      await wait(GLIDE_MS + 1200)
+      await wait(GLIDE_MS + READ_MS)
     },
   }
 }

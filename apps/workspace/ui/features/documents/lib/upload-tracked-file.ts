@@ -1,5 +1,6 @@
 import type { NameMatch } from '@/lib/upload-screening/name-screen'
 import { xhrUpload, XhrUploadError } from '@/lib/http/xhr-upload'
+import { isFiledMail } from '@/shared/config/project-formats'
 import { fileExtensionLabel } from '../document-kind'
 import type { DocumentsActions, TrackedFile } from '../types'
 import { mapUploadResponseStatus } from '../utils'
@@ -51,6 +52,7 @@ export interface UploadTrackedFileContext
   asksAboutConflicts: boolean
   asNorm?: boolean
   screeningReleased: (file: File) => boolean | undefined
+  mailReleased?: (file: File) => boolean | undefined
   failureCopy: UploadFailureCopy
   outcome: UploadOutcome
   deleteStored: (file: TrackedFile, documentId: string) => Promise<void>
@@ -74,6 +76,7 @@ export async function uploadTrackedFile(
     asksAboutConflicts,
     asNorm = false,
     screeningReleased,
+    mailReleased,
     failureCopy,
     outcome,
     updateTrackedFile,
@@ -103,6 +106,7 @@ export async function uploadTrackedFile(
   }
   formData.append('file', file)
   if (screeningReleased(file)) formData.append('screeningRelease', 'name')
+  if (shelf === 'project' && isFiledMail(file.name) && mailReleased?.(file)) formData.append('mailRelease', 'project')
   const revisionOf = shelf === 'session' ? null : revisionOfFile(file)
   if (revisionOf) formData.append('revisionOf', revisionOf)
   const onConflict = shelf === 'session' ? null : onConflictOf(file)

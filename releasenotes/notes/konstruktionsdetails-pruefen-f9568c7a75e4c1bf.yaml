@@ -1,0 +1,8 @@
+---
+# area: bim
+# date: 2026-12-26
+features:
+  - >
+    The agent looks over a construction detail with you, from a DXF, a plotted PDF or a detail window of your open
+    Archicad model, and on request draws a variant beside it. After your yes its numbered notes stand in the drawing,
+    each with its reason and source, and what it is unsure of it asks.

@@ -366,3 +366,13 @@ def test_temporary_is_true_only_when_the_bff_says_so(request_context, opener, se
     _answer(opener, **({} if sent is None else {"temporary": sent}))
 
     assert client.fetch_turn_context(request_context).temporary is read
+
+
+def test_the_run_a_chat_opened_with_arrives_whole_and_an_older_bff_sends_none(request_context, opener):
+    data = {"projectContext": None, "projectMemory": None, "orgInstructions": None}
+    run = "CONVERSATION_RUN v1\nassignment:\nWas ist neu?\n\nresult:\n" + "Zeile\n" * 3000
+    opener.open.return_value.read.return_value = json.dumps({"data": {**data, "conversationRun": run}}).encode("utf-8")
+    assert client.fetch_turn_context(request_context).conversation_run == run.strip()
+
+    opener.open.return_value.read.return_value = json.dumps({"data": data}).encode("utf-8")
+    assert client.fetch_turn_context(request_context).conversation_run is None

@@ -15,6 +15,8 @@ SCHEMA_FOLDER = Path.home() / ".cache" / "tapir-schemas" / TAPIR_VERSION
 FETCH_STEP = "task setup, or python3 apps/archicad-addon/tools/fetch.py tapir-schemas"
 SINCE = re.compile(r"Available from Archicad (\d\d)")
 FIRST_ARCHICAD = 25
+ANSWERED_AND_NOT_LISTED = ("HatchDetails", "LineDetails", "ArcDetails", "SplineDetails")
+"""Tapir 3.1.0 defines these and answers them, and its answer schema leaves them out."""
 FIELD_SELECTION = {"GetDetailsOfElements": ("DetailsOfElement", "fields")}
 
 
@@ -52,6 +54,7 @@ COMMANDS: dict[str, dict] = {
     for command in group["commands"]
 }
 DEFINITIONS: dict[str, Any] = _with_local_references(published(SCHEMA_FOLDER, "common_schema_definitions.js"))
+DEFINITIONS["TypeSpecificDetails"]["oneOf"] += [{"$ref": f"#/$defs/{one}"} for one in ANSWERED_AND_NOT_LISTED]
 
 
 @cache

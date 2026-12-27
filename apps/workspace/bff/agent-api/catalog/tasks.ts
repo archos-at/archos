@@ -8,6 +8,7 @@ import {
   taskListQuerySchema,
   taskRunListQuerySchema,
 } from '@/lib/tasks/task-wire'
+import { withTaskChoices } from '@/lib/tasks/brief'
 import { reviewTaskSchema } from '@/lib/tasks/types'
 import { delegateTaskRequestSchema } from '@/lib/tasks/wire'
 import { editTemplateSchema, saveAsTemplateSchema, TEMPLATE_PAGE_MAX_LIMIT, templateListQuerySchema } from '@/lib/task-templates/wire'
@@ -60,12 +61,17 @@ export const tasksOperations = [
     domain: 'tasks',
     summary: 'Create a standing or one-off task',
     description:
-      'Create a task: name, prompt, optional skill and data sources, and a 5-field cron with an IANA timezone or ' +
-      'a one-time `dueAt` (neither: it runs only by `act: run`). Each run files a report. Answers `{ task }`.',
+      'Create a task: name, prompt, optional skill and data sources. It runs on demand; give a 5-field cron with an ' +
+      'IANA timezone, or a one-time `dueAt`, only when the person asked for a time. `grounding` names the documents ' +
+      'and guidelines every run reads, each in its newest version. `brief` says how the result has to look: format, ' +
+      'template and structure, up to three rules and three criteria, what is `missing`, who approves it and the ' +
+      'folder it is filed in once approved. `start: true` also runs it once. Answers `{ task }`, with `run` when started.',
     method: 'POST',
     path: '/api/projects/[id]/tasks',
     params: projectParams,
     body: createJobSchema,
+    withChoices: withTaskChoices,
+    keepsAnswerOnProposal: true,
     load: () => import('@/app/api/projects/[id]/tasks/route'),
   },
   {
@@ -92,12 +98,14 @@ export const tasksOperations = [
     domain: 'tasks',
     summary: 'Change a task',
     description:
-      'Patch a task’s name, prompt, skill, data sources, schedule, due time, `enabled` (false pauses it) or `pinned` ' +
+      'Patch a task’s name, prompt, skill, data sources, `grounding`, `brief` (whole, as task-get answers it, without ' +
+      '`approverName`), schedule, due time, `enabled` (false pauses it) or `pinned` ' +
       '(true pins it to the top of the task list; needs project:skills:manage).',
     method: 'PATCH',
     path: '/api/projects/[id]/tasks/[taskId]',
     params: taskParams,
     body: patchJobSchema,
+    withChoices: withTaskChoices,
     idempotent: true,
     load: () => import('@/app/api/projects/[id]/tasks/[taskId]/route'),
   },
@@ -148,6 +156,7 @@ export const tasksOperations = [
     summary: 'Accept or reject a finished task run',
     description:
       'Accept or reject a finished run (`decision`); a rejection’s `reason` is told to the task’s next run. ' +
+      'A result that waits for approval (`approval.state: open`) is filed by accepting it, only by its approver. ' +
       'Judge its `report` from task-get `view: run`. Answers `{ run }`.',
     method: 'POST',
     path: '/api/projects/[id]/runs/[runId]/review',
@@ -163,7 +172,7 @@ export const tasksOperations = [
     description:
       'One task run: status, `taskId`, its message, ledger (phase, documents read) and `report`: `text` (first ' +
       `${RUN_REPORT_MAX_CHARS} chars, \`truncated\` when cut; null while running or if its conversation is ` +
-      'closed to you) and `filedDocumentId` (document-get).',
+      'closed to you) and `filedDocumentId` (document-get). `approval`: whether its file still waits for a person, whom, and the folder.',
     method: 'GET',
     path: '/api/projects/[id]/runs/[runId]',
     params: runParams,

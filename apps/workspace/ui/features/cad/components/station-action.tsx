@@ -6,6 +6,8 @@ import { FIRST_PLACE } from '@/components/shell/landing'
 import { useOrganizationSwitch } from '@/components/shell/organization-switcher'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
+import { WRAPPING_LABEL } from '@/components/ui/control-height'
+import { Arrival } from '@/components/motion/height-arrival'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
@@ -14,6 +16,7 @@ import { useHostPairing } from '../hooks/use-pairing'
 import { openOutside } from '../lib/host'
 import { DOORWAY_PATH, INSTALLATION_PATH, type CadOffice } from '../lib/office'
 import type { Waiting, WaitingKind } from '../lib/station'
+import { MoreInPlace } from './more-in-place'
 
 type Solution = 'sign-in' | 'office' | 'install' | 'without' | null
 
@@ -38,7 +41,7 @@ const SOLUTION: Readonly<Record<WaitingKind, Solution>> = {
   'switched-off': 'without',
 }
 
-/** The one press that solves a state; where none does, `leave` offers to go on without the model. */
+/** The press that solves a state; where none does, `leave` offers to go on without the model. Two offices are two ways out. */
 export function StationAction({
   station,
   office,
@@ -56,7 +59,14 @@ export function StationAction({
       return <SignIn size={size} />
     case 'office': {
       const theirs = office.organizations.find(({ name }) => name === station.name)
-      return theirs ? <SwitchOffice to={theirs} size={size} /> : <ConnectHere size={size} />
+      return theirs ? (
+        <div className="flex flex-col items-center gap-2">
+          <SwitchOffice to={theirs} size={size} />
+          {leave && office.name && <ConnectHere office={office.name} size={size} />}
+        </div>
+      ) : (
+        <ConnectHere size={size} />
+      )
     }
     case 'install':
       return (
@@ -92,36 +102,75 @@ function SignIn({ size }: { size: 'default' | 'sm' }): JSX.Element {
   )
 }
 
-function SwitchOffice({ to, size }: { to: SwitchableOrganization; size: 'default' | 'sm' }): JSX.Element {
+/** For a person who is in the wrong office: every other one of theirs. */
+export function OtherOffices({ office }: { office: CadOffice }): JSX.Element | null {
   const t = useTranslations(cadCopy)
-  const { pending, switchTo } = useOrganizationSwitch(DOORWAY_PATH)
+  const others = office.organizations.filter(({ current }) => !current)
+  if (others.length === 0) return null
   return (
-    <BusyButton
-      type="button"
-      size={size}
-      busy={pending !== null}
-      busyLabel={t('station.switching')}
-      onClick={() => void switchTo(to.id)}
-      data-attr="cad-office-switch"
-    >
-      {t('station.switchTo', { office: to.name })}
-    </BusyButton>
+    <MoreInPlace label={t('link.otherOffice')} data-attr="cad-other-offices">
+      <ul className="flex flex-col items-start gap-2">
+        {others.map((other) => (
+          <li key={other.id} className="max-w-full">
+            <SwitchOffice to={other} size="sm" variant="secondary" />
+          </li>
+        ))}
+      </ul>
+    </MoreInPlace>
   )
 }
 
-function ConnectHere({ size }: { size: 'default' | 'sm' }): JSX.Element {
+function SwitchOffice({
+  to,
+  size,
+  variant = 'default',
+}: {
+  to: SwitchableOrganization
+  size: 'default' | 'sm'
+  variant?: 'default' | 'secondary'
+}): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const { pending, failed, switchTo } = useOrganizationSwitch(DOORWAY_PATH)
+  return (
+    <>
+      <BusyButton
+        type="button"
+        size={size}
+        variant={variant}
+        className={WRAPPING_LABEL[size]}
+        busy={pending !== null}
+        busyLabel={t('station.switching')}
+        onClick={() => void switchTo(to.id)}
+        data-attr="cad-office-switch"
+      >
+        {t('station.switchTo', { office: to.name })}
+      </BusyButton>
+      <Arrival>
+        {failed && (
+          <p role="alert" className="text-destructive pt-1 text-sm">
+            {t('station.switchFailed')}
+          </p>
+        )}
+      </Arrival>
+    </>
+  )
+}
+
+function ConnectHere({ office, size }: { office?: string; size: 'default' | 'sm' }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { waiting, connect } = useHostPairing()
   return (
     <BusyButton
       type="button"
       size={size}
+      variant={office ? 'secondary' : 'default'}
+      className={WRAPPING_LABEL[size]}
       busy={waiting}
       busyLabel={t('connect.insideWaiting')}
       onClick={() => void connect()}
       data-attr="cad-machine-connect"
     >
-      {t('connect.here')}
+      {office ? t('connect.withOffice', { office }) : t('connect.here')}
     </BusyButton>
   )
 }

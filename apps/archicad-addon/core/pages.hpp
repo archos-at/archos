@@ -11,5 +11,7 @@ enum class Theme { Light, Dark };
 std::string loadingPage (const Texts& texts, Theme theme, Language language);
 std::string unreachablePage (const Texts& texts, Theme theme, Language language, const std::string& origin);
 std::string badAddressPage (const Texts& texts, Theme theme, Language language);
+std::string bluetoothRefusal ();
+std::string lifeQuestion ();
 
 }

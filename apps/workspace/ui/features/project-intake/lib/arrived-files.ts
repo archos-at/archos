@@ -9,3 +9,13 @@ export function withArrivedFiles(view: IntakeView, files: readonly Pick<TrackedF
   if (arrived <= known) return view
   return { ...view, counts: { ...view.counts, unreadDocuments: arrived - view.counts.documentsRead } }
 }
+
+export interface Arrival {
+  arrived: number
+  total: number
+}
+
+export function arrivalOf(files: readonly Pick<TrackedFile, 'status'>[]): Arrival {
+  const coming = files.filter(({ status }) => status !== 'canceled')
+  return { arrived: coming.filter(({ status }) => status !== 'uploading' && status !== 'failed').length, total: coming.length }
+}

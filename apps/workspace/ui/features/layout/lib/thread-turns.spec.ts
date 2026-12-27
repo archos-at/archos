@@ -25,7 +25,7 @@ describe('a thread cut into its turns', () => {
       ['q2', 'q2', 'q2', ['r2']],
     ])
     expect(turns.rowKeyOf.get('r1')).toBe('answer:a2')
-    expect(turns).toMatchObject({ lastRowId: 'q2', lastQuestionId: 'q2' })
+    expect(turns).toMatchObject({ lastRowId: 'q2', lastMessageId: 'r2', lastQuestionId: 'q2' })
   })
 
   it('gives the answer to a question its own turn too, unless it was asked while the turn went on', () => {

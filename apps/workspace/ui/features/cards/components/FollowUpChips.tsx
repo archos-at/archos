@@ -1,7 +1,7 @@
 'use client'
 
 import { type FC } from 'react'
-import { CornerDownRight, type LucideIcon } from 'lucide-react'
+import { CornerDownRight } from 'lucide-react'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
@@ -9,21 +9,8 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
 import type { StoredFollowUp } from '@/lib/conversations/message-stages'
 
-export interface FollowUpAction {
-  key: string
-  label: string
-  prefill: string
-  icon?: LucideIcon
-}
-
-interface FollowUpChip extends FollowUpAction {
-  title?: string
-  testId?: string
-}
-
 interface FollowUpChipsProps {
   items: StoredFollowUp[]
-  actions?: FollowUpAction[]
 }
 
 const CHIP = cn(
@@ -38,18 +25,10 @@ const CHIP = cn(
 export const usableFollowUps = (items: StoredFollowUp[]): StoredFollowUp[] =>
   items.filter((item) => Boolean(item?.question))
 
-export const FollowUpChips: FC<FollowUpChipsProps> = ({ items, actions = [] }) => {
+export const FollowUpChips: FC<FollowUpChipsProps> = ({ items }) => {
   const t = useTranslations(chatCopy)
   const setComposerPrefill = useChatStore((s) => s.setComposerPrefill)
-  const chips: FollowUpChip[] = [
-    ...usableFollowUps(items).map(({ question, hint }, index) => ({
-      key: `${question}-${index}`,
-      label: question,
-      prefill: question,
-      title: hint ? `${question} — ${hint}` : question,
-    })),
-    ...actions.map((action) => ({ ...action, testId: `follow-up-action-${action.key}` })),
-  ]
+  const chips = usableFollowUps(items)
 
   if (chips.length === 0) return null
 
@@ -62,20 +41,20 @@ export const FollowUpChips: FC<FollowUpChipsProps> = ({ items, actions = [] }) =
         role="group"
         aria-label={t('cards.followUps.groupAria')}
       >
-        {chips.map(({ key, label, prefill, title, testId, icon: Icon = CornerDownRight }) => (
+        {chips.map(({ question, hint }, index) => (
           <button
-            key={key}
+            key={`${question}-${index}`}
             type="button"
-            title={title}
-            data-testid={testId}
-            onClick={() => setComposerPrefill(prefill)}
+            data-attr="follow-up-ask"
+            title={hint ? `${question} — ${hint}` : question}
+            onClick={() => setComposerPrefill(question)}
             className={CHIP}
           >
-            <Icon
+            <CornerDownRight
               className="text-subtle group-hover:text-foreground size-3.5 shrink-0 transition-colors duration-quick ease-out motion-reduce:transition-none"
               aria-hidden="true"
             />
-            <span className="max-sm:text-left sm:truncate">{label}</span>
+            <span className="max-sm:text-left sm:truncate">{question}</span>
           </button>
         ))}
       </div>

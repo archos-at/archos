@@ -94,6 +94,7 @@ class Instance:
     restless: Mapping[str, str] = field(default_factory=dict)
     selection: tuple[int, tuple[str, ...]] | None = None
     highlighted: bool = False
+    colors_known: bool = False
     selection_types: dict[str, int] | None = None
     stories_cache: Cached[tuple[Story, ...]] | None = None
     catalogue_cache: Cached[PropertyCatalogue] | None = None

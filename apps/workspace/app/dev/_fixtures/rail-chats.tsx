@@ -2,7 +2,7 @@
 
 import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import type { JSX, ReactNode } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 
 import { projectIdFromPathname } from '@/components/shell/org-sections'
 import { useChatStore } from '@/features/chat/store'
@@ -66,17 +66,13 @@ const conversation = (title: string, index: number, attention = ATTENTION[index]
 
 export function DevRailChats({ pathname, empty = false, quiet = false, children }: { pathname: string; empty?: boolean; quiet?: boolean; children: ReactNode }): JSX.Element {
   const projectId = projectIdFromPathname(pathname)
-  const [real] = useState(() => {
-    const loader = useChatStore.getState().loadServerConversations
+  useLayoutEffect(() => {
+    const { loadServerConversations } = useChatStore.getState()
     useChatStore.setState({ loadServerConversations: async () => {} })
-    return loader
-  })
-  useEffect(
-    () => () => {
-      useChatStore.setState({ loadServerConversations: real })
-    },
-    [real]
-  )
+    return () => {
+      useChatStore.setState({ loadServerConversations })
+    }
+  }, [])
   useEffect(() => {
     const conversations = empty ? [] : TITLES.map((title, index) => conversation(title, index, quiet ? {} : ATTENTION[index]))
     const turns = Object.fromEntries((quiet ? [] : WORKING).map(running).map((view) => [view.turnId, view]))

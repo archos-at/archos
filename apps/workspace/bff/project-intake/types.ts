@@ -326,6 +326,7 @@ export const intakeViewSchema = z.object({
   counts: z.object({
     documentsRead: count,
     unreadDocuments: count,
+    filedUnread: count.optional().describe('Files kept in the project whose format is never read, such as a DWG or an e-mail.'),
     suggested: count,
     contradictions: count,
     decisiveOpen: count,

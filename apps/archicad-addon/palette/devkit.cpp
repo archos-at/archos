@@ -18,9 +18,9 @@ std::string utf8Text (const GS::UniString& text)
 
 #if defined (ServerMainVers_2700)
 
-GSErrCode registerMenu (short menu)
+GSErrCode registerMenu (short menu, GSFlags separators)
 {
-    return ACAPI_MenuItem_RegisterMenu (menu, 0, MenuCode_UserDef, MenuFlag_Default);
+    return ACAPI_MenuItem_RegisterMenu (menu, 0, MenuCode_UserDef, separators);
 }
 
 GSErrCode installMenuHandler (short menu, APIMenuCommandProc* handler)
@@ -55,9 +55,9 @@ void turnOffContextMenu (DG::Browser& browser)
 
 #else
 
-GSErrCode registerMenu (short menu)
+GSErrCode registerMenu (short menu, GSFlags separators)
 {
-    return ACAPI_Register_Menu (menu, 0, MenuCode_UserDef, MenuFlag_Default);
+    return ACAPI_Register_Menu (menu, 0, MenuCode_UserDef, separators);
 }
 
 GSErrCode installMenuHandler (short menu, APIMenuCommandProc* handler)
@@ -136,6 +136,11 @@ bool hasGreetedAfter (std::int64_t installedAt)
 void rememberGreetingAfter (std::int64_t installedAt)
 {
     ACAPI_SetPreferences (GreetingPreferences, static_cast<GSSize> (sizeof (installedAt)), &installedAt);
+}
+
+void tellPerson (const std::string& text)
+{
+    ACAPI_WriteReport ("%s", true, text.c_str ());
 }
 
 bool isDarkMode ()

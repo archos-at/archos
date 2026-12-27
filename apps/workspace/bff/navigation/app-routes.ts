@@ -1,9 +1,12 @@
-export const APP_ROUTE_URLS: readonly string[] = [
+export const APP_ROUTE_URLS = [
   '/app',
   '/app/office-shelf',
   '/app/base-knowledge',
   '/app/cad',
   '/app/chat',
+  '/app/help',
+  '/app/help/[useCase]',
+  '/app/help/features/[area]/[feature]',
   '/app/inbox',
   '/app/memory',
   '/app/minutes/[documentId]',
@@ -76,4 +79,6 @@ export const APP_ROUTE_URLS: readonly string[] = [
   '/app/search',
   '/app/uploads/[id]',
   '/app/whats-new',
-]
+] as const
+
+export type AppRoute = (typeof APP_ROUTE_URLS)[number]

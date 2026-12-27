@@ -176,7 +176,7 @@
         "grid/touch-target": "error",
 
         // A control a person clicks carries a data-attr label, so the feature map
-        // (configs/product-features.yaml) can count its use. Per-file ratchet:
+        // (bff/features) can count its use. Per-file ratchet:
         // eslint-rules/click-label-baseline.json. See eslint-rules/click-label.mjs.
         "grid/click-label": "error",
 

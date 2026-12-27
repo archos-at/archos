@@ -52,7 +52,7 @@ function siteOf(row: RegisterRow, chain: readonly string[], reference: SiteRefer
 type UnitOf = (row: RegisterRow) => string | null
 
 function typedUnit(parsed: ParsedAddress): UnitOf {
-  const unit = parsed.doorless ? parsed.houseNumber.slice(parsed.doorless.length) : null
+  const unit = parsed.doorless ? parsed.houseNumber.slice(parsed.doorless.length).replace(/^-/, '/') : null
   return (row) => unitOnRow(row.houseKey, houseKey(parsed.houseNumber), unit)
 }
 

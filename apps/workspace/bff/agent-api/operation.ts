@@ -1,3 +1,4 @@
+import type { TaskChoices } from '@/lib/tasks/brief'
 import type { GeneratedContent } from './ai-generated-meta'
 import type { z } from 'zod'
 import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
@@ -60,6 +61,7 @@ export interface AgentOperation {
   readonly preparesWrite?: (answer: unknown, input: OperationInput) => PreparedWrite | null
   readonly proposedOnceAs?: (input: OperationInput) => string | undefined
   readonly takesWithout?: true
+  readonly withChoices?: (body: unknown, choices: TaskChoices) => unknown
   readonly onlyAskerDecides?: true
   readonly endsProposal?: (result: OperationResult) => ProposalEnd
   readonly onDismissed?: (session: AuthorizedSession, input: OperationInput) => Promise<void>

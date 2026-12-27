@@ -53,7 +53,7 @@ async def read_details(instance: Instance, guids: Iterable[str]) -> dict[str, di
     wanted = list(dict.fromkeys(guids))
     if not wanted:
         return {}
-    asked = {"elements": as_elements(wanted), "fields": DETAIL_FIELDS}
+    asked = {"elements": as_elements(wanted), "fields": DETAIL_FIELDS, "readFromOtherDatabases": True}
     answer = await instance.archicad.everything("elements_get_details_of_elements", asked, "detailsOfElements")
     return dict(zip(wanted, map(_of_the_element, answer["detailsOfElements"]), strict=True))
 

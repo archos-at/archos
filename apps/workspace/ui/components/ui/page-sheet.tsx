@@ -17,17 +17,26 @@ import {
 } from '@/components/motion'
 import { useDragControls, type PanInfo } from 'motion/react'
 import { pullDismisses } from '@/components/ui/sheet-pull'
+import { useIsMobile } from '@/hooks/use-is-mobile'
 
 export const PAGE_SHEET_OVERLAY_CLASS = 'bg-overlay fixed inset-0 z-50 backdrop-blur-sm'
 export const PAGE_SHEET_PANEL_CLASS =
   'bg-background fixed inset-x-0 bottom-0 top-[max(0.75rem,env(safe-area-inset-top))] z-50 flex flex-col overflow-hidden rounded-surface pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] shadow-xl md:inset-x-5 md:top-5 md:mx-auto [--shell-inset-bottom:env(safe-area-inset-bottom)]'
 
 const PANEL_WIDTH = 'md:max-w-[1400px]'
+const WINDOW_CLASS =
+  'md:inset-0 md:top-0 md:m-auto md:h-[min(768px,calc(100dvh-2rem))] md:w-[min(1200px,calc(100vw-5rem))]'
 
 const SLIDE_MOTION = {
   initial: { y: '100%' },
   animate: { y: 0, transition: motionSheetEnter },
   exit: { y: '100%', transition: motionSheetExit },
+}
+
+const WINDOW_MOTION = {
+  initial: { opacity: 0, scale: 0.98 },
+  animate: { opacity: 1, scale: 1, transition: motionEntrance },
+  exit: { opacity: 0, scale: 0.98, transition: motionSheetExit },
 }
 
 interface PageSheetProps {
@@ -37,6 +46,8 @@ interface PageSheetProps {
   subtitle?: string
   closeLabel: string
   headerless?: boolean
+  /** `window` stands in the middle with the page around it; on a phone both are the sheet from below. */
+  presentation?: 'sheet' | 'window'
   initialFocusRef?: React.RefObject<HTMLElement | null>
   bodyClassName?: string
   children: React.ReactNode
@@ -49,12 +60,16 @@ export function PageSheet({
   subtitle,
   closeLabel,
   headerless = false,
+  presentation = 'sheet',
   initialFocusRef,
   bodyClassName,
   children,
 }: PageSheetProps): JSX.Element {
   const dragControls = useDragControls()
   const pulledRef = React.useRef(false)
+  const phone = useIsMobile()
+  const asWindow = presentation === 'window'
+  const floats = asWindow && !phone
 
   const startDrag = React.useCallback(
     (event: React.PointerEvent) => {
@@ -81,7 +96,7 @@ export function PageSheet({
           <DialogPrimitive.Portal forceMount>
             <DialogPrimitive.Overlay asChild forceMount>
               <motion.div
-                className={PAGE_SHEET_OVERLAY_CLASS}
+                className={cn(PAGE_SHEET_OVERLAY_CLASS, floats && 'backdrop-blur-none')}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1, transition: motionEntrance }}
                 exit={{ opacity: 0, transition: motionSheetExit }}
@@ -97,9 +112,9 @@ export function PageSheet({
               }}
             >
               <motion.div
-                className={cn(PAGE_SHEET_PANEL_CLASS, PANEL_WIDTH)}
-                {...SLIDE_MOTION}
-                drag="y"
+                className={cn(PAGE_SHEET_PANEL_CLASS, asWindow ? WINDOW_CLASS : PANEL_WIDTH)}
+                {...(floats ? WINDOW_MOTION : SLIDE_MOTION)}
+                drag={floats ? false : 'y'}
                 dragListener={false}
                 dragControls={dragControls}
                 dragConstraints={{ top: 0, bottom: 0 }}
@@ -113,11 +128,13 @@ export function PageSheet({
                 }}
                 onDragEnd={handleDragEnd}
               >
-                <PageSheetGrabber
-                  label={closeLabel}
-                  onPointerDown={startDrag}
-                  pulledRef={pulledRef}
-                />
+                {!floats && (
+                  <PageSheetGrabber
+                    label={closeLabel}
+                    onPointerDown={startDrag}
+                    pulledRef={pulledRef}
+                  />
+                )}
                 {headerless ? (
                   <>
                     <DialogPrimitive.Title data-slot="page-sheet-title" className="sr-only">
