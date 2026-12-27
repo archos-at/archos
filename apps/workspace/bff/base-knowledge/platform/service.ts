@@ -5,7 +5,7 @@ import { recordAuditEvent } from '@/lib/audit/service'
 import { PLATFORM_PERMISSIONS, type PlatformPermission } from '@/lib/authz/permissions'
 import { getPlatformOrganizationId, requirePlatformPermission } from '@/lib/authz/platform'
 import { actingClientId } from '@/lib/agent-api/acting-session'
-import { callDecisionSource, requireDecisionOrHandover, requirePersonDecision } from '@/lib/agent-api/person-decision'
+import { callDecisionSource, PersonDecisionRequiredError, requireDecisionOrHandover, requirePersonDecision } from '@/lib/agent-api/person-decision'
 import { homeCountrySchema } from '@/lib/organizations/home-country'
 import type {
   ApprovalRole,
@@ -19,6 +19,8 @@ import { readOverview } from './overview'
 import { audit, auditOfDecision, decideInTransaction, SECOND_REVIEW_STATUSES, type DecisionOutcome } from './decide'
 import { readOrganizationPlacements } from './organization-countries'
 import { requestSourceChecks, requestTextProblems, runKit, validateRequest } from './onboarding'
+import { insertComparisons } from './comparison-store'
+import { compareWithOfficialSources } from './source-comparison'
 import { checksOutsideKit } from './text-checks'
 import { pinnedTexts } from './text-store'
 import { requirePlatform } from './service-gate'
@@ -150,26 +152,33 @@ export async function submitPlatformChangeRequest(session: UserSession | null, r
   return { status: 'submitted' }
 }
 
+const SOURCE_CHECK = 'Marking a cited source as checked'
+
 export async function reviewPlatformChangeRequest(
   session: UserSession | null,
   requestId: string,
   decisions: ReviewDecisionBody['decisions'],
 ): Promise<{ recorded: number }> {
   const person = await requirePlatform(session, PLATFORM_PERMISSIONS.knowledgeReview)
-  if (decisions.some((decision) => decision.sourceChecked)) requirePersonDecision('Marking a cited source as checked')
+  const checked = new Set(decisions.filter((decision) => decision.sourceChecked).map((decision) => decision.revisionId))
+  const checkedBy = checked.size > 0 ? requireDecisionOrHandover(SOURCE_CHECK) : null
+  const comparisons = checkedBy === 'handed_over' ? await compareWithOfficialSources(requestId, checked) : []
   await platformTransaction(async (tx) => {
     const request = await lockChangeRequest(tx, requestId)
     if (!request) throw new NotFoundError('No change request with this id; list them first.')
     if (request.status !== 'submitted' && !(request.secondReview === 'due' && SECOND_REVIEW_STATUSES.includes(request.status))) {
       throw new ConflictError(`The change request is ${request.status}; only a submitted one, or one whose second review is due, is reviewed.`)
     }
+    if (checkedBy === 'handed_over' && request.status !== 'submitted') throw new PersonDecisionRequiredError(SOURCE_CHECK)
     const revisions = await reviewedRevisions(tx, requestId)
     const claims = new Set(revisions.flatMap((revision) => revision.claims.map((claim) => `${revision.revisionId}|${claim.path}`)))
     const unknown = decisions.filter((decision) => !claims.has(`${decision.revisionId}|${decision.claimPath}`))
     if (unknown.length > 0) {
       throw new UnprocessableError(`${unknown.length} decision(s) name no claim of this request; read the request for its claims.`)
     }
-    await insertReviewDecisions(tx, requestId, { by: person.userId, decisionSource: callDecisionSource() }, decisions)
+    await insertComparisons(tx, requestId, person.userId, comparisons)
+    const given = decisions.map((decision) => (decision.sourceChecked && checkedBy ? { ...decision, decisionSource: checkedBy } : decision))
+    await insertReviewDecisions(tx, requestId, { by: person.userId, decisionSource: callDecisionSource() }, given)
   })
   return { recorded: decisions.length }
 }
@@ -185,7 +194,11 @@ export async function decidePlatformChangeRequest(
   await requirePlatformPermission(person, APPROVAL_ROLE_PERMISSIONS[role])
   if (body.override) await requirePlatformPermission(person, PLATFORM_PERMISSIONS.knowledgeApproveAlone)
   const verb = body.override ? 'Approving a change request alone, without a second person' : `${body.decision === 'approve' ? 'Approving' : 'Rejecting'} a change request`
-  const decisionSource = requirePersonDecision(verb)
+  const mayBeHandedOver = body.decision === 'approve' && role === 'domain_expert'
+  const decisionSource = mayBeHandedOver ? requireDecisionOrHandover(verb) : requirePersonDecision(verb)
+  if (decisionSource === 'handed_over' && !body.override) {
+    throw new UnprocessableError('An approval on a handed-over confirmation is one given alone, whoever wrote the records: send override with a reason.')
+  }
   if (body.decision === 'approve') {
     const problems = await requestTextProblems(requestId)
     if (problems.length > 0) {

@@ -61,8 +61,10 @@ const carriedFromOf = (manifest: CarryManifest, entry: CarriedBundle, promotion:
   promotion,
 })
 
-const reasonOf = (from: CarriedFrom, countryId: string) =>
-  `Carried from the ${from.sourceDeployment} release of ${countryId} (seq ${from.sourceSeq}, bundle sha256 ${from.sha256}) by the promotion ${from.promotion}: reviewed and approved there, the bundle reviewed in the promotion PR (ADR-0181).`
+const reasonOf = (from: CarriedFrom, countryId: string, agentApproved: number) =>
+  `Carried from the ${from.sourceDeployment} release of ${countryId} (seq ${from.sourceSeq}, bundle sha256 ${from.sha256}) by the promotion ${from.promotion}: reviewed and approved there, the bundle reviewed in the promotion PR (ADR-0181).${
+    agentApproved > 0 ? ` ${agentApproved} of its records were approved there by an agent, each compared with its official source by the platform (ADR-0239).` : ''
+  }`
 
 export async function runCarry(manifest: CarryManifest, readFile: (file: string) => Promise<Buffer>, ctx: CarryContext): Promise<CarryOutcome[]> {
   if (manifest.bundles.length === 0) {
@@ -214,7 +216,7 @@ async function approveCarried(id: string, from: CarriedFrom, countryId: string, 
   ctx.log('reviewed', { changeRequestId: id, verdicts: open.length })
   const problems = await requestTextProblems(id)
   if (problems.length > 0) throw new CarryFailed(`${id}: a text is not the one proposed (${JSON.stringify(problems.slice(0, 5))})`)
-  const reason = reasonOf(from, countryId)
+  const reason = reasonOf(from, countryId, view.revisions.filter((revision) => revision.agentApproval).length)
   for (const role of ['domain_expert', 'counsel', 'privacy_reviewer'] as const) {
     if ((await findChangeRequest(id))?.status !== 'submitted') break
     const approved = (await readChangeRequest(id))?.approvals.some((approval) => approval.role === role) ?? false

@@ -31,6 +31,13 @@ const bundleTextSchema = z.object({
   sourceId: z.string().max(200).nullable().describe('The source it was fetched through; null for an upload.'),
 })
 
+const comparedSourceSchema = z.object({
+  sourceId: z.string().max(200),
+  url: z.string().max(2000),
+  sha256: sha256Schema,
+  comparedAt: z.iso.datetime({ offset: true }),
+})
+
 export const releaseBundleSchema = z.object({
   format: z.literal(RELEASE_BUNDLE_FORMAT),
   countryId: countryIdSchema,
@@ -38,6 +45,11 @@ export const releaseBundleSchema = z.object({
   records: z.array(proposedRecordSchema).min(1).max(MAX_BUNDLE_RECORDS),
   captures: z.array(bundleCaptureSchema).max(MAX_BUNDLE_RECORDS),
   texts: z.array(bundleTextSchema).max(MAX_BUNDLE_RECORDS),
+  agentApproved: z
+    .array(z.object({ recordId: z.string(), comparedWith: z.array(comparedSourceSchema).max(100) }))
+    .max(MAX_BUNDLE_RECORDS)
+    .optional()
+    .describe('Records an agent approved on the exporting deployment on a handed-over confirmation, and the official pages each was compared with. Absent when a person approved them all.'),
   requires: z
     .array(z.object({ recordId: z.string(), countryId: z.string().nullable() }))
     .max(MAX_BUNDLE_RECORDS)

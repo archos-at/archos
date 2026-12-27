@@ -21,6 +21,7 @@ import {
   type SecondReviewState,
   TERRITORY_KINDS,
 } from '@/lib/base-knowledge/wire/vocab'
+import type { ComparedSource } from '@/lib/db/schema/knowledge-records'
 import { rulesetValuesSchema } from '@/lib/base-knowledge/wire/ruleset'
 import { identifierSchemeSchema, sourceRecordFields } from '@/lib/base-knowledge/wire/source'
 import { MAX_SOURCE_REFS } from '@/lib/base-knowledge/chain/source-refs'
@@ -486,6 +487,13 @@ export interface RevisionView {
   createdBy: string
   citations: Citation[]
   claims: ClaimView[]
+  agentApproval?: AgentApprovalView | null
+}
+
+/** An agent approved this record on a handed-over confirmation; `approvedFor` null: on the deployment it was carried from. */
+export interface AgentApprovalView {
+  approvedFor: string | null
+  comparedWith: ComparedSource[]
 }
 
 export interface ChangeRequestView extends Omit<ChangeRequestSummary, 'revisionCount'> {

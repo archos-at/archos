@@ -149,7 +149,8 @@
       "enum": [
         "app",
         "elicitation",
-        "carried"
+        "carried",
+        "handed_over"
       ]
     },
     "knowledge_release_moves.channel": {
@@ -181,7 +182,8 @@
         "app",
         "elicitation",
         "agent",
-        "carried"
+        "carried",
+        "handed_over"
       ]
     },
     "knowledge_index_runs.state": {

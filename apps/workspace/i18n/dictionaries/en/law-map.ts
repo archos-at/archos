@@ -158,6 +158,12 @@ export const lawMap = {
   hideEntries: 'Hide the entries',
   noSource: 'No source given. Ask the proposer for one before you confirm.',
   pasted: 'pasted, or fetched through a source nobody else reviewed',
+  agentApproval: {
+    forYou: 'Approved for you by your agent, without a person reading it first.',
+    forAnother: 'Approved for another person by an agent, without a person reading it first.',
+    elsewhere: 'Approved by an agent on the deployment it came from, without a person reading it first.',
+    compared: 'Compared on {date} with',
+  },
   claimRejected: 'marked wrong',
   fields: {
     name: 'Name',

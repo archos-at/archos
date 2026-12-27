@@ -36,13 +36,14 @@ describe.skipIf(!url)('what a platform operator hands over, against live Postgre
   })
 
   it('is off until the person switches it on, holds for that act and person alone, and ends when taken back', async () => {
-    expect((await handover.handoversOf(owner.userId)).handovers.map((each) => each.handedOver)).toEqual([false, false])
+    expect((await handover.handoversOf(owner.userId)).handovers.map((each) => each.handedOver)).toEqual([false, false, false])
     expect(await handover.isHandedOver(owner, 'fleet_settings')).toBe(false)
 
     const given = await handover.setHandover(owner, 'fleet_settings', true)
     expect(given.handovers.find((each) => each.act === 'fleet_settings')).toMatchObject({ handedOver: true, since: expect.any(String) })
     expect(await handover.isHandedOver(owner, 'fleet_settings')).toBe(true)
     expect(await handover.isHandedOver(owner, 'knowledge_publish')).toBe(false)
+    expect(await handover.isHandedOver(owner, 'knowledge_approve')).toBe(false)
     expect(await handover.isHandedOver(person('colleague'), 'fleet_settings')).toBe(false)
 
     await handover.setHandover(owner, 'fleet_settings', true)
@@ -63,8 +64,12 @@ describe.skipIf(!url)('what a platform operator hands over, against live Postgre
 
   it('stops with the role that may give it', async () => {
     await handover.setHandover(owner, 'knowledge_publish', true)
+    expect(await handover.isHandedOver(owner, 'knowledge_approve')).toBe(false)
+    await handover.setHandover(owner, 'knowledge_approve', true)
+    expect(await handover.isHandedOver(owner, 'knowledge_approve')).toBe(true)
     held.permissions = new Set(['platform:knowledge:review'])
     expect(await handover.isHandedOver(owner, 'knowledge_publish')).toBe(false)
+    expect(await handover.isHandedOver(owner, 'knowledge_approve')).toBe(false)
   })
 
   it('takes no switch from an agent, whatever yes it carries', async () => {

@@ -8,6 +8,7 @@ import {
   knowledgeEditionRevisions,
   knowledgeRecords,
   knowledgeRevisions,
+  type ComparedSource,
   type KnowledgeProvenance,
   type KnowledgeTextProvenance,
 } from '@/lib/db/schema/knowledge-records'
@@ -20,23 +21,24 @@ import {
   knowledgeSecondReviews,
 } from '@/lib/db/schema/knowledge-platform'
 import type {
+  ApprovalDecisionSource,
   ApprovalRole,
   ChangeRequestOrigin,
   ChangeRequestStatus,
   KnowledgeRecordType,
   ReviewDecision,
-  ReleaseDecisionSource,
   ReviewDecisionSource,
   SecondReviewDecision,
   SecondReviewState,
 } from '@/lib/base-knowledge/wire/vocab'
 import { appendRevision, BODY_TABLES, type Tx } from '../store/repository'
 import { captureViews } from './captures'
+import { comparisonsOf } from './comparison-store'
 import { attachedTexts } from './text-store'
 import { bodyOf, claimsOf, proposalKey, recordIdOf } from './records'
 import { singleOperator } from './single-operator'
 import { releaseWarnings, type DatedPlatformEdition, type KnownRecord } from './validate'
-import type { ChangeRequestSummary, ChangeRequestView, ProposedRecord, RevisionView, SecondReviewRoleView } from './wire'
+import type { AgentApprovalView, ChangeRequestSummary, ChangeRequestView, ProposedRecord, RevisionView, SecondReviewRoleView } from './wire'
 
 const REASON = 'platform base knowledge: change requests'
 
@@ -194,6 +196,7 @@ export async function insertProposedRecords(
     text?: KnowledgeTextProvenance
     pins?: ReadonlyMap<string, string>
     imported?: KnowledgeProvenance['imported']
+    agentApproved?: ReadonlyMap<string, ComparedSource[]>
   },
 ): Promise<ProposedRevision[]> {
   await tx
@@ -227,7 +230,10 @@ export async function insertProposedRecords(
     const kept = current?.provenance.text
     const text = context.text ?? (record.type === 'manifestation' && kept && kept.fileName === record.corpusFile ? kept : undefined)
     const pin = context.pins?.get(recordId)
-    const imported = context.imported ? { ...context.imported, ...(pin ? { sha256: pin } : {}) } : current?.provenance.imported
+    const agentApproved = context.agentApproved?.get(recordId)
+    const imported = context.imported
+      ? { ...context.imported, ...(pin ? { sha256: pin } : {}), ...(agentApproved ? { agentApproved } : {}) }
+      : current?.provenance.imported
     const revisionId = await appendRevision(
       tx,
       {
@@ -329,11 +335,25 @@ export async function reviewedRevisions(tx: Tx, requestId: string): Promise<Revi
   }))
 }
 
+/** Who an agent approved a record for, and with which official pages the platform compared it: here, or on the deployment it was carried from. */
+function agentApprovals(
+  approvals: readonly (typeof knowledgeApprovals.$inferSelect)[],
+  compared: ReadonlyMap<string, ComparedSource[]>,
+  carried: readonly RequestRevision[],
+): (revisionId: string) => AgentApprovalView | null {
+  const handedOver = approvals.find((approval) => approval.decisionSource === 'handed_over')
+  return (revisionId) => {
+    if (handedOver) return { approvedFor: handedOver.approver, comparedWith: compared.get(revisionId) ?? [] }
+    const there = carried.find((revision) => revision.revisionId === revisionId)?.provenance.imported?.agentApproved
+    return there ? { approvedFor: null, comparedWith: there } : null
+  }
+}
+
 export async function readChangeRequest(id: string): Promise<ChangeRequestView | null> {
   return platformTransaction(async (tx) => {
     const [request] = await tx.select().from(knowledgeChangeRequests).where(eq(knowledgeChangeRequests.id, id))
     if (!request) return null
-    const [revisions, texts, approvals, releases, captures, secondReviewRolesOf, awaiting, unchecked] = await Promise.all([
+    const [revisions, texts, approvals, releases, captures, secondReviewRolesOf, awaiting, unchecked, compared, provenances] = await Promise.all([
       reviewedRevisions(tx, id),
       attachedTexts(tx, id),
       tx.select().from(knowledgeApprovals).where(eq(knowledgeApprovals.changeRequestId, id)).orderBy(knowledgeApprovals.decidedAt),
@@ -347,12 +367,15 @@ export async function readChangeRequest(id: string): Promise<ChangeRequestView |
       secondReviewRoles(tx, id),
       request.status === 'submitted' ? awaitedApprovalRoles(tx, id) : [],
       tx.execute<{ unchecked: boolean }>(sql`SELECT knowledge_sources_unchecked(${id}::uuid) AS unchecked`),
+      comparisonsOf(tx, id),
+      request.carriedFrom ? requestRevisions(tx, id) : [],
     ])
+    const agentApproval = agentApprovals(approvals, compared, provenances)
     return {
       ...summaryOf(request),
       submittedAt: request.submittedAt?.toISOString() ?? null,
       publishedAt: request.publishedAt?.toISOString() ?? null,
-      revisions,
+      revisions: revisions.map((revision) => ({ ...revision, agentApproval: agentApproval(revision.revisionId) })),
       texts,
       captures,
       sourcesUnchecked: unchecked[0]?.unchecked === true,
@@ -383,7 +406,7 @@ export async function insertReviewDecisions(
   tx: Tx,
   requestId: string,
   reviewer: { by: string; decisionSource: ReviewDecisionSource },
-  decisions: readonly { revisionId: string; claimPath: string; decision: ReviewDecision; note?: string; sourceChecked?: boolean }[],
+  decisions: readonly { revisionId: string; claimPath: string; decision: ReviewDecision; note?: string; sourceChecked?: boolean; decisionSource?: ReviewDecisionSource }[],
 ): Promise<void> {
   try {
     await tx.insert(knowledgeReviewDecisions).values(
@@ -396,7 +419,7 @@ export async function insertReviewDecisions(
         note: decision.note ?? null,
         sourceChecked: decision.sourceChecked ?? false,
         reviewer: reviewer.by,
-        decisionSource: reviewer.decisionSource,
+        decisionSource: decision.decisionSource ?? reviewer.decisionSource,
       })),
     )
   } catch (error) {
@@ -429,7 +452,7 @@ const sourceUnchecked = () => (singleOperator() ? SOURCE_UNCHECKED_SINGLE_OPERAT
 
 export async function insertApproval(
   tx: Tx,
-  input: { changeRequestId: string; approver: string; role: ApprovalRole; decisionSource: ReleaseDecisionSource; overrideReason?: string },
+  input: { changeRequestId: string; approver: string; role: ApprovalRole; decisionSource: ApprovalDecisionSource; overrideReason?: string },
 ): Promise<void> {
   try {
     await tx.insert(knowledgeApprovals).values({ id: randomUUID(), ...input })

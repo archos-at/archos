@@ -5,7 +5,8 @@ import { ApiError, ConflictError, NotFoundError, UnprocessableError } from '@/li
 import type { UserSession } from '@/lib/auth/types'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { sqlTextArray } from '@/lib/db/sql-list'
-import { knowledgeRecords, type KnowledgeProvenance } from '@/lib/db/schema/knowledge-records'
+import type { Tx } from '../store/repository'
+import { type ComparedSource, knowledgeRecords, type KnowledgeProvenance } from '@/lib/db/schema/knowledge-records'
 import { type CarriedFrom, knowledgeCitationCaptures } from '@/lib/db/schema/knowledge-platform'
 import { citedCaptureIds, insertCapture, sha256Of } from './captures'
 import { recordIdOf, referencesOf } from './records'
@@ -85,6 +86,7 @@ export async function readCountryRelease(countryId: string): Promise<ReleaseBund
       tx.execute<{ seq: string | null }>(sql`
         SELECT max(seq)::text AS seq FROM knowledge_release_moves WHERE channel = 'stable' AND record_id = ANY(${sqlTextArray(ids)})`),
     ])
+    const agentApproved = await agentApprovedOf(tx, ids)
     const files = new Map(heads.map((head) => [head.id, head]))
     return {
       format: RELEASE_BUNDLE_FORMAT,
@@ -108,8 +110,27 @@ export async function readCountryRelease(countryId: string): Promise<ReleaseBund
         const text = head.provenance.text
         return [{ manifestationKey: record.key, fileName: head.corpus_file, sha256: head.sha256, url: text?.url ?? null, sourceId: text?.sourceId ?? null }]
       }),
+      ...(agentApproved.length > 0 ? { agentApproved } : {}),
       requires: outside.map((recordId) => ({ recordId, countryId: requires.find((row) => row.recordId === recordId)?.countryId ?? null })),
     }
+  })
+}
+
+/** The released records an agent approved: on this deployment, or on the one a carry brought them from. */
+async function agentApprovedOf(tx: Tx, recordIds: readonly string[]): Promise<NonNullable<ReleaseBundle['agentApproved']>> {
+  const rows = await tx.execute<{ id: string; carried: ComparedSource[] | null; compared: ComparedSource[] | null }>(sql`
+    SELECT r.id, CASE WHEN c.carried_from IS NOT NULL THEN v.provenance #> '{imported,agentApproved}' END AS carried,
+      CASE WHEN EXISTS (SELECT 1 FROM knowledge_approvals a WHERE a.change_request_id = c.id AND a.decision_source = 'handed_over') THEN (
+        SELECT coalesce(jsonb_agg(jsonb_build_object('sourceId', k.source_id, 'url', k.url, 'sha256', k.sha256,
+          'comparedAt', to_char(k.compared_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY k.created_at, k.id), '[]'::jsonb)
+        FROM knowledge_source_comparisons k WHERE k.revision_id = v.revision_id) END AS compared
+    FROM knowledge_records r
+    JOIN knowledge_revisions v ON v.revision_id = r.head_revision_id
+    JOIN knowledge_change_requests c ON c.id = v.change_request_id
+    WHERE r.id = ANY(${sqlTextArray([...recordIds])}) ORDER BY r.id`)
+  return rows.flatMap((row) => {
+    const comparedWith = row.compared ?? row.carried
+    return comparedWith ? [{ recordId: row.id, comparedWith }] : []
   })
 }
 
@@ -203,7 +224,8 @@ export async function importReleaseAs(
       throw new UnprocessableError(`The release fails ${problems.length} check(s) here; nothing was written.`, { problems: problems.slice(0, 50) })
     }
     const pins = new Map(bundle.texts.map((text) => [`manifestation:${text.manifestationKey}`, text.sha256]))
-    await insertProposedRecords(tx, request, records, { createdBy: person.userId, proposedBy, pins, imported: { bundle: digest } })
+    const agentApproved = new Map((bundle.agentApproved ?? []).map((row) => [row.recordId, row.comparedWith]))
+    await insertProposedRecords(tx, request, records, { createdBy: person.userId, proposedBy, pins, imported: { bundle: digest }, agentApproved })
     return { changeRequestId: requestId, status: 'created', requestStatus: 'draft', ...counts }
   })
 }

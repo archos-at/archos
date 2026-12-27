@@ -60,11 +60,15 @@ const LOOSE_TEXT = { revisionId: 'r-loose', recordId: 'manifestation:released-gu
 const STATE =
   MODE === 'alone'
     ? { status: 'approved', approval: 'single', secondReview: { state: 'due', by: null, at: null }, secondReviewRoles: [{ role: 'counsel', state: 'due', by: null, at: null }] }
+    : MODE === 'agent'
+      ? { status: 'approved', approval: 'single', secondReview: null, secondReviewRoles: [] }
     : MODE === 'draft'
       ? { status: 'draft', approval: 'four_eyes', secondReview: null, secondReviewRoles: [] }
       : { status: 'submitted', approval: 'four_eyes', secondReview: null, secondReviewRoles: [] }
 const SUMMARY = { id: REQUEST_ID, title: 'Austria: Länder, building laws, OIB-Richtlinien and their adoption per Land', countryId: 'AT', status: STATE.status, createdBy: 'user_a', createdAt: '2026-11-10T16:42:01Z', origin: 'operator', sourceRecordId: null, monitorFinding: null, approval: STATE.approval, secondReview: STATE.secondReview, revisionCount: LAW_MAP_AT_REVISIONS.length + OTHERS.length }
-const VIEW = { ...SUMMARY, submittedAt: '2026-11-10T17:00:00Z', publishedAt: null, revisions: [...LAW_MAP_AT_REVISIONS, ...OTHERS, ...(MODE === 'draft' ? [LOOSE_TEXT] : [])], texts: [], captures: [], sourcesUnchecked: false, warnings: [], awaiting: STATE.status === 'submitted' ? ['domain_expert'] : [], secondReviewRoles: STATE.secondReviewRoles, approvals: [], releases: [] }
+const COMPARED = { approvedFor: 'user_a', comparedWith: [{ sourceId: 'at-ris', url: 'https://www.ris.bka.gv.at/Dokumente/Landesnormen/LST40025410/LST40025410.html', sha256: 'c85be43b', comparedAt: '2026-12-27T15:14:00Z' }] }
+const agentApproved = <T extends object>(revisions: T[]) => (MODE === 'agent' ? revisions.map((revision) => ({ ...revision, agentApproval: COMPARED })) : revisions)
+const VIEW = { ...SUMMARY, submittedAt: '2026-11-10T17:00:00Z', publishedAt: null, revisions: agentApproved([...LAW_MAP_AT_REVISIONS, ...OTHERS, ...(MODE === 'draft' ? [LOOSE_TEXT] : [])]), texts: [], captures: [], sourcesUnchecked: false, warnings: [], awaiting: STATE.status === 'submitted' ? ['domain_expert'] : [], secondReviewRoles: STATE.secondReviewRoles, approvals: MODE === 'agent' ? [{ approver: 'user_a', role: 'domain_expert', decisionSource: 'handed_over', decidedAt: '2026-12-27T17:00:00Z', overrideReason: 'Approved by the agent on the confirmation handed over to it.' }] : [], releases: [] }
 
 if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
   const w = window as unknown as { __lawMapShim?: boolean }

@@ -140,13 +140,16 @@ export type ApprovalRole = (typeof APPROVAL_ROLES)[number]
 export const DECISION_SOURCES = ['app', 'elicitation'] as const
 export type PersonDecisionSource = (typeof DECISION_SOURCES)[number]
 
-export const REVIEW_DECISION_SOURCES = [...DECISION_SOURCES, 'agent', 'carried'] as const
+export const REVIEW_DECISION_SOURCES = [...DECISION_SOURCES, 'agent', 'carried', 'handed_over'] as const
 export type ReviewDecisionSource = (typeof REVIEW_DECISION_SOURCES)[number]
 
 export const RELEASE_DECISION_SOURCES = [...DECISION_SOURCES, 'carried'] as const
 export type ReleaseDecisionSource = (typeof RELEASE_DECISION_SOURCES)[number]
 
-/** A publish may also run on the confirmation its person handed over to their agent; an approval never does. */
+/** An approval or a publish may also run on the confirmation its person handed over to their agent; a second review and a rollback never do. */
+export const APPROVAL_DECISION_SOURCES = [...RELEASE_DECISION_SOURCES, 'handed_over'] as const
+export type ApprovalDecisionSource = (typeof APPROVAL_DECISION_SOURCES)[number]
+
 export const RELEASE_MOVE_SOURCES = [...RELEASE_DECISION_SOURCES, 'handed_over'] as const
 export type ReleaseMoveSource = (typeof RELEASE_MOVE_SOURCES)[number]
 
@@ -183,7 +186,7 @@ export const KNOWLEDGE_VOCABULARIES = {
   'knowledge_change_requests.status': CHANGE_REQUEST_STATUSES,
   'knowledge_review_decisions.decision': REVIEW_DECISIONS,
   'knowledge_approvals.role': APPROVAL_ROLES,
-  'knowledge_approvals.decision_source': RELEASE_DECISION_SOURCES,
+  'knowledge_approvals.decision_source': APPROVAL_DECISION_SOURCES,
   'knowledge_release_moves.channel': RELEASE_CHANNELS,
   'knowledge_release_moves.action': RELEASE_ACTIONS,
   'knowledge_release_moves.decision_source': RELEASE_MOVE_SOURCES,

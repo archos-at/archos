@@ -2,8 +2,10 @@
 
 import type { JSX, ReactNode } from 'react'
 import Link from 'next/link'
-import { Check } from 'lucide-react'
+import { Bot, Check } from 'lucide-react'
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
+import { useAuth } from '@/adapters/auth/use-auth'
+import type { AgentApprovalView } from '@/lib/base-knowledge/platform/wire'
 import { cn } from '@/lib/utils'
 import { useLocale, useTranslations } from '@/i18n'
 import { lawMapCopy } from '@/i18n/namespaces/law-map'
@@ -62,6 +64,32 @@ export function OutlineRow({
     <div className={className} data-testid={testId}>
       {body}
     </div>
+  )
+}
+
+export function AgentApproval({ approval }: { approval: AgentApprovalView | null | undefined }): JSX.Element | null {
+  return approval ? <AgentApproved approval={approval} /> : null
+}
+
+function AgentApproved({ approval }: { approval: AgentApprovalView }): JSX.Element {
+  const t = useTranslations(lawMapCopy)
+  const date = useDate()
+  const { user } = useAuth()
+  const by = approval.approvedFor === null ? 'agentApproval.elsewhere' : approval.approvedFor === user?.id ? 'agentApproval.forYou' : 'agentApproval.forAnother'
+  const pages = [...new Map(approval.comparedWith.map((page) => [page.url, page])).values()]
+  return (
+    <p className="text-warning flex flex-wrap items-baseline gap-x-1.5 text-xs" data-testid="agent-approval">
+      <Bot className="size-3.5 shrink-0 self-center" aria-hidden />
+      <span>{t(by)}</span>
+      {pages.map((page) => (
+        <span key={page.url} className="text-muted-foreground min-w-0 break-all">
+          {t('agentApproval.compared', { date: date(page.comparedAt.slice(0, 10)) })}{' '}
+          <a href={page.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+            {page.url}
+          </a>
+        </span>
+      ))}
+    </p>
   )
 }
 

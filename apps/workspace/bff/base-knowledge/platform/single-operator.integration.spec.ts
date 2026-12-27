@@ -185,16 +185,16 @@ describe.skipIf(!url)('one operator alone on a deployment that says so (migratio
     await service.publishPlatformChangeRequest(owner, id, { channel: 'stable' })
     expect((await service.getPlatformChangeRequest(owner, id)).status).toBe('published')
   })
-  it('publishes on the confirmation its person handed over, and still asks for the approval, the source check and the rollback', async () => {
+  it('publishes on the confirmation its person handed over, approves nothing it cannot confirm at an official source, and still asks for the rollback', async () => {
     vi.stubEnv('KNOWLEDGE_SINGLE_OPERATOR', 'true')
     const { runAsActingSession } = await import('@/lib/agent-api/acting-session')
     const { PersonDecisionRequiredError } = await import('@/lib/agent-api/person-decision')
     const handedOver = <T>(run: () => Promise<T>) => runAsActingSession(owner as never, run, 'agent', { decisionSource: 'handed_over', clientId: 'client_a' })
 
     const id = await pastedRequest('handed')
-    await expect(handedOver(() => reviewOwn(id, true))).rejects.toBeInstanceOf(PersonDecisionRequiredError)
+    await expect(handedOver(() => reviewOwn(id, true))).rejects.toMatchObject({ code: 'SOURCE_NOT_CONFIRMED' })
     await reviewOwn(id, true)
-    await expect(handedOver(() => service.decidePlatformChangeRequest(owner, id, alone))).rejects.toBeInstanceOf(PersonDecisionRequiredError)
+    await expect(handedOver(() => service.decidePlatformChangeRequest(owner, id, alone))).rejects.toMatchObject({ code: 'SOURCE_NOT_CONFIRMED' })
     await service.decidePlatformChangeRequest(owner, id, alone)
 
     await handedOver(() => service.publishPlatformChangeRequest(owner, id, { channel: 'preview' }))

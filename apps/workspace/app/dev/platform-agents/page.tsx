@@ -14,6 +14,7 @@ let shown: HandoversView = {
   handovers: [
     { act: 'fleet_settings', handedOver: true, since: '2026-12-27T14:30:00.000Z' },
     { act: 'knowledge_publish', handedOver: false, since: null },
+    { act: 'knowledge_approve', handedOver: false, since: null },
   ],
 }
 

@@ -34,6 +34,14 @@ export interface KnowledgeTerms {
   aiProcessingAttestedAt?: string
 }
 
+/** An official page or file the platform found a record's quote in, or its text's bytes at. */
+export interface ComparedSource {
+  sourceId: string
+  url: string
+  sha256: string
+  comparedAt: string
+}
+
 export interface KnowledgeProvenance {
   proposedBy?: 'reading' | 'person' | 'agent'
   confirmedBy?: string
@@ -42,7 +50,7 @@ export interface KnowledgeProvenance {
   proposal?: Record<string, unknown>
   viaClient?: string
   text?: KnowledgeTextProvenance
-  imported?: { bundle: string; sha256?: string }
+  imported?: { bundle: string; sha256?: string; agentApproved?: ComparedSource[] }
   filedFrom?: { folderId: string | null; upload?: true }
   cover?: KnowledgeCoverReading
 }

@@ -158,6 +158,12 @@ export const lawMap = {
   hideEntries: 'Einträge ausblenden',
   noSource: 'Keine Quelle angegeben. Fragen Sie die einreichende Person danach, bevor Sie bestätigen.',
   pasted: 'eingefügt, oder über eine von niemand anderem geprüfte Quelle abgerufen',
+  agentApproval: {
+    forYou: 'Von Ihrem Agenten für Sie freigegeben, ohne dass dabei ein Mensch es gelesen hat.',
+    forAnother: 'Von einem Agenten für eine andere Person freigegeben, ohne dass dabei ein Mensch es gelesen hat.',
+    elsewhere: 'Dort, wo es herkommt, von einem Agenten freigegeben, ohne dass dabei ein Mensch es gelesen hat.',
+    compared: 'Am {date} verglichen mit',
+  },
   claimRejected: 'als falsch markiert',
   fields: {
     name: 'Name',

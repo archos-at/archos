@@ -71,6 +71,7 @@ vi.mock('./catalog', async () => {
     personDecides: true,
     requiresPersonConfirmation: { decideAt: () => '/app/platform/countries' },
     handedOverAs: 'knowledge_publish',
+    handsOverOnlyWhen: (input) => input.params?.id !== 'kept',
     load: async () => ({}),
   }
   const { LABEL_CHANGE, LABEL_ROUTES, fakeCatalog } = await import('./test-operations')
@@ -531,6 +532,23 @@ describe('a confirmation the person handed over', () => {
     expect(callOperation).not.toHaveBeenCalled()
   })
 
+  it('asks for a call of the operation that is not among those handed over', async () => {
+    vi.mocked(isHandedOver).mockResolvedValue(true)
+    const { first } = await askFor(outside, { name: 'release-publish', arguments: { name: 'release-publish', input: { params: { id: 'kept' } } } })
+    expect(first.result?.resultType).toBe('input_required')
+    expect(isHandedOver).not.toHaveBeenCalled()
+    expect(callOperation).not.toHaveBeenCalled()
+  })
+
+  it('asks the person after all when the service leaves this one to them', async () => {
+    vi.mocked(isHandedOver).mockResolvedValue(true)
+    vi.mocked(callOperation).mockRejectedValueOnce(new PersonDecisionRequiredError('Giving the second review'))
+    const { first } = await askFor(outside, PUBLISH)
+    expect(first.result?.resultType).toBe('input_required')
+    expect(callOperation).toHaveBeenCalledTimes(1)
+    expect(recordAuditEventAfterCommit).not.toHaveBeenCalled()
+  })
+
   it('does not overrule a no the person just gave', async () => {
     const { state } = await askFor(outside, PUBLISH)
     vi.mocked(isHandedOver).mockResolvedValue(true)
@@ -547,7 +565,15 @@ describe('a confirmation the person handed over', () => {
       'platform-reasoning-efforts-update': 'fleet_settings',
       'platform-retrieval-settings-update': 'fleet_settings',
       'platform-knowledge-publish': 'knowledge_publish',
+      'platform-knowledge-change-request-review': 'knowledge_approve',
+      'platform-knowledge-change-request-decide': 'knowledge_approve',
     })
+    const covers = (name: string, body: unknown) => handed.find((op) => op.name === name)?.handsOverOnlyWhen?.({ body })
+    expect(covers('platform-knowledge-change-request-review', { decisions: [{ sourceChecked: true }] })).toBe(true)
+    expect(covers('platform-knowledge-change-request-review', { decisions: [{ sourceChecked: false }] })).toBe(false)
+    expect(covers('platform-knowledge-change-request-decide', { decision: 'approve' })).toBe(true)
+    expect(covers('platform-knowledge-change-request-decide', { decision: 'reject' })).toBe(false)
+    expect(covers('platform-knowledge-change-request-decide', { decision: 'approve', role: 'counsel' })).toBe(false)
     expect(handed.filter((op) => op.method === 'DELETE' || op.sensitivity)).toEqual([])
   })
 })

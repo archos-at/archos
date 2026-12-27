@@ -60,6 +60,7 @@ export interface AgentOperation {
   readonly personDecides?: true
   readonly personDecidesWhen?: (input: OperationInput) => boolean
   readonly handedOverAs?: HandoverAct
+  readonly handsOverOnlyWhen?: (input: OperationInput) => boolean
   readonly preparesWrite?: (answer: unknown, input: OperationInput) => PreparedWrite | null
   readonly proposedOnceAs?: (input: OperationInput) => string | undefined
   readonly takesWithout?: true
