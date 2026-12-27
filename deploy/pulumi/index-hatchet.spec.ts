@@ -64,7 +64,7 @@ function env(type: string, name: string): Env[] {
 }
 
 beforeAll(async () => {
-  pulumi.runtime.setAllConfig(stackConfig({ observabilityEnabled: "false", chatAffinity: "false" }));
+  pulumi.runtime.setAllConfig(stackConfig({ observabilityEnabled: "false", chatAffinity: "false", knowledgeCarry: "true" }));
   let stack: Record<string, unknown> = {};
   await pulumi.runtime.runInPulumiStack(async () => {
     pulumi.runtime.registerStackTransformation(({ resource, type, name, opts }) => {
@@ -354,7 +354,7 @@ describe("the background-work network policies", () => {
     const admitted = new Set(
       policy("allow-app-to-hatchet-api").spec.ingress[0].from.map((f: any) => f.podSelector.matchLabels["app.kubernetes.io/name"]),
     );
-    const callers = RESOURCES.filter((r) => r.type === DEPLOYMENT || r.type === STATEFULSET)
+    const callers = RESOURCES.filter((r) => [DEPLOYMENT, STATEFULSET, JOB].includes(r.type))
       .map((r) => find(r.type, r.name).inputs)
       .filter((inputs) => inputs.metadata?.namespace === APP_NAMESPACE)
       .filter((inputs) =>
@@ -364,6 +364,7 @@ describe("the background-work network policies", () => {
       )
       .map((inputs) => inputs.spec.template.metadata.labels["app.kubernetes.io/name"]);
     expect(callers.length).toBeGreaterThanOrEqual(6);
+    expect(callers).toContain("knowledge-carry");
     expect(callers.filter((name) => !admitted.has(name))).toEqual([]);
   });
 
