@@ -3,5 +3,5 @@
 # date: 2026-12-27
 fixes:
   - >
-    Ask which open points a new index of a plan has settled, and ARCHOS checks
+    Ask which open points a new revision of a plan has settled, and ARCHOS checks
     each open mark on the plan against the new drawing.
