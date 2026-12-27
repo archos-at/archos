@@ -164,6 +164,14 @@ class TestResolveOrgKeys:
         with pytest.raises(OrgCredentialUnavailable):
             resolve_org_keys("org_1")
 
+    def test_an_own_key_read_before_carries_through_a_refused_lookup(self, web):
+        own = {"id": "c", "provider": "openrouter", "baseUrl": "https://openrouter.ai/api/v1", "apiKey": "sk-own"}
+        web.answer = {"credential": own, "platformKey": None}
+        first = resolve_org_keys("org_1")
+        web.now += 61
+        web.answer = bff_http.BffRefusedError("refused", status=503, body={})
+        assert resolve_org_keys("org_1") is first
+
     def test_one_caller_asks_again_and_the_others_keep_the_keys_they_have(self, web, monkeypatch):
         first = resolve_org_keys("org_1")
         web.now += 61

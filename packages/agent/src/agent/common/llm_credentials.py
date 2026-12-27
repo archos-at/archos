@@ -145,7 +145,7 @@ def _remember(organization_id: str, keys: OrgKeys) -> None:
 def _remember_failure(organization_id: str, failure: Exception) -> _CacheEntry:
     with _cache_lock:
         entry = _cache.setdefault(organization_id, _CacheEntry())
-        if getattr(failure, "status", None) == 503 and (entry.keys is None or entry.keys.platform is None):
+        if getattr(failure, "status", None) == 503 and not (entry.keys and (entry.keys.byok or entry.keys.platform)):
             entry.fetched_at = None
         retry_at = time.monotonic() + FAILURE_MEMORY_SECONDS
         entry.retry_at = retry_at if entry.retry_at is None else max(entry.retry_at, retry_at)
