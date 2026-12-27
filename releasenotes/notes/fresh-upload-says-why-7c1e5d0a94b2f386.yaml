@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-27
+fixes:
+  - >
+    A question about a file that is still being read, could not be read or is held back now gets a clear answer that
+    says so. Before, the assistant could take a file just attached for one of the building law documents and leave the
+    question open.

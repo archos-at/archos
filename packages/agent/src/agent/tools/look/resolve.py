@@ -10,8 +10,11 @@ from agent import project_context
 from agent.common.bff_http import SignedEnvelope
 from agent.common.focus_file import get_focused_document_id
 from agent.common.focus_file import get_focused_file_name
+from agent.common.stored_file import UNCHECKED_REASONS
 from agent.common.stored_file import AmbiguousDocumentName
+from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
+from agent.common.stored_file import unchecked_message
 from agent.common.version_ref import VersionSelector
 from agent.common.version_ref import split_version
 
@@ -44,6 +47,7 @@ class Resolved:
     signed: SignedEnvelope | None = None
     read_by_bff: bool = False
     version: VersionSelector | None = None
+    base_corpus: bool = False
 
     @property
     def document_id(self) -> str | None:
@@ -65,12 +69,29 @@ async def _is_base_corpus(name: str) -> bool:
     return await asyncio.to_thread(_corpus_file, name) is not None
 
 
+class _Unchecked(Exception):
+    def __init__(self, file_name: str, reason: str) -> None:
+        super().__init__(reason)
+        self.file_name = file_name
+        self.reason = reason
+
+
 async def _probe(file_name: str, document_id: str | None = None) -> str:
     from knowledge_layer.view_image import locate
 
+    unchecked: _Unchecked | None = None
     for collection in probe_collections():
-        if await locate(collection, file_name, document_id=document_id) is not None:
+        try:
+            stored = await locate(collection, file_name, document_id=document_id)
+        except StoredFileUnavailable as unavailable:
+            if unavailable.reason not in UNCHECKED_REASONS:
+                raise
+            unchecked = unchecked or _Unchecked(file_name, unavailable.reason)
+            continue
+        if stored is not None:
             return collection
+    if unchecked is not None:
+        raise unchecked
     return ""
 
 
@@ -115,13 +136,16 @@ async def _open(document: str) -> Resolved | str:
     try:
         file_name = await _file_name(target)
     except Refused as refused:
+        if refused.code == "not_found":
+            await _probe(document, target.document_id)
         if refused.code != "forbidden":
             raise
         return NOT_FOUND.format(name=document)
     if not file_name:
         return NO_FILE
     collection = await _collection(file_name, target.collection, target.document_id)
-    return Resolved(file_name, collection, target, signed, read_by_bff)
+    base_corpus = not collection and await _is_base_corpus(file_name)
+    return Resolved(file_name, collection, target, signed, read_by_bff, base_corpus=base_corpus)
 
 
 def _lists_file(name: str) -> bool:
@@ -136,6 +160,8 @@ async def resolve_document(document: str) -> Resolved | str:
         resolved = await _resolved(named)
     except AmbiguousDocumentName as ambiguous:
         return ambiguous_name_message(ambiguous.file_name)
+    except _Unchecked as unchecked:
+        return unchecked_message(unchecked.file_name, unchecked.reason)
     return replace(resolved, version=version) if version is not None and isinstance(resolved, Resolved) else resolved
 
 
@@ -147,5 +173,5 @@ async def _resolved(document: str) -> Resolved | str:
     if not named or is_uuid(named):
         return await _open(named)
     if await _is_base_corpus(named):
-        return Resolved(named)
+        return Resolved(named, base_corpus=True)
     return await _named(named, project_context.get_signed_envelope_from_context())

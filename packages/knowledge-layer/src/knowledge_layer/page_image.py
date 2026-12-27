@@ -8,6 +8,7 @@ from agent.common import file_service
 from agent.common.stored_file import AMBIGUOUS_NAME
 from agent.common.stored_file import AmbiguousDocumentName
 from agent.common.stored_file import StoredFile
+from agent.common.stored_file import StoredFileUnavailable
 
 from . import view_image as _view
 from . import view_rendering as _rendering
@@ -33,6 +34,8 @@ async def _located(collection: str, file_name: str, organization_id: str | None,
         stored = await _view.locate(collection, file_name, organization_id, document_id=document_id)
     except AmbiguousDocumentName:
         raise PageImageUnavailable(AMBIGUOUS_NAME) from None
+    except StoredFileUnavailable:
+        raise PageImageUnavailable("not_stored") from None
     if stored is None:
         raise PageImageUnavailable("not_stored")
     return stored
