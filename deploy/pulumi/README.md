@@ -43,6 +43,9 @@ pulumi env set $ESC pulumiConfig.grid-oib:seaweedfsSecretKey     "$(openssl rand
 pulumi env set $ESC pulumiConfig.grid-oib:gridInternalApiToken   "$(openssl rand -hex 32)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:gridAdminToken         "$(openssl rand -hex 32)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:openrouterApiKey       "sk-or-..." --secret
+pulumi env set $ESC pulumiConfig.grid-oib:openrouterManagementKey "sk-or-..." --secret # one key per office; organization-scoped, or no balance is read
+pulumi config set grid-oib:openrouterWorkspaceId "..." # the OpenRouter workspace of this stack, so that no stack sees another's keys
+pulumi config set grid-oib:officeModelKeysFor "org_...,org_..." # the offices that run on their own key, or "all"; empty means none
 pulumi env set $ESC pulumiConfig.grid-oib:tavilyApiKey           "tvly-..." --secret
 pulumi env set $ESC pulumiConfig.grid-oib:workosApiKey           "sk_live_..." --secret
 pulumi env set $ESC pulumiConfig.grid-oib:workosCookiePassword   "$(openssl rand -hex 32)" --secret

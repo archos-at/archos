@@ -86,7 +86,7 @@ export const files = {
       store_unreachable: 'Storage unreachable',
       index_unreachable: 'Search index unreachable',
       provider_busy: 'Reading service busy',
-      provider_refused_payment: 'Reading service account blocked',
+      provider_refused_payment: 'Reading service limit reached',
       converter_unreachable: 'Conversion unreachable',
       database_unreachable: 'Database unreachable',
       key_unreachable: 'Key unreachable',

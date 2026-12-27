@@ -2379,6 +2379,16 @@ export const chat: typeof en.chat = {
       title: 'Antwort hat zu lange gedauert',
       message: 'Die Antwort hat zu lange gedauert und wurde abgebrochen. Bitte fragen Sie noch einmal, am besten enger gefasst.',
     },
+    officeKeyLimit: {
+      title: 'Limit des Büros erreicht',
+      message:
+        'Ihr Büro hat sein Limit für KI-Anfragen erreicht, deshalb gibt es keine Antwort. Eine Administratorin oder ein Administrator kann es unter Organisation → Nutzung & Budgets anpassen. Nutzt das Büro einen eigenen OpenRouter-Schlüssel, gilt das Limit, das dort eingestellt ist.',
+    },
+    officeKeyUnavailable: {
+      title: 'KI-Zugang nicht verfügbar',
+      message:
+        'Der KI-Zugang Ihres Büros ist gerade nicht verfügbar, deshalb gibt es keine Antwort. Bitte versuchen Sie es in einigen Minuten noch einmal. Nutzt das Büro einen eigenen Schlüssel, kann eine Administratorin oder ein Administrator ihn unter Organisation → Künstliche Intelligenz prüfen.',
+    },
     providerBusy: {
       title: 'KI-Anbieter ausgelastet',
       message: 'Der KI-Anbieter ist gerade ausgelastet, deshalb gibt es keine Antwort. Bitte fragen Sie in einer Minute noch einmal.',
@@ -2453,9 +2463,9 @@ export const chat: typeof en.chat = {
   budgetExhausted: {
     title: 'Budget aufgebraucht',
     memberMessage:
-      'Ihr Nutzungsbudget ist aufgebraucht, daher können derzeit keine neuen Nachrichten gesendet werden. Ihren eigenen Verbrauch finden Sie unter Organisation → Verbrauch & Budgets. Bitten Sie eine Organisations-Administratorin oder einen -Administrator, Ihr Limit zu erhöhen.',
+      'Ihr Nutzungsbudget ist aufgebraucht, daher können derzeit keine neuen Nachrichten gesendet werden. Ihren eigenen Verbrauch finden Sie unter Organisation → Nutzung & Budgets. Bitten Sie eine Organisations-Administratorin oder einen -Administrator, Ihr Limit zu erhöhen.',
     adminMessage:
-      'Das Nutzungsbudget ist aufgebraucht, daher können derzeit keine neuen Nachrichten gesendet werden. Erhöhen Sie die Limits unter Organisation → Verbrauch & Budgets.',
+      'Das Nutzungsbudget ist aufgebraucht, daher können derzeit keine neuen Nachrichten gesendet werden. Erhöhen Sie die Limits unter Organisation → Nutzung & Budgets.',
   },
   usageNotice: {
     budget: {

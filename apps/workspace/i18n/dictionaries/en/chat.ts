@@ -2370,6 +2370,16 @@ export const chat = {
       title: 'Answer took too long',
       message: 'The answer took too long and was stopped. Please ask again, perhaps more narrowly.',
     },
+    officeKeyLimit: {
+      title: 'Office limit reached',
+      message:
+        'Your office has reached its limit for AI requests, so there is no answer. An administrator can change it under Organization → Usage & budgets. If the office uses its own OpenRouter key, the limit set there applies.',
+    },
+    officeKeyUnavailable: {
+      title: 'AI access not available',
+      message:
+        "Your office's AI access is not available at the moment, so there is no answer. Please try again in a few minutes. If the office uses its own key, an administrator can check it under Organization → Artificial intelligence.",
+    },
     providerBusy: {
       title: 'AI provider at capacity',
       message: 'The AI provider is at capacity for the moment, so there is no answer. Please ask again in a minute.',

@@ -1,0 +1,9 @@
+---
+# area: answers
+# date: 2026-12-27
+improvements:
+  - >
+    When the office's limit for AI requests is reached, the chat now says so
+    and names who can change it, instead of reporting a general error. When
+    the usage budget runs out during an answer, the notice is now in the
+    language of your question.

@@ -52,6 +52,8 @@ export type ErrorCode =
   | 'agent.no_response'
   | 'agent.answer_timed_out'
   | 'agent.provider_busy'
+  | 'agent.office_key_limit'
+  | 'agent.office_key_unavailable'
   | 'agent.workflow_error'
   | 'agent.zdr_refused'
   | 'research.queue_full'

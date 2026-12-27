@@ -14,12 +14,25 @@ export const OPENROUTER_SECRET_KEY: Record<ModelWorkload, string> = {
 
 export const OPENROUTER_KEY_ENV = ["OPENROUTER_API_KEY", "EMBED_API_KEY", "VLM_API_KEY"] as const;
 
+const MANAGEMENT_KEY = "OPENROUTER_MANAGEMENT_KEY"; // pragma: allowlist secret (Secret key name, not a credential)
+
+export function officeModelKeysEnv(cfg: DeployConfig, secretName: string): EnvVar[] {
+  const switchedOn = { name: "OFFICE_MODEL_KEYS_FOR", value: cfg.llm.officeModelKeysFor };
+  if (!cfg.llm.openrouterManagementKey) return [switchedOn];
+  return [
+    { name: MANAGEMENT_KEY, valueFrom: { secretKeyRef: { name: secretName, key: MANAGEMENT_KEY } } },
+    { name: "OPENROUTER_WORKSPACE_ID", value: cfg.llm.openrouterWorkspaceId },
+    switchedOn,
+  ];
+}
+
 export function openrouterSecretValues(cfg: DeployConfig): Record<string, pulumi.Input<string>> {
   const keys = cfg.llm.openrouterKeys;
   return {
     [OPENROUTER_SECRET_KEY.chat]: keys.chat,
     [OPENROUTER_SECRET_KEY.research]: keys.research,
     [OPENROUTER_SECRET_KEY.ingest]: keys.ingest,
+    ...(cfg.llm.openrouterManagementKey ? { [MANAGEMENT_KEY]: cfg.llm.openrouterManagementKey } : {}),
   };
 }
 

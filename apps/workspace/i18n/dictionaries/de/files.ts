@@ -88,7 +88,7 @@ export const files: typeof en.files = {
       store_unreachable: 'Ablage nicht erreichbar',
       index_unreachable: 'Suchindex nicht erreichbar',
       provider_busy: 'Lesedienst ausgelastet',
-      provider_refused_payment: 'Konto des Lesedienstes gesperrt',
+      provider_refused_payment: 'Limit des Lesedienstes erreicht',
       converter_unreachable: 'Umwandlung nicht erreichbar',
       database_unreachable: 'Datenbank nicht erreichbar',
       key_unreachable: 'Schlüssel nicht erreichbar',
