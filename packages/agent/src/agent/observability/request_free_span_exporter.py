@@ -7,10 +7,7 @@ REQUEST_ATTRIBUTES_KEY = "request_attributes"
 
 
 class RequestFreeSpanExporter(OTLPSpanHeaderRedactionAdapterExporter):
-    """The toolkit copies the whole HTTP request, sign-in headers and cookies with it, into every span's metadata.
-
-    It is taken out before the metadata reaches the span, so no export has it, nor a log line about a failed one.
-    """
+    """The toolkit copies the whole HTTP request into every span's metadata; this takes it out at the start."""
 
     @override
     def _process_start_event(self, event: IntermediateStep) -> None:
