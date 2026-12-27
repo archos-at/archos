@@ -4,10 +4,7 @@
 .revision-chat > .app-bar { background: none; }
 .revision-talk { flex: 1; min-height: 0; padding: 14px 20px 0; }
 .revision-talk > .app-bubble { width: fit-content; max-width: 340px; margin-left: auto; transform-origin: 100% 100%; }
-.revision-agent { display: flex; align-items: center; gap: 10px; margin-top: 14px !important; font-size: 16px; font-weight: 500; line-height: 22px; }
-.revision-agent > .app-glyph { width: 36px; height: 36px; }
-.revision-agent > .app-glyph svg { width: 19px; height: 19px; }
-.revision-talk > .takes-turns { margin-top: 10px; }
+.revision-talk > .takes-turns { margin-top: 14px; }
 .revision-talk > * { transition: opacity 250ms; }
 .revision-words { font-size: 14px; line-height: 22px; }
 .revision-list { margin-top: 14px !important; border-radius: 10px; }
@@ -50,4 +47,4 @@
 .revision-pane > .app-legend { left: 50%; bottom: 14px; translate: -50%; }
 
 [data-crop="middle"] .app-rail { display: none; }
-[data-picture="revision"] [data-crop="middle"] .app-window { grid-template-columns: 1fr 392px; inset: 24px 28px; }
+[data-picture="revision"] [data-crop="middle"] .app-window { grid-template-columns: 1fr 392px; inset: 24px 28px 44px; }

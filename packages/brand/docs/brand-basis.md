@@ -83,9 +83,13 @@ On the website the symbol stands where it says something, never as decoration:
 - **The page on Claude and ChatGPT**: in a box like the app icon, from which every line of the drawing fans out.
 - **After an enquiry is sent**: its walls rise above the confirmation.
 - **The page for a wrong address**: one wall stands, the other is an outline.
-- **Drawn pictures of the workspace**: beside the name on what ARCHOS wrote, largest in the picture at the top of the homepage.
+- **Drawn pictures of the workspace**: beside the name on what ARCHOS wrote, as in the workspace.
+- **As a signature**, small, in the bottom right corner of a picture that fills its frame: the photo
+  behind the first picture of the homepage, the photo on the demo page, the engraving in the footer.
+- **At the end of a blog article**, as an end mark.
 
-Not in the header, the footer, the blog, the glossary, legal pages, buttons, lists or backgrounds.
+Not in the header, beside the footer's wordmark, in the glossary, on legal pages, in buttons, lists or
+as a pattern.
 
 The share card (`apps/website/public/media/share-card.png`, 1200 × 630, every page's
 `og:image`) is the stacked lockup on the warm white: the wordmark, the tagline below it at the

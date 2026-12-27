@@ -1,4 +1,5 @@
 ---
+import BrandSymbol from './BrandSymbol.astro';
 import { Image } from 'astro:assets';
 import drawing from '../data/footer-viaduct.json';
 import { footerViaduct } from '../lib/media';
@@ -42,12 +43,15 @@ const COAT =
     </g>
     <path class="viaduct-person" d={COAT} transform={`translate(${person.x} ${person.y}) scale(${person.height / 100})`} />
   </svg>
+  <BrandSymbol class="viaduct-signature" />
 </div>
 
 <style>
   .viaduct { position: relative; height: clamp(440px, 55.56vw, 1200px); overflow: clip; mask-image: linear-gradient(transparent, black 96px); }
-  .viaduct > :global(img), .viaduct svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
-  .viaduct path { fill: none; }
+  .viaduct > :global(img), .viaduct > svg:not(.viaduct-signature) { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+  .viaduct::after { content: ''; position: absolute; right: 0; bottom: 0; width: 300px; height: 210px; background: radial-gradient(100% 100% at 100% 100%, var(--surface) 42%, transparent); }
+  .viaduct > :global(.viaduct-signature) { position: absolute; z-index: 1; right: var(--gutter-wide); bottom: var(--space-12); width: 30px; height: auto; color: var(--ink); }
+  .viaduct svg:not(.viaduct-signature) path { fill: none; }
   .viaduct svg { --clear: 4px; }
   .viaduct-behind { --weight: 0.75px; }
   .viaduct-front { --weight: 1.5px; }
@@ -57,6 +61,11 @@ const COAT =
   .viaduct .viaduct-sun { stroke: var(--surface); stroke-width: var(--weight); }
   .viaduct .viaduct-red { stroke: var(--markup); stroke-width: var(--weight); }
   .viaduct .viaduct-person { fill: var(--surface); }
+
+  @media (max-width: 767px) {
+    .viaduct::after { width: 190px; height: 150px; }
+    .viaduct > :global(.viaduct-signature) { right: var(--space-6); bottom: var(--space-6); width: 28px; }
+  }
 
   @media screen and (prefers-reduced-motion: no-preference) {
     .viaduct { --reach: 1200ms; --onward: 2600ms; }

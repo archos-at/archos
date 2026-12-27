@@ -287,6 +287,12 @@ button.ui-nav-link {
   font: var(--text-small);
 }
 
+.post-end {
+  display: block;
+  width: 22px;
+  margin-top: var(--space-8);
+}
+
 .post-back {
   margin-top: var(--space-16);
 }
