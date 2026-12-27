@@ -2375,6 +2375,16 @@ export const chat: typeof en.chat = {
       title: 'Antwort hat zu lange gedauert',
       message: 'Die Antwort hat zu lange gedauert und wurde abgebrochen. Bitte fragen Sie noch einmal, am besten enger gefasst.',
     },
+    officeKeyLimit: {
+      title: 'Limit des Büros erreicht',
+      message:
+        'Ihr Büro hat sein Limit für KI-Anfragen erreicht, deshalb gibt es keine Antwort. Eine Administratorin oder ein Administrator kann es unter Organisation → Verbrauch & Budgets erhöhen. Nutzt das Büro einen eigenen OpenRouter-Schlüssel, gilt das Limit, das dort eingestellt ist.',
+    },
+    officeKeyUnavailable: {
+      title: 'KI-Zugang nicht verfügbar',
+      message:
+        'Der KI-Zugang Ihres Büros ist gerade nicht verfügbar, deshalb gibt es keine Antwort. Bitte versuchen Sie es in einigen Minuten noch einmal. Nutzt das Büro einen eigenen Schlüssel, kann eine Administratorin oder ein Administrator ihn unter Organisation → Künstliche Intelligenz prüfen.',
+    },
     providerBusy: {
       title: 'KI-Anbieter ausgelastet',
       message: 'Der KI-Anbieter ist gerade ausgelastet, deshalb gibt es keine Antwort. Bitte fragen Sie in einer Minute noch einmal.',

@@ -12,6 +12,8 @@ from fastapi import WebSocket
 
 from agent.auth.errors import AuthError
 from agent.common.action_rows import is_literal_search
+from agent.common.office_key_failure import office_key_failure
+from agent.common.office_key_failure import office_key_message
 from agent.common.steering import bind_steer_inbox
 from agent.common.steering import unbind_steer_inbox
 from agent.common.wire_v2 import EventBody
@@ -186,6 +188,8 @@ def _error_for(exc: Exception) -> RunErrorBody:
             message="The answer took too long and was stopped. Please ask again, perhaps more narrowly.",
             details=f"{DEADLINE_DETAILS}: {exc}",
         )
+    if failure := office_key_failure(exc):
+        return RunErrorBody(code="workflow_error", message=office_key_message(failure, english=True), details=str(exc))
     if answer_failure.reason_for(exc) == answer_failure.PROVIDER_CREDITS:
         return RunErrorBody(code="workflow_error", message=answer_failure.CREDITS_MESSAGE, details=str(exc))
     return RunErrorBody(

@@ -71,6 +71,8 @@ describe('runErrorCard', () => {
   it.each([
     ['The answer took too long and was stopped. Please ask again, perhaps more narrowly.', 'agent.answer_timed_out'],
     ['The AI provider is temporarily at capacity, so no answer could be produced. Please ask again in a minute.', 'agent.provider_busy'],
+    ['Your office has reached its limit for AI requests, so there is no answer. An administrator can raise it under Organization → Usage & budgets. If the office uses its own OpenRouter key, the limit set there applies.', 'agent.office_key_limit'],
+    ["Your office's AI access is not available at the moment, so there is no answer. Please try again in a few minutes. If the office uses its own key, an administrator can check it under Organization → Artificial intelligence.", 'agent.office_key_unavailable'],
     ['The turn ended without a result.', 'agent.response_interrupted'],
   ])('says %s from the dictionary', (message, code) => {
     expect(runErrorCard({ code: 'workflow_error', message })).toEqual({ code })

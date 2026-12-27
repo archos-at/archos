@@ -317,6 +317,11 @@ class TestSanitizeJobError:
 
         assert sanitize_job_error(refusal) == ZDR_MODEL_REFUSED_MESSAGE
 
+    def test_an_office_at_the_limit_of_its_key_is_told_who_can_raise_it(self):
+        spent = RuntimeError("Error code: 403 - {'metadata': {'limit_source': 'openrouter_key_limit'}}")
+
+        assert "Organisation → Verbrauch & Budgets" in sanitize_job_error(spent)
+
     def test_network_stack_error_classified_by_module(self):
         class FakeTransportError(Exception):
             pass
