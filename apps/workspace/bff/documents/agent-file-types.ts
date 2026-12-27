@@ -5,7 +5,8 @@ export const AGENT_FILE_TYPES = {
   'application/pdf': { extension: 'pdf', kind: 'pdf' },
   'image/svg+xml': { extension: 'svg', kind: 'svg' },
   'image/png': { extension: 'png', kind: 'png' },
-} as const satisfies Record<string, { extension: string; kind: 'ooxml' | 'pdf' | 'svg' | 'png' }>
+  'application/dxf': { extension: 'dxf', kind: 'dxf' },
+} as const satisfies Record<string, { extension: string; kind: 'ooxml' | 'pdf' | 'svg' | 'png' | 'dxf' }>
 
 export type AgentFileContentType = keyof typeof AGENT_FILE_TYPES
 

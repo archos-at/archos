@@ -50,6 +50,7 @@ READINGS_LABEL = "readings_off_drawings"
 LOOKUP_NOTES_LABEL = "lookup_notes"
 TURN_CONTEXT_LABEL = "turn_context"
 OFFERS_LABEL = "offers"
+EARLIER_RECORDS_LABEL = "earlier_records"
 _NOT_A_SOURCE = (LOOKUP_NOTES_LABEL, TURN_CONTEXT_LABEL, OFFERS_LABEL)
 _BY_WEIGHT: dict[str, int] = {"contradicted": 0, "uncovered": 1, "unbacked": 1, "omitted": 2}
 
@@ -68,6 +69,7 @@ class Evidence:
     confidence_reason: str = ""
     passages: Sequence[Passage] = ()
     records: Sequence[str] = ()
+    earlier_records: Sequence[str] = ()
     offers: Sequence[str] = ()
     refused_calls: Sequence[str] = ()
     lookup_notes: Sequence[str] = ()
@@ -76,6 +78,9 @@ class Evidence:
     readings: Sequence[str] = ()
     quotes_found: Sequence[str] = ()
     quotes_not_found: Sequence[str] = ()
+
+    def all_records(self) -> tuple[str, ...]:
+        return (*self.earlier_records, *self.records)
 
     def drew_on_anything(self) -> bool:
         return bool(self.passages or self.records or self.offers or self.measurements or self.readings)
@@ -185,6 +190,9 @@ SYSTEM_PROMPT = (
     "whether that version is in force, where it binds and since when.\n"
     "- records: what was read in the workspace, each with its operation, what it was asked for and what it answered. "
     "The operation is the name a record begins with, before the bracket; you name a record by copying it exactly.\n"
+    "- earlier_records: records of the same kind, read in an earlier turn of this conversation. What one of them "
+    "covers was read for this answer too, and it is named like a record. Where a record of this turn says "
+    "something newer, that one holds.\n"
     "- offers: what the assistant offered the person this turn to accept or decline, each named like a record. An "
     "offer and its state are the assistant's own doing, so an offer never contradicts the answer.\n"
     "- refused_calls: calls that gave no answer, each with what it was asked for and why. Nothing is known from "
@@ -209,7 +217,8 @@ SYSTEM_PROMPT = (
     "marker.\n"
     "- contradicted: a passage says something else, such as another value or the opposite, or the answer rules out "
     "a condition the passage sets. evidence_says copies the words that say otherwise. Without such words it is not "
-    "contradicted.\n"
+    "contradicted. Words that only add a condition, an exception or a scope say nothing else than the statement: "
+    "that is omitted, even when they can be copied.\n"
     "- omitted: the statement holds, but the passage ties it to a condition, exception, limit or scope the answer "
     "does not mention. This is a note, never a contradiction; the reason names the condition. Report it only when "
     "it could change what the reader does. It is no finding when the answer gives the condition anywhere, in any "
@@ -257,9 +266,13 @@ SYSTEM_PROMPT = (
 
 
 def _bounded_records(evidence: Evidence) -> tuple[dict[str, list[str]], int]:
-    kept: dict[str, list[str]] = {"records": [], OFFERS_LABEL: []}
+    kept: dict[str, list[str]] = {EARLIER_RECORDS_LABEL: [], "records": [], OFFERS_LABEL: []}
     left, omitted = RECORDS_BUDGET_CHARS, 0
-    tagged = [*(("records", record) for record in evidence.records), *((OFFERS_LABEL, o) for o in evidence.offers)]
+    tagged = [
+        *((EARLIER_RECORDS_LABEL, record) for record in evidence.earlier_records),
+        *(("records", record) for record in evidence.records),
+        *((OFFERS_LABEL, offer) for offer in evidence.offers),
+    ]
     for label, record in reversed(tagged):
         text = record if len(record) <= RECORD_MAX_CHARS else record[: RECORD_MAX_CHARS - len(_CUT)] + _CUT
         if len(text) > left:
@@ -337,7 +350,7 @@ def _settled(finding: _Finding, answer_markers: set[str], not_sources: tuple[str
 
 
 def _not_sources(evidence: Evidence) -> tuple[str, ...]:
-    read = {_operation_of(record) for record in evidence.records}
+    read = {_operation_of(record) for record in evidence.all_records()}
     return (*_NOT_A_SOURCE, *sorted({_operation_of(offer) for offer in evidence.offers} - read))
 
 
@@ -357,7 +370,7 @@ def _stated_in(evidence: Evidence) -> str:
     held = (
         *(f"{passage.label} {passage.text}" for passage in evidence.passages),
         *evidence.lookup_notes,
-        *evidence.records,
+        *evidence.all_records(),
         *evidence.context,
         *evidence.measurements,
         *evidence.readings,
@@ -396,7 +409,7 @@ def _operation_of(record: str) -> str:
 
 
 def _sources_named(named: Sequence[str], evidence: Evidence) -> set[str]:
-    held = {_operation_of(record) for record in (*evidence.records, *evidence.offers)}
+    held = {_operation_of(record) for record in (*evidence.all_records(), *evidence.offers)}
     held |= {MEASUREMENTS_LABEL} if evidence.measurements else set()
     held |= {READINGS_LABEL} if evidence.readings else set()
     return held & {word for label in named for word in _NAME_RE.findall(label)}

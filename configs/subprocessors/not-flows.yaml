@@ -10,6 +10,7 @@ hosts:
   ns.adobe.com: an XMP namespace in AI provenance metadata, never fetched
   majestic.com: "a link to the ranking of websites, beside the credit its licence asks for (CC BY 3.0); a person's click opens it"
   creativecommons.org: "the licence of that ranking, a link in the same credit; a person's click opens it"
+  www.linkedin.com: "a link to the company's own profile in the website's footer and structured data; a person's click opens it"
   www.geonames.org: the attribution of the bundled postal-code data (CC BY 4.0), never fetched
   budurl.com: a URL shortener the citation sanitizer strips, never fetched
   short.io: a URL shortener the citation sanitizer strips, never fetched
@@ -248,6 +249,7 @@ packages:
     - 'rs:utoipa-axum'
     - 'rs:uuid'
     - 'rs:zip'
+    - 'js:compression'
     - 'js:d3-array'
     - 'js:@tiptap/extension-blockquote'
     - 'js:@tiptap/extension-code'

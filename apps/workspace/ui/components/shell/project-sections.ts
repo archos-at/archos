@@ -66,6 +66,7 @@ const PROJECT_SECTIONS: readonly ProjectSection[] = [
     segment: 'files',
     icon: Folder,
     i18nKey: 'files',
+    alsoActiveOn: ['open-points'],
     inRail: true,
     shortcutKey: 'f',
     group: 'work',
@@ -75,9 +76,8 @@ const PROJECT_SECTIONS: readonly ProjectSection[] = [
     segment: 'open-points',
     icon: ListTodo,
     i18nKey: 'open-points',
-    inRail: true,
+    inRail: false,
     shortcutKey: 'l',
-    group: 'work',
   },
   {
     key: 'knowledge',
@@ -166,7 +166,8 @@ export function sectionHref(section: ProjectSection, base: string): string {
 }
 
 export function isSectionPathActive(section: ProjectSection, base: string, pathname: string): boolean {
-  return [sectionHref(section, base), ...(section.alsoActiveOn ?? [])].some((href) => pathname.startsWith(href))
+  const places = (section.alsoActiveOn ?? []).map((place) => (place.startsWith('/') ? place : `${base}/${place}`))
+  return [sectionHref(section, base), ...places].some((href) => pathname.startsWith(href))
 }
 
 export function sectionLinkHref(section: ProjectSection, base: string): string {

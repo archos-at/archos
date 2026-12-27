@@ -82,6 +82,7 @@ let mockPathname: string | null = null
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
   usePathname: () => mockPathname,
+  useRouter: () => ({ push: vi.fn() }),
 }))
 
 vi.mock('@/features/chat/conversation-privacy', async (importOriginal) => ({

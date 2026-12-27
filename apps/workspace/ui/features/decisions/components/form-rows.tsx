@@ -3,6 +3,7 @@
 import { useId, useState, type JSX, type ReactNode } from 'react'
 import type { IssuePeople } from '@/components/project-issue/issue-fields'
 import { Arrival } from '@/components/motion/height-arrival'
+import { Button } from '@/components/ui/button'
 import { DateInput } from '@/components/ui/date-input'
 import { FieldError } from '@/components/ui/field'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
@@ -189,11 +190,20 @@ interface OneNameRowProps {
   onChange: (name: string | null) => void
 }
 
-export function FolderChoiceRow(props: OneNameRowProps): JSX.Element {
+export function FolderChoiceRow({ suggested = null, ...props }: OneNameRowProps & { suggested?: string | null }): JSX.Element {
   const t = useTranslations(decisionsCopy)
   return (
     <>
       <NameRow {...props} words={{ label: t('fields.folder'), none: t('fields.noFolder'), another: t('fields.newFolder'), anotherName: t('fields.newFolderName') }} maxLength={MAX_DECISION_FOLDER} testId="decision-folder-choice" />
+      <Arrival>
+        {suggested !== null && (
+          <div className="flex justify-end pb-2">
+            <Button type="button" variant="ghost" size="sm" className="text-muted-foreground -mr-3 max-w-full" onClick={() => props.onChange(suggested)} data-attr="decision-folder-suggested" data-testid="decision-folder-suggested">
+              <span className="truncate">{t('fields.suggestedFolder', { folder: suggested })}</span>
+            </Button>
+          </div>
+        )}
+      </Arrival>
       <Arrival>{!isFolderChoice(props.value) && <FieldError className="pb-3 text-right">{t('folders.badName')}</FieldError>}</Arrival>
     </>
   )

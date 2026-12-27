@@ -6,6 +6,10 @@ namespace workspace_panel {
 
 namespace {
 
+/* A page that opens a large plan answers nothing for a while, so a few silences are no death. */
+const int SilencesOfADeadPage = 4;
+const int SilencesWorthALook = 2;
+
 bool isWebAddress (const std::string& address)
 {
     return address.compare (0, 8, "https://") == 0 || address.compare (0, 7, "http://") == 0;
@@ -21,6 +25,8 @@ void PageWatch::opening ()
 {
     state = State::Opening;
     sawFailure = false;
+    hasAnswered = false;
+    unanswered = 0;
     current.clear ();
 }
 
@@ -61,6 +67,33 @@ bool PageWatch::finishedWithoutPage ()
         sawFailure = false;
     }
     return nothingArrived;
+}
+
+bool PageWatch::needsReload () const
+{
+    return state == State::Failed || unanswered >= SilencesWorthALook;
+}
+
+void PageWatch::answered ()
+{
+    hasAnswered = true;
+    unanswered = 0;
+}
+
+bool PageWatch::fellSilent ()
+{
+    if (!hasAnswered) {
+        return false;
+    }
+    ++unanswered;
+    return unanswered > SilencesOfADeadPage;
+}
+
+std::string PageWatch::addressAfterSilence ()
+{
+    const bool diedHereBefore = current == revived;
+    revived = current;
+    return diedHereBefore || !isUnderOrigin (origin, current) ? std::string () : current;
 }
 
 }

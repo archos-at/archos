@@ -38,14 +38,11 @@ import {
   type TermKey,
 } from '../lib/formulas'
 import {
-  CAVEAT_KEYS,
   CHECK_KEYS,
   COMPONENT_KEYS,
   HOLD_KEYS,
   INPUT_KEYS,
   LINE_KEYS,
-  MEASURE_KEYS,
-  STAIR_TYPE_KEYS,
   TERM_KEYS,
   TERM_METRES_KEYS,
   ZERO_QUANTITY_KEYS,
@@ -61,24 +58,18 @@ const inputLabel = (key: InputLabel, t: Translator): string => t(INPUT_KEYS[key]
 const zeroQuantity = (key: InputLabel, t: Translator): string =>
   t(key === 'floorArea' ? ZERO_QUANTITY_KEYS.floorArea : ZERO_QUANTITY_KEYS.conductivity)
 
-const termText = (key: TermKey, params: { group?: string | null; metres?: number } | undefined, t: Translator): string => {
-  const values = { layer: params?.group ?? '', metres: params?.metres == null ? '' : String(params.metres) }
+const termText = (key: TermKey, params: Parameters<FormulaWords['term']>[1], t: Translator): string => {
+  const values = {
+    layer: params?.group ?? '',
+    metres: params?.metres == null ? '' : String(params.metres),
+    from: params?.from == null ? '' : formatInput(params.from),
+  }
   const withMetres = params?.metres != null && key in TERM_METRES_KEYS
   return t(withMetres ? TERM_METRES_KEYS[key as keyof typeof TERM_METRES_KEYS] : TERM_KEYS[key], values)
 }
 
-const caseText = (formula: FormulaCardData['formula'], t: Translator): string | null => {
-  switch (formula.name) {
-    case 'u_value':
-      return [t(COMPONENT_KEYS[formula.component]), formula.measure ? t(MEASURE_KEYS[formula.measure]) : null]
-        .filter(Boolean)
-        .join(' · ')
-    case 'stair_step_rule':
-      return t(STAIR_TYPE_KEYS[formula.stair_type])
-    default:
-      return null
-  }
-}
+const caseText = (formula: FormulaCardData['formula'], t: Translator): string | null =>
+  formula.name === 'u_value' ? t(COMPONENT_KEYS[formula.component]) : null
 
 const wordsFor = (t: Translator): FormulaWords => ({
   line: (key, group) => t(LINE_KEYS[key], { layer: group ?? '' }),
@@ -291,8 +282,6 @@ const undecidedText = (
   t: Translator
 ): string => {
   if (check.spec.dependsOn.some((key) => issues[key])) return t('cards.formula.inputRejected')
-  if (check.spec.unknownCase === 'measure') return t('cards.formula.measureUnknown')
-  if (check.spec.unknownCase === 'majorRenovation') return t('cards.formula.majorRenovationUndecided')
   if (check.quantity.undecidable === 'undefined') {
     return compiled.zeroInput
       ? t('cards.formula.zeroNotPossible', { quantity: zeroQuantity(compiled.zeroInput, t) })
@@ -339,6 +328,7 @@ const CheckRow: FC<{
       <span className="card-meta text-muted-foreground">
         {[reference.document, reference.section, reference.edition].filter(Boolean).join(' · ')}
       </span>
+      {reference.excerpt && <q className="card-caption max-w-prose text-muted-foreground">{reference.excerpt}</q>}
       {check.hold && (
         <p className="card-caption max-w-prose text-muted-foreground">
           {holdText(check.hold, t)}
@@ -447,6 +437,9 @@ export const FormulaCard: FC<FormulaCardProps> = ({ title, formula, note, site_b
 
       <section className="flex flex-col gap-2" aria-label={t('cards.formula.checksLabel')}>
         <SectionLabel as="h3">{t('cards.formula.checksLabel')}</SectionLabel>
+        {judged.checks.length === 0 && (
+          <p className="card-caption max-w-prose text-muted-foreground">{t('cards.formula.noLimit')}</p>
+        )}
         <ul className="flex flex-col gap-2.5">
           {judged.checks.map((check) => (
             <CheckRow
@@ -462,16 +455,8 @@ export const FormulaCard: FC<FormulaCardProps> = ({ title, formula, note, site_b
         </ul>
       </section>
 
-      {compiled.caveats.length > 0 && (
-        <section className="flex flex-col gap-1" aria-label={t('cards.formula.notesLabel')}>
-          <ul className="flex flex-col gap-1">
-            {compiled.caveats.map((caveat) => (
-              <li key={caveat.key} className="card-caption max-w-prose text-muted-foreground">
-                {t(CAVEAT_KEYS[caveat.key], caveat.params ?? {})}
-              </li>
-            ))}
-          </ul>
-        </section>
+      {formula.name === 'u_value' && (
+        <p className="card-caption max-w-prose text-muted-foreground">{t('cards.formula.uValueScope')}</p>
       )}
 
       {/* Said after the reader changed something and the field settled, so a

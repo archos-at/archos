@@ -9,6 +9,19 @@ credential. Reading and changing the model is the job of the official
 [Tapir add-on](https://github.com/ENZYME-APD/tapir-archicad-automation), which
 the installer puts beside it unmodified.
 
+Its menu in Archicad starts the lists, the stamps and the check of the model: such an item opens the palette with a
+task from the contract (`places.tasks`), and the workspace asks what the tile of the same name in the chat asks. The
+menu also docks the palette left or right of the plan or lets it float, and reloads the chat.
+
+On a Mac the palette refuses Bluetooth to every page. Archicad's `Info.plist` has no `NSBluetoothAlwaysUsageDescription`,
+so macOS ends Archicad the moment a page asks, and the hosted sign-in page asks by itself
+(`navigator.bluetooth.getAvailability`, part of its bot detection).
+
+The browser inside Archicad (Chromium 118 in Archicad 30) can lose the process behind the page, and the DevKit does not
+say so: the palette stays blank. So the palette asks the page every few seconds whether it is alive, and opens it anew
+where it was after about 25 seconds of silence. Known cause: a click after the workspace was updated, which makes the
+page load itself again.
+
 | Folder | What is in it |
 |---|---|
 | `core/` | Protocol, address check, restart policy, dialogs and pages: C++14 without the DevKit, tested on Linux |

@@ -6,7 +6,7 @@ import { projectDecisionMeanings, projectDecisions } from '@/lib/db/schema/proje
 import { withTenant } from '@/lib/db/tenant-context'
 import { cosineSimilaritySql, embedNotes, MAX_EMBED_BATCH, type EmbeddedNote } from '@/lib/knowledge/embeddings'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
-import { ofStanding } from './repository'
+import { ofStanding } from './reach'
 import type { DecisionStanding } from './vocabulary'
 
 /** A decision as everybody in its project reads it. Internal ones are never among them. */

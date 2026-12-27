@@ -135,12 +135,21 @@ export function blogPosting(
 
 export function dataset(
   site: URL,
-  data: { name: string; description: string; path: string; file: string; language: Locale; published: Date },
+  data: {
+    name: string;
+    description: string;
+    path: string;
+    files: { path: string; type: string }[];
+    language: Locale;
+    published: Date;
+    measured?: string[];
+    keywords?: string[];
+  },
 ): GraphNode {
-  const file = new URL(data.file, site).href;
+  const files = data.files.map(({ path, type }) => ({ url: new URL(path, site).href, type }));
   return {
     '@type': 'Dataset',
-    '@id': `${file}#dataset`,
+    '@id': `${files[0].url}#dataset`,
     name: data.name,
     description: data.description,
     url: new URL(data.path, site).href,
@@ -148,7 +157,9 @@ export function dataset(
     inLanguage: data.language,
     isAccessibleForFree: true,
     creator: { '@id': organizationId(site) },
-    distribution: [{ '@type': 'DataDownload', encodingFormat: 'application/zip', contentUrl: file }],
+    ...(data.measured ? { variableMeasured: data.measured } : {}),
+    ...(data.keywords ? { keywords: data.keywords } : {}),
+    distribution: files.map(({ url, type }) => ({ '@type': 'DataDownload', encodingFormat: type, contentUrl: url })),
   };
 }
 

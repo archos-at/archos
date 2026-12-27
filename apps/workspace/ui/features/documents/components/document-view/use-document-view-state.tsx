@@ -427,10 +427,10 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   useCanvasBeside(chatHosted && visible && !parked, file, stepBack)
   const openModelTool = useCallback(
     (tool: ModelTool) => {
-      if (narrow) setDetailsOpen(false)
+      setDetailsOpen(false)
       openTool(tool)
     },
-    [narrow, setDetailsOpen, openTool]
+    [setDetailsOpen, openTool]
   )
   const { draft: cardDraft, selectedId: cardMark } = discussion
   useEffect(() => {

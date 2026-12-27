@@ -61,9 +61,12 @@ export function selectedCapHighlight(
   return selectedId === null ? null : new Map([[rendererCapKeyInAnyModel(selectedId), SELECTED_CUT_FILL[theme]]])
 }
 
+const AREA_SHARE = 0.38
+
 export interface CutVisibility {
   hidden: ReadonlySet<number> | null
   isolated: ReadonlySet<number> | null
+  areas?: ReadonlyMap<number, Rgba>
 }
 
 const AXIS_INDEX = { x: 0, y: 1, z: 2 } as const
@@ -96,7 +99,7 @@ export function meshesAcross(
 ): MeshData[] {
   const across: MeshData[] = []
   for (const mesh of meshes) {
-    if (isVolume(mesh.ifcType) || isSeeThroughMassing(mesh)) continue
+    if ((isVolume(mesh.ifcType) && !visibility.areas?.has(mesh.expressId)) || isSeeThroughMassing(mesh)) continue
     if (visibility.hidden?.has(mesh.expressId)) continue
     if (visibility.isolated && !visibility.isolated.has(mesh.expressId)) continue
     const [min, max] = spanAlong(mesh, axis)
@@ -112,14 +115,18 @@ interface CutPolygon {
   modelIndex: number
 }
 
-export function capPolygons(polygons: readonly CutPolygon[], theme: ViewerTheme): CutPolygon2D[] {
+export function capPolygons(polygons: readonly CutPolygon[], theme: ViewerTheme, areas?: CutVisibility['areas']): CutPolygon2D[] {
+  const areaOf = (entityId: number): Rgba | null => {
+    const colour = areas?.get(entityId)
+    return colour ? [colour[0], colour[1], colour[2], AREA_SHARE] : null
+  }
   return polygons
-    .filter((polygon) => !isVolume(polygon.ifcType))
+    .filter((polygon) => !isVolume(polygon.ifcType) || areaOf(polygon.entityId))
     .map((polygon) => ({
       polygon: polygon.polygon,
       ifcType: polygon.ifcType,
       expressId: polygon.entityId,
-      ...(isDoorOrWindow(polygon.ifcType) ? { color: OPENING_FILL[theme] } : {}),
+      ...(isDoorOrWindow(polygon.ifcType) ? { color: OPENING_FILL[theme] } : isVolume(polygon.ifcType) ? { color: areaOf(polygon.entityId)! } : {}),
     }))
 }
 

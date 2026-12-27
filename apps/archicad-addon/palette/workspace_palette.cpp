@@ -10,6 +10,7 @@ namespace {
 const std::int64_t LoadingPagePatienceMs = 1500;
 const std::int64_t BrowserPauseMs = 1000;
 const std::int64_t PointerLookMs = 250;
+const std::int64_t LifeQuestionMs = 5000;
 const short SmallestWidth = 320;
 const short SmallestHeight = 240;
 const short WaitingLineHeight = 24;
@@ -63,6 +64,7 @@ WorkspacePalette::WorkspacePalette (const PaletteContext& context) :
         }
     });
     keepPointerShape ();
+    watchLife ();
 }
 
 WorkspacePalette::~WorkspacePalette ()
@@ -126,6 +128,23 @@ void WorkspacePalette::toggle ()
         instance->hidePalette ();
     } else {
         open ();
+    }
+}
+
+void WorkspacePalette::reload ()
+{
+    const bool hasPage = instance != nullptr;
+    open ();
+    if (hasPage) {
+        instance->reloadPage ();
+    }
+}
+
+void WorkspacePalette::place (DockPlace place)
+{
+    open ();
+    if (instance != nullptr) {
+        instance->dock (place);
     }
 }
 
@@ -207,9 +226,11 @@ void WorkspacePalette::watchBrowser ()
 {
     browser.onUrlChanged += [this] (const DG::BrowserBase&, const DG::BrowserURLChangeArg& event) {
         page.addressChanged (utf8Text (event.newURL));
+        refuseBluetooth ();
     };
     browser.onLoadingStateChange += [this] (const DG::BrowserBase&, const DG::BrowserLoadingStateChangeArg& event) {
         if (event.isLoading) {
+            refuseBluetooth ();
             return;
         }
         if (stage == Stage::ShowingLoadingPage) {
@@ -230,6 +251,13 @@ void WorkspacePalette::watchBrowser ()
     };
 }
 
+void WorkspacePalette::refuseBluetooth ()
+{
+    if (!canUseBluetooth ()) {
+        browser.ExecuteJS (uniText (bluetoothRefusal ()));
+    }
+}
+
 void WorkspacePalette::giveBridgeToPage ()
 {
     JS::Object* const host = new JS::Object ("CadHost");
@@ -241,6 +269,10 @@ void WorkspacePalette::giveBridgeToPage ()
     }));
     host->AddItem (new JS::Function ("openInBrowser", [this] (GS::Ref<JS::Base> path) {
         return answer (openInBrowser (textFrom (path)));
+    }));
+    host->AddItem (new JS::Function ("alive", [this] (GS::Ref<JS::Base>) {
+        page.answered ();
+        return answer (true);
     }));
     browser.RegisterAsynchJSObject (host);
 }
@@ -260,11 +292,44 @@ void WorkspacePalette::leaveLoadingPage ()
 
 void WorkspacePalette::openWorkspace ()
 {
+    openAddress (placeAddress (context.installation.origin, wanted, context.language));
+    wanted = WorkspacePlace::Start;
+}
+
+void WorkspacePalette::openAddress (const std::string& address)
+{
     page.opening ();
     project.shown (currentProject ());
     context.session.projectShown (currentProject ());
-    browser.LoadURL (uniText (placeAddress (context.installation.origin, wanted, context.language)));
-    wanted = WorkspacePlace::Start;
+    browser.LoadURL (uniText (address));
+}
+
+/* The DevKit never says that the process behind the page has died; the palette only stays blank. */
+void WorkspacePalette::watchLife ()
+{
+    context.mainThread.postLater (LifeQuestionMs, [] {
+        if (instance != nullptr) {
+            instance->askPage ();
+            instance->watchLife ();
+        }
+    });
+}
+
+void WorkspacePalette::askPage ()
+{
+    if (stage != Stage::ShowingWorkspace || !context.installation.hasAddress () || !IsVisible ()) {
+        return;
+    }
+    if (page.fellSilent ()) {
+        const std::string address = page.addressAfterSilence ();
+        if (address.empty ()) {
+            openWorkspace ();
+        } else {
+            openAddress (address);
+        }
+        return;
+    }
+    browser.ExecuteJS (uniText (lifeQuestion ()));
 }
 
 void WorkspacePalette::goTo (WorkspacePlace place)
@@ -272,6 +337,29 @@ void WorkspacePalette::goTo (WorkspacePlace place)
     wanted = place;
     if (stage == Stage::ShowingWorkspace && context.installation.hasAddress ()) {
         openWorkspace ();
+    }
+}
+
+void WorkspacePalette::reloadPage ()
+{
+    if (stage != Stage::ShowingWorkspace || !context.installation.hasAddress ()) {
+        return;
+    }
+    if (page.needsReload ()) {
+        openWorkspace ();
+    } else {
+        browser.Reload ();
+    }
+}
+
+void WorkspacePalette::dock (DockPlace place)
+{
+    const short width = GetWidth ();
+    if (IsDocked ()) {
+        UnDock ();
+    }
+    if (place != DockPlace::Floating && !dockBesidePlan (guid, place, width)) {
+        tellPerson (textsIn (context.language).cannotDock);
     }
 }
 

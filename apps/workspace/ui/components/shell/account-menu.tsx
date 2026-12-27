@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import {
   Brain,
   Building2,
+  CircleHelp,
   Compass,
   Globe,
   LogOut,
@@ -35,6 +36,7 @@ import { cadCopy } from '@/i18n/namespaces/cad'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { feedbackCopy } from '@/i18n/namespaces/feedback'
 import { navCopy } from '@/i18n/namespaces/nav'
+import { HELP_PATH } from '@/lib/features/help-paths'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
 import { cn } from '@/lib/utils'
 import { ACCOUNT_MENU_ROW } from './account-menu-row'
@@ -124,6 +126,7 @@ export function AccountMenu({
       />
 
       <Divider />
+      <Place href={HELP_PATH} icon={CircleHelp} label={t('userMenu.help')} testId="user-menu-help" />
       <Place href="/app/whats-new" icon={Sparkles} label={t('userMenu.whatsNew')} mark={unseenNews ? t('userMenu.whatsNewUnseen') : undefined} />
       <DropdownMenuItem onSelect={() => onStartTour()} className={ACCOUNT_MENU_ROW}>
         <Compass aria-hidden />

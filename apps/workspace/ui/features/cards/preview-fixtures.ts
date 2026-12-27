@@ -53,7 +53,6 @@ const RAW_FIXTURES: CardInput[] = [
     title: 'Stiege Haus B',
     formula: {
       name: 'stair_step_rule',
-      stair_type: 'main',
       riser: { value: 17.5, min: 10, max: 25, step: 0.5, source: 'Einreichplan, Schnitt B-B' },
       going: { value: null, min: 20, max: 40, step: 0.5 },
     },

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { BimSubjectReadings } from '@/lib/bim/reading-types'
 import { cadCautionSchema, type CadCaution } from './caution-wire'
 import { CAD_TELEMETRY, type CadTelemetry } from './machine-telemetry'
 import { cadMeasuredFromSchema } from './read-wire'
@@ -431,40 +432,15 @@ export interface CadChangeView {
   supersededBy: string | null
 }
 
-export interface CadFinding {
-  globalId: string
-  name: string | null
-  storeyName: string | null
-  reading: string
-}
-
-export interface CadCheckRule {
-  ruleId: string
-  source: string
-  clause: string
-  title: string
-  threshold: string
-  hint: string | null
-  passed: number
-  failed: number
-  undecidable: number
-  failures: CadFinding[]
-  unknowns: CadFinding[]
-}
-
 export const cadCoverage = z.array(z.object({ type: text(80), inModel: z.number().int().nonnegative(), inFile: z.number().int().nonnegative() })).max(60)
 /** How many of the model's building elements the exported file holds; null when the connector did not count them. */
 export type CadCoverage = z.infer<typeof cadCoverage>[number]
 
 export interface CadCheckReport {
   coverage: CadCoverage[] | null
-  buildingClass: number | null
-  mainUse: string | null
   elementCount: number
   truncated: boolean
-  rulesNotApplicable: number
-  rules: CadCheckRule[]
-  missing: { path: string; elements: number }[]
+  subjects: BimSubjectReadings[]
 }
 
 export interface CadCheckView {

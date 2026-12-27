@@ -45,8 +45,16 @@ async def update_zones(
 async def _measured(instance: Instance, zones: Zones) -> Zones:
     """The area of each room's outline before and after Archicad worked it out anew."""
     now = await read_details(instance, list(zones)) if zones else {}
-    measured = {guid: measured_change(leaves_of(one), leaves_of(now.get(guid))) for guid, one in zones.items()}
-    return {guid: one | ({"area": measured[guid]} if measured[guid] else {}) for guid, one in zones.items()}
+    measured = {
+        guid: measured_change(leaves_of(one), leaves_of(now.get(guid)))
+        for guid, one in zones.items()
+        if not _is_drawn_by_hand(one)
+    }
+    return {guid: one | ({"area": measured[guid]} if measured.get(guid) else {}) for guid, one in zones.items()}
+
+
+def _is_drawn_by_hand(zone: Mapping) -> bool:
+    return zone["details"].get("isManual") is True
 
 
 async def _updated(view: StoryView, zones: Zones, remaining: Callable[[], float]) -> Zones:
@@ -75,7 +83,9 @@ async def _left_after(instance: Instance, asked: Zones, seconds: float) -> Zones
         await asyncio.sleep(LOOK_SECONDS)
         done = not await selected(instance)
         left = await still_as_before(instance, asked)
-        if done or len(left) < len(asked) or time.monotonic() >= ends:
+        if done or len(left) < len(asked):
+            return {guid: one for guid, one in left.items() if not _is_drawn_by_hand(one)}
+        if time.monotonic() >= ends:
             return left
 
 

@@ -1,0 +1,8 @@
+---
+# area: bim
+# date: 2026-12-26
+features:
+  - >
+    When a detail comes back from an engineer or a contractor, as a PDF with comments or a changed DXF, the agent lists
+    every change against your own detail and names what contradicts it. Only what you choose is taken over, into your
+    open Archicad model in the style of your detail or into a new DXF.

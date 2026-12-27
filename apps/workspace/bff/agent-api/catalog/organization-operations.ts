@@ -8,6 +8,7 @@ import { knowledgeOperations } from './knowledge'
 import { MERGED_ROUTES } from './merged-routes'
 import { organizationOperations } from './organization'
 import { projectsOperations } from './projects'
+import { helpOperations } from './help'
 import { releaseNotesOperations } from './release-notes'
 import { routesNamed } from './route-named'
 import { savedSearchOperations } from './saved-searches'
@@ -21,6 +22,7 @@ const ROUTES = [
   ...designSystemOperations,
   ...collaborationOperations,
   ...savedSearchOperations,
+  ...helpOperations,
   ...releaseNotesOperations,
   ...connectorOperations,
 ] as const
@@ -131,7 +133,7 @@ export const designSystemChange = mergeOperations({
 export const preferenceGet = mergeOperations({
   name: 'preference-get',
   domain: 'organization',
-  summary: 'Read the person’s saved searches, or what changed in the product week by week',
+  summary: 'Read the person’s saved searches, the help on how things are done in the app, or what changed in the product',
   description:
     'The person’s own lists. `view`: `saved-searches` their saved searches and those shared with the office, ' +
     'newest first, each with `id`, `name`, `scope`, `query` and `ownedByMe`; run one by passing its `scope` and ' +
@@ -140,6 +142,10 @@ export const preferenceGet = mergeOperations({
     'or what changed since a date. Both page by `nextCursor`. Save, rename, share or delete a search with ' +
     'preference-change.',
   valueText: {
+    help:
+      '`help` how something is done in the app: without `page` the help pages the office has, one for each feature and use ' +
+      'case, narrowed by `query`; with `page` that one with its steps, the names of the controls and `href` to link it. ' +
+      'Read it before telling the person where to click.',
     connectors:
       '`connectors` the outside services the person connected (MCP servers), each with its `id`, whether they are signed in ' +
       'and what each tool may do; `connector` one of them by `id`; `connector-chat` which of them one chat (`id`, a ' +

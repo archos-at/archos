@@ -1,0 +1,9 @@
+---
+import { ICONS, type IconName } from '../../lib/picture-icons';
+
+interface Props {
+  name: IconName;
+}
+---
+
+<svg viewBox="0 0 24 24" aria-hidden="true" set:html={ICONS[Astro.props.name]} />

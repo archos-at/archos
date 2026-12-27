@@ -14,7 +14,7 @@ import {
 } from '../lib/model-link'
 import { stageLevels, stageModelMatched } from '../lib/stage-model'
 import { levelNamed, modeOf } from '../lib/plan-mode'
-import { dropModelView, onModelViewHanded, readModelView } from '../lib/model-view-handoff'
+import { dropModelView, isHandedByAnswer, onModelViewHanded, readModelView } from '../lib/model-view-handoff'
 import { createHoverStore } from '../lib/hover-store'
 import type { BimModelHeaderView } from '../lib/model-header'
 import { back } from '@/features/documents'
@@ -22,6 +22,7 @@ import { back } from '@/features/documents'
 import { elementName, modelMenuEntries } from '../lib/model-menu'
 import { classmates, classTitle, isolationOf, namedClass } from '../lib/model-classes'
 import { modelViewOf, type ModelLayer } from '../lib/model-view-state'
+import { isSameJudgement, judgementIn, type JudgedGroup } from '../lib/judgement'
 import { useStoreySwitch } from '../hooks/use-storey-switch'
 import { useModelSearch } from './use-model-search'
 import type { ViewerContextTarget } from './ifc-viewer-canvas-contract'
@@ -37,6 +38,7 @@ import { useCanvasFailure, useStageVersion } from '../hooks/use-stage-version'
 import { useStageCapture } from '../hooks/use-stage-capture'
 import { useStageHistory } from '../hooks/use-stage-history'
 import { useModelMarks } from '../hooks/use-model-marks'
+import { useModelCheck } from '../hooks/use-model-check'
 
 import { NO_ELEMENTS } from './model-stage-helpers'
 
@@ -69,6 +71,14 @@ const namesNoPlace = ({ camera, storey, element, mark, highlights, tab }: BimMod
 interface ShownView {
   for: string | null
   view: BimModelView
+  judged: readonly JudgedGroup[]
+}
+
+/** A view handed over with a judgement opens at the check, where each judged element is listed. */
+function handedView(documentId: string | null, canCheck: boolean): ShownView {
+  const view = readModelView(documentId)
+  const judged = canCheck && isHandedByAnswer(documentId) ? judgementIn(view) : []
+  return { for: documentId, judged, view: judged.length > 0 && !view.tab ? { ...view, tab: 'compliance' } : view }
 }
 
 export function useModelViewController(options: ModelViewOptions) {
@@ -77,21 +87,24 @@ export function useModelViewController(options: ModelViewOptions) {
   const { locale } = useLocale()
   const own = enabled ? documentId : null
 
-  const [shown, setShown] = useState<ShownView>(() => ({ for: own, view: readModelView(own) }))
-  const stale = shown.for !== own
-  if (stale) setShown({ for: own, view: readModelView(own) })
-  const view = stale ? readModelView(own) : shown.view
+  const canCheck = projectId !== null
+  const [held, setShown] = useState<ShownView>(() => handedView(own, canCheck))
+  const shown = held.for === own ? held : handedView(own, canCheck)
+  if (shown !== held) setShown(shown)
+  const { view, judged } = shown
   const viewRef = useRef(view)
+  const judgedRef = useRef(judged)
   useLayoutEffect(() => {
     viewRef.current = view
-  }, [view])
+    judgedRef.current = judged
+  }, [view, judged])
   const { history, setHistory, pushStep, asOneStep } = useStageHistory()
   const hoverStore = useMemo(() => createHoverStore(), [])
 
   const showView = useCallback(
-    (next: BimModelView) => {
+    (next: BimModelView, judgedThen?: readonly JudgedGroup[]) => {
       viewRef.current = next
-      setShown({ for: own, view: next })
+      setShown((before) => ({ for: own, view: next, judged: judgedThen ?? (before.for === own ? before.judged : []) }))
     },
     [own]
   )
@@ -103,13 +116,14 @@ export function useModelViewController(options: ModelViewOptions) {
     if (!own) return
     return onModelViewHanded((documentId) => {
       if (documentId !== own) return
-      const handed = readModelView(own)
+      const handed = handedView(own, canCheck)
       dropModelView(own)
-      if (buildModelQuery(handed) === buildModelQuery(viewRef.current)) return
-      pushStep({ view: viewRef.current, visibility: null })
-      showView(handed)
+      if (buildModelQuery(handed.view) === buildModelQuery(viewRef.current) && isSameJudgement(handed.judged, judgedRef.current)) return
+      pushStep({ view: viewRef.current, visibility: null, judged: judgedRef.current })
+      viewRef.current = handed.view
+      setShown(handed)
     })
-  }, [own, setHistory, hoverStore, pushStep, showView])
+  }, [own, canCheck, setHistory, hoverStore, pushStep])
 
   const setView = useCallback(
     (patch: Partial<BimModelView>) => {
@@ -141,7 +155,7 @@ export function useModelViewController(options: ModelViewOptions) {
   useEffect(() => {
     setHistory((stack) =>
       stack.some((step) => step.visibility)
-        ? stack.map((step) => ({ view: step.view, visibility: null })).filter((step) => step.view)
+        ? stack.map((step) => ({ ...step, visibility: null })).filter((step) => step.view)
         : stack
     )
   }, [modelId, setHistory])
@@ -243,7 +257,7 @@ export function useModelViewController(options: ModelViewOptions) {
     if (!previous) return
     setHistory((stack) => stack.slice(0, -1))
     if (previous.visibility) viewport.visibility.restore(previous.visibility)
-    if (previous.view) showView(previous.view)
+    if (previous.view) showView(previous.view, previous.judged)
   }, [history, setHistory, viewport.visibility, showView])
 
   const toolTab = view.tab ?? null
@@ -300,7 +314,8 @@ export function useModelViewController(options: ModelViewOptions) {
     [viewport, section, cutDefault]
   )
 
-  const { cutAboveFloor, cutAboveZero, opening, showStorey, showPlan, showModel } = useStoreySwitch({ levels, storey, viewport, setView, asOneStep })
+  const { cutAboveFloor, cutAboveZero, floorOf, opening, showStorey, showPlan, showModel } = useStoreySwitch({ levels, storey, viewport, setView, asOneStep })
+  const check = useModelCheck({ documentId: own, open: toolTab === 'compliance', view, viewRef, showView, floorOf, fit: viewport.fit, marks })
 
   const [opened, setOpened] = useState<string | null>(null)
   const opensOnPlan = own !== null && opened !== own && opening !== null && namesNoPlace(view)
@@ -420,7 +435,10 @@ export function useModelViewController(options: ModelViewOptions) {
   })
   const steps: Record<ModelLayer, () => unknown> = {
     tool: () => (measure.active ? measure.setActive(false) : viewport.walk.setActive(false)),
-    details: closeTool,
+    details: () => {
+      if (check.noting) return markDraft ? dropDraft() : closeMarks()
+      if (!check.leaveFinding()) closeTool()
+    },
     properties: closeProperties,
     draft: dropDraft,
     mark: () => openMark(null),
@@ -523,6 +541,7 @@ export function useModelViewController(options: ModelViewOptions) {
     askAboutSelected,
     asOneStep,
     captureFailed,
+    check,
     closeProperties,
     closeTool,
     copied,
@@ -551,6 +570,7 @@ export function useModelViewController(options: ModelViewOptions) {
     menuEntries,
     menuTarget,
     isolation,
+    judged,
     boxed,
     className,
     search,

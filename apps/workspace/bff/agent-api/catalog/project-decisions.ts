@@ -98,10 +98,10 @@ export const projectDecisionOperations = [
   {
     name: 'project-decision-replaces-set',
     domain: 'projects',
-    summary: 'Say which earlier decisions a decision replaces',
+    summary: 'Say which earlier decisions a decision replaces, or which hold beside it',
     description:
       'Sets the whole list of earlier decisions this one takes the place of, for good; an empty list takes it back. ' +
-      'It takes effect once this decision is confirmed. One about a part replaces only one about the same part.',
+      'It takes effect once this decision is confirmed. One about a part replaces only one about the same part. `beside` is the whole list of those that hold beside it, such as the rule it is an exception to.',
     method: 'PUT',
     path: '/api/projects/[id]/decisions/[decisionId]/replaces',
     params: decisionParams,
@@ -116,7 +116,7 @@ export const projectDecisionOperations = [
     summary: 'Confirm, pass on or deny decisions the person is asked about',
     description:
       'The person’s own answer to decisions waiting for them (project-get `view: decisions`, `waitingForMe: true`), many at once. ' +
-      'Never answer for them: only what they said. A project lead may answer in the place of a colleague.',
+      'Never answer for them: only what they said. Who cannot end one that holds says with `says_over` that it is over, and its confirmer is asked. A project lead may answer in the place of a colleague.',
     method: 'POST',
     path: '/api/projects/[id]/decisions/answers',
     params: projectParams,

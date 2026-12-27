@@ -10,21 +10,13 @@ from pydantic import field_validator
 from pydantic import model_validator
 
 from agent.cards.card_model import CardModel
+from agent.cards.cited_limit import CitedLimit
+from agent.cards.cited_limit import DaylightLimit
 from agent.cards.schematic_cards import NormReference
 from agent.cards.schematic_cards import Provenance
 from agent.common.knowledge_context import get_turn_knowledge_context
-from agent.profile_fact_names import fact_form
-
-FormulaStairType = Literal["main", "dwelling", "secondary"]
-
 
 FormulaComponent = Literal["external_wall", "roof_or_ceiling_to_outside_air", "floor_over_outside_air"]
-
-
-FormulaRouteStart = Literal["room", "dwelling_entrance"]
-
-
-FormulaMeasure = Literal["new_build", "renovation", "major_renovation"]
 
 
 _CITATION = re.compile(
@@ -235,21 +227,13 @@ class UValueFormula(CardModel):
             "description": (
                 "U = 1 / (R_si + Σ d/λ + R_se), for an opaque component of homogeneous layers (ÖNORM EN ISO 6946).\n"
                 "\n"
-                "`component` picks the row of OIB-RL 6 Pkt. 4.4.1 the card holds the U-value\n"
-                "against, and with it the heat-flow direction for the surface resistances:\n"
-                "an external wall (row 1, horizontal), a ceiling or roof slope against\n"
-                "outside air (row 18, upward; a slope steeper than 60° counts as a wall),\n"
-                "a ceiling over outside air such as a passage (row 22, downward). Only\n"
-                "components against outside air: elsewhere R_se is not the standard's 0,04.\n"
-                "Air layers, inhomogeneous layers and the standard's corrections are out of\n"
-                "scope.\n"
+                "`component` sets the heat-flow direction for the surface resistances. Only components against\n"
+                "outside air: elsewhere R_se is not the standard's 0,04. Air layers, inhomogeneous layers and the\n"
+                "standard's corrections are out of scope.\n"
                 "\n"
-                "`measure` picks the requirement: a new build (Pkt. 4.4.1, the table), or a\n"
-                "renovation by single measures or the renewal of a component (Pkt. 4.5),\n"
-                "which without a Sanierungskonzept is the table value less 24 %. A major\n"
-                "renovation (größere Renovierung) is held to the energy figures of Pkt. 4.3,\n"
-                "not to a component's U-value, so the card computes U and does not judge it.\n"
-                "Unknown: the card cannot judge, because the bound depends on it."
+                "Which `limit` applies depends on the component and on whether it is a new build or a renovation\n"
+                "(the project's facts construction_status@bldgN and major_renovation@bldgN, or the documents);\n"
+                "some renovations are held to energy figures and not to a component's U-value, so they have none."
             )
         }
     )
@@ -261,15 +245,7 @@ class UValueFormula(CardModel):
             "slopes over 60° are walls), 'floor_over_outside_air' (a ceiling over a passage or parking deck)"
         )
     )
-    measure: FormulaMeasure | None = Field(
-        default=None,
-        description=(
-            "'new_build' (Pkt. 4.4.1), 'renovation' (single measures or a renewed component, Pkt. 4.5) or "
-            "'major_renovation' (a größere Renovierung, held to the energy figures of Pkt. 4.3, which this "
-            f"card does not judge). Read it from the project context ({fact_form('construction_status')}, "
-            f"{fact_form('major_renovation')}); null when it is not known, and the card then says it cannot judge"
-        ),
-    )
+    limit: CitedLimit | None = Field(default=None, description="The permitted U-value in W/(m²K)")
     layers: list[UValueLayer] = Field(min_length=1, max_length=8, description="The layers, inside to outside")
 
 
@@ -277,20 +253,20 @@ class StairStepRuleFormula(CardModel):
     model_config = ConfigDict(
         json_schema_extra={
             "description": (
-                "2 × Stufenhöhe + Stufenauftritt = 62 ± 3 cm, and Tabelle 3's row for the stair (OIB-RL 4 Pkt. 3.2.1)."
+                "The Schrittmaß 2s + a of a stair, with its riser and its going.\n"
+                "\n"
+                "The limits differ by the kind of stair (main stair, stair inside a dwelling, secondary stair):\n"
+                "take the row that fits this one."
             )
         }
     )
 
     name: Literal["stair_step_rule"]
-    stair_type: FormulaStairType = Field(
-        description=(
-            "The row of Tabelle 3: 'main' (Haupttreppe, not a Wohnungstreppe), 'dwelling' (Wohnungstreppe, "
-            "inside one dwelling), 'secondary' (Nebentreppe)"
-        )
-    )
     riser: FormulaInput = Field(description="Stufenhöhe (Steigung) s in cm")
     going: FormulaInput = Field(description="Stufenauftritt a in cm")
+    step_measure_limit: CitedLimit | None = Field(default=None, description="The permitted 2s + a in cm")
+    riser_limit: CitedLimit | None = Field(default=None, description="The permitted riser in cm")
+    going_limit: CitedLimit | None = Field(default=None, description="The permitted going in cm")
 
 
 class EscapeRouteSegment(CardModel):
@@ -310,32 +286,22 @@ class EscapeRouteSegment(CardModel):
 class EscapeRouteLengthFormula(CardModel):
     model_config = ConfigDict(
         json_schema_extra={
-            "description": "The Gehweglänge, its legs added up, against 40 m (OIB-RL 2 Pkt. 5.1.1 and 5.1.2)."
+            "description": ("The Gehweglänge, its legs added up. Start where the passage behind `limit` measures from.")
         }
     )
 
     name: Literal["escape_route_length"]
-    start: FormulaRouteStart = Field(
-        description=(
-            "Where the route starts: 'room', the most remote point of the room (Pkt. 5.1.1); "
-            "'dwelling_entrance', the Wohnungseingangstüre, for a dwelling over at most two storeys whose "
-            "route leads to a Treppenhaus or Außentreppe (Pkt. 5.1.2, cases b and c)"
-        )
-    )
     segments: list[EscapeRouteSegment] = Field(min_length=1, max_length=8, description="The legs in walking order")
+    limit: CitedLimit | None = Field(default=None, description="The permitted length in m")
 
 
 class DaylightRatioFormula(CardModel):
     model_config = ConfigDict(
         json_schema_extra={
             "description": (
-                "Lichteintrittsfläche against the room's Bodenfläche (OIB-RL 3 Pkt. 9.1.1, 9.1.3, 9.1.4).\n"
+                "Lichteintrittsfläche against the room's Bodenfläche, in %.\n"
                 "\n"
-                "The required share is 12 %, raised to 15 % by an overhang over 1,50 m, by\n"
-                "2 % per started metre of overhang beyond 3,00 m, and by 1 % per started\n"
-                "metre of room depth beyond 5,00 m; the renderer derives it from the inputs.\n"
-                "The free light angle of 45° (Pkt. 9.1.2) is a precondition the card states\n"
-                "and does not check."
+                "The free light angle is a precondition the card does not check: say so in the text."
             )
         }
     )
@@ -352,6 +318,7 @@ class DaylightRatioFormula(CardModel):
             "from the façade, in m. 0 when there is none"
         )
     )
+    limit: DaylightLimit | None = Field(default=None, description="The required share, with what raises it")
 
 
 FormulaSpec = Annotated[
@@ -398,7 +365,7 @@ class SiteBinding(CardModel):
                 "Which editions bind at the turn's site, stamped by the server on every formula card (never the "
                 "model's).\n"
                 "\n"
-                "The card judges a bound only where the edition its values come from is the one that binds here and "
+                "The card judges a limit only where the edition its passage comes from is the one that binds here and "
                 "the\n"
                 "coverage is settled; everywhere else it shows the value against the bound as a hint, with the reason."
             )
@@ -441,18 +408,18 @@ class FormulaCard(CardModel):
                 'Emit for a number worked out by one of four named rules, so the reader can ask "what if" on the '
                 "card.\n"
                 "\n"
-                "The rules: a U-value from its layers (u_value), the Schrittmaßregel and the\n"
-                "stair table (stair_step_rule), an escape route's Gehweglänge\n"
+                "The rules: a U-value from its layers (u_value), the Schrittmaß of a\n"
+                "stair (stair_step_rule), an escape route's Gehweglänge\n"
                 "(escape_route_length), the Lichteintrittsfläche against the Bodenfläche\n"
                 "(daylight_ratio). Anything else worked out is a `calculation`.\n"
                 "\n"
-                "YOU SUPPLY THE CASE AND THE INPUTS, NEVER A NUMBER OF YOUR OWN. Name the\n"
-                "case the rule asks for (`stair_type`, `component`, `start`) and fill each\n"
+                "YOU SUPPLY THE INPUTS AND THE LIMITS, NEVER A RESULT OR A VERDICT. Fill each\n"
                 "input from the project's documents, the user's own figures or the norm,\n"
                 "with `source` saying where it is written. An input you do not have stays\n"
                 "null: the card says it cannot judge, and the reader can enter an\n"
-                "assumption. The card computes, takes the bound from the Richtlinie's table\n"
-                "for that case, judges, and recomputes when the reader changes an input.\n"
+                "assumption. Look the requirement up first and give each limit with the\n"
+                "passage that states it; the card computes, compares, and recomputes when\n"
+                "the reader changes an input.\n"
                 'The title names the component („U-Wert Außenwand AW 01"), never a value.'
             )
         }
@@ -463,7 +430,7 @@ class FormulaCard(CardModel):
         min_length=1,
         description="The component the rule is applied to, never a value: 'U-Wert Außenwand AW 01', 'Stiege Haus B'",
     )
-    formula: FormulaSpec = Field(description="The rule, by `name`, with its case and its inputs")
+    formula: FormulaSpec = Field(description="The rule, by `name`, with its inputs and the limits you looked up")
     note: str | None = Field(
         default=None,
         description="Optional one-line caveat in words, never a figure or a result, e.g. what the rule leaves out",
@@ -474,7 +441,7 @@ class FormulaCard(CardModel):
         description=(
             "Which editions bind at the turn's site, set where the card is validated and never by the model. "
             "Every turn stamps it, an unplaced site included. Absent outside a turn and on a card written before "
-            "the stamp, which the card judges as it did when it was written"
+            "the stamp"
         ),
     )
 

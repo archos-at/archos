@@ -83,7 +83,7 @@ vi.mock('@/lib/authz/feature-flags', async (actual) => ({
 vi.mock('@/lib/jobs/service', () => ({
   listJobs: vi.fn(async (): Promise<TaskPage> => ({ tasks: [FIXTURES.task], nextCursor: null })),
   getJob: vi.fn(async (): Promise<TaskView> => FIXTURES.task),
-  createJob: vi.fn(async (): Promise<TaskView> => FIXTURES.task),
+  createAndStartJob: vi.fn(async () => ({ task: FIXTURES.task })),
   deleteJob: vi.fn(async () => undefined),
   updateJob: vi.fn(),
 }))

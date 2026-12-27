@@ -46,6 +46,7 @@ import { projectIntake } from './project-intake'
 import { intakeProfileStep } from './intake-profile-step'
 import { intakeQuestionsStep } from './intake-questions-step'
 import { intakeReadingStep } from './intake-reading-step'
+import { intakeDone } from './intake-done'
 import { intakeStart } from './intake-start'
 import { intakeFilingStep } from './intake-filing-step'
 import { intakeProjectStep } from './intake-project-step'
@@ -56,6 +57,9 @@ import { mailThread } from './mail-thread'
 import { mailTopics } from './mail-topics'
 import { search } from './search'
 import { whatsNew } from './whats-new'
+import { features } from './features'
+import { help } from './help'
+import { helpPages } from './help-pages'
 import { mcpApps } from './mcp-apps'
 import { sheetReview } from './sheet-review'
 import { reviewMeetings } from './review-meetings'
@@ -115,6 +119,7 @@ export const de: Dictionary = {
   intakeProfileStep,
   intakeQuestionsStep,
   intakeReadingStep,
+  intakeDone,
   intakeStart,
   intakeFilingStep,
   intakeProjectStep,
@@ -125,6 +130,9 @@ export const de: Dictionary = {
   mailTopics,
   search,
   whatsNew,
+  features,
+  help,
+  helpPages,
   mcpApps,
   sheetReview,
   reviewMeetings,

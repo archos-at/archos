@@ -1,6 +1,7 @@
 import type { TaskRunView } from '@/lib/tasks/task-wire'
 import { isActiveTaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import { isBrokenRunStatus, runThreadHref } from '@/lib/tasks/run-display'
+import { waitsForPerson } from './run-outcome'
 
 export type { TaskRunView } from '@/lib/tasks/task-wire'
 
@@ -15,7 +16,7 @@ export function filedDocumentHref(projectId: string, task: TaskRunView): string 
   return `/app/projects/${encodeURIComponent(projectId)}/files?doc=${encodeURIComponent(task.filedDocumentId)}`
 }
 
-export const TASK_FILTERS = ['all', 'active', 'unreviewed', 'failed'] as const
+export const TASK_FILTERS = ['all', 'active', 'waiting', 'failed'] as const
 export type TaskFilter = (typeof TASK_FILTERS)[number]
 
 export function matchesFilter(task: TaskRunView, filter: TaskFilter): boolean {
@@ -23,16 +24,16 @@ export function matchesFilter(task: TaskRunView, filter: TaskFilter): boolean {
     case 'all':
       return true
     case 'active':
-      return isActiveTask(task)
-    case 'unreviewed':
-      return task.status === 'succeeded' && task.review === null
+      return isActiveTask(task) && !waitsForPerson(task)
+    case 'waiting':
+      return waitsForPerson(task)
     case 'failed':
       return isBrokenRunStatus(task.status)
   }
 }
 
 export function filterCounts(tasks: readonly TaskRunView[]): Record<TaskFilter, number> {
-  const counts = { all: 0, active: 0, unreviewed: 0, failed: 0 }
+  const counts = { all: 0, active: 0, waiting: 0, failed: 0 }
   for (const task of tasks) {
     for (const filter of TASK_FILTERS) {
       if (matchesFilter(task, filter)) counts[filter] += 1

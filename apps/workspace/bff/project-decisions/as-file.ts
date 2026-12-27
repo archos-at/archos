@@ -55,6 +55,8 @@ export function decisionAsFile(decision: DecisionView): string {
     decision.confirmedAt !== null && `confirmed_by: ${quoted(decision.confirmedByName ?? 'somebody who left')}\nconfirmed_on: ${onDay(decision.confirmedAt)}`,
     decision.askedName !== null && `waits_for: ${quoted(decision.returnedAt === null ? decision.askedName : (decision.createdByName ?? 'somebody who left'))}`,
     decision.askedName !== null && decision.returnedAt !== null && `cannot_say_whether_it_was_decided: ${quoted(decision.askedName)}`,
+    decision.saidOver !== null && `said_to_be_over_by: ${quoted(decision.saidOver.byName ?? 'somebody who left')}\nholds_until_answered_by: ${quoted(decision.saidOver.askedName ?? 'somebody who left')}`,
+    decision.saidOver?.note != null && `said_to_be_over_because: ${quoted(decision.saidOver.note)}`,
     decision.readByNames !== null && `internal: true\nread_only_by: [${decision.readByNames.map(quoted).join(', ')}]`,
     decision.questionByName !== null && decision.questionAt !== null && decision.standing !== 'open' && `asked_by: ${quoted(decision.questionByName)}\nasked_on: ${onDay(decision.questionAt)}`,
     `recorded_by: ${quoted(decision.createdByName ?? 'somebody who left')}\nrecorded_on: ${onDay(decision.createdAt)}`,
@@ -70,6 +72,7 @@ export function decisionAsFile(decision: DecisionView): string {
     section('Replaces', decision.replaces.map(linked)),
     section('Replaced by', decision.replacedBy.map(linked)),
     section('What holds in its place now', decision.nowHolds.map(linked)),
+    section('Holds beside it, as a person said', decision.beside.map(linked)),
   ]
     .filter(Boolean)
     .join('\n\n')

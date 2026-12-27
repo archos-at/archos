@@ -78,4 +78,26 @@ std::string badAddressPage (const Texts& texts, Theme theme, Language language)
     return page (theme, language, texts.badAddressTitle, messageBody (texts.badAddressTitle, texts.badAddressText));
 }
 
+std::string bluetoothRefusal ()
+{
+    return
+        "(function(){"
+        "if(window.bluetoothRefused)return;"
+        "window.bluetoothRefused=true;"
+        "var refuse=function(){return Promise.reject(new DOMException('No Bluetooth in this window','NotAllowedError'));};"
+        "if(window.Bluetooth){"
+        "Bluetooth.prototype.getAvailability=function(){return Promise.resolve(false);};"
+        "Bluetooth.prototype.requestDevice=refuse;}"
+        "if(window.CredentialsContainer)['get','create'].forEach(function(name){"
+        "var original=CredentialsContainer.prototype[name];"
+        "CredentialsContainer.prototype[name]=function(options){"
+        "return options&&options.publicKey?refuse():original.apply(this,arguments);};});"
+        "})();";
+}
+
+std::string lifeQuestion ()
+{
+    return "if(window.CadHost&&CadHost.alive)CadHost.alive();";
+}
+
 }

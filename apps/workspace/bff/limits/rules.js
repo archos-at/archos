@@ -354,6 +354,18 @@ const DICTATION_LIMIT = {
 }
 
 /**
+ * One hint for a decision being typed, per member: one model call for each pause in the sentence.
+ *
+ * @type {LimitRule}
+ */
+const DECISION_SUGGESTION_LIMIT = {
+  name: 'decision-suggestion',
+  limit: 300,
+  windowMs: 60 * 60 * 1000,
+  burst: { limit: 30, windowMs: 60 * 1000 },
+}
+
+/**
  * One HTTP request to the agent door, `/api/mcp` (ADR-0122), per member.
  *
  * Charged once per request after the caller is known (an external agent's
@@ -580,6 +592,7 @@ module.exports = {
   MCP_REQUEST_LIMIT,
   AGENT_MCP_REQUEST_LIMIT,
   DICTATION_LIMIT,
+  DECISION_SUGGESTION_LIMIT,
   FEEDBACK_REPORT_LIMIT,
   FEEDBACK_REPLY_LIMIT,
   FEEDBACK_IMAGE_LIMIT,

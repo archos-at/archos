@@ -40,6 +40,8 @@ vi.mock('@/lib/connectors/turn-facts', () => ({ connectorsForTurn: vi.fn(async (
 vi.mock('@/lib/db', () => ({ getDb: vi.fn(() => ({})) }))
 vi.mock('@/lib/inbox/repository', () => ({ EVERY_INBOX_TYPE: 'every-type', countInboxBadge: vi.fn(async () => ({ pending: 3, unread: 0 })) }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn() }))
+vi.mock('@/lib/tasks/repository', () => ({ listRunsInProject: vi.fn(async () => []) }))
+vi.mock('@/lib/tasks/run-chat', () => ({ buildConversationRunBlock: vi.fn(async () => 'CONVERSATION_RUN v1') }))
 vi.mock('@/lib/proposals/repository', () => ({ listConversationProposals: vi.fn(async () => []) }))
 vi.mock('@/lib/base-knowledge/office/service', () => ({ baseKnowledgeForTurn: vi.fn(async () => null) }))
 vi.mock('@/lib/base-knowledge/office/access', () => ({ officeStandardsEnabled: vi.fn(async () => false) }))
@@ -220,6 +222,7 @@ describe('POST /api/internal/turn-context', () => {
       decisionLog: 'Decision log',
       proposalDecisions: 'Proposal decisions',
       reviewDecisions: 'Review decisions',
+      conversationRun: 'CONVERSATION_RUN v1',
       folderDescriptions: null,
       officeFolderDescriptions: null,
       orgInstructions: 'Standing instructions',

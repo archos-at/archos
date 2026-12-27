@@ -1,0 +1,13 @@
+---
+# area: bim
+# date: 2026-12-25
+features:
+  - >
+    The model check now lists what your model says about stairs, doors, rooms,
+    fire resistance, U-values and sound insulation, and where a value is
+    missing. ARCHOS judges these values on request and shows the passage it
+    relied on for each.
+  - >
+    Calculation cards take their limits from the regulation text ARCHOS has
+    just read and quote it. Where no passage was read, the card calculates
+    without a verdict, and so do cards from earlier conversations.

@@ -12,8 +12,12 @@ const REASONS: Record<string, { key: string; actor: boolean }> = {
   drawingReviewRequested: { key: 'review', actor: true },
 }
 
+const ASKS_IF_OVER: ReadonlySet<string | null> = new Set(['said_over', 'whether_over'])
+
+export const asksIfOver = (item: InboxItemView): boolean => item.type === 'decision.confirm_requested' && ASKS_IF_OVER.has(item.variant)
+
 /** Their title already says who wrote and why. */
-const SAYS_WHY_ITSELF: ReadonlySet<string | null> = new Set(['reminder', 'returned'])
+const SAYS_WHY_ITSELF: ReadonlySet<string | null> = new Set(['reminder', 'returned', ...ASKS_IF_OVER])
 
 export function inboxReason(item: InboxItemView, t: Translator): string | null {
   if (item.type === 'decision.confirm_requested' && SAYS_WHY_ITSELF.has(item.variant)) return null

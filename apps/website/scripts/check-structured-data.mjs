@@ -139,7 +139,7 @@ function checkPage(page, html) {
     if (!faq) problems.push(`${page}: renders an FAQ without FAQPage`)
     else if (faq.mainEntity.length !== questions) problems.push(`${page}: FAQPage has ${faq.mainEntity.length} questions, the page ${questions}`)
   }
-  const offered = [...html.matchAll(/<a [^>]*href="(\/media\/[^"]+\.zip)"/g)].map((m) => m[1])
+  const offered = [...html.matchAll(/<a [^>]*href="(\/[^"]+\.(?:zip|csv|md))"/g)].map((m) => m[1])
   const described = all.filter((n) => n['@type'] === 'DataDownload').map((n) => new URL(n.contentUrl).pathname)
   for (const file of offered) if (!described.includes(file)) problems.push(`${page}: offers ${file} without a Dataset`)
   for (const file of described) {

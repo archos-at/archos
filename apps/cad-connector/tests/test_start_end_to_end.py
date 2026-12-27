@@ -4,7 +4,8 @@ import time
 
 import pytest
 
-from cad_simulator.archicad import Archicad
+from cad_simulator.archicad import Archicad, Highlight, Project
+from cad_simulator.building import FIRST_DOOR
 from cad_simulator.server import start_server
 from fake_workspace import CODE, OFFICE, PERSON, TOKEN
 from running_connector import PROGRAM, RunningConnector, environment, run_cli
@@ -88,3 +89,21 @@ def test_an_insecure_workspace_is_refused(tmp_path, address):
     assert ran.returncode == 1
     assert "https://" in ran.stderr
     assert ran.stdout == ""
+
+
+def is_plain(archicad: Archicad, seconds: float = 30) -> bool:
+    until = time.monotonic() + seconds
+    while archicad.highlight.colors and time.monotonic() < until:
+        time.sleep(0.1)
+    return not archicad.highlight.colors
+
+
+def test_a_highlight_from_before_the_start_or_the_last_project_does_not_stay(archicad, connector, workspace):
+    archicad.highlight = Highlight({FIRST_DOOR: (217, 45, 32, 255)}, (128, 128, 128, 128))
+    connector.enroll()
+    assert is_plain(archicad)
+    workspace.result("show", {"groups": [{"guids": [FIRST_DOOR]}]})
+    time.sleep(1)
+    assert FIRST_DOOR in archicad.highlight.colors, "a highlight of its own stays until the person ends it"
+    archicad.person_opens(Project("Haus", "C:\\Projekte\\Haus.pln"))
+    assert is_plain(archicad)

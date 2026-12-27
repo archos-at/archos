@@ -170,10 +170,10 @@ export const cadOperations = [
   {
     ...cad,
     name: 'cad-check',
-    summary: 'Check the open Archicad model against the building rules',
+    summary: 'Read what a building-law check needs from the open Archicad model',
     description:
-      'Runs the rule catalogue of bim-model-query `op: compliance` over the model as it is open now, without filing it: met, not ' +
-      'met, or undecidable because the model does not say. It orients and never certifies. Each finding names its element by ' +
+      'Reads the values of bim-model-query `op: compliance` from the model as it is open now, without filing it, and says what the ' +
+      'model leaves out. It gives no verdict: judge the values against the passage knowledge-search finds, and cite it. Each value names its elements by ' +
       'IFC GlobalId, for `act: show`. A large model answers `running` with a `callId` for cad-read `view: work`.',
     method: 'POST',
     path: '/api/projects/[id]/cad/check',

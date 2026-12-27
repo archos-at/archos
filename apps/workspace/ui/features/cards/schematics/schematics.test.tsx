@@ -189,7 +189,7 @@ describe('SetbackPlanCard', () => {
 })
 
 describe('DaylightIncidenceCard', () => {
-  it('draws the 45° line, derives the 12% glass requirement, and passes a low obstruction', () => {
+  it('draws the 45° line, names the share the requirement comes to, and passes a low obstruction', () => {
     render(
       <DaylightIncidenceCard
         title="Belichtung – freier Lichteinfall"
@@ -197,7 +197,7 @@ describe('DaylightIncidenceCard', () => {
         glass_area={{
           label: 'Lichteintrittsfläche',
           value: 2.4,
-          required: null,
+          required: 2.4,
           unit: 'm²',
           comparator: '>=',
           status: 'pass',
@@ -228,9 +228,9 @@ describe('DaylightIncidenceCard', () => {
       />
     )
 
-  it('does not pass an area under the share it fills in itself', () => {
-    daylight({ value: 2.2, required: null })
-    expect(screen.getByText('nicht erfüllt')).toBeInTheDocument()
+  it('gives no verdict on an area nothing was required of', () => {
+    daylight({ value: 2.2, required: null, status: 'pass' })
+    expect(screen.getAllByText('fehlende Angabe').length).toBeGreaterThanOrEqual(1)
     expect(screen.queryByText('erfüllt')).not.toBeInTheDocument()
   })
 
@@ -241,7 +241,7 @@ describe('DaylightIncidenceCard', () => {
   })
 
   it('reads a glass area given as a share of the floor', () => {
-    daylight({ value: 11, required: null, unit: '%' })
+    daylight({ value: 11, required: 12, unit: '%', status: 'fail' })
     expect(screen.getAllByText(/≥ 12 %/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText(/≥ 2,4 m² \(12 %\)/)).toBeInTheDocument()
     expect(screen.getByText('nicht erfüllt')).toBeInTheDocument()

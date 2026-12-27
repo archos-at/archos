@@ -49,6 +49,7 @@ config:
   grid-oib:frontendMinReplicas: "1"
   grid-oib:frontendMaxReplicas: "3"
   grid-oib:requireAuth: "true"
+  grid-oib:rolloutsShown: project-setup-window
   grid-oib:workosClientId: client_01KEF0YGNPX7S4SF952ZX46V1K # pragma: allowlist secret (public OAuth client id)
   grid-oib:workosAuthkitDomain: grateful-view-25-staging.authkit.app
   grid-oib:registryUsername: matthiasbigl
@@ -67,6 +68,7 @@ config:
   grid-oib:cmsEnabled: "true"
   grid-oib:cmsWriteAt: https://cms.archos.tech
   grid-oib:cmsAdminEmail: biglmatthias@gmail.com
+  grid-oib:cadReleaseUrl: https://github.com/archos-at/archos/releases/download/cad-develop/release.json
   grid-oib:mcpGatewayEnabled: "true"
   grid-oib:mcpGatewayPlatformOrgId: org_01KX06QQJN3KA25R9G2PNFBGXV
   grid-oib:mcpGatewayLangfuseTraceOrgs: "*"

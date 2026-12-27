@@ -136,7 +136,7 @@ describe('RunBlock — a finished run without a filed document', () => {
   it('fills the whole track', () => {
     let ledger = closePhase(researching(), 'researching', at(90))
     ledger = closePhase(openPhase(ledger, 'writing', at(90)), 'writing', at(100))
-    render(<RunBlock ledger={finishRun(ledger, { filedAt: at(100).toISOString() }, at(100))} title={TITLE} reportShownAbove />)
+    render(<RunBlock ledger={finishRun(ledger, { filedAt: at(100).toISOString() }, at(100))} title={TITLE} />)
     expect(screen.getByTestId('run-track')).toHaveAttribute('data-reached', '5')
   })
 })

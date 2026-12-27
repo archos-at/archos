@@ -1,4 +1,4 @@
-import type { BimRuleResult } from './rule-types'
+import type { BimSubjectReadings } from './reading-types'
 import type { BimHeader } from './types'
 
 /** What a file written from the open model does not say, so that a missing value is not taken for an answer. */
@@ -29,8 +29,8 @@ export const isNotCarried = (left: readonly NotCarried[], path: string): boolean
 
 const READING = 'Dieser Stand kommt aus dem offenen Modell und überträgt diesen Wert nicht. Im CAD-Modell selbst nachsehen.'
 
-/** A rule that lacks a value the file never carries stays undecided, but asks nobody to enter that value. */
-export function askOnlyForCarried(results: readonly BimRuleResult[], left: readonly NotCarried[]): BimRuleResult[] {
+/** An element that lacks a value the file never carries stays unread, but asks nobody to enter that value. */
+export function askOnlyForCarried(results: readonly BimSubjectReadings[], left: readonly NotCarried[]): BimSubjectReadings[] {
   if (left.length === 0) return [...results]
   return results.map((result) => {
     const missing = result.missing.filter(({ path }) => !isNotCarried(left, path))

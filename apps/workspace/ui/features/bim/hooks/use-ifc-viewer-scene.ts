@@ -2,14 +2,16 @@ import { useEffect } from 'react'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
 import type { IfcViewerCut } from './use-ifc-viewer-cut'
+import type { StageGlide } from './use-stage-glide'
 import { withReceded } from '../lib/plan-cut'
 
-export function useIfcViewerScene(viewer: IfcViewerState & IfcViewerFrame & IfcViewerCut) {
+export function useIfcViewerScene(viewer: IfcViewerState & StageGlide & IfcViewerFrame & IfcViewerCut) {
   const {
     canvasRef,
     colorOverrides,
     drawnVersion,
     drawFrame,
+    glassy,
     boxedExpressId,
     hiddenExpressIds,
     isolatedExpressIds,
@@ -27,14 +29,14 @@ export function useIfcViewerScene(viewer: IfcViewerState & IfcViewerFrame & IfcV
     const device = renderer.getGPUDevice()
     const pipeline = renderer.getPipeline()
     if (!device || !pipeline) return
-    const overrides = withReceded(colorOverrides, receded)
+    const overrides = withReceded(colorOverrides, glassy ? null : receded)
     if (overrides) {
       renderer.getScene().setColorOverrides(overrides, device, pipeline)
     } else {
       renderer.getScene().clearColorOverrides()
     }
     requestFrame()
-  }, [colorOverrides, drawnVersion, receded, ready, requestFrame])
+  }, [colorOverrides, drawnVersion, glassy, receded, ready, requestFrame])
 
   useEffect(() => {
     if (ready) requestFrame()

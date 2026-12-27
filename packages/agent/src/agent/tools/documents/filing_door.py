@@ -121,7 +121,7 @@ def _checked_path(raw: object) -> str:
         )
     if not path.lower().endswith(".md") and file_content_type(path) is None:
         _refuse(
-            f"Error: `{path}` cannot be filed: only Markdown drafts and .docx, .xlsx, .pptx, .pdf, .svg or .png "
+            f"Error: `{path}` cannot be filed: only Markdown drafts and .docx, .xlsx, .pptx, .pdf, .svg, .png or .dxf "
             "files go into the project. Convert it with execute first (a CSV into .xlsx, for example)."
         )
     return path

@@ -18,14 +18,16 @@ import type { CadModelView } from '@/lib/cad/wire'
 import { cn } from '@/lib/utils'
 import { useCadClient } from '../hooks/client-context'
 import { useModelLink } from '../hooks/use-model-link'
+import { NO_OFFICE, type CadOffice } from '../lib/office'
 import { projectNameFrom, rankProjects } from '../lib/project-match'
 import { CopyingAfterLink, SameModelChoice } from './model-sharing'
+import { OtherOffices } from './station-action'
 import { MODEL_CONTENT } from '@/lib/analytics/posthog-config'
 import { Arrival } from '@/components/motion/height-arrival'
 
 export interface LinkStepProps {
   model: CadModelView
-  canCreate?: boolean
+  office?: CadOffice
   onLinked: (projectId: string) => unknown
   onOpenOutside: (path: string) => void
   loadProjects?: () => Promise<ProjectListItem[]>
@@ -37,13 +39,14 @@ const CREATING = 'new'
 
 export function LinkStep({
   model,
-  canCreate = false,
+  office = NO_OFFICE,
   onLinked,
   onOpenOutside,
   loadProjects = listProjects,
   className,
 }: LinkStepProps): JSX.Element {
   const t = useTranslations(cadCopy)
+  const { canCreateProjects: canCreate } = office
   const client = useCadClient()
   const [projects, setProjects] = useState<ProjectListItem[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -202,6 +205,7 @@ export function LinkStep({
           {canCreate && (ranked.likely !== null || query !== '') && newProject}
         </>
       )}
+      {!chosen.question && <OtherOffices office={office} />}
     </div>
   )
 }

@@ -289,6 +289,12 @@ class TestFailOpen:
             await decide("s", QUESTIONS, slot="t", transport=transport)
         assert not decisions._breaker_open()
 
+    async def test_a_hint_that_fails_does_not_switch_the_model_off_for_the_rest(self):
+        failing = _transport(lambda r: httpx.Response(503))
+        for _ in range(decisions._BREAKER_THRESHOLD + 1):
+            await decide("s", QUESTIONS, slot="t", transport=failing, may_open_breaker=False)
+        assert not decisions._breaker_open()
+
 
 class TestManyStates:
     async def test_each_state_gets_its_own_decision_in_order(self, records):

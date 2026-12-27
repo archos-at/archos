@@ -11,6 +11,7 @@ import { clip, oneLine } from '@/lib/agent-api/print/cell'
 import { isAgentAskOperation } from '@/lib/agent-asks/ask-wire'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { applierOrigin, type AppliedProposal } from './applier-origin'
+import type { TaskChoices } from '@/lib/tasks/brief'
 import type { OperationPayload, ProposedChangeResult } from './types'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -73,6 +74,7 @@ export class ProposalWaitsError extends ApiError {
 }
 
 export const takesWithout = (payload: OperationPayload): boolean => findOperation(payload.operation)?.takesWithout === true
+export const takesChoices = (payload: OperationPayload): boolean => findOperation(payload.operation)?.withChoices !== undefined
 export const onlyAskerDecides = (payload: OperationPayload): boolean => findOperation(payload.operation)?.onlyAskerDecides === true
 
 export async function dismissOperation(payload: OperationPayload, session: AuthorizedSession): Promise<void> {
@@ -110,13 +112,16 @@ function applied(label: string, op: AgentOperation, body: unknown): ProposedChan
 
 export async function applyOperation(
   payload: OperationPayload,
-  context: AppliedProposal & { without?: readonly string[] }
+  context: AppliedProposal & { without?: readonly string[]; task?: TaskChoices }
 ): Promise<ProposedChangeResult[]> {
   const label = payload.summary
   const found = usableOperation(payload.operation)
   if ('reason' in found) return failed(label, found.reason)
   try {
-    const proposed = withoutUnknownFields(found.op, checkedInput(found.op, payload.input))
+    const { withChoices } = found.op
+    const chosen =
+      withChoices && context.task ? { ...payload.input, body: withChoices(payload.input.body, context.task) } : payload.input
+    const proposed = withoutUnknownFields(found.op, checkedInput(found.op, chosen))
     const input = found.op.takesWithout ? { ...proposed, body: { without: context.without ?? [] } } : proposed
     const result = await callOperation(found.op, input, context.session, 'person', applierOrigin(context))
     const end = endOf(found.op, result)

@@ -50,6 +50,13 @@ async function whoConfirms(session: AuthorizedSession, projectId: string, decide
   throw new UnprocessableError('Nobody leads this project, so nobody can confirm it.', { reason: DECISION_REFUSAL.nobodyConfirms })
 }
 
+export async function confirmerOrLead({ organizationId }: AuthorizedSession, projectId: string, confirmedBy: string | null): Promise<string> {
+  if (confirmedBy && (await userHoldsProjectPermission({ organizationId }, projectId, confirmedBy, 'project:view'))) return confirmedBy
+  const lead = await projectLeadOf(organizationId, projectId)
+  if (lead) return lead
+  throw new UnprocessableError('Nobody leads this project, so nobody can say whether it is over.', { reason: DECISION_REFUSAL.nobodyConfirms })
+}
+
 /** A decision is confirmed at once only by the person who has to stand behind it. Everybody else asks that one person. */
 export async function confirmingOf(session: AuthorizedSession, projectId: string, named: NamedDecider, { leads, personSaysSo }: Standing): Promise<ConfirmingFacts> {
   const decidedByUserId = named.decidedByUserId ? userIdOf(named.decidedByUserId, session) : null

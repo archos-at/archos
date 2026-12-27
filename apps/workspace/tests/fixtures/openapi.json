@@ -1327,7 +1327,7 @@
       "post": {
         "operationId": "project-decision-answer",
         "summary": "Confirm, pass on or deny decisions the person is asked about",
-        "description": "The person’s own answer to decisions waiting for them (project-get `view: decisions`, `waitingForMe: true`), many at once. Never answer for them: only what they said. A project lead may answer in the place of a colleague.",
+        "description": "The person’s own answer to decisions waiting for them (project-get `view: decisions`, `waitingForMe: true`), many at once. Never answer for them: only what they said. Who cannot end one that holds says with `says_over` that it is over, and its confirmer is asked. A project lead may answer in the place of a colleague.",
         "tags": [
           "projects"
         ],
@@ -1375,9 +1375,11 @@
                             "outdated",
                             "unsure",
                             "no",
-                            "take_back"
+                            "take_back",
+                            "says_over",
+                            "still_holds"
                           ],
-                          "description": "`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log. `outdated`: it was decided so once and no longer holds. One that waits is then never confirmed and replaces nothing; one that holds (`may.outdate`) is ended, and what it had replaced stays replaced. Both stay as history. `unsure`: the person asked cannot say whether somebody else decided that (`may.unsure`); whoever wrote it down is asked where it comes from, and it goes on not holding. They may then say with `someone_else` who did decide it, or the same person in the right words (`may.putRight`). `take_back`: a `yes` of theirs was a mistake; it no longer holds and waits again, and what it replaced holds again. On one they ended: it holds again. Not for a changed mind: that is a new decision."
+                          "description": "`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log. `outdated`: it was decided so once and no longer holds. One that waits is then never confirmed and replaces nothing; one that holds (`may.outdate`) is ended, and what it had replaced stays replaced. Both stay as history. `unsure`: the person asked cannot say whether somebody else decided that (`may.unsure`); whoever wrote it down is asked where it comes from, and it goes on not holding. They may then say with `someone_else` who did decide it, or the same person in the right words (`may.putRight`). `take_back`: a `yes` of theirs was a mistake; it no longer holds and waits again, and what it replaced holds again. On one they ended: it holds again. Not for a changed mind: that is a new decision. `says_over`: they say that one which holds is over but cannot end it themselves (`may.sayOver`); whoever confirmed it is asked, and it goes on holding until then. `still_holds`: the answer to that, or whoever said it takes it back (`may.stillHolds`)."
                         },
                         "statement": {
                           "description": "With `yes` or `someone_else`: the wording as it was decided, where it differs.",
@@ -1393,6 +1395,21 @@
                             "type": "string",
                             "format": "uuid"
                           }
+                        },
+                        "beside": {
+                          "description": "With `yes`, or a `someone_else` that confirms it at once: what goes on holding beside it, such as the rule it is an exception to. Added to what it names already.",
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "note": {
+                          "description": "With `says_over`: why, in the person’s words.",
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
                         },
                         "replacedBy": {
                           "description": "With `outdated` on one that holds: the decision that took its place, if it is recorded and holds. `nowHolds` of the ended one then names it. Only where a person said so, and only for somebody who may write in the project.",
@@ -2183,13 +2200,13 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Only what waits for the person: to confirm, or sent back to them.",
+              "description": "Only what waits for the person: to confirm, sent back to them, or said to be over.",
               "type": "string",
               "enum": [
                 "true"
               ]
             },
-            "description": "Only what waits for the person: to confirm, or sent back to them."
+            "description": "Only what waits for the person: to confirm, sent back to them, or said to be over."
           },
           {
             "name": "nearTo",
@@ -2427,6 +2444,15 @@
                     },
                     "description": "Ids of the earlier decisions it takes the place of. Only where a person said so, never because two sentences look alike. One about a part of the project replaces only one about the same part; beside one that covers more it simply stands."
                   },
+                  "beside": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "Ids of decisions that hold and go on holding beside it, such as the rule this one is an exception to. Both then name each other. Only where a person said so."
+                  },
                   "documentIds": {
                     "minItems": 1,
                     "maxItems": 10,
@@ -2483,8 +2509,8 @@
     "/api/projects/{id}/decisions/{decisionId}/replaces": {
       "put": {
         "operationId": "project-decision-replaces-set",
-        "summary": "Say which earlier decisions a decision replaces",
-        "description": "Sets the whole list of earlier decisions this one takes the place of, for good; an empty list takes it back. It takes effect once this decision is confirmed. One about a part replaces only one about the same part.",
+        "summary": "Say which earlier decisions a decision replaces, or which hold beside it",
+        "description": "Sets the whole list of earlier decisions this one takes the place of, for good; an empty list takes it back. It takes effect once this decision is confirmed. One about a part replaces only one about the same part. `beside` is the whole list of those that hold beside it, such as the rule it is an exception to.",
         "tags": [
           "projects"
         ],
@@ -2532,11 +2558,19 @@
                       "format": "uuid"
                     },
                     "description": "Ids of the earlier decisions it takes the place of. Only where a person said so, never because two sentences look alike. One about a part of the project replaces only one about the same part; beside one that covers more it simply stands."
+                  },
+                  "beside": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "Ids of decisions that hold and go on holding beside it, such as the rule this one is an exception to. Both then name each other. Only where a person said so."
                   }
                 },
                 "required": [
-                  "revision",
-                  "replaces"
+                  "revision"
                 ],
                 "additionalProperties": false
               }
@@ -2569,7 +2603,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Say which earlier decisions a decision replaces",
+          "title": "Say which earlier decisions a decision replaces, or which hold beside it",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -29419,7 +29453,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 500,
-                    "description": "The draft’s path as its card names it (`/drafts/<name>.<ext>`): Markdown, .docx, .xlsx, .pptx, .pdf, .svg or .png."
+                    "description": "The draft’s path as its card names it (`/drafts/<name>.<ext>`): Markdown, .docx, .xlsx, .pptx, .pdf, .svg, .png or .dxf."
                   },
                   "title": {
                     "description": "The document’s title; omitted, taken from the draft.",
@@ -35002,6 +35036,7 @@
               "enum": [
                 "queued",
                 "running",
+                "waiting",
                 "succeeded",
                 "failed",
                 "interrupted",
@@ -35073,7 +35108,7 @@
       "post": {
         "operationId": "task-create",
         "summary": "Create a standing or one-off task",
-        "description": "Create a task: name, prompt, optional skill and data sources, and a 5-field cron with an IANA timezone or a one-time `dueAt` (neither: it runs only by `act: run`). Each run files a report. Answers `{ task }`.",
+        "description": "Create a task: name, prompt, optional skill and data sources. It runs on demand; give a 5-field cron with an IANA timezone, or a one-time `dueAt`, only when the person asked for a time. `grounding` names the documents and guidelines every run reads, each in its newest version. `brief` says how the result has to look: format, template and structure, up to three rules and three criteria, what is `missing`, who approves it and the folder it is filed in once approved. `start: true` also runs it once. Answers `{ task }`, with `run` when started.",
         "tags": [
           "tasks"
         ],
@@ -35247,6 +35282,166 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "brief": {
+                    "description": "How the result has to look, who approves it and where it is filed.",
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "output": {
+                            "type": "object",
+                            "properties": {
+                              "format": {
+                                "type": "string",
+                                "enum": [
+                                  "answer",
+                                  "excel",
+                                  "word",
+                                  "pdf",
+                                  "powerpoint"
+                                ],
+                                "description": "`answer`: only a reply in the chat, no file."
+                              },
+                              "template": {
+                                "description": "The office template the file follows.",
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "structure": {
+                                "default": [],
+                                "description": "Columns or sections, in order.",
+                                "maxItems": 12,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 60
+                                }
+                              }
+                            },
+                            "required": [
+                              "format"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "rules": {
+                            "default": [],
+                            "description": "How to work.",
+                            "maxItems": 3,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "text": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "assumed": {
+                                  "description": "True when you assumed it and nobody said it.",
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "text"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "criteria": {
+                            "default": [],
+                            "description": "What must hold for the result to be right.",
+                            "maxItems": 3,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "text": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "assumed": {
+                                  "description": "True when you assumed it and nobody said it.",
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "text"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "missing": {
+                            "default": [],
+                            "description": "Documents the work needs and the project does not have.",
+                            "maxItems": 5,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "approverUserId": {
+                            "description": "Who approves the result before it is filed; the creator when absent.",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "folder": {
+                            "description": "Path of the existing project folder the approved result is filed in.",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 400
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "scope": {
+                            "default": "project",
+                            "description": "`me`: only the creator sees the task; `office`: also offered to every project as a template.",
+                            "type": "string",
+                            "enum": [
+                              "project",
+                              "me",
+                              "office"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "output"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "start": {
+                    "description": "True also runs it once right away.",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -35594,7 +35789,7 @@
       "patch": {
         "operationId": "task-update",
         "summary": "Change a task",
-        "description": "Patch a task’s name, prompt, skill, data sources, schedule, due time, `enabled` (false pauses it) or `pinned` (true pins it to the top of the task list; needs project:skills:manage).",
+        "description": "Patch a task’s name, prompt, skill, data sources, `grounding`, `brief` (whole, as task-get answers it, without `approverName`), schedule, due time, `enabled` (false pauses it) or `pinned` (true pins it to the top of the task list; needs project:skills:manage).",
         "tags": [
           "tasks"
         ],
@@ -35767,6 +35962,161 @@
                       }
                     ]
                   },
+                  "brief": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "output": {
+                            "type": "object",
+                            "properties": {
+                              "format": {
+                                "type": "string",
+                                "enum": [
+                                  "answer",
+                                  "excel",
+                                  "word",
+                                  "pdf",
+                                  "powerpoint"
+                                ],
+                                "description": "`answer`: only a reply in the chat, no file."
+                              },
+                              "template": {
+                                "description": "The office template the file follows.",
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "structure": {
+                                "default": [],
+                                "description": "Columns or sections, in order.",
+                                "maxItems": 12,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 60
+                                }
+                              }
+                            },
+                            "required": [
+                              "format"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "rules": {
+                            "default": [],
+                            "description": "How to work.",
+                            "maxItems": 3,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "text": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "assumed": {
+                                  "description": "True when you assumed it and nobody said it.",
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "text"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "criteria": {
+                            "default": [],
+                            "description": "What must hold for the result to be right.",
+                            "maxItems": 3,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "text": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "assumed": {
+                                  "description": "True when you assumed it and nobody said it.",
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "text"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "missing": {
+                            "default": [],
+                            "description": "Documents the work needs and the project does not have.",
+                            "maxItems": 5,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "approverUserId": {
+                            "description": "Who approves the result before it is filed; the creator when absent.",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "folder": {
+                            "description": "Path of the existing project folder the approved result is filed in.",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 400
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "scope": {
+                            "default": "project",
+                            "description": "`me`: only the creator sees the task; `office`: also offered to every project as a template.",
+                            "type": "string",
+                            "enum": [
+                              "project",
+                              "me",
+                              "office"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "output"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "followTemplate": {
                     "const": true
                   },
@@ -35881,7 +36231,7 @@
       "get": {
         "operationId": "task-run-get",
         "summary": "Read one task run and what it produced",
-        "description": "One task run: status, `taskId`, its message, ledger (phase, documents read) and `report`: `text` (first 20000 chars, `truncated` when cut; null while running or if its conversation is closed to you) and `filedDocumentId` (document-get).",
+        "description": "One task run: status, `taskId`, its message, ledger (phase, documents read) and `report`: `text` (first 20000 chars, `truncated` when cut; null while running or if its conversation is closed to you) and `filedDocumentId` (document-get). `approval`: whether its file still waits for a person, whom, and the folder.",
         "tags": [
           "tasks"
         ],
@@ -35960,7 +36310,7 @@
       "post": {
         "operationId": "task-run-review",
         "summary": "Accept or reject a finished task run",
-        "description": "Accept or reject a finished run (`decision`); a rejection’s `reason` is told to the task’s next run. Judge its `report` from task-get `view: run`. Answers `{ run }`.",
+        "description": "Accept or reject a finished run (`decision`); a rejection’s `reason` is told to the task’s next run. A result that waits for approval (`approval.state: open`) is filed by accepting it, only by its approver. Judge its `report` from task-get `view: run`. Answers `{ run }`.",
         "tags": [
           "tasks"
         ],
@@ -40235,7 +40585,7 @@
     "/api/projects/{id}/bim/checks": {
       "post": {
         "operationId": "bim-check-confirm",
-        "summary": "Confirm an OIB rule for a model revision",
+        "summary": "Confirm a subject of the model check for a model revision",
         "description": "Record that the person has judged `ruleId` satisfied for the model revision `modelId` (bim-model-get `view: list`), with an optional `note`. The confirming identity is the signed-in person, never the body. Needs project:edit. Only call it on the person’s explicit judgement.",
         "tags": [
           "bim"
@@ -40315,7 +40665,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Confirm an OIB rule for a model revision",
+          "title": "Confirm a subject of the model check for a model revision",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,
@@ -40324,8 +40674,8 @@
       },
       "get": {
         "operationId": "bim-check-list",
-        "summary": "List the human verdicts on the OIB rules",
-        "description": "The confirmations people recorded for a project’s OIB rule catalogue: which rule, which model revision, who confirmed it and the note. These settle what the model’s published values cannot. Needs project:view.",
+        "summary": "List what people confirmed in the model check",
+        "description": "The confirmations people recorded for the subjects of a project’s model check: which subject (`ruleId`), which model revision, who confirmed it and the note. A confirmation is that person’s judgement, not the model’s. Needs project:view.",
         "tags": [
           "bim"
         ],
@@ -40368,7 +40718,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "List the human verdicts on the OIB rules",
+          "title": "List what people confirmed in the model check",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -40377,7 +40727,7 @@
       },
       "delete": {
         "operationId": "bim-check-withdraw",
-        "summary": "Withdraw a confirmed OIB rule",
+        "summary": "Withdraw a confirmation in the model check",
         "description": "Take back the confirmation of `ruleId` for one model revision `modelId`; confirmations are keyed per revision, so both are required. Needs project:edit. Re-confirm with `act: confirm`.",
         "tags": [
           "bim"
@@ -40446,7 +40796,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Withdraw a confirmed OIB rule",
+          "title": "Withdraw a confirmation in the model check",
           "readOnlyHint": false,
           "destructiveHint": true,
           "idempotentHint": true,
@@ -40457,8 +40807,8 @@
     "/api/projects/{id}/bim/checks/export": {
       "get": {
         "operationId": "bim-checks-export",
-        "summary": "Export the check register as a BCF archive",
-        "description": "The project’s OIB rule check ledger for one model as a BCF 2.1 zip, a topic per finding. Name the model by `modelId` or `model` (file name) and state `buildingClass` (1 to 5) and `mainUse`, or rules needing them stand down. Attached up to 5 MiB; beyond that use `view: list`. The most expensive read: it runs the whole catalogue and is rate limited. Needs the ifc-models feature.",
+        "summary": "Export the values a model lacks as a BCF archive",
+        "description": "What bim-model-query `op: compliance` found missing in one model as a BCF 2.1 zip, a topic per subject, with the confirmations people recorded. It holds no verdict. Name the model by `modelId` or `model` (file name). Attached up to 5 MiB; beyond that use `view: list`. It reads the whole model and is rate limited. Needs the ifc-models feature.",
         "tags": [
           "bim"
         ],
@@ -40495,29 +40845,6 @@
               "maxLength": 255
             },
             "description": "The model’s file name. Give this or `modelId`."
-          },
-          {
-            "name": "buildingClass",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "description": "The building class (OIB), 1 to 5.",
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 5
-            },
-            "description": "The building class (OIB), 1 to 5."
-          },
-          {
-            "name": "mainUse",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "description": "The main use as in bim-model-query; an unknown value is treated as not stated.",
-              "type": "string",
-              "maxLength": 100
-            },
-            "description": "The main use as in bim-model-query; an unknown value is treated as not stated."
           }
         ],
         "responses": {
@@ -40555,7 +40882,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Export the check register as a BCF archive",
+          "title": "Export the values a model lacks as a BCF archive",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -40711,7 +41038,7 @@
       "post": {
         "operationId": "bim-model-query",
         "summary": "Ask a structured question of a BIM model",
-        "description": "Exact facts about one model as numbers and rows, for every count, sum and filter about this building; changes nothing. Rooms are IfcSpace elements contained in a storey, so \"which storey\" is answered by containment, not geometry.\nBy `body.op`: `overview` names, storeys and totals (start here; storey names match exactly). `health` what the export lacks (elements without a storey, rooms without an area). `types` counts per IFC type. `properties` the property names and values the model uses; read it before filtering on a property you have not seen, since a guessed name returns zero rows. `elements` matching elements; `element` one, by GlobalId, with sizes and the standard property sets (`sets` adds the authoring software’s others). `schedule` every room with storey, area and volume, with totals. `takeoff` one quantity per element type, optionally by material. `aggregate` count, sum, avg, min or max, optionally grouped; sum and avg skip elements without the quantity and say \"of X of Y elements\", so report both. `profile` project facts the model implies, as proposals. `compliance` the rule catalogue over published values: met, not met, or UNDECIDABLE when the value is not published; it reads no geometry, so it orients and never certifies. `compliance-diff` and `compare` take the older revision in `body.baseModelId`.\nFilters (`ifcTypes`, `storeys`, `nameContains`, `material` as the export names it, `classification`, `globalIds`, `properties`) apply to `elements`, `aggregate` and `takeoff`. An unknown key is rejected. A missing value is a fact about the export, not the building; a number the export lacks (clear height, an unpublished area) is for ifc-measure. A `Link:` path or a BCF export path in a result is data to copy verbatim.",
+        "description": "Exact facts about one model as numbers and rows, for every count, sum and filter about this building; changes nothing. Rooms are IfcSpace elements contained in a storey, so \"which storey\" is answered by containment, not geometry.\nBy `body.op`: `overview` names, storeys and totals (start here; storey names match exactly). `health` what the export lacks (elements without a storey, rooms without an area). `types` counts per IFC type. `properties` the property names and values the model uses; read it before filtering on a property you have not seen, since a guessed name returns zero rows. `elements` matching elements; `element` one, by GlobalId, with sizes and the standard property sets (`sets` adds the authoring software’s others). `schedule` every room with storey, area and volume, with totals. `takeoff` one quantity per element type, optionally by material. `aggregate` count, sum, avg, min or max, optionally grouped; sum and avg skip elements without the quantity and say \"of X of Y elements\", so report both. `profile` project facts the model implies, as proposals. `compliance` the values a building-law check needs: stairs, door passages, room heights, fire ratings, U-values and sound insulation, each value with its elements, and what the export leaves out. It gives no limit and no verdict: look up the requirement that applies to this project with knowledge-search, compare the values with the passage, and cite it with every verdict. `compare` takes the older revision in `body.baseModelId`.\nFilters (`ifcTypes`, `storeys`, `nameContains`, `material` as the export names it, `classification`, `globalIds`, `properties`) apply to `elements`, `aggregate` and `takeoff`. An unknown key is rejected. A missing value is a fact about the export, not the building; a number the export lacks (clear height, an unpublished area) is for ifc-measure. A `Link:` path or a BCF export path in a result is data to copy verbatim.",
         "tags": [
           "bim"
         ],
@@ -40775,93 +41102,6 @@
                     "properties": {
                       "op": {
                         "const": "compliance"
-                      },
-                      "buildingClass": {
-                        "description": "Building class 1 to 5, from the project data when known; a rule that needs it stands down with its reason otherwise.",
-                        "anyOf": [
-                          {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 5
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "mainUse": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "enum": [
-                              "residential",
-                              "office",
-                              "lodging",
-                              "assembly",
-                              "healthcare",
-                              "agriculture",
-                              "manufacturing",
-                              "storage",
-                              "other"
-                            ]
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "description": "The main use, from the project data when known; any other value makes rules stand down as not applicable."
-                      }
-                    },
-                    "required": [
-                      "op"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "op": {
-                        "const": "compliance-diff"
-                      },
-                      "baseModelId": {
-                        "description": "The older revision, by id from bim-model-get `view: list`.",
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "buildingClass": {
-                        "description": "Building class 1 to 5, from the project data when known.",
-                        "anyOf": [
-                          {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 5
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "mainUse": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "enum": [
-                              "residential",
-                              "office",
-                              "lodging",
-                              "assembly",
-                              "healthcare",
-                              "agriculture",
-                              "manufacturing",
-                              "storage",
-                              "other"
-                            ]
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "description": "The main use, from the project data when known."
                       }
                     },
                     "required": [
@@ -42333,8 +42573,8 @@
     "/api/projects/{id}/cad/check": {
       "post": {
         "operationId": "cad-check",
-        "summary": "Check the open Archicad model against the building rules",
-        "description": "Runs the rule catalogue of bim-model-query `op: compliance` over the model as it is open now, without filing it: met, not met, or undecidable because the model does not say. It orients and never certifies. Each finding names its element by IFC GlobalId, for `act: show`. A large model answers `running` with a `callId` for cad-read `view: work`.",
+        "summary": "Read what a building-law check needs from the open Archicad model",
+        "description": "Reads the values of bim-model-query `op: compliance` from the model as it is open now, without filing it, and says what the model leaves out. It gives no verdict: judge the values against the passage knowledge-search finds, and cite it. Each value names its elements by IFC GlobalId, for `act: show`. A large model answers `running` with a `callId` for cad-read `view: work`.",
         "tags": [
           "bim"
         ],
@@ -42395,7 +42635,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Check the open Archicad model against the building rules",
+          "title": "Read what a building-law check needs from the open Archicad model",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -45665,6 +45905,99 @@
         },
         "x-mcp-annotations": {
           "title": "Which design system a project’s files get",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/help": {
+      "get": {
+        "operationId": "help-get",
+        "summary": "Read how something is done in the app, or what the product can do",
+        "description": "The pages members read under Help, one for each feature and use case their office has. Without `page` it lists them as `pages`, each with its `page`, one-sentence summary and `href`; `query` keeps those that mention every word. With `page`, `read` is that page: when it helps, the steps with the names of the controls as the app shows them, `ask`, a message that gets it done in the chat, and `opens`, where it stands in the app. Read a page before telling the person how something is done, and link its `href`.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "The page to read, as listed: a feature (`docs.measure`) or a use case (`run-project`).",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": "The page to read, as listed: a feature (`docs.measure`) or a use case (`run-project`)."
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Without `page`: words a page must all mention; omit for every page.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "Without `page`: words a page must all mention; omit for every page."
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "The project that `opens` leads into.",
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The project that `opens` leads into."
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "The language to answer in; omit for the one the person reads the app in.",
+              "type": "string",
+              "enum": [
+                "en",
+                "de"
+              ]
+            },
+            "description": "The language to answer in; omit for the one the person reads the app in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read how something is done in the app, or what the product can do",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,

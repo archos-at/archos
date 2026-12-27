@@ -82,8 +82,8 @@ import { resolveParticipants } from '@/lib/sharing/service'
 import { resolveEngagement, resolveEngagementFor } from './engagement'
 import { restrictingOtherProjects } from './cross-project-use'
 import { lockedConversationIds, peopleWhoMayRead } from './restricted-use'
-import { findConversationRead, findMessageInConversation, insertMessages, upsertConversationRead } from './repository'
-import { createConversationMessages, markConversationRead } from './service'
+import { findConversationRead, findMessageInConversation, insertMessages, mergeMessageMetadata, upsertConversationRead } from './repository'
+import { createConversationMessages, markConversationRead, updateMessageDetail } from './service'
 import { CONVERSATION_ID, session, stubConversation, stubContainer } from './service.fixtures'
 
 beforeEach(() => {
@@ -129,6 +129,17 @@ describe('participant fan-out (spec CC-9, CC-20, NF-8)', () => {
     ])
     expect(emitInboxItems).not.toHaveBeenCalled()
     expect(resolveParticipants).not.toHaveBeenCalled()
+  })
+
+  it('tells the owner’s other windows that a question was answered, and calls it no new turn', async () => {
+    stubConversation({ visibility: 'private', createdBy: 'user_me' })
+    vi.mocked(mergeMessageMetadata).mockResolvedValue({ id: 'msg_q', role: 'assistant', authorUserId: null } as Message)
+
+    await updateMessageDetail(session, CONVERSATION_ID, 'msg_q', { promptState: { response: 'Wien' } })
+
+    expect(vi.mocked(publishToUsers).mock.calls).toEqual([
+      [['user_me'], { kind: 'conversation.message', conversationId: CONVERSATION_ID, authorUserId: null, messageId: 'msg_q' }],
+    ])
   })
 
   it('what someone writes is read by them, and a mark that cannot be kept never costs the message', async () => {

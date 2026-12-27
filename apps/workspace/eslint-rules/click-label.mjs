@@ -38,7 +38,7 @@ export default {
     schema: [],
     messages: {
       unlabelled:
-        'This control has no `data-attr` (or `data-testid`), so PostHog cannot tell its clicks apart. Name it `<area>-<thing>-<verb>` and place the label in configs/product-features.yaml. This file had {{allowed}} unlabelled controls; it may not gain one.',
+        'This control has no `data-attr` (or `data-testid`), so PostHog cannot tell its clicks apart. Name it `<area>-<thing>-<verb>` and place the label in bff/features/areas. This file had {{allowed}} unlabelled controls; it may not gain one.',
     },
   },
 

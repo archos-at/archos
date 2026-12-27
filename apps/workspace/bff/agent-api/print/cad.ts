@@ -341,35 +341,36 @@ function coverageFacts(coverage: unknown): string[] {
   return [`in the exported file: ${inFileOfModel(counted)}`, ...(short.length > 0 ? [`INCOMPLETE, tell the person: ${inFileOfModel(short)}`] : [])]
 }
 
-const FINDING_COLUMNS = [plainColumn('globalId'), plainColumn('name'), plainColumn('storey', 'storeyName'), plainColumn('reading')]
+const READING_COLUMNS = [plainColumn('value', 'reading'), plainColumn('elements', 'total'), plainColumn('named', 'names')]
+
+const MOST_NAMED = 8
+
+const elementsIn = (group: Row): string => {
+  const names = recordsIn(group.elements).map((element) => [element.name ?? element.globalId, element.storeyName].filter(Boolean).join(', '))
+  return `${names.slice(0, MOST_NAMED).join('; ')}${Number(group.total) > MOST_NAMED ? ' …' : ''}`
+}
 
 export function cadCheck(body: Row): Layout | null {
   const check = body.status === 'checked' && isRecord(body.check) ? body.check : null
   const report = check && isRecord(check.report) ? check.report : null
   if (!check || !report) return null
-  const rules = recordsIn(report.rules)
-  const sections: Section[] = rules.flatMap((rule) => {
-    const named = `${String(rule.source)} ${String(rule.clause)}, ${String(rule.title)} (${String(rule.threshold)})`
+  const subjects = recordsIn(report.subjects)
+  const sections: Section[] = subjects.flatMap((subject) => {
+    const readings = recordsIn(subject.readings).map((group) => ({ ...group, names: elementsIn(group) }))
+    const missing = recordsIn(subject.missing)
     return [
-      ['not met', recordsIn(rule.failures), rule.failed] as const,
-      ['undecidable, the model does not say', recordsIn(rule.unknowns), rule.undecidable] as const,
-    ].flatMap(([verdict, found, count]) =>
-      found.length > 0 ? [table(found, FINDING_COLUMNS, `${named}: ${String(count)} ${verdict}`).section] : []
-    )
+      ...(readings.length > 0 ? [table(readings, READING_COLUMNS, `${String(subject.titleDe)}: what the model says`).section] : []),
+      ...(missing.length > 0 ? [table(missing, [plainColumn('property', 'path'), plainColumn('elements')], `${String(subject.titleDe)}: missing in the model`).section] : []),
+    ]
   })
   return {
-    noun: 'rules',
-    rows: rules,
-    columns: [plainColumn('rule', 'ruleId'), plainColumn('title'), plainColumn('met', 'passed'), plainColumn('not met', 'failed'), plainColumn('undecidable')],
-    head: [`Checked ${String(check.cadProjectName)} as it was open at ${String(check.checkedAt)}: ${String(report.elementCount)} elements.`],
-    facts: [
-      ...coverageFacts(report.coverage),
-      `building class: ${String(report.buildingClass ?? 'not stated in the project')}`,
-      `main use: ${String(report.mainUse ?? 'not stated in the project')}`,
-      ...(report.truncated === true ? ['the model was larger than the check reads; the rest was not judged'] : []),
-    ],
+    noun: 'subjects',
+    rows: subjects,
+    columns: [plainColumn('rule', 'ruleId'), plainColumn('title', 'titleDe'), plainColumn('with a value', 'read'), plainColumn('without', 'unread')],
+    head: [`Read ${String(check.cadProjectName)} as it was open at ${String(check.checkedAt)}: ${String(report.elementCount)} elements.`],
+    facts: [...coverageFacts(report.coverage), ...(report.truncated === true ? ['the model was larger than the check reads; the rest was not read'] : [])],
     sections,
-    notes: ['It orients and is no proof of compliance.'],
+    notes: ['These are values, not verdicts: find the requirement that binds at the site with knowledge-search, judge each value against its passage and cite it.'],
   }
 }
 

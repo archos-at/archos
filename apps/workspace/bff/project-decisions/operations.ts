@@ -16,10 +16,10 @@ export const isDecisionOperation = (operation: string): operation is DecisionOpe
 const field = (value: unknown, key: string): unknown => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : undefined)
 const idsIn = (list: unknown): string[] => (Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string') : [])
 const answered = (answers: unknown): unknown[] =>
-  Array.isArray(answers) ? answers.flatMap((answer) => [field(answer, 'decisionId'), field(answer, 'replacedBy'), ...idsIn(field(answer, 'replaces'))]) : []
+  Array.isArray(answers) ? answers.flatMap((answer) => [field(answer, 'decisionId'), field(answer, 'replacedBy'), ...idsIn(field(answer, 'replaces')), ...idsIn(field(answer, 'beside'))]) : []
 
-/** Every stored decision a change speaks about: the one it is for, those it answers and those it replaces. */
+/** Every stored decision a change speaks about: the one it is for, those it answers, those it replaces and those that hold beside it. */
 export function decisionIdsIn(input: { params?: unknown; body?: unknown }): string[] {
   const own = field(input.params, 'decisionId')
-  return [...new Set([...(typeof own === 'string' ? [own] : []), ...idsIn(answered(field(input.body, 'answers'))), ...idsIn(field(input.body, 'replaces'))])]
+  return [...new Set([...(typeof own === 'string' ? [own] : []), ...idsIn(answered(field(input.body, 'answers'))), ...idsIn(field(input.body, 'replaces')), ...idsIn(field(input.body, 'beside'))])]
 }

@@ -54,6 +54,7 @@ def _context(recalled: list[str] | None = None, **turn):
         decision_log='DECISION_LOG v2\n- [No. 3 | holds | Fassade | 2026-10-12] "Fassade in Lärche"',
         proposal_decisions='PROPOSAL_DECISIONS v1\n- [declined] "GK 5"',
         review_decisions='REVIEW_DECISIONS v1\n- [Aktenvermerk.md | changes_requested] "Schallschutz"',
+        conversation_run="CONVERSATION_RUN v1\nassignment:\nWas ist neu?\n\nresult:\nDrei neue Pläne im Vorabzug.",
         folder_descriptions='FOLDER_DESCRIPTIONS v1\n- [Projekt | Fotos] "Baustellenfotos"',
         office_folder_descriptions='OFFICE_FOLDER_DESCRIPTIONS v1\n- [Bürobibliothek | Vorlagen] "Vorlagen"',
         office_standards="- ÖNORM B 1600: technical standard, edition 2017-04-01",
@@ -89,6 +90,7 @@ def test_each_value_reaches_the_model_once_and_a_dropped_one_never():
         "Fassade in Lärche",
         '"GK 5"',
         "Schallschutz",
+        "Drei neue Pläne im Vorabzug.",
         "Baustellenfotos",
         '"Vorlagen"',
         "ÖNORM B 1600",
@@ -129,6 +131,7 @@ def test_the_breakpoint_follows_the_parts_that_hold_across_conversations_of_the_
         "office.memory",
         "project.memory",
         "conversation.reviews",
+        "conversation.run",
         "me.memory",
     ]
     assert ids[: ids.index("project.folders")] == [
@@ -138,6 +141,13 @@ def test_the_breakpoint_follows_the_parts_that_hold_across_conversations_of_the_
         "project.law.office_norms",
         "project.law.jurisdiction",
     ]
+
+
+def test_a_chat_no_run_opened_gets_the_head_without_a_word_about_runs():
+    with_run, without = _head(_context()), _head(_context(conversation_run=None))
+    ids = with_run.additional_kwargs[BLOCKS_TAG]
+    kept = [block["text"] for part, block in zip(ids, with_run.content, strict=True) if part != "conversation.run"]
+    assert [block["text"] for block in without.content] == kept
 
 
 def test_a_part_that_failed_to_load_sends_nothing_and_one_that_emptied_says_so():

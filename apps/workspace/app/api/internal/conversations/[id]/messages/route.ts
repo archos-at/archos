@@ -5,6 +5,7 @@ import { FINISHED_ANSWER_CONTEXT_MAX_AGE_MS, requireVerifiedContext } from '@/li
 import { withSystemReader } from '@/lib/db/tenant-context'
 import { requireAskerMayStillSave } from '@/lib/conversations/savable-conversation'
 import { persistInternalConversationMessages } from '@/lib/conversations/service'
+import { endRunAnsweredIn } from '@/lib/tasks/waiting-run'
 import { REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 
 type Params = { id: string }
@@ -36,6 +37,7 @@ export const POST = internalApiRoute<Params>(
     const messages = await withSystemReader(organizationId, 'agent-host', () =>
       persistInternalConversationMessages(organizationId, params.id, [message])
     )
+    await withSystemReader(organizationId, 'agent-host', () => endRunAnsweredIn(organizationId, params.id, message))
     return { messages }
   },
   { status: 201, tenancy: { fromPayload: 'body.organizationId' } }

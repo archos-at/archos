@@ -12,6 +12,8 @@ import { ConnectorCallReceipt } from './ConnectorCallReceipt'
 import { DecisionReceipt } from './DecisionReceipt'
 import { DesignSystemProposalReceipt } from './DesignSystemProposalPreview'
 import { OperationReceipt } from './ProposalReceipts'
+import { TASK_CREATE_OPERATION, TASK_UPDATE_OPERATION } from './task-proposal'
+import { TaskProposalReceipt } from './TaskProposalReceipt'
 
 export interface OperationReceiptProps {
   proposalId: string
@@ -26,6 +28,8 @@ const OWN_RECEIPTS: Readonly<Record<string, ComponentType<OperationReceiptProps>
   [CAD_PUBLISH]: CadPublishReceipt,
   [CALIBRATION_SET_OPERATION]: CalibrationReceipt,
   [CONNECTOR_CALL_OPERATION]: ConnectorCallReceipt,
+  [TASK_CREATE_OPERATION]: TaskProposalReceipt,
+  [TASK_UPDATE_OPERATION]: TaskProposalReceipt,
   ...Object.fromEntries(Object.values(DECISION_OPERATIONS).map((operation) => [operation, DecisionReceipt])),
 }
 

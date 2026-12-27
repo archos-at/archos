@@ -2,6 +2,7 @@
 
 import { type BimViewerElement, type ViewerVisibility } from '../lib/model-index'
 import { type BimModelView } from '../lib/model-link'
+import type { JudgedGroup } from '../lib/judgement'
 
 import { useModelViewport } from '../hooks/use-model-viewport'
 
@@ -12,6 +13,8 @@ export const STAGE_HISTORY_DEPTH = 40
 export interface StageStep {
   view: BimModelView | null
   visibility: ViewerVisibility | null
+  /** Set where another judgement took over, so that going back brings the earlier one with its view. */
+  judged?: readonly JudgedGroup[]
 }
 
 export function visibilityActions(

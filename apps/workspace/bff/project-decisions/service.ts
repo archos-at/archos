@@ -7,9 +7,10 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { ProjectDecisionRow } from '@/lib/db/schema/project-decisions'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { inPool } from '@/lib/utils/in-pool'
-import { confirmingOf, type NamedDecider } from './confirming'
+import { confirmingOf, confirmerOrLead, type NamedDecider } from './confirming'
 import { actorOf, deskOf, mayOf, movedOn, type Desk } from './desk'
-import { onConfirmationAsked, onDecisionAnswered, onReturned, keepAskedOf } from './notices'
+import { onConfirmationAsked, onDecisionAnswered, onReturned, onSaidOver, keepAskedOf } from './notices'
+import { NothingBesideError } from './pairs-repository'
 import { viewIfReadable, viewOf, viewsOf } from './reading'
 import {
   changeDecision,
@@ -26,10 +27,12 @@ import {
   TooManyDocumentsError,
   DecisionIdTakenError,
   type DecisionChanges,
+  type SaidOver,
   type StandingDecision,
 } from './repository'
 import { keepMeaningOf } from './shared-log'
 import { documentToAttach, liesRestricted, peopleNamed } from './sources'
+import { askedWhetherOver } from './waiting-repository'
 import { DECISION_REFUSAL, MAX_DECISION_DOCUMENTS, MAX_DECISIONS_PER_PROJECT, type DecisionAct } from './vocabulary'
 import type {
   AnswerDecisionsRequest,
@@ -86,6 +89,9 @@ function refuseReplacement(error: unknown): never {
   if (error instanceof ReplacementNotHoldingError) {
     throw new UnprocessableError('Only a decision of this project that holds takes the place of another.', { field: 'replacedBy', reason: DECISION_REFUSAL.replacementNotHolding })
   }
+  if (error instanceof NothingBesideError) {
+    throw new UnprocessableError('Only a decision of this project that holds can hold beside another.', { field: 'beside', reason: DECISION_REFUSAL.nothingBeside })
+  }
   if (error instanceof ReplacementCircleError) {
     throw new UnprocessableError('That earlier decision already replaces this one.', { field: 'replaces', reason: DECISION_REFUSAL.circle })
   }
@@ -119,6 +125,7 @@ export async function recordDecision(session: AuthorizedSession, projectId: stri
   const decided = input.open
     ? { status: 'open' as const, decidedByUserId: null, decidedByName: null, askedUserId: null, confirmedBy: null, confirmedAt: null }
     : await confirmingOf(session, projectId, input, { leads: desk.reader.leads, personSaysSo })
+  const askedBefore = input.replaces ? await askedWhetherOver(desk.scope) : []
   const { row, repeated } = await insertDecision(
     {
       id: input.newDecisionId?.toLowerCase(),
@@ -134,17 +141,18 @@ export async function recordDecision(session: AuthorizedSession, projectId: stri
       createdBy: session.userId,
       byAgent: wordedByAgent(),
     },
-    { sources: kept.sources, replaces: input.replaces ?? [], reader: desk.reader, actor: actorOf(session) }
+    { sources: kept.sources, replaces: input.replaces ?? [], beside: input.beside ?? [], reader: desk.reader, actor: actorOf(session) }
   ).catch(refuseReplacement)
   if (repeated) return { decision: await viewOf(desk, row.id) }
   captureServer({
     event: 'project_decision_recorded',
     distinctId: session.userId,
     organizationId: session.organizationId,
-    properties: { project_id: projectId, status: row.status, internal, by_agent: row.byAgent, replaces: (input.replaces ?? []).length > 0, sourced: input.source !== undefined, documents: kept.sources.filter((one) => one.documentId !== null).length },
+    properties: { project_id: projectId, status: row.status, internal, by_agent: row.byAgent, replaces: (input.replaces ?? []).length > 0, beside: (input.beside ?? []).length > 0, sourced: input.source !== undefined, documents: kept.sources.filter((one) => one.documentId !== null).length },
   })
   void keepMeaningOf(session.organizationId, row.id)
   if (row.status === 'unconfirmed') await onConfirmationAsked(row, session.userId)
+  await recount(desk, askedBefore)
   return { decision: await viewOf(desk, row.id) }
 }
 
@@ -182,17 +190,38 @@ const keepWaiting = async ({ scope }: Desk, { askedUserId, writtenBy, returnedAt
   for (const userId of [askedUserId, returnedAt && writtenBy]) if (userId) await keepAskedOf(scope, userId)
 }
 
+const recount = async ({ scope }: Desk, asked: readonly string[]): Promise<void> => {
+  for (const userId of asked) await keepAskedOf(scope, userId)
+}
+
+interface With {
+  readonly replaces?: readonly string[] | 'nothing-any-more'
+  readonly adds?: readonly string[]
+  readonly beside?: readonly string[]
+  readonly saidOver?: SaidOver
+  readonly endedFor?: string
+}
+
 async function change(
   desk: Desk,
   row: ProjectDecisionRow,
   act: DecisionAct,
   changes: DecisionChanges,
-  { replaces, adds, endedFor: newerId }: { replaces?: readonly string[] | 'nothing-any-more'; adds?: readonly string[]; endedFor?: string } = {}
+  { replaces, adds, beside, saidOver, endedFor: newerId }: With = {}
 ): Promise<void> {
   const replaced = replaces && (replaces === 'nothing-any-more' ? replaces : { replaces, reader: desk.reader })
   const confirms = act === 'confirmed' ? { adds, reader: desk.reader } : undefined
-  const done = await changeDecision(row, act, actorOf(desk.session), changes, { replaced, confirms, endedFor: newerId ? { newerId, reader: desk.reader } : undefined, reader: desk.reader }).catch(refuseReplacement)
+  const askedBefore = saidOver ? [] : await askedWhetherOver(desk.scope)
+  const done = await changeDecision(row, act, actorOf(desk.session), changes, {
+    replaced,
+    confirms,
+    beside: beside && { beside, reader: desk.reader, whole: !confirms },
+    saidOver,
+    endedFor: newerId ? { newerId, reader: desk.reader } : undefined,
+    reader: desk.reader,
+  }).catch(refuseReplacement)
   if (!done) throw movedOn()
+  await recount(desk, askedBefore)
   if (changes.statement !== undefined) void keepMeaningOf(row.organizationId, row.id)
 }
 
@@ -256,8 +285,8 @@ export async function setReplaced(
     throw new ConflictError('Only a decision replaces another.', { reason: DECISION_REFUSAL.nothingToReplace })
   }
   if (!mayOf(row, desk).replace) throw notYoursToCorrect()
-  if (row.status === 'confirmed') requirePersonDecision('Saying what a confirmed decision replaces')
-  await change(desk, row, 'replaces_set', {}, { replaces: [...new Set(input.replaces)] })
+  if (row.status === 'confirmed') requirePersonDecision('Saying what a confirmed decision replaces or what holds beside it')
+  await change(desk, row, input.replaces ? 'replaces_set' : 'beside_set', {}, { replaces: input.replaces, beside: input.beside })
   return { decision: await viewOf(desk, decisionId) }
 }
 
@@ -318,9 +347,10 @@ async function outdate(desk: Desk, row: StandingDecision, replacedBy: string | u
   if (newer) await onDecisionAnswered(newer, 'replaces_another', desk.session.userId)
 }
 
-export function refuseReplacesPassedOn({ replaces }: AskedAnswer): void {
-  if (replaces === undefined) return
-  throw new UnprocessableError('This passes the question on. What it replaces is said with the yes of whoever is asked next: leave `replaces` out.', { field: 'replaces', reason: DECISION_REFUSAL.nothingToReplace })
+export function refuseReplacesPassedOn({ replaces, beside }: AskedAnswer): void {
+  if (replaces === undefined && beside === undefined) return
+  const field = replaces === undefined ? 'beside' : 'replaces'
+  throw new UnprocessableError(`This passes the question on. What it replaces and what holds beside it is said with the yes of whoever is asked next: leave \`${field}\` out.`, { field, reason: DECISION_REFUSAL.nothingToReplace })
 }
 
 async function sendBack(desk: Desk, row: StandingDecision): Promise<void> {
@@ -328,11 +358,19 @@ async function sendBack(desk: Desk, row: StandingDecision): Promise<void> {
   await onReturned(row, desk.session.userId)
 }
 
-type AskedAnswer = Pick<DecisionAnswerRequest, 'answer' | 'replaces' | 'replacedBy'>
+type AskedAnswer = Pick<DecisionAnswerRequest, 'answer' | 'replaces' | 'beside' | 'replacedBy'>
 
-export function requireMayAnswer({ may, standing }: Pick<DecisionView, 'standing'> & { may: Omit<DecisionView['may'], 'remind'> }, { answer, replaces, replacedBy }: AskedAnswer): void {
+export function requireMayAnswer({ may, standing }: Pick<DecisionView, 'standing'> & { may: Omit<DecisionView['may'], 'remind'> }, { answer, replaces, beside, replacedBy }: AskedAnswer): void {
   if (answer === 'take_back') {
     if (!may.takeBack) throw notYoursToAnswer()
+    return
+  }
+  if (answer === 'says_over') {
+    if (may.sayOver) return
+    throw new ForbiddenError('Whoever writes in the project says this once, about a decision that holds and that they cannot end themselves with `outdated`.', { reason: DECISION_REFUSAL.notYours })
+  }
+  if (answer === 'still_holds') {
+    if (!may.stillHolds) throw notYoursToAnswer()
     return
   }
   if (answer === 'outdated' && standing === 'confirmed') {
@@ -348,7 +386,7 @@ export function requireMayAnswer({ may, standing }: Pick<DecisionView, 'standing
   }
   const mayToo = { unsure: false, no: may.withdraw, someone_else: may.putRight, yes: false, outdated: false }[answer]
   if (answer === 'unsure' ? !may.unsure : !may.answer && !mayToo) throw notYoursToAnswer()
-  if (replaces && replaces.length > 0 && !may.replace) throw notYoursToCorrect()
+  if ((replaces?.length || beside?.length) && !may.replace) throw notYoursToCorrect()
 }
 
 async function takeBack(desk: Desk, row: StandingDecision): Promise<DecisionView> {
@@ -356,13 +394,20 @@ async function takeBack(desk: Desk, row: StandingDecision): Promise<DecisionView
     const newerId = await endedFor(row.organizationId, row.id)
     if (newerId && !desk.writes) throw notYoursToCorrect()
     await change(desk, row, 'held_again', { status: 'confirmed' }, { endedFor: newerId })
-    await onDecisionAnswered(row, 'held_again', desk.session.userId)
+    const now = await findDecision(desk.scope, row.id, desk.reader)
+    if (now?.standing === 'confirmed') await onDecisionAnswered(row, 'held_again', desk.session.userId)
     return viewOf(desk, row.id)
   }
   await change(desk, row, 'taken_back', { status: 'unconfirmed', confirmedBy: null, confirmedAt: null })
   await onDecisionAnswered(row, 'taken_back', desk.session.userId)
   await onConfirmationAsked(row, desk.session.userId)
   return viewOf(desk, row.id)
+}
+
+async function sayOver(desk: Desk, row: StandingDecision, note: string | undefined): Promise<void> {
+  const askedUserId = await confirmerOrLead(desk.session, desk.scope.projectId, row.confirmedBy)
+  await change(desk, row, 'said_over', {}, { saidOver: { askedUserId, note } })
+  await onSaidOver(row, askedUserId, desk.session.userId, note)
 }
 
 /** Null for an internal decision passed on to somebody else: whoever is no longer named in it does not read it. */
@@ -383,7 +428,7 @@ async function answerOne(desk: Desk, answer: DecisionAnswerRequest): Promise<Dec
         ...(answer.statement !== undefined && { statement: answer.statement }),
         ...(answer.decidedOn !== undefined && { decidedOn: answer.decidedOn }),
       },
-      { adds: answer.replaces }
+      { adds: answer.replaces, beside: answer.beside }
     )
     await onDecisionAnswered(row, 'confirmed', session.userId)
   } else if (answer.answer === 'no') {
@@ -391,6 +436,11 @@ async function answerOne(desk: Desk, answer: DecisionAnswerRequest): Promise<Dec
     await onDecisionAnswered(row, 'denied', session.userId)
   } else if (answer.answer === 'unsure') {
     await sendBack(desk, row)
+  } else if (answer.answer === 'says_over') {
+    await sayOver(desk, row, answer.note)
+  } else if (answer.answer === 'still_holds') {
+    await change(desk, row, 'still_holds', {})
+    await onDecisionAnswered(row, 'still_holds', session.userId)
   } else if (answer.answer === 'outdated') {
     await outdate(desk, row, answer.replacedBy)
     await onDecisionAnswered(row, 'outdated', session.userId)
@@ -401,11 +451,11 @@ async function answerOne(desk: Desk, answer: DecisionAnswerRequest): Promise<Dec
       ...decided,
       ...(answer.statement !== undefined && { statement: answer.statement }),
       ...(answer.decidedOn !== undefined && { decidedOn: answer.decidedOn }),
-    }, { adds: answer.replaces })
+    }, { adds: answer.replaces, beside: answer.beside })
     if (decided.status === 'unconfirmed') await onConfirmationAsked({ ...row, ...decided, statement: answer.statement ?? row.statement }, session.userId)
     await onDecisionAnswered(row, decided.status === 'confirmed' ? 'confirmed' : 'passed_on', session.userId)
   }
-  await keepWaiting(desk, row)
+  if (answer.answer !== 'says_over') await keepWaiting(desk, row)
   captureServer({
     event: 'project_decision_answered',
     distinctId: session.userId,

@@ -9,7 +9,8 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import type { ProjectDecisionRow } from '@/lib/db/schema/project-decisions'
 import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
 import type { DirectoryPerson } from '@/lib/sharing/types'
-import type { DecisionActor, DecisionReader, DecisionScope, StandingDecision } from './repository'
+import type { DecisionReader, DecisionScope } from './reach'
+import type { DecisionActor, StandingDecision } from './repository'
 import { DECISION_REFUSAL } from './vocabulary'
 import type { DecisionView } from './wire'
 
@@ -54,21 +55,27 @@ export const everybodysDesk = (desk: Desk): Desk => ({ ...desk, reader: { userId
 export const waitsForAnother = (row: ProjectDecisionRow, { reader, writes }: Desk): boolean =>
   writes && row.status === 'unconfirmed' && row.askedUserId !== reader.userId && (row.writtenBy === reader.userId || reader.leads)
 
-export const waitedFor = (row: ProjectDecisionRow): string | null => (row.status === 'unconfirmed' ? (row.returnedAt === null ? row.askedUserId : row.writtenBy) : null)
+export const waitedFor = (row: StandingDecision): string | null => {
+  if (row.standing === 'confirmed') return row.overAskedUserId
+  return row.status === 'unconfirmed' ? (row.returnedAt === null ? row.askedUserId : row.writtenBy) : null
+}
 
 export function mayOf(row: StandingDecision, { reader, closed, writes }: Desk): Omit<DecisionView['may'], 'remind'> {
   const { userId, leads } = reader
   const waits = !closed && row.status === 'unconfirmed' && (row.askedUserId === userId || leads)
   const withdraws = writes && ((row.status === 'open' && (row.createdBy === userId || leads)) || (row.status === 'unconfirmed' && row.writtenBy === userId))
   const corrects: readonly (string | null)[] = { open: [row.createdBy], unconfirmed: [row.writtenBy, row.askedUserId], confirmed: [row.confirmedBy], outdated: [], not_decided: [] }[row.status]
-  const standsBehind = !closed && row.confirmedBy !== null && (row.confirmedBy === userId || row.decidedByUserId === userId || leads)
+  const standsBehind = !closed && row.confirmedBy !== null && (row.confirmedBy === userId || row.decidedByUserId === userId || row.overAskedUserId === userId || leads)
   const correct = writes && corrects.includes(userId)
+  const outdate = standsBehind && row.standing === 'confirmed'
   return {
     answer: waits,
     unsure: waits && row.returnedAt === null && row.askedUserId === userId && row.writtenBy !== userId && row.decidedByUserId !== userId,
     putRight: writes && row.returnedAt !== null && row.writtenBy === userId,
     takeBack: (!closed && row.standing === 'confirmed' && row.confirmedBy === userId) || (standsBehind && row.standing === 'outdated'),
-    outdate: standsBehind && row.standing === 'confirmed',
+    outdate,
+    sayOver: writes && row.standing === 'confirmed' && !outdate && row.overSaidBy === null,
+    stillHolds: row.overSaidBy !== null && (outdate || (!closed && row.standing === 'confirmed' && row.overSaidBy === userId)),
     withdraw: withdraws,
     correct,
     sort: writes && row.status !== 'not_decided',

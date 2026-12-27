@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
+import { CLAUSE_JOIN } from '@/lib/format'
 import { decisionHref } from '@/lib/project-decisions/href'
 import type { DecisionSourceView, DecisionView } from '@/lib/project-decisions/view'
 import { cn } from '@/lib/utils'
@@ -20,7 +21,7 @@ import { Statement } from './statement'
 
 const TO_WINDOW: ReadonlySet<DecisionAction> = new Set(['answer', 'answerAfterAll', 'change', 'withdraw'])
 
-const NEVER_FIRST: ReadonlySet<DecisionAction> = new Set(['change', 'remind', 'holdsAgain'])
+const NEVER_FIRST: ReadonlySet<DecisionAction> = new Set(['end', 'change', 'remind', 'holdsAgain', 'stillHolds'])
 
 /** One decision by itself, like an opened file: what it says, whether it holds, and what one can do with it. */
 export function DecisionPage({
@@ -49,7 +50,7 @@ export function DecisionPage({
     if (document.activeElement === document.body) heading.current?.focus({ preventScroll: true })
   }, [decision])
   const { next, rare } = offeredActions(decision, mayRecord)
-  const named = { name: decision.askedName ?? '' }
+  const named = { name: decision.saidOver?.askedName ?? decision.askedName ?? '' }
   const entries = rare.map((action): ActionMenuEntry => ({
     type: 'item',
     id: action,
@@ -61,7 +62,11 @@ export function DecisionPage({
   }))
   const links = linksAround(decision, log)
   const besideRole = links.length > 0 ? ('besides' as const) : ('alongside' as const)
-  const beside = decision.alongside.map(({ decisionId, statement, appliesTo }) => ({ role: besideRole, link: { decisionId, statement, appliesTo } }))
+  const beside = decision.alongside.filter(({ decisionId }) => !links.some(({ link }) => link.decisionId === decisionId)).map(({ decisionId, statement, appliesTo }) => ({ role: besideRole, link: { decisionId, statement, appliesTo } }))
+  const aboutLinked = (id: string): string => {
+    const linked = log.find((one) => one.id === id)
+    return [linked?.internal && t('mark.internal'), linked?.decidedByName].filter(Boolean).join(CLAUSE_JOIN)
+  }
   const around = [...links.map(({ role, link }) => ({ role, link: { ...link, appliesTo: null } })), ...beside]
   return (
     <article className="flex max-w-2xl min-w-0 flex-col" aria-labelledby="decision-heading" data-testid="decision-page" data-decision={decision.id}>
@@ -76,11 +81,16 @@ export function DecisionPage({
       <p className="text-muted-foreground mt-3 text-[15px] leading-6 break-words" data-testid="decision-told">
         {[...words.told(decision), ...words.readBy(decision)].join(' ')}
       </p>
+      {decision.saidOver && (
+        <p className="mt-3 text-[15px] leading-6 break-words" data-testid="decision-said-over">
+          {words.over(decision).join(' ')}
+        </p>
+      )}
       {next.length + entries.length > 0 && (
         <div className="mt-6 flex flex-wrap items-center gap-2" data-testid="decision-actions">
           {next.map((action, at) => (
             <BusyButton key={action} busy={sending === action} blocked={sending !== null} busyLabel={t('saving')} variant={at === 0 && !NEVER_FIRST.has(action) ? 'default' : 'secondary'} className={cn('phone:h-12 phone:flex-1 phone:px-2 phone:text-base', at === 0 && next.length > 2 && 'phone:basis-full')} onClick={() => onAction(action, decision)} data-attr={`decision-page-${action}`} data-testid={`decision-page-${action}`}>
-              {t(`page.do.${action}`, named)}
+              {t(`page.do.${action === 'stillHolds' && !decision.may.outdate ? 'holdsAgain' : action}`, named)}
             </BusyButton>
           ))}
           {entries.length > 0 && (
@@ -107,7 +117,7 @@ export function DecisionPage({
                   <button type="button" className={cn('hover:bg-hover -mx-2.5 flex min-h-9 w-[calc(100%+1.25rem)] items-center justify-between gap-3 rounded-control px-2.5 py-1 text-left text-[15px] break-words pointer-coarse:min-h-11', FOCUS_RING)} onClick={() => onOpen(decisionId)} data-attr="decision-page-link" data-testid="decision-page-link">
                     <span className="min-w-0">
                       <Statement of={{ statement, appliesTo }} />
-                      <span className="text-muted-foreground block text-sm">{log.find(({ id }) => id === decisionId)?.decidedByName}</span>
+                      <span className="text-muted-foreground block text-sm">{aboutLinked(decisionId)}</span>
                     </span>
                     <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
                   </button>

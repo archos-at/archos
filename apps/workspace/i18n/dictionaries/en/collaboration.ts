@@ -630,6 +630,9 @@ export const collaboration = {
       taskRunWaiting: {
         title: '{productName} has a question about “{subject}”',
         body: 'Answer it in the thread and {productName} carries on.',
+        variants: {
+          approval: { title: '“{subject}” is waiting for your approval', body: 'The result is in the chat. Approve it and {productName} files it.' },
+        },
       },
       documentReviewRequested: {
         title: '{actor} asked you to review {subject}',
@@ -967,6 +970,15 @@ export const collaboration = {
             titleNoActor: 'Reminder: a decision in “{subject}” is waiting for your answer',
             bodyNoExcerpt: 'Until you answer, it does not hold.',
           },
+          said_over: {
+            title: '{actor} says a decision in “{subject}” no longer holds',
+            titleNoActor: 'A decision in “{subject}” may no longer hold',
+            bodyNoExcerpt: 'Until you answer, it goes on holding.',
+          },
+          whether_over: {
+            title: 'You are asked whether a decision in “{subject}” still holds',
+            bodyNoExcerpt: 'Until you answer, it goes on holding.',
+          },
           returned: {
             title: '{actor} knows nothing of a decision you recorded in “{subject}”',
             titleNoActor: 'The person asked knows nothing of a decision you recorded in “{subject}”',
@@ -987,6 +999,7 @@ export const collaboration = {
           outdated: { title: '{actor} says this no longer holds', titleNoActor: 'This no longer holds' },
           taken_back: { title: '{actor} took the confirmation back', titleNoActor: 'The confirmation was taken back' },
           held_again: { title: '{actor} says this holds after all', titleNoActor: 'This holds after all' },
+          still_holds: { title: '{actor} says this still holds', titleNoActor: 'This still holds' },
           replaces_another: { title: '{actor} says your decision replaces an earlier one', titleNoActor: 'Your decision replaces an earlier one' },
         },
       },

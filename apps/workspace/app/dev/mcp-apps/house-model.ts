@@ -10,21 +10,20 @@ export interface DrawnHouse {
   elements: HouseElement[]
 }
 
-const verdictsOn = (elements: readonly HouseElement[], reading: string, status: 'fail' | 'undecidable') =>
-  elements.map(({ globalId, name, storeyName }) => ({ globalId, name, storeyName, status, reading }))
+const named = ({ globalId, name, storeyName }: HouseElement) => ({ globalId, name, storeyName })
 
 export function checkedHouse({ elements }: DrawnHouse) {
-  const of = (type: RegExp) => elements.filter((element) => type.test(element.ifcType))
+  const of = (type: RegExp) => elements.filter((element) => type.test(element.ifcType)).map(named)
   const doors = of(/^IfcDoor/)
   const walls = of(/^IfcWall/).slice(0, 2)
-  const rule = (fields: object) => ({ 'richtlinie': 'OIB-Richtlinie 4, Ausgabe 2023', applicable: true, passed: 0, failed: 0, undecidable: 0, failures: [], unknowns: [], ...fields })
+  const subject = (fields: object) => ({ read: 0, unread: 0, readings: [], unknowns: [], truncated: false, missing: [], ...fields })
   return {
     op: 'compliance',
     model: HOUSE_MODEL,
     summary: '',
     compliance: [
-      rule({ clause: 'Pkt. 2.6.1', titleDe: 'Lichte Durchgangsbreite von Türen', thresholdDe: 'mindestens 80 cm', failed: doors.length, failures: verdictsOn(doors, '76 cm', 'fail') }),
-      rule({ 'richtlinie': 'OIB-Richtlinie 6, Ausgabe 2023', clause: 'Pkt. 4.4.1', titleDe: 'Wärmedurchgang der Außenwände', thresholdDe: 'höchstens 0,35 W/m²K', undecidable: walls.length, unknowns: verdictsOn(walls, 'Kein U-Wert im Modell', 'undecidable') }),
+      subject({ titleDe: 'Türen: lichte Durchgangsbreite', read: doors.length, readings: [{ reading: 'Lichte Durchgangsbreite 0,76 m', total: doors.length, elements: doors }] }),
+      subject({ titleDe: 'Außenwände: Wärmedurchgangskoeffizient', unread: walls.length, unknowns: walls.map((wall) => ({ ...wall, reading: 'Kein U-Wert am Bauteil hinterlegt' })) }),
     ],
   }
 }

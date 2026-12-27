@@ -1,8 +1,7 @@
 import 'server-only'
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, max, ne, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, max, ne, sql, type SQL } from 'drizzle-orm'
 import type { OffsetPage } from '@/lib/api/offset-page'
 import { getDb } from '@/lib/db'
-import { isNotTrue } from '@/lib/db/predicates'
 import type { DbTransaction } from '@/lib/db/executor'
 import {
   projectDecisionEvents,
@@ -19,6 +18,8 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { lowerLikeJs } from '@/lib/text/sql-case'
 import { arrayLiteral } from '@/lib/projects/memory-scope'
 import type { Holding } from './alongside'
+import { setBesideIn, type BesideChange } from './pairs-repository'
+import { isReplaced, ofStanding, readableBy, waitingFor, wasConfirmed, within, type DecisionReader, type DecisionScope } from './reach'
 import type { DecisionFolder } from './wire'
 import { MAX_DECISION_DOCUMENTS, MAX_DECISIONS_PER_PROJECT, type DecisionAct, type DecisionSource, type DecisionStanding } from './vocabulary'
 
@@ -37,22 +38,14 @@ export class FolderTakenError extends Error {
 export class NothingToTakeOffError extends Error {}
 export class TooManyDocumentsError extends Error {}
 
-export interface DecisionScope {
-  readonly organizationId: string
-  readonly projectId: string
-}
-
-export interface DecisionReader {
-  readonly userId: string | null
-  readonly leads: boolean
-}
-
 export interface DecisionActor {
   readonly userId: string
   readonly source: DecisionSource
 }
 
-export type NewDecision = Omit<ProjectDecisionRow, 'id' | 'number' | 'revision' | 'remindedAt' | 'returnedAt' | 'createdAt' | 'updatedAt' | 'writtenBy' | 'writtenAt'> & { id?: string }
+const NOT_OVER = { overSaidBy: null, overSaidAt: null, overNote: null, overAskedUserId: null } as const
+
+export type NewDecision = Omit<ProjectDecisionRow, 'id' | 'number' | 'revision' | 'remindedAt' | 'returnedAt' | 'createdAt' | 'updatedAt' | 'writtenBy' | 'writtenAt' | keyof typeof NOT_OVER> & { id?: string }
 export type NewDecisionSource = Pick<ProjectDecisionSourceRow, 'label' | 'quote' | 'documentId' | 'documentName' | 'documentKind' | 'contentHash'>
 export interface AttachedChange {
   readonly add: readonly NewDecisionSource[]
@@ -66,24 +59,6 @@ export type DecisionChanges = Partial<
   >
 >
 
-export const within = ({ organizationId, projectId }: DecisionScope) =>
-  and(eq(projectDecisions.organizationId, organizationId), eq(projectDecisions.projectId, projectId))!
-
-const namedIn = (userId: string | null): SQL =>
-  userId === null ? sql`false` : sql`${userId} IN (${projectDecisions.createdBy}, ${projectDecisions.writtenBy}, coalesce(${projectDecisions.askedUserId}, ''), coalesce(${projectDecisions.decidedByUserId}, ''), coalesce(${projectDecisions.confirmedBy}, ''))`
-
-const readsInternal = (reader: DecisionReader): SQL =>
-  or(eq(projectDecisions.internal, false), namedIn(reader.userId))!
-
-export const readableBy = (reader: DecisionReader): SQL =>
-  and(readsInternal(reader), reader.leads ? undefined : or(ne(projectDecisions.status, 'not_decided'), namedIn(reader.userId)))!
-
-export const wasConfirmed = isNotNull(projectDecisions.confirmedBy)
-
-export const isReplaced = sql<boolean>`(${projectDecisions.status} = 'confirmed' AND EXISTS (
-  SELECT 1 FROM project_decision_replacements r JOIN project_decisions newer ON newer.id = r.decision_id
-  WHERE r.replaces_id = ${projectDecisions.id} AND newer.confirmed_by IS NOT NULL))`
-
 export type StandingDecision = ProjectDecisionRow & { standing: DecisionStanding }
 
 const selected = { row: projectDecisions, replaced: isReplaced }
@@ -91,16 +66,6 @@ const standing = ({ row, replaced }: { row: ProjectDecisionRow; replaced: boolea
   ...row,
   standing: replaced ? 'replaced' : row.status,
 })
-
-export const ofStanding = (wanted: DecisionStanding): SQL =>
-  wanted === 'replaced'
-    ? isReplaced
-    : wanted === 'confirmed'
-      ? and(eq(projectDecisions.status, 'confirmed'), isNotTrue(isReplaced))!
-      : eq(projectDecisions.status, wanted)
-
-export const waitingFor = (userId: string): SQL =>
-  and(eq(projectDecisions.status, 'unconfirmed'), sql`CASE WHEN ${projectDecisions.returnedAt} IS NULL THEN ${projectDecisions.askedUserId} ELSE ${projectDecisions.writtenBy} END = ${userId}`)!
 
 const lockLog = (tx: DbTransaction, projectId: string) =>
   tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`project_decisions:${projectId}`}, 0))`)
@@ -276,7 +241,7 @@ async function inKnownSpelling<T extends Partial<Record<Named, string | null>>>(
 
 export async function insertDecision(
   values: NewDecision,
-  { sources, replaces, reader, actor }: { sources: readonly NewDecisionSource[]; replaces: readonly string[]; reader: DecisionReader; actor: DecisionActor }
+  { sources, replaces, beside, reader, actor }: { sources: readonly NewDecisionSource[]; replaces: readonly string[]; beside: readonly string[]; reader: DecisionReader; actor: DecisionActor }
 ): Promise<{ row: ProjectDecisionRow; repeated: boolean }> {
   const scope = { organizationId: values.organizationId, projectId: values.projectId }
   return withTenant({ organizationId: scope.organizationId }, () =>
@@ -295,7 +260,9 @@ export async function insertDecision(
       if (replaces.length > 0) {
         await setReplacedIn(tx, scope, row.id, { replaces, reader })
         await requireSameReach(tx, scope, row.id)
+        await settleWhatIsReplacedBy(tx, scope, row)
       }
+      if (beside.length > 0) await setBesideIn(tx, scope, row.id, { beside, reader, whole: true })
       await writeEvent(tx, row, 'recorded', actor)
       await setAttachedIn(tx, row, actor.userId, { add: sources, takeOff: [] })
       return { row, repeated: false }
@@ -317,6 +284,23 @@ const returnedBy = (act: DecisionAct, { status, askedUserId }: DecisionChanges):
   return { ...((status !== undefined || askedUserId !== undefined) && { returnedAt: null }), ...(askedUserId !== undefined && { remindedAt: null }) }
 }
 
+export interface SaidOver {
+  readonly askedUserId: string
+  readonly note?: string
+}
+
+const saidOverUntilAnswered = (act: DecisionAct, actor: DecisionActor, { status }: DecisionChanges, said: SaidOver | undefined) => {
+  if (said) return { overSaidBy: actor.userId, overSaidAt: new Date(), overNote: said.note ?? null, overAskedUserId: said.askedUserId }
+  return act === 'still_holds' || status !== undefined ? NOT_OVER : {}
+}
+
+const settleWhatIsReplacedBy = (tx: DbTransaction, scope: DecisionScope, { id, status }: ProjectDecisionRow) =>
+  status === 'confirmed' &&
+  tx
+    .update(projectDecisions)
+    .set(NOT_OVER)
+    .where(and(within(scope), isNotNull(projectDecisions.overSaidBy), inArray(projectDecisions.id, tx.select({ id: projectDecisionReplacements.replacesId }).from(projectDecisionReplacements).where(eq(projectDecisionReplacements.decisionId, id)))))
+
 export interface EndedFor {
   readonly newerId: string
   readonly reader: DecisionReader
@@ -331,6 +315,8 @@ interface Beside {
   readonly replaced?: { replaces: readonly string[]; reader: DecisionReader } | 'nothing-any-more'
   readonly confirms?: ConfirmedReplacing
   readonly attached?: AttachedChange
+  readonly beside?: BesideChange
+  readonly saidOver?: SaidOver
   readonly endedFor?: EndedFor
   readonly reader?: DecisionReader
 }
@@ -343,13 +329,13 @@ export async function changeDecision(
   act: DecisionAct,
   actor: DecisionActor,
   asked: DecisionChanges,
-  { replaced, confirms, attached, endedFor, reader }: Beside = {}
+  { replaced, confirms, attached, beside, saidOver, endedFor, reader }: Beside = {}
 ): Promise<boolean> {
   const { organizationId, projectId, id, revision } = existing
   const scope = { organizationId, projectId }
   return withTenant({ organizationId }, () =>
     getDb().transaction(async (tx) => {
-      const reaches = replaced !== undefined || asked.appliesTo !== undefined || asked.status === 'confirmed'
+      const reaches = replaced !== undefined || beside !== undefined || asked.appliesTo !== undefined || asked.status === 'confirmed'
       const ends = act === 'taken_back' || act === 'outdated' || act === 'held_again'
       if (reaches || asked.folder !== undefined || ends) await lockLog(tx, projectId)
       if (ends && (await isReplacedNow(tx, id))) return false
@@ -360,15 +346,25 @@ export async function changeDecision(
       if (act === 'corrected' && Object.keys(fields).length === 0) return true
       const [row] = await tx
         .update(projectDecisions)
-        .set({ ...changes, ...writtenBy(existing, act, actor, changes), ...returnedBy(act, changes), revision: revision + 1, updatedAt: sql`now()` })
+        .set({ ...changes, ...writtenBy(existing, act, actor, changes), ...returnedBy(act, changes), ...saidOverUntilAnswered(act, actor, changes, saidOver), revision: revision + 1, updatedAt: sql`now()` })
         .where(and(within(scope), eq(projectDecisions.id, id), eq(projectDecisions.revision, revision)))
         .returning()
       if (!row) return false
       const earlier = replaced
         ? await setReplacedIn(tx, scope, id, replaced === 'nothing-any-more' ? null : replaced)
         : confirms && (await settleReplacedIn(tx, scope, row, confirms))
-      if (reaches) await requireSameReach(tx, scope, id)
-      await writeEvent(tx, row, act, actor, { ...(Object.keys(fields).length > 0 && { fields }), ...(earlier && { replaces: earlier }), ...(endedFor && act === 'outdated' && { endedFor: endedFor.newerId }) })
+      const besideBefore = beside && (await setBesideIn(tx, scope, id, beside))
+      if (reaches) {
+        await requireSameReach(tx, scope, id)
+        await settleWhatIsReplacedBy(tx, scope, row)
+      }
+      await writeEvent(tx, row, act, actor, {
+        ...(Object.keys(fields).length > 0 && { fields }),
+        ...(earlier && { replaces: earlier }),
+        ...(besideBefore && { beside: besideBefore }),
+        ...(endedFor && act === 'outdated' && { endedFor: endedFor.newerId }),
+        ...(saidOver?.note && { note: saidOver.note }),
+      })
       if (endedFor) await linkEndedIn(tx, scope, actor, id, endedFor, act === 'outdated')
       if (attached) await setAttachedIn(tx, row, actor.userId, attached)
       return true

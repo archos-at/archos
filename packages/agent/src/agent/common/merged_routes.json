@@ -857,6 +857,7 @@
       "routes": {
         "saved-searches": "saved-search-list",
         "release-notes": "release-note-list",
+        "help": "help-get",
         "user": "user-preference-get",
         "push": "push-preference-get",
         "push-devices": "push-device-list",
@@ -3825,9 +3826,7 @@
     "bim-checks-export": {
       "query": [
         "modelId",
-        "model",
-        "buildingClass",
-        "mainUse"
+        "model"
       ],
       "renamed": {
         "projectId": "params.id"
@@ -4095,6 +4094,14 @@
         "id"
       ],
       "body": true
+    },
+    "help-get": {
+      "query": [
+        "page",
+        "query",
+        "projectId",
+        "locale"
+      ]
     },
     "office-conventions-decide": {
       "body": true
@@ -4894,6 +4901,7 @@
     "feedback-report-list",
     "feedback-thread-get",
     "files-browse",
+    "help-get",
     "hold-list",
     "ifc-measure",
     "inbound-mail-address-get",
