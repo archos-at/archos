@@ -68,7 +68,7 @@ const ProjectChatContent = ({
   useTaskOfProgram()
 
   const sessionParam = searchParams?.get('session') ?? null
-  const enterThisSide = useEffectEvent(() => enterSide(projectId, sessionParam))
+  const enterThisSide = useEffectEvent(() => enterSide(projectId, sessionParam, newParam !== null))
   useEffect(() => {
     enterThisSide()
     void loadServerConversations(projectId, 'project')
