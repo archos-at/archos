@@ -9,7 +9,9 @@ from fastapi import Depends
 from fastapi import FastAPI
 
 from agent.common import cost_tracking
+from agent.knowledge.folder_cards import organization_hint
 from agent_host.routes.generate_summary import add_generate_summary_routes
+from agent_host.routes.request_costs import RequestCosts
 from agent_host.routes.request_costs import book_model_calls_to_the_office
 
 _ANSWER = {
@@ -79,3 +81,23 @@ async def test_one_office_never_pays_for_the_next_request(booked, monkeypatch):
     await _summarize({"x-organization-id": "org_2"})
 
     assert [batch["organizationId"] for batch in booked] == ["org_1", "org_2"]
+
+
+@pytest.mark.asyncio
+async def test_under_auth_an_office_nobody_vouches_for_is_not_booked(booked, monkeypatch):
+    monkeypatch.setenv("SUMMARY_LLM_API_KEY", "test-key")
+    monkeypatch.setenv("REQUIRE_AUTH", "true")
+    monkeypatch.setenv("INTERNAL_API_TOKEN", "internal")
+
+    await _summarize({"x-organization-id": "org_forged"})
+    await _summarize({"x-organization-id": "org_1", "x-internal-token": "internal"})
+
+    assert [batch["organizationId"] for batch in booked] == ["org_1"]
+
+
+def test_booking_a_request_starts_no_folder_cards():
+    token = cost_tracking.cost_tracker_var.set(RequestCosts(organization_id="org_1"))
+    try:
+        assert organization_hint("proj_one") is None
+    finally:
+        cost_tracking.cost_tracker_var.reset(token)

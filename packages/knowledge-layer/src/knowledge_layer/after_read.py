@@ -303,11 +303,21 @@ def _declare(client: Any) -> Any:
     return workflow
 
 
+def _booked(step: AfterRead) -> dict[str, Any]:
+    from agent.common.cost_tracking import USAGE_ACTIVITY_INGEST
+    from agent.common.cost_tracking import BudgetSnapshot
+    from agent.common.cost_tracking import track_llm_costs
+
+    identity = {"organization_id": step.organization_id}
+    with track_llm_costs(identity=identity, budget=BudgetSnapshot(), activity=USAGE_ACTIVITY_INGEST):
+        return run(step)
+
+
 def after_read_step(step: AfterRead, ctx: Any = None) -> dict[str, Any]:
     from agent.common import orchestrator_client
 
     try:
-        return {"document_id": step.document_id, "kind": step.kind, **run(step)}
+        return {"document_id": step.document_id, "kind": step.kind, **_booked(step)}
     except Exception as error:
         raise orchestrator_client.sanitized(f"After reading {step.document_id}", error) from None
 

@@ -6,6 +6,8 @@ import binascii
 import logging
 import math
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from dataclasses import replace
 from typing import Any
@@ -21,7 +23,6 @@ from agent.common.cost_tracking import USAGE_ROLE_DICTATION
 from agent.common.cost_tracking import CostTracker
 from agent.common.cost_tracking import UsageEvent
 from agent.common.cost_tracking import cost_tracker_var
-from agent.common.cost_tracking import record_completion_usage
 from agent.common.credential_resolution import ResolvedCredential
 from agent.common.credential_resolution import read_api_key_env
 from agent.common.credential_resolution import resolve_llm_credential
@@ -33,7 +34,6 @@ from agent.observability.direct_trace import observed_span
 from ..models.writing_requests import MAX_DICTATION_AUDIO_BYTES
 from ..models.writing_requests import DictationRequest
 from ..models.writing_requests import DictationResponse
-from ._dictation_polish import Polished
 from ._dictation_polish import polish_transcript
 from ._dictation_text import clean_transcript
 from .internal_auth import _require_internal_token
@@ -220,17 +220,20 @@ async def _first_result(pending: set[asyncio.Task[Transcription | None]], within
     return None
 
 
-def record_dictation_cost(
-    organization_id: str | None,
-    user_id: str | None,
-    result: Transcription,
-    duration_ms: int | None,
-    polished: Polished | None = None,
-) -> None:
-    if not organization_id:
-        return
-    seconds = result.audio_seconds if result.audio_seconds is not None else (duration_ms or 0) / 1000
+@contextmanager
+def dictation_costs(organization_id: str | None, user_id: str | None) -> Iterator[CostTracker]:
     tracker = CostTracker(organization_id=organization_id, user_id=user_id, activity=USAGE_ACTIVITY_DICTATION)
+    token = cost_tracker_var.set(tracker)
+    try:
+        yield tracker
+    finally:
+        cost_tracker_var.reset(token)
+        if organization_id:
+            tracker.flush(wait=False)
+
+
+def record_transcription_cost(tracker: CostTracker, result: Transcription, duration_ms: int | None) -> None:
+    seconds = result.audio_seconds if result.audio_seconds is not None else (duration_ms or 0) / 1000
     tracker.record(
         UsageEvent(
             model=result.model,
@@ -248,15 +251,6 @@ def record_dictation_cost(
             audio_seconds=round(seconds, 2),
         )
     )
-    if polished is not None:
-        token = cost_tracker_var.set(tracker)
-        try:
-            record_completion_usage(
-                polished.response, role=USAGE_ROLE_DICTATION, requested_model=polished.model, is_byok=polished.is_byok
-            )
-        finally:
-            cost_tracker_var.reset(token)
-    tracker.flush(wait=False)
 
 
 def join_transcripts(previous: str | None, transcript: str) -> str:
@@ -304,7 +298,8 @@ def add_dictation_routes(router: APIRouter) -> None:
             return DictationResponse(error="transcription_not_configured")
 
         with observed_span("dictation", metadata={"duration_ms": request.duration_ms or 0}) as span:
-            response, timings = await _dictate(request, cred, audio, organization_id, x_user_id)
+            with dictation_costs(organization_id, x_user_id) as costs:
+                response, timings = await _dictate(request, cred, audio, organization_id, costs)
             span.finish(
                 {**timings, "polished": response.polished, "model": response.model or "", "error": response.error or ""}
             )
@@ -312,7 +307,7 @@ def add_dictation_routes(router: APIRouter) -> None:
 
 
 async def _dictate(
-    request: DictationRequest, cred: ResolvedCredential, audio: bytes, organization_id: str | None, user_id: str | None
+    request: DictationRequest, cred: ResolvedCredential, audio: bytes, organization_id: str | None, costs: CostTracker
 ) -> tuple[DictationResponse, dict[str, Any]]:
     loop = asyncio.get_running_loop()
     started = loop.time()
@@ -324,6 +319,7 @@ async def _dictate(
     }
     if result is None:
         return DictationResponse(error="transcription_failed"), timings
+    record_transcription_cost(costs, result, request.duration_ms)
 
     cleaned = clean_transcript(result.text)
     whole = join_transcripts(request.previous, cleaned)
@@ -332,7 +328,6 @@ async def _dictate(
     )
     timings["polish_ms"] = round((loop.time() - transcribed) * 1000)
     timings["words"] = len(whole.split())
-    record_dictation_cost(organization_id, user_id, result, request.duration_ms, polished)
     response = DictationResponse(
         text=polished.text if polished else whole,
         transcript=cleaned,
