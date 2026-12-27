@@ -91,20 +91,20 @@ export function judgedFindings(
   subjects: readonly BimConfirmedReadings[],
 ): CheckFinding[] {
   return groups
-    .flatMap(({ id, label, status, globalIds, ruleId }) => {
+    .flatMap(({ id, label, status, globalIds, ruleId, value: stated }) => {
       const values = valuesOf(subjects, ruleId)
       return globalIds
         .flatMap((globalId) => elements.get(globalId) ?? [])
         .slice(0, MOST_NAMED_PER_JUDGEMENT)
         .map(({ globalId, name, storeyName }) => {
-          const value = values.get(globalId) ?? null
+          const value = stated ?? values.get(globalId) ?? null
           const element = { globalId, name, storeyName }
           return {
             ...element,
             topic: id,
             value,
             words: `${nameOf(element)} · ${value ?? label}`,
-            note: `${placeOf(element)}: ${[label, value].filter(Boolean).join(', ')}.`,
+            note: `${placeOf(element)}: ${[label, value !== null && label.includes(value) ? null : value].filter(Boolean).join(', ')}.`,
             status,
             dotted: true,
           }

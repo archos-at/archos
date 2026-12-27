@@ -67,6 +67,18 @@ describe('cardHighlightSpecs', () => {
     ).toEqual([{ globalIds: ['0Fixt2'], label: 'keep', status: 'pass' }])
   })
 
+  it('hands on what the verdict is about: a reading of the model, or the value the answer states', () => {
+    expect(
+      cardHighlightSpecs([
+        { global_ids: ['0Fixt1'], label: 'Wand', status: 'fail', rule_id: 'walls' },
+        { global_ids: ['0Fixt2'], label: 'Tür', status: 'fail', value: ' 0,785 m ' },
+      ])
+    ).toEqual([
+      { globalIds: ['0Fixt1'], label: 'Wand', status: 'fail', ruleId: 'walls' },
+      { globalIds: ['0Fixt2'], label: 'Tür', status: 'fail', value: '0,785 m' },
+    ])
+  })
+
   it('prefers the id list when a malformed card carries both', () => {
     expect(
       cardHighlightSpecs([

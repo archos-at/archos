@@ -29,6 +29,7 @@ export interface BimModelView {
     total?: number
     /** The reading of the model a verdict is about; it travels with a handed view, not in a link. */
     ruleId?: string
+    value?: string
   }>
   xray?: boolean
   camera?: BimViewerCameraState

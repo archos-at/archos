@@ -1,3 +1,5 @@
+_READING = "oib2-fire-resistance-load-bearing"
+
 CARD_EXAMPLES: dict[str, dict] = {
     "surface": {
         "type": "surface",
@@ -35,14 +37,13 @@ CARD_EXAMPLES: dict[str, dict] = {
         "type": "ifc_compliance",
         "title": "Feuerwiderstand im Modell",
         "model_file": "haus-a.ifc",
-        "rule_ids": ["oib2-fire-resistance-load-bearing"],
+        "rule_ids": [_READING],
         "note": "Werte aus dem Modell, kein Nachweis.",
     },
     "ifc_viewer": {
         "type": "ifc_viewer",
-        "title": "Brandabschnitte – Erdgeschoss",
+        "title": "Befunde im Modell",
         "model_file": "haus-a.ifc",
-        "storey": "Erdgeschoss",
         "highlights": [
             {
                 "match": {
@@ -55,11 +56,18 @@ CARD_EXAMPLES: dict[str, dict] = {
             },
             {
                 "global_ids": ["1kTvXnbbzCWw8lcMd1dR4o", "0RSwXnbbzCWw8lcMd1dR9z"],
-                "label": "REI 90 erfüllt",
-                "status": "pass",
+                "label": "Feuerwiderstand der Wand zu gering",
+                "status": "fail",
+                "rule_id": _READING,
+            },
+            {
+                "global_ids": ["2qiPPF3FrF8OIqfrKiSUqm"],
+                "label": "Durchgangsbreite zu klein",
+                "status": "fail",
+                "value": "0,785 m",
             },
         ],
-        "note": "Die hervorgehobenen Wände stammen aus der Modellabfrage, nicht aus dem Plan.",
+        "note": "Die Werte stammen aus dem Modell, nicht aus dem Plan.",
     },
     "ifc_model_picker": {
         "type": "ifc_model_picker",
