@@ -154,6 +154,11 @@ export interface DeployConfig {
     schedule: string;
   };
 
+  addressRegisterRefresh: {
+    enabled: boolean;
+    schedule: string;
+  };
+
   observability: ObservabilityConfig;
 
   langfuse: LangfuseConfig;
@@ -344,6 +349,11 @@ export function loadConfig(): DeployConfig {
     vectorReconcile: {
       enabled: bool(cfg, "vectorReconcileEnabled", true),
       schedule: cfg.get("vectorReconcileSchedule") ?? "0 3 * * *",
+    },
+
+    addressRegisterRefresh: {
+      enabled: bool(cfg, "addressRegisterRefreshEnabled", true),
+      schedule: cfg.get("addressRegisterRefreshSchedule") ?? "30 3 * * *",
     },
 
     observability,

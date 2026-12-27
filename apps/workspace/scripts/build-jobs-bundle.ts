@@ -24,6 +24,7 @@ const UI_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const ENTRIES = [
   { entry: path.join(UI_ROOT, 'bff/jobs-queue/slice-entry.ts'), naming: 'slice.mjs' },
   { entry: path.join(UI_ROOT, 'scripts/knowledge-carry.ts'), naming: 'knowledge-carry.mjs' },
+  { entry: path.join(UI_ROOT, 'scripts/address-register-refresh.ts'), naming: 'address-register-refresh.mjs' },
 ] as const
 const INLINED_PACKAGES = /^@workos-inc\/authkit-nextjs$/
 
