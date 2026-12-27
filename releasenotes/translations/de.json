@@ -5796,6 +5796,10 @@
     "de": "Bitten Sie für eine einzelne Seite einen Agenten, der mit Notion und ARCHOS verbunden ist, etwa Claude. Dieser übernimmt die Seite unverändert, und Sie finden sie hier mit ihren Callouts, Spalten, Tabellen und Eigenschaften."
   },
   {
+    "en": "For a site in Graz or Vienna, ARCHOS now names the authority that decides on the building permit, with the provision that says so. For other places it still says that the authority is open.",
+    "de": "Für Standorte in Graz oder Wien nennt ARCHOS jetzt die Behörde, die über die Baubewilligung entscheidet, samt der entsprechenden Bestimmung. Für andere Orte ist die Behörde weiterhin als offen angegeben."
+  },
+  {
     "en": "For a very long text file, a note under the text now says that only the beginning is shown, so the last visible line no longer reads like the end of the document.",
     "de": "Bei einer sehr langen Textdatei steht jetzt unter dem Text, dass nur der Anfang angezeigt wird, damit die letzte sichtbare Zeile nicht wie das Ende des Dokuments wirkt."
   },
@@ -9406,6 +9410,10 @@
   {
     "en": "The address in the new-project dialog keeps what you type. Before, it turned into a Bundesland list after three letters and dropped the text.",
     "de": "Die Adresse im Dialog für ein neues Projekt behält Ihre Eingabe bei. Bisher wurde nach drei Buchstaben eine Liste der Bundesländer angezeigt und der Text gelöscht."
+  },
+  {
+    "en": "The addresses ARCHOS checks a site against now renew themselves when the official register publishes a new edition, so newly assigned addresses are found without anyone importing them.",
+    "de": "Die Adressen, mit denen ARCHOS einen Standort abgleicht, werden jetzt automatisch aktualisiert, sobald das amtliche Register eine neue Ausgabe veröffentlicht. So werden neu vergebene Adressen gefunden, ohne dass jemand sie importieren muss."
   },
   {
     "en": "The agent also knows again on which day a site photo was taken, not only when it was uploaded.",
