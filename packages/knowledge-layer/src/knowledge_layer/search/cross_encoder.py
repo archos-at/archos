@@ -178,11 +178,14 @@ def _record_usage(model: str, query: str, documents: list[str], payload: Any, *,
     else:
         prompt_tokens = (len(query) + sum(len(document) for document in documents)) // _CHARS_PER_TOKEN
         source = "estimate"
+    cost = usage.get("cost")
+    priced = isinstance(cost, int | float) and not isinstance(cost, bool)
     record_usage_event(
         model=model,
         role=USAGE_ROLE_RERANK,
         prompt_tokens=prompt_tokens,
-        cost_source=source,
+        cost_usd=float(cost) if priced else 0.0,
+        cost_source="usage_field" if priced else "missing" if source == "usage_field" else source,
         is_byok=byok,
     )
 

@@ -171,7 +171,7 @@ export async function buildMemoryDigests(
   const queryText = options.query?.trim()
   const abandon = new AbortController()
   const embedding = queryText
-    ? embedNote(queryText, { timeoutMs: 1000, signal: abandon.signal })
+    ? embedNote(organizationId ?? null, queryText, { timeoutMs: 1000, signal: abandon.signal })
     : Promise.resolve(null)
   const shelfRead = projectId && organizationId ? projectTopicsOf(projectId, organizationId, []) : undefined
   const [recent, shelf] = await Promise.all([selectRecallCandidates(scope, null), shelfRead])
@@ -217,7 +217,7 @@ export async function buildMemoryDigests(
   )
   const keptRecalled = ranked.slice(0, recallSlots).map((entry) => unpinned[entry.index])
 
-  backfillAfterRecall(candidates, rows, embedded, Boolean(queryText) && !denseCanMatter)
+  backfillAfterRecall(organizationId ?? null, candidates, rows, embedded, Boolean(queryText) && !denseCanMatter)
 
   const selected = [...keptPinned, ...keptRecalled]
   const omitted = candidates.length - selected.length

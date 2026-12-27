@@ -387,6 +387,7 @@ describe('extractProjectExperience', () => {
     expect(mockFetch.mock.calls[0]?.[0]).toBe('http://backend:8000/v1/internal/project-experience')
     const headers = mockFetch.mock.calls[0]?.[1]?.headers as Record<string, string>
     expect(headers['x-internal-token']).toBeDefined()
+    expect(headers['x-organization-id']).toBe('org-1')
   })
 
   it.each([

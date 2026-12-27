@@ -16,7 +16,7 @@ def organization_hint(collection: str) -> str | None:
         from agent.common.cost_tracking import cost_tracker_var
 
         tracker = cost_tracker_var.get()
-        if tracker is not None and tracker.organization_id:
+        if tracker is not None and tracker.starts_folder_cards and tracker.organization_id:
             return tracker.organization_id
     except Exception:  # noqa: BLE001 — a hint, never a reason to fail
         pass

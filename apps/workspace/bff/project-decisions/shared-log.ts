@@ -86,7 +86,7 @@ async function keepMeanings(organizationId: string, decisions: readonly { id: st
   const batch = decisions.slice(0, MAX_EMBED_BATCH)
   if (batch.length === 0) return
   try {
-    const embedded = await embedNotes(batch.map((one) => one.meant))
+    const embedded = await embedNotes(organizationId, batch.map((one) => one.meant))
     if (!embedded) return
     await withTenant({ organizationId }, () =>
       getDb()

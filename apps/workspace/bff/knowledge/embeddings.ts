@@ -25,6 +25,7 @@ interface BackendEmbedResponse {
 }
 
 export async function embedNotes(
+  organizationId: string | null,
   texts: string[],
   options: EmbedOptions = {}
 ): Promise<EmbeddedNote[] | null> {
@@ -38,6 +39,7 @@ export async function embedNotes(
       headers: {
         'Content-Type': 'application/json',
         ...internalServiceHeaders(getBackendUrl()),
+        ...(organizationId ? { 'x-organization-id': organizationId } : {}),
       },
       body: JSON.stringify({ texts: batch }),
       signal: options.signal
@@ -75,10 +77,11 @@ export async function embedNotes(
 }
 
 export async function embedNote(
+  organizationId: string | null,
   text: string,
   options: EmbedOptions = {}
 ): Promise<EmbeddedNote | null> {
-  const embedded = await embedNotes([text], options)
+  const embedded = await embedNotes(organizationId, [text], options)
   return embedded?.[0] ?? null
 }
 

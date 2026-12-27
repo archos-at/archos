@@ -9,6 +9,7 @@ from typing import Any
 from typing import override
 
 from fastapi import APIRouter
+from fastapi import Depends
 from fastapi import FastAPI
 from pydantic import Field
 from pydantic import model_validator
@@ -74,6 +75,7 @@ from .routes.note_embeddings import add_note_embedding_routes
 from .routes.oib import add_oib_routes
 from .routes.project_experience import add_project_experience_routes
 from .routes.public_source_capture import add_public_source_capture_routes
+from .routes.request_costs import book_model_calls_to_the_office
 from .routes.revision_changes import add_revision_changes_routes
 from .routes.revision_compare import add_revision_compare_routes
 from .routes.revision_recheck import add_revision_recheck_routes
@@ -280,7 +282,7 @@ class AgentHostWorker(FastApiFrontEndPluginWorker):
         router = APIRouter()
         for add_router_routes in api_routers(self.config.llms) if self._role is WebRole.API else CHAT_ROUTERS:
             add_router_routes(router)
-        app.include_router(router)
+        app.include_router(router, dependencies=[Depends(book_model_calls_to_the_office)])
         logger.info("%s routes registered", self._role.value)
 
         require_auth = os.getenv("REQUIRE_AUTH", "false").lower() == "true"

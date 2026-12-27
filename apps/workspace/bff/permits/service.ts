@@ -26,7 +26,7 @@ export async function storePermitRecord(body: StorePermitRecordRequest): Promise
       return NOT_STORED
     }
 
-    const embedded = await embedNotes(record.requirements.map(embeddingText))
+    const embedded = await embedNotes(organizationId, record.requirements.map(embeddingText))
     const requirements: PermitRequirementInput[] = record.requirements.map((requirement, index) => ({
       ...requirement,
       embedding: embedded?.[index] ?? null,

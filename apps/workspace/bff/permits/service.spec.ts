@@ -53,7 +53,7 @@ const body = (overrides: Partial<StorePermitRecordRequest> = {}): StorePermitRec
 beforeEach(() => {
   vi.resetAllMocks()
   vi.mocked(findPermitDocument).mockResolvedValue(document)
-  vi.mocked(embedNotes).mockImplementation(async (texts) => texts.map(() => ({ vector: [1, 0], fingerprint: 'm' })))
+  vi.mocked(embedNotes).mockImplementation(async (_organizationId, texts) => texts.map(() => ({ vector: [1, 0], fingerprint: 'm' })))
 })
 
 describe('storePermitRecord', () => {
@@ -89,7 +89,7 @@ describe('storePermitRecord', () => {
   it('takes the project and file name from the document, and embeds content with evidence', async () => {
     expect(await storePermitRecord(body())).toEqual({ stored: true, requirements: 2 })
 
-    expect(embedNotes).toHaveBeenCalledWith(['Brandschutzkonzept vorzulegen.\nGutachten', 'Fluchtwege zu bemaßen.'])
+    expect(embedNotes).toHaveBeenCalledWith(ORG, ['Brandschutzkonzept vorzulegen.\nGutachten', 'Fluchtwege zu bemaßen.'])
     expect(replacePermitRecord).toHaveBeenCalledWith(
       expect.objectContaining({
         organizationId: ORG,

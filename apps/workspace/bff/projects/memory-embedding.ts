@@ -17,7 +17,7 @@ function storeVector(id: string, content: string, embedded: EmbeddedNote) {
 }
 
 export async function embedStoredNote(item: ProjectMemoryItem): Promise<ProjectMemoryItem> {
-  const embedded = await embedNote(embeddedText(item))
+  const embedded = await embedNote(item.organizationId, embeddedText(item))
   if (!embedded) return item
   const [stored] = await storeVector(item.id, item.content, embedded).returning()
   return stored ?? item
@@ -31,6 +31,7 @@ interface RecalledNote {
 }
 
 export function backfillAfterRecall(
+  organizationId: string | null,
   candidates: readonly RecalledNote[],
   rows: readonly { id: string; embeddingModel: string | null }[],
   embedded: EmbeddedNote | null,
@@ -43,12 +44,12 @@ export function backfillAfterRecall(
   const missing = denseSkipped
     ? candidates
     : candidates.filter((candidate) => candidate.relevance === null && !current.has(candidate.id))
-  if (missing.length > 0) void backfillMemoryEmbeddings(missing.slice(0, MEMORY_BACKFILL_BATCH))
+  if (missing.length > 0) void backfillMemoryEmbeddings(organizationId, missing.slice(0, MEMORY_BACKFILL_BATCH))
 }
 
-async function backfillMemoryEmbeddings(items: readonly RecalledNote[]): Promise<void> {
+async function backfillMemoryEmbeddings(organizationId: string | null, items: readonly RecalledNote[]): Promise<void> {
   try {
-    const embedded = await embedNotes(items.map(embeddedText))
+    const embedded = await embedNotes(organizationId, items.map(embeddedText))
     if (!embedded) return
     for (let index = 0; index < items.length; index++) {
       await storeVector(items[index].id, items[index].content, embedded[index])
