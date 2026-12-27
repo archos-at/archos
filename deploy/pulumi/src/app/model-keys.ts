@@ -19,7 +19,11 @@ const MANAGEMENT_KEY = "OPENROUTER_MANAGEMENT_KEY"; // pragma: allowlist secret 
 export function officeModelKeysEnv(cfg: DeployConfig, secretName: string): EnvVar[] {
   const switchedOn = { name: "OFFICE_MODEL_KEYS_FOR", value: cfg.llm.officeModelKeysFor };
   if (!cfg.llm.openrouterManagementKey) return [switchedOn];
-  return [{ name: MANAGEMENT_KEY, valueFrom: { secretKeyRef: { name: secretName, key: MANAGEMENT_KEY } } }, switchedOn];
+  return [
+    { name: MANAGEMENT_KEY, valueFrom: { secretKeyRef: { name: secretName, key: MANAGEMENT_KEY } } },
+    { name: "OPENROUTER_WORKSPACE_ID", value: cfg.llm.openrouterWorkspaceId },
+    switchedOn,
+  ];
 }
 
 export function openrouterSecretValues(cfg: DeployConfig): Record<string, pulumi.Input<string>> {

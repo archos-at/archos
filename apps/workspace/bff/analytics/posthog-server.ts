@@ -51,6 +51,7 @@ export type ServerEvent =
   | 'budget_threshold_crossed'
   | 'office_model_key_problem'
   | 'office_model_key_snapshot'
+  | 'office_model_keys_checked'
   | 'model_balance_snapshot'
   | 'push_device_registered'
   | 'push_device_removed'

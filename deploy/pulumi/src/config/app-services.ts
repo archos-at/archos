@@ -15,6 +15,7 @@ export const OPENROUTER_KEY_CONFIG: Record<ModelWorkload, string> = {
 export interface LlmConfig {
   openrouterKeys: Record<ModelWorkload, pulumi.Output<string>>;
   openrouterManagementKey?: pulumi.Output<string>;
+  openrouterWorkspaceId: string;
   officeModelKeysFor: string;
   tavilyApiKey: pulumi.Output<string>;
   embedModel: string;
@@ -74,13 +75,13 @@ function openrouterKeys(cfg: pulumi.Config): Record<ModelWorkload, pulumi.Output
   return { chat: own("chat"), research: own("research"), ingest: own("ingest") };
 }
 
-function officeModelKeys(cfg: pulumi.Config): Pick<LlmConfig, "openrouterManagementKey" | "officeModelKeysFor"> {
+function officeModelKeys(cfg: pulumi.Config): Pick<LlmConfig, "openrouterManagementKey" | "openrouterWorkspaceId" | "officeModelKeysFor"> {
   const openrouterManagementKey = cfg.getSecret("openrouterManagementKey");
   const officeModelKeysFor = cfg.get("officeModelKeysFor") ?? "";
   if (officeModelKeysFor && !openrouterManagementKey) {
     throw new Error("grid-oib:officeModelKeysFor names offices, but grid-oib:openrouterManagementKey, which creates and limits their keys, is not set");
   }
-  return { openrouterManagementKey, officeModelKeysFor };
+  return { openrouterManagementKey, openrouterWorkspaceId: cfg.get("openrouterWorkspaceId") ?? "", officeModelKeysFor };
 }
 
 export function loadAppServices(

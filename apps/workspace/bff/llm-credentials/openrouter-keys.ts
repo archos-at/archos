@@ -2,7 +2,7 @@ import 'server-only'
 import { z } from 'zod'
 import { ServiceUnavailableError } from '@/lib/api/errors'
 
-const REQUEST_TIMEOUT_MS = 5_000
+const REQUEST_TIMEOUT_MS = 15_000
 const KEYS_PER_PAGE = 100
 const MAX_KEY_PAGES = 100
 
@@ -40,6 +40,8 @@ function managementKey(): string {
   return (process.env.OPENROUTER_MANAGEMENT_KEY ?? '').trim()
 }
 
+const workspaceId = (): string => (process.env.OPENROUTER_WORKSPACE_ID ?? '').trim()
+
 export function managesOpenrouterKeys(): boolean {
   return managementKey() !== ''
 }
@@ -65,9 +67,9 @@ async function manage<T>(answer: z.ZodType<T>, path: string, method: 'GET' | 'PO
 export async function createOpenrouterKey(organizationId: string, limitUsd: number): Promise<CreatedOpenrouterKey> {
   const { key, data } = await manage(createdKeySchema, '/keys', 'POST', {
     name: `office ${organizationId}`,
-    tags: [{ key: 'office', value: organizationId }],
     limit: limitUsd,
     limit_reset: 'monthly',
+    ...(workspaceId() && { workspace_id: workspaceId() }),
   })
   return { apiKey: key, hash: data.hash }
 }
@@ -88,8 +90,9 @@ export async function disableOpenrouterKey(hash: string): Promise<void> {
 
 export async function listOpenrouterKeys(): Promise<Map<string, OpenrouterKey>> {
   const keys = new Map<string, OpenrouterKey>()
+  const inWorkspace = workspaceId() && `&workspace_id=${encodeURIComponent(workspaceId())}`
   for (let page = 0; page < MAX_KEY_PAGES; page += 1) {
-    const { data } = await manage(keyPageSchema, `/keys?include_disabled=true&offset=${page * KEYS_PER_PAGE}`, 'GET')
+    const { data } = await manage(keyPageSchema, `/keys?include_disabled=true&offset=${page * KEYS_PER_PAGE}${inWorkspace}`, 'GET')
     for (const key of data) {
       keys.set(key.hash, {
         hash: key.hash,

@@ -40,6 +40,16 @@ describe('GET /api/internal/llm-credential', () => {
     expect((await asked()).status).toBe(503)
   })
 
+  it('does not let an office on its own key wait for ours', async () => {
+    vi.useFakeTimers()
+    vi.mocked(resolveActiveCredentialForBackend).mockResolvedValue({ id: 'cred' } as never)
+    vi.mocked(resolveOfficeKey).mockReturnValue(new Promise(() => undefined))
+    const answer = asked()
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(await (await answer).json()).toEqual({ credential: { id: 'cred' }, platformKey: null, platformKeyUnavailable: true })
+    vi.useRealTimers()
+  })
+
   it('keeps serving the own key of an office when the key we hold for it cannot be had, and says so', async () => {
     const own = { id: 'cred', provider: 'openrouter', baseUrl: 'https://openrouter.ai/api/v1', apiKey: 'sk-own', keyFingerprint: 'fp' } // pragma: allowlist secret
     vi.mocked(resolveActiveCredentialForBackend).mockResolvedValue(own as never)

@@ -84,7 +84,6 @@ describe('resolveOfficeKey', () => {
     expect(new Headers(init?.headers).get('authorization')).toBe('Bearer sk-management')
     expect(JSON.parse(String(init?.body))).toEqual({
       name: `office ${org}`,
-      tags: [{ key: 'office', value: org }],
       limit: 250,
       limit_reset: 'monthly',
     })

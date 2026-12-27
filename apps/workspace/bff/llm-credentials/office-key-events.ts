@@ -29,6 +29,10 @@ export function announceOfficeKeySnapshot(organizationId: string, snapshot: Offi
   })
 }
 
+export function announceOfficeKeysChecked(): void {
+  captureServer({ event: 'office_model_keys_checked', distinctId: SYSTEM_DISTINCT_ID, properties: {} })
+}
+
 export function announceModelBalance(balanceUsd: number): void {
   captureServer({ event: 'model_balance_snapshot', distinctId: SYSTEM_DISTINCT_ID, properties: { balance_usd: balanceUsd } })
 }

@@ -13,11 +13,12 @@ vi.mock('./office-key-repository', () => ({ listOfficeKeys: vi.fn(), bookedOnOur
 vi.mock('./office-key-events', () => ({
   announceModelBalance: vi.fn(),
   announceOfficeKeyProblem: vi.fn(),
+  announceOfficeKeysChecked: vi.fn(),
   announceOfficeKeySnapshot: vi.fn(),
 }))
 
 import { resolveOfficeKey } from './office-key'
-import { announceModelBalance, announceOfficeKeyProblem, announceOfficeKeySnapshot } from './office-key-events'
+import { announceModelBalance, announceOfficeKeyProblem, announceOfficeKeysChecked, announceOfficeKeySnapshot } from './office-key-events'
 import { bookedOnOurKeysUsd, listOfficeKeys } from './office-key-repository'
 import { sweepOfficeKeys } from './office-key-sweep'
 import { isOrgOnOwnKey } from './service'
@@ -109,10 +110,21 @@ describe('sweepOfficeKeys', () => {
 
   it('disables nothing when the directory knows none of the offices', async () => {
     offices('org_of_another_environment')
+    keys = [key('org_a'), key('org_b')]
+    vi.mocked(listOfficeKeys).mockResolvedValue([row('org_a'), row('org_b')])
     vi.stubEnv('OFFICE_MODEL_KEYS_FOR', '')
     expect(await sweepOfficeKeys(NOW)).toMatchObject({ disabled: 0 })
     expect(patches()).toEqual([])
     expect(announceOfficeKeyProblem).toHaveBeenCalledWith('org_a', 'no_office_known')
+  })
+
+  it('disables the key of the only office that held one, and is quiet about it afterwards', async () => {
+    offices('org_without_a_key')
+    vi.stubEnv('OFFICE_MODEL_KEYS_FOR', 'org_a')
+    expect(await sweepOfficeKeys(NOW)).toMatchObject({ disabled: 1 })
+    keys = [key('org_a', { disabled: true })]
+    expect(await sweepOfficeKeys(NOW)).toMatchObject({ disabled: 0, failed: 0 })
+    expect(announceOfficeKeyProblem).not.toHaveBeenCalled()
   })
 
   it('leaves the key of an office taken off the list alone and compares nothing', async () => {
@@ -134,6 +146,25 @@ describe('sweepOfficeKeys', () => {
     workos.listOrganizations.mockRejectedValue(new Error('WorkOS down'))
     await expect(sweepOfficeKeys(NOW)).rejects.toThrow('WorkOS down')
     expect(announceModelBalance).toHaveBeenCalledWith(20)
+    expect(announceOfficeKeysChecked).not.toHaveBeenCalled()
+  })
+
+  it('keeps the limits right where the management key may not read the balance', async () => {
+    keys = [key('org_a', { limit: 100 })]
+    openrouter.mockImplementation(async (url) =>
+      String(url).endsWith('/credits') ? new Response(null, { status: 403 }) : Response.json({ data: keys }),
+    )
+    expect(await sweepOfficeKeys(NOW)).toMatchObject({ limited: 1 })
+    expect(announceModelBalance).not.toHaveBeenCalled()
+    expect(announceOfficeKeysChecked).toHaveBeenCalledTimes(1)
+  })
+
+  it('lists the keys of the workspace the deployment names', async () => {
+    vi.stubEnv('OPENROUTER_WORKSPACE_ID', 'workspace-1')
+    await sweepOfficeKeys(NOW)
+    expect(openrouter.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('/keys?'))).toEqual([
+      expect.stringContaining('&workspace_id=workspace-1'),
+    ])
   })
 
   it('reports a key named after an office that no row holds, once it had time to be stored', async () => {

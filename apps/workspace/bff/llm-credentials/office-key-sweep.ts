@@ -2,7 +2,7 @@ import 'server-only'
 import { withTenant } from '@/lib/db/tenant-context'
 import { getWorkOS } from '@/lib/workos/client'
 import { resolveOfficeKey } from './office-key'
-import { announceModelBalance, announceOfficeKeyProblem, announceOfficeKeySnapshot } from './office-key-events'
+import { announceModelBalance, announceOfficeKeyProblem, announceOfficeKeysChecked, announceOfficeKeySnapshot } from './office-key-events'
 import { officeKeyLimitUsd } from './office-key-limit'
 import { bookedOnOurKeysUsd, listOfficeKeys, type HeldOfficeKey } from './office-key-repository'
 import { officeKeyRollout } from './office-key-rollout'
@@ -83,22 +83,31 @@ function stepsFor(offices: readonly string[], rows: readonly HeldOfficeKey[], ke
   const known = new Set(offices)
   const missing = offices.filter((id) => switchedOn(id) && !holds.has(id))
   const kept = rows.filter((row) => known.has(row.organizationId))
-  const gone = rows.filter((row) => !known.has(row.organizationId))
-  if (kept.length === 0) for (const row of gone) announceOfficeKeyProblem(row.organizationId, 'no_office_known')
+  const gone = rows.filter((row) => !known.has(row.organizationId) && keys.get(row.openrouterHash)?.disabled === false)
+  const wrongDirectory = kept.length === 0 && (offices.length === 0 || gone.length > 1)
+  if (wrongDirectory) for (const row of gone) announceOfficeKeyProblem(row.organizationId, 'no_office_known')
   return [
     ...missing.map((id): Step => [id, async () => ((await resolveOfficeKey(id)) ? 'created' : 'unchanged')]),
     ...kept
       .filter((row) => switchedOn(row.organizationId))
       .map((row): Step => [row.organizationId, () => maintain(row, keys.get(row.openrouterHash), now)]),
-    ...(kept.length > 0 ? gone : []).map((row): Step => [row.organizationId, () => retire(row, keys.get(row.openrouterHash))]),
+    ...(wrongDirectory ? [] : gone).map((row): Step => [row.organizationId, () => retire(row, keys.get(row.openrouterHash))]),
   ]
+}
+
+async function reportBalance(): Promise<void> {
+  try {
+    announceModelBalance(await openrouterBalanceUsd())
+  } catch (error) {
+    console.error('[Office keys] the balance could not be read; only an organization-scoped management key may read it:', error)
+  }
 }
 
 export async function sweepOfficeKeys(now: Date = new Date()): Promise<OfficeKeySweep> {
   const counts: OfficeKeySweep = { created: 0, limited: 0, disabled: 0, failed: 0 }
   if (!managesOpenrouterKeys()) return counts
 
-  announceModelBalance(await openrouterBalanceUsd())
+  await reportBalance()
   const [offices, rows, keys] = await Promise.all([listOfficeIds(), listOfficeKeys(), listOpenrouterKeys()])
   reportKeysHeldByNobody(rows, keys, now)
 
@@ -113,5 +122,6 @@ export async function sweepOfficeKeys(now: Date = new Date()): Promise<OfficeKey
       if (holds.has(organizationId)) announceOfficeKeyProblem(organizationId, 'not_maintained')
     }
   }
+  announceOfficeKeysChecked()
   return counts
 }

@@ -90,26 +90,32 @@ FROM (
 ) AS account
 UNION ALL
 SELECT
-    '[Schlüssel] Seit 2 h keine Prüfung der Büroschlüssel und des Guthabens bei OpenRouter' AS rule,
-    toFloat(if(count() > 0 AND max(timestamp) < now() - INTERVAL 2 HOUR, 1, 0)) AS breach
-FROM events
-WHERE event = 'model_balance_snapshot' AND timestamp > now() - INTERVAL 7 DAY AND timestamp <= now()
-    AND coalesce(toString(properties.app_host), '') NOT IN ('app.dev.piloti.at', 'app.dev.archos.tech')
+    concat('[Schlüssel] Seit 2 h nichts von OpenRouter gelesen: ', arrayStringConcat(groupArray(missing), ', ')) AS rule,
+    toFloat(count()) AS breach
+FROM (
+    SELECT if(event = 'model_balance_snapshot', 'Guthaben', 'Büroschlüssel') AS missing, max(timestamp) AS latest
+    FROM events
+    WHERE event IN ('model_balance_snapshot', 'office_model_keys_checked') AND timestamp > now() - INTERVAL 30 DAY AND timestamp <= now()
+        AND coalesce(toString(properties.app_host), '') NOT IN ('app.dev.piloti.at', 'app.dev.archos.tech')
+    GROUP BY event
+    HAVING latest < now() - INTERVAL 2 HOUR
+) AS silent
 UNION ALL
 SELECT
-    concat('[Kosten] OpenRouter und unser Verbrauchsbuch weichen ab: ', arrayStringConcat(groupArrayIf(concat(org, ' (', toString(round(openrouter, 2)), ' zu ', toString(round(ledger, 2)), ' USD)'), apart), ', ')) AS rule,
+    concat('[Kosten] OpenRouter und unser Verbrauchsbuch weichen in 24 h ab: ', arrayStringConcat(groupArrayIf(concat(org, ' (', toString(round(openrouter, 2)), ' zu ', toString(round(ledger, 2)), ' USD)'), apart), ', ')) AS rule,
     toFloat(countIf(apart)) AS breach
 FROM (
-    SELECT org, openrouter, ledger, abs(openrouter - ledger) > greatest(3, 0.1 * openrouter) AS apart
+    SELECT org, openrouter, ledger, abs(openrouter - ledger) > greatest(1, 0.1 * openrouter) AS apart
     FROM (
         SELECT toString(properties.organization_id) AS org,
-            argMax(toFloat(properties.openrouter_usd), timestamp) AS openrouter,
-            argMax(toFloat(properties.ledger_usd), timestamp) AS ledger
+            argMax(toFloat(properties.openrouter_usd), timestamp) - argMin(toFloat(properties.openrouter_usd), timestamp) AS openrouter,
+            argMax(toFloat(properties.ledger_usd), timestamp) - argMin(toFloat(properties.ledger_usd), timestamp) AS ledger
         FROM events
-        WHERE event = 'office_model_key_snapshot' AND timestamp > now() - INTERVAL 1 HOUR AND timestamp <= now()
+        WHERE event = 'office_model_key_snapshot' AND timestamp > now() - INTERVAL 1 DAY AND timestamp <= now()
+            AND toYYYYMM(toTimeZone(timestamp, 'UTC')) = toYYYYMM(toTimeZone(now(), 'UTC'))
             AND coalesce(toString(properties.app_host), '') NOT IN ('app.dev.piloti.at', 'app.dev.archos.tech')
         GROUP BY org
-    ) AS latest
+    ) AS grown
 ) AS compared
 UNION ALL
 SELECT
