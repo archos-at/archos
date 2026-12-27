@@ -10,7 +10,6 @@ import type { ProposedRecord } from './wire'
 type Mistake = 'another_date' | 'another_place' | 'another_edition' | 'another_force' | 'another_name' | 'exception_dropped'
 
 interface ReadingCase extends ReaderInput {
-  /** Null for an entry as it was released. */
   mistake: Mistake | null
 }
 

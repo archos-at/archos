@@ -375,6 +375,56 @@ describe.skipIf(!url)('approving country law on a handed-over confirmation (ADR-
     await expect(insert(REASON)).rejects.toSatisfy(causeOf(/without a doubt/))
   })
 
+  it('holds in the database: every citation of an entry needs its own comparison', async () => {
+    const id = await store.insertChangeRequest({ title: 'two pages', countryId: 'AT', createdBy: owner.userId })
+    const page = (name: string) =>
+      store.platformTransaction((tx) =>
+        captures.insertCapture(tx, {
+          changeRequestId: id,
+          basis: 'fetched',
+          sourceId: 'official',
+          sourceOrigin: 'built_in',
+          sourceRevisionId: null,
+          url: `https://law.example.org/${name}`,
+          finalUrl: null,
+          contentType: 'text/html',
+          sha256: SHA,
+          bytes: 4,
+          text: name,
+          note: null,
+          retrievedAt: new Date(),
+          createdBy: owner.userId,
+          viaClient: null,
+        }),
+      )
+    const [first, second] = [await page('first'), await page('second')]
+    const record = wire.proposedRecordSchema.parse({
+      type: 'work',
+      key: `two-pages-${RUN}`,
+      kind: 'guideline',
+      title: 'Two pages',
+      citations: [first, second].map(({ captureId }, index) => ({ captureId, quote: ['first', 'second'][index] })),
+    })
+    await store.platformTransaction(async (tx) => store.insertProposedRecords(tx, (await store.lockChangeRequest(tx, id))!, [record], { createdBy: owner.userId, proposedBy: 'agent' }))
+    const [revision] = await store.platformTransaction((tx) => store.requestRevisions(tx, id))
+    const uncompared = async () => {
+      const [row] = await store.platformTransaction((tx) =>
+        tx.execute<{ uncompared: boolean }>(sql`SELECT knowledge_revision_uncompared(${revision!.revisionId}::uuid) AS uncompared`),
+      )
+      return row?.uncompared
+    }
+    const compare = (captureId: string) =>
+      store.platformTransaction((tx) =>
+        tx.execute(sql`INSERT INTO knowledge_source_comparisons (id, change_request_id, revision_id, capture_id, source_id, source_revision_id, url, sha256, passages, compared_at, created_by)
+          VALUES (gen_random_uuid(), ${id}::uuid, ${revision!.revisionId}::uuid, ${captureId}::uuid, 'official', null, 'https://law.example.org/x', ${SHA}, '[]'::jsonb, now(), 'x')`),
+      )
+
+    await compare(first.captureId)
+    expect(await uncompared()).toBe(true)
+    await compare(second.captureId)
+    expect(await uncompared()).toBe(false)
+  })
+
   it('names the agent’s approvals in the exported release, and shows them where it is carried to', async () => {
     const { id, url: page } = await submitted('exported', { basis: 'fetched' })
     await plainAgent(() => review(id, false))
