@@ -97,14 +97,19 @@ function isAuthorizeRedirect(location: string | null): boolean {
   }
 }
 
+function opensAPage(request: NextRequest): boolean {
+  return request.headers.get('sec-fetch-mode') === 'navigate'
+}
+
 function isScriptFetch(request: NextRequest): boolean {
+  if (opensAPage(request)) return false
   const destination = request.headers.get('sec-fetch-dest')
   if (destination) return destination === 'empty'
   return request.headers.has('next-action') || request.headers.get('accept')?.includes('text/html') === false
 }
 
 function declaresAScriptFetch(request: NextRequest): boolean {
-  return request.headers.get('sec-fetch-dest') === 'empty'
+  return !opensAPage(request) && request.headers.get('sec-fetch-dest') === 'empty'
 }
 
 function leadsWhereAScriptCannotFollow(request: NextRequest, response: Response): boolean {
