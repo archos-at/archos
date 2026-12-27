@@ -5,6 +5,7 @@ import { useEffect, useState, type JSX } from 'react'
 import type { PlanCanvasProps } from '@/features/diagrams/sketch/plan-canvas'
 import { useLocale, useTranslations } from '@/i18n'
 import { diagramsCopy } from '@/i18n/namespaces/diagrams'
+import { cn } from '@/lib/utils'
 import { DRAWING_UNITS, type DrawingView } from '@/lib/plan-drawings/wire'
 
 function Waiting({ error }: { error?: Error | null }): JSX.Element {
@@ -53,7 +54,7 @@ export function PlanDrawingPicture({ drawing, aspect, alt, isFaded, tag }: { dra
   useEffect(() => () => void (shown && URL.revokeObjectURL(shown.url)), [shown])
   if (!shown) return null
   const { url, box } = shown
-  const place = { left: share(box.x), top: share(box.y / aspect) }
+  const place = { left: share(box.x), top: share(box.y / aspect), width: share(box.width), height: share(box.height / aspect) }
   return (
     <>
       {/* oxlint-disable-next-line nextjs/no-img-element -- a blob URL of this very page */}
@@ -64,11 +65,23 @@ export function PlanDrawingPicture({ drawing, aspect, alt, isFaded, tag }: { dra
         data-testid="plan-drawing"
         data-drawing-id={drawing.id}
         className="absolute max-w-none"
-        style={{ ...place, width: share(box.width), height: share(box.height / aspect), opacity: isFaded ? 0.4 : 1 }}
+        style={{ ...place, ...(isFaded && { opacity: 0.35, filter: 'drop-shadow(0 0 1px white) drop-shadow(0 0 1px white)' }) }}
       />
       {tag && (
-        <span aria-hidden className="bg-foreground text-background absolute -translate-y-full rounded-sm px-1 text-[10px] leading-4 font-medium" style={place}>
-          {tag}
+        <span
+          aria-hidden
+          data-testid="plan-drawing-tag"
+          className={cn('absolute z-[1]', isFaded && 'outline-foreground/60 ring-background/70 rounded-sm outline-1 outline-dashed ring-1')}
+          style={place}
+        >
+          <span
+            className={cn(
+              'absolute left-0 rounded-sm px-1 text-[10px] leading-4 font-medium whitespace-nowrap',
+              isFaded ? 'bg-background text-foreground outline-foreground/60 top-full outline-1 outline-dashed' : 'bg-foreground text-background bottom-full'
+            )}
+          >
+            {tag}
+          </span>
         </span>
       )}
     </>

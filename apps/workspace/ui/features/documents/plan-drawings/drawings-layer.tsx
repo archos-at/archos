@@ -7,10 +7,12 @@ import { AGENT_KIND } from '@/lib/agent-kind'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { PlanDrawingPicture } from '@/shared/components/PlanDrawing/plan-drawing'
 import type { PlanDrawings } from './use-plan-drawings'
+import { useVersionName } from './use-version-name'
 
 /** The drawings on one page, as pictures under the marks: older ones faded, the one being drawn on left to its canvas. */
 export function DrawingsLayer({ page, drawings }: { page: number; drawings: PlanDrawings }): JSX.Element | null {
   const t = useTranslations(filesCopy)
+  const nameOf = useVersionName(drawings.documentId)
   const [aspect, setAspect] = useState<number | null>(null)
   const measure = useCallback((node: HTMLDivElement | null) => {
     if (!node) return
@@ -28,7 +30,20 @@ export function DrawingsLayer({ page, drawings }: { page: number; drawings: Plan
   const named = (author: string | null) => t('preview.drawings.by', { name: author ?? t('preview.drawings.somebody') })
   return (
     <div ref={measure} className="pointer-events-none absolute inset-0" data-testid="plan-drawings-layer">
-      {aspect !== null && older.map((drawing) => <PlanDrawingPicture key={drawing.id} drawing={drawing} aspect={aspect} alt={named(drawing.authorName)} isFaded />)}
+      {aspect !== null && 
+        older.map((drawing) => {
+          const version = drawings.versions.find(({ versionId }) => versionId === drawing.versionId)
+          return (
+            <PlanDrawingPicture
+              key={drawing.id}
+              drawing={drawing}
+              aspect={aspect}
+              alt={named(drawing.authorName)}
+              tag={version && nameOf(version)}
+              isFaded
+            />
+          )
+        })}
       {aspect !== null &&
         current.map((drawing) => (
           <PlanDrawingPicture

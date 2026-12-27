@@ -8,6 +8,7 @@ import type { DocumentRoom } from '../hooks/use-document-room'
 const NONE: readonly DrawingView[] = []
 
 export interface PlanDrawings {
+  documentId: string | null
   /** Whether anybody drew on this plan or on one it replaced. */
   any: boolean
   shown: boolean
@@ -104,6 +105,7 @@ export function usePlanDrawings(documentId: string, { enabled, room }: { enabled
 
   return useMemo(
     () => ({
+      documentId: mine?.documentId ?? null,
       any: (mine?.versions.length ?? 0) > 0,
       shown,
       setShown,

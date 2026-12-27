@@ -321,7 +321,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
             {stepsThroughChanges && state.comparison && !awaitsSheet && <PlanComparisonSteps comparison={state.comparison} />}
             {state.answer && interactive && <PlaceOffView answer={state.answer} />}
             {interactive && review.revisions.isCurrent && drawings.page === null && !(!wide && (measuring || asking || state.comparison)) && (
-              <DrawingsSwitch documentId={file.id} drawings={drawings} compact={narrow} />
+              <DrawingsSwitch drawings={drawings} compact={narrow} />
             )}
             {drawings.page !== null && <DrawingStage key={drawings.page} page={drawings.page} drawings={drawings} well={well} />}
             {wordsShown && !stepsThroughChanges && drawings.page === null && <PlanRail state={state} footPx={wide ? 0 : coveredFoot} />}

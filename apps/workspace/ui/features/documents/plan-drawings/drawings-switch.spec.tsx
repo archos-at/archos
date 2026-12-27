@@ -70,7 +70,7 @@ function Plan() {
   const drawings = usePlanDrawings('doc', { enabled: true, room })
   return (
     <>
-      <DrawingsSwitch documentId="doc" drawings={drawings} />
+      <DrawingsSwitch drawings={drawings} />
       <DrawingsLayer page={1} drawings={drawings} />
       <button onClick={() => drawings.draw(1)}>draw</button>
       <button onClick={() => void drawings.save([{ type: 'freedraw' }])}>save</button>
@@ -123,11 +123,29 @@ describe('the drawings on a plan', () => {
     const older = within(menu).getByRole('switch', { name: /Index B/ })
     expect(within(menu).queryByText(/copy|übernehmen/i)).toBeNull()
     await userEvent.click(older)
-    await waitFor(() => expect(pictures()).toEqual(['old faded', 'own', `agent ${PRODUCT_NAME}`]))
+    await waitFor(() => expect(pictures()).toEqual(['old faded Index B', 'own', `agent ${PRODUCT_NAME}`]))
     expect(readDrawings).toHaveBeenLastCalledWith('older-doc', 'v1')
     await userEvent.click(within(menu).getByText(/copy|übernehmen/i))
     expect(copyDrawingsHere).toHaveBeenCalledWith('doc', { from: { documentId: 'older-doc', versionId: 'v1' } })
-    await waitFor(() => expect(pictures()).not.toContain('old faded'))
+    await waitFor(() => expect(pictures()).not.toContain('old faded Index B'))
+  })
+
+  it('is only the switch where nothing else can be chosen', async () => {
+    vi.mocked(readDrawings).mockResolvedValue(answer({ drawings: [drawing('own')], versions: [version({})] }))
+    render(<Plan />)
+    await screen.findByRole('switch')
+    expect(screen.queryByRole('button', { name: /version|fassung/i })).toBeNull()
+  })
+
+  it('stands off where only an older version was drawn on, and shows that one when switched on', async () => {
+    const versions = answer().versions.filter((one) => !one.current)
+    vi.mocked(readDrawings).mockImplementation(async (id) => answer({ drawings: id === 'older-doc' ? [drawing('old', { versionId: 'v1' })] : [], versions }))
+    render(<Plan />)
+    const all = await screen.findByRole('switch')
+    expect(all).not.toBeChecked()
+    await userEvent.click(all)
+    await waitFor(() => expect(pictures()).toEqual(['old faded Index B']))
+    expect(all).toBeChecked()
   })
 
   it('removes the agent’s drawing after asking', async () => {
