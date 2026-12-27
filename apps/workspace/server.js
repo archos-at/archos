@@ -82,7 +82,7 @@ const { WS_UPGRADE_LIMIT, CHAT_TURN_LIMIT, WS_CONTROL_LIMIT } = require('./bff/l
 const { createLimiter, consumeLimiter } = require('./bff/limits/factory.js')
 const { clientAddress } = require('./bff/limits/client-address.js')
 const { createFrameObserver, classifyFrame } = require('./bff/limits/ws-frames.js')
-const { stripClientContextHeaders, findOversizedWsHeader, withoutSessionCookies } = require('./bff/proxy/ws-upgrade-headers.js')
+const { stripClientContextHeaders, findOversizedWsHeader, isSessionHeader, withoutSessionCookies } = require('./bff/proxy/ws-upgrade-headers.js')
 
 const parsedUpgradeOverride = parseInt(
   process.env.WS_UPGRADE_RATE_LIMIT || String(WS_UPGRADE_LIMIT.limit),
@@ -239,6 +239,9 @@ backendProxy.on('proxyReqWs', (proxyReq, req, socket) => {
     proxyReq.setHeader('Cookie', cookie)
   } else {
     proxyReq.removeHeader('Cookie')
+  }
+  for (const name of proxyReq.getHeaderNames()) {
+    if (isSessionHeader(name)) proxyReq.removeHeader(name)
   }
   const oversized = findOversizedWsHeader(proxyReq.getHeaders())
   if (oversized) {
