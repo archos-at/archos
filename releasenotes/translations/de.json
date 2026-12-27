@@ -1744,6 +1744,10 @@
     "de": "Eine Notiz wird vollständig gespeichert, bis zu 2.000 Zeichen lang. Bisher wurde sie nach 500 Zeichen ohne Hinweis abgeschnitten."
   },
   {
+    "en": "A note taken over from a judged building model keeps the measured value when its text already names a longer number, such as \"2 m\" beside \"12 m\".",
+    "de": "Eine aus einem bewerteten Gebäudemodell übernommene Notiz behält den Messwert bei, wenn ihr Text bereits eine längere Zahl enthält, etwa „2 m“ neben „12 m“."
+  },
+  {
     "en": "A note that corrects an earlier one, such as a changed dimension, date or quantity, now replaces it. Before, the old value could stay and look freshly confirmed.",
     "de": "Eine Notiz, die eine frühere korrigiert – etwa eine geänderte Abmessung, ein Datum oder eine Menge –, ersetzt diese nun. Bisher konnte der alte Wert bestehen bleiben und so wirken, als wäre er gerade bestätigt worden."
   },
