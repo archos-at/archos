@@ -40,6 +40,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
         documents={controller.documents}
         anchorPrefix={controller.anchorPrefix}
         routingDecision={controller.routingDecision}
+        restsOnRecords={controller.restsOnRecords === true}
         isStreaming={controller.live || controller.cutShort}
         layout="strip"
       />

@@ -52,6 +52,7 @@ const EVERY_FIELD: Required<Omit<MessageProvenance, 'thinkingSteps' | 'answerDur
   answerConfidenceVersion: 2,
   confidencePending: true,
   lookupFoundNothing: true,
+  restsOnRecords: true,
 }
 
 const wire = Object.fromEntries(

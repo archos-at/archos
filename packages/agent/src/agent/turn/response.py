@@ -81,6 +81,7 @@ def build_result(state: ConversationState, cards: list[dict[str, Any]], message_
         retrieval_ledger=list(state.retrieval_ledger or []),
         quote_stamps=[QuoteStamp.model_validate(stamp) for stamp in state.quote_stamps or []],
         lookup_found_nothing=bool(state.lookup_found_nothing),
+        rests_on_records=bool(state.rests_on_records),
         confidence_pending=state.confidence_pending,
         reasoning_effort=state.reasoning_effort,
         pending_interaction=pending,

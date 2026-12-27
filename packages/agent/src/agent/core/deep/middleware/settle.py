@@ -47,6 +47,7 @@ from agent.core.answer_pipeline import _held_to_dialect
 from agent.core.answer_pipeline import _lookup_found_nothing
 from agent.core.answer_pipeline import _recite_surface_cards
 from agent.core.answer_pipeline import _renumbered
+from agent.core.answer_pipeline import _rests_on_records
 from agent.core.answer_pipeline import _verified_grounding
 from agent.core.answer_pipeline import answer_index
 from agent.core.answer_pipeline import this_turn
@@ -203,6 +204,7 @@ async def settle_answer(
         quote_stamps=tuple(stamps),
         dialect_repairs=tuple(dialect.repairs),
         lookup_found_nothing=found_nothing,
+        rests_on_records=_rests_on_records(sources, turn),
     )
     kept = read.header + with_card_fences(content, read.cards)
     evidence = asdict(evidence_for(answered, context))
