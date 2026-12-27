@@ -96,14 +96,15 @@ export interface DrawingsPdf {
 }
 
 /** The plan as a PDF with the drawings of one version in it, and with those of older versions that were asked for, as the viewer shows them. */
-export async function exportPlanDrawings(session: AuthorizedSession, documentId: string, { versionId, older = [] }: DrawingsPdfQuery): Promise<DrawingsPdf> {
+export async function exportPlanDrawings(session: AuthorizedSession, documentId: string, { versionId, older }: DrawingsPdfQuery): Promise<DrawingsPdf> {
   const doc = await getAccessibleDocument(session, documentId, 'read')
   const at = await placeOf(session, doc, versionId)
   if (!at) throw refused('unreadable')
   const reader = await shelfReaderFor(session, doc)
-  const versions = older.length > 0 ? await drawnVersions(session, doc, reader, await loadOrganizationDirectory(session.organizationId)) : []
+  const olderIds = new Set(older?.split(','))
+  const versions = olderIds.size > 0 ? await drawnVersions(session, doc, reader, await loadOrganizationDirectory(session.organizationId)) : []
   const underneath = await Promise.all(
-    [...new Set(older)].map(async (id) => {
+    [...olderIds].map(async (id) => {
       const version = versions.find((one) => one.versionId === id && id !== at.versionId)
       if (!version) throw new UnprocessableError('That version is not one of this plan with drawings on it.', { field: 'older', reason: 'not-this-document' })
       const rows = await allDrawings({ organizationId: session.organizationId, documentId: version.documentId, versionId: id }, reader)

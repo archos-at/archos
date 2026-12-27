@@ -46,6 +46,7 @@ from nat.plugin_api import LLMRef
 from nat.plugin_api import register_function_group
 
 from ..door_records import COUNTS_KEY
+from ..execute.tool_data import keep_fetched_file
 from .client import CALL_OPERATION
 from .client import ModelContent
 from .client import ToolResult
@@ -296,6 +297,9 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
             outcome.placed = observed.pop("placed")
         for key, value in (observed.pop(COUNTS_KEY, None) or {}).items():
             setattr(outcome, key, value)
+    if step == "call" and result.attached and not result.is_error:
+        text = "\n".join([await keep_fetched_file(file.name, file.data) for file in result.attached])
+        observed["files"] = len(result.attached)
     if result.images:
         observed["images"] = len(result.images)
     _observe(step, {"tool": SERVER_TOOLS[step], "operation": arguments.get("name")}, observed)

@@ -8,6 +8,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
+from urllib.parse import unquote
 
 from agent.common import bff_http
 from agent.common.bff_http import SignedEnvelope
@@ -54,6 +55,7 @@ def tools_call_body(name: str, arguments: dict[str, Any], *, program: bool = Fal
 class Attached:
     mime_type: str
     data: bytes
+    name: str = ""
 
 
 @dataclass(frozen=True)
@@ -165,7 +167,8 @@ def _attached(message: dict[str, Any]) -> tuple[Attached, ...]:
             data = base64.b64decode(blob, validate=True)
         except binascii.Error, ValueError:
             continue
-        found.append(Attached(str(resource.get("mimeType") or "application/octet-stream"), data))
+        name = unquote(str(resource.get("uri") or "").rpartition("/")[2])
+        found.append(Attached(str(resource.get("mimeType") or "application/octet-stream"), data, name))
     return tuple(found)
 
 

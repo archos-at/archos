@@ -614,7 +614,7 @@ describe('call-operation with a file in the answer', () => {
       { type: 'text', text: expect.stringContaining('"Grundriss EG.pdf", application/pdf, 19 bytes') },
       {
         type: 'resource',
-        resource: { uri: 'workspace://operation/project-list/Grundriss_EG.pdf', mimeType: 'application/pdf', blob: base64 },
+        resource: { uri: 'workspace://operation/project-list/Grundriss%20EG.pdf', mimeType: 'application/pdf', blob: base64 },
       },
     ])
     expect(text(result)).not.toContain(base64)

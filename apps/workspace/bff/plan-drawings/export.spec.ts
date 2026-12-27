@@ -66,9 +66,9 @@ describe('the plan as a PDF with its drawings', () => {
 
   it('takes older drawings only from versions of this plan', async () => {
     vi.mocked(drawnVersions).mockResolvedValue([{ documentId: 'before', versionId: 'then', code: 'B' }] as Awaited<ReturnType<typeof drawnVersions>>)
-    await exportPlanDrawings(session, 'doc', { older: ['then'] })
+    await exportPlanDrawings(session, 'doc', { older: 'then' })
     expect(vi.mocked(listDrawings).mock.calls.map(([place]) => place.documentId)).toEqual(['before', 'doc'])
-    await expect(exportPlanDrawings(session, 'doc', { older: ['elsewhere'] })).rejects.toMatchObject({ details: { reason: 'not-this-document' } })
+    await expect(exportPlanDrawings(session, 'doc', { older: 'then,elsewhere' })).rejects.toMatchObject({ details: { reason: 'not-this-document' } })
   })
 
   it('marks a PDF that holds what the agent drew', async () => {
