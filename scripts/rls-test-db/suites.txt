@@ -1,4 +1,5 @@
 run          bff/site-resolution/site-resolution.integration.spec.ts
+run          bff/site-resolution/refresh.integration.spec.ts
 run          bff/db/tenant-isolation.integration.spec.ts
 run          bff/db/rls-coverage-tenant-keys.integration.spec.ts
 run          bff/bim/query.integration.spec.ts
