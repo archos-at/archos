@@ -13,7 +13,7 @@ import { hatchetEnv } from "./hatchet-env";
 import { publicSourceFetcherEnv } from "./public-source-fetcher";
 import { codeRunnerEnv } from "./code-runner";
 import { filesUrlEnv } from "./files-address";
-import { openrouterKeyEnv, openrouterSecretValues } from "./model-keys";
+import { officeModelKeysEnv, openrouterKeyEnv, openrouterSecretValues } from "./model-keys";
 import type { ModelWorkload } from "../config/app-services";
 
 export const BFF_SERVICE_NAME = "grid-ui";
@@ -310,6 +310,7 @@ export function frontendEnv(w: AppWiring): EnvVar[] {
     { name: "PROJECT_PURGE_GRACE_DAYS", value: String(APP_DEFAULTS.projectPurgeGraceDays) },
     { name: "FOLDER_PURGE_GRACE_DAYS", value: String(APP_DEFAULTS.folderPurgeGraceDays) },
     sref("OPENROUTER_API_KEY"),
+    ...officeModelKeysEnv(cfg, SECRET_NAME),
     { name: "PLATFORM_OWNER_EMAILS", value: cfg.auth.platformOwnerEmails },
     { name: "PLATFORM_ORG_EXTERNAL_ID", value: cfg.auth.platformOrgExternalId },
     { name: "DISABLE_SELF_SERVE_ORGS", value: String(cfg.auth.disableSelfServeOrgs) },
