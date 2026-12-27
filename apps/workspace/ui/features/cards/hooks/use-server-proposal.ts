@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { proposalChannelKey, proposalEventSchema, type ProposalEvent } from '@/lib/proposals/live-events'
-import type { ApplyProposalRequest, ProposedChangeKind, ProposedChangeView } from '@/lib/proposals/types'
+import type { ProposedChangeKind, ProposedChangeView } from '@/lib/proposals/types'
 import { useChannel } from '@/features/realtime/use-channel'
 import { useDecidedProposals } from '../decided-proposals'
-import { useProposalTransport } from './proposal-transport'
+import { useProposalTransport, type ApplyDecision } from './proposal-transport'
 
 export type ProposalOfKind<K extends ProposedChangeKind> = Extract<ProposedChangeView, { kind: K }>
 
@@ -25,9 +25,11 @@ export interface ServerProposal<K extends ProposedChangeKind> {
   proposal: ProposalOfKind<K> | null
   problem: ProposalProblem | null
   refusalCode: string | null
+  /** What the last request failed with, for a card that knows its reasons. */
+  failure: unknown
   busy: ProposalBusy | null
   overtaken: boolean
-  decide: (action: 'apply' | 'dismiss', body?: ApplyProposalRequest) => Promise<void>
+  decide: (action: 'apply' | 'dismiss', body?: ApplyDecision) => Promise<void>
   refresh: () => void
 }
 
@@ -52,7 +54,8 @@ export function useServerProposal<K extends ProposedChangeKind>(
   const proposal = read.status === 'loaded' ? read.proposal : null
   const failed = read.status === 'failed'
   const problem: ProposalProblem | null = failed ? 'load' : refused
-  const [refusalCode, setRefusalCode] = useState<string | null>(null)
+  const [failure, setFailure] = useState<unknown>(null)
+  const refusalCode = refused ? refusalCodeOf(failure) : null
   const [busy, setBusy] = useState<ProposalBusy | null>(null)
   const [overtaken, setOvertaken] = useState(false)
   const transport = useProposalTransport()
@@ -78,8 +81,10 @@ export function useServerProposal<K extends ProposedChangeKind>(
         const proposal = accept(response.proposal)
         setRead(proposal ? { status: 'loaded', proposal } : { status: 'failed', conflict: false })
       },
-      () => {
-        if (current) setRead({ status: 'failed', conflict: false })
+      (error: unknown) => {
+        if (!current) return
+        setFailure(error)
+        setRead({ status: 'failed', conflict: false })
       }
     )
     return () => {
@@ -115,7 +120,7 @@ export function useServerProposal<K extends ProposedChangeKind>(
   useEffect(() => {
     if (!failed) return
     const onReturn = () => {
-      if (document.visibilityState !== 'hidden') reread()
+      if (document.visibilityState !== 'hidden' && live.current.read.status === 'failed') reread()
     }
     document.addEventListener('visibilitychange', onReturn)
     window.addEventListener('focus', onReturn)
@@ -143,20 +148,20 @@ export function useServerProposal<K extends ProposedChangeKind>(
 
   const inFlight = useRef(false)
   const decide = useCallback(
-    async (action: 'apply' | 'dismiss', body?: ApplyProposalRequest): Promise<void> => {
+    async (action: 'apply' | 'dismiss', body?: ApplyDecision): Promise<void> => {
       if (inFlight.current || live.current.busy) return
       inFlight.current = true
       setRefused(null)
-      setRefusalCode(null)
+      setFailure(null)
       setBusy({ action, withBody: body !== undefined })
       try {
         const response = await (action === 'dismiss' ? transport.dismiss(proposalId) : transport.apply(proposalId, body))
         const decided = accept(response.proposal)
         if (decided) settle(decided)
         else setRefused(action)
-      } catch (failure) {
-        if (!isConflict(failure)) {
-          setRefusalCode(refusalCodeOf(failure))
+      } catch (error) {
+        setFailure(error)
+        if (!isConflict(error)) {
           setRefused(action)
           return
         }
@@ -167,7 +172,10 @@ export function useServerProposal<K extends ProposedChangeKind>(
             if (decided) settle(decided)
             else setRead({ status: 'failed', conflict: true })
           },
-          () => setRead({ status: 'failed', conflict: true })
+          (gone: unknown) => {
+            setFailure(gone)
+            setRead({ status: 'failed', conflict: true })
+          }
         )
       } finally {
         inFlight.current = false
@@ -177,5 +185,5 @@ export function useServerProposal<K extends ProposedChangeKind>(
     [proposalId, accept, settle, transport]
   )
 
-  return { proposal, problem, refusalCode, busy, overtaken, decide, refresh: reread }
+  return { proposal, problem, refusalCode, failure, busy, overtaken, decide, refresh: reread }
 }

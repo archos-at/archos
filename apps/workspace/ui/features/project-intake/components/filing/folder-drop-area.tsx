@@ -26,6 +26,7 @@ export function FolderDropTarget({
     },
     disabled,
     acceptZip: true,
+    projectFolder: true,
   })
   return (
     <div className={cn('relative', className)} {...dragHandlers}>

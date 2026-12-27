@@ -1,0 +1,13 @@
+---
+# area: answers
+# date: 2026-12-25
+improvements:
+  - >
+    Point at a number in an answer and its source below is outlined, and the
+    other way round.
+  - >
+    A source opens with its page in place, already at the cited passage.
+fixes:
+  - >
+    Sources under an answer are no longer cut off at the edge. Those without
+    room are counted, and one press shows them all.

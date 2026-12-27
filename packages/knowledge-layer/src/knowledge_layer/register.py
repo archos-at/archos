@@ -26,7 +26,8 @@ MatchMode = Literal["meaning", "exact", "regex"]
 SCOPE_PARAGRAPH = (
     "Inputs: `query`, a search query in the documents' language (topic, year), not the raw user "
     "message. `jurisdiction` names the Land whose binding editions are searched (a full name, alias or territory "
-    "id from the binding data); omitted, the project's site or the office's default. Narrow with "
+    "id from the binding data); omitted, the project's site, and without one pass it, or ask the person "
+    "where the project is. Narrow with "
     "`file_name=` (a name from the inventory, a listing or the person; a name that is not "
     "there matches nothing, so never invent one), "
     "`folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), "
@@ -454,7 +455,8 @@ _SearchJurisdiction = Annotated[
     Field(
         description=(
             "The state whose binding editions are searched (full name, alias or territory id); omitted, "
-            "this turn's project site or the office's default place. Never read from `query`; an unknown or "
+            "this turn's project site, and without one pass it, or ask the person where the project is. "
+            "Never read from `query`; an unknown or "
             "ambiguous value is refused with the accepted names."
         )
     ),

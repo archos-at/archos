@@ -61,6 +61,7 @@ const completed: Completed[] = []
 const failed: Array<{ modelId: string; runId: string; reason: string }> = []
 let rowStillHeld = true
 let replacedFiles: string[] = []
+let servedFiles: string[] = []
 
 vi.mock('./extraction-repository', () => ({
   startBimModel: async (input: unknown) => {
@@ -69,7 +70,7 @@ vi.mock('./extraction-repository', () => ({
   },
   completeBimModel: async (input: Completed) => {
     completed.push(input)
-    return rowStillHeld
+    return rowStillHeld ? { replacedFiles: servedFiles } : null
   },
   failBimModel: async (run: { modelId: string; runId: string }, _org: string, reason: string) => {
     failed.push({ modelId: run.modelId, runId: run.runId, reason })
@@ -110,6 +111,7 @@ beforeEach(() => {
   failed.length = 0
   rowStillHeld = true
   replacedFiles = []
+  servedFiles = []
   upload = text(VALID_IFC)
   uploadSize = null
   refuseType = null
@@ -183,6 +185,17 @@ describe('runBimExtraction', () => {
     await runBimExtraction(baseInput())
 
     expect(forgotten).toEqual(['old-index', 'old-source', 'old-digest'])
+  })
+
+  it('forgets the files of the version it served meanwhile only once the new one is ready', async () => {
+    servedFiles = ['served-source']
+    upload = text('this is not an IFC file')
+    await runBimExtraction(baseInput())
+    expect(forgotten).toEqual([])
+
+    upload = text(VALID_IFC)
+    await runBimExtraction(baseInput())
+    expect(forgotten).toEqual(['served-source'])
   })
 
   it('records a failure instead of throwing when the bytes are not IFC', async () => {

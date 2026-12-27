@@ -106,6 +106,7 @@ tasks:
     cmds:
       - bash scripts/checkout.sh own
       - uv sync --group dev
+      - '{{.PY}} apps/archicad-addon/tools/fetch.py tapir-schemas'
       - task: workspace:install
       - task: website:install
       - task: cms:install

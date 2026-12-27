@@ -3,6 +3,7 @@ import type { Locale } from '@/i18n/config'
 export const PUBLIC_SITE_PATHS = {
   projectMail: { de: '/e-mail-eingang/', en: '/en/project-mail/' },
   privacy: { de: '/datenschutz/', en: '/en/privacy/' },
+  security: { de: '/datensicherheit/', en: '/en/security/' },
 } as const satisfies Record<string, Record<Locale, string>>
 
 export type PublicSitePage = keyof typeof PUBLIC_SITE_PATHS

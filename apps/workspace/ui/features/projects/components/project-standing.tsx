@@ -20,7 +20,7 @@ export function ProjectStanding({ standing }: { standing: Standing }): JSX.Eleme
   const t = useTranslations(chatCopy)
   const { projectId, newDocuments, moreNew, yourPoints } = standing
   if (newDocuments.length === 0 && yourPoints === 0) return null
-  const openPoints = `/app/projects/${encodeURIComponent(projectId)}/files/open-points?assignee=${ME}`
+  const openPoints = `/app/projects/${encodeURIComponent(projectId)}/open-points?assignee=${ME}`
 
   return (
     <nav aria-label={t('standing.label')} className="flex flex-wrap justify-center gap-2" data-testid="project-standing">

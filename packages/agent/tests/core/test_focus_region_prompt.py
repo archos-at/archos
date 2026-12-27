@@ -68,6 +68,7 @@ class TestWhatItSays:
 
         assert ":place[A]{page=2 x=0.412 y=0.220 w=0.050 h=0.040}" in block
         assert "the selected place itself needs no mark" in block
+        assert ':place[A]{name="door to flat 2"' in block
         assert "`:place[" not in focus_region_block(_state(focus_file_name="A.pdf", focus_region=REGION), ["read_file"])
 
     def test_an_open_document_without_a_place_asks_for_place_marks_too(self):

@@ -265,7 +265,12 @@ async def acheck_current_organization() -> None:
     if cell is None:
         return
     organization_id = _organization_to_place(cell)
-    if not organization_id:
+    if organization_id:
+        await acheck_named_organization(organization_id)
+
+
+async def acheck_named_organization(organization_id: str) -> None:
+    if active_cell() is None:
         return
     import asyncio
 

@@ -17,10 +17,8 @@ import type { AgentDomain, ToolAnnotations } from './operation'
 import { type OperationResult, readResponseBody } from './dispatch'
 import { DEFAULT_EXCERPTS, MAX_EXCERPTS, excerptsOf, withOperationNames, FILES_BROWSE_NAMES, type ToolNames } from './door-text'
 import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
-import { resolveJurisdiction } from '@/lib/base-knowledge/context/jurisdiction'
-import { releasedJurisdictions } from '@/lib/base-knowledge/context/released-jurisdictions'
-import { knowledgeContextForJurisdiction, knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import type { KnowledgeContext } from '@/lib/base-knowledge/context/wire'
+import { JurisdictionRefusal, lawOfCall, withJurisdictionArgument } from './backend-jurisdiction'
 import { compacted } from './backend-schema'
 import { type Reads, withProjectId } from './backend-project-id'
 import { backendRefusal, refusal } from './backend-refusal'
@@ -73,8 +71,6 @@ interface Entry extends Omit<BackendOperation, 'inputSchema' | 'annotations' | '
   readonly doorArguments?: Readonly<Record<string, unknown>>
 }
 
-class JurisdictionRefusal extends Error {}
-
 const ENTRIES = [
   {
     name: 'knowledge-search',
@@ -86,7 +82,7 @@ const ENTRIES = [
       'Search the stored documents for quotable passages: the shared OIB corpus (the Austrian building guidelines), ' +
       'the project’s documents and the office shelf. Each hit is an excerpt with its document, clause and page. ' +
       'Call it for any question that needs a passage from a stored document; for a question of building law, ask law-lookup first and search here after it. Rewrite the question into a search query (topic, ' +
-      'year); the documents are mostly German, so query in the documents’ language. `jurisdiction` names the state whose binding editions are searched, by full name, alias or territory id; omitted, the project’s site or the office’s default. It is never read out of `query`; an unknown or ambiguous value is refused with the names it accepts. Narrow with `file_name` (an ' +
+      'year); the documents are mostly German, so query in the documents’ language. `jurisdiction` names the state whose binding editions are searched, by full name, alias or territory id; omitted, the project’s site. Without a project site a search of the building-law corpus (no `shelf`, or `base`) is refused until `jurisdiction` is passed; ask the person where the project is when they named no place. It is never read out of `query`; an unknown or ambiguous value is refused with the names it accepts. Narrow with `file_name` (an ' +
       'exact name as the file listing shows it), `doc_class` (a document type key such as `oib_guideline`), `title_contains` or `folder` (a ' +
       'folder path; it covers everything below it). `match: "exact"` finds every passage that contains the query literally, ' +
       'plus each matching file with its count and pages; use it for a number, a code, a name or to prove a term appears nowhere, ' +
@@ -140,7 +136,7 @@ const ENTRIES = [
       'editorial as `[~…~]`, each with its clause and page: the whole list, or with `clause` that clause and its subclauses. With the page count from ' +
       'files-browse, request every range you need in one round. A deterministic lookup, not a search. Pass ' +
       '`document` exactly as files-browse or a previous hit printed it (its id, a file name or a display title; a title with an edition ' +
-      'also answers to the work’s name, its subject in quotes or not: without an edition the one binding in the project is read, and a name two works share is refused with each candidate). `edition` names the edition of a work by its label or year; `jurisdiction` names the state whose binding editions this read is for, by full name, alias or territory id (omitted, the project’s site or the office’s default; an unknown or ambiguous value is refused with the names it accepts). Call it when you know which ' +
+      'also answers to the work’s name, its subject in quotes or not: without an edition the one binding in the project is read, and a name two works share is refused with each candidate). `edition` names the edition of a work by its label or year; `jurisdiction` names the state whose binding editions this read is for, by full name, alias or territory id (omitted, the project’s site; without one a read with no `shelf`, or `base`, is refused until it is passed; an unknown or ambiguous value is refused with the names it accepts). Call it when you know which ' +
       'document and want to know what it covers, or when a hit or a cross-reference points at a clause you have not read. ' +
       '`against`, with `clause` or `page`, returns the same clause or page from two documents verbatim with both citations; ' +
       'the model compares the wording. ' +
@@ -161,13 +157,14 @@ const ENTRIES = [
     tool: 'files_browse',
     domain: 'documents',
     summary:
-      'Read pages of the documents stored in the project and the office as files by path: browse folders and revisions, find files by name pattern, grep wording across documents',
+      'Read pages of the documents stored in the project and the office, and the project’s decisions, as files by path: browse folders and revisions, find files by name pattern, grep wording across documents',
     description:
       'Work through the office’s documents as files under mounts, the way a coding agent works through a repository: ' +
       'list a folder, see its tree and a document’s revisions, find files by name, grep the wording inside documents, read a ' +
       'document by its path. `/project/` holds ' +
       'the project’s documents (pass `projectId`), `/office/` the office shelf, `/personal/` the person’s own shelf, `/chat/` the files dropped into the ' +
-      'conversation and `/law/…` the shared building-law corpus; `how: "list"` with `path: "/"` shows the mounts there are. ' +
+      'conversation, `/law/…` the shared building-law corpus and `/decisions/` what the project decided, one Markdown file per ' +
+      'decision in its folder, written as it is read, read-only, never cited as a document; `how: "list"` with `path: "/"` shows the mounts there are. ' +
       '`how` picks what it does. `list`: one folder (`path`), its subfolders with document counts and its files with pages, ' +
       'document type, revision mark and date; `depth` 2 to 4 returns the tree below, each folder with its summary. `shelf`, ' +
       '`name_contains` (words all in the name or title), `doc_class`, an upload date (YYYY-MM-DD), `topic` and `sort: "newest"` ' +
@@ -329,7 +326,7 @@ const ENTRIES = [
       'Reads a law at its official source by explicit citation; it never parses a question. `view`: "passages" (default) fetches a law and returns the addressed provisions; ' +
       '"editions" reads the base knowledge’s binding data for a work in a state without a search. `instrument`: the law’s title, a document number or an official URL; for editions the work’s title or designation. Put sections in `provisions`, not here. ' +
       '`provisions`: explicit citations in the law’s language, up to six (e.g. `§ 63`, `§ 63 Abs 1` or `§§ 75 and 81`); each is cut out by number and subsection; omitted with a law that has sections returns its table of contents as an index, never a guess; a provision not printed is named with why. ' +
-      '`query`: search words, answered with the text of the provisions that hold every one of them, in `instrument` when it is named and else in all law in force; one word the law itself uses finds most, and it is never parsed for a section, date or state. `jurisdiction`: the state or province, or the country for national law (a full name, alias or territory id); omitted, this turn’s project site or the office’s default; an unknown or ambiguous value is refused with the names it accepts. ' +
+      '`query`: search words, answered with the text of the provisions that hold every one of them, in `instrument` when it is named and else in all law in force; one word the law itself uses finds most, and it is never parsed for a section, date or state. `jurisdiction`: the state or province, or the country for national law (a full name, alias or territory id); omitted, this turn’s project site, and without one the call is refused until it is passed; an unknown or ambiguous value is refused with the names it accepts. ' +
       '`as_of`: YYYY-MM-DD, the version in force that day; today or later reads today’s text and says so, a past day reads only that day’s versions (a miss rather than today’s text). `application`: only for case law, gazettes, drafts or decrees, by the database’s collection id; default statutes. ' +
       'Returns numbered passages under their law, each with its id, clause, version day and whether it is in force today, and text in lines that start with `> `; a script-run `sources` holds the same records. "editions" answers with the binding rows and periods for that state and day. A miss says what was searched, which state was assumed and from where, what matched but was not read, and one concrete retry.',
     reads: 'law',
@@ -366,7 +363,8 @@ function build(entry: Entry): BackendOperation {
   const dropped = new Set(STATUS_ONLY_ARGUMENTS)
   const own = withoutPythonDocstring(withoutArguments(compacted(tool.inputSchema), dropped))
   const { openWorld, doorArguments, ...declared } = entry
-  const withDoor = doorArguments ? { ...own, properties: { ...own.properties, ...doorArguments } } : own
+  const placed = entry.resolvesJurisdiction ? withJurisdictionArgument(own) : own
+  const withDoor = doorArguments ? { ...placed, properties: { ...placed.properties, ...doorArguments } } : placed
   const inputSchema = entry.shelfWord ? withShelfSchema(withDoor) : withDoor
   return {
     ...declared,
@@ -425,18 +423,6 @@ function otherProjectRefusal(name: string, own: string | null): OperationResult 
   )
 }
 
-async function contextForJurisdiction(
-  organizationId: string,
-  projectId: string | null,
-  turnContext: KnowledgeContext,
-  territoryId: string
-): Promise<KnowledgeContext> {
-  const leaf = turnContext.gate?.leaves?.[0]
-  const chain = leaf ? (turnContext.chains?.[leaf.territoryId] ?? []) : []
-  if (leaf?.basis === 'project' && (leaf.territoryId === territoryId || chain.includes(territoryId))) return turnContext
-  return knowledgeContextForJurisdiction(organizationId, projectId, territoryId)
-}
-
 export async function callBackendOperation(
   name: string,
   args: Record<string, unknown>,
@@ -483,17 +469,11 @@ export async function callBackendOperation(
         ? forwardedHeaders(turn.signed)
         : await signedEnvelopeHeaders(session, secret, { projectId, kind: options.kind, ...(options.ownShelf ? { ownShelf: true } : {}) })
       if (!op.readsKnowledgeContext) return { envelope }
-      const turnContext = await knowledgeContextForTurn(session.organizationId, projectId ?? null, undefined, null, 'operation')
-      const token = op.resolvesJurisdiction && typeof args.jurisdiction === 'string' ? args.jurisdiction.trim() : ''
-      if (!token) return { envelope, knowledgeContext: turnContext }
-      const resolved = resolveJurisdiction(await releasedJurisdictions(session.organizationId), turnContext, token)
-      if (!resolved.ok) throw new JurisdictionRefusal(resolved.message)
-      const jurisdiction = resolved.jurisdiction.territoryId
-      return { envelope, jurisdiction, knowledgeContext: await contextForJurisdiction(session.organizationId, projectId ?? null, turnContext, jurisdiction) }
+      return { envelope, ...(await lawOfCall(op, args, session.organizationId, projectId ?? null)) }
     })
   } catch (error) {
     if (error instanceof JurisdictionRefusal)
-      return refusal(400, 'invalid_jurisdiction', error.message)
+      return refusal(400, error.code, error.message)
     if (error instanceof TurnBudgetExhaustedError)
       return refusal(429, 'budget_exhausted', error.message)
     if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {

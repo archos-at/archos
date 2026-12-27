@@ -4,18 +4,20 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 
 vi.mock('./inbox-asked', () => ({ listOpenAskedBy: vi.fn(), findOpenAskedBy: vi.fn(), remindOfAsked: vi.fn() }))
+vi.mock('@/lib/project-decisions/reminders', () => ({ decisionsAwaitedBy: vi.fn(async () => []), remindOfDecision: vi.fn() }))
 vi.mock('@/lib/drawing-reviews/unanswered-guests', () => ({ listUnansweredGuests: vi.fn(async () => []) }))
 vi.mock('./inbox-target-access', async (importOriginal) => ({ ...(await importOriginal<typeof import('./inbox-target-access')>()), resolveTargets: vi.fn() }))
 vi.mock('@/lib/projects/repository', () => ({ listProjectNamesInOrg: vi.fn(async () => new Map()) }))
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn(async (_org: string, ids: string[]) => new Map(ids.map((id) => [id, { userId: id, name: id.toUpperCase() }]))) }))
 vi.mock('@/lib/events/bus', () => ({ publishToUser: vi.fn() }))
 vi.mock('@/lib/push/enqueue', () => ({ enqueueInboxPushes: vi.fn() }))
-vi.mock('@/lib/authz/feature-flags', () => ({ isCollaborationEnabled: () => true }))
+vi.mock('@/lib/authz/feature-flags', () => ({ isCollaborationEnabled: () => true, isDecisionLogEnabled: () => true }))
 
 import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
-import { listOpenAskedBy } from './inbox-asked'
+import { findOpenAskedBy, listOpenAskedBy, remindOfAsked } from './inbox-asked'
 import { resolveTargets, targetKey } from './inbox-target-access'
-import { listWaitingOn } from './inbox-waiting'
+import { decisionsAwaitedBy, remindOfDecision } from '@/lib/project-decisions/reminders'
+import { listWaitingOn, remindWaitingOn } from './inbox-waiting'
 import { reachable, row, session } from './service.fixtures'
 
 const HOUR = 3_600_000
@@ -53,4 +55,35 @@ it('asks again at most once a day, and a day that has passed is no promise', asy
   answered([request('a', 'jakob', { snoozedUntil: new Date(Date.now() - HOUR) }), request('b', 'anna', { groupKey: 'g2', payload: { remindedOn: today } })])
   const { waiting } = await listWaitingOn(session)
   expect(waiting.map((entry) => [entry.id, entry.canRemind, entry.people[0]?.promisedFor])).toEqual([['a', true, null], ['b', false, null]])
+})
+
+it('lists each decision that waits with its sentence, not the one entry that gathers them for whoever is asked', async () => {
+  const today = calendarDayIn(OFFICE_TIME_ZONE, new Date())
+  const decision = { projectId: 'p1', askedUserId: 'jakob', createdAt: new Date(Date.now() - 48 * HOUR), remindedAt: null, promisedFor: null }
+  answered([request('gathered', 'jakob', { type: 'decision.confirm_requested', resourceType: 'project', resourceId: 'p1' })])
+  vi.mocked(decisionsAwaitedBy).mockResolvedValue([
+    { ...decision, id: 'dec-1', number: 12, folder: 'Dach', statement: 'Attika 1,10 m' },
+    { ...decision, id: 'dec-2', number: 13, folder: null, statement: 'Sockel in Beton', remindedAt: new Date() },
+  ])
+  const { waiting } = await listWaitingOn(session)
+  expect(waiting.map(({ id, excerpt, canRemind, remindedOn }) => [id, excerpt, canRemind, remindedOn])).toEqual([
+    ['dec-1', 'Attika 1,10 m', true, null],
+    ['dec-2', 'Sockel in Beton', false, today],
+  ])
+  expect(waiting[0]).toMatchObject({ href: '/app/projects/p1/files/decisions/Dach/12', people: [{ name: 'JAKOB' }] })
+})
+
+it('reminds of a decision by its own id, and knows no other', async () => {
+  vi.mocked(remindOfDecision).mockResolvedValueOnce({ reminded: 1 }).mockResolvedValueOnce(null)
+  expect(await remindWaitingOn(session, 'dec-1')).toEqual({ reminded: 1 })
+  await expect(remindWaitingOn(session, 'elsewhere')).rejects.toMatchObject({ status: 404 })
+})
+
+it('passes the note on with the decision, and refuses one nobody would read', async () => {
+  vi.mocked(remindOfDecision).mockResolvedValueOnce({ reminded: 1 })
+  await remindWaitingOn(session, 'dec-1', { note: 'Der Tischler bestellt am Montag' })
+  expect(remindOfDecision).toHaveBeenLastCalledWith(session, 'dec-1', { note: 'Der Tischler bestellt am Montag' })
+  vi.mocked(findOpenAskedBy).mockResolvedValueOnce(request('a', 'jakob'))
+  await expect(remindWaitingOn(session, 'a', { note: 'Bitte heute' })).rejects.toMatchObject({ status: 422 })
+  expect(remindOfAsked).not.toHaveBeenCalled()
 })

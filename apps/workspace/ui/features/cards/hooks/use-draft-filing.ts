@@ -73,10 +73,10 @@ function projectChangeOf(error: unknown): ProjectChange | null {
   return { versionNumber: typeof details.versionNumber === 'number' ? details.versionNumber : null }
 }
 
-function confidentialSourcesOf(error: unknown): ConfidentialSource[] | null {
-  const details = errorDetails(error, 409)
-  if (details?.reason !== 'confidential-release' || !Array.isArray(details.sources)) return null
-  return details.sources.filter(
+export function confidentialSourcesIn(details: unknown): ConfidentialSource[] | null {
+  const { reason, sources } = (details ?? {}) as { reason?: unknown; sources?: unknown }
+  if (reason !== 'confidential-release' || !Array.isArray(sources)) return null
+  return sources.filter(
     (source): source is ConfidentialSource =>
       typeof source === 'object' &&
       source !== null &&
@@ -207,7 +207,7 @@ export function useDraftFiling({
         setConflict(row)
         return 'conflict'
       }
-      const confidential = confidentialSourcesOf(fileError)
+      const confidential = confidentialSourcesIn(errorDetails(fileError, 409))
       if (confidential) {
         setReleaseSources(confidential)
         setReleaseRequest((request) => request + 1)

@@ -42,6 +42,7 @@ from .quote_patch import patch_quotes
 from .quote_patch import select as select_quotes
 from .retrieval_attempts import _passage_lookup_attempted
 from .retrieval_attempts import _require_retrieval
+from .retrieval_attempts import project_read
 
 logger = logging.getLogger(__name__)
 
@@ -269,7 +270,7 @@ def _held_to_dialect(content: str, meta: AnswerMeta | None) -> DialectResult:
 
 
 def _lookup_found_nothing(sources: Sequence[SourceEntry], turn: Sequence[Any], tools: Sequence[BaseTool]) -> bool:
-    if any(not is_look_place(source) for source in sources):
+    if any(not is_look_place(source) for source in sources) or project_read(turn):
         return False
     return _require_retrieval(_passage_lookup_attempted(turn), tools)
 

@@ -16,7 +16,8 @@ ui_env() {
     WORKOS_COOKIE_PASSWORD="$LOCAL_STACK_COOKIE_PASSWORD"
     NEXT_PUBLIC_WORKOS_REDIRECT_URI="$UI_URL/api/auth/callback" WORKOS_REDIRECT_URI="$UI_URL/api/auth/callback"
     WORKOS_API_HOSTNAME=127.0.0.1 WORKOS_API_HTTPS=false WORKOS_API_PORT="$LOCAL_STACK_WORKOS_PORT"
-    LOCAL_STACK_WORKOS_ORIGIN="$WORKOS_URL" NODE_OPTIONS="${NODE_OPTIONS:-} --require $STACK_SCRIPTS/workos-redirect.cjs" "${provider[@]}")
+    LOCAL_STACK_WORKOS_ORIGIN="$WORKOS_URL" NODE_OPTIONS="${NODE_OPTIONS:-} --require $STACK_SCRIPTS/workos-redirect.cjs" "${provider[@]}"
+    CAD_RELEASE_URL="${CAD_RELEASE_URL:-}")
 }
 
 # Every page imports the release notes, and git holds only their sources.

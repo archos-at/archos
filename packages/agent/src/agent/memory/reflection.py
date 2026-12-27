@@ -27,10 +27,11 @@ from agent.memory.notes import forget_personal_memory_item
 from agent.memory.notes import insert_memory_item
 from agent.memory.notes import insert_personal_memory_item
 from agent.memory.reflection_prompt import MAX_NEW_ITEMS
-from agent.memory.reflection_prompt import REFLECTION_SYSTEM_PROMPT
+from agent.memory.reflection_prompt import reflection_system_prompt
 from agent.memory.restriction import RestrictionDecision
 from agent.memory.restriction import RestrictionEvidence
 from agent.memory.restriction import restriction_decisions
+from agent.turn.context_parts import DECISION_LOG_HEADER
 
 logger = logging.getLogger(__name__)
 
@@ -90,9 +91,9 @@ class _ReflectionFinding(BaseModel):
     )
     kind: Literal["decision", "constraint", "open_question", "derived_fact", "preference", "profile"] = Field(
         description=(
-            "Finding category. About the person: 'preference' or 'profile'. About the project: 'decision', "
-            "'constraint', 'open_question', 'derived_fact', or 'preference' for how the team wants the "
-            "assistant to work on this project."
+            "Finding category. About the person: 'preference' or 'profile'. About the project: 'constraint', "
+            "'open_question', 'derived_fact', 'preference' for how the team wants the assistant to work on "
+            "this project, or 'decision' where the instructions name it."
         )
     )
     content: str = Field(
@@ -182,8 +183,16 @@ def _normalize(text: str) -> str:
 _DIGEST_ENTRY_RE = re.compile(r'^\s*-\s*\[[^\]]*\]\s*"(.*)"\s*$')
 
 
+DECISION_LOG_ENTRY = "- [No. "
+
+
+def _keeps_decision_log(memory_digest: str | None) -> bool:
+    return DECISION_LOG_HEADER in (memory_digest or "").splitlines()
+
+
 def _digest_entry_contents(memory_digest: str | None) -> frozenset[str]:
-    matches = (_DIGEST_ENTRY_RE.match(line) for line in (memory_digest or "").splitlines())
+    notes = (line for line in (memory_digest or "").splitlines() if not line.startswith(DECISION_LOG_ENTRY))
+    matches = (_DIGEST_ENTRY_RE.match(line) for line in notes)
     return frozenset(filter(None, (_normalize(match.group(1)) for match in matches if match)))
 
 
@@ -223,6 +232,7 @@ def _finding_from_entry(
     *,
     normalized_digest: str,
     digest_entries: frozenset[str],
+    decisions_are_logged: bool = False,
     normalized_personal: str = "",
     can_write_personal: bool = False,
     personal_entries: frozenset[str] = frozenset(),
@@ -248,6 +258,9 @@ def _finding_from_entry(
         return None
     if finding.kind == "profile":
         return None
+    if finding.kind == "decision" and decisions_are_logged and not finding.supersedes:
+        logger.info("Memory reflection: a new decision goes to the decision log, where a person stands behind it")
+        return None
     if looks_like_personal_data(finding.content):
         logger.warning("Memory reflection: dropped a %s finding matching a PII/secret pattern", finding.kind)
         return None
@@ -267,6 +280,7 @@ def _sanitize_findings(
     checks = {
         "normalized_digest": _normalize(memory_digest or ""),
         "digest_entries": _digest_entry_contents(memory_digest),
+        "decisions_are_logged": _keeps_decision_log(memory_digest),
         "normalized_personal": _normalize(personal_memory or ""),
         "can_write_personal": can_write_personal,
         "personal_entries": _digest_entry_contents(personal_memory),
@@ -398,7 +412,7 @@ async def run_memory_reflection(
         logger.info("Memory reflection: no signed envelope names the person, so nothing can be written")
         return []
     messages = [
-        SystemMessage(content=REFLECTION_SYSTEM_PROMPT),
+        SystemMessage(content=reflection_system_prompt(decisions_are_logged=_keeps_decision_log(memory_digest))),
         HumanMessage(content=_build_user_prompt(query, answer, memory_digest, personal_memory)),
     ]
     parsed = extract_json(await structured_reply(llm, messages, ReflectionOutput))

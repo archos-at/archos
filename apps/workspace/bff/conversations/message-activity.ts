@@ -23,20 +23,30 @@ interface FanOutInput {
   title?: string | null
 }
 
+type ChatPeople = Pick<FanOutInput, 'shared' | 'organizationId' | 'conversationId' | 'visibility' | 'ownerUserId'>
+
+const isSharedChat = async ({ shared, visibility, conversationId }: ChatPeople): Promise<boolean> =>
+  shared ?? isShared(visibility, visibility === 'private' ? await countGrantsForResource('conversation', conversationId) : 0)
+
+/** A message everybody already has now says more, such as the answer to its question. */
+export async function announceChangedMessage(input: ChatPeople & { row: Message }): Promise<void> {
+  const { organizationId, conversationId, ownerUserId, row } = input
+  try {
+    const people = (await isSharedChat(input))
+      ? await resolveParticipants(organizationId, 'conversation', conversationId)
+      : [ownerUserId]
+    await publishToUsers(people, { kind: 'conversation.message', conversationId, authorUserId: row.authorUserId, messageId: row.id })
+  } catch (error) {
+    console.warn('[conversations] announcing a changed message failed (non-fatal):', error)
+  }
+}
+
 export async function fanOutMessageActivity(input: FanOutInput): Promise<void> {
   const { organizationId, conversationId, actorUserId } = input
   if (input.rows.length === 0) return
 
   try {
-    const shared =
-      input.shared ??
-      isShared(
-        input.visibility,
-        input.visibility === 'private'
-          ? await countGrantsForResource('conversation', conversationId)
-          : 0
-      )
-    if (!shared) {
+    if (!(await isSharedChat(input))) {
       for (const row of input.rows) {
         await publishToUsers([input.ownerUserId], { kind: 'conversation.message', conversationId, authorUserId: row.authorUserId, messageId: row.id })
       }

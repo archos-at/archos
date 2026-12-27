@@ -131,7 +131,15 @@ export const canvasBudget = (): number => maxCanvasPixels(isCoarsePointer())
 
 export const screenRatio = (): number => devicePixelRatioOf(typeof window === 'undefined' ? 1 : window.devicePixelRatio)
 
-export type LoadState = 'loading' | 'ready' | 'failed' | 'locked' | 'wrong-password'
+export type LoadState = 'loading' | 'ready' | 'failed' | 'missing' | 'locked' | 'wrong-password'
+
+export const didNotOpen = (state: LoadState): boolean => state === 'failed' || state === 'missing'
+
+export const notFoundState = (error: unknown): 'missing' | null => {
+  if (typeof error !== 'object' || error === null) return null
+  const { name, missing } = error as { name?: unknown; missing?: unknown }
+  return name === 'ResponseException' && missing === true ? 'missing' : null
+}
 
 export const passwordState = (error: unknown): 'locked' | 'wrong-password' | null => {
   if (typeof error !== 'object' || error === null) return null

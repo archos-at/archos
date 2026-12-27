@@ -90,6 +90,7 @@ vi.mock('@/lib/mentions/repository', () => ({
 vi.mock('@/lib/inbox/repository', () => ({
   INBOX_LIST_LIMIT: 50,
   archiveInboxItem: vi.fn(),
+  findInboxItemForRecipient: vi.fn(async () => null),
   countInboxBadge: vi.fn(),
   listInboxItems: vi.fn(),
   countInboxFilters: vi.fn(async () => ({ requests: 0, news: 0, unread: 0 })),

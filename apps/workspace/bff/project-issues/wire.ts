@@ -97,4 +97,4 @@ export type IssueAssignee = z.infer<typeof issueAssigneeSchema>
 export const ISSUE_PARAM = 'issue'
 
 export const projectIssueHref = (projectId: string, issueId: string): string =>
-  `/app/projects/${encodeURIComponent(projectId)}/files/open-points?${ISSUE_PARAM}=${encodeURIComponent(issueId)}`
+  `/app/projects/${encodeURIComponent(projectId)}/open-points?${ISSUE_PARAM}=${encodeURIComponent(issueId)}`

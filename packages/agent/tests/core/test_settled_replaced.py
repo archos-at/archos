@@ -52,7 +52,7 @@ def workflow(monkeypatch):
     monkeypatch.setattr(cr.RequestContext, "from_context", staticmethod(lambda: None))
     monkeypatch.setattr(cr, "extract_turn_inputs", lambda _q: TurnInputs("q", [], None, None))
     monkeypatch.setattr(cr, "get_scoped_collections_from_context", lambda: None)
-    monkeypatch.setattr(cr, "documents_loading_step", lambda _shelves: None)
+    monkeypatch.setattr(cr, "turn_setup_step", lambda _shelves, **_: None)
     monkeypatch.setattr(cr, "turn_identity", lambda *_a: None)
     monkeypatch.setattr(cr, "track_agent_profile", lambda **_kw: contextlib.nullcontext())
     monkeypatch.setattr(cr, "_prepare_turn", prepare)

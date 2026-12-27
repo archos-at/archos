@@ -3,7 +3,7 @@
  */
 import { describe, test, expect } from 'vitest'
 
-import { railSections } from './project-sections'
+import { isSectionPathActive, railSections } from './project-sections'
 import type { RailSide } from './rail-side'
 import { PERSONAL_SIDE } from './shell-side'
 import {
@@ -69,6 +69,16 @@ describe('jumpTargets', () => {
 })
 
 describe('resolveJump', () => {
+  test('the open points keep their key without a line in the side bar', () => {
+    expect(railSections(ALL).map(({ key }) => key)).not.toContain('openPoints')
+    expect(resolveJump('l', ALL, { mode: 'project', projectId: 'p1' })).toBe('/app/projects/p1/open-points')
+  })
+
+  test('the open points belong to the files: their line stays marked there', () => {
+    const marked = railSections(ALL).filter((section) => isSectionPathActive(section, '/app/projects/p1', '/app/projects/p1/open-points'))
+    expect(marked.map(({ key }) => key)).toEqual(['files'])
+  })
+
   test('project sections resolve to null without a project', () => {
     expect(resolveJump('f', ALL, null)).toBeNull()
     expect(resolveJump('c', ALL, null)).toBeNull()

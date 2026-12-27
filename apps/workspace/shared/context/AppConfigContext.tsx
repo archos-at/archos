@@ -11,6 +11,8 @@ export interface FileUploadConfig {
   maxTotalSize: number
   maxFileCount: number
   imageUploadBlockedReason?: 'vlm-unavailable' | null
+  /** A project takes the formats it only keeps, such as DWG. */
+  projectFormats?: boolean
 }
 
 export interface AppConfig {

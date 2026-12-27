@@ -1,6 +1,6 @@
 import 'server-only'
 import type { AuthorizedSession, UserSession } from '@/lib/auth/types'
-import { isCollaborationEnabled } from '@/lib/authz/feature-flags'
+import { isCollaborationEnabled, isDecisionLogEnabled } from '@/lib/authz/feature-flags'
 import { getPlatformOrganizationId, hasPlatformPermission } from '@/lib/authz/platform'
 import type { InboxItemType } from '@/lib/db/schema/inbox'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -9,7 +9,7 @@ import { PLATFORM_INBOX_PERMISSION, platformInboxTypes, visibleInboxTypes } from
 import type { InboxBadgeCounts, InboxCounts } from './types'
 
 function typesVisibleTo(session: Pick<UserSession, 'featureFlags'>): InboxItemType[] {
-  return visibleInboxTypes(isCollaborationEnabled(session))
+  return visibleInboxTypes(isCollaborationEnabled(session), isDecisionLogEnabled(session))
 }
 
 export interface InboxLane {

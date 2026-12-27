@@ -19,6 +19,7 @@ import { PRODUCT_NAME } from '@/lib/brand'
 import { isSitePhoto } from '@/lib/annotations/site-photo-subject'
 import { inferDocumentKind, namedAsDrawing } from '../../document-kind'
 import { useDocumentActions } from '../document-actions'
+import { isModelRead } from '../../lib/in-flight-wording'
 import { isCitable, isCitableStatus, isNeverIndexed, isSettlingStatus } from '../document-status'
 import { useFileFacts } from '../../hooks/use-file-facts'
 import { useFilePreviewStore } from '../../stores/file-preview-store'
@@ -43,6 +44,8 @@ import { measuresOn, type ViewLayout } from './view-layout'
 import { useAskedAreaShown, usePlanFrame } from './plan-frame'
 import { usePlanAnswer, usePlanRevision } from './plan-answer'
 import { useCanvasBeside, useViewerTargetShown } from './use-view-links'
+import { useIsComparisonSentTo } from '@/features/chat/compared-on-plan'
+import { usePlanComparison } from './plan-comparison'
 import { useAnswerDraftHold, useBroughtAnswerMark } from './answer-draft-hold'
 import {
   dropAskFrame,
@@ -125,7 +128,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
       : null
   const showIndexedSection = !isNeverIndexed(file)
   const indexedReady = showIndexedSection && isCitableStatus(file.status)
-  const indexedPending = showIndexedSection && isSettlingStatus(file.status)
+  const indexedPending = showIndexedSection && isSettlingStatus(file.status) && !isModelRead(file.inFlight)
   const showIndexedHeading = indexedReady || indexedPending
   const discussHint =
     file.authoredBy && file.authoredBy !== 'user' && isNeverIndexed(file) ? t('authorship.notInKnowledge') : undefined
@@ -270,8 +273,9 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     if (parked) dropAskFrame(file.id)
   }, [parked, file.id])
   const viewerTarget = useFilePreviewStore((state) => (state.viewerTarget?.fileId === file.id ? state.viewerTarget : null))
+  const isSentTo = useIsComparisonSentTo(file.id)
   const answerRevision = usePlanRevision(file.id, {
-    enabled: chatHosted && reviewEnabled,
+    enabled: (chatHosted || isSentTo) && reviewEnabled,
     olderShown: review.revisions.isCurrent ? null : review.revisions.shown,
   })
   const answer = usePlanAnswer(file.id, {
@@ -280,6 +284,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     revision: answerRevision,
     targeted: viewerTarget !== null || plan.linkedLocus.page !== null || review.selectedId !== null,
   })
+  const comparison = usePlanComparison(file.id, { enabled: (chatHosted || isSentTo) && reviewEnabled, visible: opened, look: plan.look, revision: answerRevision })
   const asked = useAskedAreaShown(file.id, { besideChat: chatHosted, answer, revision: answerRevision })
   const frame = usePlanFrame({
     documentId: file.id,
@@ -309,7 +314,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const reportPage = (page: number) => setReported((held) => (held?.file === file.id && held.page === page ? held : { file: file.id, page }))
   const sentTo = shownPage === 'turning' ? null : (shownPage ?? plan.linkedLocus.page ?? shownFinding?.page ?? null)
   const viewPage = reported?.page ?? sentTo ?? 1
-  const fileView = useFileView({ review, calibration, frame, rooms, arm: plan.arm, page: viewPage })
+  const fileView = useFileView({ review, calibration, frame, rooms, arm: plan.arm, page: viewPage, answer })
   const modelProjectId = scope === 'officeShelf' ? null : (projectId ?? null)
   const modelLinkRoute = useMemo<ModelLinkRoute>(
     () => (scope === 'officeShelf' ? 'officeShelf' : scope === 'files' && projectId ? { projectId } : null),
@@ -422,10 +427,10 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   useCanvasBeside(chatHosted && visible && !parked, file, stepBack)
   const openModelTool = useCallback(
     (tool: ModelTool) => {
-      if (narrow) setDetailsOpen(false)
+      setDetailsOpen(false)
       openTool(tool)
     },
-    [narrow, setDetailsOpen, openTool]
+    [setDetailsOpen, openTool]
   )
   const { draft: cardDraft, selectedId: cardMark } = discussion
   useEffect(() => {
@@ -606,6 +611,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     rooms,
     frame,
     answer,
+    comparison,
     askAbout,
     askPassage: canAskHeld && isText ? askAbout : null,
     cited: isText ? citedPlace(viewerTarget, plan.linkedLocus) : null,

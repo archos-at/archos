@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-26
+fixes:
+  - >
+    Docking the ARCHOS window left or right of the plan from the ARCHOS menu in Archicad works again. Archicad
+    answered that ARCHOS cannot dock here, although it could.

@@ -4,7 +4,6 @@ import { intakeDefinitionIn } from '@/lib/project-profile/intake-words'
 import type { ProjectIntakeQuestion } from '@/lib/project-profile/intake-types'
 import { formatIntakeAnswer, labelForProfileKey } from '@/lib/project-profile/intake-vocabulary'
 import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
-import { OIB_EDITIONS } from '@/lib/project-experience/vocabulary'
 import type { Need } from '@/lib/project-intake/types'
 
 const WRITTEN_KEY = /^\/(?:facts|goals)\/([^/]+)/
@@ -27,7 +26,6 @@ function questionFor(baseKey: string, locale: Locale): ProjectIntakeQuestion | u
 export const baseKeyOf = (key: string): string => key.split('@')[0]
 
 export function questionForKey(key: string, locale: Locale): ProjectIntakeQuestion | undefined {
-  if (baseKeyOf(key) === 'oib_edition') return oibEditionQuestion(key, locale)
   const question = questionFor(baseKeyOf(key), locale)
   if (!question) return undefined
   const type = question.type === 'number_tri' ? 'number' : question.type === 'yes_no_open' ? 'boolean' : question.type
@@ -39,15 +37,6 @@ export function questionForKey(key: string, locale: Locale): ProjectIntakeQuesti
     ...(question.unit ? { unit: question.unit } : {}),
     ...(question.placeholder ? { placeholder: question.placeholder } : {}),
     ...(question.options ? { options: question.options } : {}),
-  }
-}
-
-function oibEditionQuestion(key: string, locale: Locale): ProjectIntakeQuestion {
-  return {
-    id: key,
-    label: labelForProfileKey(intakeDefinitionIn(locale), key),
-    type: 'single_select',
-    options: OIB_EDITIONS.map((year) => ({ value: year, label: year })),
   }
 }
 

@@ -129,7 +129,7 @@ describe('listVisibleConversations — scoped to a project', () => {
 
     const { sql, params } = onlyQuery()
     expect(sql).toContain('order by "conversations"."updated_at" desc')
-    expect(sql).toContain('limit $12')
+    expect(sql).toContain(`limit $${params.length}`)
     expect(params.at(-1)).toBe(CONVERSATION_LIST_LIMIT)
   })
 })

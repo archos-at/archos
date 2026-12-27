@@ -189,7 +189,7 @@ export const fileDraftBodySchema = z
       .string()
       .min(1)
       .max(500)
-      .describe('The draft’s path as its card names it (`/drafts/<name>.<ext>`): Markdown, .docx, .xlsx, .pptx, .pdf, .svg or .png.'),
+      .describe('The draft’s path as its card names it (`/drafts/<name>.<ext>`): Markdown, .docx, .xlsx, .pptx, .pdf, .svg, .png or .dxf.'),
     title: z.string().max(500).optional().describe('The document’s title; omitted, taken from the draft.'),
     force: z
       .boolean()

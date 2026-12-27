@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-23
+fixes:
+  - >
+    On a change to your Archicad model, the line naming the rooms that are updated along with it had a square in
+    front that looked like a box to tick. It now has the same link sign as the other elements that go along.

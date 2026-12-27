@@ -46,7 +46,13 @@ def test_a_ui_change_runs_the_specs_bun_finds_from_the_merge_base_and_those_that
     verify_plan, filters
 ) -> None:
     decided = verify_plan.plan(["apps/workspace/ui/features/tasks/components/run-ledger.tsx"], filters, READERS)
-    assert decided.tasks == ("lint:changed", "workspace:lint", "workspace:types", verify_plan.UI_CHANGED)
+    assert decided.tasks == (
+        "lint:changed",
+        "workspace:lint",
+        "workspace:types",
+        "workspace:blast-radius",
+        verify_plan.UI_CHANGED,
+    )
     assert decided.ui_specs == ("tests/english-names.spec.ts",)
     run = verify_plan.command("task", verify_plan.dataclasses.replace(decided, merge_base="abc123"))
     assert run[-2:] == ["BASE=abc123", "SPECS=tests/english-names.spec.ts"]
@@ -117,21 +123,21 @@ def test_test_files_naming_a_changed_input_ride_along(verify_plan, filters) -> N
 
 
 def test_a_config_only_a_generator_reads_runs_what_holds_the_generator(verify_plan, filters) -> None:
-    changed = ["configs/product-features.yaml"]
-    tests = {"tests/test_feature_map.py": "REPO_ROOT / 'scripts' / 'generate' / 'feature_views.py'"}
-    code = {"scripts/generate/feature_views.py": "REGISTRY = ROOT / 'configs' / 'product-features.yaml'"}
+    changed = ["configs/subprocessors/attio.yaml"]
+    tests = {"tests/test_subprocessor_pages.py": "REPO_ROOT / 'scripts' / 'generate' / 'subprocessor_pages.py'"}
+    code = {"scripts/generate/subprocessor_pages.py": "REGISTRY = ROOT / 'configs' / 'subprocessors' / 'attio.yaml'"}
     decided = verify_plan.plan(changed, filters, READERS, tests, code)
     assert "be:verify:affected" in decided.tasks
-    assert decided.py_extra == ("tests/test_feature_map.py",)
+    assert decided.py_extra == ("tests/test_subprocessor_pages.py",)
     assert "be:verify:fast" in verify_plan.plan(changed, filters, READERS, tests).tasks
 
 
 def test_a_script_runs_the_tests_that_reach_it(verify_plan, filters) -> None:
-    changed = ["scripts/generate/feature_views.py"]
-    tests = {"tests/test_feature_map.py": "REPO_ROOT / 'scripts' / 'generate' / 'feature_views.py'"}
+    changed = ["scripts/generate/subprocessor_pages.py"]
+    tests = {"tests/test_subprocessor_pages.py": "REPO_ROOT / 'scripts' / 'generate' / 'subprocessor_pages.py'"}
     decided = verify_plan.plan(changed, filters, READERS, tests, runners={changed[0]: ""})
     assert "be:verify:affected" in decided.tasks
-    assert decided.py_extra == ("tests/test_feature_map.py",)
+    assert decided.py_extra == ("tests/test_subprocessor_pages.py",)
     assert "be:verify:fast" in verify_plan.plan(changed, filters, READERS, tests).tasks
 
 

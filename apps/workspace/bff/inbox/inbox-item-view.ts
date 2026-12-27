@@ -77,6 +77,7 @@ export function toItemView(
     marksRevision: access ? coerceCount(payload.marksRevision ?? payload.marksFassung) : null,
     changes: access ? coerceCount(payload.changes) : null,
     guarded: access ? coerceCount(payload.guarded) : null,
+    waiting: access ? coerceCount(payload.waiting) : null,
     uploadReport: access ? parseUploadReport(payload.report) : null,
     answerIn,
     pilotiWakes: answerIn === 'row' && answers.wakesOn,

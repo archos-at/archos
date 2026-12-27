@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -40,9 +41,12 @@ export interface I18nProviderProps {
 export function I18nProvider({ initialLocale, children }: I18nProviderProps): ReactNode {
   const [locale, setLocaleState] = useState<Locale>(initialLocale)
 
+  useEffect(() => {
+    writeLocaleCookie(locale)
+  }, [locale])
+
   const setLocale = useCallback((next: Locale): void => {
     setLocaleState(next)
-    writeLocaleCookie(next)
     if (typeof document !== 'undefined') {
       document.documentElement.lang = next
     }

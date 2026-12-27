@@ -9,7 +9,7 @@ const facts = (over: Partial<Omit<FileViewFacts, 'tape'>> = {}, tape: Partial<Ta
   scale: { setting: false, shown: false, canCalibrate: false },
   unscaled: false,
   frameHeld: false,
-  selected: { frame: false, annotation: false, room: false },
+  selected: { frame: false, annotation: false, room: false, place: false },
   ...over,
   tape: { mode: 'drawn', phase: 'placing', points: [], reading: null, ...tape },
 })
@@ -70,7 +70,7 @@ describe('the tool in hand', () => {
 
   it('lets marks and rooms take a press only with nothing in hand and no card open, whatever is selected', () => {
     expect(looking(fileViewOf(facts()))).toBe(true)
-    expect(looking(fileViewOf(facts({ selected: { frame: true, annotation: true, room: true } })))).toBe(true)
+    expect(looking(fileViewOf(facts({ selected: { frame: true, annotation: true, room: true, place: false } })))).toBe(true)
     expect(looking(fileViewOf(facts({ draft: DRAFT })))).toBe(false)
     for (const tool of ['point', 'region', 'ask', 'measure'] as const) expect(looking(fileViewOf(facts({ tool })))).toBe(false)
   })
@@ -79,7 +79,7 @@ describe('the tool in hand', () => {
 describe('a word in the bar', () => {
   const states: ReadonlyArray<[string, FileViewState]> = [
     ['nothing in hand', fileViewOf(facts())],
-    ['a selection', fileViewOf(facts({ selected: { frame: false, annotation: true, room: false } }))],
+    ['a selection', fileViewOf(facts({ selected: { frame: false, annotation: true, room: false, place: false } }))],
     ...TOOLS.map((tool): [string, FileViewState] => [`${tool} in hand`, { tool, wait: null, layers: ['tool'] }]),
     ['Anmerkung with its card open', fileViewOf(facts({ tool: 'point', draft: DRAFT }))],
     ['Maßstab prüfen over Messen', fileViewOf(facts({ tool: 'measure', draft: DRAFT, scale: { setting: true, shown: true, canCalibrate: true } }))],
@@ -97,6 +97,7 @@ const CLOSES: Record<PlanLayer, (given: FileViewFacts) => FileViewFacts> = {
   frame: (given) => ({ ...given, selected: { ...given.selected, frame: false } }),
   annotation: (given) => ({ ...given, selected: { ...given.selected, annotation: false } }),
   room: (given) => ({ ...given, selected: { ...given.selected, room: false } }),
+  place: (given) => ({ ...given, selected: { ...given.selected, place: false } }),
 }
 const presses = (given: FileViewFacts): PlanLayer[] => {
   const steps: PlanLayer[] = []
@@ -108,13 +109,13 @@ const presses = (given: FileViewFacts): PlanLayer[] => {
 }
 
 describe('Escape', () => {
-  it('closes one layer a press: Maßstab prüfen, the card, the points, the tool, then the frame, the annotation, the room', () => {
+  it('closes one layer a press: Maßstab prüfen, the card, the points, the tool, then the frame, the annotation, the room, the place of an answer', () => {
     const everything = facts(
-      { tool: 'measure', draft: DRAFT, scale: { setting: true, shown: true, canCalibrate: true }, selected: { frame: true, annotation: true, room: true } },
+      { tool: 'measure', draft: DRAFT, scale: { setting: true, shown: true, canCalibrate: true }, selected: { frame: true, annotation: true, room: true, place: true } },
       { points: [POINT, POINT] }
     )
-    expect(fileViewOf(everything).layers).toEqual(['scale', 'draft', 'placed', 'tool', 'frame', 'annotation', 'room'])
-    expect(presses(everything)).toEqual(['scale', 'draft', 'placed', 'tool', 'frame', 'annotation', 'room'])
+    expect(fileViewOf(everything).layers).toEqual(['scale', 'draft', 'placed', 'tool', 'frame', 'annotation', 'room', 'place'])
+    expect(presses(everything)).toEqual(['scale', 'draft', 'placed', 'tool', 'frame', 'annotation', 'room', 'place'])
   })
 
   it.each<[string, FileViewFacts, PlanLayer[]]>([
@@ -125,9 +126,10 @@ describe('Escape', () => {
     ['Messen with a reading', facts({ tool: 'measure' }, { points: [POINT, POINT], phase: 'measured', reading: { m: 2 } }), ['placed', 'tool']],
     ['Messen refused with no point left', facts({ tool: 'measure' }, { phase: 'refused' }), ['placed', 'tool']],
     ['a measurement card from the tape', facts({ tool: 'measure', draft: DRAFT }, { points: [POINT, POINT], phase: 'measured' }), ['draft', 'placed', 'tool']],
-    ['a frame offered', facts({ selected: { frame: true, annotation: false, room: false } }), ['frame']],
-    ['an annotation opened', facts({ selected: { frame: false, annotation: true, room: false } }), ['annotation']],
-    ['a room opened', facts({ selected: { frame: false, annotation: false, room: true } }), ['room']],
+    ['a frame offered', facts({ selected: { frame: true, annotation: false, room: false, place: false } }), ['frame']],
+    ['an annotation opened', facts({ selected: { frame: false, annotation: true, room: false, place: false } }), ['annotation']],
+    ['a room opened', facts({ selected: { frame: false, annotation: false, room: true, place: false } }), ['room']],
+    ['a place of an answer held', facts({ selected: { frame: false, annotation: false, room: false, place: true } }), ['place']],
   ])('%s', (_, given, steps) => {
     expect(presses(given)).toEqual(steps)
   })

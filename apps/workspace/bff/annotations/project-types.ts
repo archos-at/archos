@@ -4,6 +4,7 @@ import { sinceSchema } from '@/lib/day-bound'
 import { ANNOTATION_EXPORT_FORMATS, type AnnotationExportFormat } from './export-request'
 import { projectIssueViewSchema } from '@/lib/project-issues/wire'
 import { annotationViewSchema } from './types'
+import { ANNOTATION_ANCHORS, type AnnotationAnchor } from './viewpoint-wire'
 
 export const PROJECT_MARK_STATUSES = ['open', 'proposed', 'all-live'] as const
 export type ProjectMarkStatus = (typeof PROJECT_MARK_STATUSES)[number]
@@ -35,6 +36,10 @@ const filterShape = {
 
 export const issueListQuerySchema = z.object({
   ...filterShape,
+  anchor: z
+    .enum(ANNOTATION_ANCHORS)
+    .optional()
+    .describe('Only marks set on this: `view` a view of a building model, `page` a page, `passage` words of a text.'),
   projectId: z.guid().optional().describe('One project. Leave it out for every project the person may open and the office’s shared documents.'),
   status: z
     .enum(LISTED_ISSUE_STATUSES)
@@ -52,6 +57,7 @@ export type ProjectMarksFilters = Partial<{
   assignee: string
   due: ProjectMarkDue
   order: ProjectMarkOrder
+  anchor: AnnotationAnchor
 }>
 
 const ofProject = {
@@ -115,6 +121,7 @@ export function projectMarksHref(
   page: { limit?: number; cursor?: string | null } = {}
 ): string {
   const query = new URLSearchParams([['projectId', projectId], ...filterParams(filters)])
+  if (filters.anchor) query.set('anchor', filters.anchor)
   if (page.limit !== undefined) query.set('limit', String(page.limit))
   if (page.cursor) query.set('cursor', page.cursor)
   return withQuery(ISSUES_PATH, query)

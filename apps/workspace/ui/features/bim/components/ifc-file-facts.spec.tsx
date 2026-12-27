@@ -68,6 +68,8 @@ function model(overrides: Partial<BimModelHeaderView> = {}): BimModelHeaderView 
     elementCount: 1842,
     errorMessage: null,
     summary: summary(),
+    extractedAt: null,
+    newerVersion: null,
     arrivedAt: '2026-08-01T10:00:00.000Z',
     ...overrides,
   }
@@ -103,6 +105,13 @@ describe('IfcFileFacts', () => {
     expect(screen.queryByText('Net floor area')).not.toBeInTheDocument()
     expect(screen.queryByText(/0 m²/)).not.toBeInTheDocument()
     expect(screen.getByText('Storeys')).toBeInTheDocument()
+  })
+
+  it('names the file and its format last, for whoever needs them', () => {
+    state.models = [model({ filename: 'Haus-A 2.ifc' })]
+    renderFacts()
+    const facts = screen.getByRole('region', { name: 'From the model' })
+    expect(facts).toHaveTextContent(/File format\s*IFC4\s*File\s*Haus-A 2\.ifc/)
   })
 
   it('never shows another document’s model', () => {

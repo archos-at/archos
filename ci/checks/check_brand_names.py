@@ -52,6 +52,7 @@ EXCLUDED = re.compile(
             r"^scripts/rls-test-db(\.sh$|/)",
             r"^apps/workspace/bff/turns/headless-mode\.ts$",
             r"^apps/website/redirects\.mjs$",
+            r"(^|/)command_policy\.json$",  # Archicad's own command names, its grid elements among them
             r"document-design/default/build/print\.css$",  # fonts as base64 data: URLs, which spell anything
         )
     )
@@ -72,6 +73,7 @@ EXTERNAL_NAMES = re.compile(
 VENDOR_API = re.compile(
     r"(?<![\w])parseGrid(?:Axes|Lines)(?![\w])"  # @ifc-lite/geometry's IfcGrid readers
     r"|(?<![\w:])w:gridCol(?![\w])"  # a table's columns in a Word file
+    r"|(?<![\w])(?:GetG|g)ridElements(?![\w])"  # Archicad's command for the axes, and its answer
 )
 BRAND = re.compile("|".join(BRANDS), re.IGNORECASE)
 TOKEN_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")
@@ -124,7 +126,7 @@ def _without_exempt_names(text: str) -> str:
         text = REPOSITORY.sub(" ", text)
     if "grid-" in text or "piloti_" in text:
         text = EXTERNAL_NAMES.sub(" ", text)
-    if "parseGrid" in text or "w:gridCol" in text:
+    if "parseGrid" in text or "w:gridCol" in text or "ridElements" in text:
         text = VENDOR_API.sub(" ", text)
     if "aiq-a" in text:
         text = PENDING_INFRA_NAMES.sub(" ", text)

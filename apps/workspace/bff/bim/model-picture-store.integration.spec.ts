@@ -76,16 +76,16 @@ describe.skipIf(!url)('a model’s picture', () => {
     return { documentId: id, run: await readAgain(id) }
   }
 
-  const readAgain = async (documentId: string) => {
+  const readAgain = async (documentId: string, sourceFileId: string | null = null) => {
     const run = await extraction.startBimModel({ organizationId: ORG, projectId: null, documentId })
-    await extraction.completeBimModel({
+    const done = await extraction.completeBimModel({
       run,
       organizationId: ORG,
       summary: { schema: 'IFC4', truncatedAt: null } as never,
       elements: [],
-      files: { indexFileId: null, sourceFileId: null, digestFileId: null },
+      files: { indexFileId: null, sourceFileId, digestFileId: null },
     })
-    return run
+    return { ...run, replacedFiles: done?.replacedFiles ?? [] }
   }
 
   const jobsOf = (documentId: string) =>
@@ -134,6 +134,22 @@ describe.skipIf(!url)('a model’s picture', () => {
     const again = await extraction.startBimModel({ organizationId: ORG, projectId: null, documentId })
     expect(again.replacedFiles).toEqual([fileId])
     expect(await store.pictureOfDocument(ORG, documentId)).toEqual({ state: 'none' })
+  })
+
+  it('stays while a newer version is read, and then makes room for that one’s', async () => {
+    const { documentId } = await readModel('served.ifc')
+    const source = crypto.randomUUID()
+    const run = await readAgain(documentId, source)
+    await store.runModelPictureJob(ORG, { documentId, modelId: run.modelId, runId: run.runId })
+    const drawn = await store.pictureOfDocument(ORG, documentId)
+    expect(drawn).toEqual({ state: 'drawn', fileId: [...stored.keys()][0] })
+
+    await extraction.startBimModel({ organizationId: ORG, projectId: null, documentId })
+    expect(await store.pictureOfDocument(ORG, documentId)).toEqual(drawn)
+
+    const newer = await readAgain(documentId, crypto.randomUUID())
+    expect(newer.replacedFiles.sort()).toEqual([source, ...stored.keys()].sort())
+    expect(await store.pictureOfDocument(ORG, documentId)).toEqual({ state: 'to_draw', modelId: run.modelId, runId: newer.runId })
   })
 
   it('is out of another organization’s reach', async () => {

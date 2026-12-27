@@ -21,6 +21,7 @@ import { navCopy } from '@/i18n/namespaces/nav'
 import { cn } from '@/lib/utils'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
 import { AccountMenu } from './account-menu'
+import { useUnseenNews } from './unseen-news'
 
 export interface SidebarUser {
   name?: string | null
@@ -65,6 +66,7 @@ export function SidebarUserMenu({
   const openFeedbackThreads = useOpenFeedbackThreads()
   const feedbackAvailable = useFeedbackAvailable()
   const feedbackUpdatedCount = useFeedbackUpdatedCount()
+  const unseenNews = useUnseenNews()
   const tFeedback = useTranslations(feedbackCopy)
 
   const displayName = user?.name || user?.email || t('userMenu.defaultUser')
@@ -139,6 +141,7 @@ export function SidebarUserMenu({
           theme={theme}
           onThemeChange={setTheme}
           onStartTour={startTour}
+          unseenNews={unseenNews}
           feedback={feedbackAvailable ? { updatedCount: feedbackUpdatedCount, onOpen: openFeedbackThreads } : null}
         />
       </DropdownMenuContent>

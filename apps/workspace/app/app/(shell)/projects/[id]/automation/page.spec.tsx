@@ -5,7 +5,7 @@ const may = vi.hoisted(() => vi.fn())
 const session = vi.hoisted(() => ({ organizationId: 'org-1', userId: 'u-1' }))
 vi.mock('next/navigation', () => ({
   notFound: () => { throw new Error('NEXT_NOT_FOUND') },
-  redirect: () => { throw new Error('NEXT_REDIRECT') },
+  redirect: (to: string) => { throw new Error(`NEXT_REDIRECT ${to}`) },
 }))
 vi.mock('@/lib/auth/require-auth', () => ({ withPageSession: (page: (of: typeof session) => unknown) => page(session) }))
 vi.mock('@/lib/authz/decide', () => ({ can: may }))
@@ -19,6 +19,7 @@ vi.mock('@/features/automation/components/recommended-panel', () => ({
   RecommendedPanel: ({ canManageJobs }: { canManageJobs: boolean }) => <div data-testid="panel">{String(canManageJobs)}</div>,
 }))
 
+import { automationHrefs } from '@/features/tasks/lib/automation-hrefs'
 import AutomationPage from './page'
 import RecommendedPage from './recommended/page'
 
@@ -45,4 +46,9 @@ describe.each(pages)('the %s page', (_name, page) => {
     may.mockRejectedValue(new Error('database unreachable'))
     await expect(page()).rejects.toThrow('database unreachable')
   })
+})
+
+test('an old link to a template goes on to its set-up in Recommended', async () => {
+  const page = AutomationPage({ params, searchParams: Promise.resolve({ template: 'weekly-digest' }) })
+  await expect(page).rejects.toThrow(`NEXT_REDIRECT ${automationHrefs('p1').setUp('weekly-digest')}`)
 })

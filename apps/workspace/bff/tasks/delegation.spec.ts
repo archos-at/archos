@@ -18,8 +18,8 @@ vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/jobs/service', () => ({
   submitAgentRun: vi.fn(),
-  createTaskThread: vi.fn(async () => 's_definition_thread'),
 }))
+vi.mock('./run-chat', () => ({ openRunChat: vi.fn(async () => 's_run_chat'), discardRunChat: vi.fn(async () => undefined) }))
 vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: vi.fn(async () => 'Europe/Vienna') }))
 vi.mock('@/lib/skills/service', () => ({ resolveSkillSnapshot: vi.fn() }))
 vi.mock('@/lib/conversations/restricted-use', () => ({
@@ -39,9 +39,10 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import type { TaskDefinition, TaskRun } from '@/lib/db/schema/task-model'
 import { JobSubmitError } from '@/lib/jobs/backend-client'
 import { AGENT_RUN_INPUT_MAX_CHARS } from '@/lib/jobs/types'
-import { createTaskThread, submitAgentRun } from '@/lib/jobs/service'
+import { submitAgentRun } from '@/lib/jobs/service'
 import { resolveSkillSnapshot } from '@/lib/skills/service'
 import * as repository from './repository'
+import { discardRunChat, openRunChat } from './run-chat'
 import { recordSubmission } from './run-moves'
 import {
   delegateTask,
@@ -102,7 +103,7 @@ beforeEach(() => {
   })
   vi.mocked(repository.updateRun).mockImplementation(async (_id, _org, patch) => ({ ...insertedRun, ...patch }) as TaskRun)
   storedRunWrites()
-  vi.mocked(createTaskThread).mockResolvedValue('s_definition_thread')
+  vi.mocked(openRunChat).mockResolvedValue('s_run_chat')
   vi.mocked(submitAgentRun).mockImplementation(async (spec) => ({
     backendJobId: 'backend-1',
     conversationId: spec.conversationId,
@@ -167,7 +168,7 @@ describe('delegateTask', () => {
     expect(updated).toMatchObject({
       status: 'running',
       backendJobId: 'backend-1',
-      conversationId: 's_definition_thread',
+      conversationId: 's_run_chat',
     })
   })
 
@@ -179,7 +180,7 @@ describe('delegateTask', () => {
       conversationId: 's_live_chat',
     })
 
-    expect(createTaskThread).not.toHaveBeenCalled()
+    expect(openRunChat).not.toHaveBeenCalled()
     expect(vi.mocked(submitAgentRun).mock.calls[0][0]).toMatchObject({
       conversationId: 's_live_chat',
       runId: 'run-1',
@@ -190,13 +191,23 @@ describe('delegateTask', () => {
     })
   })
 
-  it('gives a delegation nobody typed the definition’s own thread', async () => {
+  it('gives a delegation from no chat a chat of its own, opened with the goal', async () => {
     await delegateTask(session, { projectId: PROJECT, kind: 'document', goal: 'Schreib das' })
 
-    expect(createTaskThread).toHaveBeenCalledWith(insertedDefinition)
+    expect(openRunChat).toHaveBeenCalledWith(expect.objectContaining({ runId: 'run-1', assignment: 'Schreib das' }))
     expect(vi.mocked(submitAgentRun).mock.calls[0][0]).toMatchObject({
-      conversationId: 's_definition_thread',
+      conversationId: 's_run_chat',
     })
+  })
+
+  it('removes the chat of a delegation that could not start, and never the one a person typed in', async () => {
+    vi.mocked(submitAgentRun).mockRejectedValue(new JobSubmitError('down', 503))
+
+    await delegateTask(session, { projectId: PROJECT, kind: 'document', goal: 'Schreib das', conversationId: 's_live_chat' })
+    expect(discardRunChat).not.toHaveBeenCalled()
+
+    await delegateTask(session, { projectId: PROJECT, kind: 'document', goal: 'Schreib das' })
+    expect(discardRunChat).toHaveBeenCalledWith('run-1', 'org_1')
   })
 
   it('names the submission-check skill in the prompt and pastes no body', async () => {

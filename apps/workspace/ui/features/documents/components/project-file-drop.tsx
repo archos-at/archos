@@ -52,6 +52,7 @@ export function ProjectFileDrop({
     refusal: rootAccess === 'write' ? null : t('workspace.dropRefusedHere'),
     acceptZip: true,
     acceptMailArchives: mailArchives,
+    projectFolder: true,
   })
   useWindowDragGuard()
   const newPage = useNewPage({ shelf: { projectId }, folderId: null, onCreated: (page) => router.push(documentFilesHref(projectId, page.id)) })

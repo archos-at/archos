@@ -68,6 +68,7 @@ describe('the draft a first keystroke opens', () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
     stop()
 
+    expect(client.get).not.toHaveBeenCalled()
     expect(client.listReadableMessages).not.toHaveBeenCalledWith(draftId)
     expect(phases).not.toContain('loading')
     expect(useChatStore.getState().currentConversation?.id).toBe(draftId)

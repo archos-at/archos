@@ -64,7 +64,7 @@ describe('IfcModelViewer with WebGPU', () => {
     const { rerender } = render(
       <IfcModelViewer sourceUrl="https://example.test/a.ifc" elements={ELEMENTS} />
     )
-    expect(await screen.findByText('The 3D view could not be loaded')).toBeInTheDocument()
+    expect(await screen.findByText('No 3D picture can be drawn here')).toBeInTheDocument()
 
     canvas.status = null
     rerender(<IfcModelViewer sourceUrl="https://example.test/b.ifc" elements={ELEMENTS} />)
@@ -122,7 +122,7 @@ describe('IfcModelViewer with WebGPU', () => {
     }
   })
 
-  it('replaces a failed viewport with an explanation, not an empty canvas', async () => {
+  it('says in plain words that this browser has no graphics, and offers no second try that cannot help', async () => {
     setWebGpu(true)
     canvas.status = {
       phase: 'error',
@@ -132,9 +132,9 @@ describe('IfcModelViewer with WebGPU', () => {
     }
     render(<IfcModelViewer sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} />)
 
-    expect(await screen.findByText('The 3D view could not be loaded')).toBeInTheDocument()
-    expect(screen.getByText(/Only the picture is missing/)).toBeInTheDocument()
-    expect(screen.getByText(/graphics card could not be started/)).toBeInTheDocument()
+    expect(await screen.findByText('No 3D picture can be drawn here')).toBeInTheDocument()
+    expect(screen.getByText(/The model is fine: on another computer you see it in 3D/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument()
     expect(screen.queryByTestId('ifc-canvas')).not.toBeInTheDocument()
   })
 

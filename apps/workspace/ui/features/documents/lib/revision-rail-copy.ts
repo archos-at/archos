@@ -47,6 +47,13 @@ export function answerText(standing: RevisionStanding, t: Translator): string {
   }
 }
 
+const COPIED_KEYS = { you: 'byYou', name: 'by', unknown: 'bySomeone' } as const
+
+/** Nobody uploaded it: whose open model the version came from. */
+export function copiedFrom(who: ReturnType<typeof resolvePerson>, t: Translator): string {
+  return t(`preview.revision.rail.copied.${COPIED_KEYS[who.kind]}`, who.kind === 'name' ? { name: keepTogether(who.name) } : undefined)
+}
+
 export function keepTogether(text: string): string {
   return text.replace(/ /g, '\u00a0')
 }

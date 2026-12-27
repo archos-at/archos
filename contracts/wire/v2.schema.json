@@ -175,7 +175,10 @@
                 "unreachable",
                 "busy",
                 "unclear",
-                "misfit"
+                "misfit",
+                "not_open",
+                "other_model",
+                "not_answering"
               ],
               "type": "string"
             },
@@ -184,7 +187,7 @@
             }
           ],
           "default": null,
-          "description": "Why a call failed, never its text: `unavailable` is a thing that is not there or that the person may not see (one word for both, ADR-0088), `unclear` a change that may have been made, `misfit` a call refused before it ran because its input did not fit.",
+          "description": "Why a call failed, never its text: `unavailable` is a thing that is not there or that the person may not see (one word for both, ADR-0088), `unclear` a change that may have been made, `misfit` a call refused before it ran because its input did not fit, `not_open` and `not_answering` the program on the person's machine that holds the model, `other_model` a model of another project, or of none, open there instead.",
           "title": "Failure",
           "x-unknown-as-null": true
         },
@@ -265,6 +268,7 @@
                 "personal",
                 "chat",
                 "law",
+                "decisions",
                 "estate"
               ],
               "type": "string"
@@ -276,6 +280,18 @@
           "default": null,
           "description": "The place a path-based call reached (ADR-0133), `estate` for every place the person may see. With it, `target` is the folder inside that place, absent at its root.",
           "title": "Mount"
+        },
+        "open_model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OpenModelSeen"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "With `other_model`: the model that was open instead, and what it is linked to."
         },
         "operation": {
           "anyOf": [
@@ -1819,6 +1835,33 @@
         "basis"
       ],
       "title": "MeasuredShape",
+      "type": "object"
+    },
+    "OpenModelSeen": {
+      "additionalProperties": false,
+      "properties": {
+        "link": {
+          "description": "It is linked to another project, or to none.",
+          "enum": [
+            "other_project",
+            "no_project"
+          ],
+          "title": "Link",
+          "type": "string"
+        },
+        "name": {
+          "description": "The model's name, as the program shows it.",
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "link"
+      ],
+      "title": "OpenModelSeen",
       "type": "object"
     },
     "OptionAnswer": {
@@ -3546,6 +3589,7 @@
                 "personal",
                 "chat",
                 "law",
+                "decisions",
                 "estate",
                 "results",
                 "history"
@@ -4011,6 +4055,38 @@
           "default": null,
           "description": "The part of an earlier answer in this conversation that the person selected and asks this question about. Rendered for the model as what the question refers to. Sent only to a server whose hello accepts 'user_message.answer_excerpt'.",
           "title": "Answer Excerpt"
+        },
+        "answer_read_in": {
+          "anyOf": [
+            {
+              "enum": [
+                "cad_window",
+                "phone",
+                "wide_screen"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where the asker reads the answer, as the page knows it when the question is sent: cad_window is a narrow window inside the CAD program, beside the open model; phone is a phone-width screen; wide_screen is anything wider. Absent: not known, as for every headless sender. Sent only to a server whose hello accepts 'user_message.answer_read_in'.",
+          "title": "Answer Read In"
+        },
+        "asked_on_computer": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The asker's connected computer whose CAD program the question was typed in, by its id in the workspace's list of the asker's computers. Absent where the page is not inside the CAD program or does not know the computer. Sent only to a server whose hello accepts 'user_message.asked_on_computer'.",
+          "title": "Asked On Computer"
         },
         "author_name": {
           "anyOf": [

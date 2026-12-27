@@ -54,6 +54,8 @@ function model(
     errorMessage: null,
     summary: modelSummary,
     arrivedAt,
+    extractedAt: null,
+    newerVersion: null,
   }
 }
 

@@ -10,7 +10,10 @@ export const ownsUnansweredTurnIn = (
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index]
     if (!SAID_MESSAGE_TYPES.has(message.messageType ?? '')) continue
-    if (message.messageType === 'prompt') return !message.isPromptResponded
+    if (message.messageType === 'prompt') {
+      if (!message.isPromptResponded) return true
+      continue
+    }
     if (message.messageType === 'user') {
       return !message.authorUserId || message.authorUserId === currentUserId
     }

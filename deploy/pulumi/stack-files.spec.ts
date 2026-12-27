@@ -74,6 +74,11 @@ describe("committed stack files", () => {
     );
   });
 
+  it("show a rollout ahead of its offices on dev only", () => {
+    const showing = stacks().filter((s) => str(s.config, "rolloutsShown") !== undefined);
+    expect(showing.map((s) => s.file)).toEqual(["Pulumi.dev.yaml"]);
+  });
+
   it("give each Cloudflare zone at most one baseline owner", () => {
     for (const [zoneId, members] of stacksByZone()) {
       const owners = members.filter((s) => str(s.config, "dnsZoneBaseline") === "true");

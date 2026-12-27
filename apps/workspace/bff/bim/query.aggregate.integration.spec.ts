@@ -3,7 +3,7 @@
  * @vitest-environment node
  */
 
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { sql } from 'drizzle-orm'
 import { closeDb } from '@/lib/db'
 import { internalRead } from '@/lib/documents/visibility'
@@ -12,11 +12,6 @@ import { bimQuerySchema, runBimQuery } from './query'
 import { platform, seedQueryFixture, type QueryFixture } from './query.fixtures'
 import { listBimModels } from './repository'
 import type { BimHealth } from './validate'
-
-vi.mock('@/lib/base-knowledge/context/service', async () => {
-  const { settledContext } = await import('./rule-basis.fixtures')
-  return { contextForPage: vi.fn(async () => settledContext()) }
-})
 
 const url = process.env.TEST_DATABASE_URL
 
