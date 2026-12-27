@@ -8640,6 +8640,10 @@
     "de": "Bei der büroweiten Einrichtung von Archicad legen Sie jetzt fest, ob Modelle in ihre Projekte kopiert werden. Die aktuelle Einstellung wird angezeigt und lässt sich direkt dort ändern. Der Text für Ihre IT gibt Ihre Entscheidung wieder."
   },
   {
+    "en": "Setting up a new automation now opens a new chat. Until now it could open the last chat you used in the project and send the request there.",
+    "de": "Beim Einrichten einer neuen Automation wird jetzt ein neuer Chat geöffnet. Bisher konnte der zuletzt im Projekt verwendete Chat geöffnet und die Anfrage dorthin gesendet werden."
+  },
+  {
     "en": "Setting up a recommended template opens its form at once. Before, the list of automations flashed up first.",
     "de": "Beim Einrichten einer empfohlenen Vorlage öffnet sich jetzt sofort das zugehörige Formular, statt dass zuerst kurz die Liste der Automatisierungen angezeigt wird."
   },
