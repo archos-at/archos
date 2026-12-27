@@ -8,10 +8,6 @@ import type { BimModelHeader } from './repository'
 import { buildStoredRuleInputs } from './rule-inputs'
 import type { BimElement, BimModelSummary } from './types'
 
-vi.mock('@/lib/project-intake/setup-records', async () => ({
-  readSetupRecords: async () => (await import('@/lib/project-intake/at-setup.fixtures')).AT_SETUP_RECORDS,
-}))
-
 const repository = vi.hoisted(() => ({
   findBimModelById: vi.fn(),
   loadBimRuleInputs: vi.fn(),
@@ -19,12 +15,6 @@ const repository = vi.hoisted(() => ({
   saveBimRuleInputs: vi.fn(),
 }))
 vi.mock('./repository', () => repository)
-
-vi.mock('@/lib/base-knowledge/context/service', async () => {
-  const { contextUse } = await import('@/lib/base-knowledge/context/wire.fixtures')
-  const { contextAt } = await import('./rule-basis.fixtures')
-  return { contextForPage: vi.fn(async () => contextAt('AT-9', 'core', [contextUse('OIB-Richtlinie 2', 'Ausgabe Mai 2023')])) }
-})
 
 const { bimQuerySchema, runBimQuery } = await import('./query')
 
@@ -73,6 +63,8 @@ const header = (updatedAt: string): BimModelHeader => ({
   searchKeysIndexed: true,
   arrivedAt: new Date('2026-01-01T00:00:00.000Z'),
   updatedAt: new Date(updatedAt),
+  extractedAt: null,
+  newerVersion: null,
 })
 
 const extracted = (fireRating: string, updatedAt: string): void => {
@@ -82,12 +74,12 @@ const extracted = (fireRating: string, updatedAt: string): void => {
   )
 }
 
-const fireRule = async () => {
-  const result = await runBimQuery(bimQuerySchema.parse({ op: 'compliance', buildingClass: 5 }), {
+const fireRating = async () => {
+  const result = await runBimQuery(bimQuerySchema.parse({ op: 'compliance' }), {
     modelId: MODEL_ID,
     organizationId: ORG,
   })
-  return result.compliance?.find((rule) => rule.ruleId === 'oib2-fire-resistance-load-bearing')
+  return result.compliance?.find((subject) => subject.ruleId === 'oib2-fire-resistance-load-bearing')?.readings[0]?.reading
 }
 
 describe('the compliance memo across a same-name re-upload', () => {
@@ -96,20 +88,20 @@ describe('the compliance memo across a same-name re-upload', () => {
     vi.clearAllMocks()
   })
 
-  it('judges the corrected file, not the one it replaced', async () => {
+  it('reads the corrected file, not the one it replaced', async () => {
     extracted('REI 90', '2026-11-06T10:00:00.000Z')
-    expect(await fireRule()).toMatchObject({ passed: 1, failed: 0 })
+    expect(await fireRating()).toContain('REI 90')
 
     extracted('REI 30', '2026-11-06T10:05:00.000Z')
-    expect(await fireRule()).toMatchObject({ passed: 0, failed: 1 })
+    expect(await fireRating()).toContain('REI 30')
   })
 
   it('still answers from the memo while the model has not changed', async () => {
     extracted('REI 90', '2026-11-06T10:00:00.000Z')
-    await fireRule()
+    await fireRating()
 
     extracted('REI 90', '2026-11-06T10:00:00.000Z')
-    expect(await fireRule()).toMatchObject({ passed: 1, failed: 0 })
+    expect(await fireRating()).toContain('REI 90')
     expect(repository.loadBimRuleInputs).toHaveBeenCalledTimes(1)
   })
 })

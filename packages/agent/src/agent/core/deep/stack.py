@@ -20,6 +20,7 @@ class BuildContext:
 
 def our_middleware(build: BuildContext) -> list[Any]:
     from .middleware import approval
+    from .middleware import cards
     from .middleware import cite
     from .middleware import empty_reply
     from .middleware import grounding
@@ -38,6 +39,7 @@ def our_middleware(build: BuildContext) -> list[Any]:
         *prompt.middleware(build),
         *rounds.middleware(build),
         *cite.middleware(build),
+        *cards.middleware(build),
         *empty_reply.middleware(build),
         *steering.middleware(build),
         *guards.middleware(build),

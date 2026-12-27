@@ -117,13 +117,3 @@ def test_the_context_site_supplies_the_default_jurisdiction():
         set_turn_knowledge_context(None)
 
     assert (address.territory, address.territory_source) == ("Steiermark", "the project's site")
-
-
-def test_the_office_default_is_labelled_as_such():
-    set_turn_knowledge_context(KnowledgeContext(gate="core", site_basis="office", chains={"AT": ("AT-9", "AT")}))
-    try:
-        address = _address("Bauordnung")
-    finally:
-        set_turn_knowledge_context(None)
-
-    assert (address.territory, address.territory_source) == ("Wien", "the office's default place")

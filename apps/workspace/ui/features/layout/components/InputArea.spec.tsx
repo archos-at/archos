@@ -82,6 +82,7 @@ let mockPathname: string | null = null
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
   usePathname: () => mockPathname,
+  useRouter: () => ({ push: vi.fn() }),
 }))
 
 vi.mock('@/features/chat/conversation-privacy', async (importOriginal) => ({
@@ -306,6 +307,18 @@ describe('InputArea', () => {
       expect(screen.getByPlaceholderText(wording)).toBeInTheDocument()
     } finally {
       mockCurrentSessionId = before
+      mockPathname = null
+    }
+  })
+
+  test('words a shorter placeholder in the narrow palette, where the project one would be cut off', () => {
+    mockPathname = '/app/projects/p-1/chat'
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), addEventListener: () => {}, removeEventListener: () => {} }))
+    try {
+      render(<InputArea isAuthenticated={true} />)
+      expect(screen.getByPlaceholderText(`Ask ${PRODUCT_NAME} anything …`)).toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
       mockPathname = null
     }
   })

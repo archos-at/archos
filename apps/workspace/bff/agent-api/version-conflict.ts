@@ -96,9 +96,16 @@ function currentSkill(body: Held): Current | null {
   return typeof skill.revision === 'string' ? { version: skill.revision, changed: `the skill${at(skill.updatedAt)}` } : null
 }
 
+function currentDecision(body: Held): Current | null {
+  const decision = recordIn(body.decision)
+  return typeof decision.revision === 'number' ? { version: decision.revision, changed: 'the decision' } : null
+}
+
 const VERSION: VersionGuard = { field: 'ifMatch', noun: 'the version', read: 'document-version-state-get', current: currentVersion }
 const ROOM: VersionGuard = { paged: true, field: 'expectedRevision', noun: 'the room', read: 'document-rooms-list', current: currentRoom }
 const SKILL: VersionGuard = { field: 'revision', noun: 'the skill', read: 'platform-skill-get', current: currentSkill }
+
+const DECISION: VersionGuard = { field: 'revision', noun: 'the decision', read: 'project-decision-get', current: currentDecision }
 
 export const VERSION_GUARDS: Readonly<Record<string, VersionGuard>> = {
   'project-profile-replace': { field: 'ifMatch', noun: 'the profile', read: 'project-profile-get', current: currentProfile },
@@ -110,6 +117,9 @@ export const VERSION_GUARDS: Readonly<Record<string, VersionGuard>> = {
   'document-version-request-changes': VERSION,
   'annotation-update': { field: 'expectedStatus', noun: 'the issue', read: 'annotation-get', current: currentIssue },
   'project-issue-update': { field: 'expectedStatus', noun: 'the issue', read: 'project-issue-get', current: currentIssue },
+  'project-decision-correct': DECISION,
+  'project-decision-decide': DECISION,
+  'project-decision-replaces-set': DECISION,
   'document-room-update': ROOM,
   'document-room-correction-revert': ROOM,
   'platform-skill-update': SKILL,

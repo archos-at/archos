@@ -19,7 +19,7 @@ interface Props {
 const { locale, posts, category } = Astro.props;
 const c = copy[locale];
 const cat = category ? CATEGORIES[locale][category] : undefined;
-const title = cat ? cat.label : c.title;
+const title = cat ? cat.label : c.documentTitle;
 const description = cat ? cat.descriptor : c.hero.text;
 const heroTitle = cat ? cat.label : c.hero.title;
 // A category page sits under the blog in the breadcrumbs; the feed covers every category.

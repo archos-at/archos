@@ -18,17 +18,21 @@ import { AgentAuthoredMarkdown } from '@/shared/components/MarkdownRenderer/agen
 import { AnswerDataProvider } from '@/shared/components/MarkdownRenderer/answer-block-context'
 import { AnswerProjectStrip } from '@/shared/components/MarkdownRenderer/project-binding'
 import { LookupFoundNothingNote } from './agent-response/answer-notes'
+import { AnswerInModel } from './agent-response/answer-in-model'
+import { proposesModelChange } from '@/shared/cards/model-change'
 import { AnswerFooter } from './agent-response/answer-footer'
 import { StreamingCaret } from './agent-response/answer-role'
 import { proseClass } from './agent-response/answer-prose'
 import { AgentResponseProps } from './agent-response/agent-response-props'
 import { useAgentResponseController } from './agent-response/use-agent-response-controller'
 import { memo } from 'react'
+import { splitUnmetCriterion } from '@/lib/tasks/brief'
 
 const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
   const controller = useAgentResponseController(props)
 
   if (controller.hidden) return null
+  const { note: unmetCriterion, rest: body } = splitUnmetCriterion(controller.body)
 
   const sources = (
     <div className="phone:min-w-0 phone:flex-none flex min-w-48 flex-1 empty:hidden">
@@ -66,8 +70,8 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
               <div
                 className={
                   controller.isNote
-                    ? 'border-input bg-muted relative overflow-hidden rounded-control border'
-                    : 'border-input bg-card relative overflow-hidden rounded-control border'
+                    ? 'border-input bg-muted relative overflow-clip rounded-control border'
+                    : 'border-input bg-card relative overflow-clip rounded-control border'
                 }
               >
                 <div
@@ -78,8 +82,11 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                     controller.dimmed
                   )}
                 >
+                  {controller.leadingCards}
                   {/* The answer's masthead — verdict/topic and/or summary, flat above the prose. */}
                   {controller.masthead}
+                  {!props.readOnly && !proposesModelChange(props.cards) && <AnswerInModel answerId={controller.messageId} />}
+                  {controller.textToggleBelowModel}
                   {controller.stripAbove && <AnswerProjectStrip keys={controller.stripKeys} />}
                   {controller.findings && (
                     <FindingsMatrix
@@ -96,17 +103,28 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                   <AnswerOutline
                     markdown={controller.body}
                     scopeRef={controller.proseRef}
-                    enabled={!controller.live && !controller.failed && !controller.retracted}
+                    enabled={!controller.live && !controller.failed && !controller.retracted && !controller.textHidden}
                   >
                     <CardSlotLiveProvider value={controller.live}>
                       <MarkdownSlotProvider render={controller.renderCardSlot}>
                         <div
                           ref={controller.proseRef}
+                          id={controller.textId}
+                          hidden={controller.textHidden}
                           className={proseClass(controller.ledeClass)}
                           data-answer-excerpt-source={controller.excerptSourceId}
                         >
+                          {unmetCriterion && (
+                            <div
+                              role="note"
+                              className="border-warning bg-warning-subtle text-foreground mb-3 rounded-control border px-3 py-2"
+                              data-testid="answer-unmet-criterion"
+                            >
+                              <MarkdownRenderer content={unmetCriterion} isStreaming={controller.live} remarkPlugins={controller.markerPlugins} />
+                            </div>
+                          )}
                           <MarkdownRenderer
-                            content={controller.body}
+                            content={body}
                             isStreaming={controller.live}
                             remarkPlugins={controller.markerPlugins}
                             caret={

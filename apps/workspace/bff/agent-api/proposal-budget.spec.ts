@@ -2,7 +2,8 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { RUN_ID_HEADER, RUN_PROPOSAL_CAP, returnProposal, runIdOf, takeProposal } from './proposal-budget'
+import { RUN_PROPOSAL_CAP } from '@/lib/agent-host-contract.generated'
+import { RUN_ID_HEADER, returnProposal, runIdOf, takeProposal } from './proposal-budget'
 
 const callOf = (run: string) => ({ left: RUN_PROPOSAL_CAP, run })
 

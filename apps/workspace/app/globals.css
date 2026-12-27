@@ -605,6 +605,37 @@ body {
   animation: arrive var(--motion-quick) var(--ease-out);
 }
 
+@keyframes count-lands {
+  from {
+    opacity: 0;
+    scale: 1.7;
+  }
+}
+
+@keyframes pill-opens {
+  from {
+    clip-path: var(--pill-closed);
+  }
+}
+
+@utility animate-pill-opens {
+  animation: pill-opens var(--motion-base) var(--ease-entrance) backwards;
+}
+
+@keyframes count-ripples {
+  40% {
+    scale: 1.35;
+  }
+}
+
+@utility animate-count-ripples {
+  animation: count-ripples var(--motion-deliberate) var(--ease-out);
+}
+
+@utility animate-count-lands {
+  animation: count-lands var(--motion-base) var(--ease-entrance) backwards;
+}
+
 @utility bg-drafting-grid {
   background-image: radial-gradient(
     circle at 1px 1px,
@@ -1581,6 +1612,16 @@ body {
   border-style: dashed;
 }
 
+.plan-evidence[data-small] {
+  border-width: 1.25px;
+  box-shadow: none;
+}
+
+.plan-evidence[data-small][data-unsure] {
+  border-style: solid;
+  background-color: color-mix(in oklch, var(--evidence-ink) 30%, transparent);
+}
+
 /* On a plan the region a source was read at is evidence too: its frame, its
    wash and its label's edge take the evidence ink instead of the passage's tint. */
 .evidence-plan .region-highlight,
@@ -1974,7 +2015,9 @@ body {
    the table's OWN container, not the viewport.
    A table stays a table: the reader compares down a column, which a row taken
    apart into label and value cannot show. Compact type and word-wise wrapping
-   make most of them fit; a wider one scrolls sideways under a pinned first
+   make most of them fit, and a word longer than its column breaks inside it,
+   hyphenated where the browser knows how, so one compound word never decides
+   the layout; a wider one scrolls sideways under a pinned first
    column, so a row never loses its name. Only sentences in several columns
    (`data-stack`) become a list, since nobody reads a sentence sideways.
    Unlayered on purpose: the cells carry Tailwind utilities, and only an
@@ -1982,7 +2025,7 @@ body {
    ============================================================================= */
 @container answer-table (max-width: 30rem) {
   table:not([data-stack]) {
-    --hold-columns-from: first-row;
+    --column-widths: by-content;
   }
   :has(> * > table:not([data-stack])) {
     --scroll-fade-start: 0px;
@@ -2010,6 +2053,9 @@ body {
   }
   table:not([data-stack], [data-columns="held"]) > tbody > tr > [data-width="value"] {
     white-space: nowrap;
+  }
+  table:not([data-stack]) > tbody > tr > :not([data-width="value"], [data-width="status"]) {
+    overflow-wrap: anywhere;
   }
 
   table:not([data-stack]) > tbody > tr {
@@ -2051,7 +2097,10 @@ body {
     pointer-events: none;
   }
 
+  /* The label column fits its longest label word (`useLabelFit`), up to
+     45% of the card, so a word breaks between letters only past that. */
   table[data-stack] {
+    --label: min(max(6rem, var(--label-fit, 0px)), 45cqi);
     display: block;
   }
   table[data-stack] > thead {
@@ -2067,19 +2116,26 @@ body {
     display: block;
   }
   table[data-stack] > tbody > tr {
-    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: 0.5rem;
     padding: 0.75rem 0.875rem;
   }
   table[data-stack] > tbody > tr > td {
     display: flow-root;
-    padding: 0.125rem 0 0.125rem 6.5rem;
+    flex: 0 0 100%;
+    min-width: 0;
+    padding: 0.125rem 0 0.125rem calc(var(--label) + 0.5rem);
     text-align: left;
+    overflow-wrap: break-word;
   }
   table[data-stack] > tbody > tr > td::before {
     content: attr(data-label);
     float: left;
-    width: 6rem;
-    margin-left: -6.5rem;
+    width: var(--label);
+    margin-left: calc(-1 * var(--label) - 0.5rem);
     color: var(--muted-foreground);
     font-size: 0.75rem;
     line-height: 1.25rem;
@@ -2094,21 +2150,43 @@ body {
     width: auto;
   }
   table[data-stack] > tbody > tr > :first-child {
+    flex: 0 1 auto;
+    order: -2;
     font-weight: 500;
   }
   table[data-stack] > tbody > tr > :is(:first-child, [data-cell])::before {
     display: none;
   }
   table[data-stack] > tbody > tr > [data-cell] {
-    position: absolute;
-    top: 0.25rem;
-    right: 0.25rem;
+    flex: none;
+    order: -1;
     width: auto;
     padding: 0;
   }
-  table[data-stack] > tbody > tr:has(> [data-cell] > *) > :first-child {
-    min-height: 2.25rem;
-    padding-right: 8rem;
+}
+
+/* The palette beside a drawing: a hand's width, where every column counts. One
+   that still does not fit becomes a list, so none is cut off (`useIsCut`). */
+@container answer-table (max-width: 18rem) {
+  table {
+    --when-cut: list;
+  }
+  table:not([data-stack]) > * > tr > * {
+    padding: 0.4375rem 0.25rem;
+    font-size: 0.75rem;
+    line-height: 1.0625rem;
+  }
+  table:not([data-stack]) > tbody > tr > [data-width="text"] {
+    min-width: 3.75rem;
+  }
+  table:not([data-stack]) > tbody > tr > [data-width="status"] {
+    min-width: 5rem;
+  }
+  table:not([data-stack]) > tbody > tr > [data-width="sentence"] {
+    min-width: 9rem;
+  }
+  table:not([data-stack]) > tbody > tr > :first-child:not([data-width="value"]) {
+    min-width: 5rem;
   }
 }
 

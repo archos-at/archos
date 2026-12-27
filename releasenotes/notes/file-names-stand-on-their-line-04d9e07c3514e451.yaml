@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    File names in the list stand on one line with their type and description again, and the rows are lower, so more
+    files fit on the screen.

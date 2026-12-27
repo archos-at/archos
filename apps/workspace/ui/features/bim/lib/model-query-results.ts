@@ -1,7 +1,9 @@
 import type { BimComparison } from '@/lib/bim/compare'
 import type { BimProfileSuggestion } from '@/lib/bim/profile'
 import type { BimQuantityRow, BimRoomSchedule } from '@/lib/bim/schedule'
-import type { BimComplianceSummary, BimRuleResult, BimRuleResultWithConfirmation } from '@/lib/bim/rules'
+import type { BimMissingTotal } from '@/lib/bim/reading-summary'
+import type { BimSubjectReadings } from '@/lib/bim/reading-types'
+import type { BimConfirmedReadings } from '@/lib/bim/rule-confirmations'
 
 export interface BimElementDetail {
   globalId: string
@@ -25,9 +27,8 @@ export interface BimQueryResponse {
   summary?: string
   caveat?: string | null
   truncated?: boolean
-  compliance?: BimRuleResult[]
-  complianceSummary?: BimComplianceSummary
-  complianceShoppingList?: Array<{ path: string; elements: number; rules: string[] }>
+  compliance?: BimSubjectReadings[]
+  complianceShoppingList?: BimMissingTotal[]
   comparison?: BimComparison
   schedule?: BimRoomSchedule
   takeoff?: BimQuantityRow[]
@@ -48,9 +49,8 @@ export const selectProfile = (body: BimQueryResponse): BimProfileSuggestion[] | 
   body.profileSuggestions ?? null
 
 export interface BimComplianceView {
-  rules: BimRuleResultWithConfirmation[]
-  summary: BimComplianceSummary | null
-  shoppingList: Array<{ path: string; elements: number; rules: string[] }>
+  rules: BimConfirmedReadings[]
+  shoppingList: BimMissingTotal[]
   truncated: boolean
 }
 
@@ -62,7 +62,6 @@ export const selectCompliance = (body: BimQueryResponse): BimComplianceView | nu
           confirmation: null,
           confirmationStale: false,
         })),
-        summary: body.complianceSummary ?? null,
         shoppingList: body.complianceShoppingList ?? [],
         truncated: body.truncated === true,
       }

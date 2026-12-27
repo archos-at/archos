@@ -20,8 +20,8 @@ describe('listProjectPeople', () => {
 
     expect(people.map((person) => person.userId)).toEqual(['u_1', 'u_2', 'u_3'])
     expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
-      '/api/projects/proj%201/members?limit=200',
-      '/api/projects/proj%201/members?limit=200&cursor=2',
+      '/api/projects/proj%201/members?scope=members&limit=200',
+      '/api/projects/proj%201/members?scope=members&limit=200&cursor=2',
     ])
   })
 })

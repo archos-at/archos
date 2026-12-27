@@ -21,6 +21,8 @@ import { forgetThumbnail, loadThumbnail } from '../lib/thumbnail-cache'
 import { approvalSubjectOf } from './file-list-columns'
 import { AuthorshipLine } from './authorship-line'
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
+import { ModelCopyNote } from './model-copy-note'
+import { isModelRead } from '../lib/in-flight-wording'
 import { DocumentVersionStateBadge } from './document-version-badge'
 import { RevisionCount, OlderRevisionBadge, UnconfirmedNewerBadge, hasUnconfirmedNewer, isOlderRevisionEntry } from './revision-badge'
 import { revisionCount } from '../lib/revision-chain'
@@ -190,9 +192,9 @@ export const FileCard = memo(function FileCard({
   const isFailed = file.status === 'failed'
   const failureText = useIngestFailureText(isFailed ? file.errorMessage : null)
   const failureReason = isFailed ? (failureText ?? t('ingestFailure.unknown')) : undefined
-  const showStatus = showsStatusBadge(file)
+  const showStatus = showsStatusBadge(file) && !isModelRead(file.inFlight)
   const showSummary = !match && !isFailed && Boolean(hideFooter)
-  const isAwaitingSummary = showSummary && !file.summary && isSettlingStatus(file.status)
+  const isAwaitingSummary = showSummary && !file.summary && isSettlingStatus(file.status) && !isModelRead(file.inFlight)
   const [mediaRef, seen] = useSeenOnce<HTMLDivElement>()
   const lit = useFilingHighlighted(file.id)
   const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable, file)
@@ -273,6 +275,7 @@ export const FileCard = memo(function FileCard({
                 `Unvergeben` live and that slot answers a different question:
                 who is responsible for it. */}
             <AuthorshipLine authoredBy={file.authoredBy} className="mt-0.5" />
+            {file.modelCopy && <ModelCopyNote copy={file.modelCopy} className="mt-0.5" />}
             {file.sourceDeletedAt && <SourceDeletedNote at={file.sourceDeletedAt} className="mt-0.5" />}
             {/* The editorial state, on the same side as the byline and nowhere
                 near the footer, for exactly that reason: „freigegeben" is a
@@ -303,14 +306,7 @@ export const FileCard = memo(function FileCard({
             ) : (
               (documentBadgeState(approvalSubjectOf(file)) !== null || revisionCount(file) > 1) && (
                 <div className="mt-1 flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                  {(file.versionCount ?? 0) > 1 && (
-                    <DocumentVersionStateBadge
-                      versionState={file.versionState}
-                      versionCount={file.versionCount}
-                      authoredBy={file.authoredBy}
-                      isPage={isPageFile(file)}
-                    />
-                  )}
+                  {(file.versionCount ?? 0) > 1 && <DocumentVersionStateBadge subject={approvalSubjectOf(file)} />}
                   <RevisionCount file={file} />
                 </div>
               )
@@ -395,8 +391,8 @@ export const FileCard = memo(function FileCard({
               </>
             )}
             <span className="flex min-w-0 items-center gap-1 group-has-[[data-slot=filing-chip]]/foot:@max-[14rem]/foot:hidden">
-              {(ext !== '' || hasSize || kindLabel) && <FactDot />}
-              <TimeAgo date={lastEditOf(file)} locale={locale} className="min-w-0 shrink-0 truncate tabular-nums" />
+              {!file.modelCopy && (ext !== '' || hasSize || kindLabel) && <FactDot />}
+              {!file.modelCopy && <TimeAgo date={lastEditOf(file)} locale={locale} className="min-w-0 shrink-0 truncate tabular-nums" />}
               {file.pageFacts?.editedBy && (
                 <>
                   <FactDot />

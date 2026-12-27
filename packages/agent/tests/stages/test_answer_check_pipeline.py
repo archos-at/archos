@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from dataclasses import fields as dataclass_fields
 from dataclasses import replace
 from types import SimpleNamespace
@@ -17,6 +18,8 @@ from agent.citations.registry import SourceRegistry
 from agent.common.claim_judge import Evidence
 from agent.common.claim_judge import Finding
 from agent.common.claim_judge import Unavailable
+from agent.common.claim_judge import parse_reply
+from agent.common.tool_facts import Proposed
 from agent.common.tool_facts import ToolFacts
 from agent.common.tool_facts import with_facts
 from agent.core import answer_pipeline
@@ -138,6 +141,27 @@ async def test_the_check_reads_the_question_the_answer_and_this_turns_records():
     assert evidence.question == "Was liegt bei Anna?" and evidence.answer == prose
     assert any(r.startswith("project-approvals-list (read):") and "Anna Berger" in r for r in evidence.records)
     assert any("Lacknergasse 98" in c for c in evidence.context)
+
+
+async def test_an_offer_this_turn_made_reaches_the_check_as_an_offer_and_no_record():
+    offered = ToolFacts(from_door=True, evidence="Change c1: previewed.", proposed=Proposed("Wand verschieben"))
+    offer = [
+        AIMessage(
+            content="", tool_calls=[{"id": "o1", "name": "call_operation", "args": {"name": "cad-change-preview"}}]
+        ),
+        ToolMessage(content="x", tool_call_id="o1", name="call_operation", artifact=with_facts(None, offered)),
+    ]
+    messages = [
+        HumanMessage("Schieb die Wand."),
+        *_workspace_read(),
+        *offer,
+        AIMessage(ANSWER_ENVELOPE.format(prose="Bereit.")),
+    ]
+
+    evidence = await _evidence(messages)
+
+    assert [r.partition(" (")[0] for r in evidence.records] == ["project-approvals-list"]
+    assert [o.partition(":")[0] for o in evidence.offers] == ["cad-change-preview (proposed)"]
 
 
 async def test_last_turns_workspace_read_is_not_this_turns_evidence():
@@ -489,3 +513,37 @@ async def test_an_answer_resting_on_law_the_records_do_not_settle_is_marked(gate
         set_turn_knowledge_context(None)
 
     assert state.answer_law_unsettled is unsettled
+
+
+async def test_what_an_earlier_turn_read_is_shown_as_such_and_does_not_start_a_check_by_itself():
+    earlier = [HumanMessage("Was liegt bei Anna?"), *_workspace_read(), AIMessage("Zwei Freigaben.")]
+
+    evidence = await _evidence([*earlier, HumanMessage("Und sonst?"), *_workspace_read("w2"), AIMessage("Nichts.")])
+    from_memory, _ = await _finalize([*earlier, HumanMessage("Danke"), AIMessage("Gern.")])
+
+    assert len(evidence.records) == 1
+    assert evidence.earlier_records == evidence.records
+    assert from_memory.pending_check is None
+
+
+async def test_an_absence_an_earlier_read_covers_counts_as_covered():
+    reply = json.dumps(
+        {
+            "absences": [
+                {
+                    "statement": "Sonst liegt nichts bei Anna.",
+                    "read_in": ["project-approvals-list"],
+                    "not_read": "none",
+                }
+            ],
+            "findings": [],
+        }
+    )
+    earlier = f"project-approvals-list (read): {APPROVALS}"
+
+    remembered = parse_reply(reply, Evidence(question="", answer="", earlier_records=[earlier]))
+    unread = parse_reply(reply, Evidence(question="", answer=""))
+
+    assert remembered is not None and unread is not None
+    assert remembered.findings == () and remembered.level == "high"
+    assert [finding.problem for finding in unread.findings] == ["uncovered"]

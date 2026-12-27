@@ -7,6 +7,7 @@ import {
   callIdsByDocument,
   isLinked,
   operationStep,
+  plainlyFailed,
   prefetchRounds,
   withActionRounds,
   workKind,
@@ -286,7 +287,7 @@ export function buildGraph(
       const calls = work.find((entry) => entry.round === round.index)
       const stepOpen =
         interaction.everyStep ||
-        interaction.openSteps.has(i) ||
+        (interaction.stepsOpened.get(i) ?? (calls ? allRows(calls).some(plainlyFailed) : false)) ||
         (calls ? allRows(calls).some((row) => isLinked(selection, row.callIds)) : false)
       const roundData: RoundData = {
         label: t('thinking.node.stepTab', { n: i + 1 }),

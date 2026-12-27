@@ -2,7 +2,8 @@
 
 import type { JSX } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronRight, RotateCcw } from 'lucide-react'
+import Link from 'next/link'
+import { ChevronDown, ChevronRight, RotateCcw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { LoadError } from '@/components/ui/load-error'
@@ -17,7 +18,10 @@ import type { GroundingSnapshot, GroundingSnapshotView, TaskGroundingView } from
 import type { TaskRunView } from '@/lib/tasks/task-wire'
 import { listJobRuns } from '@/adapters/api/jobs-client'
 import { HiddenBasis } from './hidden-basis'
-import { RunState } from './run-state'
+import { chatlessRunProblem } from '../lib/run-problem'
+import { taskThreadHref } from '../lib/task-view'
+import { runOutcome } from '../lib/run-outcome'
+import { RunDot } from './run-state'
 import { groundingChange, latestGrounded, newerSinceRun, versionsAsOf, type GroundingChange, type NewerDocument } from '../lib/grounding-diff'
 
 const RUN_LIMIT = 20
@@ -29,14 +33,12 @@ interface RunLedgerProps {
   refreshToken: number
   current: TaskGroundingView | null
   canRepeat: boolean
-  shownId: string | null
   onRepeat: (run: TaskRunView) => void
-  onOpen: (run: TaskRunView) => void
   onLoaded?: (runs: TaskRunView[]) => void
   latestKnown: TaskRunView | null
 }
 
-export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat, shownId, onRepeat, onOpen, onLoaded, latestKnown }: RunLedgerProps): JSX.Element {
+export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat, onRepeat, onLoaded, latestKnown }: RunLedgerProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const [runs, setRuns] = useState<TaskRunView[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -88,7 +90,7 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
       <div ref={frameRef}>
         <div className="bg-sheet rounded-lg shadow-sm" aria-hidden="true">
           {[0, 1, 2].map((row) => (
-            <div key={row} className="border-hairline flex h-14 items-center gap-4 border-b px-3 last:border-b-0">
+            <div key={row} className="border-hairline flex h-18 items-center gap-4 border-b px-4 last:border-b-0">
               <Skeleton className="h-3.5 w-24" />
               <Skeleton className="h-3.5 flex-1" />
             </div>
@@ -105,13 +107,12 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
         {runs.slice(0, RUN_LIMIT).map((run, index) => (
           <RunRow
             key={run.id}
+            projectId={projectId}
             run={run}
             change={changeSince(runs, index)}
             newer={newerSinceRun(current, run.grounding ?? null)}
             canRepeat={canRepeat && run.grounding != null && !isActiveTaskRunStatus(run.status)}
-            shown={run.id === shownId}
             onRepeat={onRepeat}
-            onOpen={onOpen}
           />
         ))}
       </ul>
@@ -127,26 +128,27 @@ function changeSince(runs: readonly TaskRunView[], index: number): GroundingChan
 }
 
 function RunRow({
+  projectId,
   run,
   change,
   newer,
   canRepeat,
-  shown,
   onRepeat,
-  onOpen,
 }: {
+  projectId: string
   run: TaskRunView
   change: GroundingChange | null
   newer: NewerDocument[]
   canRepeat: boolean
-  shown: boolean
   onRepeat: (run: TaskRunView) => void
-  onOpen: (run: TaskRunView) => void
 }): JSX.Element {
   const t = useTranslations(tasksCopy)
   const { locale } = useLocale()
   const when = formatAbsoluteTime(run.createdAt, locale)
   const [open, setOpen] = useState(false)
+  const chatHref = taskThreadHref(projectId, run)
+  const problem = chatlessRunProblem(run)
+  const outcome = runOutcome(run)
   const grounding = run.grounding ?? null
   const hidden = grounding?.hiddenDocuments ?? 0
   const asOfDay = formatShortDay(localCalendarDay(new Date(versionsAsOf(run))), locale)
@@ -159,86 +161,79 @@ function RunRow({
   return (
     <li
       className={cn(
-        'border-hairline group hover:bg-hover relative cursor-pointer border-b transition-colors duration-snap ease-out last:border-b-0 motion-reduce:transition-none',
+        'border-hairline group relative border-b transition-colors duration-snap ease-out last:border-b-0 motion-reduce:transition-none',
+        chatHref && 'hover:bg-hover',
         open && 'bg-desk hover:bg-desk',
-        shown && 'bg-selected hover:bg-selected',
       )}
-      aria-current={shown ? 'true' : undefined}
       data-testid="run-ledger-row"
       data-status={run.status}
       data-pinned={pinned || undefined}
-      onClick={(event) => {
-        if ((event.target as HTMLElement).closest('button, a')) return
-        onOpen(run)
-      }}
     >
-      <div className="flex h-14 items-center gap-4 px-3 text-sm">
-        <button
-          type="button"
-          className="w-28 shrink-0 text-left tabular-nums underline-offset-4 hover:underline"
-          title={t('runs.open')}
-          onClick={() => onOpen(run)}
-          data-testid="run-ledger-open"
-        >
-          <time dateTime={run.createdAt}>{when}</time>
-        </button>
-        <span className="text-meta text-muted-foreground hidden @3xl/runs:block w-24 shrink-0 truncate">
-          {run.requesterName ?? ''}
-        </span>
-        <span className="text-meta text-muted-foreground flex min-w-0 flex-1 items-center gap-2" data-testid="run-ledger-basis">
-          {grounding && grounding.documents.length + hidden > 0 ? (
-            <button
-              type="button"
-              className="hover:text-foreground inline-flex min-w-0 items-center gap-1 text-left"
-              aria-expanded={open}
-              aria-label={t('runs.filesLabel', { when })}
-              onClick={() => setOpen((value) => !value)}
-              data-testid="run-ledger-files-toggle"
+      <div className="flex min-h-18 items-center gap-4 px-4 py-2.5 text-sm">
+        <RunDot run={run} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          {chatHref ? (
+            <Link
+              href={chatHref}
+              className="text-name tabular-nums after:absolute after:inset-0"
+              title={t('runs.open')}
+              aria-label={t('runs.openLabel', { when })}
+              data-testid="run-ledger-open"
             >
-              <ChevronRight className={cn('size-3.5 shrink-0 transition-transform duration-snap ease-out motion-reduce:transition-none', open && 'rotate-90')} aria-hidden />
-              <span className="truncate" title={pinned ? t('runs.pinnedTitle', { date: asOfDay }) : undefined}>
-                {basisLine(t, grounding, asOfDay)}
-              </span>
-            </button>
+              <time dateTime={run.createdAt}>{when}</time>
+            </Link>
           ) : (
-            <span className="truncate">{basisLine(t, grounding, asOfDay)}</span>
+            <time dateTime={run.createdAt} className="text-name tabular-nums">{when}</time>
           )}
-        </span>
-        {run.status !== 'succeeded' && (
-          <RunState status={run.status} testId="run-ledger-verdict" className="shrink-0" />
-        )}
-        <span
-          className="text-meta text-muted-foreground hidden @2xl/runs:block w-44 shrink-0 truncate"
-          title={pinned ? t('runs.pinnedTitle', { date: asOfDay }) : changeLine(t, change, grounding)}
-          data-testid="run-ledger-change"
-        >
-          {pinned ? t('runs.onOlder') : changeLine(t, change, grounding)}
+          <span className="text-meta text-muted-foreground flex min-w-0 items-center" data-testid="run-ledger-basis">
+            {problem ? (
+              <span data-testid="run-ledger-problem">{t(problem.copyKey)}</span>
+            ) : grounding && grounding.documents.length + hidden > 0 ? (
+              <button
+                type="button"
+                className="hover:text-foreground relative z-10 inline-flex min-w-0 items-center gap-1 text-left"
+                aria-expanded={open}
+                aria-label={t('runs.filesLabel', { when })}
+                onClick={() => setOpen((value) => !value)}
+                data-testid="run-ledger-files-toggle"
+              >
+                <span className="truncate" title={pinned ? t('runs.pinnedTitle', { date: asOfDay }) : undefined}>
+                  {basisLine(t, grounding, asOfDay)}
+                </span>
+                <ChevronDown className={cn('size-3.5 shrink-0 transition-transform duration-snap ease-out motion-reduce:transition-none', open && 'rotate-180')} aria-hidden />
+              </button>
+            ) : (
+              <span className="truncate">{basisLine(t, grounding, asOfDay)}</span>
+            )}
+          </span>
         </span>
         {canRepeat && (
-          <span className="flex w-8 shrink-0 justify-end pointer-coarse:w-11">
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className={cn(
-                'text-muted-foreground hover:text-foreground size-8 transition-opacity duration-quick ease-out motion-reduce:transition-none',
-                'group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100',
-                open ? 'opacity-100' : 'opacity-0',
-              )}
-              aria-label={t('runs.againLabel', { when })}
-              title={t('runs.again')}
-              onClick={() => onRepeat(run)}
-              data-testid="run-ledger-repeat"
-            >
-              <RotateCcw className="size-4" aria-hidden />
-            </Button>
-          </span>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className={cn(
+              'text-muted-foreground hover:text-foreground relative z-10 size-8 shrink-0 transition-opacity duration-quick ease-out motion-reduce:transition-none',
+              'group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100',
+              open ? 'opacity-100' : 'opacity-0',
+            )}
+            aria-label={t('runs.againLabel', { when })}
+            title={t('runs.again')}
+            onClick={() => onRepeat(run)}
+            data-testid="run-ledger-repeat"
+          >
+            <RotateCcw className="size-4" aria-hidden />
+          </Button>
         )}
+        <span className="text-meta shrink-0" data-testid="run-ledger-verdict" data-outcome={outcome}>
+          {t(`status.${outcome}`)}
+        </span>
+        <ChevronRight className={cn('text-muted-foreground size-4 shrink-0', !chatHref && 'invisible')} aria-hidden />
       </div>
       <div ref={filesRef}>
         {open && grounding && (
-          <ul className="text-meta text-muted-foreground flex flex-col gap-1 pb-3 pl-[9.875rem] pr-3 @3xl/runs:pl-[16.875rem]" data-testid="run-ledger-files">
-            <li className="@2xl/runs:hidden" data-testid="run-ledger-change-inline">
+          <ul className="text-meta text-muted-foreground flex flex-col gap-1 px-4 pb-3 pl-10" data-testid="run-ledger-files">
+            <li data-testid="run-ledger-change">
               {pinned ? t('runs.pinnedTitle', { date: asOfDay }) : changeLine(t, change, grounding)}
             </li>
             {grounding.documents.map((doc) => {

@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-25
+fixes:
+  - >
+    The confidence shown with an answer no longer claims that a 3D model was
+    not read when ARCHOS had read it for this answer or earlier in the
+    conversation.

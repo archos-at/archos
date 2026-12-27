@@ -218,6 +218,7 @@ function briefHeadline(tally: KnowledgeTally, t: Translate): string {
   if (share === null) return t('brief.headlineNothingToRead', { count: tally.total })
   const meantToRead = tally.total - tally.unindexed
   if (tally.readable === meantToRead) return t(tally.unindexed > 0 ? 'brief.headlineAllOfKnowledge' : 'brief.headlineAll', { count: meantToRead })
+  if (tally.reading === meantToRead) return t('brief.headlineReading', { count: meantToRead })
   if (tally.readable === 0) return t('brief.headlineNone', { count: meantToRead })
   return t('brief.headlineSome', { readable: tally.readable, count: meantToRead })
 }

@@ -1,0 +1,6 @@
+---
+# area: bim
+# date: 2026-12-23
+fixes:
+  - >
+    While Archicad is still loading a project, the palette now says that it is opening instead of staying empty.

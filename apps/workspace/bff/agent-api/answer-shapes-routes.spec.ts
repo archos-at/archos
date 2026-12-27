@@ -1,5 +1,5 @@
 // @vitest-environment node
-// @disk-inputs: app/**, bff/**, ui/**, shared/**, i18n*, i18n/**, workers/**, purger/**, tests/**, tsconfig.json, package.json, package.d.json.ts
+// @disk-inputs: app/**, bff/**, i18n*, i18n.d.ts, i18n.js, i18n.jsx, i18n.ts, i18n.tsx, i18n/**, package.d.json.ts, package.json, purger/**, shared/**, tests/**, tsconfig.json, ui/**, workers/**
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript-api'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -83,7 +83,7 @@ vi.mock('@/lib/authz/feature-flags', async (actual) => ({
 vi.mock('@/lib/jobs/service', () => ({
   listJobs: vi.fn(async (): Promise<TaskPage> => ({ tasks: [FIXTURES.task], nextCursor: null })),
   getJob: vi.fn(async (): Promise<TaskView> => FIXTURES.task),
-  createJob: vi.fn(async (): Promise<TaskView> => FIXTURES.task),
+  createAndStartJob: vi.fn(async () => ({ task: FIXTURES.task })),
   deleteJob: vi.fn(async () => undefined),
   updateJob: vi.fn(),
 }))

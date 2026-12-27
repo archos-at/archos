@@ -60,6 +60,8 @@ export interface CitedDocument {
   origin?: CitationOrigin
   tool?: string
   snippet?: string
+  /** A card of the answer names it already. */
+  isNamedByCard?: boolean
   loci: CitationLocus[]
 }
 

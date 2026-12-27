@@ -1,0 +1,10 @@
+---
+# area: administration
+# date: 2026-12-23
+fixes:
+  - >
+    On a long page of your office's settings, the menu on the left now stays in view while you scroll, instead of
+    scrolling away and leaving an empty strip.
+  - >
+    The list of people names each role in words alone, without its code under the name, and the AI settings speak
+    of your office's own account with the AI provider instead of a "provider key".

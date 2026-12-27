@@ -8,13 +8,16 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
-import { canonicalBimRuleId, rulesWithOpenWork } from '@/lib/bim/rules'
+import { canonicalBimRuleId } from '@/lib/bim/legacy-rule-ids'
+import { bothEnds, hasElements, hasGaps, storeysOf } from '@/lib/bim/reading-summary'
 import { ModelOpenLink } from '../model-open-link'
-import { useProjectRuleFacts } from '@/features/bim/hooks/use-bim-model'
 import { selectCompliance, useModelQuery } from '@/features/bim/chat-card-queries'
 import { useResolvedModel } from '../../hooks/use-resolved-model'
 import { CardShell } from './card-shell'
 import { NoModel } from './no-model'
+
+const REQUEST = { op: 'compliance' as const }
+const VISIBLE_VALUES = 4
 
 export interface IfcComplianceCardProps {
   title: string
@@ -39,19 +42,9 @@ export function IfcComplianceCard({
     ambiguous,
     notReady,
   } = useResolvedModel(projectId, modelFile)
-  const facts = useProjectRuleFacts(projectId)
-  const request = useMemo(
-    () => ({
-      op: 'compliance' as const,
-      ...(facts.buildingClass === null ? {} : { buildingClass: facts.buildingClass }),
-      ...(facts.mainUse === null ? {} : { mainUse: facts.mainUse }),
-    }),
-    [facts.buildingClass, facts.mainUse]
-  )
-  const query = useModelQuery(facts.ready ? (model?.id ?? null) : null, request, selectCompliance)
-  const { data: run, isLoading: queryLoading, error } = query
+  const query = useModelQuery(model?.id ?? null, REQUEST, selectCompliance)
+  const { data: run, isLoading, error } = query
   const rules = run?.rules ?? null
-  const isLoading = queryLoading || !facts.ready
 
   const selected = useMemo(() => {
     if (!rules) return null
@@ -66,13 +59,10 @@ export function IfcComplianceCard({
     return ruleIds.filter((id) => !known.has(canonicalBimRuleId(id))).length
   }, [rules, ruleIds])
 
-  const bcfHref = useMemo(() => {
-    if (!model || !projectId || !selected || rulesWithOpenWork(selected).length === 0) return null
-    const query = new URLSearchParams({ modelId: model.id })
-    if (facts.buildingClass !== null) query.set('buildingClass', String(facts.buildingClass))
-    if (facts.mainUse !== null) query.set('mainUse', facts.mainUse)
-    return `/api/projects/${projectId}/bim/checks/export?${query.toString()}`
-  }, [model, projectId, selected, facts.buildingClass, facts.mainUse])
+  const bcfHref =
+    model && projectId && selected?.some(hasGaps)
+      ? `/api/projects/${projectId}/bim/checks/export?${new URLSearchParams({ modelId: model.id }).toString()}`
+      : null
 
   return (
     <CardShell
@@ -107,7 +97,7 @@ export function IfcComplianceCard({
         <p className="text-sm text-destructive">{t('compliance.failed')}</p>
       ) : (
         <div className="space-y-2">
-          {/* Above the verdicts, because it is what they are worth. */}
+          {/* Above the values, because it is what they are worth. */}
           {run?.truncated && (
             <p className="text-xs text-destructive">{t('compliance.truncatedModel')}</p>
           )}
@@ -124,23 +114,23 @@ export function IfcComplianceCard({
             <ul className="space-y-1.5 text-sm">
               {(selected ?? []).map((rule) => (
                 <li key={rule.ruleId} className="space-y-0.5">
-                  <p className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{rule.titleDe}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {rule.richtlinie}, Punkt {rule.clause}
-                    </span>
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {/* A hint, from the records, is said as is: its counts would read as missing data. */}
-                    {!rule.applicable
-                      ? `${t('compliance.notApplicable')}: ${rule.notApplicableReason ?? ''}`
-                      : (rule.hint ??
-                        t('compliance.counts', {
-                          passed: rule.passed,
-                          failed: rule.failed,
-                          undecidable: rule.undecidable,
-                        }))}
-                  </p>
+                  <p className="font-medium">{rule.titleDe}</p>
+                  {!hasElements(rule) && <p className="text-xs text-muted-foreground">{t('compliance.noElements')}</p>}
+                  {[bothEnds(rule.readings, VISIBLE_VALUES)].flatMap(({ low, high }) => [...low, ...high]).map((group) => (
+                    <p key={group.reading} className="text-xs text-muted-foreground tabular-nums">
+                      {[group.reading, t('compliance.elements', { count: group.total }), storeysOf(group)].filter(Boolean).join(' · ')}
+                    </p>
+                  ))}
+                  {rule.readings.length > VISIBLE_VALUES && (
+                    <p className="text-xs text-muted-foreground">
+                      {t('compliance.moreValues', { count: rule.readings.length - VISIBLE_VALUES })}
+                    </p>
+                  )}
+                  {rule.unread > 0 && (
+                    <p className="text-xs text-warning">
+                      {rule.unread === 1 ? t('compliance.unreadOne') : t('compliance.unread', { count: rule.unread })}
+                    </p>
+                  )}
                 </li>
               ))}
             </ul>

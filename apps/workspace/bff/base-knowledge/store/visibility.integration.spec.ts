@@ -144,6 +144,15 @@ describe.skipIf(!url || !ownerUrl)('the office read predicate against the row po
     }
   })
 
+  it('lists the territories an office reads the same under platform access as in its own session', async () => {
+    const { releasedJurisdictions } = await import('../context/released-jurisdictions')
+    const read = (organizationId: string) => withPlatformAccess('visibility spec: released jurisdictions', () => releasedJurisdictions(organizationId))
+    const own = await withTenant({ organizationId: AUSTRIAN }, () => releasedJurisdictions(AUSTRIAN))
+    expect(own.map((item) => item.territoryId)).toContain('AT')
+    expect(await read(AUSTRIAN)).toEqual(own)
+    expect((await read(UNENTITLED)).map((item) => item.territoryId)).not.toContain('AT')
+  })
+
   it('reads the reach as one set that answers what the per-row walk answers, for each of its offices', async () => {
     const offices = OFFICES
     for (const organizationId of offices) {

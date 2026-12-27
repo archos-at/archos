@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12</LangVersion>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>CA1416</NoWarn>
+    <RootNamespace>PanelSetup</RootNamespace>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="../../installer/windows/updater/Release.cs;../../installer/windows/updater/Offers.cs;../../installer/windows/updater/Outcomes.cs;../../installer/windows/updater/InstallerRun.cs;../../installer/windows/updater/Log.cs" />
+    <Compile Include="../../installer/windows/machine/DottedVersion.cs;../../installer/windows/machine/ItPolicy.cs" />
+    <Compile Include="$(Contract)" Link="Contract.g.cs" />
+  </ItemGroup>
+</Project>

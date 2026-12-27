@@ -14,6 +14,7 @@ import { DELETION_LIFECYCLE, deletionQueue } from '@/lib/db/schema/deletion-queu
 import { messages, type Message, type NewMessage } from '@/lib/db/schema/messages'
 import { NOTICE_MESSAGE_TYPES } from './notice-message-types'
 import { mergeMetadataEntries } from './metadata-merge'
+import { notARunsOwnChat, notSentAutomatically } from './run-chat-rows'
 import { projects } from '@/lib/db/schema/projects'
 import { resourceShares, type ShareableResourceType, type ResourceVisibility } from '@/lib/db/schema/resource-shares'
 
@@ -88,7 +89,7 @@ export async function listVisibleConversations(
   return db
     .select()
     .from(conversations)
-    .where(and(scope, afterCursor))
+    .where(and(scope, notARunsOwnChat(), afterCursor))
     .orderBy(desc(conversations.updatedAt), desc(conversations.id))
     .limit(limit)
 }
@@ -123,7 +124,12 @@ export async function listConversationIdsForProject(
 export function writtenBy(userId: string) {
   return or(
     eq(messages.authorUserId, userId),
-    and(isNull(messages.authorUserId), eq(messages.role, 'user'), eq(conversations.createdBy, userId)),
+    and(
+      isNull(messages.authorUserId),
+      eq(messages.role, 'user'),
+      eq(conversations.createdBy, userId),
+      notSentAutomatically(),
+    ),
   )
 }
 

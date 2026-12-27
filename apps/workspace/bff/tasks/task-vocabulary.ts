@@ -16,12 +16,15 @@ export const canonicalTaskKind = (value: unknown): unknown =>
 export const DEFINITION_TRIGGERS = ['manual', 'once', 'schedule'] as const
 export type DefinitionTrigger = (typeof DEFINITION_TRIGGERS)[number]
 
+export const RUN_APPROVALS = ['open', 'filed', 'rejected'] as const
+
 export const TASK_RUN_TRIGGERS = ['manual', 'schedule', 'delegated'] as const
 export type TaskRunTrigger = (typeof TASK_RUN_TRIGGERS)[number]
 
 export const TASK_RUN_STATUSES = [
   'queued',
   'running',
+  'waiting',
   'succeeded',
   'failed',
   'interrupted',
@@ -30,13 +33,14 @@ export const TASK_RUN_STATUSES = [
 ] as const
 export type TaskRunStatus = (typeof TASK_RUN_STATUSES)[number]
 
-export const TASK_RUN_LIFECYCLE = defineLifecycle<TaskRunStatus, 'start' | 'succeed' | 'fail' | 'interrupt'>({
+export const TASK_RUN_LIFECYCLE = defineLifecycle<TaskRunStatus, 'start' | 'ask' | 'succeed' | 'fail' | 'interrupt'>({
   id: 'task-run',
   initial: 'queued',
   bornAs: ['running', 'skipped', 'error'],
   states: {
-    queued: { on: { start: 'running', succeed: 'succeeded', fail: 'failed', interrupt: 'interrupted' } },
-    running: { on: { succeed: 'succeeded', fail: 'failed', interrupt: 'interrupted' } },
+    queued: { on: { start: 'running', ask: 'waiting', succeed: 'succeeded', fail: 'failed', interrupt: 'interrupted' } },
+    running: { on: { ask: 'waiting', succeed: 'succeeded', fail: 'failed', interrupt: 'interrupted' } },
+    waiting: { on: { succeed: 'succeeded', fail: 'failed', interrupt: 'interrupted' } },
     succeeded: { type: 'final' },
     failed: { type: 'final' },
     interrupted: { type: 'final' },
@@ -48,6 +52,11 @@ export const TASK_RUN_LIFECYCLE = defineLifecycle<TaskRunStatus, 'start' | 'succ
 export function isActiveTaskRunStatus(status: TaskRunStatus): boolean {
   return TASK_RUN_LIFECYCLE.liveStates.includes(status)
 }
+
+/** A waiting run has no job: a person holds it, so nothing that looks after jobs may close it. */
+export const RUN_STATUSES_WITH_A_JOB: readonly TaskRunStatus[] = TASK_RUN_LIFECYCLE.liveStates.filter(
+  (status) => status !== 'waiting',
+)
 
 export function submittedRunStatus(submitted: {
   queued: boolean

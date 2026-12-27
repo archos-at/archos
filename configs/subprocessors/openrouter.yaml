@@ -9,6 +9,8 @@ contract: unknown
 data_classes: [model_io, tenant_content]
 purposes: [service_provision, quality_evaluation]
 holds_tenant_text: true
+model_gateway:
+  credential_provider: openrouter
 deletion:
   status: partial
   de: >-
@@ -72,8 +74,8 @@ copy:
     de: KI-Gateway für alle Sprachmodell-, Embedding-, Bildmodell- und Transkriptionsanfragen
     en: AI gateway for all language-model, embedding, vision-model and transcription requests
   data:
-    de: Chat-Nachrichten; Dokumentinhalte, die eine Frage braucht (Passagen, bei Bedarf ganze Seiten); beim Einlesen jede Seite eines Dokuments; abgerufene Vorschriften; erzeugte Antworten; Audio von Diktaten und ihr Text, den ein schnelles Modell ausformuliert, mit dem maskierten Entwurf davor
-    en: Chat messages; the document content a question needs (passages, and whole pages where needed); every page of a document when it is read in; retrieved regulations; generated answers; dictation audio and its transcript, which a fast model writes up with the masked draft before it
+    de: Chat-Nachrichten; Dokumentinhalte, die eine Frage braucht (Passagen, bei Bedarf ganze Seiten); beim Einlesen jede Seite eines Dokuments; abgerufene Vorschriften; erzeugte Antworten; Audio von Diktaten und ihr Text, den ein schnelles Modell ausformuliert, mit dem maskierten Entwurf davor; aus einem in Archicad geöffneten Modell eine Übersicht und die Angaben, die eine Frage braucht (Bauteile, Räume, Eigenschaften, Maße, bei Bedarf Bilder der Ansicht)
+    en: Chat messages; the document content a question needs (passages, and whole pages where needed); every page of a document when it is read in; retrieved regulations; generated answers; dictation audio and its transcript, which a fast model writes up with the masked draft before it; from a model open in Archicad an overview and the details a question needs (building elements, rooms, properties, dimensions, and pictures of the view where needed)
   location:
     de: USA (Gateway); vorgelagerter Modellanbieter variiert — siehe Hinweis unten
     en: USA (gateway); upstream model provider varies — see notice below

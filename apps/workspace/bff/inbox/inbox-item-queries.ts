@@ -356,3 +356,21 @@ export async function findLiveInboxGroupKeys(
     )
   return new Set(rows.map((row) => `${row.recipientUserId}\n${row.groupKey}`))
 }
+
+/** Which of these were ever raised, read, done or not, for as long as the inbox keeps them: what must be said only once. */
+export async function findRaisedInboxGroupKeys(
+  organizationId: string,
+  targets: readonly { recipientUserId: string; groupKey: string }[],
+): Promise<Set<string>> {
+  if (targets.length === 0) return new Set()
+  const rows = await getDb()
+    .select({ recipientUserId: inboxItems.recipientUserId, groupKey: inboxItems.groupKey })
+    .from(inboxItems)
+    .where(
+      and(
+        eq(inboxItems.organizationId, organizationId),
+        or(...targets.map((target) => and(eq(inboxItems.recipientUserId, target.recipientUserId), eq(inboxItems.groupKey, target.groupKey)))),
+      ),
+    )
+  return new Set(rows.map((row) => `${row.recipientUserId}\n${row.groupKey}`))
+}

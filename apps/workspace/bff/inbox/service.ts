@@ -10,6 +10,7 @@ export {
   openRecipientsOf,
   reopenInboxItemsAnchoredOn,
   resolveInboxItemsAnchoredOn,
+  resolveInboxItemsAnchoredUnder,
   resolveInboxItemsFor,
   resolveInboxItemsOfMatter,
   resolveInboxItemsOfType,

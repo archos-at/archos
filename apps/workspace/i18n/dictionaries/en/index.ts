@@ -13,6 +13,8 @@ import { designSystems } from './design-systems'
 import { baseKnowledge } from './base-knowledge'
 import { lawMap } from './law-map'
 import { bim } from './bim'
+import { cad } from './cad'
+import { cadUpdates } from './cad-updates'
 import { knowledge } from './knowledge'
 import { research } from './research'
 import { pages } from './pages'
@@ -44,6 +46,7 @@ import { projectIntake } from './project-intake'
 import { intakeProfileStep } from './intake-profile-step'
 import { intakeQuestionsStep } from './intake-questions-step'
 import { intakeReadingStep } from './intake-reading-step'
+import { intakeDone } from './intake-done'
 import { intakeStart } from './intake-start'
 import { intakeFilingStep } from './intake-filing-step'
 import { intakeProjectStep } from './intake-project-step'
@@ -54,9 +57,13 @@ import { mailThread } from './mail-thread'
 import { mailTopics } from './mail-topics'
 import { search } from './search'
 import { whatsNew } from './whats-new'
+import { features } from './features'
+import { help } from './help'
+import { helpPages } from './help-pages'
 import { mcpApps } from './mcp-apps'
 import { sheetReview } from './sheet-review'
 import { reviewMeetings } from './review-meetings'
+import { decisions } from './decisions'
 import { personalMemory } from './personal-memory'
 import { memoryNotes } from './memory-notes'
 import { memoryTopics } from './memory-topics'
@@ -82,6 +89,8 @@ export const en = {
   baseKnowledge,
   lawMap,
   bim,
+  cad,
+  cadUpdates,
   knowledge,
   research,
   pages,
@@ -109,6 +118,7 @@ export const en = {
   intakeProfileStep,
   intakeQuestionsStep,
   intakeReadingStep,
+  intakeDone,
   intakeStart,
   intakeFilingStep,
   intakeProjectStep,
@@ -119,9 +129,13 @@ export const en = {
   mailTopics,
   search,
   whatsNew,
+  features,
+  help,
+  helpPages,
   mcpApps,
   sheetReview,
   reviewMeetings,
+  decisions,
   personalMemory,
   memoryNotes,
   memoryTopics,

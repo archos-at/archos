@@ -3,6 +3,7 @@ import { countryOf } from '../chain/territory-chain'
 import { MAX_SOURCE_REFS } from '../chain/source-refs'
 import type { BuildingScope } from '../rulesets/applicability'
 import type { GraphEdition, KnowledgeGraph, ResolvedChain } from '../chain/graph'
+import type { Jurisdiction } from './jurisdiction'
 import { nameOf, renderChainText, keyOfUse, roleSinceOf, type UseNotes } from '../chain/text'
 import { PLATFORM_FRESHNESS_DAYS } from '../platform/freshness'
 import { interpretedEditions } from './interpretations'
@@ -34,6 +35,7 @@ export interface SiteLeaf {
 export interface ContextInputs {
   homeCountry: string | null
   entitled: ReadonlySet<string>
+  released: ReadonlySet<string>
   sites: readonly SiteLeaf[]
   graph: KnowledgeGraph | null
   truncated: boolean
@@ -160,6 +162,11 @@ function commentariesOf(graph: KnowledgeGraph, boundWorks: ReadonlySet<string | 
 
 export { countryOf }
 
+export function releasedCountries(released: readonly Jurisdiction[], entitled: readonly string[]): string[] {
+  const named = new Set(released.flatMap((item) => countryOf(item.territoryId) ?? []))
+  return [...new Set(entitled)].filter((country) => named.has(country)).sort()
+}
+
 export function coverageAt(
   graph: KnowledgeGraph,
   chain: readonly string[],
@@ -174,6 +181,8 @@ export function coverageAt(
 }
 
 const sorted = (values: Iterable<string>): string[] => [...new Set(values)].sort()
+
+const nameable = (inputs: ContextInputs): string[] => sorted([...inputs.entitled].filter((country) => inputs.released.has(country)))
 
 function refusal(state: GateState, inputs: ContextInputs, leaves: Leaf[], retrieval: string[], reason: Gate['reason'] = null): KnowledgeContext {
   return {
@@ -313,9 +322,9 @@ function retrievalOf(graph: KnowledgeGraph, chain: readonly string[], country: s
 export function resolveKnowledgeContext(inputs: ContextInputs): KnowledgeContext {
   if (!inputs.homeCountry) return refusal('organization_unplaced', inputs, [], [])
   const first = inputs.sites[0]
-  if (!first) return withEditions(refusal('site_unknown', inputs, [], sorted(inputs.entitled), 'no_site'), inputs)
+  if (!first) return withEditions(refusal('site_unknown', inputs, [], nameable(inputs), 'no_site'), inputs)
   const country = countryOf(first.territoryId)
-  if (!country) return withEditions(refusal('site_unknown', inputs, [], sorted(inputs.entitled), 'no_territory'), inputs)
+  if (!country) return withEditions(refusal('site_unknown', inputs, [], nameable(inputs), 'no_territory'), inputs)
   const leaf: Leaf = {
     ...first,
     places: [],

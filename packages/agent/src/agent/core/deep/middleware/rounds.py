@@ -77,6 +77,7 @@ class RoundState(AgentState):
     executing_round: NotRequired[Annotated[int | None, PrivateStateAttr]]
     cite_asked: NotRequired[Annotated[str | None, PrivateStateAttr]]
     empty_asked: NotRequired[Annotated[str | None, PrivateStateAttr]]
+    card_asked: NotRequired[Annotated[str | None, PrivateStateAttr]]
 
 
 TURN_FRESH: dict[str, Any] = {
@@ -88,6 +89,7 @@ TURN_FRESH: dict[str, Any] = {
     "executing_round": None,
     "cite_asked": None,
     "empty_asked": None,
+    "card_asked": None,
 }
 
 

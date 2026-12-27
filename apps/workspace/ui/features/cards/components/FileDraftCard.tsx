@@ -35,6 +35,8 @@ import {
   openFiledInPlace,
 } from './draft-filing-parts'
 import { ConfidentialReleaseNotice } from './confidential-release-notice'
+import { RunApprovalBar, useApprovalOfFile } from './RunApprovalBar'
+import { useRunOfChatIsOpen } from '@/features/chat/run-of-chat'
 import { FileDraftThumbnail } from './FileDraftThumbnail'
 import { FileDraftViewer } from './FileDraftViewer'
 
@@ -190,6 +192,8 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
   const [savingOwn, setSavingOwn] = useState(false)
   const [justRemoved, setJustRemoved] = useState(false)
   const type = useMemo(() => draftFileType(path), [path])
+  const approval = useApprovalOfFile(type.format)
+  const runOpen = useRunOfChatIsOpen()
   const name = draftFileName(path) || title
   const urls = props.urls ?? (conversationId ? draftFileUrls(conversationId, path, version) : null)
   const refused = type.filing === 'refused'
@@ -214,7 +218,8 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
     setSaveOpen(true)
   }
 
-  const canOpen = !life.superseded && Boolean(shownFiled ? filing.href : urls)
+  const hasPreview = type.preview !== 'none'
+  const canOpen = !life.superseded && Boolean(shownFiled ? filing.href : hasPreview && urls)
   const openFile = () => {
     if (shownFiled) {
       if (filing.href && filing.shownDocumentId && filing.projectId) {
@@ -299,9 +304,11 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
       ) : (
         urls && (
           <div className={FILE_ROW}>
-            <Button variant="secondary" size="sm" className={FILE_BUTTON} onClick={() => setViewerOpen(true)}>
-              {t('cards.fileDraft.open')}
-            </Button>
+            {hasPreview && (
+              <Button variant="secondary" size="sm" className={FILE_BUTTON} onClick={() => setViewerOpen(true)}>
+                {t('cards.fileDraft.open')}
+              </Button>
+            )}
             <Button asChild variant="secondary" size="sm" className={FILE_BUTTON}>
               <a href={urls.download} download={name} aria-label={t('cards.fileDraft.downloadName', { name })}>
                 <Download aria-hidden />
@@ -320,7 +327,7 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
                 {t('cards.fileDraft.askForExcel')}
               </Button>
             )}
-            {filing.canFile && !refused && (
+            {filing.canFile && !refused && !approval && !runOpen && (
               <Button
                 size="sm"
                 className={FILE_WIDE_BUTTON}
@@ -352,6 +359,8 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
       {LOOK_FORMATS.has(type.format) && !life.superseded ? (
         <LookOfferUnderFile messageId={props.messageId} path={path} />
       ) : null}
+
+      {approval && !life.superseded && <RunApprovalBar run={approval} />}
 
       <DraftConflictNotice filing={filing} />
       <ConfidentialReleaseNotice filing={filing} />

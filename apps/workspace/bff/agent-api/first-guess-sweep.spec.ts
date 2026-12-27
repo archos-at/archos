@@ -36,6 +36,7 @@ const NEEDED: Readonly<Record<string, Call>> = {
   'passage-check': { quotes: [{ quote: 'a stair', documentId: UUID }] },
   'platform-knowledge-release-export': { countryId: 'XX' },
   'platform-knowledge-source-test': { sourceKey: 'xa-gazette' },
+  'cad-change-preview': { properties: [{ guid: UUID, property: 'x', value: 'x' }] },
 }
 
 const principal = { actor: 'external_agent', credential: 'person', session: { permissions: [], featureFlags: [] }, scopes: [] } as unknown as AgentPrincipal

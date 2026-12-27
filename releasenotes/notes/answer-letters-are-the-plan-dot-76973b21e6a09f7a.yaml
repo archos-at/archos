@@ -1,0 +1,24 @@
+---
+# area: answers
+# date: 2026-12-25
+improvements:
+  - >
+    When an answer names places on a plan, their names in the text are now
+    buttons with the letter that stands on the plan. A click glides to the
+    place, and a second click or Escape glides back.
+  - >
+    Pointing at such a name opens its dot on the plan with what ARCHOS says
+    about it. If the place is out of view, the edge of the plan shows which
+    way it lies.
+  - >
+    A count now stands under the answer as a button that shows every counted
+    symbol on the plan. Places that are not certain have their own button,
+    which leads through them one by one.
+  - >
+    A plan comparison opened inside another assistant now shows what is new in
+    orange and what is gone in blue on one drawing. Pressing a change glides to
+    it, and two fingers zoom the plan on a phone.
+fixes:
+  - >
+    On a phone, pressing a place in an answer now opens the plan at that
+    place. Before, nothing visible happened.

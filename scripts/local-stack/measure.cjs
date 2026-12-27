@@ -35,7 +35,7 @@ const PAGES = process.argv.slice(2).length
       inProject('/chat?session=s_local_measure'),
       inProject('/files'),
       inProject('/files/mail'),
-      inProject('/files/open-points'),
+      inProject('/open-points'),
       inProject('/automation'),
       inProject('/settings'),
       inProject('/settings/members'),
@@ -53,7 +53,7 @@ const PAGES = process.argv.slice(2).length
 const WALK = [
   inProject('/files'),
   inProject('/files/mail'),
-  inProject('/files/open-points'),
+  inProject('/open-points'),
   inProject('/automation'),
   inProject('/settings'),
   inProject('/settings/members'),

@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from agent.common.answer_read_in import AnswerReadIn
 from agent.common.estate_paths import estate_path
 from agent.common.page_region_words import percent
 from agent.common.page_region_words import where_on_the_page_en
@@ -159,8 +161,10 @@ def answer_places_line(*, selected: bool) -> str:
         "Mark each spot your answer points to where the sentence names it: `:place[A]{page=2 x=0.412 y=0.220 "
         "w=0.050 h=0.040}` for a box, `:place[A]{page=2 x=0.430 y=0.240}` for a point, as shares of the page with "
         "the origin top left, read off what you saw. Letter them A, B, C in the order you name them, write "
-        '`:place[A]` alone to name one again, and add `doc="file name"` for a place on another document. The app '
-        "draws each letter on the page"
+        '`:place[A]` without the numbers to name one again, and add `doc="file name"` for a place on another document. '
+        "Put the mark right after the words that name the spot and repeat exactly those words as `name`, each time you "
+        'name one: `the door to flat 2 :place[A]{name="door to flat 2" page=2 x=0.430 y=0.240}`. They become what the '
+        "reader presses. The app draws each letter on the page"
         + ("; the selected place itself needs no mark." if selected else ".")
         + " Say a spot is marked on the plan only where its `:place` stands in your answer."
     )
@@ -201,6 +205,18 @@ def trigger_block(state: Any, tool_names: Sequence[str]) -> str | None:
             "wait for an answer in this turn."
         )
     return "\n".join(lines)
+
+
+ANSWER_READ_IN_LINES: Mapping[AnswerReadIn, str | None] = {
+    "cad_window": "The asker reads this answer in a narrow window inside Archicad, beside the model.",
+    "phone": "The asker reads this answer on a phone-width screen.",
+    "wide_screen": None,
+}
+
+
+def answer_read_in_line(state: Any) -> str | None:
+    read_in = getattr(state, "answer_read_in", None)
+    return ANSWER_READ_IN_LINES.get(read_in) if read_in else None
 
 
 EXCERPT_OPEN = "<answer_excerpt>"

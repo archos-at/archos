@@ -32,6 +32,14 @@ export async function fetchLiveRunView(
   return requestRunView(run, `${runViewPath(projectId, runId)}?include=stream`, 'GET')
 }
 
+export async function fetchDatedRunView(
+  projectId: string,
+  runId: string,
+  run: RunViewFetch = (input, init) => fetch(input, init)
+): Promise<RunView> {
+  return requestRunView(run, `${runViewPath(projectId, runId)}?include=times`, 'GET')
+}
+
 export function runCancelPath(projectId: string, runId: string): string {
   return `${runViewPath(projectId, runId)}/cancel`
 }

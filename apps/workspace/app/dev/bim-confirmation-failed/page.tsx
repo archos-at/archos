@@ -4,33 +4,26 @@ import type { JSX } from 'react'
 import { useEffect, useRef } from 'react'
 import { notFound } from 'next/navigation'
 import { IfcCompliancePanel } from '@/features/bim/components/ifc-compliance-panel'
-import type { BimRuleResultWithConfirmation } from '@/lib/bim/rules'
+import type { BimConfirmedReadings } from '@/lib/bim/rule-confirmations'
 
-const RULE: BimRuleResultWithConfirmation = {
+const RULE: BimConfirmedReadings = {
   ruleId: 'oib2-fire-resistance-load-bearing',
   confirmation: null,
   confirmationStale: false,
-  richtlinie: 'OIB 2',
-  clause: '3',
-  titleDe: 'Tragende Bauteile — Feuerwiderstand',
-  thresholdDe: 'Feuerwiderstand nach Gebäudeklasse (GK1 R 30 … GK5 REI 90)',
-  applicable: true,
-  notApplicableReason: undefined,
-  passed: 0,
-  failed: 0,
-  undecidable: 34,
-  failures: [],
+  titleDe: 'Tragende Bauteile: Feuerwiderstand',
+  read: 0,
+  unread: 34,
+  readings: [],
   unknowns: [
     {
-      status: 'undecidable',
       globalId: '0GridFixture00Wall0001',
       name: 'AW 38 Nord',
-      storeyName: 'Erdgeschoss',
-      reading: 'Kein Feuerwiderstand am Bauteil hinterlegt — erforderlich REI 60',
+      storeyName: 'Erdgeschoß',
+      reading: 'Kein Feuerwiderstand am Bauteil hinterlegt',
     },
   ],
   missing: [{ path: 'Pset_WallCommon.FireRating', elements: 34 }],
-  truncated: false,
+  truncated: true,
 }
 
 export default function BimConfirmationFailedPreviewPage(): JSX.Element {
@@ -75,14 +68,10 @@ function Driver(): JSX.Element {
     <div ref={rootRef}>
       <IfcCompliancePanel
         rules={[RULE]}
-        summary={null}
-        shoppingList={[]}
         isLoading={false}
         error={null}
-        onShowElements={() => undefined}
         confirmationsFailed={false}
         onRetryConfirmations={() => undefined}
-        missingFacts={[]}
         askHref="/app/projects/p1/chat?ask=x"
         bcfHref={null}
         onConfirm={() => Promise.reject(new Error('offline'))}
