@@ -980,7 +980,7 @@ export const platform = {
       stays: {
         title: 'What stays the same',
         permissions: 'Your role decides: with Platform Support your agent only reads.',
-        confirm: 'A change that reaches every organization is one the client asks you to confirm first, each time.',
+        confirm: 'A change that reaches every organization is one the client asks you to confirm first, each time, unless you handed it over below.',
         organization: 'Access is switched on for the platform organization only and works for no office organization.',
       },
     },
@@ -994,6 +994,41 @@ export const platform = {
       notDeployedTitle: 'Not rolled out in this environment',
       notDeployedBody:
         'The gateway does not run here (mcpGatewayEnabled is off). Until it is switched on, these servers are reached by port-forward only.',
+    },
+    handover: {
+      title: 'Hand over confirmations',
+      description:
+        'Normally {productName} asks you before every change that reaches all offices. What you switch on here, your own agent may do without asking. It holds only for agents connected with your account, and the audit log records each change as handed over.',
+      loadError: 'The handovers could not be loaded.',
+      saveError: 'That could not be saved. What applied before still applies.',
+      readOnly: 'Only platform owners can hand confirmations over.',
+      asks: '{productName} asks you every time.',
+      since: 'Handed over since {date}',
+      given: 'Handed over. Your agent will no longer ask for this.',
+      taken: 'Taken back. {productName} asks you again.',
+      confirmTitle: 'Hand this confirmation over?',
+      confirmCta: 'Hand over',
+      acts: {
+        fleet_settings: {
+          title: 'Set models, reasoning effort and retrieval',
+          hint: 'Applies to all offices at once and can be set back at any time. Prices are not included.',
+          confirm:
+            'Your agent can then change default models, reasoning effort and retrieval settings for all offices without asking you first. You can take this back at any time.',
+        },
+        knowledge_publish: {
+          title: 'Publish approved base knowledge',
+          hint: 'Only change requests a person approved, first to preview, then to all offices.',
+          confirm:
+            'Your agent can then publish approved change requests to all offices without asking you first. Approving stays with you. You can take this back at any time.',
+        },
+      },
+      always: {
+        title: 'What {productName} always asks you',
+        approve: 'Checking sources and approving base knowledge: a person must have seen what counts as law.',
+        undo: 'Deleting, rolling back and anything that cannot be undone',
+        reach: 'Prices, skills, source keys and which office gets which country',
+        handover: 'These handovers themselves: they change only here, never through an agent.',
+      },
     },
     runbook: 'Setup and checks',
     runbookHint: 'For operations: WorkOS settings, stack keys and the checks after the first deploy.',

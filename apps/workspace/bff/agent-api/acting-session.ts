@@ -15,7 +15,7 @@ export interface ActingTurn {
   readonly kind: ContextKind | null
 }
 
-export type ActingDecisionSource = 'elicitation' | 'app' | 'app-unverified'
+export type ActingDecisionSource = 'elicitation' | 'app' | 'app-unverified' | 'handed_over'
 
 export interface ActingOrigin {
   readonly proposalId?: string

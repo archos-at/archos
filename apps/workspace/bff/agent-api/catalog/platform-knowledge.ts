@@ -469,6 +469,7 @@ export const platformKnowledgeOperations = [
     destructive: true,
     personDecides: true,
     requiresPersonConfirmation: IN_COUNTRIES_VIEW,
+    handedOverAs: 'knowledge_publish',
     load: () => import('@/app/api/platform/knowledge/change-requests/[changeRequestId]/publish/route'),
   },
   {

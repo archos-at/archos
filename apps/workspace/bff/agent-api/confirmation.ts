@@ -24,6 +24,7 @@ import { describeTargets, targetsOf } from './operation-targets'
 import { findProjectName } from './operation-targets-repository'
 import { clip, summaryOfOperation } from './operation-proposals'
 import { findOperation } from './catalog'
+import { isHandedOver } from './handover'
 import { callDecision, findVisibleOperation, visibleRoute } from './policy'
 import { PERSON_DECISION_REQUIRED } from './person-decision'
 import type { AgentPrincipal } from './principal'
@@ -294,6 +295,7 @@ function auditDecision(
   op: AgentOperation,
   input: OperationInput,
   decision: 'applied' | 'failed' | 'declined',
+  decisionSource: 'elicitation' | 'handed_over' = 'elicitation',
 ): void {
   let targets: { type: string; id: string }[] = []
   try {
@@ -308,8 +310,22 @@ function auditDecision(
     targetType: 'organization',
     targetId: principal.session.organizationId,
     alsoTargets: targets,
-    metadata: { operation: op.name, decision, decisionSource: 'elicitation', clientId: principal.clientId ?? '' },
+    metadata: { operation: op.name, decision, decisionSource, clientId: principal.clientId ?? '' },
   })
+}
+
+async function handedOverCall(principal: AgentPrincipal, call: PendingCall): Promise<Judged | null> {
+  if (principal.credential !== 'person') return null
+  const judged = runnableCall(principal, call)
+  const act = judged?.op.handedOverAs
+  if (!judged || !act) return null
+  try {
+    validateOperationInput(judged.op, judged.input)
+  } catch (error) {
+    if (error instanceof OperationInputError) return null
+    throw error
+  }
+  return (await isHandedOver(principal.session, act)) ? judged : null
 }
 
 export async function confirmThenRun(
@@ -320,6 +336,13 @@ export async function confirmThenRun(
 ): Promise<CallToolResult | InputRequiredResult> {
   if (call && wrongToolRefusal(ctx, call.operation, call.input)) return run(ctx)
   const confirmation = ctx.confirmation
+  const beingAsked = confirmation && isRecord(req.mcpReq.requestState<PersonsYes>())
+  const handedOver = call && !beingAsked ? await handedOverCall(ctx.principal, call) : null
+  if (handedOver) {
+    const result = await run({ ...ctx, decisionSource: 'handed_over' })
+    auditDecision(ctx.principal, handedOver.op, handedOver.input, result.isError ? 'failed' : 'applied', 'handed_over')
+    return result
+  }
   if (call && !(confirmation && declaresFormElicitation(req))) {
     const refused = refusalWithoutThePerson(ctx, call)
     if (refused) return refused

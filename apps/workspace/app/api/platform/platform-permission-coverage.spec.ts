@@ -58,6 +58,8 @@ const EXPECTED: Record<string, string> = {
   'feedback/[reportId]/route.ts PATCH': 'settingsManage',
   'feedback/route.ts GET': 'settingsView',
   'feedback/claim/route.ts POST': 'settingsManage',
+  'handovers/[act]/route.ts PUT': 'settingsManage',
+  'handovers/route.ts GET': 'settingsView',
   'knowledge/documents/[fileName]/display-title/route.ts PATCH': 'knowledgeWrite',
   'knowledge/documents/[fileName]/doc-class/route.ts PATCH': 'knowledgeWrite',
   'knowledge/documents/[fileName]/route.ts DELETE': 'knowledgeWrite',
