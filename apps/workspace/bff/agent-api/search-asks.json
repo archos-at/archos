@@ -915,6 +915,14 @@
         "Raumbuch als Excel aus dem Plan"
       ]
     },
+    "document-read#drawings-pdf": {
+      "en": [
+        "download the plan with the drawings in it as a PDF"
+      ],
+      "de": [
+        "Plan mit den Zeichnungen als PDF"
+      ]
+    },
     "document-read#drawings": {
       "en": [
         "show what was sketched over the plan"

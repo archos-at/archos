@@ -258,6 +258,7 @@ export const EXPOSURE = {
   'issue-file-get#export': OFFERED,
   'document-read#measure': { reason: DOOR_READ },
   'document-read#drawings': OFFERED,
+  'document-read#drawings-pdf': OFFERED,
   'drawing-change#draw': { agentWrites: 'direct', reason: CANVAS },
   'drawing-change#drawings-copy': OFFERED,
   'drawing-change#drawing-delete': OFFERED,

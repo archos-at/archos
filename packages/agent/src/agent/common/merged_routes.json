@@ -268,6 +268,7 @@
         "rooms": "document-rooms-list",
         "rooms-export": "document-rooms-export",
         "drawings": "plan-drawing-list",
+        "drawings-pdf": "plan-drawing-pdf",
         "calibrations": "drawing-calibration-list",
         "measure": "document-measure"
       }
@@ -2815,6 +2816,15 @@
         "cursor"
       ]
     },
+    "plan-drawing-pdf": {
+      "params": [
+        "id"
+      ],
+      "query": [
+        "versionId",
+        "older"
+      ]
+    },
     "project-annotation-list": {
       "query": [
         "status",
@@ -4995,6 +5005,7 @@
     "personal-shelf-folder-bin-list",
     "personal-shelf-folder-list",
     "plan-drawing-list",
+    "plan-drawing-pdf",
     "platform-answer-feedback-digest-get",
     "platform-answer-feedback-export",
     "platform-answer-feedback-get",

@@ -25605,6 +25605,94 @@
         }
       }
     },
+    "/api/documents/{id}/drawings/pdf": {
+      "get": {
+        "operationId": "plan-drawing-pdf",
+        "summary": "Get a plan as a PDF with the drawings in it",
+        "description": "One version of a plan as a PDF with everything drawn on it written into its pages, `older` versions’ drawings faded and named. The stored file stays as it is. An attached resource (base64 `blob`) up to 5 MiB. 422 `no-drawings` where nobody drew.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The document id."
+            },
+            "description": "The document id."
+          },
+          {
+            "name": "versionId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "The version to print; default the current one.",
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The version to print; default the current one."
+          },
+          {
+            "name": "older",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "`versionId`s of `versions`, by commas: their drawings are added faded and named.",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "description": "`versionId`s of `versions`, by commas: their drawings are added faded and named."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is a file; the media type depends on the request (a text format such as Markdown or CSV is returned as text). Over MCP it arrives as an embedded resource up to 5 MiB and is described, not sent, above that. A redirect to a time-limited link is handed on as a resource link and never followed.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Get a plan as a PDF with the drawings in it",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/issues": {
       "get": {
         "operationId": "project-annotation-list",

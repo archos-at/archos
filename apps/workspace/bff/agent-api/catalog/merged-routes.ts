@@ -51,6 +51,7 @@ export const MERGED_ROUTES = {
     rooms: 'document-rooms-list',
     'rooms-export': 'document-rooms-export',
     drawings: 'plan-drawing-list',
+    'drawings-pdf': 'plan-drawing-pdf',
     calibrations: 'drawing-calibration-list',
     measure: 'document-measure',
   },
