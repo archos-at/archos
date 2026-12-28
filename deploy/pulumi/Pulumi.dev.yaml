@@ -88,14 +88,18 @@ config:
   grid-oib:inboundMailZoneId: 66de14f8d07a729634f5d230418bb907 # pragma: allowlist secret (public zone id of piloti.at, Cloudflare zone Overview page)
   grid-oib:inboundMailOperatorAddress: matthias.bigl+mail-dev@archos.tech
   grid-oib:inboundMailPaused: "false"
+  grid-oib:nodeGroupApp: Node
+  grid-oib:nodeGroupData: Node
+  grid-oib:nodeGroupBatch: Node
   grid-oib:ciRunnersEnabled: "true"
   grid-oib:ciRunnersGithubAppId: "5902031"
   grid-oib:ciRunnersGithubAppInstallationId: "185330621"
   grid-oib:ciRunnersImage: ghcr.io/archos-at/ci-runner@sha256:5fae127fb7273f98e1abdc4eae2f25879ca8a9d0d22e81e2fec9a949e4fcdcc9
-  grid-oib:ciRunnersLimitsCpu: "6"
-  grid-oib:ciRunnersLimitsMemory: 10Gi
-  grid-oib:ciRunnersMaxRunners: "36"
-  grid-oib:ciRunnersMinRunners: "24"
+  grid-oib:ciRunnersLimitsCpu: "8"
+  grid-oib:ciRunnersLimitsMemory: 14Gi
+  grid-oib:ciRunnersMaxRunners: "52"
+  grid-oib:ciRunnersMinRunners: "26"
   grid-oib:ciRunnersNodeGroup: ci
+  grid-oib:ciRunnersRequestsMemory: 7Gi
   grid-oib:ciRunnersScratchOnNodeDisk: "true"
   grid-oib:officeModelKeysFor: all

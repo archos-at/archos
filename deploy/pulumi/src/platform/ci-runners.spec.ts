@@ -138,6 +138,7 @@ describe("CI runners, rendered", () => {
     const { scaleSetValues } = await import("./ci-runners");
     const { spec } = scaleSetValues(loadConfig().ciRunners, "arc-github-app").template as { spec: any };
     expect(spec.volumes).toContainEqual({ name: "scratch", emptyDir: { sizeLimit: "8Gi" } });
+    expect(spec.containers[0].resources.requests["ephemeral-storage"]).toBe("5Gi");
     const scratchMounts = spec.containers[0].volumeMounts.filter((m: any) => m.name === "scratch");
     expect(scratchMounts.map((m: any) => m.mountPath)).toEqual(["/home/runner/_work", "/home/runner/.cache", "/home/runner/.npm", "/tmp"]);
   });
@@ -153,6 +154,7 @@ describe("CI runners, rendered", () => {
     const values = await resolved<Record<string, any>>(byName("kubernetes:helm.sh/v3:Release", "arc-scale-set").values);
     const [runner] = values.template.spec.containers;
     expect(runner.env).toContainEqual({ name: "PYTEST_XDIST_AUTO_NUM_WORKERS", value: "3" });
+    expect(runner.env).toContainEqual({ name: "RLS_CHECK_WORKERS", value: "3" });
     const { wholeCores } = await import("./ci-runners");
     expect([wholeCores("3"), wholeCores("2500m"), wholeCores("500m")]).toEqual([3, 2, 1]);
     expect(() => wholeCores("lots")).toThrow(/not a CPU quantity/);
