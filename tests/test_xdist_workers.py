@@ -15,9 +15,13 @@ def test_a_big_machine_stops_at_the_count_past_which_the_suite_gets_no_faster() 
 
 
 def test_beside_the_ui_suite_each_gets_half_the_cores_and_half_the_memory() -> None:
-    assert xdist_workers.workers_beside_the_ui(cpus=28, free_bytes=18 * GIB) == 6
+    assert xdist_workers.workers_beside_the_ui(cpus=28, free_bytes=6 * GIB) == 3
     assert xdist_workers.workers_beside_the_ui(cpus=4, free_bytes=64 * GIB) == 2
     assert xdist_workers.workers_beside_the_ui(cpus=1, free_bytes=64 * GIB) == 1
+
+
+def test_beside_the_ui_suite_more_than_four_workers_only_cost_memory() -> None:
+    assert xdist_workers.workers_beside_the_ui(cpus=28, free_bytes=64 * GIB) == 4
 
 
 def test_memory_never_raises_the_count_past_the_cpus() -> None:

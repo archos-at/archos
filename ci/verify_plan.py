@@ -235,6 +235,7 @@ def command(task_exe: str, decided: Plan, lint_list: Path | None = None, testmon
 PREPARE = "release:artifacts:present"
 PYTHON_RUNNERS = frozenset({"be:verify:fast", SELECTED, HARNESS, HARNESS_REACHED})
 UI_RUNNERS = frozenset({"workspace:test", UI_CHANGED})
+PEAK_BYTES_BESIDE_THE_TESTS = {"workspace:lint": 4 * 2**30, "infra:test": 5 * 2**29}
 
 
 def lint_env(tasks: tuple[str, ...], environ: dict[str, str]) -> dict[str, str]:
@@ -248,6 +249,10 @@ def worker_env(tasks: tuple[str, ...], beside_the_ui: int, environ: dict[str, st
     if "PYTEST_XDIST_AUTO_NUM_WORKERS" in environ or not (PYTHON_RUNNERS & set(tasks) and UI_RUNNERS & set(tasks)):
         return dict(environ)
     return {**environ, "PYTEST_XDIST_AUTO_NUM_WORKERS": str(beside_the_ui)}
+
+
+def memory_for_tests(tasks: tuple[str, ...], free_bytes: int) -> int:
+    return max(0, free_bytes - sum(PEAK_BYTES_BESIDE_THE_TESTS.get(task, 0) for task in tasks))
 
 
 def decide(args: argparse.Namespace, testmon: Path) -> Plan:
@@ -276,7 +281,8 @@ def run(task_exe: str, decided: Plan, testmon: Path) -> int:
         shared_testmon.keep(testmon, time.time())
         if not shared_testmon.recorded(testmon):
             print(f"verify:fast: no testmon database for these packages yet: this run records one in {testmon}")
-    beside_the_ui = xdist_workers.workers_beside_the_ui(os.cpu_count() or 1, xdist_workers.free_memory())
+    memory = memory_for_tests(decided.tasks, xdist_workers.free_memory())
+    beside_the_ui = xdist_workers.workers_beside_the_ui(os.cpu_count() or 1, memory)
     env = lint_env(decided.tasks, worker_env(decided.tasks, beside_the_ui, dict(os.environ)))
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", prefix="verify-fast-", suffix=".files") as listing:
         listing.write("".join(f"{path}\0" for path in decided.lint_files if (ROOT / path).exists()))
