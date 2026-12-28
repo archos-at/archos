@@ -23,6 +23,7 @@ import { createServer } from 'node:net'
 import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
+import axe from 'axe-core'
 import { chromium } from 'playwright'
 import { chromiumPath } from '../../../scripts/browser/chromium.mjs'
 import sharp from 'sharp'
@@ -114,10 +115,21 @@ async function waitFor(url, attempts = 50) {
   throw new Error(`${url} did not answer`)
 }
 
+async function violationsOfUnframedPage(page) {
+  if (!(await page.evaluate(() => typeof window.axe?.run === 'function'))) await page.evaluate(axe.source)
+  return JSON.parse(
+    await page.evaluate(async (tags) => {
+      const options = { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] }
+      return JSON.stringify((await window.axe.run(document, options)).violations)
+    }, TAGS),
+  )
+}
+
 /** Runs axe on the page as it is now and returns readable findings. */
 async function audit(page, label) {
-  const result = await new AxeBuilder({ page }).withTags(TAGS).analyze()
-  return result.violations.flatMap((violation) =>
+  const framed = page.frames().length > 1
+  const violations = framed ? (await new AxeBuilder({ page }).withTags(TAGS).analyze()).violations : await violationsOfUnframedPage(page)
+  return violations.flatMap((violation) =>
     violation.nodes.map(
       (node) => `${label}: ${violation.id} (${violation.impact}) ${node.target.join(' ')}: ${node.failureSummary?.split('\n').slice(1).join(' ').trim()}`,
     ),
