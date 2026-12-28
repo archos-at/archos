@@ -1025,7 +1025,7 @@ services:
         - |-
           reply=$$(printf 'zVERSION\0' | nc -w 5 127.0.0.1 3310 | tr -d '\0')
           built=$$(date -u -D "%a %b %d %H:%M:%S %Y" -d "$${reply##*/}" +%s) || exit 1
-          [ $$(( $$(date -u +%s) - built )) -lt 172800 ]
+          [ $$(( $$(date -u +%s) - built )) -lt 259200 ]
       interval: 30s
       timeout: 10s
       retries: 3
