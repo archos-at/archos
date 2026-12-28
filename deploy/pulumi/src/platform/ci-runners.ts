@@ -112,18 +112,7 @@ function runnerPodSpec(runners: CiRunnersConfig): Record<string, unknown> {
     ],
     volumes: [
       { name: "shm", emptyDir: { medium: "Memory", sizeLimit: "1Gi" } },
-      {
-        name: "scratch",
-        ephemeral: {
-          volumeClaimTemplate: {
-            spec: {
-              accessModes: ["ReadWriteOnce"],
-              storageClassName: runners.scratch.storageClass,
-              resources: { requests: { storage: runners.scratch.size } },
-            },
-          },
-        },
-      },
+      { name: "scratch", ...scratchVolume(runners.scratch) },
     ],
     containers: [
       {
@@ -142,6 +131,21 @@ function runnerPodSpec(runners: CiRunnersConfig): Record<string, unknown> {
         ],
       },
     ],
+  };
+}
+
+function scratchVolume(scratch: CiRunnersConfig["scratch"]): Record<string, unknown> {
+  if (scratch.onNodeDisk) return { emptyDir: { sizeLimit: scratch.size } };
+  return {
+    ephemeral: {
+      volumeClaimTemplate: {
+        spec: {
+          accessModes: ["ReadWriteOnce"],
+          storageClassName: scratch.storageClass,
+          resources: { requests: { storage: scratch.size } },
+        },
+      },
+    },
   };
 }
 

@@ -63,6 +63,12 @@ describe("CI runner config", () => {
     expect(err?.message).toMatch(/must name the runner image by digest/);
   });
 
+  it("refuses to fill the disk of a node that staging runs on", async () => {
+    const onNodeDisk = { ...ENABLED, "grid-oib:ciRunnersScratchOnNodeDisk": "true" };
+    expect((await loadWith(onNodeDisk))?.message).toMatch(/ciRunnersScratchOnNodeDisk requires grid-oib:ciRunnersNodeGroup/);
+    expect(await loadWith({ ...onNodeDisk, "grid-oib:ciRunnersNodeGroup": "ci" })).toBeNull();
+  });
+
   it("refuses a floor above the ceiling", async () => {
     const err = await loadWith({ ...ENABLED, "grid-oib:ciRunnersMinRunners": "9" });
     expect(err?.message).toMatch(/exceeds ciRunnersMaxRunners/);
@@ -107,6 +113,22 @@ describe("CI runners, rendered", () => {
     expect(spec.volumes.map((v: any) => Object.keys(v).filter((k) => k !== "name"))).toEqual([["emptyDir"], ["ephemeral"]]);
     const scratch = spec.volumes.find((v: any) => v.name === "scratch").ephemeral.volumeClaimTemplate.spec;
     expect(scratch.storageClassName).toBe(baseStackConfig()["grid-oib:storageClass"]);
+  });
+
+  it("keeps a job's files on the node's own disk when asked, up to the same size", async () => {
+    pulumi.runtime.setAllConfig({
+      ...baseStackConfig(),
+      ...ENABLED,
+      "grid-oib:ciRunnersNodeGroup": "ci",
+      "grid-oib:ciRunnersScratchOnNodeDisk": "true",
+      "grid-oib:ciRunnersScratchSize": "8Gi",
+    });
+    const { loadConfig } = await import("../config");
+    const { scaleSetValues } = await import("./ci-runners");
+    const { spec } = scaleSetValues(loadConfig().ciRunners, "arc-github-app").template as { spec: any };
+    expect(spec.volumes).toContainEqual({ name: "scratch", emptyDir: { sizeLimit: "8Gi" } });
+    const scratchMounts = spec.containers[0].volumeMounts.filter((m: any) => m.name === "scratch");
+    expect(scratchMounts.map((m: any) => m.mountPath)).toEqual(["/home/runner/_work", "/home/runner/.cache", "/home/runner/.npm", "/tmp"]);
   });
 
   it("yields to staging: a runner never preempts, and any staging pod may evict it", () => {

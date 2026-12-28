@@ -4336,6 +4336,10 @@
     "de": "Auf oberster Ebene der Projektdateien zeigt eine neue Liste alle Planblätter in den Projekt-PDFs – unabhängig von den Dateinamen: Zeichnungsnummer, Ansicht, Geschoss, Revisionsbuchstabe und Maßstab, aus dem Schriftfeld jedes Blatts ausgelesen. {productName} kann diese Liste auch im Chat anzeigen."
   },
   {
+    "en": "Attachments in project mail are still checked for viruses when the publisher of the virus signatures skips a day. Before, one skipped day stopped the check until new signatures arrived.",
+    "de": "Anhänge in Projektmails werden weiterhin auf Viren geprüft, auch wenn der Anbieter der Virensignaturen einen Tag aussetzt. Bisher wurde die Prüfung bei einem ausgelassenen Tag unterbrochen, bis neue Signaturen verfügbar waren."
+  },
+  {
     "en": "Aufgaben has a new Empfohlen tab with ready-made tasks to set up, such as comparing two versions of a list or checking plans against a guideline. Every task now has a basis: the files and the guideline it works on.",
     "de": "Aufgaben hat einen neuen Bereich „Empfohlen“ mit fertigen Aufgaben zum Einrichten, etwa zwei Fassungen einer Liste abgleichen oder Pläne gegen eine Richtlinie prüfen. Jede Aufgabe hat jetzt eine Grundlage: die Dateien und die Richtlinie, mit denen sie arbeitet."
   },

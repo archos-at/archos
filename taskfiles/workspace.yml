@@ -13,7 +13,7 @@ tasks:
     dir: '{{.UI}}/e2e'
     cmds:
       - ../node_modules/.bin/playwright-core install chromium || node ../../../scripts/browser/chromium.mjs
-      - bun test --timeout=30000
+      - bun test --timeout=30000 --parallel="$(node ../scripts/spec-workers.mjs)"
 
   workspace:build:jobs:
     desc: Bundle the bff-jobs slice entry into dist-jobs/slice.mjs, what `BFF_JOBS_MODE=inprocess` imports
@@ -39,6 +39,35 @@ tasks:
     cmds:
       - bun run lint {{.CLI_ARGS}}
       - bun run lint:seams
+
+  workspace:lint:design:
+    desc: The two class-name checks of `bun run lint` (static utility modifiers, concentric radius)
+    dir: '{{.UI}}'
+    cmds:
+      - bun run lint:design
+
+  workspace:lint:code:
+    desc: The oxlint half of `bun run lint`
+    dir: '{{.UI}}'
+    cmds:
+      - bun run lint:code {{.CLI_ARGS}}
+
+  workspace:lint:seams:
+    desc: The module seams of the UI (dependency-cruiser)
+    dir: '{{.UI}}'
+    cmds:
+      - bun run lint:seams
+
+  workspace:checks:
+    desc: 'workspace:lint, workspace:types and workspace:blast-radius side by side (CI: task --output=group workspace:checks -- --format=github)'
+    deps:
+      - workspace:lint:design
+      - workspace:lint:code
+      - workspace:lint:seams
+      - task: workspace:types
+        vars: { CLI_ARGS: '' }
+      - task: workspace:blast-radius
+        vars: { CLI_ARGS: '' }
 
   workspace:types:
     desc: 'The one type check of the UI (tsrs, ADR-0209), specs and Next''s generated route types included: `next build` skips it (typescript.ignoreBuildErrors)'

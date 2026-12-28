@@ -70,9 +70,13 @@ RUN ln -s bun /usr/local/bin/bunx \
  && [ "$(task --version)" = "${TASK_VERSION}" ]
 
 # What CI otherwise installs with sudo (Chromium's libraries for the website's accessibility
-# gate) or runs as a container (Semgrep, the scanners, Qdrant).
+# gate) or runs as a container (Semgrep, the scanners, Qdrant). `playwright install` locks the
+# browsers directory even when nothing is missing, so the runner's user owns it.
 ARG PLAYWRIGHT_VERSION=1.66.1
-RUN npx --yes "playwright@${PLAYWRIGHT_VERSION}" install-deps chromium && rm -rf /root/.npm /var/lib/apt/lists/*
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+RUN npx --yes "playwright@${PLAYWRIGHT_VERSION}" install --with-deps chromium \
+ && chown -R runner:runner /opt/pw-browsers \
+ && rm -rf /root/.npm /var/lib/apt/lists/*
 
 ARG SEMGREP_VERSION=1.177.0
 RUN python3 -m venv /opt/semgrep \

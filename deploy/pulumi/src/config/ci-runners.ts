@@ -11,7 +11,7 @@ export interface CiRunnersConfig {
   minRunners: number;
   maxRunners: number;
   resources: { requests: { cpu: string; memory: string }; limits: { cpu: string; memory: string } };
-  scratch: { storageClass: string; size: string };
+  scratch: { onNodeDisk: boolean; storageClass: string; size: string };
   nodeGroup?: string;
 }
 
@@ -42,6 +42,7 @@ export function loadCiRunners(cfg: pulumi.Config): CiRunnersConfig {
       },
     },
     scratch: {
+      onNodeDisk: bool(cfg, "ciRunnersScratchOnNodeDisk", false),
       storageClass: storageClass(cfg, "ciRunnersScratchStorageClass", "storageClass"),
       size: cfg.get("ciRunnersScratchSize") ?? "15Gi",
     },
@@ -69,6 +70,12 @@ function refuseUnsafeCiRunners(cfg: pulumi.Config, runners: CiRunnersConfig): vo
     throw new Error(
       `grid-oib:ciRunnersImage must name the runner image by digest (<image>@sha256:<64 hex>), got "${runners.image}": ` +
         "a tag lets the toolchain change under a pull request that did not change it.",
+    );
+  }
+  if (runners.scratch.onNodeDisk && !runners.nodeGroup) {
+    throw new Error(
+      "grid-oib:ciRunnersScratchOnNodeDisk requires grid-oib:ciRunnersNodeGroup: jobs that fill the disk of a node " +
+        "staging runs on get staging's pods evicted.",
     );
   }
   if (runners.minRunners > runners.maxRunners) {
