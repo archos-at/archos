@@ -1,0 +1,139 @@
+import { statSync } from 'node:fs'
+import { type Config, configPath, readConfig } from '../config/config.ts'
+import { privateFolder } from '../config/private-file.ts'
+import { Problem } from '../config/problem.ts'
+import { PROGRAM_VERSION } from '../config/product.ts'
+import type { FileServer, ServerOptions } from '../server.ts'
+import { type Log, logPath, openLog, withoutNames } from './log.ts'
+import { faultOf, keepLinked, type LinkState } from './link.ts'
+import { Network, trustSystemCertificates } from './network.ts'
+import { isRunning, readStatus, type Status, writeStatus } from './status.ts'
+import { proxyFor } from './system-proxy.ts'
+import { pause } from './waiting.ts'
+import { Workspace } from './workspace.ts'
+
+const LOOK_AT_CONFIG_MS = 2_000
+const SIGN_OF_LIFE_MS = 20_000
+
+export interface ServiceOptions {
+  dataFolder: string
+  startServer: (options: ServerOptions) => FileServer
+  signal: AbortSignal
+  /** The workspace has answered. */
+  onContact?: () => void
+  onUpdate?: (offer: unknown, log: Log) => void
+  log?: Log
+}
+
+/** What runs all day: linked while there is a connection, waiting for one while there is none, and new again when the settings change. */
+export async function runService(options: ServiceOptions): Promise<void> {
+  const { dataFolder, signal } = options
+  privateFolder(dataFolder)
+  const before = readStatus(dataFolder)
+  if (isRunning(before) && before.pid !== process.pid) throw new Problem('already_running', { pid: String(before.pid) })
+  const log = options.log ?? openLog(logPath(dataFolder))
+  trustSystemCertificates()
+  log('service.started', { version: PROGRAM_VERSION, platform: process.platform, node: process.version })
+  // Between two settings nothing else is open, and Node.js ends a process that waits for nothing.
+  const alive = setInterval(() => {}, SIGN_OF_LIFE_MS)
+  try {
+    while (!signal.aborted) await underOneConfig(options, log)
+  } finally {
+    clearInterval(alive)
+  }
+  log('service.stopped')
+}
+
+async function underOneConfig(options: ServiceOptions, log: Log): Promise<void> {
+  const { dataFolder, signal } = options
+  const written = configStamp(dataFolder)
+  const changed = new AbortController()
+  const until = AbortSignal.any([signal, changed.signal])
+  const watching = watchConfig(dataFolder, written, until).then(() => changed.abort())
+  try {
+    const config = readConfig(dataFolder)
+    if (config.connection) await linked(options, config, log, until)
+    else {
+      reporter(dataFolder, () => ({ folders: [], reading: null }), until)({ state: 'not_connected', problem: null })
+      log('service.waits', { for: 'connection' })
+    }
+  } catch (error) {
+    const problem = error instanceof Problem ? { kind: error.kind, details: error.details } : { kind: 'config_broken', details: { path: configPath(dataFolder) } }
+    log('service.fault', { problem: problem.kind, ...faultOf(error) })
+    reporter(dataFolder, () => ({ folders: [], reading: null }), until)({ state: 'config', problem })
+  }
+  await watching
+}
+
+async function linked(options: ServiceOptions, config: Config, log: Log, signal: AbortSignal): Promise<void> {
+  const { dataFolder } = options
+  const { workspace: origin, token } = config.connection!
+  const network = new Network(await proxyFor(origin, config.proxy))
+  const server = options.startServer({ folders: config.folders, dataFolder, log: (line) => log('server', { line: withoutNames(line) }) })
+  try {
+    let folders = await server.folders()
+    const report = reporter(dataFolder, () => ({ folders, reading: server.reading() }), signal)
+    log('link.started', { host: new URL(origin).host, folders: config.folders.length })
+    await keepLinked({
+      workspace: new Workspace(network, origin, token),
+      server: {
+        callTool: server.callTool.bind(server),
+        reading: server.reading.bind(server),
+        folders: async () => (folders = await server.folders()),
+      },
+      version: PROGRAM_VERSION,
+      log,
+      signal,
+      onState: (state) => {
+        report(state)
+        if (state.state === 'connected') options.onContact?.()
+      },
+      onUpdate: (offer) => options.onUpdate?.(offer, log),
+    })
+  } finally {
+    await server.stop()
+    network.close()
+  }
+}
+
+type Told = LinkState | { state: 'not_connected' | 'config'; problem: Status['problem'] }
+
+/** Writes the status whenever it changes and every few seconds, for `status` and the setup page to read. */
+function reporter(dataFolder: string, live: () => Pick<Status, 'folders' | 'reading'>, signal: AbortSignal): (told: Told) => void {
+  let told: Told | null = null
+  let since = new Date().toISOString()
+  let lastContactAt = readStatus(dataFolder)?.lastContactAt ?? null
+  const write = () => {
+    if (!told) return
+    const { folders, reading } = live()
+    const status: Status = { ...told, since, at: new Date().toISOString(), pid: process.pid, version: PROGRAM_VERSION, lastContactAt, folders, reading }
+    try {
+      writeStatus(dataFolder, status)
+    } catch {
+      // A full disk must not stop the answers.
+    }
+  }
+  const timer = setInterval(write, SIGN_OF_LIFE_MS)
+  signal.addEventListener('abort', () => clearInterval(timer), { once: true })
+  return (next) => {
+    const now = new Date().toISOString()
+    const changed = next.state !== told?.state || next.problem?.kind !== told.problem?.kind
+    if (next.state !== told?.state) since = now
+    if (next.state === 'connected') lastContactAt = now
+    told = next
+    if (changed) write()
+  }
+}
+
+function configStamp(dataFolder: string): string {
+  try {
+    const { mtimeMs, ino, size } = statSync(configPath(dataFolder))
+    return `${mtimeMs}:${ino}:${size}`
+  } catch {
+    return 'none'
+  }
+}
+
+async function watchConfig(dataFolder: string, written: string, signal: AbortSignal): Promise<void> {
+  while (!signal.aborted && configStamp(dataFolder) === written) await pause(LOOK_AT_CONFIG_MS, signal)
+}

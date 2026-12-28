@@ -36,6 +36,7 @@ import { IfcFileFacts } from './ifc-viewers'
 import { MailProvenanceRow, MailThreadTab, ThreadRailViews } from '../mail-thread'
 import { isFindable } from '../../lib/in-flight-wording'
 import { RoomsDetails } from './rooms-table'
+import { ServerOriginSection } from './server-origin-section'
 import type { DocumentViewState } from './use-document-view-state'
 import { ChangesRow } from './change-panel'
 
@@ -43,6 +44,32 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
   const { mailFocus, mailThread, railView, setRailView, viewerUserId } = state
   const { previewUrl, surface } = state
   const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, file, fileFacts, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, indexedReady, isFailed, isHeld, isPhoto, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, pagesInWell, projectId, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, scope, setShownFinding, setShownPage, showIndexedHeading, showMark, showPage, shownFinding, t, wellSeen } = state
+  const originPathSection = file.originPath ? (
+    <InspectorSection
+      label={t('preview.properties')}
+      icon={Info}
+      className="mt-5"
+    >
+      <InspectorGroup>
+        <InspectorRow label={t('preview.originPath')} icon={FolderTree}>
+          <button data-attr="file-origin-path"
+            type="button"
+            onClick={() => {
+              void navigator.clipboard
+                ?.writeText(file.originPath!)
+                .then(() => toast.success(t('preview.originPathCopied')))
+                .catch(() => toast.error(t('preview.originPathCopyFailed')))
+            }}
+            title={file.originPath}
+            className="hover:text-foreground/80 block max-w-full truncate text-left font-mono font-normal underline-offset-2 hover:underline"
+            data-testid="file-origin-path"
+          >
+            {file.originPath}
+          </button>
+        </InspectorRow>
+      </InspectorGroup>
+    </InspectorSection>
+  ) : null
   return (
     <div data-testid="file-preview-rail" className="flex flex-col">
               <ThreadRailViews
@@ -199,32 +226,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 />
               )}
 
-              {file.originPath && (
-                <InspectorSection
-                  label={t('preview.properties')}
-                  icon={Info}
-                  className="mt-5"
-                >
-                  <InspectorGroup>
-                    <InspectorRow label={t('preview.originPath')} icon={FolderTree}>
-                      <button data-attr="file-origin-path"
-                        type="button"
-                        onClick={() => {
-                          void navigator.clipboard
-                            ?.writeText(file.originPath!)
-                            .then(() => toast.success(t('preview.originPathCopied')))
-                            .catch(() => toast.error(t('preview.originPathCopyFailed')))
-                        }}
-                        title={file.originPath}
-                        className="hover:text-foreground/80 block max-w-full truncate text-left font-mono font-normal underline-offset-2 hover:underline"
-                        data-testid="file-origin-path"
-                      >
-                        {file.originPath}
-                      </button>
-                    </InspectorRow>
-                  </InspectorGroup>
-                </InspectorSection>
-              )}
+              {projectId ? <ServerOriginSection key={`server-origin-${file.id}`} documentId={file.id} className="mt-5" otherwise={originPathSection} /> : originPathSection}
 
               {isFailed && (
                 <div className="mt-6 space-y-2.5">

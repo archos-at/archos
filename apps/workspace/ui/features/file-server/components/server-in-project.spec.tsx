@@ -1,0 +1,232 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ComponentProps } from 'react'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@/test-utils'
+
+const api = vi.hoisted(() => ({
+  listFileServers: vi.fn(),
+  listFoldersToLink: vi.fn(),
+  listLinkedFolders: vi.fn(),
+  linkServerFolder: vi.fn(),
+  unlinkServerFolder: vi.fn(),
+  listServerFiles: vi.fn(),
+  keepServerFiles: vi.fn(),
+}))
+const nav = vi.hoisted(() => ({ pathname: '', push: vi.fn() }))
+const downloadFetched = vi.hoisted(() => vi.fn())
+vi.mock('@/adapters/api/file-server-client', () => ({ ...api, serverFileHref: (project: string, path: string) => `/api/projects/${project}/server-files/content?path=${encodeURIComponent(path)}` }))
+vi.mock('../hooks/use-office-events', () => ({ useOfficeEvents: vi.fn() }))
+vi.mock('next/navigation', () => ({ useRouter: () => nav, usePathname: () => nav.pathname, useSearchParams: () => new URLSearchParams() }))
+vi.mock('next/link', () => ({ default: ({ replace: _, ...props }: ComponentProps<'a'> & { replace?: boolean }) => <a {...props} /> }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
+vi.mock('@/lib/browser-download', async (original) => ({ ...(await original<object>()), downloadFetched }))
+
+import { toast } from 'sonner'
+import { ApiRequestError } from '@/adapters/api/api-error'
+import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
+import type { KeptFile, LinkedFolder } from '@/lib/file-server/wire'
+import { ARCHIVE_FOLDERS, linkedFolder, listing, PLANS, PROJECT_FOLDERS, serverFixture, serversFixture, SHARED_FOLDERS } from '../fixtures'
+import { folderHref } from '../lib/address'
+import type { ServerPlace } from '../lib/place'
+import { LinkedFolders } from './linked-folders'
+import { ServerFolderPage } from './server-folder-page'
+
+const PROJECT = 'lindengasse'
+const PLACE: ServerPlace = { folders: [linkedFolder()], mayLink: false, serverName: null }
+const ADMIN: ServerPlace = { ...PLACE, mayLink: true, serverName: 'SRV-BUERO' }
+const AT = '/server/2024_017 Lindengasse/02 Pläne'
+const EG = `${AT}/EP_Grundriss_EG_1-100_Index-C.pdf`
+
+const files = (place: ServerPlace) => {
+  api.listLinkedFolders.mockResolvedValue({ folders: place.folders })
+  return render(<LinkedFolders projectId={PROJECT} projectName="Wohnhaus Lindengasse" place={place} />)
+}
+const browse = (path: string, { folders = PLACE.folders, mayKeep = true }: { folders?: readonly LinkedFolder[]; mayKeep?: boolean } = {}) => {
+  nav.pathname = folderHref(PROJECT, path)
+  api.listLinkedFolders.mockResolvedValue({ folders })
+  return render(
+    <ProjectSectionFrame projectId={PROJECT} projectName="Wohnhaus Lindengasse" decisions>
+      <ServerFolderPage projectId={PROJECT} projectName="Wohnhaus Lindengasse" place={{ ...PLACE, folders }} mayKeep={mayKeep} />
+    </ProjectSectionFrame>
+  )
+}
+const rowOf = (path: string): HTMLElement => screen.getByTestId('server-entries').querySelector<HTMLElement>(`[data-path="${path}"]`)!
+const kept = (path: string, more: Partial<KeptFile> = {}): KeptFile => ({ path, name: path.split('/').at(-1)!, status: 'kept', documentId: 'document-1', ...more })
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  window.localStorage.clear()
+  api.listServerFiles.mockResolvedValue(listing(PLANS))
+  downloadFetched.mockResolvedValue({ saved: true })
+})
+
+describe('among the project’s files', () => {
+  it('shows a member the linked folder and nothing to change', () => {
+    files(PLACE)
+    const folder = screen.getByTestId('server-folder')
+    expect(within(folder).getByRole('link', { name: 'Open folder 2024_017 Lindengasse' })).toHaveAttribute('href', '/app/projects/lindengasse/files/server/2024_017%20Lindengasse')
+    expect(screen.queryByTestId('server-folder-menu')).toBeNull()
+    expect(screen.queryByTestId('server-folder-link-more')).toBeNull()
+  })
+
+  it('says nothing to a member where nothing is linked', () => {
+    const { container } = files({ ...PLACE, folders: [] })
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('offers an administrator one line, which stays away once dismissed', async () => {
+    const { unmount } = files({ ...ADMIN, folders: [] })
+    expect(await screen.findByTestId('server-folder-offer')).toHaveTextContent('SRV-BUERO')
+    await userEvent.click(screen.getByTestId('server-folder-offer-dismiss'))
+    expect(screen.queryByTestId('server-folder-offer')).toBeNull()
+    unmount()
+    files({ ...ADMIN, folders: [] })
+    expect(screen.queryByTestId('server-folder-offer')).toBeNull()
+  })
+
+  it('says since when a server is away', () => {
+    files({ ...PLACE, folders: [linkedFolder({ connected: false, awaySince: '2026-12-20T08:15:00Z' })] })
+    expect(screen.getByTestId('server-folder')).toHaveTextContent(/not reachable since .*20/)
+  })
+
+  it('links the likely folder first, and says who will see it', async () => {
+    api.listFileServers.mockResolvedValue(serversFixture(serverFixture()))
+    api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
+      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, complete: true, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? PROJECT_FOLDERS : ARCHIVE_FOLDERS })
+    )
+    api.linkServerFolder.mockResolvedValue({ folders: [linkedFolder()] })
+    files({ ...ADMIN, folders: [] })
+    await userEvent.click(await screen.findByTestId('server-folder-link'))
+    const window = await screen.findByRole('dialog')
+    expect(window).toHaveTextContent(/[Ee]veryone in the project/)
+    const likely = await within(window).findByTestId('server-folder-likely')
+    await userEvent.click(within(likely).getAllByTestId('server-folder-link-take')[0])
+    expect(api.linkServerFolder).toHaveBeenCalledWith(PROJECT, { serverId: 'server-1', folder: 'Projekte/2024_017 Lindengasse' })
+    expect(await screen.findByTestId('server-folder')).toHaveTextContent('2024_017 Lindengasse')
+  })
+
+  it('unlinks after a second yes', async () => {
+    api.unlinkServerFolder.mockResolvedValue({ folders: [] })
+    files(ADMIN)
+    await userEvent.click(screen.getByTestId('server-folder-menu'))
+    await userEvent.click(await screen.findByTestId('server-folder-unlink'))
+    expect(api.unlinkServerFolder).not.toHaveBeenCalled()
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Unlink' }))
+    expect(api.unlinkServerFolder).toHaveBeenCalledWith(PROJECT, { serverId: 'server-1', folder: 'Projekte/2024_017 Lindengasse' })
+    await waitFor(() => expect(screen.queryByTestId('server-folder')).toBeNull())
+  })
+})
+
+describe('in a folder of the server', () => {
+  it('lists what lies there, opens files in a tab of their own and goes on into folders', async () => {
+    browse(AT)
+    const entry = await screen.findByRole('link', { name: 'Open EP_Grundriss_EG_1-100_Index-C.pdf' })
+    expect(entry).toHaveAttribute('target', '_blank')
+    expect(entry).toHaveAttribute('href', expect.stringContaining(encodeURIComponent(EG)))
+    api.listServerFiles.mockResolvedValue(listing([]))
+    await userEvent.click(screen.getByRole('link', { name: 'Open folder _alt' }))
+    expect(await screen.findByTestId('server-folder-empty')).toBeVisible()
+    expect(api.listServerFiles).toHaveBeenLastCalledWith(PROJECT, expect.objectContaining({ path: `${AT}/_alt` }), expect.anything())
+    expect(window.location.pathname).toBe(folderHref(PROJECT, `${AT}/_alt`))
+  })
+
+  it('searches the names below it, once the typing rests', async () => {
+    browse(AT)
+    await screen.findByTestId('server-entries')
+    await userEvent.type(screen.getByRole('textbox'), 'schnitt')
+    await waitFor(() => expect(api.listServerFiles).toHaveBeenLastCalledWith(PROJECT, expect.objectContaining({ path: AT, nameContains: 'schnitt' }), expect.anything()))
+    expect(api.listServerFiles).toHaveBeenCalledTimes(2)
+  })
+
+  it('files one into the project and leads to it there', async () => {
+    api.keepServerFiles.mockResolvedValue({ files: [kept(EG)] })
+    browse(AT)
+    await screen.findByTestId('server-entries')
+    await userEvent.click(within(rowOf(EG)).getByTestId('server-file-keep'))
+    expect(api.keepServerFiles).toHaveBeenCalledWith(PROJECT, { paths: [EG] })
+    expect(await within(rowOf(EG)).findByTestId('server-file-in-project')).toHaveAttribute('href', expect.stringContaining('document-1'))
+    expect(within(rowOf(EG)).queryByTestId('server-file-keep')).toBeNull()
+  })
+
+  it('files several at once, and names the ones that did not work', async () => {
+    api.keepServerFiles.mockImplementation((_project: string, { paths }: { paths: string[] }) =>
+      Promise.resolve({ files: paths.map((path, at) => (at === 0 ? kept(path, { status: 'failed', documentId: null }) : kept(path))) })
+    )
+    browse(AT)
+    await screen.findByTestId('server-entries')
+    expect(screen.queryByTestId('server-selection-bar')).toBeNull()
+    await userEvent.click(screen.getByTestId('server-select-all'))
+    expect(screen.getByTestId('server-selection-bar')).toHaveTextContent('6 selected')
+    await userEvent.click(screen.getByTestId('server-selection-keep'))
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('could not be filed'), expect.anything()))
+    expect(within(rowOf(EG)).getByRole('alert')).toBeVisible()
+    expect(api.keepServerFiles.mock.calls[0][1].paths).toHaveLength(6)
+  })
+
+  it('selects no more than can be filed at once', async () => {
+    api.listServerFiles.mockResolvedValue(listing(Array.from({ length: 60 }, (_, at) => ({ path: `${AT}/${at}.pdf`, kind: 'file' as const, size: 1 }))))
+    browse(AT)
+    await userEvent.click(await screen.findByTestId('server-select-all'))
+    expect(screen.getByTestId('server-selection-bar')).toHaveTextContent('50 selected')
+    expect(within(rowOf(`${AT}/55.pdf`)).getByTestId('server-select')).toBeDisabled()
+  })
+
+  it('downloads a file, and says so when that did not work', async () => {
+    downloadFetched.mockResolvedValue({ saved: false })
+    browse(AT)
+    await screen.findByTestId('server-entries')
+    await userEvent.click(within(rowOf(EG)).getByTestId('server-file-download'))
+    expect(downloadFetched).toHaveBeenCalledWith(expect.stringContaining('/server-files/content'), 'EP_Grundriss_EG_1-100_Index-C.pdf')
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+  })
+
+  it('lets who only reads look and download, no more', async () => {
+    browse(AT, { mayKeep: false })
+    await screen.findByTestId('server-entries')
+    expect(screen.queryByTestId('server-select-all')).toBeNull()
+    expect(screen.queryAllByTestId('server-file-keep')).toHaveLength(0)
+    expect(screen.getAllByTestId('server-file-download')).toHaveLength(6)
+  })
+
+  it('fetches the rest when asked', async () => {
+    const rest = { path: `${AT}/later.pdf`, kind: 'file' as const, size: 1 }
+    api.listServerFiles.mockImplementation((_project: string, { offset }: { offset?: number }) => Promise.resolve(offset ? listing([rest]) : listing(PLANS, { total: 8, next_offset: 7, complete: false })))
+    browse(AT)
+    await userEvent.click(await screen.findByRole('button', { name: 'Show more' }))
+    await waitFor(() => expect(rowOf(rest.path)).toBeVisible())
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
+  })
+
+  it('asks nothing of a server that is away, and says since when', async () => {
+    browse(AT, { folders: [linkedFolder({ connected: false, awaySince: '2026-12-20T08:15:00Z' })] })
+    expect(await screen.findByTestId('server-away')).toHaveTextContent(/SRV-BUERO has not been reachable since .*20/)
+    expect(screen.queryByTestId('server-entries')).toBeNull()
+  })
+
+  it.each([
+    [linkedFolder({ problem: 'unreachable' }), '“2024_017 Lindengasse” on SRV-BUERO is not reachable'],
+    [linkedFolder({ problem: 'not_shared' }), 'is no longer shared on SRV-BUERO'],
+  ])('tells a missing drive from a folder that is no longer shared', async (folder, words) => {
+    browse(AT, { folders: [folder] })
+    expect(await screen.findByTestId('server-away')).toHaveTextContent(words)
+  })
+
+  it('tells a server that just went away from a folder that is gone and from a failure', async () => {
+    api.listServerFiles.mockRejectedValue(new ApiRequestError('away', 503, 'server_away'))
+    const first = browse(AT)
+    expect(await screen.findByTestId('server-away')).toBeVisible()
+    first.unmount()
+    api.listServerFiles.mockRejectedValue(new ApiRequestError('gone', 404, 'not_found'))
+    const second = browse(AT)
+    expect(await screen.findByTestId('server-folder-gone')).toBeVisible()
+    second.unmount()
+    api.listServerFiles.mockRejectedValue(new Error('down'))
+    browse(AT)
+    expect(await screen.findByText('This folder could not be loaded')).toBeVisible()
+  })
+
+  it('shows a folder that is not linked as gone, without asking the server', async () => {
+    browse('/server/Somebody else')
+    expect(await screen.findByTestId('server-folder-gone')).toBeVisible()
+  })
+})

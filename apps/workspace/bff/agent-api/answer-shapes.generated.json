@@ -3738,6 +3738,7 @@
     "  modelCopy: ModelCopy | null; openVersion: OpenVersion | null; pageCount?: number;",
     "  quarantine: Quarantine {…} | null; revision: RevisionLinks {…} | null;",
     "  revisionFacts: RevisionFacts {…} | null; scope: \"office_shelf\" | \"personal\" | \"project\" | \"session\";",
+    "  serverOrigin: ServerOrigin {…} | null;",
     "  status: \"cancelled\" | \"completed\" | \"failed\" | \"pending\" | \"processing\" | \"quarantined\" | (2 more values);",
     "  summary?: string; tags?: string[]; topics?: string[]; updatedAt: string; versionCount: number;",
     "}",
@@ -3853,6 +3854,11 @@
   ],
   "document-status#Row2": [
     "Row2 = { at: string; by: string | null; kind: \"earlier\"; newer: \"failed\" | \"reading\" }"
+  ],
+  "document-status#ServerOrigin": [
+    "ServerOrigin = {",
+    "  keptAt: string; keptBy: string; modified: string; path: string; serverName: string; versionId: string | null;",
+    "}"
   ],
   "document-status#Suggestion": [
     "Suggestion = {",
@@ -4374,6 +4380,23 @@
     "  reporterName: string | null; status: \"new\" | \"on_hold\" | \"open\" | \"pending\" | \"resolved\" | null;",
     "  ticketNumber: number | null;",
     "}"
+  ],
+  "file-server-disconnect": [
+    "{ result: null }"
+  ],
+  "file-servers-get": [
+    "{ installers: FileServerInstaller[]; servers: FileServerView[] }",
+    "FileServerInstaller = {",
+    "  href: string; script: { sha256: string; url: string } | null; system: \"linux\" | \"macos\" | \"windows\";",
+    "  version: string;",
+    "}",
+    "FileServerView = {",
+    "  id: string; connected: boolean; connectedAt: string; folders: Folder[]; lastSeenAt: string;",
+    "  links: { folder: string; projectId: string; projectName: string }[]; name: string;",
+    "  platform: \"linux\" | \"macos\" | \"windows\"; reading: Reading | null; version: string;",
+    "}",
+    "Folder = { name: string; problem: string | null; saves: boolean }",
+    "Reading = { files: number; read: number; waiting: number; withoutText: number }"
   ],
   "help-get": [
     "{ pages: HelpPageRow[]; read: HelpPageText | null }",
@@ -10508,6 +10531,45 @@
     "Party = {",
     "  name?: string;",
     "  role?: \"architect\" | \"author\" | \"authority\" | \"client\" | \"contractor\" | \"engineer\" | (1 more values);",
+    "}"
+  ],
+  "server-file-save": [
+    "{ modified: string | null; name: string; path: string; size: number }"
+  ],
+  "server-files-keep": [
+    "{ files: KeptFile[] }",
+    "KeptFile = {",
+    "  documentId: string | null; name: string; path: string; reason?: string;",
+    "  status: \"already_there\" | \"failed\" | \"kept\" | \"new_version\";",
+    "}"
+  ],
+  "server-folder-choices": [
+    "{ complete: boolean; folders: FolderToLink[]; path: string; serverId: string; serverName: string }",
+    "FolderToLink = {",
+    "  files: number | null; folder: string; likely: LikelyProject[];",
+    "  linkedTo: { projectId: string; projectName: string }[]; modified: string | null; name: string;",
+    "}",
+    "LikelyProject = { projectId: string; projectName: string; score: number }"
+  ],
+  "server-folder-link": [
+    "{ folders: LinkedFolder[] }",
+    "LinkedFolder = {",
+    "  awaySince: string | null; connected: boolean; folder: string; linkedAt: string; name: string; path: string;",
+    "  problem: \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string; serverName: string;",
+    "}"
+  ],
+  "server-folder-unlink": [
+    "{ folders: LinkedFolder[] }",
+    "LinkedFolder = {",
+    "  awaySince: string | null; connected: boolean; folder: string; linkedAt: string; name: string; path: string;",
+    "  problem: \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string; serverName: string;",
+    "}"
+  ],
+  "server-folders-get": [
+    "{ folders: LinkedFolder[] }",
+    "LinkedFolder = {",
+    "  awaySince: string | null; connected: boolean; folder: string; linkedAt: string; name: string; path: string;",
+    "  problem: \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string; serverName: string;",
     "}"
   ],
   "session-document-delete": [

@@ -186,6 +186,15 @@ export const EXPOSURE = {
   'document-list#uploads': OFFERED,
   'document-list#quarantine': OFFERED,
   'document-upload#conversation': OFFERED,
+  'document-upload#server': OFFERED,
+  'document-upload#to-server': OFFERED,
+  'document-get#server-file': OFFERED,
+  'folder-list#server-linked': OFFERED,
+  'folder-list#server-choices': OFFERED,
+  'folder-change#server-link': SENSITIVE,
+  'folder-change#server-unlink': SENSITIVE,
+  'organization-get#file-servers': OFFERED,
+  'organization-change#file-server-end': SENSITIVE,
   'document-upload#link': {
     needs: NO_TURN,
     reason:

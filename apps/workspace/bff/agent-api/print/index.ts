@@ -11,6 +11,7 @@ import { countLine, nounOfRoute, orderOf, shapeOf, sharedLine } from './shape'
 import { type Receipt, receiptAnswer } from './receipt'
 import { recordSections } from './record'
 import { rowLinks } from './row-links'
+import { mountsSection, serverAnswer } from './server-files'
 import { type Table, table } from './table'
 
 export { ANSWER_PAGE, type DoorCall, callOfRoute } from './call'
@@ -90,6 +91,16 @@ export function printOutsideAnswer(asked: Asked, { from, text, failed, cut }: Ou
     { head: [head], sections: isEmpty(text) ? [] : [{ blocks: [quoted(text)] }], notes: cut ? [OUTSIDE_CUT] : [] },
     replays ? paging : { ...paging, again: () => null },
   )
+}
+
+/** What the office’s own server answered, wide enough for the text of files. */
+export function printServerAnswer(asked: Asked, body: Row): string {
+  return layOut(serverAnswer(asked.call, body), pagingOf(asked, true))
+}
+
+export function printServerMounts(folders: readonly object[]): string {
+  const { lead, blocks } = mountsSection(folders as readonly Row[])
+  return ['On the office’s own server, linked to this project (list, glob, grep and read them by these paths):', lead, ...blocks].join('\n')
 }
 
 const VALUE_REST = 'The rest of the value is not shown. Return less, or write it to a file under /workspace.'

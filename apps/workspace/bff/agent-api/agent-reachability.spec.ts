@@ -45,6 +45,18 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'other',
     reason: 'a program the person downloads and starts on their own machine; an agent has no machine to install it on',
   },
+  'POST /api/organization/file-servers': {
+    category: 'other',
+    reason: 'makes the one-time code that connects the office’s file server: a credential an administrator carries to that server themselves',
+  },
+  'GET /api/file-server/installer/[system]': {
+    category: 'other',
+    reason: 'a program an administrator downloads and starts on the office’s file server; an agent has no machine to install it on',
+  },
+  'POST /api/projects/[id]/server-files/browse': {
+    category: 'ui-state',
+    reason: 'the person’s own look into the office’s server; an agent asks the same service with files-browse and a path under /server/',
+  },
   'DELETE /api/cad/devices/[deviceId]': {
     category: 'other',
     reason: 'cuts one of the person’s own machines off, in their settings; an agent ends any of the office’s through organization-change `act: computer-end`',
@@ -256,6 +268,9 @@ const PROXIED_BACKEND_PATHS: Record<string, Exemption> = {
 
 const SENSITIVE: Record<string, Sensitivity> = {
   'PUT /api/projects/[id]/folders/[folderId]/access': 'access',
+  'PUT /api/projects/[id]/server-folders': 'access',
+  'DELETE /api/projects/[id]/server-folders': 'access',
+  'DELETE /api/organization/file-servers/[serverId]': 'access',
   'PATCH /api/sharing/[resourceType]/[resourceId]': 'access',
   'POST /api/sharing/[resourceType]/[resourceId]/grants': 'access',
   'PATCH /api/sharing/[resourceType]/[resourceId]/grants': 'access',

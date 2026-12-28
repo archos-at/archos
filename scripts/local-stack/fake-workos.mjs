@@ -83,7 +83,7 @@ function invite({ email, role_slug: role }) {
 function answer(method, url, publicKey, sent) {
   const p = url.pathname
   const userId = url.searchParams.get('user_id')
-  if (p.startsWith('/sso/jwks/')) return { keys: [publicKey] }
+  if (p.startsWith('/sso/jwks/') || p === '/oauth2/jwks') return { keys: [publicKey] }
   if (p === '/user_management/organization_memberships') {
     if (url.searchParams.get('organization_id') === PLATFORM.id) return list([])
     return list(userId ? [membership(userId)] : Object.values(USERS).map((u) => membership(u.id)))
@@ -135,6 +135,19 @@ async function accessToken(user, lifetime) {
     .setIssuer(`https://api.workos.com/user_management/${env('WORKOS_CLIENT_ID')}`)
     .setIssuedAt()
     .setExpirationTime(lifetime)
+    .sign(await jose.importJWK(jwk, 'RS256'))
+}
+
+/** What a person's own client, such as Claude, sends to /api/mcp after it signed in through AuthKit. */
+async function clientToken(user) {
+  const jwk = await signingKey()
+  return new jose.SignJWT({ org_id: ORG.id, client_id: 'local-stack-client', scope: 'openid profile email offline_access' })
+    .setProtectedHeader({ alg: 'RS256', kid: jwk.kid })
+    .setSubject(user.id)
+    .setIssuer(`https://${env('LOCAL_STACK_AUTHKIT_DOMAIN')}`)
+    .setAudience(`${env('LOCAL_STACK_UI_ORIGIN')}/api/mcp`)
+    .setIssuedAt()
+    .setExpirationTime(SCRIPT_SESSION)
     .sign(await jose.importJWK(jwk, 'RS256'))
 }
 const refreshToken = (user) => `local-refresh-${user.id}`
@@ -205,9 +218,14 @@ async function serve() {
     })
 }
 
-async function mint(name) {
+function named(name) {
   const user = USERS[name]
   if (!user) throw new Error(`unknown user "${name}"; known: ${Object.keys(USERS).join(', ')}`)
+  return user
+}
+
+async function mint(name) {
+  const user = named(name)
   const ironSession = require('iron-session')
   const sessionUser = {
     object: 'user', id: user.id, email: user.email, emailVerified: true, firstName: user.firstName,
@@ -231,10 +249,11 @@ const [command, ...words] = process.argv.slice(2)
 const commands = {
   serve,
   mint: () => mint(words[0] ?? 'anna'),
+  token: async () => console.log(await clientToken(named(words[0] ?? 'anna'))),
   flags: () => changeFlags(words.flatMap((word) => word.split(',')).filter(Boolean)),
 }
 if (!Object.hasOwn(commands, command)) {
-  console.error('usage: node fake-workos.mjs serve | mint <user> | flags [all|default|none|+flag|-flag ...]')
+  console.error('usage: node fake-workos.mjs serve | mint <user> | token <user> | flags [all|default|none|+flag|-flag ...]')
   process.exit(2)
 }
 try {

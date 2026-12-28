@@ -74,6 +74,20 @@ describe('scrubDeep', () => {
     })
   })
 
+  test('leaves out what an office named on its own server', () => {
+    expect(
+      scrubDeep({
+        $pathname: '/app/projects/p1/files/server/2024_017%20Lindengasse/Pl%C3%A4ne',
+        $elements_chain: 'a:attr__href="/api/projects/p1/server-files/content?path=%2Fserver%2FLindengasse%2FBescheid+Huber.pdf"nth-child="1"',
+        plain: '/app/projects/p1/files/server',
+      })
+    ).toEqual({
+      $pathname: '/app/projects/p1/files/server',
+      $elements_chain: 'a:attr__href="/api/projects/p1/server-files/content"nth-child="1"',
+      plain: '/app/projects/p1/files/server',
+    })
+  })
+
   test('reaches URLs nested in element chains, exception frames and person properties', () => {
     const event = {
       $current_url: 'https://app.example/cb?code=x&state=y',

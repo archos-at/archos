@@ -1,0 +1,43 @@
+/** Everything a person may have to read and act on. The words for each are in `problem-words.ts`. */
+export type ProblemKind =
+  | 'no_rights'
+  | 'config_broken'
+  | 'not_a_folder'
+  | 'folder_missing'
+  | 'folder_closed'
+  | 'folders_overlap'
+  | 'folder_name'
+  | 'folder_unknown'
+  | 'name_taken'
+  | 'too_many_folders'
+  | 'no_folder'
+  | 'address'
+  | 'code'
+  | 'code_tries'
+  | 'code_missing'
+  | 'unreachable'
+  | 'certificate'
+  | 'proxy'
+  | 'not_workspace'
+  | 'workspace_busy'
+  | 'outdated'
+  | 'not_connected'
+  | 'already_running'
+  | 'usage'
+  | 'internal'
+  | 'no_service_manager'
+  | 'service_refused'
+  | 'service_account'
+  | 'not_installable'
+
+export class Problem extends Error {
+  readonly kind: ProblemKind
+  readonly details: Record<string, string>
+
+  constructor(kind: ProblemKind, details: Record<string, string> = {}, cause?: unknown) {
+    super(kind, { cause })
+    this.name = 'Problem'
+    this.kind = kind
+    this.details = details
+  }
+}

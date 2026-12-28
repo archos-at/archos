@@ -24,6 +24,7 @@ import { resolveDocumentLifecyclePermissions } from '@/lib/documents/lifecycle-p
 import { toDocumentWireRows, toFolderWireRow } from '@/lib/documents/list-projection'
 import { getTranslations } from '@/i18n/server'
 import { navCopy } from '@/i18n/namespaces/nav'
+import { serverPlaceOf } from './_server-place'
 import { ProjectFilesClient } from './project-files-client'
 import { isUuid } from '@/lib/ids'
 
@@ -66,11 +67,15 @@ export default async function FilesPage({ params, searchParams }: FilesPageProps
     const inboundMailEnabled =
       isInboundMailEnabled(session) && (await requireMailReviewer(session, id).then(() => true, () => false))
     const initialDocuments = await withNewestRevision(session, projectShelf(id), firstLevel)
-    const [initialFiles, lifecyclePermissions, canManageFolderAccess, initialRootAccess] = await Promise.all([
+    const [initialFiles, lifecyclePermissions, canManageFolderAccess, initialRootAccess, serverPlace] = await Promise.all([
       toDocumentWireRows(session, initialDocuments),
       resolveDocumentLifecyclePermissions(session, id),
       can(session, 'project:manage', { type: 'project', id }),
       projectRootAccess(session, id),
+      serverPlaceOf(session, id).catch((error: unknown) => {
+        console.error('[file-server] the linked folders could not be read for the files page:', error)
+        return null
+      }),
     ])
 
     return (
@@ -92,6 +97,7 @@ export default async function FilesPage({ params, searchParams }: FilesPageProps
         mailImportEnabled={isMailImportEnabled(session)}
         officeStandards={isOfficeStandardsEnabled(session)}
         inboundMailEnabled={inboundMailEnabled}
+        serverPlace={serverPlace}
       />
     )
   })

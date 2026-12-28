@@ -1,0 +1,50 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+
+type Environment = Record<string, string | undefined>
+export type RunProgram = (command: string, args: string[]) => Promise<string>
+
+const PATIENCE_MS = 10_000
+const runProgram: RunProgram = async (command, args) =>
+  (await promisify(execFile)(command, args, { timeout: PATIENCE_MS, windowsHide: true, encoding: 'utf8' })).stdout
+
+export const proxyFromEnvironment = (env: Environment): string | null =>
+  env.HTTPS_PROXY || env.https_proxy || env.ALL_PROXY || env.all_proxy || null
+
+export const asProxyAddress = (written: string): string | null => {
+  const address = /^[a-z]+:\/\//i.test(written) ? written : `http://${written}`
+  if (!URL.canParse(address)) return null
+  const { protocol, hostname } = new URL(address)
+  return hostname && (protocol === 'http:' || protocol === 'https:') ? address : null
+}
+
+export function proxyInMacSettings(settings: string): string | null {
+  const value = (key: string) => settings.match(new RegExp(`^\\s*${key}\\s*:\\s*(\\S+)`, 'm'))?.[1]
+  if (value('HTTPSEnable') !== '1' || !value('HTTPSProxy')) return null
+  return asProxyAddress(`${value('HTTPSProxy')}:${value('HTTPSPort') ?? '443'}`)
+}
+
+/** `netsh winhttp show proxy` speaks the language of Windows, so only the address is looked for. */
+export function proxyInWinHttp(settings: string): string | null {
+  const found = settings.match(/:\s+(?:.*https=)?(?:https?:\/\/)?([A-Za-z0-9._-]+:\d{2,5})\b/)
+  return found ? asProxyAddress(found[1]!) : null
+}
+
+async function onWindows(target: string, run: RunProgram): Promise<string | null> {
+  const ask = `$t=[Uri]'${target}';$p=[Net.WebRequest]::GetSystemWebProxy();if(-not $p.IsBypassed($t)){$p.GetProxy($t).AbsoluteUri}`
+  const personal = (await run('powershell', ['-NoProfile', '-NonInteractive', '-Command', ask]).catch(() => '')).trim()
+  if (personal && new URL(target).host !== new URL(personal).host) return asProxyAddress(personal)
+  return proxyInWinHttp(await run('netsh', ['winhttp', 'show', 'proxy']).catch(() => ''))
+}
+
+/** The proxy this computer is set to use for `target`, asked of the operating system. */
+export async function systemProxy(target: string, platform: NodeJS.Platform = process.platform, run: RunProgram = runProgram): Promise<string | null> {
+  const origin = new URL(target).origin
+  if (platform === 'win32') return onWindows(origin, run)
+  if (platform === 'darwin') return proxyInMacSettings(await run('scutil', ['--proxy']).catch(() => ''))
+  return null
+}
+
+/** The environment's proxy, else the one noted at the connection, else what the computer itself is set to. */
+export const proxyFor = async (target: string, noted: string | null = null, env: Environment = process.env): Promise<string | null> =>
+  target.startsWith('http:') ? null : (proxyFromEnvironment(env) ?? noted ?? (await systemProxy(target)))

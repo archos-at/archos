@@ -78,6 +78,8 @@ export interface AgentOperation {
   readonly requiresPersonConfirmation?: PersonConfirmation
   readonly spansProjects?: SpansProjects
   readonly selfJudged?: true
+  /** A conversation reads it for its own project alone, never handed out from another. */
+  readonly ownProjectOnly?: true
   readonly links?: LinkKind
   readonly generatedContent?: GeneratedContent
   readonly tier?: OperationTier

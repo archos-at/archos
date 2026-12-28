@@ -389,6 +389,15 @@
           "topic": {
             "type": "string",
             "description": "list, tree: files tagged with this topic."
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "read, under /server/ only: several files in one call, instead of `path`."
           }
         },
         "required": [

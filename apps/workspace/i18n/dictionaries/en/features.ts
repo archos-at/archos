@@ -71,6 +71,7 @@ export const features = {
       project_files: 'Project files',
       pages: 'Write and link pages',
       office_shelf: 'Office library',
+      office_server: 'The office’s own server',
       personal_shelf: 'My files',
       preview: 'View documents',
       ask_on_plan: 'Ask on the plan',

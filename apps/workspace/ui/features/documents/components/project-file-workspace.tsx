@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { ProjectSectionActions } from '@/components/shell/project-section-frame'
 import { createDocumentNameProbeClient } from '@/lib/documents/name-probe-client'
@@ -44,6 +44,8 @@ interface ProjectFileWorkspaceProps {
   mailImportEnabled?: boolean
   inboundMail?: FileShelf['inboundMail']
   officeStandards?: boolean
+  /** What of this project lies on the office's own server, above its files. */
+  officeServer?: ReactNode
 }
 
 export function ProjectFileWorkspace({
@@ -64,6 +66,7 @@ export function ProjectFileWorkspace({
   mailImportEnabled = false,
   inboundMail,
   officeStandards = false,
+  officeServer,
 }: ProjectFileWorkspaceProps) {
   const t = useTranslations(filesCopy)
   const router = useRouter()
@@ -134,9 +137,11 @@ export function ProjectFileWorkspace({
         renderLevelNotice={({ folderId, files, revision }) => {
           const importing = mailOffered && mailImportOngoing(mailImports)
           const offersCad = cadOffered && files.some((file) => isIfcFilename(file.filename))
-          if (!importing && !officeStandards && !offersCad) return null
+          const onServer = folderId === null ? officeServer : null
+          if (!importing && !officeStandards && !offersCad && !onServer) return null
           return (
             <>
+              {onServer}
               {offersCad && <CadOffer place="files" />}
               {importing && <MailImportLine state={mailImports} onOpen={() => setMailOpen(true)} />}
               {officeStandards && (

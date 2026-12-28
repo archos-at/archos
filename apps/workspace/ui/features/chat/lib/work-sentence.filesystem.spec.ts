@@ -54,6 +54,16 @@ describe('a filesystem row names a place, never a path', () => {
     ).toBe(`Öffnet das Projekt: 7${NB}Dateien, 4${NB}Ordner`)
   })
 
+  test('the office’s server is named as the place, in both languages', () => {
+    const grep: StoredAction = { verb: 'search', mode: 'exact', status: 'ok', mount: 'server', query: 'Geschoßdecke', counts: { documents: 2 } }
+    const read: StoredAction = { verb: 'read', status: 'ok', mount: 'server', title: 'Protokoll 14.pdf' }
+    expect(sentence(grep)).toContain('Durchsucht den Server des Büros')
+    expect(sentence(read)).toContain('Protokoll 14.pdf auf dem Server des Büros')
+    const en = translatorFor(chatCopy, 'en')
+    expect(sentence(grep, en)).toContain('the office’s server')
+    expect(sentence(read, en)).toContain('Protokoll 14.pdf on the office’s server')
+  })
+
   test('the places themselves are counted as places, in files', () => {
     expect(
       sentence({ verb: 'list', status: 'ok', mount: 'estate', counts: { files: 41, folders: 3 } })

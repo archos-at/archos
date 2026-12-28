@@ -120,6 +120,8 @@ class TestTheRowsPlace:
             ("/chat/", {"mount": "chat"}),
             ("/law/oib/", {"mount": "law"}),
             ("/law/", {}),
+            ("/server/", {"mount": "server"}),
+            ("/server/Projekte/2019/Schriftverkehr/", {"mount": "server", "target": "Projekte/2019/Schriftverkehr"}),
         ],
     )
     def test_a_path_is_its_place_and_folder(self, path, place) -> None:

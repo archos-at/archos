@@ -20,6 +20,7 @@ __pycache__/
 /build/
 apps/*/build/
 !apps/code-runner/build/
+!apps/file-server/build/
 packages/*/build/
 develop-eggs/
 /dist/

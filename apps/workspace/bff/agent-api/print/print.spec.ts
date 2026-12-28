@@ -225,6 +225,13 @@ describe('the receipt of a call that made something', () => {
     expect(text).not.toContain(PROJECT)
   })
 
+  it('undoes keeping files of the office’s server by binning what is new, never what was there', () => {
+    const file = (documentId: string, status: string) => ({ path: `/server/2019 School/${status}.pdf`, status, documentId, name: `${status}.pdf` })
+    const kept = (...files: object[]) => said('server-files-keep', { params: { id: PROJECT }, body: { paths: ['/server/2019 School'] } }, { files })
+    expect(kept(file(OTHER, 'kept'), file(PROJECT, 'already_there'))).toContain(`"act":"bin","id":"${OTHER}"`)
+    expect(kept(file(OTHER, 'already_there'))).not.toContain('"act":"bin"')
+  })
+
   it('follows and undoes a delegated task by the ids the route answers', () => {
     const text = said('task-delegate', { params: { id: PROJECT }, body: { kind: 'research', goal: 'Stellplätze prüfen' } }, { taskId: OTHER, runId: OTHER, status: 'queued' })
     expect(text).toContain('Follow it: read-operation')

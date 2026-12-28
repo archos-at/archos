@@ -1,0 +1,3 @@
+*
+!dist/file-server-linux-*
+!build/container/data

@@ -81,6 +81,15 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/cad/export-service.ts::consumeExport': {
     exempt: 'the check reads the export its own person asked for and keeps only the findings; the file is deleted afterwards.',
   },
+  'lib/file-server/transfer.ts::readThrough': {
+    exempt:
+      'a file of the office’s own server, handed to a member who may see the project its folder is linked to; it is no document of the workspace, so the document access log has no row to record it against.',
+  },
+  'lib/file-server/save-service.ts::saveToServer': { logged: ['download'] },
+  'lib/file-server/program-service.ts::handOutFile': {
+    exempt:
+      'the office’s own server fetches the document a member just saved to it; saveToServer asked getAccessibleDocument and recorded it as a download before the server was told of it.',
+  },
   'lib/bim/service.ts::readModelSource': {
     exempt: 'reads the model’s IFC as its extraction read it, to measure the model on the server; nothing is handed to a person.',
   },

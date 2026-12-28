@@ -36,6 +36,7 @@ import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
 import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { EVIDENCE_KEY, MAX_EVIDENCE_CHARS } from './evidence-record'
 import { fromBackendResult, fromOperationResult, recordsIn, said, withRecords } from './discovery-results'
+import { asksForMounts, asksServer, askServer, fromServerAnswer, looksOnServer, stagedForLook, withServerMounts } from './server-files'
 import { faultsOf } from './input-faults'
 import { isRecord } from './json-record'
 import { type AgentOperation, type DoorOperation, PERSONAL_SHELF, annotationsOf, isMerged, withInputDefaults } from './operation'
@@ -118,7 +119,16 @@ export async function runBackendOperation(
     const turn = principal.credential === 'turn' && principal.signedTurn ? { signed: principal.signedTurn, projectId: principal.projectId ?? null } : undefined
     const ownShelf = !turn && ownShelfReadable(ctx) && (projectId === undefined || input[SHELF_WORD] === PERSONAL_SHELF)
     if (op.countsLooks) look = await takeLook(principal, Date.now())
-    const result = await callBackendOperation(op.name, input, principal.session, {
+    const ofServer = { op, principal, named: projectId }
+    const asked = { call: { name: op.name, input: given }, page }
+    if (op.name === 'files-browse' && asksServer(input)) {
+      const answered = await askServer(ofServer, input)
+      record(answered.status, undefined, saidOf(op, answered))
+      const answer = answered.ok && isRecord(answered.body) ? fromServerAnswer(answered.body, asked) : refusalResult(answered)
+      return repaired ? saying(answer, ranLine(op.name, sent, false)) : answer
+    }
+    const looked = op.name === 'document-look' && looksOnServer(input) ? await stagedForLook(ofServer, input) : { input }
+    const answered = 'refused' in looked ? looked.refused : await callBackendOperation(op.name, looked.input, principal.session, {
       projectId,
       kind: kindOf(door, sessionSource),
       traceparent: traceparentOf(trace),
@@ -127,11 +137,12 @@ export async function runBackendOperation(
       ...(ownShelf ? { ownShelf: true as const } : {}),
       ...(licensedTextFor(principal, op.name) ? { licensedText: true as const } : {}),
     })
+    const result = op.name === 'files-browse' && asksForMounts(input) ? await withServerMounts(ofServer, answered) : answered
     if (result.ok) shown = result.body
     const refusedInput = result.status === 422 ? backendInputRefusal(ctx.principal, op, sent, true) : null
     record(result.status, observes ? observedLawLookup(input, result) : undefined, { ...saidOf(op, result), ...(refusedInput ? { why: whyFaults(refusedInput.faults) } : {}) })
     if (refusedInput) return problemFailure(refusedInput.text, 422, problemOf(422, result.body).code)
-    const answer = fromBackendResult(op, result, { codeRun: ctx.codeRun === true, signedTurn: turn !== undefined }, { call: { name: op.name, input: given }, page })
+    const answer = fromBackendResult(op, result, { codeRun: ctx.codeRun === true, signedTurn: turn !== undefined }, asked)
     return repaired ? saying(answer, ranLine(op.name, sent, false)) : answer
   } catch (error) {
     console.error('[mcp] backend operation failed', op.name, error)

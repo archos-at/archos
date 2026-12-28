@@ -137,7 +137,7 @@ describe('the operations', () => {
       expect(op?.description).not.toBe(tool.description)
       const doorOnly = op?.doorArguments ?? []
       const own = Object.keys(op?.inputSchema.properties ?? {}).filter((key) => key !== 'projectId' && !doorOnly.includes(key))
-      expect(own).toEqual(Object.keys(tool.inputSchema.properties ?? {}).filter((key) => key !== 'conclusion'))
+      expect(own).toEqual(Object.keys(tool.inputSchema.properties ?? {}).filter((key) => !['conclusion', 'run_file_name'].includes(key)))
       expect(op?.inputSchema.required ?? []).not.toContain('conclusion')
     }
   })

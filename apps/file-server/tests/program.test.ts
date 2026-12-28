@@ -1,0 +1,155 @@
+import { type ChildProcess, spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { Client } from '@modelcontextprotocol/client'
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
+import { expect, onTestFinished, test, vi } from 'vitest'
+import { folderArgument } from '../src/commands/folder-argument.ts'
+import { HELPER_MARK } from '../src/helpers/role.ts'
+import { FakeWorkspace, GOOD_CODE } from './fake-workspace.ts'
+import { put, temporaryFolder } from './office.ts'
+
+/** The built program when `FILE_SERVER_PROGRAM` names one, otherwise its source. */
+const [COMMAND, ...FIRST] = process.env.FILE_SERVER_PROGRAM ? [process.env.FILE_SERVER_PROGRAM] : [process.execPath, fileURLToPath(new URL('../src/cli.ts', import.meta.url))]
+/** What a set-up machine has: its own data folder, no proxy, and no language but the one asked for. */
+const environment = (data: string, language = 'en'): Record<string, string> => ({
+  PATH: process.env.PATH ?? '',
+  HOME: data,
+  XDG_DATA_HOME: data,
+  FILE_SERVER_DATA: join(data, 'settings'),
+  LANG: language,
+})
+
+interface Ended {
+  code: number | null
+  out: string
+  err: string
+}
+
+function begin(data: string, args: string[], language?: string, more: Record<string, string> = {}): { child: ChildProcess; ended: Promise<Ended> } {
+  const child = spawn(COMMAND!, [...FIRST, ...args], { env: { ...environment(data, language), ...more }, stdio: ['ignore', 'pipe', 'pipe'] })
+  onTestFinished(() => void child.kill('SIGKILL'))
+  const told = { out: '', err: '' }
+  child.stdout.on('data', (part: Buffer) => (told.out += part.toString()))
+  child.stderr.on('data', (part: Buffer) => (told.err += part.toString()))
+  return { child, ended: new Promise((resolve) => child.on('close', (code) => resolve({ code, ...told }))) }
+}
+
+const program = (data: string, ...args: string[]): Promise<Ended> => begin(data, args).ended
+
+async function prepared(): Promise<{ data: string; projects: string; archive: string; fake: FakeWorkspace }> {
+  const root = temporaryFolder()
+  const [data, projects, archive] = [join(root, 'data'), join(root, 'Projekte'), join(root, 'Archiv')]
+  put(projects, { 'Lindengasse/Türliste.txt': 'Türen T30 im Stiegenhaus', 'Lindengasse/Foto.jpg': Buffer.alloc(300_000, 7) })
+  put(archive, { 'alt.txt': 'alt' })
+  put(data, { 'settings/keep': '' })
+  const fake = await new FakeWorkspace().start()
+  onTestFinished(() => fake.stop())
+  return { data, projects, archive, fake }
+}
+
+test('a folder is written as a name and a way, or only as a way', () => {
+  expect(folderArgument('Projekte=/srv/Pro=jekte')).toEqual({ name: 'Projekte', path: '/srv/Pro=jekte' })
+  expect(folderArgument('/srv/Projekte')).toEqual({ path: '/srv/Projekte' })
+  expect(folderArgument(String.raw`\\nas\a=b`)).toEqual({ path: String.raw`\\nas\a=b` })
+  expect(folderArgument(String.raw`Archiv=\\nas\Archiv`)).toEqual({ name: 'Archiv', path: String.raw`\\nas\Archiv` })
+})
+
+test('a wrong call says what is wrong, in the language of the system', async () => {
+  const { data } = await prepared()
+  expect(await program(data, 'nonsense')).toMatchObject({ code: 2, err: expect.stringContaining('no command “nonsense”') })
+  expect(await begin(data, ['nonsense'], 'de_AT.UTF-8').ended).toMatchObject({ code: 2, err: expect.stringContaining('Den Befehl „nonsense“ gibt es nicht') })
+  expect(await program(data, 'status', '--wrong')).toMatchObject({ code: 2 })
+  expect(await program(data, 'connect', '--code', GOOD_CODE)).toMatchObject({ code: 2, err: expect.stringContaining('--folder') })
+  expect(await program(data, 'mcp')).toMatchObject({ code: 2, err: expect.stringContaining('--folder') })
+  expect(await program(data, 'status')).toMatchObject({ code: 3, err: expect.stringContaining('not connected') })
+  expect(await program(data, 'disconnect')).toMatchObject({ code: 1 })
+})
+
+test('a wrong code connects nothing and an unsafe address gets no code', async () => {
+  const { data, projects, fake } = await prepared()
+  const folder = ['--folder', `Projekte=${projects}`]
+  expect(await program(data, 'connect', '--code', 'AAAAA-AAAAA-AAAAA-AAAAA', '--workspace', fake.url, ...folder)).toMatchObject({ code: 1 })
+  expect(fake.connected).toBe(false)
+  expect(await program(data, 'connect', '--code', GOOD_CODE, '--workspace', 'http://archos.example', ...folder)).toMatchObject({ code: 1, err: expect.stringContaining('https') })
+  expect(await program(data, 'status')).toMatchObject({ code: 3 })
+})
+
+test('from the code to the answer: connect, run, look, send, save, share more, be disconnected', async () => {
+  const { data, projects, archive, fake } = await prepared()
+  const connected = await program(data, 'connect', '--code', GOOD_CODE, '--workspace', fake.url, '--folder', `Projekte=${projects}`, '--saves', 'Projekte')
+  expect(connected).toMatchObject({ code: 0, out: expect.stringContaining('Berger Architekten') })
+  expect(connected.out + connected.err).not.toContain(fake.token)
+  const config = join(data, 'settings', 'config.json')
+  if (process.platform !== 'win32') expect(statSync(config).mode & 0o077).toBe(0)
+  expect(await program(data, 'status')).toMatchObject({ code: 4 })
+
+  const service = begin(data, ['run'])
+  await vi.waitFor(async () => expect((await program(data, 'status')).code).toBe(0), { timeout: 15_000, interval: 500 })
+  expect(await program(data, 'run')).toMatchObject({ code: 1, err: expect.stringContaining('already') })
+
+  const listed = await fake.ask('list', { folder: 'Projekte/Lindengasse' }).answer
+  expect(listed).toMatchObject({ outcome: 'completed', result: { total: 2, complete: true } })
+  await expect(fake.ask('grep', { folder: 'Projekte', pattern: 'stiegenhaus' }).answer).resolves.toMatchObject({ result: { files: [{ path: 'Lindengasse/Türliste.txt' }] } })
+  await expect(fake.ask('read', { folder: 'Projekte', paths: ['Lindengasse/Türliste.txt'] }).answer).resolves.toMatchObject({ result: { files: [{ text: [{ text: 'Türen T30 im Stiegenhaus' }] }] } })
+  await expect(fake.ask('list', { folder: 'Projekte/../data' }).answer).resolves.toMatchObject({ outcome: 'failed' })
+
+  const photo = readFileSync(join(projects, 'Lindengasse/Foto.jpg'))
+  const sent = fake.ask('send', { folder: 'Projekte', files: [{ path: 'Lindengasse/Foto.jpg', index: 0 }], max_bytes: 1_000_000 })
+  await expect(sent.answer).resolves.toMatchObject({ result: { files: [{ sha256: createHash('sha256').update(photo).digest('hex') }] } })
+  expect(fake.received.get(`${sent.id}/0`)?.equals(photo)).toBe(true)
+
+  const protocol = Buffer.from('Protokoll der Baubesprechung')
+  const told = { index: 0, size: protocol.byteLength, sha256: createHash('sha256').update(protocol).digest('hex') }
+  fake.offerNext = protocol
+  await expect(fake.ask('save', { folder: 'Projekte', path: 'Lindengasse/Protokoll.txt', ...told }).answer).resolves.toMatchObject({ outcome: 'completed' })
+  expect(readFileSync(join(projects, 'Lindengasse/Protokoll.txt')).equals(protocol)).toBe(true)
+
+  expect(await program(data, 'folders', 'add', `Archiv=${archive}`)).toMatchObject({ code: 0 })
+  await vi.waitFor(() => expect(fake.syncs.at(-1)?.folders.map(({ name }) => name)).toEqual(['Projekte', 'Archiv']), { timeout: 10_000 })
+  await expect(fake.ask('save', { folder: 'Archiv', path: 'neu.txt', ...told }).answer).resolves.toMatchObject({ outcome: 'failed', error: { code: 'refused' } })
+  expect(existsSync(join(archive, 'neu.txt'))).toBe(false)
+  expect(await program(data, 'folders', 'remove', 'Archiv')).toMatchObject({ code: 0 })
+  expect((await program(data, 'folders')).out).toMatch(/Projekte.*new files allowed/)
+
+  const status = JSON.parse((await program(data, 'status', '--json')).out) as Record<string, unknown>
+  expect(status).toMatchObject({ running: true, organizationName: 'Berger Architekten', workspace: fake.url, folders: [{ name: 'Projekte', saves: true, problem: null }] })
+  expect(JSON.stringify(status)).not.toContain(fake.token)
+
+  fake.revoke()
+  await vi.waitFor(async () => expect(await program(data, 'status')).toMatchObject({ code: 3, out: expect.stringContaining('disconnected in') }), { timeout: 15_000, interval: 500 })
+  const log = readFileSync(join(data, 'settings/log/file-server.log'), 'utf8')
+  expect(log).toContain('link.revoked')
+  expect(log).not.toMatch(/Lindengasse|Türliste|Foto|Protokoll|Stiegenhaus/)
+  for (const secret of [fake.token, GOOD_CODE]) expect(log).not.toContain(secret)
+
+  service.child.kill('SIGTERM')
+  expect(await service.ended).toMatchObject({ code: 0 })
+}, 120_000)
+
+test('to disconnect takes the key back on both sides', async () => {
+  const { data, projects, fake } = await prepared()
+  await program(data, 'connect', '--code', GOOD_CODE, '--workspace', fake.url, '--folder', `Projekte=${projects}`)
+  expect(await program(data, 'disconnect')).toMatchObject({ code: 0, err: '' })
+  expect(fake.left).toBe(true)
+  expect(readFileSync(join(data, 'settings/config.json'), 'utf8')).not.toContain(fake.token)
+  expect((await program(data, 'folders')).out).toContain('Projekte')
+})
+
+test('any MCP client can use the folders without a workspace', async () => {
+  const { data, projects } = await prepared()
+  const client = new Client({ name: 'test', version: '1' })
+  await client.connect(new StdioClientTransport({ command: COMMAND!, args: [...FIRST, 'mcp', '--folder', projects], env: environment(data) }))
+  onTestFinished(() => client.close())
+  expect((await client.listTools()).tools.map(({ name }) => name)).toEqual(['list', 'glob', 'grep', 'read'])
+  const found = await client.callTool({ name: 'glob', arguments: { folder: 'Projekte', pattern: '*tuer*' } })
+  expect(found.structuredContent).toMatchObject({ files: [{ path: 'Lindengasse/Türliste.txt' }] })
+})
+
+test.each(['', 'look', 'service'])('a process marked as a helper (“%s”) that nobody asked for ends at once', async (role) => {
+  const { data } = await prepared()
+  expect(await begin(data, ['run'], 'en', { [HELPER_MARK]: role }).ended).toEqual({ code: 64, out: '', err: '' })
+  expect(existsSync(join(data, 'settings/status.json'))).toBe(false)
+})

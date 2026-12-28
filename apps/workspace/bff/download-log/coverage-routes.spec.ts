@@ -92,6 +92,10 @@ const ROUTES: Record<string, RouteDisposition> = {
     exempt:
       'a review guest’s PDF of the one sheet their link opens (ADR-0214), through streamPagesOf; the download log names members only, so it is not recorded there.',
   },
+  'projects/[id]/server-files/save/route.ts': { via: 'saveToServer' },
+  'projects/[id]/server-files/content/route.ts': {
+    exempt: 'a file of the office’s own server that lies in a folder linked to the project, see OBJECT_READERS.readThrough; no document of the workspace.',
+  },
   'search/export/route.ts': {
     exempt: 'renders the documents a search finds as a Planliste (names, Plankopf facts, dates); none of a document’s bytes, and the audit event search.plan_list.exported records it.',
   },

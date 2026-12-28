@@ -73,6 +73,7 @@ export const features: typeof en.features = {
       project_files: 'Projektdateien',
       pages: 'Seiten schreiben und verknüpfen',
       office_shelf: 'Bürobibliothek',
+      office_server: 'Server des Büros',
       personal_shelf: 'Meine Ablage',
       preview: 'Dokumente ansehen',
       ask_on_plan: 'Auf dem Plan fragen',

@@ -24,6 +24,20 @@ export const DOCS = {
     ],
     proof: 'ui/features/documents/components/project-file-workspace-new-page.spec.tsx',
   },
+  'docs.office_server': {
+    flags: ['file-server'],
+    visits: ['/app/organization/file-server', '/app/projects/[id]/files/server/[[...place]]'],
+    opens: '/app/projects/[id]/files',
+    clicks: [
+      'file-server-connect-start', 'file-server-download', 'file-server-link-all', 'server-folder-link-take', 'server-folder-open',
+      'server-entry-folder-open', 'server-entry-file-open', 'server-file-download', 'server-file-keep', 'server-selection-keep',
+    ],
+    operations: [
+      'server-files-keep', 'server-file-save', 'server-file-get', 'server-folders-get', 'server-folder-choices', 'server-folder-link', 'server-folder-unlink',
+      'file-servers-get', 'file-server-disconnect',
+    ],
+    proof: 'bff/agent-api/server-files.spec.ts',
+  },
   'docs.pages': {
     clicks: [
       'answer-link-open', 'files-new-page', 'files-upload-import-pages', 'files-empty-new-page', 'listing-new-page', 'folder-new-page',

@@ -1,0 +1,29 @@
+services:
+  file-server:
+    image: file-server:latest
+    hostname: buero-nas # the name the workspace shows
+    restart: unless-stopped
+    # Whoever may read the folders. On a Synology: `id NAME` shows the numbers of a user made for this.
+    user: "1026:100"
+    environment:
+      FILE_SERVER_CODE: XXXXX-XXXXX-XXXXX-XXXXX # used once, on the first start
+      # Where new files may be put, by folder name; that folder's mount then needs no `read_only`.
+      FILE_SERVER_SAVES: ""
+      FILE_SERVER_WORKSPACE: ""
+      HTTPS_PROXY: ""
+    volumes:
+      - ./data:/data # settings and list of texts; has to belong to the user above
+      - type: bind
+        source: /volume1/Projekte
+        target: /folders/Projekte
+        read_only: true
+      - type: bind
+        source: /volume1/Archiv
+        target: /folders/Archiv
+        read_only: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 4g
