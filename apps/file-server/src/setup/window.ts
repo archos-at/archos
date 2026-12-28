@@ -26,17 +26,17 @@ export function openAddress(address: string, [command, ...args]: Opener = opener
 const ON_WINDOWS = ['Microsoft\\Edge\\Application\\msedge.exe', 'Google\\Chrome\\Application\\chrome.exe']
 const ON_LINUX = ['microsoft-edge-stable', 'microsoft-edge', 'google-chrome-stable', 'google-chrome', 'chromium', 'chromium-browser']
 
-export function windowBrowser(platform: NodeJS.Platform = process.platform, env: Environment = process.env, exists: (path: string) => boolean = existsSync): string | null {
+export function windowBrowsers(platform: NodeJS.Platform = process.platform, env: Environment = process.env, exists: (path: string) => boolean = existsSync): string[] {
   const places =
     platform === 'win32'
       ? ON_WINDOWS.flatMap((browser) => [env['ProgramFiles(x86)'], env.ProgramFiles].flatMap((folder) => (folder ? [win32.join(folder, browser)] : [])))
       : platform === 'linux'
         ? ON_LINUX.flatMap((browser) => (env.PATH ?? '').split(delimiter).filter(Boolean).map((folder) => posix.join(folder, browser)))
         : []
-  return places.find(exists) ?? null
+  return places.filter(exists)
 }
 
-export const canShowPage = (): boolean => process.platform !== 'win32' || windowBrowser() !== null
+export const canShowPage = (): boolean => process.platform !== 'win32' || windowBrowsers().length > 0
 
 /** Its own profile makes it a process of its own: it ends when the person closes the window, and the window goes when it is ended. */
 export const windowArguments = (address: string, profile: string): string[] => [
@@ -57,25 +57,35 @@ export interface SetupWindow {
   close(): Promise<void>
 }
 
-export function openWindow(address: string, { entered, browser = windowBrowser() }: { entered: () => boolean; browser?: string | null }): SetupWindow {
-  if (browser === null) {
-    openAddress(address)
-    return { closed: new Promise(() => {}), close: async () => {} }
+/** A browser that ends before it asked for the page is broken or badly installed; the next one is tried. */
+export function openWindow(address: string, { entered, browsers = windowBrowsers() }: { entered: () => boolean; browsers?: string[] }): SetupWindow {
+  const profiles: string[] = []
+  let closing = false
+  let kill = (): void => {}
+  let ended = Promise.resolve()
+  const show = (browser: string): Promise<void> => {
+    const profile = mkdtempSync(join(tmpdir(), 'file-server-window-'))
+    profiles.push(profile)
+    const showing = spawn(browser, windowArguments(address, profile), { stdio: 'ignore' })
+    kill = () => void showing.kill()
+    ended = new Promise((resolve) => showing.once('error', () => resolve()).once('exit', () => resolve()))
+    return ended
   }
-  const profile = mkdtempSync(join(tmpdir(), 'file-server-window-'))
-  const showing = spawn(browser, windowArguments(address, profile), { stdio: 'ignore' })
-  const ended = new Promise<void>((resolve) => showing.once('error', () => resolve()).once('exit', () => resolve()))
-  const closed = ended.then(() => {
-    if (entered()) return
-    openAddress(address, process.platform === 'win32' ? [browser] : undefined)
-    return new Promise<void>(() => {})
-  })
+  const closed = (async () => {
+    for (const browser of browsers) {
+      await show(browser)
+      if (closing || entered()) return
+    }
+    openAddress(address, process.platform === 'win32' && browsers[0] ? [browsers[0]] : undefined)
+    await new Promise(() => {})
+  })()
   return {
     closed,
     close: async () => {
-      showing.kill()
+      closing = true
+      kill()
       await ended
-      rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+      for (const profile of profiles) rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
     },
   }
 }

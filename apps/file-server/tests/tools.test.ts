@@ -93,6 +93,7 @@ describe('list', () => {
       : [() => chmodSync(closed, 0), () => chmodSync(closed, 0o755)]
     close()
     try {
+      expect(() => readdirSync(closed), 'this machine keeps to the lock; Git Bash hands an administrator the right to ignore it').toThrow()
       expect(await call('glob', { folder: 'Projekte/P', pattern: '*' })).toMatchObject({ total: 2, complete: false, unopened: ['zu'] })
       const { entries, complete, unopened } = await call('list', { folder: 'Projekte/P' })
       expect({ complete, unopened }).toEqual({ complete: false, unopened: ['zu'] })
