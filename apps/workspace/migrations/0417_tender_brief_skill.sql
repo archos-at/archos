@@ -1,12 +1,12 @@
 -- 0417: the platform skill tender-brief turns the documents of a tender or competition
 -- into a checked room programme with deadlines and rules, each line with its source.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
--- tender-brief: 6 files, revision 826e7bb783445193dbc614b76afb75c9cffdb38e9e7028ccbf1d3afd728d6d31
+-- tender-brief: 6 files, revision b84a698a621fa5254427e0b78d34248cc64f7347f947c4bc064273d7ce39d949
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'tender-brief',
   $s_dd83dbf3$Ausschreibung, Auslobung, Wettbewerb or a client's brief, often only a link? Fetches the documents and turns them into a checked room programme (Raumprogramm) with areas, deadlines and binding rules, each line with its source, as an answer and as Excel.$s_dd83dbf3$,
-  $s_b9002838$# From a tender to the room programme
+  $s_85296e44$# From a tender to the room programme
 
 Before an office draws a line it spends days on the documents of a competition or tender: which rooms, how large, by when, and what gets an entry excluded. A figure read wrong here stands in every plan after. So every line names its place in the documents, code adds up the areas, and what is unclear is asked. This ends at the room programme. Arranging rooms is the architect's work.
 
@@ -26,9 +26,9 @@ Read the room programme whole, table by table, not by search: a search leaves ou
 Write down what stands there, nothing else:
 
 - An area as printed, as text: `"1.250,50"`. The script reads it. Not given stays `null`.
-- `count` rooms of `area` each; `total` only when the document prints one.
+- `count` rooms of `area` each; `total` only when the document prints one. An empty count is `null`, never 1.
 - `kind` is what the document calls the area (NF, NUF, BGF, usable, gross). Never convert one into another.
-- A sum the document prints goes into `stated`, so it can be compared.
+- A sum the document prints goes into `stated`, so it can be compared. A total that leaves something out, usually the outdoor areas, names what it covers in `groups`.
 - `rules` are what the documents demand: `must` for what excludes or binds, otherwise `should`. In their words, not from building law.
 - Every line has `source`: `{ file, page, quote }`, the quote word for word. A sheet and row do for a workbook.
 
@@ -56,7 +56,7 @@ Then have the quotes checked: `document-find` `mode: quotes`. A quote that does 
 | `open` | What it means |
 |---|---|
 | `sumDiffers`, `rowDiffers` | The printed sum is not what the rooms add up to |
-| `noArea`, `range`, `unclearNumber` | No fixed area: it is left out of the sums. `1.250` can be both 1250 and 1.25 |
+| `noArea`, `noCount`, `range`, `unclearNumber` | No fixed area or count: it is left out of the sums. `1.250` can be both 1250 and 1.25 |
 | `mixedKinds` | Net and gross areas stand in one programme; they are summed apart |
 | `twice` | The same number, or the same room in one group, twice |
 | `noSource` | A line nobody can look up: find its place or leave it out |
@@ -64,9 +64,9 @@ Then have the quotes checked: `document-find` `mode: quotes`. A quote that does 
 
 ## What to say
 
-First the submission date and what is due then. Then the sum of the areas and the groups with theirs, then the rules that exclude an entry, then what is open, as questions the person can put to the awarding body, with the last day for questions. Not every room: that is what the workbook is for. Offer to file it in the project, and the deadlines as tasks. Say which documents you did not have.$s_b9002838$,
+First the submission date and what is due then. Then the sum of the areas and the groups with theirs, then the rules that exclude an entry, then what is open, as questions the person can put to the awarding body, with the last day for questions. Not every room: that is what the workbook is for. Offer to file it in the project, and the deadlines as tasks. Say which documents you did not have.$s_85296e44$,
   $s_8de9820a${"title":"From a tender to the room programme"}$s_8de9820a$::jsonb,
-  true, 'always', '826e7bb783445193dbc614b76afb75c9cffdb38e9e7028ccbf1d3afd728d6d31', 'migration'
+  true, 'always', 'b84a698a621fa5254427e0b78d34248cc64f7347f947c4bc064273d7ce39d949', 'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
@@ -74,7 +74,7 @@ INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha2
 SELECT "platform_skills"."id", "file"."path", "file"."content", "file"."size", "file"."sha256", "file"."is_text"
 FROM "platform_skills"
 CROSS JOIN (VALUES
-  ('SKILL.md', convert_to($f_8e66bcbf$---
+  ('SKILL.md', convert_to($f_7f001de4$---
 name: tender-brief
 description: Ausschreibung, Auslobung, Wettbewerb or a client's brief, often only a link? Fetches the documents and turns them into a checked room programme (Raumprogramm) with areas, deadlines and binding rules, each line with its source, as an answer and as Excel.
 metadata:
@@ -101,9 +101,9 @@ Read the room programme whole, table by table, not by search: a search leaves ou
 Write down what stands there, nothing else:
 
 - An area as printed, as text: `"1.250,50"`. The script reads it. Not given stays `null`.
-- `count` rooms of `area` each; `total` only when the document prints one.
+- `count` rooms of `area` each; `total` only when the document prints one. An empty count is `null`, never 1.
 - `kind` is what the document calls the area (NF, NUF, BGF, usable, gross). Never convert one into another.
-- A sum the document prints goes into `stated`, so it can be compared.
+- A sum the document prints goes into `stated`, so it can be compared. A total that leaves something out, usually the outdoor areas, names what it covers in `groups`.
 - `rules` are what the documents demand: `must` for what excludes or binds, otherwise `should`. In their words, not from building law.
 - Every line has `source`: `{ file, page, quote }`, the quote word for word. A sheet and row do for a workbook.
 
@@ -131,7 +131,7 @@ Then have the quotes checked: `document-find` `mode: quotes`. A quote that does 
 | `open` | What it means |
 |---|---|
 | `sumDiffers`, `rowDiffers` | The printed sum is not what the rooms add up to |
-| `noArea`, `range`, `unclearNumber` | No fixed area: it is left out of the sums. `1.250` can be both 1250 and 1.25 |
+| `noArea`, `noCount`, `range`, `unclearNumber` | No fixed area or count: it is left out of the sums. `1.250` can be both 1250 and 1.25 |
 | `mixedKinds` | Net and gross areas stand in one programme; they are summed apart |
 | `twice` | The same number, or the same room in one group, twice |
 | `noSource` | A line nobody can look up: find its place or leave it out |
@@ -140,13 +140,13 @@ Then have the quotes checked: `document-find` `mode: quotes`. A quote that does 
 ## What to say
 
 First the submission date and what is due then. Then the sum of the areas and the groups with theirs, then the rules that exclude an entry, then what is open, as questions the person can put to the awarding body, with the last day for questions. Not every room: that is what the workbook is for. Offer to file it in the project, and the deadlines as tasks. Say which documents you did not have.
-$f_8e66bcbf$, 'UTF8'), 4979, '8e66bcbfbc0c1f77823b23b8499998805c4c36070d37c2898c3a8e5ab1149ee0', true),
-  ('scripts/numbers.js', convert_to($f_2a43919f$const NUMBER = /^\d[\d.,'’\s]*$/;
+$f_7f001de4$, 'UTF8'), 5130, '7f001de4de940ef17e8d448cc00e76aa6a5de9ef647e85d26a5c38434151368d', true),
+  ('scripts/numbers.js', convert_to($f_157803a0$const NUMBER = /^\d[\d.,'’\s]*$/;
 
 /** What a printed area says: a value, a range, or a number that can be read two ways ("1.250"). */
 export function areaOf(printed) {
   if (printed === null || printed === undefined || printed === "") return { value: null, why: "noArea" };
-  if (typeof printed === "number") return Number.isFinite(printed) && printed > 0 ? { value: printed } : { value: null, why: "noArea" };
+  if (typeof printed === "number") return Number.isFinite(printed) && printed >= 0 ? { value: printed } : { value: null, why: "noArea" };
   const text = String(printed).replace(/(m²|m2|qm|sqm)\s*$/i, "").replace(/^\s*(ca\.?|rd\.?|approx\.?|~)\s*/i, "").trim();
   if (/\d\s*(-|–|bis|to)\s*\d/i.test(text)) return { value: null, why: "range" };
   if (!NUMBER.test(text)) return { value: null, why: /\d/.test(text) ? "unclearNumber" : "noArea" };
@@ -162,7 +162,7 @@ export function areaOf(printed) {
   return positive(`${whole}.${rest}`);
 }
 
-const positive = (text) => (Number(text) > 0 ? { value: Number(text) } : { value: null, why: "noArea" });
+const positive = (text) => (Number.isFinite(Number(text)) ? { value: Number(text) } : { value: null, why: "unclearNumber" });
 
 /** One way of writing in the whole programme settles the numbers that could be read two ways. */
 export function thousandsMark(printed) {
@@ -186,8 +186,8 @@ export const round = (value) => Math.round(value * 100) / 100;
 export default async function () {
   return ["63,0", "1.250,50", "1.250", "15–20", "—"].map((text) => areaOf(text));
 }
-$f_2a43919f$, 'UTF8'), 2390, '2a43919f369c252d7acafcbc44432add87d3d181de992b52e97fd77bf8ad4961', true),
-  ('scripts/programme.js', convert_to($f_e9e307cd$import { areaIn, round, thousandsMark } from "/workspace/skills/tender-brief/scripts/numbers.js";
+$f_157803a0$, 'UTF8'), 2411, '157803a0cdd20af6ad56461c735bd622d3d1b1cf451c55abeeb49a684d560329', true),
+  ('scripts/programme.js', convert_to($f_b95e8912$import { areaIn, round, thousandsMark } from "/workspace/skills/tender-brief/scripts/numbers.js";
 import { SAMPLE } from "/workspace/skills/tender-brief/scripts/sample.js";
 
 const DAY = /^\d{4}-\d\d-\d\d$/;
@@ -200,13 +200,14 @@ const agrees = (left, right, rows) => Math.abs(left - right) <= Math.max(0.05, 0
 
 function roomOf(given, thousands, open) {
   const { value: area, why, readings } = areaIn(given.area, thousands);
-  const count = given.count ?? 1;
+  const count = given.count === undefined ? 1 : given.count;
   const where = { no: given.no ?? null, group: given.group ?? null, name: given.name, source: given.source ?? null };
-  if (!Number.isInteger(count) || count < 1) throw new Error(`rooms: "${given.name}" has the count ${given.count}; give a whole number.`);
+  if (count !== null && (!Number.isInteger(count) || count < 0)) throw new Error(`rooms: "${given.name}" has the count ${given.count}; give a whole number, or null where the document leaves it empty.`);
   const printed = areaIn(given.total, thousands).value;
-  const total = area === null ? printed : round(area * count);
-  if (total === null) open.push({ what: why, ...where, printed: given.area ?? null, ...(readings ? { readings } : {}) });
-  if (area !== null && printed !== null && !agrees(total, printed, count)) open.push({ what: "rowDiffers", ...where, printed, added: total });
+  const total = area === null || count === null ? printed : round(area * count);
+  if (count === null) open.push({ what: "noCount", ...where, printed: given.total ?? null });
+  else if (total === null) open.push({ what: why, ...where, printed: given.area ?? null, ...(readings ? { readings } : {}) });
+  if (area !== null && count !== null && printed !== null && !agrees(total, printed, count)) open.push({ what: "rowDiffers", ...where, printed, added: total });
   return { ...where, count, area, total, kind: given.kind ?? null, needs: given.needs ?? null, note: given.note ?? null };
 }
 
@@ -225,8 +226,9 @@ function sumsBeside(stated, rooms, thousands) {
   return stated.flatMap((one) => {
     const { value: printed, why } = areaIn(one.area, thousands);
     const group = one.group ?? null;
+    const covered = (one.groups ?? (group === null ? [] : [group])).map(plain);
     if (printed === null) return [{ what: why, name: null, group, printed: one.area ?? null, source: one.source ?? null }];
-    const meant = rooms.filter((room) => (group === null || plain(room.group) === plain(group)) && (!one.kind || room.kind === one.kind));
+    const meant = rooms.filter((room) => (!covered.length || covered.includes(plain(room.group))) && (!one.kind || room.kind === one.kind));
     if (!meant.length) return [{ what: "sumWithoutRooms", group, printed, source: one.source ?? null }];
     const added = sumOf(meant);
     return agrees(added, printed, meant.length) ? [] : [{ what: "sumDiffers", group, printed, added, difference: round(added - printed), withoutArea: meant.filter(({ total }) => total === null).length, source: one.source ?? null }];
@@ -261,7 +263,7 @@ export function checked({ rooms = [], stated = [], deadlines = [], rules = [] },
   }
   return {
     rooms: listed,
-    groups: groups.map((group) => { const own = listed.filter((room) => room.group === group); return { group, rooms: own.reduce((sum, { count }) => sum + count, 0), area: sumOf(own) }; }),
+    groups: groups.map((group) => { const own = listed.filter((room) => room.group === group); return { group, rooms: own.reduce((sum, { count }) => sum + (count ?? 0), 0), area: sumOf(own) }; }),
     totals: kinds.map((kind) => ({ kind, area: sumOf(listed.filter((room) => room.kind === kind)) })),
     deadlines: dated,
     rules: rules.map((one) => ({ topic: one.topic ?? null, text: one.text, must: one.must === true, source: one.source ?? null })),
@@ -271,7 +273,7 @@ export function checked({ rooms = [], stated = [], deadlines = [], rules = [] },
 
 /** What the answer is written from: everything but the single rooms. */
 export function overview({ rooms, groups, totals, deadlines, rules, open }) {
-  return { rooms: rooms.reduce((sum, { count }) => sum + count, 0), totals, groups, deadlines, must: rules.filter(({ must }) => must), should: rules.filter(({ must }) => !must).length, open };
+  return { rooms: rooms.reduce((sum, { count }) => sum + (count ?? 0), 0), totals, groups, deadlines, must: rules.filter(({ must }) => must), should: rules.filter(({ must }) => !must).length, open };
 }
 
 export async function writeProgramme(found, options) {
@@ -284,7 +286,7 @@ export default async function () {
   await writeProgramme(found, { file: "/workspace/Room-programme.xlsx", project: "Sample school", language: "en" });
   return overview(found);
 }
-$f_e9e307cd$, 'UTF8'), 6080, 'e9e307cdc179f859093ab4ffbaf885f8bd7f2b28960de4bb1ab79563c14cbce0', true),
+$f_b95e8912$, 'UTF8'), 6402, 'b95e8912d4e7f7e63bb0c13fe2efa769572da9d56e08f198d5d63436507848c2', true),
   ('scripts/sample.js', convert_to($f_8ff455c1$const at = (page, quote) => ({ file: "Programme.pdf", page, quote });
 
 export const SAMPLE = {
@@ -312,27 +314,27 @@ export default async function () {
   return SAMPLE.rooms.length;
 }
 $f_8ff455c1$, 'UTF8'), 1387, '8ff455c1bf645e002e6e25732ff204f4748c9a3e62167d84f07ae33b0c218d7e', true),
-  ('scripts/words.js', convert_to($f_aebb5601$/** The words of the workbook by language; `words` of writeProgramme replaces any of them. */
+  ('scripts/words.js', convert_to($f_ffe73a28$/** The words of the workbook by language; `words` of writeProgramme replaces any of them. */
 export const WORDS = {
   en: {
     programme: "Room programme", deadlines: "Deadlines", rules: "Rules", open: "Open points", asOf: "As of", other: "Other",
     no: "No.", room: "Room", count: "Count", area: "Area each (m²)", total: "Area (m²)", kind: "Kind of area", needs: "Requirements", note: "Note", source: "Source",
     what: "What", date: "Date", time: "Time", topic: "Topic", rule: "Rule", binding: "Binding", must: "must", should: "should", sum: "Sum", point: "Point", printed: "In the documents", added: "Added up", page: "p.",
-    findings: { sumDiffers: "Printed sum differs", rowDiffers: "Printed row total differs", sumWithoutRooms: "Sum without rooms", noArea: "No area given", range: "Area is a range", unclearNumber: "Number can be read two ways", mixedKinds: "Different kinds of area, summed apart", twice: "Listed twice", noSource: "No source", past: "Deadline is over", noDate: "No date" },
+    findings: { sumDiffers: "Printed sum differs", rowDiffers: "Printed row total differs", sumWithoutRooms: "Sum without rooms", noArea: "No area given", noCount: "No count given", range: "Area is a range", unclearNumber: "Number can be read two ways", mixedKinds: "Different kinds of area, summed apart", twice: "Listed twice", noSource: "No source", past: "Deadline is over", noDate: "No date" },
   },
   de: {
     programme: "Raumprogramm", deadlines: "Fristen", rules: "Vorgaben", open: "Offene Punkte", asOf: "Stand", other: "Sonstige",
     no: "Nr.", room: "Raum", count: "Anzahl", area: "Fläche je Raum (m²)", total: "Fläche (m²)", kind: "Flächenart", needs: "Anforderungen", note: "Anmerkung", source: "Quelle",
     what: "Was", date: "Datum", time: "Uhrzeit", topic: "Thema", rule: "Vorgabe", binding: "Verbindlich", must: "muss", should: "soll", sum: "Summe", point: "Punkt", printed: "In den Unterlagen", added: "Nachgerechnet", page: "S.",
-    findings: { sumDiffers: "Angegebene Summe weicht ab", rowDiffers: "Angegebene Zeilensumme weicht ab", sumWithoutRooms: "Summe ohne Räume", noArea: "Keine Fläche angegeben", range: "Fläche ist eine Spanne", unclearNumber: "Zahl ist zweideutig", mixedKinds: "Verschiedene Flächenarten, getrennt summiert", twice: "Doppelt angeführt", noSource: "Ohne Quelle", past: "Frist ist vorbei", noDate: "Ohne Datum" },
+    findings: { sumDiffers: "Angegebene Summe weicht ab", rowDiffers: "Angegebene Zeilensumme weicht ab", sumWithoutRooms: "Summe ohne Räume", noArea: "Keine Fläche angegeben", noCount: "Keine Anzahl angegeben", range: "Fläche ist eine Spanne", unclearNumber: "Zahl ist zweideutig", mixedKinds: "Verschiedene Flächenarten, getrennt summiert", twice: "Doppelt angeführt", noSource: "Ohne Quelle", past: "Frist ist vorbei", noDate: "Ohne Datum" },
   },
 };
 
 export default async function () {
   return Object.keys(WORDS);
 }
-$f_aebb5601$, 'UTF8'), 2055, 'aebb56014e8d0fb72b7f7f185c41eb461cd7fad270a1b70ee99f8992005bfd79', true),
-  ('scripts/workbook.js', convert_to($f_86fb4879$import { writeFile } from "node:fs/promises";
+$f_ffe73a28$, 'UTF8'), 2117, 'ffe73a28c8b989d29b59bbf7b12bf09861026a1e6ab04bd1c1ecbfb0ffaff694', true),
+  ('scripts/workbook.js', convert_to($f_836ad82d$import { writeFile } from "node:fs/promises";
 import { excelDesign, excelFile, logo, place, title as sheetTitle } from "/workspace/skills/xlsx/scripts/room-schedule.js";
 import { WORDS } from "/workspace/skills/tender-brief/scripts/words.js";
 
@@ -373,7 +375,7 @@ function roomRows({ rooms, groups, totals }, words, from) {
       const own = rooms.filter((room) => room.group === group);
       return [
         { band: true, cells: [group ?? words.other, null, null, null, mixed ? null : area], sums: mixed ? 0 : own.length },
-        ...own.map((room) => ({ product: room.area !== null, cells: [room.no, room.name, room.count, room.area, room.total, room.kind, room.needs, room.note, from(room.source)] })),
+        ...own.map((room) => ({ product: room.area !== null && room.count !== null, cells: [room.no, room.name, room.count, room.area, room.total, room.kind, room.needs, room.note, from(room.source)] })),
       ];
     }),
     ...totals.map(({ kind, area }) => ({ band: true, cells: [words.sum, null, null, null, area, kind], all: { kind } })),
@@ -420,14 +422,14 @@ function sheetOf({ design: { styles, language, workbook }, note }, title, column
 export default async function () {
   return { days: day("2026-01-02").toISOString() };
 }
-$f_86fb4879$, 'UTF8'), 5973, '86fb48798c75ffb58df56b47043ede5b43d4c82bc8df926968884f45553746da', true)
+$f_836ad82d$, 'UTF8'), 5996, '836ad82d366b0e1836a0171c4cd3eb7c47d5ff0a42aadef57488c2d4551f4037', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'tender-brief'
-  AND "platform_skills"."revision" = '826e7bb783445193dbc614b76afb75c9cffdb38e9e7028ccbf1d3afd728d6d31'
+  AND "platform_skills"."revision" = 'b84a698a621fa5254427e0b78d34248cc64f7347f947c4bc064273d7ce39d949'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
-WHERE "name" = 'tender-brief' AND "created_by" = 'migration' AND "revision" = '826e7bb783445193dbc614b76afb75c9cffdb38e9e7028ccbf1d3afd728d6d31'
+WHERE "name" = 'tender-brief' AND "created_by" = 'migration' AND "revision" = 'b84a698a621fa5254427e0b78d34248cc64f7347f947c4bc064273d7ce39d949'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id");

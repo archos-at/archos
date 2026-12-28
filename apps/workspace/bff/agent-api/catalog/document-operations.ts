@@ -5,6 +5,7 @@ import { conversationsOperations } from './conversations'
 import { documentRoomOperations } from './document-rooms'
 import { planDrawingOperations } from './plan-drawings'
 import { documentsOperations } from './documents'
+import { linkImportOperations } from './link-import'
 import { foldersOperations } from './folders'
 import { MERGED_ROUTES } from './merged-routes'
 import { organizationOperations } from './organization'
@@ -16,6 +17,7 @@ import { sheetRevisionOperations } from './sheet-revisions'
 
 const ROUTES = [
   ...documentsOperations,
+  ...linkImportOperations,
   ...pageOperations,
   ...foldersOperations,
   ...reviewOperations,

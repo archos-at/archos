@@ -686,11 +686,16 @@ export default async function () {
   book.worksheets[0].eachRow((row) => row.eachCell(({ value }) => { if (value?.formula) formulas.push([value.formula, value.result]); }));
   const { totals, open } = overview(found);
   const alone = checked({ rooms: [{ name: "Hall", area: "1.250" }] }).open.map(({ what }) => what);
-  return { totals, open: open.map(({ what, difference }) => [what, difference ?? null]), alone, areas: ["63,0", "1.250,50", "1.250", "ca. 20 m²", "15–20", "–"].map((text) => areaOf(text).value), sheets: book.worksheets.map(({ name }) => name), formulas };
+  const printed = checked({
+    rooms: [{ name: "Store", group: "In", area: "10", count: null, total: "0" }, { name: "Hall", group: "In", area: "60" }, { name: "Yard", group: "Out", area: "200" }],
+    stated: [{ area: "60", groups: ["In"] }],
+  }).open.map(({ what }) => what).filter((what) => what !== "noSource");
+  return { printed, totals, open: open.map(({ what, difference }) => [what, difference ?? null]), alone, areas: ["63,0", "1.250,50", "1.250", "ca. 20 m²", "15–20", "–"].map((text) => areaOf(text).value), sheets: book.worksheets.map(({ name }) => name), formulas };
 }`;
   const body = await run("room programme", source, [...mountOf("tender-brief"), ...designMount]);
   assert.equal(body.status, "ok", body.stderr);
-  const { totals, open, alone, areas, sheets, formulas } = body.value;
+  const { printed, totals, open, alone, areas, sheets, formulas } = body.value;
+  assert.deepEqual(printed, ["noCount"], "an empty count is no room, and a total covers the groups it names");
   assert.deepEqual(totals, [{ kind: "NF", area: 1852 }]);
   assert.deepEqual(open, [["range", null], ["sumDiffers", -60], ["past", null]]);
   assert.deepEqual(alone, ["unclearNumber", "noSource"], "one number alone does not say which mark parts the thousands");
