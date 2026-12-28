@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, type ReactNode } from 'react'
-import { SearchX, Sparkles } from 'lucide-react'
+import { SearchX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useTranslations } from '@/i18n'
@@ -89,7 +89,7 @@ export function SemanticSearchResults({
       <div className="p-8">
         <EmptyState
           variant="bare"
-          icon={Sparkles}
+          icon={SearchX}
           title={t('browser.semantic.noResults', { query: semantic.query ?? '' })}
           description={t('browser.semantic.noResultsDescription')}
           action={

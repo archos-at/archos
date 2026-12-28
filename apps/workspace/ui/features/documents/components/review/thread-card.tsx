@@ -1,10 +1,10 @@
 'use client'
 
 import { useId, useState, type JSX, type ReactNode } from 'react'
-import { Check, Link2, MoreHorizontal, Pencil, RotateCcw, Ruler, Scale, Sparkles, Trash2, Undo2, X } from 'lucide-react'
+import { Check, Link2, MoreHorizontal, Pencil, RotateCcw, Ruler, Scale, Trash2, Undo2, X, UserRoundPlus } from 'lucide-react'
+import { BrandMarkIcon } from '@/components/ui/brand-mark-icon'
 import { Arrival } from '@/components/motion/height-arrival'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
-import { AgentGlyph } from '@/components/ui/agent-glyph'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -178,7 +178,7 @@ export function ThreadCard({
             type: 'item' as const,
             id: 'ask',
             label: t('review.askAgent'),
-            icon: Sparkles,
+            icon: BrandMarkIcon,
             onSelect: () => void agent.compose(regionAround(annotation), { annotationId: annotation.id }),
           },
         ]
@@ -189,7 +189,7 @@ export function ThreadCard({
             type: 'item' as const,
             id: 'delegate',
             label: annotation.delegatedBy ? t('review.takeBackFromAgent') : t('review.delegateToAgent'),
-            icon: annotation.delegatedBy ? Undo2 : Sparkles,
+            icon: annotation.delegatedBy ? Undo2 : UserRoundPlus,
             onSelect: () => void act(() => toggleDelegation(review, annotation)),
           },
         ]
@@ -345,7 +345,6 @@ export function ThreadCard({
       {annotation.delegatedBy && (
         <div className="border-b px-3 py-1.5" data-testid="thread-delegate">
           <Chip size="sm" variant="secondary" className="gap-1">
-            <AgentGlyph size="xs" />
             {t('review.piloti.delegateChip', { name: annotation.delegatedByName ?? t('review.someone') })}
           </Chip>
         </div>

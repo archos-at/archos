@@ -3008,6 +3008,10 @@
     "de": "ARCHOS liefert Ihnen gleich beim ersten Versuch ein geprüftes Baudetail als DXF, und Türnummern ab zehn erhalten keine zusätzliche Null mehr."
   },
   {
+    "en": "ARCHOS has a new icon in the browser tab and on the home screen: two walls around one room, in place of the letter A. The ARCHOS wordmark stays as it was.",
+    "de": "ARCHOS hat ein neues Icon im Browser-Tab und auf dem Startbildschirm: zwei Wände um einen Raum statt des Buchstabens A. Die ARCHOS-Wortmarke bleibt unverändert."
+  },
+  {
     "en": "ARCHOS in Archicad now keeps itself up to date on each computer: a newer version installs while Archicad is closed, and everyone's settings and sign-in stay as they were. Your IT can hold updates back for some days, only be told of them, or turn them off, on Windows and on the Mac alike.",
     "de": "ARCHOS in Archicad hält sich jetzt auf jedem Computer selbst aktuell: Eine neuere Version wird installiert, während Archicad geschlossen ist, und die Einstellungen sowie der Login aller bleiben unverändert. Ihre IT kann Updates auf Windows und Mac um einige Tage zurückhalten, sich nur darüber informieren lassen oder sie deaktivieren."
   },
@@ -3058,6 +3062,10 @@
   {
     "en": "ARCHOS now opens with a new chat in the area you last worked in, a project's or your own. Every project is in the „Projektübersicht“, a window over the page you are on, opened from „Übersicht“ in the project picker.",
     "de": "ARCHOS öffnet jetzt einen neuen Chat in dem Bereich, in dem Sie zuletzt gearbeitet haben – in einem Projekt oder Ihrem eigenen Bereich. Jedes Projekt finden Sie in der „Projektübersicht“, einem Fenster über der aktuellen Seite, das Sie über „Übersicht“ in der Projektauswahl öffnen."
+  },
+  {
+    "en": "ARCHOS now takes the newest edition of the official address register as soon as it is published. Until now it used the edition before, so an address assigned in the last half year could be missing.",
+    "de": "ARCHOS verwendet ab sofort die neueste Ausgabe des offiziellen Adressregisters, sobald sie veröffentlicht wird. Bisher wurde die vorherige Ausgabe verwendet, sodass eine Adresse fehlen konnte, die in den letzten sechs Monaten vergeben wurde."
   },
   {
     "en": "ARCHOS now treats an OIB-Leitfaden as binding where the Land's own ordinance names it, as the Steiermark's does, and names the provision that says so. Until now a Leitfaden counted as interpretation everywhere.",
@@ -4158,6 +4166,10 @@
   {
     "en": "Ask in the chat how an existing building's class changes with the planned work: the answer gives the class today and after, what is still missing to decide it, and the document that settles it.",
     "de": "Fragen Sie im Chat, wie sich die Gebäudeklasse eines bestehenden Gebäudes durch die geplanten Arbeiten ändert: Die Antwort nennt die aktuelle und die künftige Gebäudeklasse, was für die Entscheidung noch fehlt und welches Dokument die Frage klärt."
+  },
+  {
+    "en": "Ask the agent for a plan with its drawings, and you get the PDF with what was drawn over it, where before you got the plan without them.",
+    "de": "Bitten Sie den Agenten um einen Plan mit Einzeichnungen, erhalten Sie nun das PDF mit den eingezeichneten Inhalten statt eines Plans ohne Einzeichnungen."
   },
   {
     "en": "Ask the agent how something in your project developed and why, and it answers with what holds today and a dated table from your documents, mails, minutes and decisions, each entry with its source. It marks where sources contradict each other and says plainly what is missing from the project, such as minutes that were never filed.",
@@ -6464,6 +6476,10 @@
     "de": "Im 3D-Modell befinden sich Messen, Schnitt und Anmerkung jetzt wie im Plan in einer Leiste am rechten Rand. Beim Messen folgt die nächste Klickanweisung Ihrem Mauszeiger."
   },
   {
+    "en": "In the ARCHOS window inside Archicad, the account menu stays open when you click your name, and after signing in the window waits for Archicad instead of offering the installation file. The project menu there now only switches projects.",
+    "de": "Im ARCHOS-Fenster in Archicad bleibt das Kontomenü geöffnet, wenn Sie auf Ihren Namen klicken. Nach dem Login wartet das Fenster auf Archicad, statt die Installationsdatei anzubieten. Das Projektmenü wechselt dort jetzt nur noch zwischen Projekten."
+  },
+  {
     "en": "In the ARCHOS window inside Archicad, the menu now holds only your chats, the switch to another project and the Archicad connection. Mail, files, settings and the office pages are in the browser, so the window stays a chat beside your drawing.",
     "de": "Im ARCHOS-Fenster in Archicad umfasst das Menü jetzt nur noch Ihre Chats, den Wechsel zu einem anderen Projekt und die Archicad-Verbindung. Mail, Dateien, Einstellungen und die Seiten Ihres Büros finden Sie im Browser, sodass das Fenster als Chat neben Ihrer Zeichnung bleibt."
   },
@@ -6642,6 +6658,10 @@
   {
     "en": "In the text for your IT, every checksum and every command stands on a line of its own.",
     "de": "Im Text für Ihre IT steht jede Prüfsumme und jeder Befehl in einer eigenen Zeile."
+  },
+  {
+    "en": "In the website's footer picture the drawn half of the viaduct now meets the built half without a step, and the drawing is black and white throughout.",
+    "de": "Im Footer-Bild der Website schließt die gezeichnete Hälfte des Viadukts nun ohne Versatz an die gebaute Hälfte an, und die Zeichnung ist durchgehend schwarz-weiß."
   },
   {
     "en": "In the „@“ list, the people whose name starts with what you typed now come first, and Enter mentions the first of them. Typing „@Le“ used to keep colleagues whose e-mail address contains „le“ at the top, and Enter then mentioned one of them instead of Lena.",
@@ -7482,6 +7502,10 @@
   {
     "en": "On the sheet a room's printed stamp stays readable: the measured area sits just under it, with a tick where it agrees with the printed figure.",
     "de": "Auf dem Plan bleibt der gedruckte Raumstempel lesbar: Die gemessene Fläche wird direkt darunter angezeigt, mit einem Häkchen, wenn sie mit dem gedruckten Wert übereinstimmt."
+  },
+  {
+    "en": "On the website the symbol now signs the large pictures and the end of each article, stands as a small building beside the founders and marks where ARCHOS answers inside Claude and ChatGPT.",
+    "de": "Auf der Website ziert das Symbol jetzt die großen Bilder und das Ende jedes Artikels, erscheint als kleines Gebäude neben den Gründern und kennzeichnet, wo ARCHOS in Claude und ChatGPT antwortet."
   },
   {
     "en": "On the website you can now drag between two revisions of the same drawing, swipe through the product pictures and move from page to page without a hard cut.",
@@ -13046,6 +13070,10 @@
   {
     "en": "When {productName} started an answer over and the new answer opened with its title, the text below could stay barely visible until you reloaded the page. The answer now always appears in full.",
     "de": "Wenn {productName} eine Antwort neu generierte und die neue Antwort mit ihrem Titel begann, konnte der Text darunter bis zum Neuladen der Seite kaum sichtbar sein. Jetzt wird die Antwort immer vollständig angezeigt."
+  },
+  {
+    "en": "Where ARCHOS writes or takes on work, its symbol now stands in place of the sparkles. Elsewhere the sparkles are gone or replaced by an icon that says what the thing is, such as skills or what's new.",
+    "de": "Wo ARCHOS schreibt oder Aufgaben übernimmt, steht jetzt sein Symbol anstelle der Glitzer-Symbole. An anderer Stelle sind die Glitzer-Symbole verschwunden oder durch ein Symbol ersetzt, das den jeweiligen Inhalt kennzeichnet, etwa Skills oder „Was ist neu?“."
   },
   {
     "en": "Where a Bundesland binds an older edition of an OIB-Richtlinie, the Leitfaden and the Erläuterungen of that same edition now count as its interpretation. In Steiermark, Burgenland and Vorarlberg ARCHOS had marked the 2019 Leitfaden as not applicable and pointed to the 2023 one.",

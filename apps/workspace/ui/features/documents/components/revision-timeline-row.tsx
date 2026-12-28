@@ -1,7 +1,7 @@
 'use client'
 
 import type { ComponentProps, JSX, ReactNode } from 'react'
-import { MoreHorizontal, Sparkles } from 'lucide-react'
+import { MoreHorizontal } from 'lucide-react'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -123,9 +123,8 @@ export function RevisionTimelineRow({
             {changeCaption && <p className="text-muted-foreground text-xs">{changeCaption}</p>}
             <ChangeList text={change} />
             {changeHint && (
-              <p className="text-muted-foreground flex gap-1 text-[11px] leading-snug" data-testid="revision-change-hint">
-                <Sparkles className="mt-px size-3 shrink-0" aria-hidden />
-                <span>{changeHint}</span>
+              <p className="text-muted-foreground text-[11px] leading-snug" data-testid="revision-change-hint">
+                {changeHint}
               </p>
             )}
           </div>

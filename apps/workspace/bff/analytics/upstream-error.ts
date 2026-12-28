@@ -2,6 +2,7 @@ import 'server-only'
 
 import type { UpstreamError } from '@/lib/api/errors'
 
+import { deploymentName } from '@/lib/boot'
 import { getTenantContext } from '@/lib/db/tenant-context'
 
 import { getPosthogServer, serverEventIdentity } from './posthog-server'
@@ -37,6 +38,14 @@ export const upstreamContext = (error: UpstreamError): UpstreamContext => {
   }
 }
 
+const issueOf = (error: UpstreamError, context: UpstreamContext): Record<string, string> => {
+  const failure = error.message.split(':')[0]
+  return {
+    $exception_fingerprint: ['upstream', deploymentName() ?? 'local', failure, context.operation ?? '', context.code ?? ''].join('|'),
+    $issue_name: `[upstream] ${failure}`,
+  }
+}
+
 export const captureUpstreamError = (error: UpstreamError, requestId: string): boolean => {
   const posthog = getPosthogServer()
   if (!posthog) return false
@@ -48,7 +57,13 @@ export const captureUpstreamError = (error: UpstreamError, requestId: string): b
     const identity = serverEventIdentity(tenant?.userId, tenant?.organizationId)
     posthog.captureException(error, {
       distinctId: identity.distinctId,
-      properties: { ...identity.properties, source: 'bff-upstream-error', request_id: requestId, ...context },
+      properties: {
+        ...identity.properties,
+        source: 'bff-upstream-error',
+        request_id: requestId,
+        ...context,
+        ...issueOf(error, context),
+      },
       options: identity.options,
     })
     return true

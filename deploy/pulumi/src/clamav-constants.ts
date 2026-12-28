@@ -3,7 +3,7 @@ export const CLAMAV = {
   port: 3310,
   uid: 100,
   gid: 101,
-  maxSignatureAgeHours: 48,
+  maxSignatureAgeHours: 72,
   configPath: "/etc/clamav",
   databasePath: "/var/lib/clamav",
   resources: {

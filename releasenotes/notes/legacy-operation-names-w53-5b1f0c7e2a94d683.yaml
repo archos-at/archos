@@ -1,0 +1,8 @@
+---
+# area: general
+# date: 2026-12-28
+operators:
+  - >
+    The agent door no longer answers to operation names renamed in October and
+    December 2026, such as document-search, job-create or files-list. A call by
+    an old name is refused with the closest current names.

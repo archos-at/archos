@@ -21,7 +21,7 @@ export function withProductName<T>(dictionary: T): T {
 }
 
 export const BRAND_MARK = {
-  viewBox: '18.4 18 59.21 60',
-  aspect: 59.21 / 60,
-  path: 'M65.07 78L77.6 78L55.01 18L40.99 18L18.4 78L30.31 78L34.9 65.56L60.49 65.56ZM45.93 35.82L47.69 29.65L49.46 35.82L57.04 56.38L38.34 56.38Z',
+  viewBox: '12 13.36 72 69.28',
+  aspect: 72 / 69.28,
+  path: 'M44 13.36L60 22.6L60 45.69L44 36.45L12 54.93L12 31.83ZM52 82.64L36 73.4L36 50.31L52 59.55L84 41.07L84 64.17Z',
 } as const

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { RequestError } from '@/lib/api/json-client'
 import type { MeasureRequest, MeasureResponse, TapeMeasurement } from '@/lib/drawing-tape/wire'
 import type { SnapTargets } from '@/lib/drawing-tape/snap-wire'
-import { useSheetTape, type TapeMeasure, type TapeTargets } from './use-sheet-tape'
+import { TARGETS_RETRY_MS, useSheetTape, type TapeMeasure, type TapeTargets } from './use-sheet-tape'
 
 const SIZE = { width: 1000, height: 1000 }
 
@@ -106,6 +106,23 @@ describe('the tape snapping points on a sheet', () => {
     act(() => t.tape().pointer(1, [0.3, 0.3], SIZE))
     expect(t.targets).toHaveBeenCalledTimes(1)
     expect(t.targets).toHaveBeenCalledWith('doc_1', 1)
+  })
+
+  it('asks again for a page that failed only after a pause, however often the pointer moves', async () => {
+    vi.useFakeTimers()
+    try {
+      const t = setup({ targets: vi.fn<TapeTargets>(async () => Promise.reject(new Error('502'))) })
+      const move = () => act(async () => t.tape().pointer(1, [0.3, 0.3], SIZE))
+      for (let i = 0; i < 30; i += 1) await move()
+      expect(t.targets).toHaveBeenCalledTimes(1)
+
+      await act(async () => vi.advanceTimersByTime(TARGETS_RETRY_MS))
+      await move()
+
+      expect(t.targets).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('snaps to a corner within reach, then to an edge, and leaves a point far from both free', async () => {

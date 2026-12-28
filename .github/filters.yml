@@ -105,6 +105,7 @@ backend:
   - 'apps/website/package.json'
   - 'apps/website/public/favicon.svg'
   - 'apps/website/public/media/share-card.png'
+  - 'apps/website/src/lib/brand-mark.ts'
   - 'apps/website/src/styles/brand/identity.json'
   - 'apps/workspace/.gitignore'
   - 'apps/workspace/README.md'

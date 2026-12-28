@@ -3,7 +3,6 @@ import {
   type AgentOperation,
   type DoorOperation,
   OFFICE_SHELF,
-  type OperationExample,
 } from '../operation'
 import {
   MERGED_OPERATIONS,
@@ -127,66 +126,6 @@ export const DOOR_OPERATIONS: readonly DoorOperation[] = [
 )
 
 
-export interface RenamedWithInput {
-  readonly to: string
-  readonly input: OperationExample
-  readonly rewrite?: (given: OperationExample) => OperationExample
-}
-
-const OFFICE_QUERY = { query: { scope: 'office_shelf' } } as const
-const OFFICE_BODY = { body: { scope: 'office_shelf' } } as const
-
-const DOCUMENTS_ONLY = { kinds: ['document'], facets: false } as const
-
-function documentSearchInput(given: OperationExample): OperationExample {
-  const { q, topK, projectId, scope, ...rest } = (given.body ?? {}) as Record<string, unknown>
-  return {
-    query: { ...(projectId === undefined ? {} : { projectId }), ...(scope === undefined ? {} : { scope }), ...given.query },
-    body: { ...rest, ...(q === undefined ? {} : { text: q }), ...(topK === undefined ? {} : { limit: topK }) },
-  }
-}
-
-// Old names, with `RENAMED_BACKEND_OPERATIONS` in `policy.ts`: drop after release 2026-W53.
-export const RENAMED_OPERATIONS: Readonly<Record<string, string | RenamedWithInput>> = {
-  'job-list': 'task-list',
-  'job-get': 'task-get',
-  'job-create': 'task-create',
-  'job-update': 'task-update',
-  'job-delete': 'task-delete',
-  'job-run': 'task-run-start',
-  'job-run-list': 'project-task-run-list',
-  'task-run-list': 'project-task-run-list',
-  'task-review': 'task-run-review',
-  'run-get': 'task-run-get',
-  'run-cancel': 'task-run-cancel',
-  'document-quarantine-release': 'document-quarantine-allow',
-  'document-quarantine-release-request': 'document-quarantine-allow-request',
-  'project-document-list': 'document-list',
-  'office-shelf-document-list': { to: 'document-list', input: OFFICE_QUERY },
-  'office-shelf-document-summary': { to: 'document-summary-get', input: OFFICE_QUERY },
-  'office-shelf-document-lookup': { to: 'document-by-name-resolve', input: OFFICE_BODY },
-  'office-shelf-document-name-probe': { to: 'document-name-match', input: OFFICE_BODY },
-  'office-shelf-document-revision-probe': { to: 'document-revision-candidates', input: OFFICE_BODY },
-  'office-shelf-document-search': {
-    to: 'workspace-search',
-    input: { query: { scope: 'office_shelf' }, body: DOCUMENTS_ONLY },
-    rewrite: documentSearchInput,
-  },
-  'document-search': { to: 'workspace-search', input: { body: DOCUMENTS_ONLY }, rewrite: documentSearchInput },
-  'office-shelf-document-upload': { to: 'document-upload', input: { body: { fields: { scope: 'office_shelf' } } } },
-  'office-shelf-document-delete': 'document-delete',
-  'document-version-file-get': 'document-file-get',
-  'piloti-ask-create': 'agent-ask-create',
-  'piloti-ask-get': 'agent-ask-get',
-  'piloti-ask-cancel': 'agent-ask-cancel',
-  'piloti-change-undo': 'agent-change-undo',
-}
-
-export function renamedTo(name: string): string | undefined {
-  const renamed = RENAMED_OPERATIONS[name]
-  return typeof renamed === 'string' ? renamed : renamed?.to
-}
-
 export function findDoorOperation(name: string): DoorOperation | undefined {
   return findMergedOperation(name) ?? findOperation(name)
 }
@@ -212,12 +151,7 @@ export function doorNameOf(route: string): string {
 }
 
 export function findOperation(name: string): AgentOperation | undefined {
-  const current = byName.get(name)
-  if (current) return current
-  const renamed = RENAMED_OPERATIONS[name]
-  if (typeof renamed !== 'object') return byName.get(renamed ?? '')
-  const op = byName.get(renamed.to)
-  return op && { ...op, inputDefaults: renamed.input, ...(renamed.rewrite ? { rewriteInput: renamed.rewrite } : {}) }
+  return byName.get(name)
 }
 
 export {

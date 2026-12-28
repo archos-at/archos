@@ -115,6 +115,7 @@ async function sitemapPaths() {
 }
 
 const pages = new Map()
+const footerPictures = new Set()
 const LEAVES_FOR_THE_APP = new Set(['/sign-in'])
 
 async function expectListable(path) {
@@ -180,6 +181,22 @@ async function expectPartUncompressed() {
   if (response.status !== 206 || sent) problems.push(`/vergleich.csv from byte 100: ${response.status} with Content-Encoding ${sent}, expected 206 uncompressed, or a resumed download is damaged`)
 }
 
+async function expectPicturesFromTheBuild() {
+  for (const path of new Set(['/', '/en/', '/blog/', '/en/blog/', '/keine-seite/', '/en/no-page/', ...pages.keys()])) {
+    const html = await (await fetch(`${base}${path}`)).text()
+    if (html.includes('/_image')) problems.push(`${path}: a picture is resized on request (/_image), which fills the pod's memory; make its sizes in the build, as src/lib/footer-viaduct.ts does`)
+    for (const [address] of html.matchAll(/\/media\/footer-viaduct\/[^\s",]+/g)) footerPictures.add(address)
+  }
+  const [master] = /\/_astro\/[^\s"]+\.webp/.exec(await (await fetch(`${base}/`)).text()) ?? []
+  const { status } = await fetch(`${base}/_image?href=${encodeURIComponent(master)}&w=640&h=480&f=webp`)
+  if (status !== 404) problems.push(`/_image answers ${status}, expected 404: anyone can have the server resize pictures until its memory is full`)
+  if (footerPictures.size === 0) problems.push('no page has the footer picture')
+  for (const address of footerPictures) {
+    const response = await fetch(`${base}${address}`, { method: 'HEAD' })
+    if (response.status !== 200 || response.headers.get('content-type') !== 'image/webp') problems.push(`${address}: ${response.status} ${response.headers.get('content-type')}, expected a WebP`)
+  }
+}
+
 async function expectLinksReach() {
   const sources = new Map()
   for (const [path, { links }] of pages) for (const link of links) if (!LEAVES_FOR_THE_APP.has(link)) sources.set(link, sources.get(link) ?? path)
@@ -218,6 +235,7 @@ try {
   await expectSearchable(paths)
   await expectCompressed()
   await expectPartUncompressed()
+  await expectPicturesFromTheBuild()
   if (listed === 0) problems.push('the sitemaps name no page')
 } finally {
   server.kill()

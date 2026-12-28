@@ -9,12 +9,11 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { calleeName, nodesOf, parseSource, ts } from '@/test-utils/source-ast'
 import { toJsonSchema } from '@/lib/api/zod-json-schema'
-import { AGENT_OPERATIONS, DOOR_OPERATIONS, MERGED_OPERATIONS, RENAMED_OPERATIONS, findOperation, renamedTo, variantOfRoute } from './catalog'
+import { AGENT_OPERATIONS, DOOR_OPERATIONS, MERGED_OPERATIONS, variantOfRoute } from './catalog'
 import { exposureOf, isOnDoor, isRouteOnPlatform, rowOfferedTo } from './exposure'
 import { PROXY_ROUTES } from '@/lib/proxy/v1-allowlist'
 import type { Exposure, WithheldCategory } from './exposure.config'
-import { validateOperationInput } from './dispatch'
-import { type AgentOperation, type Sensitivity, descriptionOf, isMerged, isShelfRoutes, pathParams, routesOf, servesOwnShelf, withInputDefaults } from './operation'
+import { type AgentOperation, type Sensitivity, descriptionOf, isMerged, isShelfRoutes, pathParams, routesOf, servesOwnShelf } from './operation'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const API_DIR = join(HERE, '../../app/api')
@@ -647,44 +646,5 @@ describe('the catalog is well formed', () => {
         if (schema) expect(() => toJsonSchema(schema), op.name).not.toThrow()
       }
     }
-  })
-})
-
-describe('renamed operations (one release)', () => {
-  it('lead from a name no operation has to one that exists, and resolve to it', () => {
-    const names = new Set([...AGENT_OPERATIONS, ...MERGED_OPERATIONS].map((op) => op.name))
-    for (const old of Object.keys(RENAMED_OPERATIONS)) {
-      const current = renamedTo(old) ?? ''
-      expect(names.has(current), `${old} -> ${current}`).toBe(true)
-      expect(names.has(old), old).toBe(false)
-      expect(findOperation(old)?.name).toBe(current)
-    }
-  })
-
-  it('carry the input an old name stood for, under what the caller sends', () => {
-    const list = findOperation('office-shelf-document-list')
-    expect(list?.inputDefaults).toEqual({ query: { scope: 'office_shelf' } })
-    expect(findOperation('document-list')?.inputDefaults).toBeUndefined()
-    const withDefaults = (op: typeof list, input: Parameters<typeof withInputDefaults>[0]) =>
-      withInputDefaults(input, op?.inputDefaults)
-    expect(withDefaults(list, { query: { limit: 10 } })).toEqual({ query: { scope: 'office_shelf', limit: 10 } })
-    expect(withDefaults(list, { query: { scope: 'project', projectId: 'p1' } }).query).toEqual({ scope: 'project', projectId: 'p1' })
-    const upload = findOperation('office-shelf-document-upload')
-    expect(withDefaults(upload, { body: { files: [], fields: { folderId: 'f1' } } }).body).toEqual({
-      files: [],
-      fields: { scope: 'office_shelf', folderId: 'f1' },
-    })
-  })
-
-  it('ask the one search what document-search asked, its fields under their new names', () => {
-    const projectId = '0b6f0c1e-3a55-4c0e-9a1d-7f2b5d0e1a01'
-    expect(validateOperationInput(findOperation('document-search')!, { body: { q: 'Fluchtweg', topK: 10, projectId } })).toEqual({
-      query: { projectId },
-      body: { text: 'Fluchtweg', limit: 10, kinds: ['document'], facets: false },
-    })
-    expect(validateOperationInput(findOperation('office-shelf-document-search')!, { body: { q: 'Fluchtweg' } })).toEqual({
-      query: { scope: 'office_shelf' },
-      body: { text: 'Fluchtweg', kinds: ['document'], facets: false },
-    })
   })
 })

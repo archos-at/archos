@@ -66,12 +66,12 @@ const patternSchema = z
 export const addressRegisterSchema = z
   .object({
     id: z.string().regex(/^[a-z]{2}-[a-z0-9-]{1,40}$/, '`<country>-<publisher>` in lower case, e.g. at-bev'),
-    publisher: label.describe('Who publishes it, for a person reading where an address was confirmed.'),
+    publisher: label.describe('Who publishes it, shown beside a confirmed address.'),
     municipalityTerritory: z
       .string()
       .regex(/^[A-Z]{2}:[a-z][a-z0-9_]{0,15}:\{code\}$/, 'a territory id template ending with {code}, e.g. AT:gkz:{code}')
-      .describe('The territory id of a municipality by its official code in a register row.'),
-    postcodePattern: patternSchema.describe('A postcode of this country’s shape: a filter on the register’s rows.'),
+      .describe('A municipality’s territory id, from its official code.'),
+    postcodePattern: patternSchema.describe('This country’s postcodes: a filter on the register’s rows.'),
     crossBorderPostcodePattern: patternSchema
       .optional()
       .describe('A neighbour’s postcodes this country’s addresses are written with: not a filter, and not evidence of the neighbour.'),
@@ -82,12 +82,17 @@ export const addressRegisterSchema = z
       })
       .strict()
       .optional()
-      .describe('The state (Land) a municipality lies in, from its code alone; absent when the code names none.'),
+      .describe('The state a municipality lies in, from its code; absent when the code names none.'),
     downloadUrl: z
       .url()
       .max(500)
       .refine((url) => url.includes('{yyyymmdd}'), 'names the reference date as {yyyymmdd}')
-      .describe('The bulk file the importer reads: an official download, never a query.'),
+      .describe('The official bulk file of one date, never a query.'),
+    latestDownloadUrl: z
+      .url()
+      .max(500)
+      .optional()
+      .describe('The newest one, if kept at an undated address.'),
   })
   .strict()
 export type AddressRegisterRecord = z.infer<typeof addressRegisterSchema>

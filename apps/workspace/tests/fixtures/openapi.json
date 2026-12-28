@@ -55406,18 +55406,18 @@
                                                   "type": "string",
                                                   "minLength": 1,
                                                   "maxLength": 200,
-                                                  "description": "Who publishes it, for a person reading where an address was confirmed."
+                                                  "description": "Who publishes it, shown beside a confirmed address."
                                                 },
                                                 "municipalityTerritory": {
                                                   "type": "string",
                                                   "pattern": "^[A-Z]{2}:[a-z][a-z0-9_]{0,15}:\\{code\\}$",
-                                                  "description": "The territory id of a municipality by its official code in a register row."
+                                                  "description": "A municipality’s territory id, from its official code."
                                                 },
                                                 "postcodePattern": {
                                                   "type": "string",
                                                   "minLength": 3,
                                                   "maxLength": 200,
-                                                  "description": "A postcode of this country’s shape: a filter on the register’s rows."
+                                                  "description": "This country’s postcodes: a filter on the register’s rows."
                                                 },
                                                 "crossBorderPostcodePattern": {
                                                   "description": "A neighbour’s postcodes this country’s addresses are written with: not a filter, and not evidence of the neighbour.",
@@ -55426,7 +55426,7 @@
                                                   "maxLength": 200
                                                 },
                                                 "stateFromCode": {
-                                                  "description": "The state (Land) a municipality lies in, from its code alone; absent when the code names none.",
+                                                  "description": "The state a municipality lies in, from its code; absent when the code names none.",
                                                   "type": "object",
                                                   "properties": {
                                                     "pattern": {
@@ -55450,7 +55450,13 @@
                                                   "type": "string",
                                                   "maxLength": 500,
                                                   "format": "uri",
-                                                  "description": "The bulk file the importer reads: an official download, never a query."
+                                                  "description": "The official bulk file of one date, never a query."
+                                                },
+                                                "latestDownloadUrl": {
+                                                  "description": "The newest one, if kept at an undated address.",
+                                                  "type": "string",
+                                                  "maxLength": 500,
+                                                  "format": "uri"
                                                 }
                                               },
                                               "required": [

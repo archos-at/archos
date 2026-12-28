@@ -4,7 +4,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server'
 import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
 import { corrected } from './call-repair'
 import { backendCall } from './backend-input'
-import { findOperation, renamedTo } from './catalog'
+import { findOperation } from './catalog'
 import { MAX_SEARCH_QUERY_LENGTH, ranked } from './discovery-search'
 import { checkedInput } from './dispatch'
 import { problemFailure, refusalResult } from './door-problem'
@@ -40,7 +40,7 @@ export function shownTo(principal: AgentPrincipal, op: DoorOperation): ShownValu
 }
 
 function callUnderNewName(ctx: McpCallContext, name: string, given: Flat): string | null {
-  const route = findOperation(renamedTo(name) ?? name)
+  const route = findOperation(name)
   if (!route) return null
   const { [SHELF_WORD]: shelf, ...fields } = given
   const placed = placeFields(route, fields)

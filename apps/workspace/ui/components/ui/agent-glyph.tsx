@@ -1,12 +1,12 @@
 import type { JSX } from 'react'
-import { Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { BrandMarkIcon } from './brand-mark-icon'
 
 const SIZES = {
-  xs: 'size-5 [&_svg]:size-2.5',
-  sm: 'size-6 [&_svg]:size-3',
-  md: 'size-7 [&_svg]:size-3.5',
-  lg: 'size-8 [&_svg]:size-4',
+  xs: 'size-5 [&_svg]:size-3',
+  sm: 'size-6 [&_svg]:size-3.5',
+  md: 'size-7 [&_svg]:size-4',
+  lg: 'size-8 [&_svg]:size-4.5',
 } as const
 
 const TONES = {
@@ -41,7 +41,7 @@ export function AgentGlyph({
         className
       )}
     >
-      <Sparkles aria-hidden />
+      <BrandMarkIcon />
       {working && (
         <span
           aria-hidden

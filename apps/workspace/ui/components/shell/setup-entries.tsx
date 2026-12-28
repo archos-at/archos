@@ -3,7 +3,7 @@
 import type { JSX } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { ArrowRight, Sparkles } from 'lucide-react'
+import { ArrowRight, ClipboardList } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { useTranslations, type Translator } from '@/i18n'
@@ -51,7 +51,7 @@ function RailEntry({ shown }: { shown: ShownSetup }): JSX.Element {
     >
       <span className="flex items-center justify-between gap-2">
         <span className="text-foreground flex min-w-0 items-center gap-[11px] font-medium">
-          <Sparkles className="text-muted-foreground size-4 shrink-0" aria-hidden />
+          <ClipboardList className="text-muted-foreground size-4 shrink-0" aria-hidden />
           <span className="truncate">{tShell('entry.label')}</span>
         </span>
         {progress && (

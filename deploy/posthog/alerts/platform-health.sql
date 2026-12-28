@@ -8,6 +8,12 @@
 -- of `metric_series` (one row per series and hour, 30 days, every stack) once
 -- per reference, and a CTE runs once per reference: the unpruned query read
 -- 75 GiB on 2026-11-05 and hit PostHog's 139.7 GiB limit on 2026-11-14.
+--
+-- When a scraped pod goes away, its series ends with one sample of value 0
+-- (Prometheus' staleness marker, stored as a number) while its successor
+-- reports under a new series. So a rule never takes one last 0 for a state:
+-- `cnpg_collector_up` read 0 for all five Postgres pods for up to an hour
+-- after the restart of 2026-12-19. A counter is read through `counters`.
 SELECT
     if(countIf(b > 0) = 0, 'Keine Regel verletzt', arrayStringConcat(groupArrayIf(r, b > 0), ' | ')) AS rule,
     toFloat(countIf(b > 0)) AS breach
@@ -28,13 +34,14 @@ WITH apps AS (
             AND resource_attributes['deployment.environment.name'] = 'prod'
         GROUP BY series_fingerprint
     ) AS sr ON sr.series_fingerprint = m.series_fingerprint
-    WHERE m.timestamp > now() - INTERVAL 24 HOUR
+    WHERE m.timestamp > now() - INTERVAL 24 HOUR AND m.timestamp <= now()
         AND m.service_name IN ('grid-ui', 'grid-bff-jobs', 'grid-purger')
     GROUP BY service
 ),
 nodes AS (
     SELECT
         sr.node AS node,
+        minIf(m.timestamp, m.metric_name = 'k8s.node.condition_ready') AS joined,
         maxIf(m.timestamp, m.metric_name = 'k8s.node.condition_ready') AS listed,
         maxIf(m.timestamp, m.metric_name = 'k8s.node.cpu.usage') AS read
     FROM posthog.metrics AS m
@@ -46,7 +53,7 @@ nodes AS (
             AND resource_attributes['deployment.environment.name'] = 'prod'
         GROUP BY series_fingerprint
     ) AS sr ON sr.series_fingerprint = m.series_fingerprint
-    WHERE m.timestamp > now() - INTERVAL 1 HOUR
+    WHERE m.timestamp > now() - INTERVAL 1 HOUR AND m.timestamp <= now()
         AND m.metric_name IN ('k8s.node.condition_ready', 'k8s.node.cpu.usage')
         AND sr.node != ''
     GROUP BY node
@@ -83,14 +90,16 @@ INNER JOIN (
         AND resource_attributes['deployment.environment.name'] = 'prod'
     GROUP BY series_fingerprint
 ) AS sr ON sr.series_fingerprint = m.series_fingerprint
-WHERE m.timestamp > now() - INTERVAL 24 HOUR
+WHERE m.timestamp > now() - INTERVAL 24 HOUR AND m.timestamp <= now()
     AND m.metric_name = 'k8s.deployment.desired'
 UNION ALL
--- One hour is enough: a node listed in the last 20 min whose agent sent
--- nothing in those 20 min fires whether the agent stopped 30 min or a day ago.
+-- One hour is enough: a node listed now whose agent sent nothing for 20 min
+-- fires whether the agent stopped 30 min or a day ago. A node that joined less
+-- than 20 min ago still has its agent starting, and one no longer listed was
+-- removed: replacing every node on 2026-12-14 looked like both.
 SELECT
-    concat('Node agent silent on a node the cluster still lists: ', arrayStringConcat(groupArrayIf(node, listed > now() - INTERVAL 20 MINUTE AND read < now() - INTERVAL 20 MINUTE), ', ')),
-    toFloat(countIf(listed > now() - INTERVAL 20 MINUTE AND read < now() - INTERVAL 20 MINUTE))
+    concat('Node agent silent on a node the cluster still lists: ', arrayStringConcat(groupArrayIf(node, joined < now() - INTERVAL 20 MINUTE AND listed > now() - INTERVAL 5 MINUTE AND read < now() - INTERVAL 20 MINUTE), ', ')),
+    toFloat(countIf(joined < now() - INTERVAL 20 MINUTE AND listed > now() - INTERVAL 5 MINUTE AND read < now() - INTERVAL 20 MINUTE))
 FROM nodes
 )
 UNION ALL
@@ -109,7 +118,11 @@ WITH s AS (
         minIf(m.timestamp, m.timestamp > now() - INTERVAL 15 MINUTE) < now() - INTERVAL 12 MINUTE
             AND max(m.timestamp) > now() - INTERVAL 5 MINUTE AS spans15,
         minIf(m.value, m.timestamp > now() - INTERVAL 15 MINUTE) AS lo15,
-        maxIf(m.value, m.timestamp > now() - INTERVAL 15 MINUTE) AS hi15
+        maxIf(m.value, m.timestamp > now() - INTERVAL 15 MINUTE) AS hi15,
+        max(m.timestamp) > now() - INTERVAL 5 MINUTE AS fresh,
+        first_ts < now() - INTERVAL 5 MINUTE AND fresh AS spans5,
+        minIf(m.value, m.timestamp > now() - INTERVAL 5 MINUTE) AS lo5,
+        maxIf(m.value, m.timestamp > now() - INTERVAL 5 MINUTE) AS hi5
     FROM posthog.metrics AS m
     INNER JOIN (
         SELECT series_fingerprint, any(resource_attributes) AS resource
@@ -123,11 +136,11 @@ WITH s AS (
                 'k8s.daemonset.desired_scheduled_nodes', 'k8s.daemonset.ready_nodes',
                 'k8s.node.condition_ready', 'k8s.node.condition_memory_pressure',
                 'k8s.node.condition_disk_pressure', 'k8s.node.condition_pid_pressure',
-                'k8s.volume.available', 'k8s.volume.capacity',
+                'k8s.volume.available', 'k8s.volume.capacity', 'k8s.node.filesystem.capacity',
                 'container.memory.working_set', 'k8s.container.memory_limit')
         GROUP BY series_fingerprint
     ) AS sr ON sr.series_fingerprint = m.series_fingerprint
-    WHERE m.timestamp > now() - INTERVAL 1 HOUR
+    WHERE m.timestamp > now() - INTERVAL 1 HOUR AND m.timestamp <= now()
         AND m.metric_name IN (
             'k8s.container.restarts', 'k8s.pod.phase', 'k8s.job.desired_successful_pods',
             'k8s.deployment.desired', 'k8s.deployment.available',
@@ -135,7 +148,7 @@ WITH s AS (
             'k8s.daemonset.desired_scheduled_nodes', 'k8s.daemonset.ready_nodes',
             'k8s.node.condition_ready', 'k8s.node.condition_memory_pressure',
             'k8s.node.condition_disk_pressure', 'k8s.node.condition_pid_pressure',
-            'k8s.volume.available', 'k8s.volume.capacity',
+            'k8s.volume.available', 'k8s.volume.capacity', 'k8s.node.filesystem.capacity',
             'container.memory.working_set', 'k8s.container.memory_limit')
     GROUP BY fp
 ),
@@ -155,10 +168,21 @@ pods AS (
             OR (job_pod AND lo = 1 AND hi = 1 AND first_ts < now() - INTERVAL 55 MINUTE) AS stuck
     FROM s WHERE metric = 'k8s.pod.phase'
 ),
-workloads AS (
+containers AS (
+    -- `container.id` is a resource attribute, so every restart starts a new
+    -- series and no single series ever shows the count rise.
     SELECT
-        concat(res['k8s.deployment.name'], res['k8s.statefulset.name'], res['k8s.daemonset.name']) AS name,
-        maxIf(latest, metric IN ('k8s.deployment.desired', 'k8s.statefulset.desired_pods', 'k8s.daemonset.desired_scheduled_nodes')) AS want,
+        concat(res['k8s.namespace.name'], '/', res['k8s.pod.name'], '/', res['k8s.container.name']) AS name,
+        max(hi) - min(lo) AS restarts
+    FROM s WHERE metric = 'k8s.container.restarts'
+    GROUP BY name, res['k8s.pod.uid']
+),
+workloads AS (
+    -- Wanted is the lowest count asked for over the whole 15 min: files-bulk was
+    -- scaled 0 to 2 on 2026-12-10 and fired before its pods had 15 min to start.
+    SELECT
+        concat(res['k8s.namespace.name'], '/', res['k8s.deployment.name'], res['k8s.statefulset.name'], res['k8s.daemonset.name']) AS name,
+        maxIf(lo15, spans15 AND metric IN ('k8s.deployment.desired', 'k8s.statefulset.desired_pods', 'k8s.daemonset.desired_scheduled_nodes')) AS want,
         maxIf(hi15, metric IN ('k8s.deployment.available', 'k8s.statefulset.ready_pods', 'k8s.daemonset.ready_nodes')) AS best15,
         maxIf(if(spans15, 1, 0), metric IN ('k8s.deployment.available', 'k8s.statefulset.ready_pods', 'k8s.daemonset.ready_nodes')) = 1 AS covered15
     FROM s
@@ -166,17 +190,21 @@ workloads AS (
     GROUP BY name
 ),
 volumes AS (
+    -- The node agent sends no volume type: that takes the kubelet's /pods, a
+    -- right it does not have. A volume on the node's own disk (emptyDir,
+    -- configMap) reports that disk's size, which no claim has.
     SELECT
-        concat(res['k8s.pod.name'], '/', res['k8s.volume.name']) AS name,
+        concat(res['k8s.namespace.name'], '/', res['k8s.pod.name'], '/', res['k8s.volume.name']) AS name,
         maxIf(latest, metric = 'k8s.volume.available') AS free,
         maxIf(latest, metric = 'k8s.volume.capacity') AS size
     FROM s
-    WHERE metric IN ('k8s.volume.available', 'k8s.volume.capacity') AND res['k8s.volume.type'] = 'persistentVolumeClaim'
-    GROUP BY name
+    WHERE metric IN ('k8s.volume.available', 'k8s.volume.capacity') AND fresh
+    GROUP BY name, res['k8s.pod.uid']
+    HAVING size NOT IN (SELECT latest FROM s WHERE metric = 'k8s.node.filesystem.capacity')
 ),
 memory AS (
     SELECT
-        concat(res['k8s.pod.name'], '/', res['k8s.container.name']) AS name,
+        concat(res['k8s.namespace.name'], '/', res['k8s.pod.name'], '/', res['k8s.container.name']) AS name,
         maxIf(lo15, metric = 'container.memory.working_set' AND spans15) AS used15,
         maxIf(latest, metric = 'k8s.container.memory_limit') AS cap
     FROM s
@@ -184,9 +212,9 @@ memory AS (
     GROUP BY name
 )
 SELECT
-    concat('Crash-looping (3+ restarts in 1h): ', arrayStringConcat(groupArrayIf(concat(res['k8s.pod.name'], '/', res['k8s.container.name']), hi - lo >= 3), ', ')) AS rule,
-    toFloat(countIf(hi - lo >= 3)) AS breach
-FROM s WHERE metric = 'k8s.container.restarts'
+    concat('Crash-looping (3+ restarts in 1h): ', arrayStringConcat(groupArrayIf(name, restarts >= 3), ', ')) AS rule,
+    toFloat(countIf(restarts >= 3)) AS breach
+FROM containers
 UNION ALL
 SELECT
     concat('Pending or failed for 15 min (a Job pod: Pending for 1 h): ', arrayStringConcat(groupArrayIf(name, stuck), ', ')),
@@ -199,8 +227,8 @@ SELECT
 FROM workloads
 UNION ALL
 SELECT
-    concat('Node not ready or under pressure: ', arrayStringConcat(groupArrayIf(concat(res['k8s.node.name'], ' ', metric), (metric = 'k8s.node.condition_ready' AND latest != 1) OR (metric != 'k8s.node.condition_ready' AND latest = 1)), ', ')),
-    toFloat(countIf((metric = 'k8s.node.condition_ready' AND latest != 1) OR (metric != 'k8s.node.condition_ready' AND latest = 1)))
+    concat('Node not ready or under pressure for 5 min: ', arrayStringConcat(groupArrayIf(concat(res['k8s.node.name'], ' ', metric), spans5 AND ((metric = 'k8s.node.condition_ready' AND hi5 < 1) OR (metric != 'k8s.node.condition_ready' AND lo5 = 1))), ', ')),
+    toFloat(countIf(spans5 AND ((metric = 'k8s.node.condition_ready' AND hi5 < 1) OR (metric != 'k8s.node.condition_ready' AND lo5 = 1))))
 FROM s WHERE metric LIKE 'k8s.node.condition%'
 UNION ALL
 SELECT
@@ -222,25 +250,25 @@ WITH s AS (
         any(m.service_name) AS service,
         any(sr.labels) AS attrs,
         argMax(m.value, m.timestamp) AS latest,
-        min(m.value) AS lo,
-        max(m.value) AS hi,
         -- Sampled from at least 12 min ago until the last 5 (scrapes are 30-60 s apart):
         -- a "for 15 min" rule needs a series covering the window, not one stray sample.
         minIf(m.timestamp, m.timestamp > now() - INTERVAL 15 MINUTE) < now() - INTERVAL 12 MINUTE
             AND max(m.timestamp) > now() - INTERVAL 5 MINUTE AS spans15,
         minIf(m.value, m.timestamp > now() - INTERVAL 15 MINUTE) AS lo15,
-        maxIf(m.value, m.timestamp > now() - INTERVAL 15 MINUTE) AS hi15
+        maxIf(m.value, m.timestamp > now() - INTERVAL 15 MINUTE) AS hi15,
+        maxIf(m.value, m.timestamp > now() - INTERVAL 5 MINUTE) AS hi5,
+        countIf(m.timestamp > now() - INTERVAL 5 MINUTE) AS seen5
     FROM posthog.metrics AS m
     INNER JOIN (
         SELECT series_fingerprint, any(attributes) AS labels
         FROM posthog.metric_series
         WHERE time_bucket >= toStartOfHour(now() - INTERVAL 2 HOUR)
             AND resource_attributes['deployment.environment.name'] = 'prod'
-            AND metric_name IN ('cnpg_collector_up', 'cnpg_pg_replication_lag', 'cnpg_pgbouncer_pools_cl_waiting', 'up', 'dragonfly_memory_used_bytes', 'dragonfly_memory_used', 'dragonfly_memory_max_bytes', 'dragonfly_memory_max', 'dragonfly_evicted_keys_total', 'dragonfly_evicted_keys', 'quota_exceeded', 'collection_dead_replicas', 'collection_active_replicas_min', 'cluster_working_state')
+            AND metric_name IN ('cnpg_collector_up', 'cnpg_pg_replication_lag', 'cnpg_pgbouncer_pools_cl_waiting', 'up', 'dragonfly_memory_used_bytes', 'dragonfly_memory_used', 'dragonfly_memory_max_bytes', 'dragonfly_memory_max', 'quota_exceeded', 'collection_dead_replicas', 'collection_active_replicas_min', 'cluster_working_state')
         GROUP BY series_fingerprint
     ) AS sr ON sr.series_fingerprint = m.series_fingerprint
-    WHERE m.timestamp > now() - INTERVAL 1 HOUR
-        AND m.metric_name IN ('cnpg_collector_up', 'cnpg_pg_replication_lag', 'cnpg_pgbouncer_pools_cl_waiting', 'up', 'dragonfly_memory_used_bytes', 'dragonfly_memory_used', 'dragonfly_memory_max_bytes', 'dragonfly_memory_max', 'dragonfly_evicted_keys_total', 'dragonfly_evicted_keys', 'quota_exceeded', 'collection_dead_replicas', 'collection_active_replicas_min', 'cluster_working_state')
+    WHERE m.timestamp > now() - INTERVAL 1 HOUR AND m.timestamp <= now()
+        AND m.metric_name IN ('cnpg_collector_up', 'cnpg_pg_replication_lag', 'cnpg_pgbouncer_pools_cl_waiting', 'up', 'dragonfly_memory_used_bytes', 'dragonfly_memory_used', 'dragonfly_memory_max_bytes', 'dragonfly_memory_max', 'quota_exceeded', 'collection_dead_replicas', 'collection_active_replicas_min', 'cluster_working_state')
     GROUP BY fp
 ),
 dragonflies AS (
@@ -250,11 +278,55 @@ dragonflies AS (
         maxIf(latest, metric IN ('dragonfly_memory_max_bytes', 'dragonfly_memory_max')) AS cap
     FROM s WHERE metric LIKE 'dragonfly_memory_%'
     GROUP BY service
+),
+instances AS (
+    -- Per pod, not per series: a restarted instance answers under a new one.
+    SELECT attrs['k8s_pod_name'] AS name, max(hi5) AS up5
+    FROM s WHERE metric = 'cnpg_collector_up'
+    GROUP BY name
+),
+counters AS (
+    -- What each counter gained in the last hour. Zeros are dropped (a real one
+    -- adds nothing, the last one of a gone pod is no reset), a fall is a restart
+    -- from 0, and a series first seen within the hour counts from 0: a burst that
+    -- creates its series would otherwise be the baseline and never show.
+    SELECT
+        metric, service, attrs,
+        arraySum(arrayMap(
+            (v, before, at) -> if(at <= now() - INTERVAL 1 HOUR, 0, if(v >= before, v - before, v)),
+            vals, arrayConcat([0], arrayPopBack(vals)), ats)) AS gained
+    FROM (
+        SELECT
+            metric, service, attrs,
+            arrayMap(p -> tupleElement(p, 1), points) AS ats,
+            arrayMap(p -> tupleElement(p, 2), points) AS vals
+        FROM (
+            SELECT
+                m.series_fingerprint AS fp,
+                any(m.metric_name) AS metric,
+                any(m.service_name) AS service,
+                any(sr.labels) AS attrs,
+                arraySort(groupArrayIf(tuple(m.timestamp, m.value), m.value > 0)) AS points
+            FROM posthog.metrics AS m
+            INNER JOIN (
+                SELECT series_fingerprint, any(attributes) AS labels
+                FROM posthog.metric_series
+                WHERE time_bucket >= toStartOfHour(now() - INTERVAL 3 HOUR)
+                    AND resource_attributes['deployment.environment.name'] = 'prod'
+                    AND metric_name IN ('dragonfly_evicted_keys_total', 'dragonfly_evicted_keys')
+                GROUP BY series_fingerprint
+            ) AS sr ON sr.series_fingerprint = m.series_fingerprint
+            WHERE m.timestamp > now() - INTERVAL 2 HOUR AND m.timestamp <= now()
+                AND m.metric_name IN ('dragonfly_evicted_keys_total', 'dragonfly_evicted_keys')
+            GROUP BY fp
+            HAVING length(points) > 0
+        )
+    )
 )
 SELECT
-    concat('Postgres instance not answering its exporter: ', arrayStringConcat(groupArrayIf(attrs['k8s_pod_name'], latest = 0), ', ')) AS rule,
-    toFloat(countIf(latest = 0)) AS breach
-FROM s WHERE metric = 'cnpg_collector_up'
+    concat('Postgres instance not answering its exporter for 5 min: ', arrayStringConcat(groupArrayIf(name, up5 < 1), ', ')) AS rule,
+    toFloat(countIf(up5 < 1)) AS breach
+FROM instances
 UNION ALL
 SELECT
     concat('Postgres replica 60+ s behind for 15 min: ', arrayStringConcat(groupArrayIf(attrs['k8s_pod_name'], spans15 AND lo15 > 60), ', ')),
@@ -282,8 +354,8 @@ SELECT
 FROM s WHERE metric = 'collection_dead_replicas'
 UNION ALL
 SELECT
-    concat('Qdrant shard with no active replica, as seen by: ', arrayStringConcat(groupArrayIf(attrs['peer'], latest < 1), ', ')),
-    toFloat(countIf(latest < 1))
+    concat('Qdrant shard with no active replica for 5 min, as seen by: ', arrayStringConcat(groupArrayIf(attrs['peer'], seen5 > 2 AND hi5 < 1), ', ')),
+    toFloat(countIf(seen5 > 2 AND hi5 < 1))
 FROM s WHERE metric = 'collection_active_replicas_min'
 UNION ALL
 SELECT
@@ -303,8 +375,8 @@ FROM dragonflies
 UNION ALL
 SELECT
     'Langfuse ingestion queue evicted jobs in the last hour (traces lost)',
-    toFloat(sumIf(hi - lo, hi > lo))
-FROM s WHERE metric IN ('dragonfly_evicted_keys_total', 'dragonfly_evicted_keys') AND service = 'dragonfly-langfuse'
+    toFloat(sum(gained))
+FROM counters WHERE service = 'dragonfly-langfuse'
 )
 UNION ALL
 SELECT concat('[Hintergrundjobs] ', rule) AS rule, breach FROM (
@@ -315,14 +387,14 @@ WITH s AS (
         any(sr.labels) AS attrs,
         any(sr.resource) AS res,
         argMax(m.value, m.timestamp) AS latest,
-        min(m.value) AS lo,
-        max(m.value) AS hi,
         -- Sampled from at least 12 min ago until the last 5 (scrapes are 30-60 s apart):
         -- a "for 15 min" rule needs a series covering the window, not one stray sample.
         minIf(m.timestamp, m.timestamp > now() - INTERVAL 15 MINUTE) < now() - INTERVAL 12 MINUTE
             AND max(m.timestamp) > now() - INTERVAL 5 MINUTE AS spans15,
         minIf(m.value, m.timestamp > now() - INTERVAL 15 MINUTE) AS lo15,
         minIf(m.value, m.timestamp > now() - INTERVAL 30 MINUTE) AS lo30,
+        minIf(m.timestamp, m.timestamp > now() - INTERVAL 30 MINUTE) < now() - INTERVAL 27 MINUTE
+            AND max(m.timestamp) > now() - INTERVAL 5 MINUTE AS spans30,
         countIf(m.timestamp > now() - INTERVAL 15 MINUTE AND m.value > 0) AS up15,
         countIf(m.timestamp > now() - INTERVAL 15 MINUTE) AS seen15
     FROM posthog.metrics AS m
@@ -331,35 +403,89 @@ WITH s AS (
         FROM posthog.metric_series
         WHERE time_bucket >= toStartOfHour(now() - INTERVAL 2 HOUR)
             AND resource_attributes['deployment.environment.name'] = 'prod'
-            AND metric_name IN ('grid.queue.oldest_age_seconds', 'grid.queue.dead_total', 'k8s.hpa.current_replicas', 'k8s.hpa.max_replicas', 'keda_scaled_object_errors_total', 'keda_scaled_object_errors', 'files_queue_oldest_seconds', 'files_breakers_open', 'rabbitmq_queue_messages_ready')
+            AND metric_name IN ('k8s.hpa.current_replicas', 'k8s.hpa.max_replicas', 'files_queue_oldest_seconds', 'files_breakers_open', 'rabbitmq_queue_messages_ready')
         GROUP BY series_fingerprint
     ) AS sr ON sr.series_fingerprint = m.series_fingerprint
-    WHERE m.timestamp > now() - INTERVAL 1 HOUR
-        AND m.metric_name IN ('grid.queue.oldest_age_seconds', 'grid.queue.dead_total', 'k8s.hpa.current_replicas', 'k8s.hpa.max_replicas', 'keda_scaled_object_errors_total', 'keda_scaled_object_errors', 'files_queue_oldest_seconds', 'files_breakers_open', 'rabbitmq_queue_messages_ready')
+    WHERE m.timestamp > now() - INTERVAL 1 HOUR AND m.timestamp <= now()
+        AND m.metric_name IN ('k8s.hpa.current_replicas', 'k8s.hpa.max_replicas', 'files_queue_oldest_seconds', 'files_breakers_open', 'rabbitmq_queue_messages_ready')
     GROUP BY fp
 ),
 hpas AS (
     SELECT
         res['k8s.hpa.name'] AS name,
-        maxIf(lo30, metric = 'k8s.hpa.current_replicas') AS floor30,
+        maxIf(lo30, spans30 AND metric = 'k8s.hpa.current_replicas') AS floor30,
         maxIf(latest, metric = 'k8s.hpa.max_replicas') AS ceiling
     FROM s WHERE metric LIKE 'k8s.hpa.%'
     GROUP BY name
+),
+counters AS (
+    -- What each counter gained in the last hour. Zeros are dropped (a real one
+    -- adds nothing, the last one of a gone pod is no reset), a fall is a restart
+    -- from 0, and a series first seen within the hour counts from 0: a burst that
+    -- creates its series would otherwise be the baseline and never show.
+    SELECT
+        metric, service, attrs,
+        arraySum(arrayMap(
+            (v, before, at) -> if(at <= now() - INTERVAL 1 HOUR, 0, if(v >= before, v - before, v)),
+            vals, arrayConcat([0], arrayPopBack(vals)), ats)) AS gained
+    FROM (
+        SELECT
+            metric, service, attrs,
+            arrayMap(p -> tupleElement(p, 1), points) AS ats,
+            arrayMap(p -> tupleElement(p, 2), points) AS vals
+        FROM (
+            SELECT
+                m.series_fingerprint AS fp,
+                any(m.metric_name) AS metric,
+                any(m.service_name) AS service,
+                any(sr.labels) AS attrs,
+                arraySort(groupArrayIf(tuple(m.timestamp, m.value), m.value > 0)) AS points
+            FROM posthog.metrics AS m
+            INNER JOIN (
+                SELECT series_fingerprint, any(attributes) AS labels
+                FROM posthog.metric_series
+                WHERE time_bucket >= toStartOfHour(now() - INTERVAL 3 HOUR)
+                    AND resource_attributes['deployment.environment.name'] = 'prod'
+                    AND metric_name IN ('keda_scaled_object_errors_total', 'keda_scaled_object_errors', 'hatchet_failed_tasks_total', 'hatchet_succeeded_tasks_total')
+                GROUP BY series_fingerprint
+            ) AS sr ON sr.series_fingerprint = m.series_fingerprint
+            WHERE m.timestamp > now() - INTERVAL 2 HOUR AND m.timestamp <= now()
+                AND m.metric_name IN ('keda_scaled_object_errors_total', 'keda_scaled_object_errors', 'hatchet_failed_tasks_total', 'hatchet_succeeded_tasks_total')
+            GROUP BY fp
+            HAVING length(points) > 0
+        )
+    )
+),
+triggers AS (
+    -- KEDA asks every 15 s, about 240 errors an hour for a trigger it cannot
+    -- read. One to four per object is the restart of the database or of KEDA
+    -- itself (2026-12-14 and 2026-12-19), read again on the next poll.
+    SELECT attrs['scaledObject'] AS name, sum(gained) AS errors
+    FROM counters WHERE metric IN ('keda_scaled_object_errors_total', 'keda_scaled_object_errors')
+    GROUP BY name
+),
+tasks AS (
+    SELECT
+        sumIf(gained, metric = 'hatchet_failed_tasks_total') AS failed,
+        sumIf(gained, metric = 'hatchet_succeeded_tasks_total') AS done
+    FROM counters WHERE metric LIKE 'hatchet_%'
 )
 SELECT
-    concat('Queue backed up (oldest job waiting 30+ min for 15 min): ', arrayStringConcat(arrayDistinct(groupArrayIf(attrs['queue'], spans15 AND lo15 > 1800)), ', ')) AS rule,
-    toFloat(countIf(spans15 AND lo15 > 1800)) AS breach
-FROM s WHERE metric = 'grid.queue.oldest_age_seconds'
+    -- Sweeps run every minute, so an hour without one finished task is a standstill.
+    'Hatchet finished no background task in the last hour' AS rule,
+    toFloat(if(done = 0, 1, 0)) AS breach
+FROM tasks
 UNION ALL
 SELECT
-    concat('Jobs died in the last hour: ', arrayStringConcat(arrayDistinct(groupArrayIf(attrs['queue'], hi > lo)), ', ')),
-    toFloat(sumIf(hi - lo, hi > lo))
-FROM s WHERE metric = 'grid.queue.dead_total'
+    -- A rolling restart costs two or three; the node replacement of 2026-12-14 cost 22.
+    concat('Background tasks failed in the last hour (10+): ', toString(failed)),
+    toFloat(if(failed >= 10, failed, 0))
+FROM tasks
 UNION ALL
 SELECT
-    concat('KEDA cannot read a trigger (scaler errors in 1h): ', arrayStringConcat(arrayDistinct(groupArrayIf(attrs['scaledObject'], hi > lo)), ', ')),
-    toFloat(sumIf(hi - lo, hi > lo))
-FROM s WHERE metric IN ('keda_scaled_object_errors_total', 'keda_scaled_object_errors')
+    concat('KEDA cannot read a trigger (10+ scaler errors in 1h): ', arrayStringConcat(groupArrayIf(name, errors >= 10), ', ')),
+    toFloat(countIf(errors >= 10))
+FROM triggers
 UNION ALL
 SELECT
     concat('Autoscaler pinned at its ceiling for 30 min: ', arrayStringConcat(groupArrayIf(name, ceiling > 0 AND floor30 >= ceiling), ', ')),
@@ -390,40 +516,76 @@ WITH s AS (
         any(m.service_name) AS service,
         any(sr.labels) AS attrs,
         any(sr.resource) AS res,
-        min(m.value) AS lo,
-        max(m.value) AS hi,
+        minIf(m.value, m.timestamp > now() - INTERVAL 15 MINUTE) AS lo15,
         -- Sampled from at least 12 min ago until the last 5 (scrapes are 30-60 s apart):
         -- a "for 15 min" rule needs a series covering the window, not one stray sample.
         minIf(m.timestamp, m.timestamp > now() - INTERVAL 15 MINUTE) < now() - INTERVAL 12 MINUTE
-            AND max(m.timestamp) > now() - INTERVAL 5 MINUTE AS spans15,
-        minIf(m.value, m.timestamp > now() - INTERVAL 15 MINUTE) AS lo15,
-        max(m.count) - min(m.count) AS calls
+            AND max(m.timestamp) > now() - INTERVAL 5 MINUTE AS spans15
     FROM posthog.metrics AS m
     INNER JOIN (
         SELECT series_fingerprint, any(resource_attributes) AS resource, any(attributes) AS labels
         FROM posthog.metric_series
         WHERE time_bucket >= toStartOfHour(now() - INTERVAL 2 HOUR)
             AND resource_attributes['deployment.environment.name'] = 'prod'
-            AND metric_name IN ('http.server.request.duration', 'nodejs.eventloop.delay.p99', 'grid.provider.throttled_total', 'files_read_seconds')
+            AND metric_name = 'nodejs.eventloop.delay.p99'
         GROUP BY series_fingerprint
     ) AS sr ON sr.series_fingerprint = m.series_fingerprint
-    WHERE m.timestamp > now() - INTERVAL 1 HOUR
-        AND m.metric_name IN ('http.server.request.duration', 'nodejs.eventloop.delay.p99', 'grid.provider.throttled_total', 'files_read_seconds')
+    WHERE m.timestamp > now() - INTERVAL 1 HOUR AND m.timestamp <= now()
+        AND m.metric_name = 'nodejs.eventloop.delay.p99'
     GROUP BY fp
+),
+counters AS (
+    -- What each counter gained in the last hour. Zeros are dropped (a real one
+    -- adds nothing, the last one of a gone pod is no reset), a fall is a restart
+    -- from 0, and a series first seen within the hour counts from 0: a burst that
+    -- creates its series would otherwise be the baseline and never show.
+    SELECT
+        metric, service, attrs,
+        arraySum(arrayMap(
+            (v, before, at) -> if(at <= now() - INTERVAL 1 HOUR, 0, if(v >= before, v - before, v)),
+            vals, arrayConcat([0], arrayPopBack(vals)), ats)) AS gained
+    FROM (
+        SELECT
+            metric, service, attrs,
+            arrayMap(p -> tupleElement(p, 1), points) AS ats,
+            arrayMap(p -> tupleElement(p, 2), points) AS vals
+        FROM (
+            SELECT
+                m.series_fingerprint AS fp,
+                any(m.metric_name) AS metric,
+                any(m.service_name) AS service,
+                any(sr.labels) AS attrs,
+                arraySort(groupArrayIf(tuple(m.timestamp, if(m.metric_name = 'grid.provider.throttled_total', m.value, m.count * 1.0)), if(m.metric_name = 'grid.provider.throttled_total', m.value, m.count * 1.0) > 0)) AS points
+            FROM posthog.metrics AS m
+            INNER JOIN (
+                SELECT series_fingerprint, any(attributes) AS labels
+                FROM posthog.metric_series
+                WHERE time_bucket >= toStartOfHour(now() - INTERVAL 3 HOUR)
+                    AND resource_attributes['deployment.environment.name'] = 'prod'
+                    AND metric_name IN ('http.server.request.duration', 'grid.provider.throttled_total', 'files_read_seconds')
+                GROUP BY series_fingerprint
+            ) AS sr ON sr.series_fingerprint = m.series_fingerprint
+            WHERE m.timestamp > now() - INTERVAL 2 HOUR AND m.timestamp <= now()
+                AND m.metric_name IN ('http.server.request.duration', 'grid.provider.throttled_total', 'files_read_seconds')
+            GROUP BY fp
+            HAVING length(points) > 0
+        )
+    )
 ),
 reads AS (
     SELECT
-        sumIf(calls, attrs['outcome'] = 'failed') AS failed,
-        sum(calls) AS total
-    FROM s
+        sumIf(gained, attrs['outcome'] = 'failed') AS failed,
+        sum(gained) AS total
+    FROM counters
     WHERE metric = 'files_read_seconds'
 ),
 http AS (
     SELECT
-        sumIf(calls, startsWith(attrs['http.response.status_code'], '5')) AS failed,
-        sum(calls) AS total
-    FROM s
-    WHERE metric = 'http.server.request.duration' AND attrs['grid.route.class'] != 'health'
+        sumIf(gained, startsWith(attrs['http.response.status_code'], '5')) AS failed,
+        sum(gained) AS total
+    FROM counters
+    -- The Python services send this metric too, without a route class: mostly probes.
+    WHERE metric = 'http.server.request.duration' AND service = 'grid-ui' AND attrs['grid.route.class'] != 'health'
 )
 SELECT
     concat('BFF answered 5% or more with 5xx in the last hour (', toString(failed), ' of ', toString(total), ' requests)') AS rule,
@@ -441,8 +603,8 @@ SELECT
 FROM s WHERE metric = 'nodejs.eventloop.delay.p99'
 UNION ALL
 SELECT
-    concat('Model provider throttling (30+ 429s in the last hour): ', arrayStringConcat(arrayDistinct(groupArrayIf(attrs['model'], hi > lo)), ', ')),
-    toFloat(if(sumIf(hi - lo, hi > lo) >= 30, sumIf(hi - lo, hi > lo), 0))
-FROM s WHERE metric = 'grid.provider.throttled_total'
+    concat('Model provider throttling (30+ 429s in the last hour): ', arrayStringConcat(arrayDistinct(groupArrayIf(attrs['model'], gained > 0)), ', ')),
+    toFloat(if(sum(gained) >= 30, sum(gained), 0))
+FROM counters WHERE metric = 'grid.provider.throttled_total'
 )
 ))

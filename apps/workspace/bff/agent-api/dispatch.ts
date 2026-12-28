@@ -7,7 +7,7 @@ import { IDEMPOTENCY_HEADER, oncePerKey } from './door-idempotency'
 import { asChoice, asQueryText } from './input-coerce'
 import { type Fault, faultsOf } from './input-faults'
 import { faultsText } from './input-reasons'
-import { type AgentOperation, annotationsOf, pathParams, withInputDefaults } from './operation'
+import { type AgentOperation, annotationsOf, pathParams } from './operation'
 import { type UploadBody, decodeBase64 } from './upload-wire'
 
 const DISPATCH_ORIGIN = 'http://piloti.mcp.internal'
@@ -217,12 +217,11 @@ export async function readResponseBody(response: Response, takesFile = false): P
 }
 
 export function checkedInput(op: AgentOperation, given: OperationInput): OperationInput {
-  const input = withInputDefaults(op.rewriteInput ? { ...given, ...op.rewriteInput(given) } : given, op.inputDefaults)
-  if (!annotationsOf(op).readOnlyHint) return input
+  if (!annotationsOf(op).readOnlyHint) return given
   return {
-    ...input,
-    ...(op.query && input.query ? { query: asQueryText(op.query, input.query) as Record<string, unknown> } : {}),
-    ...(op.body && input.body !== undefined ? { body: asChoice(op.body, input.body) } : {}),
+    ...given,
+    ...(op.query && given.query ? { query: asQueryText(op.query, given.query) as Record<string, unknown> } : {}),
+    ...(op.body && given.body !== undefined ? { body: asChoice(op.body, given.body) } : {}),
   }
 }
 

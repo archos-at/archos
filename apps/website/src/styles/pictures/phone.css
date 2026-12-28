@@ -62,6 +62,7 @@
 .is-over-plan .app-status { font-size: 14px; line-height: 18px; }
 .picture-scene .phone-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 0 50%; }
 .phone-window { position: absolute; left: 16px; right: 16px; top: 24px; height: 368px; border-radius: 20px; overflow: clip; background: var(--app-paper); }
+.phone-photo ~ .photo-signature { right: 18px; bottom: 24px; width: 28px; }
 .phone-messages { justify-items: end; }
 .phone-agent { margin: 8px 4px 10px; font-size: 16px; line-height: 24px; }
 .phone-agent-name { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 15px; font-weight: 500; }
@@ -131,7 +132,7 @@
 .phone-said.is-note { --throw: 130px; }
 .phone-said[data-pointed] { background: var(--app-desk); }
 .phone-said > :is(.app-face, .app-glyph) { width: 30px; height: 30px; font-size: 12px; }
-.phone-said > .app-glyph svg { width: 15px; height: 15px; }
+.phone-said > .app-glyph svg { width: 14px; height: 14px; }
 .phone-said small { display: block; color: var(--app-muted); font-size: 14px; line-height: 18px; }
 .phone-said p { font-size: 15px; line-height: 22px; }
 .phone-said .takes-turns { min-height: 30px; align-items: center; }
