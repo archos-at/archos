@@ -1205,6 +1205,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, subprocess, sys
+          from concurrent.futures import ThreadPoolExecutor
           registry, sha = os.environ["REGISTRY"], os.environ["GITHUB_SHA"]
           def digest(ref):
               out = subprocess.run(["docker", "buildx", "imagetools", "inspect", ref, "--format", "{{json .Manifest.Digest}}"],
@@ -1214,7 +1215,7 @@ jobs:
               if "not found" in out.stderr.lower():
                   return None
               sys.exit(f"::error::could not read {ref}: {out.stderr.strip()}")
-          for image in json.loads(os.environ["IMAGES"]):
+          def tag(image):
               repo = f"{registry}/{image['repository']}"
               source = digest(f"{repo}:inputs-{image['hash']}") or sys.exit(f"::error::{repo}:inputs-{image['hash']} is not in the registry")
               tagged = digest(f"{repo}:sha-{sha}")
@@ -1224,9 +1225,11 @@ jobs:
               if os.environ["LATEST"] == "true":
                   tags += ["-t", f"{repo}:latest"]
               if not tags:
-                  continue
+                  return
               print(f"{repo}@{source} (inputs-{image['hash']}) -> {' '.join(tags[1::2])}", flush=True)
               subprocess.run(["docker", "buildx", "imagetools", "create", *tags, f"{repo}@{source}"], check=True)
+          with ThreadPoolExecutor(max_workers=8) as pool:
+              list(pool.map(tag, json.loads(os.environ["IMAGES"])))
           PY
 
   ci-ok:
