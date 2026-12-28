@@ -679,7 +679,8 @@ import { areaOf } from "${MOUNT}tender-brief/scripts/numbers.js";
 import { SAMPLE } from "${MOUNT}tender-brief/scripts/sample.js";
 export default async function () {
   const found = checked(SAMPLE, { today: "2026-01-31" });
-  await writeProgramme(found, { file: "/workspace/Raumprogramm.xlsx", project: "Schule", language: "de" });
+  const yard = { no: "3.01", group: "Outside", name: "Yard", area: "200,0", kind: "Outdoor", source: SAMPLE.rooms[0].source };
+  await writeProgramme(checked({ ...SAMPLE, rooms: [...SAMPLE.rooms, yard] }, { today: "2026-01-31" }), { file: "/workspace/Raumprogramm.xlsx", project: "Schule", language: "de" });
   const book = new ExcelJS.Workbook();
   await book.xlsx.load(await readFile("/workspace/Raumprogramm.xlsx"));
   const formulas = [];
@@ -701,7 +702,7 @@ export default async function () {
   assert.deepEqual(alone, ["unclearNumber", "noSource"], "one number alone does not say which mark parts the thousands");
   assert.deepEqual(areas, [63, 1250.5, null, 20, null, null]);
   assert.deepEqual(sheets, ["Raumprogramm", "Fristen", "Vorgaben", "Offene Punkte"]);
-  assert.deepEqual(formulas.map(([, result]) => result), [602, 504, 98, 1250, 1250, 1852]);
+  assert.deepEqual(formulas.map(([, result]) => result), [602, 504, 98, 1250, 1250, 200, 200, 1852, 200], "a group of one kind keeps its sum beside groups of another");
 });
 
 const detailReview = { skip: folders.has("detail-review") ? false : "SKILLS_DIR holds no detail-review skill" };

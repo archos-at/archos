@@ -1,7 +1,7 @@
 -- 0417: the platform skill tender-brief turns the documents of a tender or competition
 -- into a checked room programme with deadlines and rules, each line with its source.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
--- tender-brief: 6 files, revision b84a698a621fa5254427e0b78d34248cc64f7347f947c4bc064273d7ce39d949
+-- tender-brief: 6 files, revision 264837d6b2883d5601a9c8e93456955bc40bcf149e0deb43ef1232d5d9fa7318
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'tender-brief',
@@ -66,7 +66,7 @@ Then have the quotes checked: `document-find` `mode: quotes`. A quote that does 
 
 First the submission date and what is due then. Then the sum of the areas and the groups with theirs, then the rules that exclude an entry, then what is open, as questions the person can put to the awarding body, with the last day for questions. Not every room: that is what the workbook is for. Offer to file it in the project, and the deadlines as tasks. Say which documents you did not have.$s_85296e44$,
   $s_8de9820a${"title":"From a tender to the room programme"}$s_8de9820a$::jsonb,
-  true, 'always', 'b84a698a621fa5254427e0b78d34248cc64f7347f947c4bc064273d7ce39d949', 'migration'
+  true, 'always', '264837d6b2883d5601a9c8e93456955bc40bcf149e0deb43ef1232d5d9fa7318', 'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
@@ -334,7 +334,7 @@ export default async function () {
   return Object.keys(WORDS);
 }
 $f_ffe73a28$, 'UTF8'), 2117, 'ffe73a28c8b989d29b59bbf7b12bf09861026a1e6ab04bd1c1ecbfb0ffaff694', true),
-  ('scripts/workbook.js', convert_to($f_836ad82d$import { writeFile } from "node:fs/promises";
+  ('scripts/workbook.js', convert_to($f_2ac923e7$import { writeFile } from "node:fs/promises";
 import { excelDesign, excelFile, logo, place, title as sheetTitle } from "/workspace/skills/xlsx/scripts/room-schedule.js";
 import { WORDS } from "/workspace/skills/tender-brief/scripts/words.js";
 
@@ -369,10 +369,10 @@ function sourceText(source, words) {
 }
 
 function roomRows({ rooms, groups, totals }, words, from) {
-  const mixed = totals.length > 1;
   return [
     ...groups.flatMap(({ group, area }) => {
       const own = rooms.filter((room) => room.group === group);
+      const mixed = new Set(own.map(({ kind }) => kind)).size > 1;
       return [
         { band: true, cells: [group ?? words.other, null, null, null, mixed ? null : area], sums: mixed ? 0 : own.length },
         ...own.map((room) => ({ product: room.area !== null && room.count !== null, cells: [room.no, room.name, room.count, room.area, room.total, room.kind, room.needs, room.note, from(room.source)] })),
@@ -422,14 +422,14 @@ function sheetOf({ design: { styles, language, workbook }, note }, title, column
 export default async function () {
   return { days: day("2026-01-02").toISOString() };
 }
-$f_836ad82d$, 'UTF8'), 5996, '836ad82d366b0e1836a0171c4cd3eb7c47d5ff0a42aadef57488c2d4551f4037', true)
+$f_2ac923e7$, 'UTF8'), 6028, '2ac923e7dc4b23ec52a89a1edcb7195b8a8748a8bd46315177ca79d45bf09a70', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'tender-brief'
-  AND "platform_skills"."revision" = 'b84a698a621fa5254427e0b78d34248cc64f7347f947c4bc064273d7ce39d949'
+  AND "platform_skills"."revision" = '264837d6b2883d5601a9c8e93456955bc40bcf149e0deb43ef1232d5d9fa7318'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
-WHERE "name" = 'tender-brief' AND "created_by" = 'migration' AND "revision" = 'b84a698a621fa5254427e0b78d34248cc64f7347f947c4bc064273d7ce39d949'
+WHERE "name" = 'tender-brief' AND "created_by" = 'migration' AND "revision" = '264837d6b2883d5601a9c8e93456955bc40bcf149e0deb43ef1232d5d9fa7318'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id");
