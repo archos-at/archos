@@ -13,10 +13,10 @@ export const TITLE = `${PRODUCT} File Server`
 
 export async function assemble({ system, node, blob, version, path }) {
   if (system === 'windows') return writeFileSync(path, windowsProgram(node, blob, version))
-  writeFileSync(path, system === 'macos' ? withoutSignature(node) : node, { mode: 0o755 })
+  writeFileSync(path, system === 'macos' ? withRoom(withoutSignature(node)) : node, { mode: 0o755 })
   await quietly(() => inject(path, NAME, blob, { sentinelFuse: FUSE, ...(system === 'macos' ? { machoSegmentName: 'NODE_SEA' } : {}) }))
   if (system !== 'macos') return
-  writeFileSync(path, withEmptySectionsMoved(node, readFileSync(path)))
+  refuseMoved(node, readFileSync(path))
   await signForMac(path)
 }
 
@@ -70,7 +70,9 @@ const toArrayBuffer = (buffer) => buffer.buffer.slice(buffer.byteOffset, buffer.
 const LC_SEGMENT_64 = 0x19
 const LC_CODE_SIGNATURE = 0x1d
 const SECTION_BYTES = 80
-const EMPTY_ON_DISK = new Set([0x1, 0xc, 0x12])
+const SEGMENT_BYTES = 72
+const SIGNATURE_BYTES = 16
+const EMPTY_MEMORY = 0x1
 const HEADER_BYTES = 32
 const MAC_PAGE = 14
 
@@ -98,27 +100,41 @@ export function withoutSignature(original) {
 }
 
 function segmentsOf(program) {
-  const segments = new Map()
+  const segments = []
   for (let index = 0, at = HEADER_BYTES; index < program.readUInt32LE(16); index += 1, at += program.readUInt32LE(at + 4)) {
     if (program.readUInt32LE(at) !== LC_SEGMENT_64) continue
-    const sections = Array.from({ length: program.readUInt32LE(at + 64) }, (_, section) => at + 72 + section * SECTION_BYTES)
-    segments.set(program.toString('latin1', at + 8, at + 24), { address: program.readBigUInt64LE(at + 24), sections })
+    const sections = Array.from({ length: program.readUInt32LE(at + 64) }, (_, section) => {
+      const own = at + SEGMENT_BYTES + section * SECTION_BYTES
+      return { at: own, name: program.toString('latin1', own, own + 32), address: program.readBigUInt64LE(own + 32), size: program.readBigUInt64LE(own + 40), onDisk: program.readUInt32LE(own + 48), kind: program.readUInt32LE(own + 64) & 0xff }
+    })
+    segments.push({ at, sections })
   }
   return segments
 }
 
-/** Making room moves every segment, but postject forgets the sections that take no room on the disk. An Intel Mac then finds the memory of a thread before its beginning and starts nothing. */
-export function withEmptySectionsMoved(original, assembled) {
-  const program = Buffer.from(assembled)
-  const before = segmentsOf(original)
-  for (const [name, { address, sections }] of segmentsOf(program)) {
-    const from = before.get(name)
-    for (const [index, at] of sections.entries()) {
-      if (!from || !EMPTY_ON_DISK.has(program.readUInt32LE(at + 64) & 0xff)) continue
-      program.writeBigUInt64LE(original.readBigUInt64LE(from.sections[index] + 32) + address - from.address, at + 32)
-    }
-  }
+/** Where the head of the file is too short for one more segment, postject moves the whole program but not its table of what runs first, and an Intel Mac crashes. Describing the empty memory at its end once instead of twice makes the room. */
+export function withRoom(original) {
+  const segments = segmentsOf(original)
+  const end = HEADER_BYTES + original.readUInt32LE(20)
+  const first = Math.min(...segments.flatMap(({ sections }) => sections.flatMap(({ onDisk }) => (onDisk ? [onDisk] : []))))
+  if (first - end >= SEGMENT_BYTES + SECTION_BYTES + SIGNATURE_BYTES) return original
+  const segment = segments.findLast(({ sections }) => sections.length > 0)
+  const [empty, last] = segment.sections.slice(-2)
+  if (empty?.kind !== EMPTY_MEMORY || last?.kind !== EMPTY_MEMORY) throw new Error('Node.js for this Mac leaves no room for a program inside')
+  const program = Buffer.from(original)
+  program.writeBigUInt64LE(last.address + last.size - empty.address, empty.at + 40)
+  program.copyWithin(last.at, last.at + SECTION_BYTES, end)
+  program.fill(0, end - SECTION_BYTES, end)
+  program.writeUInt32LE(program.readUInt32LE(segment.at + 4) - SECTION_BYTES, segment.at + 4)
+  program.writeUInt32LE(segment.sections.length - 1, segment.at + 64)
+  program.writeUInt32LE(program.readUInt32LE(20) - SECTION_BYTES, 20)
   return program
+}
+
+export function refuseMoved(original, assembled) {
+  const now = new Map(segmentsOf(assembled).flatMap(({ sections }) => sections.map(({ name, address }) => [name, address])))
+  for (const { name, address } of segmentsOf(original).flatMap(({ sections }) => sections))
+    if (now.has(name) && now.get(name) !== address) throw new Error(`${name.replaceAll('\0', ' ').trim()} of Node.js was moved, and a Mac would crash at the start`)
 }
 
 /** What `lipo -create` does: one file with a program for each kind of Mac, which takes its own out of it. */

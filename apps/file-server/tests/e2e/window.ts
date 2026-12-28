@@ -39,7 +39,7 @@ const browser = () => processes().find(({ command, title }) => /--app="?http:\/\
 
 function isAskedFor({ command }: Shown): boolean {
   const port = /--app="?http:\/\/127\.0\.0\.1:(\d+)/.exec(command)![1]!
-  return execFileSync('ss', ['-Htn', 'state', 'established', `( dport = :${port} )`], { encoding: 'utf8' }).trim() !== ''
+  return execFileSync('ss', ['-Htan', `( dport = :${port} )`], { encoding: 'utf8' }).trim() !== ''
 }
 
 if (onMac) {
