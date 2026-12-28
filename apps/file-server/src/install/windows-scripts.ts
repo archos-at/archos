@@ -34,6 +34,14 @@ const STOP = `${COMMON}
 Stop-Service-Processes
 `
 
+const RESUME = `${COMMON}${String.raw`
+$task = Get-ScheduledTask -TaskName $env:FS_TITLE -ErrorAction SilentlyContinue
+if ($task) {
+  $task | Enable-ScheduledTask | Out-Null
+  $task | Start-ScheduledTask
+}
+`}`
+
 const INSTALL = `${COMMON}${String.raw`
 $system = 'S-1-5-18'
 $administrators = 'S-1-5-32-544'
@@ -62,16 +70,17 @@ New-Item -ItemType Directory -Force $env:FS_DATA | Out-Null
 [IO.Directory]::SetAccessControl($env:FS_DATA, $list)
 
 if ($sid -and -not $keeps) {
+  $secedit = Join-Path ([Environment]::SystemDirectory) 'secedit.exe'
   $work = Join-Path $env:FS_DATA ([guid]::NewGuid().ToString())
   New-Item -ItemType Directory $work | Out-Null
   try {
-    & secedit.exe /export /cfg (Join-Path $work 'now.inf') /areas USER_RIGHTS /quiet | Out-Null
+    & $secedit /export /cfg (Join-Path $work 'now.inf') /areas USER_RIGHTS /quiet | Out-Null
     $line = Get-Content (Join-Path $work 'now.inf') | Where-Object { $_ -like 'SeBatchLogonRight*' } | Select-Object -First 1
     if (-not $line) { $line = 'SeBatchLogonRight = *S-1-5-32-544' }
     if ($line -notmatch [regex]::Escape($sid)) {
       @('[Unicode]', 'Unicode=yes', '[Version]', 'signature="$CHICAGO$"', 'Revision=1', '[Privilege Rights]', ($line + ',*' + $sid)) |
         Set-Content -Encoding Unicode (Join-Path $work 'next.inf')
-      & secedit.exe /configure /db (Join-Path $work 'rights.sdb') /cfg (Join-Path $work 'next.inf') /areas USER_RIGHTS /quiet | Out-Null
+      & $secedit /configure /db (Join-Path $work 'rights.sdb') /cfg (Join-Path $work 'next.inf') /areas USER_RIGHTS /quiet | Out-Null
       if ($LASTEXITCODE -ne 0) { throw ('secedit answered ' + $LASTEXITCODE) }
     }
   } finally { Remove-Item -Recurse -Force $work }
@@ -149,9 +158,9 @@ try { $started = Start-Process -FilePath $env:FS_PROGRAM -ArgumentList $env:FS_A
 exit $started.ExitCode
 `
 
-const START_HIDDEN = String.raw`
+const START = String.raw`
 $ErrorActionPreference = 'Stop'
-try { Start-Process -FilePath $env:FS_PROGRAM -ArgumentList $env:FS_ARGUMENTS -Verb RunAs -WindowStyle Hidden } catch { exit 223 }
+try { Start-Process -FilePath $env:FS_PROGRAM -ArgumentList $env:FS_ARGUMENTS -Verb RunAs -WindowStyle $env:FS_WINDOW } catch { exit 223 }
 `
 
-export const WINDOWS_SCRIPTS = { stop: STOP, install: INSTALL, remove: REMOVE, removeProgram: REMOVE_PROGRAM, whose: WHOSE, elevate: ELEVATE, startHidden: START_HIDDEN } as const
+export const WINDOWS_SCRIPTS = { stop: STOP, resume: RESUME, install: INSTALL, remove: REMOVE, removeProgram: REMOVE_PROGRAM, whose: WHOSE, elevate: ELEVATE, start: START } as const

@@ -1,16 +1,17 @@
 import 'server-only'
 import { ApiError, NotFoundError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { isFileServerEnabled } from '@/lib/authz/feature-flags'
 import { isOrgAdmin } from '@/lib/authz/organizations'
 import { requireProjectAccess } from '@/lib/authz/projects'
-import { PRODUCT_NAME } from '@/lib/brand'
 import type { FileServer } from '@/lib/db/schema/file-servers'
-import { contentDisposition } from '@/lib/documents/content-disposition'
 import { listProjects, projectsHolding } from '@/lib/projects/service'
+import { resolvePeople } from '@/lib/sharing/directory'
 import { ask } from './ask'
 import { openCallsOf } from './call-repository'
-import { CODE_LIFETIME_MS, codeHashOf, mintCode } from './credential'
+import { CODE_LIFETIME_MS, codeHashOf, LINK_LIFETIME_MS, mintCode } from './credential'
 import { badQuestion, folderGone, notSharedAnyMore, onlyAdministrators, reasonOf } from './errors'
 import type { FolderLink, LinkedAtOnce } from './folder-links'
 import { likelyProjects, type NamedProject } from './likely-project'
@@ -18,9 +19,10 @@ import { deleteLink, insertLinks, linksOfOffice, linksOfProject, type OfficeLink
 import { callTopic, serverTopic, tellOffice, wake } from './live'
 import { folded, joined, lastNameOf, parentOf, spelled, stepsOf } from './mount'
 import { linkedFolderOf, mountedIn, requireFileServer, shareOf } from './reach'
-import { currentOffer, openInstaller } from './release'
-import { deleteServer, findServer, insertCode, isConnected, listServers } from './server-repository'
-import { FILE_SERVER_LIMITS, fileServerParams, type FileServerCode, type FileServersView, type FileServerView, type FoldersToLink, type FolderToLink, type LinkedFolder, type LinkRequest } from './wire'
+import { lookSoon } from './recognise'
+import { currentOffer, openInstaller, withCodeInName } from './release'
+import { deleteLinkToConnect, deleteServer, findServer, insertCode, isConnected, listServers, openLinks } from './server-repository'
+import { FILE_SERVER_LIMITS, fileServerParams, invitationParams, type CodeRequest, type FileServerCode, type FileServersView, type FileServerView, type FoldersToLink, type FolderToLink, type LinkedFolder, type LinkRequest, type OpenInvitation } from './wire'
 
 const LISTING_MS = 40_000
 
@@ -63,32 +65,56 @@ function serverView(server: FileServer, links: readonly OfficeLink[], now: Date)
   }
 }
 
-export async function listFileServers(session: AuthorizedSession, now = new Date()): Promise<FileServersView> {
-  requireAdministrator(session)
-  const [servers, links, offer] = await Promise.all([listServers(session.organizationId), linksInSight(session), currentOffer()])
-  return { servers: servers.map((server) => serverView(server, links, now)), ...offer }
+/** A link dies with its maker's right to make one. Where nobody can say, it is shown. */
+async function mayStillConnect(organizationId: string, userId: string): Promise<boolean> {
+  try {
+    const maker = await resolvePinnedRequesterSessionStrict({ organizationId, userId, email: null })
+    return maker !== null && isOrgAdmin(maker) && isFileServerEnabled(maker)
+  } catch {
+    return true
+  }
 }
 
-export async function createConnectCode(session: AuthorizedSession, now = new Date()): Promise<FileServerCode> {
+async function openInvitations({ organizationId }: AuthorizedSession, now: Date): Promise<OpenInvitation[]> {
+  const made = await openLinks(organizationId, now)
+  const makers = new Map(await Promise.all([...new Set(made.map(({ createdBy }) => createdBy))].map(async (userId) => [userId, await mayStillConnect(organizationId, userId)] as const)))
+  const links = made.filter(({ createdBy }) => makers.get(createdBy))
+  const people = await resolvePeople(organizationId, links.map(({ createdBy }) => createdBy))
+  return links.map(({ id, createdBy, expiresAt }) => ({ id, madeBy: people.get(createdBy)?.name ?? null, expiresAt: expiresAt.toISOString() }))
+}
+
+export async function listFileServers(session: AuthorizedSession, now = new Date()): Promise<FileServersView> {
+  requireAdministrator(session)
+  const [servers, links, offer, invitations] = await Promise.all([listServers(session.organizationId), linksInSight(session), currentOffer(), openInvitations(session, now)])
+  return { servers: servers.map((server) => serverView(server, links, now)), ...offer, invitations }
+}
+
+async function invitationChanged({ organizationId, userId, email }: AuthorizedSession, action: 'file_server.invitation_made' | 'file_server.invitation_withdrawn', targetId: string, request?: Request): Promise<void> {
+  await tellOffice(organizationId)
+  await recordAuditEvent({ organizationId, actor: { userId, email }, action, targetType: 'file_server_invitation', targetId, request })
+}
+
+export async function createConnectCode(session: AuthorizedSession, { asLink = false }: Partial<CodeRequest> = {}, request?: Request, now = new Date()): Promise<FileServerCode> {
   requireAdministrator(session)
   const code = mintCode()
-  const expiresAt = new Date(now.getTime() + CODE_LIFETIME_MS)
-  await insertCode(session.organizationId, session.userId, codeHashOf(code)!, expiresAt)
+  const codeHash = codeHashOf(code)!
+  const expiresAt = new Date(now.getTime() + (asLink ? LINK_LIFETIME_MS : CODE_LIFETIME_MS))
+  await insertCode(session.organizationId, session.userId, codeHash, now, expiresAt)
+  if (asLink) await invitationChanged(session, 'file_server.invitation_made', codeHash, request)
   return { code, expiresAt: expiresAt.toISOString() }
+}
+
+export async function withdrawInvitation(session: AuthorizedSession, invitationId: string, request?: Request): Promise<void> {
+  if (!isOrgAdmin(session)) throw onlyAdministrators()
+  const known = invitationParams.safeParse({ invitationId }).success && (await deleteLinkToConnect(session.organizationId, invitationId, new Date()))
+  if (!known) throw new NotFoundError('This link is not open any more: it was used, withdrawn or ran out.', { reason: 'unknown_invitation' })
+  await invitationChanged(session, 'file_server.invitation_withdrawn', invitationId, request)
 }
 
 export async function downloadInstaller(session: AuthorizedSession, system: string, signal: AbortSignal): Promise<Response> {
   requireAdministrator(session)
-  const { body, bytes, extension } = await openInstaller(system, signal)
-  const { code } = await createConnectCode(session)
-  return new Response(body, {
-    headers: {
-      'Content-Type': 'application/octet-stream',
-      'Content-Length': String(bytes),
-      'Content-Disposition': contentDisposition('attachment', `${PRODUCT_NAME}-Server-${code}${extension}`),
-      'Cache-Control': 'private, no-store',
-    },
-  })
+  const installer = await openInstaller(system, signal)
+  return withCodeInName(installer, (await createConnectCode(session)).code)
 }
 
 /** Without the feature check: an administrator can always cut a server off. */
@@ -128,7 +154,6 @@ function folderToLink(serverId: string, folder: string, facts: { files?: number;
   }
 }
 
-/** The way to a folder of this server, beginning with the shared folder as the server names it. */
 function placeOnServer(server: FileServer, folder: string): { folder: string } {
   const steps = stepsOf(folder, server.platform)
   const share = steps && shareOf(server, folder)
@@ -169,6 +194,7 @@ async function changedLinks(session: AuthorizedSession, action: 'file_server.fol
   const { organizationId, userId, email } = session
   await tellOffice(organizationId)
   for (const { projectId, folder } of changed) {
+    if (action === 'file_server.folder_linked') lookSoon(session, projectId, 'all')
     await recordAuditEvent({
       organizationId,
       actor: { userId, email },

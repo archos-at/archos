@@ -2,66 +2,67 @@
 
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { findServerFile, keepServerFiles } from '@/adapters/api/file-server-client'
+import { askServerOrigin, fileIntoProject } from '@/adapters/api/file-server-client'
 import { useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
-import type { ServerOrigin } from '@/lib/file-server/wire'
+import type { OriginNow, ServerOrigin } from '@/lib/file-server/wire'
 
-export interface ServerOriginNow {
-  origin: ServerOrigin
-  /** How the server's file stands to the document's; null while that is not known, as when the server is away. */
-  onServer: { newer: boolean; modified: string | null } | null
+export interface ServerOriginNow extends OriginNow {
+  /** The person can look into a folder of the server through the project. */
+  linked: boolean
   taking: boolean
-  /** Files the server's newer state as the next revision of the document. */
-  take: () => Promise<void>
+  /** Files this file of the server as the next version of the document. */
+  take: (path: string) => Promise<void>
 }
 
-async function readServerOrigin(documentId: string, signal: AbortSignal): Promise<ServerOrigin | null> {
+interface Known {
+  serverOrigin?: ServerOrigin | null
+  serverLinked?: boolean
+}
+
+async function readKnown(documentId: string, signal: AbortSignal): Promise<Known> {
   const response = await fetch(`/api/documents/${encodeURIComponent(documentId)}/status`, { signal })
-  if (!response.ok) return null
-  return ((await response.json()) as { serverOrigin?: ServerOrigin | null }).serverOrigin ?? null
+  return response.ok ? ((await response.json()) as Known) : {}
 }
 
-async function askServer(projectId: string, documentId: string, { at }: ServerOrigin, signal: AbortSignal): Promise<ServerOriginNow['onServer']> {
-  const entry = at === null ? null : await findServerFile(projectId, at, signal)
-  return entry?.in_project?.document_id === documentId ? { newer: entry.in_project.newer, modified: entry.modified ?? null } : null
-}
+type Seen = OriginNow & { documentId: string; linked: boolean }
 
-/** Where on the office's server a document came from, and what lies there now. Undefined until known, null for a document that came another way. */
+/** Where a document lies on the office's server and how it stands to it: at once what is known, then what the server says. Undefined until known, null where there is nothing to say. */
 export function useServerOrigin(projectId: string | undefined, documentId: string, onTaken: () => void): ServerOriginNow | null | undefined {
   const t = useTranslations(fileServerCopy)
-  const [origin, setOrigin] = useState<ServerOrigin | null | undefined>(undefined)
-  const [onServer, setOnServer] = useState<ServerOriginNow['onServer']>(null)
+  const [seen, setSeen] = useState<Seen | undefined>(undefined)
   const [taking, setTaking] = useState(false)
   const [taken, setTaken] = useState(0)
+
+  const now = seen?.documentId === documentId ? seen : undefined
 
   useEffect(() => {
     if (!projectId) return
     const asked = new AbortController()
-    const still = (): boolean => !asked.signal.aborted
-    readServerOrigin(documentId, asked.signal)
-      .catch(() => null)
-      .then((found) => {
-        if (!still()) return
-        setOrigin(found)
-        if (!found) return
-        askServer(projectId, documentId, found, asked.signal).then(
-          (now) => still() && setOnServer(now),
-          () => still() && setOnServer(null)
-        )
+    const { signal } = asked
+    readKnown(documentId, signal)
+      .then(async ({ serverOrigin = null, serverLinked = false }) => {
+        if (signal.aborted) return
+        setSeen({ documentId, origin: serverOrigin, standing: null, linked: serverLinked })
+        if (!serverLinked) return
+        const answer = await askServerOrigin(documentId, signal)
+        if (!signal.aborted) setSeen({ documentId, ...answer, linked: true })
+      })
+      .catch(() => {
+        if (!signal.aborted) setSeen((before) => (before?.documentId === documentId ? { ...before, standing: null } : { documentId, origin: null, standing: null, linked: false }))
       })
     return () => asked.abort()
   }, [projectId, documentId, taken])
 
   if (!projectId) return null
-  if (!origin) return origin
-  const take = async (): Promise<void> => {
-    if (!origin.at) return
+  if (!now) return undefined
+  if (!now.origin && !now.linked) return null
+  const take = async (path: string): Promise<void> => {
     setTaking(true)
     try {
-      const { files } = await keepServerFiles(projectId, { paths: [origin.at] })
+      const { files } = await fileIntoProject(projectId, { paths: [path], documentId })
       if (files.some(({ status }) => status === 'failed')) throw new Error('not filed')
-      setOnServer({ newer: false, modified: onServer?.modified ?? null })
+      setSeen((before) => before?.documentId === documentId ? { ...before, standing: null } : before)
       setTaken((times) => times + 1)
       toast.success(t('place.keptNewer', { count: 1, name: files[0].name }))
       onTaken()
@@ -71,5 +72,5 @@ export function useServerOrigin(projectId: string | undefined, documentId: strin
       setTaking(false)
     }
   }
-  return { origin, onServer, taking, take }
+  return { ...now, taking, take }
 }

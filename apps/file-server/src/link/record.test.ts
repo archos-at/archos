@@ -17,6 +17,7 @@ test('what left is named file by file: quoted lines, a text, a whole file', () =
   expect(seen('grep', { folder: 'Projekte', pattern: 'T30' }, quoted)).toMatchObject({ did: 'searched', found: 2, files: ['a.pdf'] })
   expect(seen('read', { folder: 'Projekte', paths: ['a.pdf', 'b.jpg'] }, { files: [{ path: 'a.pdf', text: [{ text: 'T30' }] }, { path: 'b.jpg', text: [] }] })).toEqual({ at, did: 'read', place: 'Projekte', files: ['a.pdf'] })
   expect(seen('send', { folder: 'Projekte', path: 'a.dwg' }, { path: 'a.dwg', size: 9, sha256: 'x' })).toEqual({ at, did: 'sent', place: 'Projekte/a.dwg', bytes: 9 })
+  expect(seen('send', { folder: 'Projekte', path: 'a.dwg', fingerprint: true }, { path: 'a.dwg', size: 9, sha256: 'x' })).toEqual({ at, did: 'listed', place: 'Projekte/a.dwg' })
   expect(seen('save', { folder: 'Projekte', path: 'neu.txt' }, { path: 'neu.txt', size: 9 })).toEqual({ at, did: 'saved', place: 'Projekte/neu.txt', bytes: 9 })
 })
 

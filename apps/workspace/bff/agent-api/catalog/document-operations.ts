@@ -68,7 +68,7 @@ export const documentGet = mergeOperations({
     '`stagedFileId`), PDF or image, up to 5 MiB, while its link lives. What a document says: document-read, passage-read or knowledge-search.',
   valueText: {
     'page-picture': '`page-picture` is one page as a JPEG.',
-    'server-file': '`server-file` is a file on the office’s own server (`projectId`, `path` from files-browse), read without keeping it, up to 5 MiB outside a script.',
+    'server-file': '`server-file` is a file on the office’s own server (`projectId`, `path` from files-browse), read without keeping it, up to 5 MiB outside a script. `serverOrigin.at` in `view: status` is the one a document is a copy of; its newer index has another name there (files-browse `glob`).',
     'page-rendition': '`page-rendition` draws a page people write here as they see it, as PDF; to look at it yourself take document-look.',
   },
   discriminator: 'view',
@@ -137,9 +137,9 @@ export const documentUpload = mergeOperations({
     'document-get `view: status`; announce an upload of many files with document-upload-batch.',
   valueText: {
     server:
-      '`server` keeps files of the office’s own server in the project (`projectId`, `paths` under /server/ from files-browse, up to 50): the one to three an answer ' +
+      '`server` copies files of the office’s own server into the project (`projectId`, `paths` under /server/ from files-browse, up to 50): the one to three an answer ' +
       'rests on. More than ten: first show the person the list, each file with its reason, and send `confirmed: true` after their yes. Offers, price lists, contracts, fees, wages and personnel files only ' +
-      'when they ask for that very file. Again for a file that changed there makes the next version.',
+      'when they ask for that very file. Again for a file that changed there makes the next version; for one that lies elsewhere now under the same name, add `documentId`.',
     'to-server':
       '`to-server` is the other way: a copy of a document of the project (`documentId`) as a new file in a linked folder of that server (`path`), once a person said yes.',
   },

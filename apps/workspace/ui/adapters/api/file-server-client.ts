@@ -1,6 +1,8 @@
 import type { FolderLink, LinkedAtOnce } from '@/lib/file-server/folder-links'
 import type {
+  CodeRequest,
   FileServerCode,
+  FileServerInvitation,
   FileServersView,
   FoldersToLink,
   InProject,
@@ -8,6 +10,7 @@ import type {
   KeptFiles,
   LinkedFolders,
   LinkRequest,
+  OriginNow,
 } from '@/lib/file-server/wire'
 import { refusalOf } from './api-error'
 
@@ -17,14 +20,15 @@ const projectPath = (projectId: string): string => `/api/projects/${encodeURICom
 interface Asked {
   method?: string
   body?: unknown
+  headers?: Record<string, string>
   signal?: AbortSignal
 }
 
-async function request(path: string, { method, body, signal }: Asked = {}): Promise<Response> {
+async function request(path: string, { method, body, headers, signal }: Asked = {}): Promise<Response> {
   const response = await fetch(path, {
     method,
     signal,
-    ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    ...(body === undefined ? { headers } : { headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   })
   if (response.ok) return response
   throw await refusalOf(response, 'File server request failed')
@@ -62,7 +66,13 @@ const BELOW = 20
 
 export const listFileServers = (signal?: AbortSignal): Promise<FileServersView> => read(SERVERS_PATH, { signal })
 
-export const createServerCode = (): Promise<FileServerCode> => read(SERVERS_PATH, { method: 'POST' })
+export const createServerCode = (asked: Partial<CodeRequest> = {}): Promise<FileServerCode> => read(SERVERS_PATH, { method: 'POST', body: asked })
+
+export const readInvitation = (code: string, signal?: AbortSignal): Promise<FileServerInvitation> => read('/api/file-server/invitation', { signal, headers: { Authorization: `Bearer ${code}` } })
+
+export async function withdrawInvitation(invitationId: string): Promise<void> {
+  await request(`${SERVERS_PATH}/invitations/${encodeURIComponent(invitationId)}`, { method: 'DELETE' })
+}
 
 export async function disconnectFileServer(serverId: string): Promise<void> {
   await request(`${SERVERS_PATH}/${encodeURIComponent(serverId)}`, { method: 'DELETE' })
@@ -108,8 +118,12 @@ export async function findServerFile(projectId: string, path: string, signal?: A
   return entries.find((entry) => entry.kind === 'file' && entry.path.normalize('NFC') === wanted) ?? null
 }
 
-export const keepServerFiles = (projectId: string, keep: KeepRequest): Promise<KeptFiles> =>
+export const fileIntoProject = (projectId: string, keep: KeepRequest): Promise<KeptFiles> =>
   read(`${projectPath(projectId)}/server-files/keep`, { method: 'POST', body: keep })
+
+/** How a document of a project stands to the office's server now. */
+export const askServerOrigin = (documentId: string, signal?: AbortSignal): Promise<OriginNow> =>
+  read(`/api/documents/${encodeURIComponent(documentId)}/server-origin`, { method: 'POST', signal })
 
 export const serverFileHref = (projectId: string, path: string): string =>
   `${projectPath(projectId)}/server-files/content?${new URLSearchParams({ path }).toString()}`

@@ -1,4 +1,4 @@
-import { at, column, dayColumn, list, namesOf } from './layout'
+import { at, column, dayColumn, list, namesOf, titled } from './layout'
 import { recordsIn } from './table'
 
 const awaySince = (row: Readonly<Record<string, unknown>>) => (row.connected === true ? null : row.awaySince ?? row.lastSeenAt)
@@ -31,6 +31,8 @@ const READING = [['files', 'files'], ['read', 'read'], ['withoutText', 'without 
 
 const readingOf = (reading: unknown) => READING.flatMap(([key, words]) => (typeof at(reading, key) === 'number' ? [`${String(at(reading, key))} ${words}`] : [])).join(', ')
 
+const INVITATION = [column('invitationId', 'id'), column('made by', 'madeBy'), column('valid until', 'expiresAt')]
+
 export const fileServers = list(
   'servers',
   'file servers',
@@ -46,5 +48,8 @@ export const fileServers = list(
     column('linked', 'links', ({ links }) => projectsOf(links)),
     dayColumn('connected', 'connectedAt'),
   ],
-  () => ({ aside: ['installers'] }),
+  ({ invitations }) => ({
+    aside: ['installers'],
+    ...(recordsIn(invitations).length > 0 ? { sections: [titled(recordsIn(invitations), INVITATION, 'open links to connect a server')] } : {}),
+  }),
 )

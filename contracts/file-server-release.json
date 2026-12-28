@@ -21,7 +21,8 @@
   "artifacts": {
     "program": "One executable for one `system` and `arch`: the program, its installer and its updater in one file. On Windows a double-click starts the setup.",
     "script": "The line an administrator pastes downloads it: `windows` is install.ps1, `linux` is install.sh, which also serves macOS. It names the address and the sha256 of the programs of its own release.",
-    "app": "Optional, for `macos` and one `arch`: a zip with the program as an app that opens on a double-click. The workspace offers a download for a Mac only where the release has one."
+    "app": "Optional, for `macos`, with the `arch` `universal`: a zip with the program as an app that opens on a double-click. The workspace offers a download for a Mac only where the release has one.",
+    "publisherKnown": "On what opens on a double-click: whether the system knows its publisher, by the certificate in a Windows program or Apple's ticket in the app. Where it is not true, the workspace says that the system warns."
   },
   "image": "Optional, beside `artifacts`: the full address of the container image of this version, such as `ghcr.io/owner/file-server:0.1.0.148`. The workspace writes it into the compose text for a NAS (apps/file-server/build/container/compose.yaml). A container never updates itself.",
   "offer": {

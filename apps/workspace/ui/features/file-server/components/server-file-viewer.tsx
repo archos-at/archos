@@ -75,6 +75,7 @@ function StandingAction({ projectId, name, standing: { inProject, running, keep 
     return (
       <BusyButton
         type="button"
+        variant={inProject ? 'default' : 'secondary'}
         size="sm"
         className={cn(DOCUMENT_HEADER_WORD, '@max-md:[&>span]:sr-only')}
         icon={<FolderInput aria-hidden />}
@@ -94,7 +95,7 @@ function StandingAction({ projectId, name, standing: { inProject, running, keep 
   return (
     <Button asChild variant="secondary" size="sm" className={DOCUMENT_HEADER_WORD} data-attr="server-viewer-in-project">
       <Link href={documentFilesHref(projectId, inProject.document_id)} aria-label={t('place.openInProject', { name })} data-testid="server-viewer-in-project">
-        <Check className="text-success" aria-hidden />
+        {!inProject.newer && !inProject.differs && <Check className="text-success" aria-hidden />}
         <span className="@max-md:sr-only">{t(inProject.newer ? 'place.older' : 'place.inProject')}</span>
       </Link>
     </Button>

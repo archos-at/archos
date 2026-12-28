@@ -48,6 +48,7 @@ export function lookedAt({ name, arguments: asked }: Pick<Call, 'name' | 'argume
     const read = (told.files ?? []).filter(({ text }) => text && text.length > 0)
     return read.length > 0 ? { at, did: 'read', place: inside(asked.folder), files: names(read) } : null
   }
+  if (name === 'send' && asked.fingerprint) return told.sha256 ? { at, did: 'listed', place } : null
   if (name === 'send') return told.sha256 ? { at, did: 'sent', place: inside(asked.folder, told.path), bytes: told.size } : null
   return name === 'save' ? { at, did: 'saved', place: inside(asked.folder, told.path), bytes: told.size } : null
 }

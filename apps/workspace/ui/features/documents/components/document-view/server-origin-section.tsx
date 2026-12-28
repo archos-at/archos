@@ -2,53 +2,99 @@
 
 import type { JSX } from 'react'
 import Link from 'next/link'
-import { FolderTree, Server } from 'lucide-react'
+import { ArrowUpRight, Check, CircleDashed, FileDiff, History, MessageSquareText, Server, type LucideIcon } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
-import { InspectorGroup, InspectorRow, InspectorSection } from '@/components/ui/inspector-group'
+import { FOCUS_RING } from '@/components/ui/focus-ring'
+import { InspectorGroup, InspectorSection } from '@/components/ui/inspector-group'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
+import type { ServerStanding } from '@/lib/file-server/wire'
 import { formatDate } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import { askHref } from '@/shared/navigation/ask-href'
+import { serverHref } from '@/shared/navigation/server-href'
 import type { ServerOriginNow } from '../../hooks/use-server-origin'
 
 export interface ServerOriginSectionProps extends ServerOriginNow {
-  /** The page of the folder the file lies in, where the person can look there. */
-  folderHref: string | null
+  projectId: string
+  documentName: string
   mayTake: boolean
+  /** Whether a later state may lie under another name, as the next revision of a plan does. */
+  mayHaveSuccessor: boolean
   className?: string
 }
 
-/** Says where on the office's own server a document was taken from, and whether that file has changed since. */
-export function ServerOriginSection({ origin, onServer, taking, take, folderHref, mayTake, className }: ServerOriginSectionProps): JSX.Element {
+const folderOf = (path: string): string => path.slice(0, path.lastIndexOf('/'))
+const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
+
+const inParts = (path: string): JSX.Element[] =>
+  path.split('/').map((part, at, all) => (
+    <span key={at} className="inline-block max-w-full">
+      {at < all.length - 1 ? `${part}/` : part}
+    </span>
+  ))
+
+const ICONS: Record<ServerStanding['state'], LucideIcon> = { same: Check, newer: History, behind: Check, differs: FileDiff, gone: CircleDashed }
+
+/** Says in one line how a document stands to the file on the office's own server, and leads to where that lies. */
+export function ServerOriginSection({ origin, standing, linked, taking, take, projectId, documentName, mayTake, mayHaveSuccessor, className }: ServerOriginSectionProps): JSX.Element | null {
   const t = useTranslations(fileServerCopy)
   const { locale } = useLocale()
+  const asks = linked && mayHaveSuccessor && standing?.state !== 'newer'
+  if (!origin && !asks) return null
   const day = (moment: string): string => formatDate(moment, locale)
+  const { likely = null } = standing ?? {}
+  const state = standing && (standing.state === 'gone' || !likely) ? standing.state : 'known'
+  const Icon = state === 'known' ? Server : ICONS[state]
+  const offered = state === 'newer' ? origin?.at : likely?.newer ? likely.path : null
+  const folder = state !== 'gone' && origin?.at ? folderOf(origin.at) : null
   return (
     <InspectorSection label={t('origin.title')} icon={Server} className={className} data-testid="server-origin">
-      <InspectorGroup>
-        {onServer?.newer && (
-          <div className="flex flex-col items-start gap-2.5 p-3" data-testid="server-origin-newer">
-            <p className="text-xs/5 font-medium text-pretty tabular-nums">{t('origin.newer', { modified: day(onServer.modified ?? origin.modified) })}</p>
-            {mayTake && (
-              <BusyButton type="button" size="sm" busy={taking} busyLabel={t('origin.taking')} onClick={() => void take()} data-attr="server-origin-take" data-testid="server-origin-take">
-                {t('origin.take')}
-              </BusyButton>
-            )}
+      <InspectorGroup className="divide-hairline divide-y text-xs/5">
+        {origin && (
+          <div className="flex gap-2.5 p-3">
+            <Icon className="text-muted-foreground mt-[3px] size-3.5 shrink-0" aria-hidden />
+            <div className="flex min-w-0 flex-1 flex-col items-start">
+              <p role="status" className="font-medium text-pretty tabular-nums" data-testid="server-origin-state" data-state={state}>
+                {t(`origin.${state}`, { modified: day(((state === 'newer' || state === 'differs') && standing?.modified) || origin.modified) })}
+              </p>
+              {folder ? (
+                <Link href={serverHref(projectId, folder)} title={t('origin.openFolder')} aria-label={origin.path} className={cn('text-muted-foreground hover:text-foreground rounded-inline [overflow-wrap:anywhere] *:underline-offset-2 hover:*:underline', FOCUS_RING)} data-attr="server-origin-folder" data-testid="server-origin-path">
+                  {inParts(origin.path)}
+                </Link>
+              ) : (
+                <p className="text-muted-foreground [overflow-wrap:anywhere]" data-testid="server-origin-path">
+                  {inParts(origin.path)}
+                </p>
+              )}
+              {likely && (
+                <Link href={serverHref(projectId, folderOf(likely.path))} title={t('origin.openFolder')} className={cn('hover:text-foreground rounded-inline mt-2 [overflow-wrap:anywhere] text-pretty tabular-nums underline-offset-2 hover:underline', FOCUS_RING)} data-attr="server-origin-likely" data-testid="server-origin-likely">
+                  {t('origin.likely', { folder: nameOf(folderOf(likely.path)), modified: day(likely.modified) })}
+                </Link>
+              )}
+              {offered && mayTake && (
+                <>
+                <BusyButton type="button" size="sm" variant={likely ? 'secondary' : 'default'} className="mt-2.5" busy={taking} busyLabel={t('origin.taking')} onClick={() => void take(offered)} data-attr="server-origin-take" data-testid="server-origin-take">
+                  {t(likely ? 'origin.takeLikely' : 'origin.take')}
+                </BusyButton>
+                <p className="text-muted-foreground mt-1.5">{t('origin.keepsOld')}</p>
+                </>
+              )}
+            </div>
           </div>
         )}
-        <InspectorRow label={origin.serverName} icon={FolderTree} stacked>
-          {folderHref ? (
-            <Link href={folderHref} title={t('origin.openFolder')} className="block font-normal underline-offset-2 [overflow-wrap:anywhere] hover:underline" data-attr="server-origin-folder" data-testid="server-origin-path">
-              {origin.path}
-            </Link>
-          ) : (
-            <span className="block font-normal [overflow-wrap:anywhere]" data-testid="server-origin-path">
-              {origin.path}
-            </span>
-          )}
-          <span className="text-muted-foreground mt-0.5 block font-normal tabular-nums">
-            {onServer && !onServer.newer ? t('origin.current', { modified: day(origin.modified) }) : t('origin.dates', { modified: day(origin.modified), kept: day(origin.keptAt) })}
-          </span>
-        </InspectorRow>
+        {asks && (
+          <Link
+            href={askHref(projectId, t('origin.askNewerQuestion', { name: documentName }))}
+            className={cn('hover:bg-hover duration-snap flex transition-colors ease-out motion-reduce:transition-none items-center gap-2.5 px-3 py-2.5', FOCUS_RING)}
+            data-attr="server-origin-ask"
+            data-testid="server-origin-ask"
+          >
+            <MessageSquareText className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1">{t('origin.askNewer')}</span>
+            <ArrowUpRight className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+          </Link>
+        )}
       </InspectorGroup>
     </InspectorSection>
   )

@@ -53,6 +53,7 @@ export const inputSchemas = {
     folder,
     path: path.min(1),
     max_bytes: z.number().int().min(1),
+    fingerprint: z.boolean().optional(),
   }),
   save: z.object({
     folder,

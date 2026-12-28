@@ -14,7 +14,7 @@ export const HOW_TO_ANSWER =
   'Then what could not be read, only if it could change the answer. About 100 words, more only for a history or a comparison, nothing about how it was found. ' +
   'What an offer, contract, fee, wage or personnel paper says is not told unless the question is about it. Something urgent beside the question is one line at the end, and only while its file is not in the project.'
 export const WHAT_TO_KEEP =
-  `${FROM_HERE} Kept in the project before the answer, as the instructions of this server say: the one to three files it rests on, five at the most, with document-upload \`as: server\`; its last line names them. ` +
+  `${FROM_HERE} Kept in the project before the answer, as the instructions of this server say: the one to three files it rests on, with document-upload \`as: server\`; its last line names them. ` +
   'Not kept: a file only cross-checked or behind a side remark, an outdated state, one that is in the project, and any offer, price list, contract, fee, wage or personnel paper, even when the answer names it.'
 const NAMED_AT_MOST = 60
 
@@ -37,7 +37,8 @@ const counted = (count: unknown, one: string, many: string): string | null => (t
 
 const isFolder = (row: Row): boolean => row.kind === 'folder'
 
-const inProject = ({ in_project: filed }: Row): string | null => (isRecord(filed) ? (filed.newer === true ? 'in the project, this one is newer' : 'in the project') : null)
+const inProject = ({ in_project: filed }: Row): string | null =>
+  isRecord(filed) ? `in the project${filed.newer === true ? ', this one is newer' : filed.differs === true ? ', this one may be another state' : ''}` : null
 
 type Line = (path: string, row: Row) => string
 
@@ -105,7 +106,8 @@ function hits(body: Row): Answer {
   const quotes = rows.some((row) => recordsIn(row.lines).length > 0)
   const { head, sections } = filesByFolder(rows, HIT_COLUMNS, hitBlock)
   const asPattern = body.mode === 'regex' ? 'Nothing holds the wording as it is written, so it was searched as a pattern. ' : ''
-  return { head: [`${asPattern}${found}${searched}`, ...(quotes ? [FILES_OWN_WORDS] : []), ...head], sections }
+  const asWritten = body.mode === 'exact' ? ' It was searched as it is written: if it is a pattern, the same call with `mode: "regex"` searches it as one.' : ''
+  return { head: [`${asPattern}${found}${searched}${asWritten}`, ...(quotes ? [FILES_OWN_WORDS] : []), ...head], sections }
 }
 
 function whyUnread(problem: string, reason: unknown): string {

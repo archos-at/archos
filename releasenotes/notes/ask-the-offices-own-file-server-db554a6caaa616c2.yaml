@@ -6,9 +6,17 @@ features:
     server. Ask which section is current, and one click on the source shows you
     the sentence behind the answer.
   - >
-    The few files an answer rests on are filed in the project by themselves.
-    A plan in the project tells you when the office server has a newer revision.
+    The few files an answer rests on are copied into the project by themselves.
+    A copy tells you when the office server has a newer state.
+  - >
+    A plan you uploaded yourself or got by mail is found on the office server on
+    its own. Its details say whether both are the same, and lead to its folder
+    even after somebody moved the file there.
   - >
     Connecting the office server takes a few minutes, and projects that are not
     in ARCHOS yet can be created from their folders. Only the people in a
     project see its folder.
+  - >
+    Somebody else looks after your office server? Send them a link: they see who
+    invited them, connect it without an account, and your inbox tells you once
+    it is there.

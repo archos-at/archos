@@ -44,7 +44,21 @@ vi.mock('@/lib/authz/folder-access', async (original) => ({ ...(await original<o
 const recordAuditEvent = vi.hoisted(() => vi.fn(async (_event: { action: string; metadata?: Record<string, unknown> }) => undefined))
 vi.mock('@/lib/audit/service', async (original) => ({ ...(await original<object>()), recordAuditEvent, recordAuditEventOrThrow: recordAuditEvent, recordAuditEventAfterCommit: () => undefined }))
 
-vi.mock('./release', async (original) => ({ ...(await original<object>()), openInstaller: async () => ({ body: new Response('program').body, bytes: 7, extension: '.exe' }) }))
+const background = vi.hoisted(() => ({ on: false }))
+vi.mock('./recognise', async (original) => {
+  const real = await original<typeof import('./recognise')>()
+  return { ...real, lookSoon: (...asked: Parameters<typeof real.lookSoon>) => (background.on ? real.lookSoon(...asked) : undefined) }
+})
+vi.mock('@/lib/upload-screening/quarantine-reviewers', async (original) => ({
+  ...(await original<object>()),
+  maySeeHeld: async ({ userId }: { userId: string }, { createdBy }: { createdBy: string }) => userId === createdBy,
+}))
+const openInstaller = vi.hoisted(() => vi.fn())
+vi.mock('./release', async (original) => ({ ...(await original<object>()), openInstaller }))
+vi.mock('@/lib/sharing/directory', async (original) => ({
+  ...(await original<object>()),
+  resolvePeople: async (_office: string, asked: readonly string[]) => new Map(asked.filter((userId) => userId === 'user_admin').map((userId) => [userId, { userId, name: 'Paula Berger', email: null, profilePictureUrl: null }])),
+}))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_file_server_${Date.now()}`
@@ -138,6 +152,21 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
   const waitingCalls = async () => Number((await execute<{ count: string }>(sql`SELECT count(*) FROM file_server_calls`))[0].count)
   const documentsNow = () => execute<{ id: string; filename: string; origin_path: string }>(sql`SELECT id, filename, origin_path FROM documents WHERE project_id = ${projectId} ORDER BY filename`)
 
+  const PLAN = 'Schnitt A-A, Index D'
+  const IN_PLANS = `${LINDENGASSE}/Pläne/S-101_D.pdf`
+  const originNow = async (session: AuthorizedSession, documentId: string, signal?: AbortSignal) =>
+    withTenant({ organizationId: ORG, userId: session.userId }, async () => (await import('./server-origin')).originNow(session, documentId, signal))
+
+  async function uploaded(name = 'S-101_D.pdf', text = PLAN, over: object = {}): Promise<string> {
+    const { uploadDocument } = await import('@/lib/documents/shelf-upload')
+    const { documentId } = await withTenant({ organizationId: ORG, userId: ANNA.userId }, () =>
+      uploadDocument(ANNA, { projectId, file: new File([text], name, { type: 'application/pdf' }), folderId: null, onConflict: 'keep_both', ...over }, REQUEST())
+    )
+    await execute(sql`UPDATE documents SET screening_outcome = 'clean', screened_hash = content_hash WHERE id = ${documentId}`)
+    return documentId
+  }
+  const linksOf = (documentId: string) => execute<{ path: string; kept_by: string }>(sql`SELECT path, kept_by FROM file_server_kept_files WHERE document_id = ${documentId} ORDER BY kept_at`)
+
   beforeAll(async () => {
     vi.stubEnv('APP_DATABASE_URL', url)
     vi.stubEnv('REDIS_URL', '')
@@ -150,6 +179,8 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
     calls = await import('./call-repository')
     const routes = {
       connection: await import('@/app/api/file-server/connection/route'),
+      invitation: await import('@/app/api/file-server/invitation/route'),
+      program: await import('@/app/api/file-server/invitation/[system]/route'),
       sync: await import('@/app/api/file-server/sync/route'),
       result: await import('@/app/api/file-server/calls/[callId]/result/route'),
       file: await import('@/app/api/file-server/calls/[callId]/file/route'),
@@ -157,16 +188,17 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
     send = async (method, path, init = {}) => {
       const request = new Request(`https://office.test/api/file-server${path}`, { method, ...init })
       const [, kind, callId, part] = path.split('/')
-      const route = (kind === 'calls' ? (part === 'result' ? routes.result : routes.file) : kind === 'sync' ? routes.sync : routes.connection) as unknown as Record<
+      const route = (kind === 'calls' ? (part === 'result' ? routes.result : routes.file) : kind === 'invitation' ? (callId ? routes.program : routes.invitation) : kind === 'sync' ? routes.sync : routes.connection) as unknown as Record<
         string,
         (request: Request, context: object) => Promise<Response>
       >
-      return route[method](request, { params: Promise.resolve({ callId }) })
+      return route[method](request, { params: Promise.resolve({ callId, system: callId }) })
     }
   })
 
   beforeEach(async () => {
     access.closed = false
+    background.on = false
     limits.on = false
     access.strangers.clear()
     memberships.clear()
@@ -174,6 +206,7 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
     stored = storedFiles()
     store.files = stored.files
     recordAuditEvent.mockClear()
+    openInstaller.mockReset().mockImplementation(async () => ({ body: new Response('program').body, bytes: 7, extension: '.exe' }))
     projectId = await newProject('Lindengasse 12')
   })
 
@@ -182,6 +215,7 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
     await execute(sql`DELETE FROM file_servers`)
     await execute(sql`DELETE FROM file_server_codes`)
     await execute(sql`DELETE FROM file_server_keeps`)
+    await execute(sql`DELETE FROM inbox_items`)
     await execute(sql`DELETE FROM projects`)
   })
 
@@ -197,23 +231,48 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(await answer.json()).toEqual({ token: program.token, organizationName: 'Berger Architekten' })
       expect(JSON.stringify(await execute(sql`SELECT * FROM file_servers`))).not.toContain(program.token)
       expect((await new FakeProgram(send).connect(code)).status).toBe(401)
-      expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'file_server.connected' }))
+      expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'file_server.connected', metadata: expect.objectContaining({ byLink: false }) }))
+      expect(await execute(sql`SELECT id FROM inbox_items`)).toEqual([])
+    })
+
+    it('says whose code it is as often as somebody asks, and the code stays good', async () => {
+      const program = new FakeProgram(send)
+      const { code } = await connection.createConnectCode(ADMIN)
+      for (let look = 0; look < 2; look += 1) {
+        const answer = await program.whose(code)
+        expect([answer.status, await answer.json()]).toEqual([200, { organizationName: 'Berger Architekten' }])
+      }
+      expect(await execute(sql`SELECT * FROM file_servers`)).toEqual([])
+      memberships.set(ADMIN.userId, { ...ADMIN, organizationName: null })
+      expect((await program.whose(code)).status).toBe(503)
+      memberships.set(ADMIN.userId, ADMIN)
+      expect((await program.connect(code)).status).toBe(200)
+      expect((await program.whose(code)).status).toBe(401)
     })
 
     it('refuses a code whose maker is no administrator any more, one that is too old and one nobody made', async () => {
       const { code } = await connection.createConnectCode(ADMIN)
       memberships.set(ADMIN.userId, { ...ADMIN, permissions: [] })
-      expect((await new FakeProgram(send).connect(code)).status).toBe(401)
+      const refused = async (tried: string) => {
+        const program = new FakeProgram(send)
+        const [connecting, asking] = [await program.connect(tried), await program.whose(tried)]
+        expect([connecting.status, asking.status]).toEqual([401, 401])
+        expect((await asking.json()).error).toBe((await connecting.json()).error)
+      }
+      await refused(code)
       memberships.set(ADMIN.userId, ADMIN)
       await execute(sql`UPDATE file_server_codes SET expires_at = now() - interval '1 minute'`)
-      expect((await new FakeProgram(send).connect(code)).status).toBe(401)
-      expect((await new FakeProgram(send).connect('7K3QD-M9XTB-4RWHZ-P2VCE')).status).toBe(401)
+      await refused(code)
+      await refused('7K3QD-M9XTB-4RWHZ-P2VCE')
     })
 
     it('lets nobody guess codes one after another', async () => {
       limits.on = true
       const tried: number[] = []
-      for (let guess = 0; guess < 8; guess += 1) tried.push((await new FakeProgram(send).connect('7K3QD-M9XTB-4RWHZ-P2VCE')).status)
+      for (let guess = 0; guess < 8; guess += 1) {
+        const program = new FakeProgram(send)
+        tried.push((await (guess % 2 === 0 ? program.whose : program.connect.bind(program))('7K3QD-M9XTB-4RWHZ-P2VCE')).status)
+      }
       expect(tried.slice(0, 5)).toEqual([401, 401, 401, 401, 401])
       expect(tried.at(-1)).toBe(429)
     })
@@ -229,6 +288,163 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(new Set(codes).size).toBe(2)
       for (const code of codes) expect((await new FakeProgram(send).connect(code)).status).toBe(200)
       expect((await refusalOf(connection.downloadInstaller(ANNA, 'windows', new AbortController().signal))).status).toBe(403)
+    })
+
+    describe('by a link, for somebody without an account', () => {
+      const invited = (code?: string) => send('GET', '/invitation', { headers: code === undefined ? {} : { authorization: `Bearer ${code}` } })
+      const download = (code: string, system = 'windows') =>
+        send('POST', `/invitation/${system}`, { body: new URLSearchParams({ code }).toString(), headers: { 'content-type': 'application/x-www-form-urlencoded' } })
+      const ledBack = (answer: Response) => [answer.status, answer.headers.get('location'), answer.headers.get('content-disposition')]
+      const REFUSED = [303, '/connect-server?download=failed', null]
+      const minutesLeft = async () => (await execute<{ left: number }>(sql`SELECT round(extract(epoch FROM expires_at - now()) / 60)::int AS left FROM file_server_codes`)).map(({ left }) => left)
+
+      it('holds seven days, while any other code holds an hour', async () => {
+        await connection.createConnectCode(ADMIN)
+        expect(await minutesLeft()).toEqual([60])
+        await execute(sql`DELETE FROM file_server_codes`)
+        await connection.createConnectCode(ADMIN, { asLink: true })
+        expect(await minutesLeft()).toEqual([7 * 24 * 60])
+        expect((await refusalOf(connection.createConnectCode(ANNA, { asLink: true }))).status).toBe(403)
+      })
+
+      it('names the office and who made it, and hands out the program with that same code, until a server took it', async () => {
+        memberships.set(ADMIN.userId, { ...ADMIN, name: 'Paula Berger' })
+        const { code, expiresAt } = await connection.createConnectCode(ADMIN, { asLink: true })
+        const answer = await invited(code)
+        expect([answer.status, await answer.json()]).toEqual([
+          200,
+          { organizationName: 'Berger Architekten', invitedBy: { name: 'Paula Berger', email: ADMIN.email }, expiresAt, installers: [], containerImage: null },
+        ])
+        for (let again = 0; again < 2; again += 1) {
+          const program = await download(code)
+          expect([program.status, await program.text()]).toEqual([200, 'program'])
+          expect(program.headers.get('content-disposition')).toContain(`-Server-${code}.exe`)
+        }
+        expect(await minutesLeft()).toHaveLength(1)
+        expect((await new FakeProgram(send).connect(code)).status).toBe(200)
+        expect((await invited(code)).status).toBe(401)
+        expect(ledBack(await download(code))).toEqual(REFUSED)
+      })
+
+      it('tells a stranger nothing, and everybody with a code that does not hold the same', async () => {
+        const { code } = await connection.createConnectCode(ADMIN, { asLink: true })
+        const said = async (answer: Response) => [answer.status, JSON.stringify({ ...(await answer.json()), requestId: '' })]
+        const stranger = await said(await invited())
+        expect(stranger[0]).toBe(401)
+        expect(stranger[1]).not.toContain('Berger')
+        expect(await said(await invited('7K3QD-M9XTB-4RWHZ-P2VCE'))).toEqual(stranger)
+        memberships.set(ADMIN.userId, { ...ADMIN, permissions: [] })
+        expect(await said(await invited(code))).toEqual(stranger)
+        expect(ledBack(await download(code))).toEqual(REFUSED)
+        memberships.set(ADMIN.userId, ADMIN)
+        await execute(sql`UPDATE file_server_codes SET expires_at = now() - interval '1 minute'`)
+        expect(await said(await invited(code))).toEqual(stranger)
+        for (const tried of [code, '', '7K3QD-M9XTB-4RWHZ-P2VCE']) expect(ledBack(await download(tried))).toEqual(REFUSED)
+      })
+
+      it('names only the office whose code it is', async () => {
+        const other = sessionOf('user_other', { organizationId: `${ORG}_other`, organizationName: 'Huber und Partner', permissions: ['org:settings:manage'] })
+        memberships.set(other.userId, other)
+        const [ours, theirs] = [await connection.createConnectCode(ADMIN, { asLink: true }), await connection.createConnectCode(other, { asLink: true })]
+        expect((await (await invited(ours.code)).json()).organizationName).toBe('Berger Architekten')
+        expect((await (await invited(theirs.code)).json()).organizationName).toBe('Huber und Partner')
+        await execute(sql`DELETE FROM file_server_codes`, `${ORG}_other`)
+      })
+
+      it('is not shown while nobody can be named who made it', async () => {
+        const { code } = await connection.createConnectCode(ADMIN, { asLink: true })
+        for (const unknown of [{ email: null }, { organizationName: null }]) {
+          memberships.set(ADMIN.userId, { ...ADMIN, ...unknown })
+          expect((await invited(code)).status).toBe(503)
+        }
+      })
+
+      it('leads back to its page whatever goes wrong with the download', async () => {
+        const said = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        const { code } = await connection.createConnectCode(ADMIN, { asLink: true })
+        for (const wrong of [new NotFoundError(), new Error('the store broke off'), new DOMException('gone', 'AbortError')]) {
+          openInstaller.mockRejectedValueOnce(wrong)
+          expect(ledBack(await download(code))).toEqual(REFUSED)
+        }
+        expect(ledBack(await send('POST', '/invitation/windows', { body: '{"not":"a form"', headers: { 'content-type': 'application/json' } }))).toEqual(REFUSED)
+        expect(JSON.stringify(said.mock.calls)).not.toContain(code)
+        said.mockRestore()
+        expect((await download(code)).status).toBe(200)
+      })
+
+      it('is listed while it is open: who made it and until when, never the code, and no other code', async () => {
+        await connection.createConnectCode(ADMIN)
+        const { code, expiresAt } = await connection.createConnectCode(ADMIN, { asLink: true })
+        const view = await connection.listFileServers(ADMIN)
+        expect(view.invitations).toEqual([{ id: expect.stringMatching(/^[0-9a-f]{64}$/), madeBy: 'Paula Berger', expiresAt }])
+        expect(JSON.stringify(view)).not.toContain(code)
+        expect((await refusalOf(connection.listFileServers(ANNA))).status).toBe(403)
+        expect((await new FakeProgram(send).connect(code)).status).toBe(200)
+        expect((await connection.listFileServers(ADMIN)).invitations).toEqual([])
+      })
+
+      it('is not listed as open once whoever made it may make none', async () => {
+        await connection.createConnectCode(ADMIN, { asLink: true })
+        memberships.set(ADMIN.userId, { ...ADMIN, permissions: [] })
+        expect((await connection.listFileServers(ADMIN)).invitations).toEqual([])
+        memberships.set(ADMIN.userId, ADMIN)
+        expect((await connection.listFileServers(ADMIN)).invitations).toHaveLength(1)
+      })
+
+      it('stops for good once an administrator withdraws it', async () => {
+        const { code } = await connection.createConnectCode(ADMIN, { asLink: true })
+        const [{ id }] = (await connection.listFileServers(ADMIN)).invitations
+        expect((await refusalOf(connection.withdrawInvitation(ANNA, id))).status).toBe(403)
+        expect((await invited(code)).status).toBe(200)
+        await connection.withdrawInvitation({ ...ADMIN, featureFlags: [] }, id)
+        expect((await invited(code)).status).toBe(401)
+        expect(ledBack(await download(code))).toEqual(REFUSED)
+        expect((await new FakeProgram(send).connect(code)).status).toBe(401)
+        expect((await connection.listFileServers(ADMIN)).invitations).toEqual([])
+        for (const gone of [id, 'x', code]) expect(await reasonOf(connection.withdrawInvitation(ADMIN, gone))).toBe('unknown_invitation')
+      })
+
+      it('is seen and withdrawn in its own office only, and no code of a download is', async () => {
+        const other = sessionOf('user_other', { organizationId: `${ORG}_other`, permissions: ['org:settings:manage'] })
+        await connection.createConnectCode(ADMIN, { asLink: true })
+        const [{ id }] = (await connection.listFileServers(ADMIN)).invitations
+        expect((await connection.listFileServers(other)).invitations).toEqual([])
+        expect(await reasonOf(connection.withdrawInvitation(other, id))).toBe('unknown_invitation')
+        await execute(sql`DELETE FROM file_server_codes`)
+        await connection.createConnectCode(ADMIN)
+        const [plain] = await execute<{ code_hash: string }>(sql`SELECT code_hash FROM file_server_codes`)
+        expect(await reasonOf(connection.withdrawInvitation(ADMIN, plain.code_hash))).toBe('unknown_invitation')
+        expect(await minutesLeft()).toEqual([60])
+      })
+
+      it('is on record when made, withdrawn and used, and whoever made it hears of the server', async () => {
+        const { code } = await connection.createConnectCode(ADMIN, { asLink: true })
+        const spare = await connection.createConnectCode(ADMIN, { asLink: true })
+        const [, { id }] = (await connection.listFileServers(ADMIN)).invitations
+        await connection.withdrawInvitation(ADMIN, id)
+        const program = new FakeProgram(send)
+        const [first, second] = [await program.connect(code), await program.connect(spare.code)]
+        expect([first.status, second.status].toSorted()).toEqual([200, 401])
+        expect(recordAuditEvent.mock.calls.map(([{ action }]) => action)).toEqual([
+          'file_server.invitation_made',
+          'file_server.invitation_made',
+          'file_server.invitation_withdrawn',
+          'file_server.connected',
+        ])
+        expect(recordAuditEvent.mock.calls[2][0]).toMatchObject({ actor: { userId: ADMIN.userId, email: ADMIN.email }, targetType: 'file_server_invitation', targetId: id })
+        expect(recordAuditEvent.mock.calls[3][0]).toMatchObject({ metadata: { byLink: true } })
+        expect(JSON.stringify(recordAuditEvent.mock.calls.map(([{ action, metadata }]) => [action, metadata]))).not.toContain(code.slice(0, 5))
+        const notices = await execute(sql`SELECT recipient_user_id, type, payload->>'subject' AS server FROM inbox_items`)
+        expect(notices).toEqual([{ recipient_user_id: ADMIN.userId, type: 'file_server.connected_by_link', server: 'SRV-BUERO' }])
+      })
+
+      it('counts with the guesses of whoever connects', async () => {
+        limits.on = true
+        const headers = { 'x-forwarded-for': '198.51.100.77', authorization: 'Bearer 7K3QD-M9XTB-4RWHZ-P2VCE' }
+        const tried: number[] = []
+        for (let guess = 0; guess < 8; guess += 1) tried.push((await send('GET', guess % 2 === 0 ? '/invitation' : '/connection', { headers })).status)
+        expect([tried[0], tried.at(-1)]).toEqual([401, 429])
+      })
     })
 
     it('is only for administrators, and off without the flag', async () => {
@@ -639,7 +855,7 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       const versions = await execute(sql`SELECT version_id, sha256 FROM file_server_kept_files WHERE document_id = ${documentId}`)
       expect(versions).toHaveLength(2)
       const { serverOriginOf } = await import('./server-origin')
-      const origin = () => withTenant({ organizationId: ORG, userId: ANNA.userId }, () => serverOriginOf(ANNA, { id: documentId!, projectId }))
+      const origin = async () => (await withTenant({ organizationId: ORG, userId: ANNA.userId }, () => serverOriginOf(ANNA, { id: documentId!, projectId }))).serverOrigin
       expect(await origin()).toMatchObject({ serverName: 'SRV-BUERO', path: `${LINDENGASSE}/Pläne/S-101_D.pdf`, at: SECTION, modified: '2026-12-02T08:00:00.000Z', keptBy: ANNA.userId, versionId: expect.any(String) })
       expect(stored.staged()).toBe(0)
       await connection.unlinkFolder(ADMIN, projectId, { serverId, folder: LINDENGASSE })
@@ -747,6 +963,308 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(await keep(ANNA, SECTION)).toMatchObject([{ status: 'already_there', documentId: first.documentId }])
       await execute(sql`DELETE FROM documents WHERE id = ${first.documentId}`)
       expect(await keep(ANNA, SECTION)).toMatchObject([{ status: 'kept' }])
+    })
+  })
+
+  describe('a document that came another way', () => {
+    const sent = (program: FakeProgram) => program.answered.filter(({ name, arguments: asked }) => name === 'send' && !asked.fingerprint && asked.max_bytes !== 1)
+
+    it('is found by its name and content once its details are open, and nothing leaves the server for it', async () => {
+      const { program } = await linked()
+      const documentId = await uploaded()
+      const same = { state: 'same', modified: '2026-11-20T08:00:00.000Z', likely: null }
+      expect(await originNow(ANNA, documentId)).toEqual({ origin: expect.objectContaining({ path: IN_PLANS, at: SECTION, keptBy: 'recognised', versionId: null }), standing: same })
+      expect(await originNow(BEN, documentId)).toMatchObject({ standing: same })
+      expect(await linksOf(documentId)).toHaveLength(1)
+      expect(sent(program)).toEqual([])
+      expect(stored.staged()).toBe(0)
+      const { entries } = (await service.browseServer(BEN, projectId, { how: 'list', path: '/server/2024_017 Lindengasse/Pläne' })) as { entries: { path: string; in_project?: InProject }[] }
+      expect(entries.find(({ path }) => path === SECTION)?.in_project).toEqual({ document_id: documentId, newer: false })
+      program.write(IN_PLANS, 'Schnitt A-A, Index D, korrigiert', '2026-12-02T08:00:00.000Z')
+      expect(await keep(ANNA, SECTION)).toMatchObject([{ status: 'new_version', documentId }])
+    })
+
+    it('is never linked by its name alone, nor to a file the project has as another document', async () => {
+      const { program } = await linked()
+      const other = await uploaded('S-101_D.pdf', 'Schnitt B-B, Index D')
+      expect(await originNow(ANNA, other)).toEqual({ origin: null, standing: null })
+      expect(program.answered.filter(({ arguments: asked }) => asked.fingerprint)).toHaveLength(1)
+      const [first] = await keep(ANNA, SECTION)
+      const twin = await uploaded()
+      expect(twin).not.toBe(first.documentId)
+      expect(await originNow(ANNA, twin)).toEqual({ origin: null, standing: null })
+    })
+
+    it.each([
+      ['a linked folder that does not answer', { outcome: 'failed', error: { code: 'timeout', message: 'late' } }],
+      ['a folder nobody may open', { outcome: 'completed', result: { files: [], total: 0, complete: false, unopened: ['Plankopf'] } }],
+    ] as const)('is not called the same, nor linked, while %s may hold a later one', async (_, answer) => {
+      background.on = true
+      const { program, serverId } = await linked()
+      program.disk.delete(IN_PLANS)
+      program.write(`${LINDENGASSE}/_Alt/S-101_D.pdf`, PLAN).write('Projekte/Lindengasse Ausführung/S-101_D.pdf', 'Schnitt A-A, Index E', '2026-12-20T08:00:00.000Z')
+      let asked = 0
+      program.before = async (call) => {
+        if (call.name !== 'glob' || !String(call.arguments.folder).endsWith('Ausführung')) return undefined
+        asked += 1
+        return answer
+      }
+      const documentId = await uploaded()
+      await connection.linkFolder(ADMIN, projectId, { serverId, folder: 'Projekte/Lindengasse Ausführung' })
+      await vi.waitFor(() => expect(asked).toBeGreaterThan(0), { timeout: 12_000, interval: 100 })
+      expect(await originNow(ANNA, documentId)).toMatchObject({ origin: { path: `${LINDENGASSE}/_Alt/S-101_D.pdf` }, standing: null })
+      expect(await linksOf(documentId)).toEqual([])
+      program.before = async () => undefined
+      expect(await originNow(ANNA, documentId)).toMatchObject({ standing: { state: 'same', likely: { modified: '2026-12-20T08:00:00.000Z' } } })
+    }, 40_000)
+
+    it('takes the newest of several with the same content', async () => {
+      const { program } = await linked()
+      program.write(`${LINDENGASSE}/Alt/S-101_D.pdf`, PLAN, '2026-10-01T08:00:00.000Z').write(`${LINDENGASSE}/Kopie/S-101_D.pdf`, PLAN, '2026-10-02T08:00:00.000Z').write(`${LINDENGASSE}/Anders/S-101_D.pdf`, 'Schnitt A-A, Index X')
+      const documentId = await uploaded()
+      expect(await originNow(ANNA, documentId)).toMatchObject({ origin: { path: IN_PLANS }, standing: { state: 'same', likely: null } })
+      const looks = program.answered.length
+      expect(await originNow(ANNA, documentId)).toMatchObject({ origin: { path: IN_PLANS }, standing: { state: 'same' } })
+      expect(program.answered.slice(looks)).toMatchObject([{ name: 'send', arguments: { path: 'Pläne/S-101_D.pdf' } }])
+      expect(program.answered[looks].arguments).not.toHaveProperty('fingerprint')
+    })
+
+    it('is found by itself after its folder was linked and after it was uploaded, for the documents nobody else sees too', async () => {
+      background.on = true
+      const { serverId } = await connected()
+      const before = await uploaded()
+      await execute(sql`UPDATE documents SET screening_outcome = NULL, screened_hash = NULL WHERE id = ${before}`)
+      await connection.linkFolder(ADMIN, projectId, { serverId, folder: LINDENGASSE })
+      await vi.waitFor(async () => expect(await linksOf(before)).toEqual([{ path: IN_PLANS, kept_by: 'recognised' }]), { timeout: 8_000, interval: 100 })
+      const { entries } = (await service.browseServer(BEN, projectId, { how: 'list', path: '/server/2024_017 Lindengasse/Pläne' })) as { entries: object[] }
+      expect(entries.filter((entry) => 'in_project' in entry)).toEqual([])
+      expect((await refusalOf(originNow(BEN, before))).status).toBe(404)
+      const minutes = await uploaded('Protokoll 14.pdf', 'Die Tür T04 wird als EI2 30-C ausgeführt.')
+      await vi.waitFor(async () => expect(await linksOf(minutes)).toHaveLength(1), { timeout: 8_000, interval: 100 })
+      const { manyInOneGo } = await import('./keep-check')
+      expect(await manyInOneGo(ANNA, projectId, Array.from({ length: 10 }, (_, at) => `/server/${at}`))).toBeNull()
+    }, 30_000)
+
+    it('is not called the same while a later file of its name lies there, however often somebody looks', async () => {
+      const { program } = await linked()
+      program.disk.delete(IN_PLANS)
+      program.write(`${LINDENGASSE}/_Alt/S-101_D.pdf`, PLAN).write(`${LINDENGASSE}/Ausführung/S-101_D.pdf`, 'tragende Wand verschoben', '2026-12-20T08:00:00.000Z')
+      const documentId = await uploaded()
+      const likely = { path: '/server/2024_017 Lindengasse/Ausführung/S-101_D.pdf', modified: '2026-12-20T08:00:00.000Z', newer: false }
+      for (let look = 0; look < 2; look += 1) expect(await originNow(ANNA, documentId)).toMatchObject({ origin: { path: `${LINDENGASSE}/_Alt/S-101_D.pdf` }, standing: { likely } })
+      expect(await linksOf(documentId)).toEqual([])
+    })
+
+    it('tells nobody who may not look there where its file lies', async () => {
+      await linked()
+      const documentId = await uploaded()
+      expect((await originNow(ANNA, documentId)).origin).toMatchObject({ path: IN_PLANS })
+      const { serverOriginOf } = await import('./server-origin')
+      const known = (session: AuthorizedSession) => withTenant({ organizationId: ORG, userId: session.userId }, () => serverOriginOf(session, { id: documentId, projectId }))
+      expect((await known(ANNA)).serverOrigin).toMatchObject({ path: IN_PLANS })
+      const without = sessionOf('user_reader', { featureFlags: [] })
+      expect([(await originNow(without, documentId)).origin, (await known(without)).serverOrigin]).toEqual([null, null])
+      access.closed = true
+      expect([(await originNow(ANNA, documentId)).origin, (await known(ANNA)).serverOrigin]).toEqual([null, null])
+    })
+
+    it('is looked for only as long as its folder is linked', async () => {
+      background.on = true
+      const { program, serverId } = await connected()
+      const documents: string[] = []
+      for (const at of [1, 2, 3, 4]) {
+        program.write(`${LINDENGASSE}/P${at}.pdf`, `Plan ${at}`)
+        documents.push(await uploaded(`P${at}.pdf`, `Plan ${at}`))
+      }
+      await connection.linkFolder(ADMIN, projectId, { serverId, folder: LINDENGASSE })
+      const read = () => program.answered.filter(({ arguments: asked }) => asked.fingerprint).length
+      program.before = async ({ arguments: asked }) => {
+        if (asked.fingerprint) await connection.unlinkFolder(ADMIN, projectId, { serverId, folder: LINDENGASSE })
+      }
+      await vi.waitFor(() => expect(read()).toBe(1), { timeout: 15_000 })
+      await new Promise((resolve) => setTimeout(resolve, 2_000))
+      expect(read()).toBe(1)
+      expect((await Promise.all(documents.map(linksOf))).flat()).toEqual([])
+    }, 40_000)
+
+    it('is found among more than a thousand, and one file is the origin of one document', async () => {
+      background.on = true
+      const { serverId } = await connected()
+      const one = await uploaded()
+      await execute(sql`INSERT INTO documents (organization_id, project_id, filename, file_id, file_size, content_hash, collection_name, status, created_by)
+        SELECT organization_id, project_id, 'Nur hier ' || n || '.pdf', gen_random_uuid(), 7, 'sha256:' || md5(n::text) || md5(n::text), collection_name, status, created_by FROM documents, generate_series(1, 2100) n WHERE id = ${one}`)
+      const twin = await uploaded()
+      await execute(sql`UPDATE documents SET filename = 'S-101_D.pdf', collection_name = ${`c_${randomUUID()}`} WHERE id = ${twin}`)
+      const minutes = await uploaded('Protokoll 14.pdf', 'Die Tür T04 wird als EI2 30-C ausgeführt.')
+      await connection.linkFolder(ADMIN, projectId, { serverId, folder: LINDENGASSE })
+      await vi.waitFor(async () => expect((await Promise.all([one, twin, minutes].map(linksOf))).flat()).toHaveLength(2), { timeout: 25_000, interval: 200 })
+      await new Promise((resolve) => setTimeout(resolve, 4_000))
+      expect([...(await linksOf(one)), ...(await linksOf(twin))]).toHaveLength(1)
+      expect(await linksOf(minutes)).toHaveLength(1)
+    }, 60_000)
+
+    it('stops being looked for when nobody waits: the others have the server to themselves', async () => {
+      const { program } = await linked()
+      const documentId = await uploaded()
+      let working = 0
+      let finish = () => {}
+      const finished = new Promise<void>((resolve) => (finish = resolve))
+      program.before = async ({ arguments: asked }) => {
+        if (!asked.fingerprint) return
+        working += 1
+        await finished
+      }
+      const left = new AbortController()
+      const looks = Array.from({ length: 8 }, () => originNow(ANNA, documentId, left.signal).catch(() => null))
+      await vi.waitFor(() => expect(working).toBe(8), { timeout: 5_000 })
+      left.abort()
+      await Promise.all(looks)
+      expect(await service.browseServer(BEN, projectId, { how: 'list', path: '/server/2024_017 Lindengasse/Pläne' })).toMatchObject({ total: 2 })
+      finish()
+    }, 30_000)
+
+    it('stays as it is with a program from before fingerprints, a server that is away and a person who may not look there', async () => {
+      const { program } = await linked()
+      const nothing = { origin: null, standing: null }
+      const documentId = await uploaded()
+      program.knowsFingerprints = false
+      expect(await originNow(ANNA, documentId)).toEqual(nothing)
+      expect(sent(program)).toEqual([])
+      const [{ documentId: kept }] = await keep(ANNA, '/server/2024_017 Lindengasse/Protokoll 14.pdf')
+      expect(await originNow(ANNA, kept!)).toMatchObject({ standing: { state: 'same' } })
+      program.write(`${LINDENGASSE}/Protokoll 14.pdf`, 'T04 bleibt.', '2026-12-20T08:00:00.000Z')
+      expect(await originNow(ANNA, kept!)).toMatchObject({ standing: { state: 'newer', modified: '2026-12-20T08:00:00.000Z' } })
+      program.knowsFingerprints = true
+      expect(await originNow(sessionOf('user_anna', { featureFlags: [] }), documentId)).toEqual(nothing)
+      access.closed = true
+      expect(await originNow(ANNA, documentId)).toEqual(nothing)
+      access.closed = false
+      await program.stop()
+      await execute(sql`UPDATE file_servers SET last_seen_at = now() - interval '1 hour'`)
+      expect(await originNow(ANNA, documentId)).toEqual(nothing)
+      expect(await originNow(ANNA, kept!)).toMatchObject({ origin: { path: `${LINDENGASSE}/Protokoll 14.pdf` }, standing: null })
+    })
+  })
+
+  describe('the way back to the server', () => {
+    const now = (documentId: string) => originNow(ANNA, documentId)
+    async function filed() {
+      const server = await linked()
+      const [{ documentId }] = await keep(ANNA, SECTION)
+      const move = (to: string, text = 'Schnitt A-A, Index D', modified?: string) => {
+        server.program.disk.delete(IN_PLANS)
+        server.program.write(to, text, modified)
+      }
+      return { ...server, documentId: documentId!, move }
+    }
+
+    it('follows the same file to its new folder, and to another folder linked in place of the first', async () => {
+      const { documentId, move, serverId, program } = await filed()
+      move(`${LINDENGASSE}/Pläne/Alt/S-101_D.pdf`)
+      const moved = await now(documentId)
+      expect(moved).toMatchObject({ origin: { path: `${LINDENGASSE}/Pläne/Alt/S-101_D.pdf`, at: '/server/2024_017 Lindengasse/Pläne/Alt/S-101_D.pdf' }, standing: { state: 'same' } })
+      expect(await keep(ANNA, moved.origin!.at!)).toMatchObject([{ status: 'already_there', documentId }])
+      program.disk.delete(`${LINDENGASSE}/Pläne/Alt/S-101_D.pdf`)
+      program.write('Projekte/Fertig/Lindengasse/S-101_D.pdf', 'Schnitt A-A, Index D')
+      await connection.unlinkFolder(ADMIN, projectId, { serverId, folder: LINDENGASSE })
+      expect(await now(documentId)).toMatchObject({ origin: { at: null }, standing: null })
+      await connection.linkFolder(ADMIN, projectId, { serverId, folder: 'Projekte/Fertig/Lindengasse' })
+      expect(await now(documentId)).toMatchObject({ origin: { at: '/server/Lindengasse/S-101_D.pdf' }, standing: { state: 'same' } })
+    })
+
+    it('offers a later file of the same name and takes it only when asked, as the next version of the document', async () => {
+      const { documentId, move } = await filed()
+      const later = '/server/2024_017 Lindengasse/Einreichung/S-101_D.pdf'
+      move(`${LINDENGASSE}/Einreichung/S-101_D.pdf`, 'Schnitt A-A, Index D, Einreichung', '2026-12-20T08:00:00.000Z')
+      expect(await now(documentId)).toMatchObject({ origin: { at: SECTION }, standing: { state: 'gone', likely: { path: later, modified: '2026-12-20T08:00:00.000Z', newer: true } } })
+      expect((await now(documentId)).standing?.state).toBe('gone')
+      expect((await service.keepServerFiles(ANNA, projectId, { paths: [later], documentId }, REQUEST())).files).toMatchObject([{ status: 'new_version', documentId }])
+      expect(await documentsNow()).toHaveLength(1)
+      expect(await now(documentId)).toMatchObject({ origin: { at: later }, standing: { state: 'same' } })
+      expect(await reasonOf(service.keepServerFiles(ANNA, projectId, { paths: [later, SECTION], documentId }, REQUEST()))).toBe('invalid')
+      expect((await service.keepServerFiles(ANNA, projectId, { paths: [later], documentId: randomUUID() }, REQUEST())).files).toMatchObject([{ status: 'failed' }])
+    })
+
+    it('keeps the place in mind that a file left, and tells of what is saved there next', async () => {
+      const { documentId, program } = await filed()
+      program.disk.delete(IN_PLANS)
+      program.write(`${LINDENGASSE}/_Alt/S-101_D.pdf`, PLAN)
+      expect(await now(documentId)).toMatchObject({ origin: { path: `${LINDENGASSE}/_Alt/S-101_D.pdf` }, standing: { state: 'same', likely: null } })
+      program.write(`${LINDENGASSE}/Ausführung/S-101_D.pdf`, 'tragende Wand verschoben', '2026-12-19T08:00:00.000Z')
+      expect(await now(documentId)).toMatchObject({ origin: { path: `${LINDENGASSE}/_Alt/S-101_D.pdf` }, standing: { likely: { path: '/server/2024_017 Lindengasse/Ausführung/S-101_D.pdf' } } })
+      program.write(IN_PLANS, 'Schnitt A-A, Index D, gespeichert', '2026-12-20T08:00:00.000Z')
+      expect(await now(documentId)).toMatchObject({ origin: { path: IN_PLANS }, standing: { state: 'newer' } })
+    })
+
+    it('calls no state newer that is older than what was uploaded by hand, or that the document had before', async () => {
+      const { documentId, program } = await filed()
+      program.write(IN_PLANS, 'Schnitt A-A, Zwischenstand', '2026-12-05T08:00:00.000Z')
+      await uploaded('S-101_D.pdf', 'Schnitt A-A, Endstand', { onConflict: { replaces: documentId } })
+      expect(await now(documentId)).toMatchObject({ standing: { state: 'differs' } })
+      program.write(IN_PLANS, PLAN, new Date(Date.now() + 60_000).toISOString())
+      expect(await now(documentId)).toMatchObject({ standing: { state: 'behind' } })
+    })
+
+    it('says nothing of a newer project when the office puts back on the server what it had there before', async () => {
+      const { documentId, program } = await filed()
+      program.write(IN_PLANS, 'Schnitt A-A, falsch', '2026-12-05T08:00:00.000Z')
+      expect(await keep(ANNA, SECTION)).toMatchObject([{ status: 'new_version', documentId }])
+      program.write(IN_PLANS, PLAN, '2026-12-06T08:00:00.000Z')
+      expect(await now(documentId)).toMatchObject({ standing: { state: 'differs' } })
+    })
+
+    it('says in the listing and in the details the same about one file', async () => {
+      const { documentId, program } = await filed()
+      const both = async () => {
+        const { entries } = (await service.browseServer(ANNA, projectId, { how: 'list', path: '/server/2024_017 Lindengasse/Pläne' })) as { entries: { path: string; in_project?: InProject }[] }
+        return [entries.find(({ path }) => path === SECTION)?.in_project, (await now(documentId)).standing?.state]
+      }
+      const row = { document_id: documentId, newer: false }
+      expect(await both()).toEqual([row, 'same'])
+      program.write(IN_PLANS, 'Schnitt A-A, vom Statiker korrigiert', '2026-11-19T16:00:00.000Z')
+      expect(await both()).toEqual([{ ...row, differs: true }, 'differs'])
+      program.write(IN_PLANS, 'Schnitt A-A, vom Statiker noch einmal korrigiert', '2026-12-19T16:00:00.000Z')
+      expect(await both()).toEqual([{ ...row, newer: true }, 'newer'])
+      program.write(IN_PLANS, PLAN, '2026-12-20T08:00:00.000Z')
+      expect(await both()).toEqual([{ ...row, differs: true }, 'same'])
+      expect(await both()).toEqual([row, 'same'])
+    })
+
+    it.each(['refused', 'unreadable', 'changed'] as const)('claims nothing about a file that is %s', async (problem) => {
+      const { documentId, program } = await filed()
+      program.write(IN_PLANS, 'Schnitt A-A, Index E', '2026-12-20T08:00:00.000Z')
+      const { size, modified } = { size: PLAN.length, modified: '2026-12-20T08:00:00.000Z' }
+      program.before = async ({ name, arguments: { path, fingerprint } }) => {
+        if (name !== 'send') return
+        if (problem === 'refused') return { outcome: 'completed', result: { path, problem } }
+        return { outcome: 'completed', result: { path, size, modified, ...(fingerprint ? { problem } : {}) } }
+      }
+      expect(await now(documentId)).toMatchObject({ origin: { path: IN_PLANS }, standing: null })
+      program.before = async () => ({ outcome: 'failed', error: { code: 'timeout', message: 'late' } })
+      expect(await now(documentId)).toMatchObject({ origin: { path: IN_PLANS }, standing: null })
+    })
+
+    it('says a file is gone, and offers nothing that is older', async () => {
+      const { documentId, move } = await filed()
+      move(`${LINDENGASSE}/Alt/S-101_D.pdf`, 'Vorabzug', '2026-01-10T08:00:00.000Z')
+      expect(await now(documentId)).toMatchObject({ standing: { state: 'gone', likely: null } })
+    })
+
+    it('goes by content: a new date is no new state, one that came from elsewhere is neither newer nor older, and a state uploaded by hand is known', async () => {
+      const { documentId, program } = await filed()
+      program.write(IN_PLANS, 'Schnitt A-A, Index D', '2026-12-05T08:00:00.000Z')
+      expect(await now(documentId)).toMatchObject({ origin: { modified: '2026-12-05T08:00:00.000Z' }, standing: { state: 'same' } })
+      program.write(IN_PLANS, 'Schnitt A-A, Index C', '2026-10-01T08:00:00.000Z')
+      expect(await now(documentId)).toMatchObject({ standing: { state: 'differs', modified: '2026-10-01T08:00:00.000Z' } })
+      program.write(IN_PLANS, 'Schnitt A-A, Index E', '2026-12-22T08:00:00.000Z')
+      expect(await now(documentId)).toMatchObject({ standing: { state: 'newer', modified: '2026-12-22T08:00:00.000Z' } })
+      const { uploadDocument } = await import('@/lib/documents/shelf-upload')
+      const byHand = (text: string) =>
+        withTenant({ organizationId: ORG, userId: ANNA.userId }, () => uploadDocument(ANNA, { projectId, file: new File([text], 'S-101_D.pdf', { type: 'application/pdf' }), folderId: null, onConflict: { replaces: documentId } }, REQUEST()))
+      await byHand('Schnitt A-A, Index E')
+      expect(await now(documentId)).toMatchObject({ origin: { modified: '2026-12-22T08:00:00.000Z' }, standing: { state: 'same' } })
+      await byHand('Schnitt A-A, Index F')
+      expect(await now(documentId)).toMatchObject({ standing: { state: 'behind' } })
     })
   })
 

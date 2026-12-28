@@ -1,12 +1,13 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { powershellCall, system32 } from '../config/windows-system.ts'
 
 type Environment = Record<string, string | undefined>
-export type RunProgram = (command: string, args: string[]) => Promise<string>
+export type RunProgram = (command: string, args: string[], env?: NodeJS.ProcessEnv) => Promise<string>
 
 const PATIENCE_MS = 10_000
-const runProgram: RunProgram = async (command, args) =>
-  (await promisify(execFile)(command, args, { timeout: PATIENCE_MS, windowsHide: true, encoding: 'utf8' })).stdout
+const runProgram: RunProgram = async (command, args, env) =>
+  (await promisify(execFile)(command, args, { timeout: PATIENCE_MS, windowsHide: true, encoding: 'utf8', env })).stdout
 
 export const proxyFromEnvironment = (env: Environment): string | null =>
   env.HTTPS_PROXY || env.https_proxy || env.ALL_PROXY || env.all_proxy || null
@@ -30,11 +31,17 @@ export function proxyInWinHttp(settings: string): string | null {
   return found ? asProxyAddress(found[1]!) : null
 }
 
+export const PERSONAL_PROXY = String.raw`
+$target = [Uri] $env:FS_TARGET
+$proxy = [Net.WebRequest]::GetSystemWebProxy()
+if (-not $proxy.IsBypassed($target)) { $proxy.GetProxy($target).AbsoluteUri }
+`
+
 async function onWindows(target: string, run: RunProgram): Promise<string | null> {
-  const ask = `$t=[Uri]'${target}';$p=[Net.WebRequest]::GetSystemWebProxy();if(-not $p.IsBypassed($t)){$p.GetProxy($t).AbsoluteUri}`
-  const personal = (await run('powershell', ['-NoProfile', '-NonInteractive', '-Command', ask]).catch(() => '')).trim()
+  const { command, args, env } = powershellCall(PERSONAL_PROXY, { FS_TARGET: target })
+  const personal = (await run(command, args, env).catch(() => '')).trim()
   if (personal && new URL(target).host !== new URL(personal).host) return asProxyAddress(personal)
-  return proxyInWinHttp(await run('netsh', ['winhttp', 'show', 'proxy']).catch(() => ''))
+  return proxyInWinHttp(await run(system32('netsh.exe'), ['winhttp', 'show', 'proxy']).catch(() => ''))
 }
 
 /** The proxy this computer is set to use for `target`, asked of the operating system. */

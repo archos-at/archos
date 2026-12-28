@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useMemo, useState, type JSX } from 'react'
-import { Check, ChevronsUpDown, Plus } from 'lucide-react'
+import { ArrowRight, Check, ChevronsUpDown, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -16,7 +16,7 @@ export interface ProjectPickerProps {
   folder: FolderToLink
   chosen: ProjectChoice | null
   projects: readonly ExistingProject[]
-  onChoose: (project: ProjectChoice) => void
+  onChoose: (project: ProjectChoice | null) => void
 }
 
 export function ProjectPicker({ folder, chosen, projects, onChoose }: ProjectPickerProps): JSX.Element {
@@ -29,28 +29,24 @@ export function ProjectPicker({ folder, chosen, projects, onChoose }: ProjectPic
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant={chosen ? 'secondary' : 'ghost'}
+          variant="ghost"
           size="sm"
           role="combobox"
           aria-expanded={open}
           aria-controls={list}
           aria-label={named ? t('matching.chosenFor', { folder: folder.name, project: named }) : t('matching.chooseFor', { folder: folder.name })}
-          className={cn('w-full min-w-0 justify-between', !chosen && 'text-muted-foreground @max-xl:-ml-4')}
+          className={cn('max-w-full min-w-0 justify-start gap-2 px-2.5 @xl:-ml-2.5', !chosen && 'text-muted-foreground')}
           data-attr="file-server-project-choose"
           data-testid="file-server-project-choose"
         >
-          {chosen && !isExisting(chosen) ? (
-            <>
-              <Plus className="size-3.5!" aria-hidden />
-              <span className="min-w-0 flex-1 truncate text-left">{t('matching.newProjectShort')}</span>
-            </>
-          ) : (
-            <span className="min-w-0 flex-1 truncate text-left">{chosen?.name ?? t('matching.choose')}</span>
-          )}
+          <span className="text-muted-foreground flex w-3.5 shrink-0 justify-center" aria-hidden>
+            {chosen && (isExisting(chosen) ? <ArrowRight className="size-3.5!" /> : <Plus className="size-3.5!" />)}
+          </span>
+          <span className="min-w-0 truncate">{chosen ? (isExisting(chosen) ? chosen.name : t('matching.newProjectShort')) : t('matching.choose')}</span>
           <ChevronsUpDown className="text-muted-foreground size-3.5!" aria-hidden />
         </Button>
       </PopoverTrigger>
-      <PopoverContent id={list} align="start" className="w-(--radix-popover-trigger-width) min-w-72 p-0">
+      <PopoverContent id={list} align="start" className="w-80 max-w-[calc(100vw-2rem)] p-0">
         <ProjectList
           folder={folder}
           chosen={chosen}
@@ -96,6 +92,13 @@ function ProjectList({ folder, chosen, projects, onChoose }: ProjectPickerProps)
       <CommandInput value={query} onValueChange={setQuery} placeholder={t('matching.searchProject')} />
       <CommandList>
         {!isFresh && <CommandEmpty>{t('matching.noProject')}</CommandEmpty>}
+        {!searching && chosen && (
+          <CommandGroup>
+            <CommandItem value="none" className="text-muted-foreground" onSelect={() => onChoose(null)} data-testid="file-server-project-none">
+              {t('matching.leaveOut')}
+            </CommandItem>
+          </CommandGroup>
+        )}
         {likely.length > 0 && <CommandGroup heading={t('matching.suggested')}>{likely.map(row)}</CommandGroup>}
         {!searching && making}
         {others.length > 0 && <CommandGroup>{others.map(row)}</CommandGroup>}

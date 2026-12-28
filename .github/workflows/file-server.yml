@@ -85,7 +85,9 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: node build/build.mjs --for all --build "$BUILD_NUMBER"
       - name: Build three releases to install, change to and fall back from
-        run: for system in windows-x64 macos-arm64 macos-x64; do node build/test-releases.mjs --for "$system" --out "test-releases/$system"; done
+        run: |
+          node build/test-releases.mjs --for windows-x64 --out test-releases/windows-x64
+          node build/test-releases.mjs --for macos-arm64 --for macos-x64 --out test-releases/macos
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: file-server-programs
@@ -102,15 +104,8 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-releases-macos-arm64
-          path: apps/file-server/test-releases/macos-arm64
-          retention-days: 1
-          compression-level: 1
-          if-no-files-found: error
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: test-releases-macos-x64
-          path: apps/file-server/test-releases/macos-x64
+          name: test-releases-macos
+          path: apps/file-server/test-releases/macos
           retention-days: 1
           compression-level: 1
           if-no-files-found: error
@@ -174,9 +169,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { runner: macos-15, system: macos-arm64 }
-          - { runner: macos-15-intel, system: macos-x64 }
+        runner: [macos-15, macos-15-intel]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -188,11 +181,11 @@ jobs:
       - run: bun install --frozen-lockfile
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: test-releases-${{ matrix.system }}
+          name: test-releases-macos
           path: apps/file-server/dist/test-releases
       - name: A data folder somebody without administrator rights prepared is not trusted
         run: sudo env "PATH=$PATH" node tests/e2e/prepared.ts --releases dist/test-releases
-      - name: A double-click on the app opens the setup
+      - name: A double-click on the app asks for an administrator, and opens the setup without one
         run: node tests/e2e/window.ts --release dist/test-releases/1
       - name: Install it for the computer, kill it, update it, let it go back and remove it
         run: sudo env "PATH=$PATH" node tests/e2e/installed.ts --releases dist/test-releases
@@ -270,33 +263,41 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 15
     environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && 'file-server-release' || '' }}
+    permissions:
+      contents: read
+      id-token: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: file-server-programs
           path: apps/file-server/dist
-      - name: Sign it, when there is a certificate
-        if: github.event_name != 'pull_request'
+      - name: Say that it is not signed
+        if: vars.WINDOWS_SIGNING_ACCOUNT == ''
+        run: Write-Host '::notice::No signing account (WINDOWS_SIGNING_ACCOUNT), so Windows warns before it starts the setup'
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        if: vars.WINDOWS_SIGNING_ACCOUNT != ''
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        if: vars.WINDOWS_SIGNING_ACCOUNT != ''
+        with:
+          endpoint: ${{ vars.WINDOWS_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.WINDOWS_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.WINDOWS_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\apps\file-server\dist
+          files-folder-filter: exe
+      - name: It starts, names its version, and Windows trusts it when it was signed
         env:
-          CERTIFICATE: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
-          PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+          SIGNED: ${{ vars.WINDOWS_SIGNING_ACCOUNT != '' }}
         run: |
-          if (-not $env:CERTIFICATE) { Write-Host '::notice::No signing certificate, so Windows warns before it starts the setup'; exit 0 }
-          $file = Join-Path $env:RUNNER_TEMP 'signing.pfx'
-          [IO.File]::WriteAllBytes($file, [Convert]::FromBase64String($env:CERTIFICATE))
-          $password = ConvertTo-SecureString $env:PASSWORD -AsPlainText -Force
-          $certificate = Import-PfxCertificate -FilePath $file -CertStoreLocation Cert:\CurrentUser\My -Password $password
-          Remove-Item $file
-          $env:SIGNING_THUMBPRINT = $certificate.Thumbprint
-          ../archicad-addon/tools/sign.ps1 (Get-ChildItem dist/*.exe).FullName
-      - name: It starts, and names its version
-        run: |
-          $said = & (Get-ChildItem dist/*.exe).FullName --version
+          $program = (Get-ChildItem dist/*.exe).FullName
+          $said = & $program --version
           $version = (Get-Content -Raw dist/programs.json | ConvertFrom-Json).version
           if ("$said" -notlike "*$version*") { throw "It says '$said', not $version" }
+          $signature = Get-AuthenticodeSignature $program
+          if ($env:SIGNED -eq 'true' -and $signature.Status -ne 'Valid') { throw "Its signature is $($signature.Status): $($signature.StatusMessage)" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: file-server-windows
@@ -305,9 +306,86 @@ jobs:
           compression-level: 1
           if-no-files-found: error
 
+  mac-programs:
+    name: Sign the Mac programs
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 45
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && 'file-server-release' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: file-server-programs
+          path: apps/file-server/dist
+      - name: Import the signing certificate, when there is one
+        id: signing
+        if: github.event_name != 'pull_request'
+        env:
+          CERTIFICATE: ${{ secrets.MACOS_SIGNING_P12_BASE64 }}
+          PASSWORD: ${{ secrets.MACOS_SIGNING_P12_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY_BASE64 }}
+        run: |
+          if [ -z "$CERTIFICATE" ] || [ -z "$NOTARY_KEY" ]; then
+            echo "::notice::No signing certificate or no notary key, so a Mac opens the app only after it is allowed in the system settings"
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(uuidgen)"
+          printf '%s' "$CERTIFICATE" | base64 -D > "$RUNNER_TEMP/signing.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -P "$PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/signing.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
+          identity="$(security find-identity -v "$keychain" | sed -n 's/.*"\(Developer ID Application: .*\)".*/\1/p' | sed -n 1p)"
+          test -n "$identity"
+          echo "identity=$identity" >> "$GITHUB_OUTPUT"
+      - name: Sign the programs and the app, and have them notarized
+        if: steps.signing.outputs.identity != ''
+        env:
+          IDENTITY: ${{ steps.signing.outputs.identity }}
+          NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+        run: |
+          work="$RUNNER_TEMP/notary"
+          archive="$(ls dist/file-server-macos-*.app.zip)"
+          ditto -xk "$archive" "$work"
+          app="$(ls -d "$work"/*.app)"
+          codesign --force --timestamp --options runtime --identifier file-server --entitlements build/macos-entitlements.plist --sign "$IDENTITY" \
+            dist/file-server-macos-arm64-* dist/file-server-macos-x64-* "$app"
+          cp dist/file-server-macos-arm64-* dist/file-server-macos-x64-* "$work"
+          ditto -c -k "$work" "$RUNNER_TEMP/notary.zip"
+          printf '%s' "$NOTARY_KEY" | base64 -D > "$RUNNER_TEMP/notary.p8"
+          xcrun notarytool submit "$RUNNER_TEMP/notary.zip" --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait
+          rm "$RUNNER_TEMP/notary.p8"
+          xcrun stapler staple "$app"
+          spctl --assess --type execute --verbose "$app"
+          rm "$archive"
+          ditto -c -k --keepParent "$app" "$archive"
+      - name: They are whole, and the app starts and holds the program for both kinds of Mac
+        run: |
+          ditto -xk dist/file-server-macos-*.app.zip "$RUNNER_TEMP/app"
+          program="$(ls -d "$RUNNER_TEMP"/app/*.app)"
+          codesign --verify --strict --verbose dist/file-server-macos-arm64-* dist/file-server-macos-x64-* "$program"
+          lipo "$program/Contents/MacOS/file-server" -verify_arch arm64 x86_64
+          "$program/Contents/MacOS/file-server" --version | grep -F "$(jq -r .version dist/programs.json)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: file-server-macos
+          path: apps/file-server/dist/file-server-macos-*
+          retention-days: 7
+          compression-level: 1
+          if-no-files-found: error
+
   release:
     name: Release
-    needs: [test, build, windows-program, installed-windows, installed-macos, installed-linux, container]
+    needs: [test, build, windows-program, mac-programs, installed-windows, installed-macos, installed-linux, container]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && 'file-server-release' || '' }}
@@ -328,6 +406,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: file-server-windows
+          path: apps/file-server/dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: file-server-macos
           path: apps/file-server/dist
       - name: Name every file in a signed release
         env:
@@ -401,6 +483,15 @@ jobs:
           done
           docker manifest create "$image" "$image-arm64" "$image-x64"
           docker manifest push "$image"
+      - name: Load its description the way a NAS does, without signing in
+        env:
+          PACKAGES: ${{ github.server_url }}/orgs/${{ github.repository_owner }}/packages
+        run: |
+          image="$(jq -r .payload dist/release.json | base64 -d | jq -r .image)"
+          if ! DOCKER_CONFIG="$(mktemp -d)" docker manifest inspect "$image" > /dev/null; then
+            echo "::error title=A NAS cannot load the container image::$image is not public. Open $PACKAGES, the package file-server, Package settings, Change visibility, Public. That is needed once; then run this job again."
+            exit 1
+          fi
       - name: Publish it under its version and as the newest develop build
         env:
           GH_TOKEN: ${{ github.token }}
@@ -421,7 +512,7 @@ jobs:
           gh release upload file-server-develop --repo "$REPOSITORY" --clobber "${files[@]}"
           gh release upload file-server-develop --repo "$REPOSITORY" --clobber dist/release.json
           for name in $before; do
-            if [ "$name" != release.json ] && ! printf '%s\n' "${files[@]##*/}" | grep -qxF "$name"; then
+            if [[ " release.json ${files[*]##*/} " != *" $name "* ]]; then
               gh release delete-asset file-server-develop "$name" --repo "$REPOSITORY" --yes
             fi
           done

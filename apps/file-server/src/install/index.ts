@@ -1,12 +1,15 @@
-import { type Managed, PLACES, type Scope, scopeHere } from './places.ts'
+import { type Managed, PLACES, type Scope, scopeHere, servesOnlyOnePerson } from './places.ts'
 import { installOnLinux, removeFromLinux, renewOnLinux } from './linux.ts'
 import { refuseAnother, servesHere } from './served.ts'
+import { ELEVATED } from './administrator.ts'
 import { trustedDataFolder } from './trusted-folder.ts'
-import { installOnMac, removeFromMac } from './macos.ts'
+import { installOnMac, onMac, type OnMac, removeFromMac } from './macos.ts'
+import { startedAsAdministrator } from './macos-administrator.ts'
 import { installOnWindows, removeFromWindows } from './windows.ts'
 
 export type { Scope } from './places.ts'
-export { asAdministrator, startHidden } from './administrator.ts'
+export { asAdministrator, startAnew } from './administrator.ts'
+export type { OnMac } from './macos.ts'
 export { supervise } from './supervise.ts'
 export { trustedDataFolder } from './trusted-folder.ts'
 
@@ -16,14 +19,19 @@ export interface InstallOptions {
   scope?: Scope
 }
 
-export async function installService({ account, scope = scopeHere() }: InstallOptions = {}): Promise<{ scope: Scope }> {
+export async function installService({ account, scope = scopeHere() }: InstallOptions = {}): Promise<{ scope: Scope; onMac?: OnMac }> {
   const managed: Managed = { places: PLACES(scope), scope, account }
   refuseAnother(managed.places)
   await trustedDataFolder(managed.places.dataFolder)
   if (process.platform === 'win32') await installOnWindows(managed)
   else if (process.platform === 'darwin') await installOnMac(managed)
   else await installOnLinux(managed)
-  return { scope }
+  return { scope, onMac: onMac(scope) }
+}
+
+export async function setupForEverybody(question: string): Promise<string | null> {
+  if (process.platform !== 'darwin' || servesOnlyOnePerson()) return null
+  return startedAsAdministrator(['setup', ELEVATED, '--no-browser'], question)
 }
 
 export const refuseAnotherService = (): void => refuseAnother(PLACES(scopeHere()))

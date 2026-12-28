@@ -1,8 +1,8 @@
 import { execFile, spawn } from 'node:child_process'
-import { win32 } from 'node:path'
-import { Problem } from '../config/problem.ts'
+import { asProblem, Problem } from '../config/problem.ts'
 import { PRODUCT_NAME, PROGRAM_VERSION } from '../config/product.ts'
 import { thisMachine } from '../config/data-folder.ts'
+import { powershellCall, system32 } from '../config/windows-system.ts'
 import { type Managed, type Places, PUBLISHER, SERVICE_TITLE, WEBSITE } from './places.ts'
 import { placeProgram } from './program-file.ts'
 import { ask, type Ran } from './system.ts'
@@ -47,12 +47,6 @@ export function task({ program, dataFolder }: Pick<Places, 'program' | 'dataFold
 </Task>`
 }
 
-const powershell = (): string => win32.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32\\WindowsPowerShell\\v1.0\\powershell.exe')
-const AS_SCRIPT = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command']
-
-/** Windows PowerShell started below PowerShell 7 would look for its own modules in the other's folders. */
-const cleanEnvironment = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'psmodulepath'))
-
 function values({ places, account }: Managed): Record<string, string> {
   return {
     FS_TITLE: SERVICE_TITLE,
@@ -70,8 +64,10 @@ function values({ places, account }: Managed): Record<string, string> {
 
 const fullName = (name: string): string => (/[\\@]/.test(name) && !name.startsWith('.\\') ? name : `${process.env.COMPUTERNAME ?? '.'}\\${name.replace(/^\.\\/, '')}`)
 
-const run = (script: keyof typeof WINDOWS_SCRIPTS, env: Record<string, string>): Promise<Ran> =>
-  ask(powershell(), [...AS_SCRIPT, WINDOWS_SCRIPTS[script]], env, cleanEnvironment())
+function run(script: keyof typeof WINDOWS_SCRIPTS, given: Record<string, string>): Promise<Ran> {
+  const { command, args, env } = powershellCall(WINDOWS_SCRIPTS[script], given)
+  return ask(command, args, {}, env)
+}
 
 async function must(script: keyof typeof WINDOWS_SCRIPTS, env: Record<string, string>): Promise<void> {
   const { code, said } = await run(script, env)
@@ -86,17 +82,23 @@ function needsAdministrator(places: Places): void {
 export async function installOnWindows(managed: Managed): Promise<void> {
   needsAdministrator(managed.places)
   const env = values(managed)
-  await must('stop', env)
-  await placeProgram(managed.places)
-  await must('install', env)
+  try {
+    await must('stop', env)
+    await placeProgram(managed.places)
+    await must('install', env)
+  } catch (error) {
+    await run('resume', env)
+    throw error
+  }
 }
 
 export async function removeFromWindows(managed: Managed): Promise<void> {
   needsAdministrator(managed.places)
-  const env = values(managed)
-  await must('remove', env)
-  const broom = spawn(powershell(), [...AS_SCRIPT, WINDOWS_SCRIPTS.removeProgram], {
-    env: { ...cleanEnvironment(), ...env },
+  const given = values(managed)
+  await must('remove', given)
+  const { command, args, env } = powershellCall(WINDOWS_SCRIPTS.removeProgram, given)
+  const broom = spawn(command, args, {
+    env,
     cwd: process.env.SystemRoot,
     detached: true,
     stdio: 'ignore',
@@ -113,13 +115,16 @@ export async function isClosedOnWindows(folder: string): Promise<boolean> {
 export function showVersionInApps(version: string): void {
   if (process.platform !== 'win32') return
   const key = `HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${SERVICE_TITLE}`
-  execFile('reg.exe', ['add', key, '/v', 'DisplayVersion', '/d', version, '/f'], { windowsHide: true }, () => {})
+  execFile(system32('reg.exe'), ['add', key, '/v', 'DisplayVersion', '/d', version, '/f'], { windowsHide: true }, () => {})
 }
 
-/** Runs this program again with an administrator's rights; `startHidden` does not wait for its end and gives it no window. */
-export async function elevated(args: readonly string[], how: 'elevate' | 'startHidden' = 'elevate'): Promise<number> {
-  const { code } = await run(how, { FS_PROGRAM: process.execPath, FS_ARGUMENTS: args.map(quoted).join(' ') })
-  if (code === NOT_ALLOWED) throw new Problem('no_rights', { path: process.execPath })
+export type Console = 'Hidden' | 'Normal'
+
+/** Runs this program again with an administrator's rights: for as long as the person takes, or, with a console of its own, without waiting for its end. */
+export async function elevated(asked: readonly string[], console?: Console): Promise<number> {
+  const { command, args, env } = powershellCall(WINDOWS_SCRIPTS[console ? 'start' : 'elevate'], { FS_PROGRAM: process.execPath, FS_ARGUMENTS: asked.map(quoted).join(' '), FS_WINDOW: console ?? '' })
+  const code = await new Promise<number>((ended, failed) => spawn(command, args, { stdio: 'ignore', windowsHide: true, env }).once('error', (error) => failed(asProblem(error))).once('exit', (code) => ended(code ?? 1)))
+  if (code === NOT_ALLOWED) throw new Problem('not_allowed')
   return code
 }
 

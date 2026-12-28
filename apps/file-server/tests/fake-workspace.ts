@@ -18,10 +18,10 @@ export interface FakeWorkspaceOptions {
   tls?: { key: string; cert: string }
 }
 
-/** The workspace's side of contracts/file-server.json in memory: hands out calls, takes answers and files. */
 export class FakeWorkspace {
   readonly syncs: SyncRequest[] = []
   readonly connects: unknown[] = []
+  looks = 0
   readonly received = new Map<string, Buffer>()
   readonly offered = new Map<string, Buffer>()
   readonly answers: { id: string; outcome: Outcome }[] = []
@@ -68,6 +68,12 @@ export class FakeWorkspace {
     await closed
   }
 
+  /** Whoever asked is gone: the program hears of it as the workspace says it, by the call it still works on. */
+  abandon(callId: string): void {
+    this.working.delete(callId)
+    this.wake()
+  }
+
   cutLines(): void {
     for (const socket of this.sockets) socket.destroy()
   }
@@ -110,6 +116,7 @@ export class FakeWorkspace {
     }
     const path = new URL(request.url ?? '/', 'http://fake').pathname
     if (path === '/api/file-server/connection' && request.method === 'POST') return this.connect(request, response)
+    if (path === '/api/file-server/connection' && request.method === 'GET') return this.tellOffice(request, response)
     if (!this.connected || request.headers.authorization !== `Bearer ${this.token}`) return this.reply(response, 401, UNKNOWN_SERVER)
     if (path === '/api/file-server/connection' && request.method === 'DELETE') {
       this.connected = false
@@ -122,6 +129,12 @@ export class FakeWorkspace {
     if (callId && what === 'file' && request.method === 'PUT') return this.receive(callId, request, response)
     if (callId && what === 'file' && request.method === 'GET') return this.offer(callId, response)
     this.reply(response, 404, { error: 'no such place' })
+  }
+
+  private tellOffice(request: IncomingMessage, response: ServerResponse): void {
+    this.looks += 1
+    if (request.headers.authorization !== `Bearer ${this.options.code}`) return this.reply(response, 401, { error: 'This code is not valid.' })
+    this.reply(response, 200, { organizationName: this.options.organizationName })
   }
 
   private async connect(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -140,7 +153,8 @@ export class FakeWorkspace {
     const until = Date.now() + asked.waitSeconds * 1000
     let gone = false
     response.on('close', () => (gone = true))
-    while (!gone && this.connected && (this.waiting.length === 0 || asked.free === 0) && Date.now() < until) {
+    const abandoned = () => asked.workingOn.filter((id) => !this.working.has(id))
+    while (!gone && this.connected && abandoned().length === 0 && (this.waiting.length === 0 || asked.free === 0) && Date.now() < until) {
       const woken = new Promise<void>((resolve) => (this.wake = resolve))
       await Promise.race([woken, sleep(Math.min(200, until - Date.now()))])
     }
@@ -148,7 +162,7 @@ export class FakeWorkspace {
     if (!this.connected) return this.reply(response, 401, UNKNOWN_SERVER)
     const handed = this.waiting.splice(0, asked.free)
     for (const question of handed) this.working.set(question.id, question)
-    this.reply(response, 200, { calls: handed.map(({ answered: _, ...call }) => call), update: this.update })
+    this.reply(response, 200, { calls: handed.map(({ answered: _, ...call }) => call), abandoned: abandoned(), update: this.update })
   }
 
   private async take(callId: string, request: IncomingMessage, response: ServerResponse): Promise<void> {

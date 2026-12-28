@@ -4,8 +4,6 @@ export const filesHref = (projectId: string): string => `/app/projects/${encodeU
 
 export const serverPlaceHref = (projectId: string): string => `${filesHref(projectId)}/server`
 
-export const askHref = (projectId: string, question: string): string => `/app/projects/${encodeURIComponent(projectId)}/chat?new=1&ask=${encodeURIComponent(question)}`
-
 export const pathSteps = (path: string): string[] => path.split('/').filter(Boolean)
 
 export const lastStep = (path: string): string => pathSteps(path).at(-1) ?? path

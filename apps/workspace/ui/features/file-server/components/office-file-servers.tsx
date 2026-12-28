@@ -16,6 +16,7 @@ import { useLoaded } from '../hooks/use-loaded'
 import { useOfficeEvents } from '../hooks/use-office-events'
 import { ConnectDialog } from './connect-dialog'
 import { MatchingCard } from './matching-card'
+import { OpenInvitations } from './open-invitations'
 import { ServerCard } from './server-card'
 
 const READ_EVERY_MS = 15_000
@@ -34,25 +35,29 @@ export function OfficeFileServers({ initial = null }: { initial?: FileServersVie
     return problem ? <LoadError title={t('loadError')} onRetry={reload} /> : <Skeleton role="status" aria-label={t('loading')} className="h-48 w-full" />
   }
   const connect = (): void => setConnecting(data)
+  const openLinks = <OpenInvitations open={data.invitations} onChanged={reload} />
   return (
     <div ref={root} tabIndex={-1} className="flex flex-col gap-6 outline-none!" data-testid="office-file-servers">
       {data.servers.length === 0 ? (
-        <Card>
-          <CardContent>
-            <EmptyState
-              variant="bare"
-              icon={Server}
-              title={t('intro.title')}
-              description={t('intro.description')}
-              action={
-                <Button type="button" onClick={connect} data-attr="file-server-connect-start" data-testid="file-server-connect-start">
-                  {t('intro.connect')}
-                </Button>
-              }
-              data-testid="file-server-intro"
-            />
-          </CardContent>
-        </Card>
+        <>
+          <Card>
+            <CardContent>
+              <EmptyState
+                variant="bare"
+                icon={Server}
+                title={t('intro.title')}
+                description={t('intro.description')}
+                action={
+                  <Button type="button" onClick={connect} data-attr="file-server-connect-start" data-testid="file-server-connect-start">
+                    {t('intro.connect')}
+                  </Button>
+                }
+                data-testid="file-server-intro"
+              />
+            </CardContent>
+          </Card>
+          {openLinks}
+        </>
       ) : (
         <>
           {data.servers.map((server) => (
@@ -66,6 +71,7 @@ export function OfficeFileServers({ initial = null }: { initial?: FileServersVie
               }}
             />
           ))}
+          {openLinks}
           <MatchingCard ref={matching} servers={data.servers} picked={picked} onPick={setPicked} onChanged={reload} />
           <Button type="button" variant="ghost" className="text-muted-foreground -mt-2 self-start" onClick={connect} data-attr="file-server-connect-another" data-testid="file-server-connect-another">
             <Plus aria-hidden />
@@ -78,7 +84,10 @@ export function OfficeFileServers({ initial = null }: { initial?: FileServersVie
           <ConnectDialog
             open={open}
             before={before}
-            onClose={() => setConnecting(null)}
+            onClose={() => {
+              setConnecting(null)
+              void reload()
+            }}
             onConnected={replace}
             onArrived={({ id }) => {
               setPicked(id)

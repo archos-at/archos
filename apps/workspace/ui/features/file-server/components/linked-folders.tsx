@@ -10,10 +10,10 @@ import { SuggestionPanel } from '@/components/ui/suggestion-panel'
 import { WhileOpen } from '@/components/ui/while-open'
 import { FileGrid, FolderName, readStored, writeStored } from '@/features/documents'
 import { useMounted } from '@/hooks/use-mounted'
-import { useLocale, useTranslations } from '@/i18n'
+import { useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import type { LinkedFolder } from '@/lib/file-server/wire'
-import { CLAUSE_JOIN, formatMoment } from '@/lib/format'
+import { CLAUSE_JOIN } from '@/lib/format'
 import { serverHref } from '@/shared/navigation/server-href'
 import { useAhead } from '../hooks/use-ahead'
 import type { FoldersNow } from '../hooks/use-linked-folders'
@@ -58,7 +58,7 @@ export function LinkedFolders({ projectId, projectName, place, now: { folders, r
           </div>
           <FileGrid className={WHOLE_NAMES}>
             {folders.map((folder) => (
-              <FolderTile key={folder.path} projectId={projectId} folder={folder} namesServer={severalServers} onUnlink={place.mayLink ? () => setLeaving(folder) : null} />
+              <FolderTile key={folder.path} projectId={projectId} folder={folder} told={{ server: severalServers, place: folders.length > 1 }} onUnlink={place.mayLink ? () => setLeaving(folder) : null} />
             ))}
           </FileGrid>
         </section>
@@ -121,18 +121,17 @@ function LinkOffer({ projectId, serverName, onLink }: { projectId: string; serve
 interface FolderTileProps {
   projectId: string
   folder: LinkedFolder
-  /** The project has folders of more than one server. */
-  namesServer: boolean
+  /** What tells this folder from the project's others. */
+  told: { server: boolean; place: boolean }
   onUnlink: (() => void) | null
 }
 
-function FolderTile({ projectId, folder, namesServer, onUnlink }: FolderTileProps): JSX.Element {
+function FolderTile({ projectId, folder, told, onUnlink }: FolderTileProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
-  const { locale } = useLocale()
   const away = isAway(folder)
   const ahead = useAhead(() => readAhead(projectId, folder.path))
   const above = pathSteps(folder.folder).slice(0, -1).join(' / ')
-  const whereabouts = [namesServer ? folder.serverName : null, above].filter(Boolean).join(CLAUSE_JOIN)
+  const whereabouts = [told.server && folder.serverName, told.place && above].filter(Boolean).join(CLAUSE_JOIN) || t('place.always')
   return (
     <div className="group min-w-0 p-1.5 phone:py-1" data-testid="server-folder" data-away={away || undefined}>
       <div
@@ -146,14 +145,12 @@ function FolderTile({ projectId, folder, namesServer, onUnlink }: FolderTileProp
           {away ? (
             <p className="text-muted-foreground mt-0.5 flex items-start gap-1 text-xs">
               <TriangleAlert className="text-warning mt-0.5 size-3 shrink-0" aria-hidden />
-              {folder.awaySince ? t('place.awayShort', { since: formatMoment(folder.awaySince, locale) }) : t(folder.problem === 'not_shared' ? 'place.notSharedShort' : 'server.folderUnreachable')}
+              {folder.awaySince ? t('place.awayShort') : t(folder.problem === 'not_shared' ? 'place.notSharedShort' : 'server.folderUnreachable', { folder: folder.name })}
             </p>
           ) : (
-            whereabouts && (
-              <p className="text-muted-foreground mt-0.5 truncate text-xs" title={t('place.location', { server: folder.serverName, folder: folder.folder })}>
-                {whereabouts}
-              </p>
-            )
+            <p className="text-muted-foreground mt-0.5 truncate text-xs" title={t('place.location', { server: folder.serverName, folder: folder.folder })}>
+              {whereabouts}
+            </p>
           )}
         </div>
         <Link href={serverHref(projectId, folder.path)} aria-label={t('place.openFolder', { name: folder.name })} className="rounded-surface focus-visible:ring-ring/50 absolute inset-0 focus-visible:ring-2" data-attr="server-folder-open" />

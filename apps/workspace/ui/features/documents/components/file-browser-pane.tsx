@@ -28,6 +28,7 @@ import { BriefSliceListing } from './file-browser-slice-listing'
 import { FilingViewBar } from './filing-bar'
 import { WAITS_FOR_THE_ORDER } from './file-list-layout'
 import { FileListView } from './file-list-view'
+import { SectionLabel } from '@/components/ui/section-label'
 import { FoldersThenFiles } from './folders-then-files'
 import { LevelFolder } from './level-folder'
 import { ListingEndRoom } from './listing-end-room'
@@ -474,6 +475,7 @@ export function FileBrowserPane({
           folderTile={(folder, asRow) => folderTile(folder, asRow, true)}
           whereOf={(folderId) => place?.of(folderId)}
           beside={searchFolderId === null ? beside?.search(query.trim()) : undefined}
+          heading={searchFolderId === null ? beside?.heading : undefined}
         />
       ) : slice ? (
         <BriefSliceListing
@@ -508,6 +510,11 @@ export function FileBrowserPane({
           {...levelTransition(navDirection, 16)}
           className={CONTENT_MAX}
         >
+            {beside && !currentFolderId && (
+              <SectionLabel as="h2" className="px-4 pt-6" data-testid="files-own-heading">
+                {beside.heading}
+              </SectionLabel>
+            )}
             {(orderedFiles.length > 0 || (folderNav && childFolders.length > 0)) && (
               <FileListView
                 folderRows={folderNav && childFolders.length > 0 ? childFolders.map((folder) => <Fragment key={folder.id}>{folderTile(folder, true)}</Fragment>) : undefined}
@@ -543,6 +550,7 @@ export function FileBrowserPane({
                 folderTile={(folder) => folderTile(folder, false)}
                 fileCard={fileCard}
                 foldersTestId="folder-tiles"
+                heading={currentFolderId ? undefined : beside?.heading}
               />
             </div>
             {pagingFooter}

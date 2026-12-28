@@ -577,3 +577,18 @@ it('a help page is read whole: when it helps, every step and where it opens', ()
   for (const said of [read.summary, read.when[0], ...read.steps, read.ask, read.opens, read.href, 'docs.measure_rooms']) expect(text).toContain(said)
   expect(text).not.toContain('Not shown')
 })
+
+describe('the office’s file servers', () => {
+  const server = { id: 'server-1', name: 'SRV-BUERO', platform: 'windows', version: '1', connected: true, folders: [], links: [] }
+
+  it('come with the links that still connect one, and the id to withdraw each', () => {
+    const text = printed('file-servers-get', { servers: [server], installers: [], invitations: [{ id: 'f'.repeat(64), madeBy: 'Anna Berger', expiresAt: '2027-01-04T10:00:00.000Z' }] })
+    expect(text).toContain('open links to connect a server (1):')
+    expect(text).toContain('f'.repeat(64))
+    expect(text).toContain('Anna Berger')
+  })
+
+  it('say nothing of links when none is open', () => {
+    expect(printed('file-servers-get', { servers: [server], installers: [], invitations: [] })).not.toContain('open links')
+  })
+})

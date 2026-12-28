@@ -11084,8 +11084,8 @@
     "/api/projects/{id}/server-files/keep": {
       "post": {
         "operationId": "server-files-keep",
-        "summary": "Keep files of the office’s server in the project",
-        "description": "Keeps files of the office’s own server in the project, by the `/server/…` paths files-browse printed, optionally into `folderId`. For an answer: the one to three it rests on, unasked. More than ten: first show the person the list, each file with its reason, and send `confirmed: true` after their yes. Offers, price lists, contracts, fees, wages and personnel files only when they ask for that very file. The server keeps its files as they are. Answers per file `status`: `kept`, `already_there` (unchanged since it was kept), `new_version` (it changed on the server) or `failed` with a `reason`; one failure never fails the others. Each has its `documentId`; follow the reading with document-get `view: status`. Needs project:documents:write.",
+        "summary": "Copy files of the office’s server into the project",
+        "description": "Copies files of the office’s own server into the project, by the `/server/…` paths files-browse printed, optionally into `folderId`. A file of the same name that lies elsewhere now becomes the next version of `documentId` (one path); a new index under another name is copied without it. For an answer: the one to three it rests on, unasked. More than ten: first show the person the list, each file with its reason, and send `confirmed: true` after their yes. Offers, price lists, contracts, fees, wages and personnel files only when they ask for that very file. The server keeps its files as they are. Answers per file `status`: `kept`, `already_there` (unchanged since it was copied), `new_version` (it changed on the server) or `failed` with a `reason`; one failure never fails the others. Each has its `documentId`; follow the reading with document-get `view: status`. Needs project:documents:write.",
         "tags": [
           "documents"
         ],
@@ -11119,6 +11119,18 @@
                     }
                   },
                   "folderId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "documentId": {
+                    "description": "Only with one path: the document of the project this file becomes the next version of.",
                     "anyOf": [
                       {
                         "type": "string",
@@ -11167,7 +11179,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Keep files of the office’s server in the project",
+          "title": "Copy files of the office’s server into the project",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,
@@ -15732,7 +15744,7 @@
       "delete": {
         "operationId": "server-folder-unlink",
         "summary": "Unlink a folder of the office’s server from a project",
-        "description": "The project no longer looks into this folder. Nothing on the server changes, and what was kept in the project stays there. `serverId` and `folder` come from folder-list `view: server-linked`. Only an administrator of the office unlinks.",
+        "description": "The project no longer looks into this folder. Nothing on the server changes, and copies in the project stay. `serverId` and `folder` come from folder-list `view: server-linked`. Only an administrator of the office unlinks.",
         "tags": [
           "folders"
         ],
@@ -33223,6 +33235,7 @@
                 "document.review_decided",
                 "document.mentioned",
                 "cad.computer_outdated",
+                "file_server.connected_by_link",
                 "decision.confirm_requested",
                 "decision.answered"
               ]
@@ -46891,7 +46904,7 @@
       "delete": {
         "operationId": "file-server-disconnect",
         "summary": "Disconnect one of the office’s file servers",
-        "description": "The server’s access is dead at once and every project loses its folders on it. Nothing on the server changes, and what was kept in projects stays. It comes back only when an administrator connects it anew and links its folders again. Needs an administrator of the office.",
+        "description": "The server’s access is dead at once and every project loses its folders on it. Nothing on the server changes, and copies in projects stay. It comes back only when an administrator connects it anew and links its folders again. Needs an administrator of the office.",
         "tags": [
           "organization"
         ],
@@ -46943,11 +46956,67 @@
         }
       }
     },
+    "/api/organization/file-servers/invitations/{invitationId}": {
+      "delete": {
+        "operationId": "file-server-invitation-withdraw",
+        "summary": "Withdraw an open link to connect a file server",
+        "description": "Nobody can connect a file server with this link any more. A server that was connected with it stays connected: that ends with `act: file-server-end`. No agent makes a new link, a person does. Needs an administrator of the office.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "The link’s id, from `invitations` of organization-get `view: file-servers`."
+            },
+            "description": "The link’s id, from `invitations` of organization-get `view: file-servers`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-sensitivity": "access",
+        "x-mcp-annotations": {
+          "title": "Withdraw an open link to connect a file server",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/organization/file-servers": {
       "get": {
         "operationId": "file-servers-get",
         "summary": "List the office’s own file servers that are connected",
-        "description": "Every file server the office connected: name, system, when it was last seen and whether it is reachable now, the folders it shares, how far its files are read, and which folder is linked to which project. A person connects one at the server itself, with a code from the office’s settings: no agent makes that code. Needs an administrator of the office.",
+        "description": "Every file server the office connected: name, system, when it was last seen and whether it is reachable now, the folders it shares, how far its files are read, and which folder is linked to which project; and `invitations`, the links that still connect one, with who made each and until when it holds, never the link itself. A person connects a server, with a code or a link from the office’s settings: no agent makes either. Needs an administrator of the office.",
         "tags": [
           "organization"
         ],

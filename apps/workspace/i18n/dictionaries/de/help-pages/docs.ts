@@ -53,7 +53,7 @@ export const docs: typeof en.helpPages.features.docs = {
     steps: [
       'Die Administration verbindet unter Organisation den Büroserver und ordnet den Ordner dem Projekt zu.',
       'Öffnen Sie im Projekt [[nav.sections.files]]. Unter [[fileServer.place.heading]] stehen die Ordner des Projekts.',
-      'Mit [[fileServer.place.keep]] übernehmen Sie eine Datei, die Sie im Projekt brauchen.',
+      'Öffnen Sie eine Datei, die Sie im Projekt brauchen, oder haken Sie mehrere an. Dann wählen Sie [[fileServer.place.keep]].',
     ],
     ask: 'Such auf dem Büroserver, was zur Tragfähigkeit der Decken vereinbart wurde.',
   },

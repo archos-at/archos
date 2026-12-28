@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { keepServerFiles, type ServerEntry } from '@/adapters/api/file-server-client'
+import { fileIntoProject, type ServerEntry } from '@/adapters/api/file-server-client'
 import { documentFilesHref } from '@/features/documents'
 import { useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
@@ -20,7 +20,7 @@ export function useKeep(projectId: string): Keeping {
     const asked = new Map(entries.map((entry) => [entry.path, entry]))
     setRunning((now) => new Set([...now, ...asked.keys()]))
     try {
-      const { files } = await keepServerFiles(projectId, { paths: [...asked.keys()] })
+      const { files } = await fileIntoProject(projectId, { paths: [...asked.keys()] })
       setResults((now) => new Map([...now, ...files.map((file) => [file.path, { file, size: asked.get(file.path)?.size, modified: asked.get(file.path)?.modified }] as const)]))
       const there = files.find(({ documentId }) => documentId !== null)
       const say = toldOf(files, (sentence, about) => t(sentence, about))

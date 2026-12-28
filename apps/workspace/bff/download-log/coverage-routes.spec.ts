@@ -114,6 +114,7 @@ const ROUTES: Record<string, RouteDisposition> = {
     exempt:
       'the A2A server answers with JSON-RPC text: an ask, its answer text and the names of documents the agent filed, read through the ask routes as the person (lib/a2a/request-handler.ts); it never hands a file’s bytes.',
   },
+  'file-server/invitation/[system]/route.ts': { exempt: 'hands out the published program for the office’s own server, or leads back to its page; none of an organization’s files.' },
   'v1/[...path]/route.ts': { exempt: 'proxy of the allowlisted JSON endpoints of the agent service (lib/proxy/v1-allowlist); no file bytes.' },
   'knowledge-base/documents/[fileName]/route.ts': { exempt: 'the platform’s shared knowledge base (norms), served from the agent service; not an organization’s document.' },
   'platform/knowledge/documents/[fileName]/route.ts': { exempt: 'the platform operator’s read of the same shared knowledge base, released or not; not an organization’s document.' },

@@ -42,6 +42,9 @@ const sharedFolders = z.array(sharedFolderSchema).max(100).refine(uniquelyNamed,
 export const readingProgressSchema = z.object({ files: count, read: count, withoutText: count, waiting: count })
 export type ReadingProgress = z.infer<typeof readingProgressSchema>
 
+export const officeResponseSchema = z.object({ organizationName: z.string() })
+export type OfficeResponse = z.infer<typeof officeResponseSchema>
+
 export const connectRequestSchema = z.object({
   protocol: z.literal(FILE_SERVER_PROTOCOL),
   code: z.string().max(60),
@@ -78,7 +81,7 @@ export const fileServerCallSchema = z.object({
 export type FileServerCallRequest = z.infer<typeof fileServerCallSchema>
 export const programUpdateSchema = z.object({ version: text(40), url: z.url(), sha256: z.string(), signature: z.string() })
 export type ProgramUpdate = z.infer<typeof programUpdateSchema>
-export const syncResponseSchema = z.object({ calls: z.array(fileServerCallSchema), update: programUpdateSchema.nullable() })
+export const syncResponseSchema = z.object({ calls: z.array(fileServerCallSchema), abandoned: z.array(z.guid()), update: programUpdateSchema.nullable() })
 export type SyncResponse = z.infer<typeof syncResponseSchema>
 
 export const CALL_ERROR_CODES = ['not_found', 'refused', 'invalid', 'exists', 'unreachable', 'timeout', 'internal'] as const
@@ -124,7 +127,7 @@ export const toolInputSchemas = {
     pages: z.string().regex(/^\s*\d+(\s*-\s*\d+)?(\s*,\s*\d+(\s*-\s*\d+)?)*\s*$/, 'Pages are written as 3, 3-5 or 3,7,11.').max(400).optional(),
     max_characters: z.number().int().min(1).max(FILE_SERVER_LIMITS.readCharacters).optional(),
   }),
-  send: z.object({ folder: path, path, max_bytes: z.number().int().min(1) }),
+  send: z.object({ folder: path, path, max_bytes: z.number().int().min(1), fingerprint: z.boolean().optional() }),
   save: z.object({ folder: path, path, size: count, sha256: z.string() }),
 } as const
 
@@ -168,7 +171,7 @@ export const foldersToLinkQuery = z.object({ path: z.string().max(PATH_CHARACTER
 export const serverFileQuery = z.object({ path: serverPathSchema })
 
 export const KEEP_PATHS = 50
-export const keepRequestSchema = z.object({ paths: z.array(serverPathSchema).min(1).max(KEEP_PATHS), folderId: z.uuid().nullish() })
+export const keepRequestSchema = z.object({ paths: z.array(serverPathSchema).min(1).max(KEEP_PATHS), folderId: z.uuid().nullish(), documentId: z.uuid().nullish().describe('Only with one path: the document of the project this file becomes the next version of.') })
 export type KeepRequest = z.infer<typeof keepRequestSchema>
 
 export type KeptStatus = 'kept' | 'already_there' | 'new_version' | 'failed'
@@ -239,6 +242,7 @@ export interface FileServerInstaller {
   system: FileServerPlatform
   version: string
   href: string | null
+  systemWarns: boolean
   script: { url: string; sha256: string } | null
 }
 
@@ -247,9 +251,27 @@ export interface FileServerOffer {
   containerImage: string | null
 }
 
+export interface FileServerInvitation extends FileServerOffer {
+  organizationName: string
+  invitedBy: { name: string | null; email: string }
+  expiresAt: string
+}
+
+export interface OpenInvitation {
+  id: string
+  madeBy: string | null
+  expiresAt: string
+}
+
 export interface FileServersView extends FileServerOffer {
   servers: FileServerView[]
+  invitations: OpenInvitation[]
 }
+
+export const invitationParams = z.object({ invitationId: z.string().regex(/^[0-9a-f]{64}$/) })
+
+export const codeRequestSchema = z.object({ asLink: z.boolean().default(false) })
+export type CodeRequest = z.infer<typeof codeRequestSchema>
 
 export interface FileServerCode {
   code: string
@@ -271,10 +293,11 @@ export interface FolderToLink {
   likely: LikelyProject[]
 }
 
-/** On a file row of `/server/`: the document of the project this file was filed as, and whether the server has another state of it by now. */
+/** On a file row of `/server/`: the document of the project this file was filed as. `newer` only where that is certain, `differs` where the row alone does not say that both are the same. */
 export interface InProject {
   document_id: string
   newer: boolean
+  differs?: true
 }
 
 export interface ServerOrigin {
@@ -285,6 +308,16 @@ export interface ServerOrigin {
   keptAt: string
   keptBy: string
   versionId: string | null
+}
+
+export interface ServerStanding {
+  state: 'same' | 'newer' | 'behind' | 'differs' | 'gone'
+  modified: string | null
+  likely: { path: string; modified: string; newer: boolean } | null
+}
+export interface OriginNow {
+  origin: ServerOrigin | null
+  standing: ServerStanding | null
 }
 
 export interface FoldersToLink {

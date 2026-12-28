@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { closeSync, existsSync, fchownSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { thisMachine } from './data-folder.ts'
+import { system32 } from './windows-system.ts'
 
 const OWNER_ONLY = 0o600
 const WINDOWS_SYSTEM = '*S-1-5-18'
@@ -11,7 +12,7 @@ const WINDOWS_ADMINISTRATORS = '*S-1-5-32-544'
 /** Windows has no owner bits: the folder's list is cut to the system, the administrators and whoever runs this without being one. */
 function closeOnWindows(folder: string): void {
   const { administrator, env } = thisMachine()
-  const change = (...args: string[]) => void execFileSync('icacls', [folder, ...args], { stdio: 'ignore', windowsHide: true })
+  const change = (...args: string[]) => void execFileSync(system32('icacls.exe'), [folder, ...args], { stdio: 'ignore', windowsHide: true })
   const readers = [WINDOWS_SYSTEM, WINDOWS_ADMINISTRATORS, ...(administrator || !env.USERNAME ? [] : [`${env.USERDOMAIN ?? '.'}\\${env.USERNAME}`])]
   if (administrator) change('/setowner', WINDOWS_ADMINISTRATORS)
   change('/inheritance:r', ...readers.flatMap((who) => ['/grant:r', `${who}:(OI)(CI)F`]))

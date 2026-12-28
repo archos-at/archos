@@ -91,7 +91,7 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
   const [reconciled] = await withModelFacts(session.organizationId, await reconcileDocumentStatuses([doc], session.organizationId, 'read'))
   if (!hasPassedScreening(reconciled) && !(await maySeeHeld(session, reconciled))) throw new NotFoundError()
   const reader = await shelfReaderFor(session, reconciled)
-  const [openVersion, [versionSummary], mappedDrawings, links, issued, compared, serverOrigin] = await Promise.all([
+  const [openVersion, [versionSummary], mappedDrawings, links, issued, compared, onServer] = await Promise.all([
     findOpenVersion(reconciled.id, session.organizationId),
     listDocumentVersionSummaries([reconciled.id], session.organizationId),
     countDrawingPages(session.organizationId, reconciled.id, reader),
@@ -140,6 +140,6 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
     openVersion: openVersion ? { id: openVersion.id, state: versionStanding(openVersion, openRound) } : null,
     versionCount: versionSummary?.versionCount ?? null,
     currentRevisionId: currentRevisionOf(reconciled.publishedVersionId, issued)?.id ?? null,
-    serverOrigin,
+    ...onServer,
   }
 }

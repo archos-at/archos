@@ -8,6 +8,7 @@ import { linkedFolders } from '@/lib/file-server/service'
 import { SERVER_MOUNT, type LinkedFolder } from '@/lib/file-server/wire'
 import { isUuid } from '@/lib/ids'
 import { findBackendOperation } from './backend-operations'
+import { callText } from './call-text'
 import type { OperationResult } from './dispatch'
 import { isRecord } from './json-record'
 import type { AgentPrincipal } from './principal'
@@ -49,14 +50,16 @@ async function mayReach(principal: AgentPrincipal, projectId: string): Promise<b
 interface Beside {
   readonly projectId: string
   readonly folders: readonly LinkedFolder[]
-  readonly answered?: { readonly input: Given; readonly result: OperationResult }
+  readonly answered?: { readonly input: Given; readonly result: OperationResult; readonly late: boolean }
 }
 
 const NOTHING: Beside = { projectId: '', folders: [] }
 
 const asksAlsoThere = (name: string, { how, stemmed }: Given): boolean => name === 'files-browse' && (how === 'grep' || how === 'glob') && stemmed !== true
 
-/** What the office’s server has for the question about a project’s documents. Asked beside the question itself and never fails it. */
+const LONGEST_WAIT_MS = 3_000
+
+/** What the office’s server has for the question about a project’s documents. Asked beside the question itself, it neither fails it nor holds it up for longer than this. */
 export async function askedBeside({ principal, signal }: Pick<McpCallContext, 'principal' | 'signal'>, name: string, input: Given): Promise<Beside> {
   const { session } = principal
   try {
@@ -69,8 +72,9 @@ export async function askedBeside({ principal, signal }: Pick<McpCallContext, 'p
     const op = asksAlsoThere(name, input) && folders.length > 0 ? findBackendOperation(name) : undefined
     if (!op) return { projectId, folders }
     const there = { ...input, projectId, path: SERVER_MOUNT }
-    const result = await askServer({ op, principal, named: projectId, signal }, there)
-    return result.status === 400 ? { projectId, folders } : { projectId, folders, answered: { input: there, result } }
+    const late = AbortSignal.timeout(LONGEST_WAIT_MS)
+    const result = await askServer({ op, principal, named: projectId, signal: signal ? AbortSignal.any([signal, late]) : late, withinMs: LONGEST_WAIT_MS }, there)
+    return result.status === 400 ? { projectId, folders } : { projectId, folders, answered: { input: there, result, late: late.aborted } }
   } catch (error) {
     console.warn('[mcp] the office’s server was not asked beside', name, error)
     return NOTHING
@@ -79,19 +83,25 @@ export async function askedBeside({ principal, signal }: Pick<McpCallContext, 'p
 
 const reasonIn = (body: unknown): string => (isRecord(body) && typeof body.error === 'string' ? body.error : 'It did not answer.')
 
+const hasMore = (body: Given): boolean => body.mode === 'exact' || (isRecord(body.not_read_yet) && body.not_read_yet.count !== 0)
+
+const toTheEnd = (input: Given): string => `To search it to the end, which can take a minute: ${callText({ name: 'files-browse', input })}`
+
 function besideText({ projectId, folders, answered }: Beside, principal: AgentPrincipal, codeRun: boolean): string {
   if (!answered) return `Not searched here, and most of a project lies there. ${printServerMounts(folders)}\n${serverRecipe(principal, projectId)}`
-  const { input, result } = answered
-  if (!result.ok || !isRecord(result.body)) return `The office’s own server was not searched. ${reasonIn(result.body)}`
-  return `On the office’s own server, the same question:\n${printServerAnswer({ call: { name: 'files-browse', input } }, result.body, !codeRun)}`
+  const { input, result, late } = answered
+  if (!result.ok || !isRecord(result.body)) return late ? `The office’s own server was not searched in time. ${toTheEnd(input)}` : `The office’s own server was not searched. ${reasonIn(result.body)}`
+  const said = `On the office’s own server, the same question:\n${printServerAnswer({ call: { name: 'files-browse', input } }, result.body, !codeRun)}`
+  return late || hasMore(result.body) ? `${said}\n\n${toTheEnd(input)}` : said
 }
 
 const recordsBeside = ({ folders, answered }: Beside, text: string): unknown =>
   answered?.result.ok ? answered.result.body : { folders: folders.map(({ path, connected, awaySince }) => ({ path, reachable: connected, ...(connected ? {} : { awaySince }) })), next: text }
 
 export async function withServerBeside(answer: CallToolResult, asking: Promise<Beside>, { principal, codeRun }: Pick<McpCallContext, 'principal' | 'codeRun'>): Promise<CallToolResult> {
+  if (answer.isError) return answer
   const beside = await asking
-  if (beside.folders.length === 0 || answer.isError) return answer
+  if (beside.folders.length === 0) return answer
   const text = besideText(beside, principal, codeRun === true)
   const together = (own: string) => `${beside.answered ? 'In the workspace itself:\n' : ''}${own}\n\n${text}`
   const [first, ...rest] = answer.content

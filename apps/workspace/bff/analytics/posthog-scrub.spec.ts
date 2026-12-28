@@ -88,6 +88,10 @@ describe('scrubDeep', () => {
     })
   })
 
+  test('cleans what stands in a key like what stands in a value', () => {
+    expect(scrubDeep({ 'https://app.example/a#code=7K3QD': [{ x: 1 }], '/b?sig=abc&page=2': 'kept' })).toEqual({ 'https://app.example/a': [{ x: 1 }], '/b?page=2': 'kept' })
+  })
+
   test('reaches URLs nested in element chains, exception frames and person properties', () => {
     const event = {
       $current_url: 'https://app.example/cb?code=x&state=y',

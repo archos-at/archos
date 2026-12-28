@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { LoadError } from '@/components/ui/load-error'
-import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
+import { ROW_HAIRLINE, ROW_REVEAL } from '@/components/ui/row-hairline'
 import { SearchField } from '@/components/ui/search-field'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -47,7 +47,7 @@ export function LinkFolderDialog({ projectName, open, onClose, ...rest }: LinkFo
           <DialogTitle className="pr-8 leading-snug [overflow-wrap:anywhere]">{t('linking.title', { project: projectName })}</DialogTitle>
           <DialogDescription>{t('linking.description')}</DialogDescription>
         </DialogHeader>
-        <div className="flex min-h-0 flex-col gap-3">
+        <div className="flex min-h-0 flex-col gap-4">
           {servers.length > 1 && server && (
             <Select value={server.id} onValueChange={setPicked}>
               <SelectTrigger aria-label={t('linking.server')}>
@@ -187,24 +187,24 @@ function FolderRow({ folder, first, state, blocked, projectId, onOpen, onLink }:
   const { count } = useNumberFormats(locale)
   const elsewhere = folder.linkedTo.filter((project) => project.projectId !== projectId).map(({ projectName }) => projectName)
   const facts = [
-    folder.files !== null && t('matching.files', { count: folder.files, formatted: count(folder.files) }),
+    folder.files !== null && t('place.items', { count: folder.files, formatted: count(folder.files) }),
     folder.modified && t('matching.changed', { when: formatRelativeTime(folder.modified, locale) }),
     elsewhere.length > 0 && t('linking.linkedElsewhere', { projects: elsewhere.join(', ') }),
   ].filter(Boolean)
   return (
-    <li className={cn(ROW_HAIRLINE, 'flex items-center gap-3 py-2 [--row-text:1.75rem]')} data-testid="server-folder-to-link">
+    <li className={cn(ROW_HAIRLINE, 'group/row flex items-center gap-3 py-2.5 [--row-text:1.875rem]')} data-testid="server-folder-to-link">
       <div className="flex min-w-0 flex-1 items-start gap-3">
-        <Folder className="text-muted-foreground mt-1 size-4 shrink-0" aria-hidden />
+        <Folder className="text-muted-foreground mt-px size-[18px] shrink-0" strokeWidth={1.6} aria-hidden />
         <div className="min-w-0">
           <button
             type="button"
             onClick={onOpen}
             aria-label={t('matching.openFolder', { name: folder.name })}
-            className={cn('text-name touch-target rounded-inline inline-flex max-w-full items-center gap-1 text-left underline-offset-[3px] hover:underline', FOCUS_RING)}
+            className={cn('text-name touch-target rounded-inline flex max-w-full items-center gap-1 text-left underline-offset-[3px] hover:underline', FOCUS_RING)}
             data-attr="server-folder-link-open"
           >
             <span className="min-w-0 [overflow-wrap:anywhere]">{folder.name}</span>
-            <ChevronRight className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+            <ChevronRight className={cn('text-muted-foreground size-3.5 shrink-0', ROW_REVEAL)} aria-hidden />
           </button>
           {facts.length > 0 && <p className="text-meta text-muted-foreground [overflow-wrap:anywhere]">{facts.join(CLAUSE_JOIN)}</p>}
         </div>
@@ -217,9 +217,9 @@ function FolderRow({ folder, first, state, blocked, projectId, onOpen, onLink }:
       ) : (
         <Button
           type="button"
-          variant={first ? 'default' : 'secondary'}
+          variant={first ? 'default' : 'ghost'}
           size="sm"
-          className="shrink-0"
+          className={cn('shrink-0', !first && '-mr-3.5')}
           loading={state === 'busy'}
           disabled={blocked && state !== 'busy'}
           onClick={onLink}

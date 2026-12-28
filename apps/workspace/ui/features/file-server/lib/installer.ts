@@ -19,7 +19,7 @@ export function installLine(system: FileServerPlatform, script: NonNullable<File
   const { url, sha256 } = script
   const file = new URL(url).pathname.split('/').at(-1)
   if (system === 'windows') {
-    return `iwr '${url}' -OutFile ${file}; if ((Get-FileHash ${file}).Hash -eq '${sha256}') { powershell -ExecutionPolicy Bypass -File .\\${file} -Code ${code} -Workspace ${workspace} }`
+    return `[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; iwr '${url}' -UseBasicParsing -OutFile ${file}; if ((Get-FileHash ${file}).Hash -eq '${sha256}') { powershell -ExecutionPolicy Bypass -File .\\${file} -Code ${code} -Workspace ${workspace} }`
   }
   return `curl -fsSLO '${url}' && echo '${sha256}  ${file}' | ${SHA256_CHECK[system]} && sudo sh ${file} --code ${code} --workspace ${workspace}`
 }
@@ -31,6 +31,8 @@ export function likelyServer(userAgent: string, installers: readonly FileServerI
   return opens.find(({ system }) => system === own) ?? opens[0] ?? null
 }
 
-export const hostsAsked = (workspace: string, installers: readonly FileServerInstaller[]): string[] => [
-  ...new Set([workspace, ...installers.flatMap(({ script }) => (script ? [script.url] : []))].map((address) => new URL(address).host)),
-]
+/** A NAS takes the program from a container registry and never updates itself. */
+export const hostsAsked = (workspace: string, { installers, containerImage }: FileServerOffer, kind: ServerKind): string[] => {
+  const programs = kind === 'nas' ? [`https://${containerImage}`] : installers.flatMap(({ script }) => (script ? [script.url] : []))
+  return [...new Set([workspace, ...programs].map((address) => new URL(address).host))]
+}

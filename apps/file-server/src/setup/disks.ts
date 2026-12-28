@@ -5,6 +5,7 @@ import { basename, dirname, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { Problem } from '../config/problem.ts'
+import { powershellCall } from '../config/windows-system.ts'
 import { byName } from '../folders/names.ts'
 
 export interface Place {
@@ -86,26 +87,31 @@ const mountedIn = async (path: string): Promise<Place[]> =>
 
 /** What this computer already shares with the office: most likely the very folders that are looked for. */
 export async function sharedHere(platform: NodeJS.Platform = process.platform): Promise<Place[]> {
-  const shares = platform === 'win32' ? await windowsShares() : sharesInSamba(await readFile('/etc/samba/smb.conf', 'utf8').catch(() => ''))
+  const shares = platform === 'win32' ? await windowsShares().catch(() => []) : sharesInSamba(await readFile('/etc/samba/smb.conf', 'utf8').catch(() => ''))
   return thoseThere(shares)
 }
 
-const SHARES_KEY = 'HKLM\\SYSTEM\\CurrentControlSet\\Services\\LanmanServer\\Shares'
+const SHARES_KEY = 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\LanmanServer\\Shares'
+
+/** Each share is a value of its own: its name, and among its lines `Path=D:\Projekte`. */
+export const SHARES_SCRIPT = String.raw`
+$ErrorActionPreference = 'Stop'
+$key = Get-Item -LiteralPath $env:FS_SHARES
+$shares = @(foreach ($name in $key.GetValueNames()) {
+  $path = @($key.GetValue($name)) -like 'Path=*' | Select-Object -First 1
+  if ($path) { @{ name = $name; path = $path.Substring(5) } }
+})
+ConvertTo-Json -Compress -InputObject $shares
+`
 
 async function windowsShares(): Promise<Place[]> {
-  const listed = await promisify(execFile)('reg', ['query', SHARES_KEY], { timeout: PATIENCE_MS, windowsHide: true, encoding: 'utf8' }).catch(() => ({ stdout: '' }))
-  return sharesInRegistry(listed.stdout)
+  const { command, args, env } = powershellCall(SHARES_SCRIPT, { FS_SHARES: SHARES_KEY })
+  const { stdout } = await promisify(execFile)(command, args, { timeout: PATIENCE_MS, windowsHide: true, encoding: 'utf8', env })
+  return officeShares(JSON.parse(stdout) as Place[])
 }
 
-/** One line per share: its name, REG_MULTI_SZ, then `Path=D:\Projekte` among the parts that `\0` divides. */
-export function sharesInRegistry(listed: string): Place[] {
-  return listed.split(/\r?\n/).flatMap((line) => {
-    const [, name, parts] = line.match(/^\s+(.+?)\s+REG_MULTI_SZ\s+(.*)$/) ?? []
-    const path = parts?.split('\\0').find((part) => part.startsWith('Path='))?.slice('Path='.length)
-    const ordinary = name && path && !name.endsWith('$') && /^[A-Z]:\\/i.test(path) && !/^[A-Z]:\\Windows\\/i.test(path)
-    return ordinary ? [{ name, path }] : []
-  })
-}
+export const officeShares = (shares: readonly Place[]): Place[] =>
+  shares.filter(({ name, path }) => !name.endsWith('$') && /^[A-Z]:\\/i.test(path) && !/^[A-Z]:\\Windows\\/i.test(path))
 
 const NOT_AN_OFFICE_SHARE = new Set(['global', 'homes', 'printers', 'print$'])
 

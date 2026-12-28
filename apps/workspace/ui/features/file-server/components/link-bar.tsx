@@ -8,9 +8,9 @@ import { Button } from '@/components/ui/button'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
+import { askHref } from '@/shared/navigation/ask-href'
 import type { Linking } from '../hooks/use-linking'
-import { askHref } from '../lib/address'
-import { projectsToMake, type ExistingProject, type LinkToMake } from '../lib/matching'
+import { isExisting, projectsToMake, type ExistingProject, type LinkToMake } from '../lib/matching'
 
 const Bar = ({ children, ...props }: { children: ReactNode; 'data-testid': string }): JSX.Element => (
   <div
@@ -21,12 +21,13 @@ const Bar = ({ children, ...props }: { children: ReactNode; 'data-testid': strin
   </div>
 )
 
-/** Says exactly what the press does: which folders get their project, and how many projects are made. */
+/** Says exactly what the press does: how many projects are made, and how many folders go to one that is there. */
 export function LinkBar({ links, linking, onLink }: { links: readonly LinkToMake[]; linking: Linking; onLink: () => void }): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { count } = useNumberFormats(useLocale().locale)
   const fresh = projectsToMake(links).length
-  const parts = [t('matching.link', { count: links.length, formatted: count(links.length) }), ...(fresh > 0 ? [t('matching.make', { count: fresh, formatted: count(fresh) })] : [])]
+  const known = links.filter(({ project }) => isExisting(project)).length
+  const label = [...(fresh > 0 ? [t('matching.make', { count: fresh, formatted: count(fresh) })] : []), ...(known > 0 ? [t('matching.link', { count: known, formatted: count(known) })] : [])].join(', ')
   return (
     <Bar data-testid="file-server-link-bar">
       <BusyButton
@@ -38,7 +39,7 @@ export function LinkBar({ links, linking, onLink }: { links: readonly LinkToMake
         data-attr="file-server-link-all"
         data-testid="file-server-link-all"
       >
-        {parts.join(', ')}
+        {label.charAt(0).toUpperCase() + label.slice(1)}
       </BusyButton>
     </Bar>
   )

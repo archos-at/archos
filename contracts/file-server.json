@@ -13,6 +13,7 @@
   },
   "endpoints": {
     "connect": { "method": "POST", "path": "/api/file-server/connection", "auth": "none, the code is the credential: single use, `codeMinutes`" },
+    "office": { "method": "GET", "path": "/api/file-server/connection", "auth": "Authorization: Bearer <code>, answers whose code it is and does not use it up" },
     "leave": { "method": "DELETE", "path": "/api/file-server/connection", "auth": "Authorization: Bearer <token>" },
     "sync": { "method": "POST", "path": "/api/file-server/sync", "auth": "Authorization: Bearer <token>" },
     "result": { "method": "POST", "path": "/api/file-server/calls/{callId}/result", "auth": "Authorization: Bearer <token>" },
@@ -23,7 +24,9 @@
   "machine": "A random id the program makes once and keeps in its data folder. The workspace recognises a server by it alone, so that a machine set up again keeps its linked folders and two machines of one name stay two. `name` is only shown.",
   "notConnected": "A token the workspace does not know is answered 401 with the JSON body `code: FILE_SERVER_NOT_CONNECTED`. Only that ends a connection. Any other 401 comes from something in between, or from a workspace of another version, and passes like a 503. Even an ended connection is tried again once an hour.",
   "undelivered": "A call the program was given and does not name in `workingOn` never arrived or was lost with a restart. One that only reads is given once more, `save` fails.",
+  "abandoned": "Calls named in `workingOn` that nobody waits for any more. The program stops those that only read and answers nothing for them, `save` it finishes.",
   "examples": {
+    "officeResponse": { "organizationName": "Berger Architekten" },
     "connectRequest": {
       "protocol": 1,
       "code": "7K3QD-M9XTB-4RWHZ-P2VCE",
@@ -55,6 +58,7 @@
           "deadlineAt": "2026-12-28T16:00:30.000Z"
         }
       ],
+      "abandoned": ["0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11"],
       "update": null
     },
     "resultCompleted": { "outcome": "completed", "result": { "files": [], "total": 0, "complete": true } },
@@ -116,9 +120,9 @@
     },
     "send": {
       "about": "Sends one file itself over `sendFile`. Offered over the wire only, not to a local MCP client.",
-      "input": { "folder": "string", "path": "string", "max_bytes": "integer" },
+      "input": { "folder": "string", "path": "string", "max_bytes": "integer", "fingerprint": "boolean?" },
       "example": { "path": "Pläne/Schnitte/S-101_D.pdf", "size": 1822110, "modified": "2026-11-20T08:00:00.000Z", "sha256": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f" },
-      "note": "A file that could not be sent has `problem` in place of `sha256`: `not_found`, `refused`, `unreadable`, `too_large` or `changed` (it changed while it was read)."
+      "note": "A file that could not be sent has `problem` in place of `sha256`: `not_found`, `refused`, `unreadable`, `too_large` or `changed` (it changed while it was read). With `fingerprint` nothing is sent: only `sha256`, `size` and `modified` are answered, whatever `max_bytes` says. A program from before it takes `max_bytes` for its word, so with 1 it answers `too_large` with `size` and `modified`."
     },
     "save": {
       "about": "Puts one new file into a folder. Never replaces, renames or removes one. Only where the office allowed it (`saves`).",

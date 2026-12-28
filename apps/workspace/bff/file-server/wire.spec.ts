@@ -13,6 +13,7 @@ import {
   fromProgram,
   keepRequestSchema,
   linkRequestSchema,
+  officeResponseSchema,
   syncRequestSchema,
   syncResponseSchema,
   toolInputSchemas,
@@ -29,6 +30,7 @@ describe('what the workspace and the program on the office’s server say to eac
   })
 
   it('reads every example of the contract', () => {
+    expect(officeResponseSchema.parse(examples.officeResponse)).toEqual(examples.officeResponse)
     expect(connectRequestSchema.parse(examples.connectRequest)).toMatchObject(examples.connectRequest)
     expect(connectResponseSchema.parse(examples.connectResponse)).toEqual(examples.connectResponse)
     expect(syncRequestSchema.parse(examples.syncRequest)).toEqual(examples.syncRequest)

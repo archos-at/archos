@@ -4,24 +4,28 @@ import type { AddressInfo } from 'node:net'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { getAsset, isSea } from 'node:sea'
-import { readConfig, type SharedFolder, withFolder, withHidden, writeConfig } from '../config/config.ts'
+import { isShare, readConfig, type SharedFolder, type WantedFolder, withFolder, withHidden, withUnopenedShare, writeConfig } from '../config/config.ts'
 import { languageOfBrowser } from '../config/language.ts'
-import { Problem } from '../config/problem.ts'
-import { DEFAULT_WORKSPACE } from '../config/product.ts'
-import { connectServer, disconnectServer } from '../link/connect.ts'
+import { asProblem, Problem } from '../config/problem.ts'
+import { DEFAULT_WORKSPACE, PROGRAM_VERSION } from '../config/product.ts'
+import type { OnMac } from '../install/index.ts'
+import { connectServer, disconnectServer, officeOf } from '../link/connect.ts'
 import { isRunning, readStatus, type Status } from '../link/status.ts'
+import { readableCode } from '../link/wire.ts'
 import { disks, foldersIn, type Place, sharedHere } from './disks.ts'
 import { type Inside, lookInside } from './inside.ts'
 import { chosenNames, namesToHide } from './names-to-hide.ts'
+import { olderVersion } from './older-version.ts'
 import { soundsPrivate } from './private-names.ts'
 import { type NamesBelow, namesBelow, together } from './repeated-names.ts'
-import { accountPage, browsePage, codePage, disconnectedPage, disconnectPage, type Doing, doing, donePage, foldersPage, hiddenPage, type Look, managePage, matchingPage, type NamesToHide, namesPart, type OfferedFolder, plainPage, problemPage, type Service } from './views.ts'
+import { accountPage, browsePage, codePage, disconnectedPage, disconnectPage, type Doing, doing, donePage, foldersPage, hiddenPage, type Look, managePage, matchingPage, type NamesToHide, namesPart, type OfferedFolder, officeName, plainPage, problemPage, removedPage, removePage, renewPage, type Service } from './views.ts'
 import { wordsIn } from './words.ts'
 
 const LONGEST_FORM = 65_536
 const LEFT_ALONE_MS = 60 * 60_000
 const REPORT_IN_MS = 45_000
 const LAST_PAGE_MS = 300
+const REMOVED_PAGE_MS = 60_000
 const NOTHING = { folders: [], hidden: [], connection: null }
 
 export interface Account {
@@ -30,8 +34,9 @@ export interface Account {
 }
 
 export interface Keeper {
-  install(account?: Account): Promise<{ wholeMachine: boolean }>
+  install(account?: Account): Promise<{ wholeMachine: boolean; onMac?: OnMac }>
   apply(): Promise<void>
+  remove(): Promise<void>
 }
 
 export interface SetupOptions {
@@ -86,20 +91,22 @@ class Session {
   private readonly windows: boolean
   private readonly stop = new AbortController()
   private folders: SharedFolder[]
-  /** Null until the person has seen the names. */
   private hidden: string[] | null
   private offered: Place[] | null = null
   private readonly insides = new Map<string, Promise<Inside | null>>()
   private readonly names = new Map<string, NamesBelow>()
+  private readonly cameAlong: string
   private code: string
+  private asked: { by: string; name: string | null; answer: Promise<string> } | null = null
   private workspace: string
   private account: Account | undefined
   private accountAsked = false
-  private afterAccount: 'code' | 'service' = 'code'
+  private afterAccount: 'folders' | 'code' | 'service' = 'code'
   private connecting: Promise<void> | null = null
   private service: Service = { installed: false, wholeMachine: false, problem: null }
   private installedAt = 0
   private fresh = false
+  private older: string | null
   private leaving: NodeJS.Timeout | undefined
   private disks: Promise<Place[]> | null = null
 
@@ -108,11 +115,13 @@ class Session {
     this.windows = (options.platform ?? process.platform) === 'win32'
     const config = options.problem ? NOTHING : readConfig(options.dataFolder)
     this.folders = config.folders
+    this.older = config.connection && olderVersion(options.dataFolder)
     this.hidden = config.connection || config.hidden.length > 0 ? config.hidden : null
-    this.code = options.code ?? ''
+    this.cameAlong = this.code = asCode(options.code ?? '')
     this.workspace = options.workspace ?? config.connection?.workspace ?? DEFAULT_WORKSPACE
     this.finished = new Promise((resolve) => (this.finish = resolve))
     this.stay()
+    if (this.code !== '' && !options.problem && !config.connection) void this.askWhose()
   }
 
   end(): void {
@@ -121,23 +130,23 @@ class Session {
     this.finish()
   }
 
-  private stay(): void {
+  private stay(leavesIn = LEFT_ALONE_MS): void {
     clearTimeout(this.leaving)
-    this.leaving = setTimeout(() => this.finish(), LEFT_ALONE_MS).unref()
+    this.leaving = setTimeout(() => this.finish(), leavesIn).unref()
   }
 
   async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const nonce = randomBytes(16).toString('base64')
     const language = languageOfBrowser(request.headers['accept-language'])
-    const look: Look = { words: wordsIn(language), language, nonce }
+    const look: Look = { words: wordsIn(language), office: () => this.office, language, nonce }
     const url = new URL(request.url ?? '/', `http://${this.host}`)
     if (this.entersOnce(request, url)) {
       response.writeHead(303, { location: '/', 'cache-control': 'no-store', 'set-cookie': `${this.cookieOfThisPort}=${this.key}; Path=/; HttpOnly; SameSite=Strict` })
       return void response.end()
     }
-    if (!this.isAllowed(request)) return send(response, 403, plainPage(look, look.words.refused.title, look.words.refused.lead), nonce)
     const place = url.pathname.slice(1)
     if (place === 'font.woff2') return sendFont(response)
+    if (!this.isAllowed(request)) return send(response, 403, plainPage(look, look.words.refused.title, look.words.refused.lead), nonce)
     if (place !== 'doing') this.stay()
     try {
       const { problem } = this.options
@@ -192,6 +201,7 @@ class Session {
 
   private async start(look: Look, saved = false): Promise<string> {
     if (!this.connection) return this.showFolders(look)
+    if (this.older !== null) return renewPage(look, { here: this.older, opened: PROGRAM_VERSION })
     if (this.fresh) return donePage(look, { ...this.doing, opens: this.options.openAddress !== undefined })
     return managePage(look, { ...this.doing, folders: await this.offer(), hidden: this.hidden ?? [], saved })
   }
@@ -200,12 +210,14 @@ class Session {
     if (place === '') return this.start(look, query.has('saved'))
     if (place === 'doing') return this.connection ? doing(look, this.doing).text : null
     if (place === 'folders') return this.connection ? { to: '' } : this.showFolders(look)
+    if (place === 'office') return this.office === undefined ? null : this.askWhose().then((name) => officeName(name).text, () => '')
     if (place === 'browse') return this.browse(look, query.get('folder'))
     if (place === 'hidden') return this.folders.length > 0 ? this.showHidden(look) : { to: '' }
     if (place === 'hidden/names') return namesPart(look, await this.namesOnceLooked()).text
     if (place === 'account') return accountPage(look, { name: this.account?.name ?? '', ...this.fromAccount })
     if (place === 'code') return this.folders.length > 0 ? codePage(look, { code: this.code, workspace: this.workspace, back: this.back }) : { to: '' }
     if (place === 'disconnect') return this.connection ? disconnectPage(look) : { to: '' }
+    if (place === 'remove') return removePage(look)
     return null
   }
 
@@ -216,7 +228,9 @@ class Session {
     if (place === 'account') return this.takeAccount(fields, look)
     if (place === 'code') return this.takeCode(fields, look)
     if (place === 'service') return this.startService()
+    if (place === 'renew') return this.renew(fields)
     if (place === 'disconnect') return this.disconnect(look)
+    if (place === 'remove') return this.remove(look)
     if (place === 'onward') return this.goOnward(look)
     if (place === 'close') return this.close(look)
     return null
@@ -259,7 +273,16 @@ class Session {
 
   private withPlace(folders: readonly SharedFolder[], { name, path }: Place): SharedFolder[] {
     const taken = folders.some((folder) => folder.name.toLowerCase() === name.toLowerCase())
-    return withFolder(folders, { path, name: taken ? undefined : name }, this.hidden ?? [])
+    return this.withWanted(folders, { path, name: taken ? undefined : name })
+  }
+
+  private withWanted(folders: readonly SharedFolder[], wanted: WantedFolder): SharedFolder[] {
+    try {
+      return withFolder(folders, wanted, this.hidden ?? [])
+    } catch (error) {
+      if (!this.windows || asProblem(error).kind !== 'share_closed') throw error
+      return withUnopenedShare(folders, wanted.path, this.hidden ?? [])
+    }
   }
 
   private async showFolders(look: Look, problem?: Problem): Promise<string> {
@@ -328,7 +351,7 @@ class Session {
     if (!seen || fields.get('do') !== 'next') return { to: 'hidden' }
     if (this.connection) return { to: '?saved' }
     this.afterAccount = 'code'
-    return this.needsAccount ? { to: 'account' } : this.goOn(look)
+    return this.needsAccount ? { to: 'account' } : this.goOn(look, fields)
   }
 
   private async keepChoice(): Promise<void> {
@@ -338,12 +361,16 @@ class Session {
     await keeper.apply()
   }
 
+  private get usesNetwork(): boolean {
+    return this.folders.some(({ path }) => isShare(path))
+  }
+
   private get needsAccount(): boolean {
-    return this.windows && !this.accountAsked && this.folders.some(({ path }) => path.startsWith('\\\\'))
+    return this.windows && !this.accountAsked && this.usesNetwork
   }
 
   private get fromAccount(): { back: string; connects: boolean } {
-    return { back: this.back, connects: this.afterAccount === 'code' && this.code !== '' }
+    return { back: this.afterAccount === 'folders' && !this.connection ? '/folders' : this.back, connects: this.afterAccount === 'code' && this.code !== '' }
   }
 
   private async takeAccount(fields: Fields, look: Look): Promise<string | { to: string }> {
@@ -353,7 +380,8 @@ class Session {
     if (!skips && (name === '' || password === '')) return accountPage(look, { name, missing: true, ...this.fromAccount })
     this.account = skips ? undefined : { name, password }
     this.accountAsked = true
-    return this.afterAccount === 'service' ? this.keepRunning() : this.goOn(look)
+    if (this.afterAccount === 'folders' && (skips || !this.connection)) return { to: this.connection ? '?saved' : 'folders' }
+    return this.afterAccount === 'code' ? this.goOn(look, fields) : this.keepRunning()
   }
 
   private async browse(look: Look, at: string | null, problem?: Problem, typed?: string): Promise<string> {
@@ -370,33 +398,66 @@ class Session {
     const path = written.trim().replace(/^"(.*)"$/, '$1')
     if (path === '') return { to: 'browse' }
     await this.offer()
+    const usedNetwork = this.usesNetwork
     try {
-      this.folders = withFolder(this.folders, { path }, this.hidden ?? [])
+      this.folders = this.withWanted(this.folders, { path })
     } catch (error) {
       return this.browse(look, null, asProblem(error), path)
     }
     this.lookForNames()
     if (this.connection) await this.keepChoice()
+    if (!usedNetwork && this.needsAccount) {
+      this.afterAccount = 'folders'
+      return { to: 'account' }
+    }
     return { to: this.connection ? '?saved' : 'folders' }
   }
 
-  private goOn(look: Look): Promise<string | { to: string }> | { to: string } {
-    return this.code === '' ? { to: 'code' } : this.connect(look)
+  private goOn(look: Look, fields: Fields): Promise<string | { to: string }> | { to: string } {
+    return this.code === '' ? { to: 'code' } : this.connect(look, fields.get('office'))
   }
 
   private takeCode(fields: Fields, look: Look): Promise<string | { to: string }> {
-    this.code = fields.get('code').trim()
+    this.code = asCode(fields.get('code'))
     this.workspace = fields.get('workspace').trim() || this.workspace
-    return this.connect(look)
+    return this.connect(look, fields.get('office'))
   }
 
-  private async connect(look: Look): Promise<string | { to: string }> {
-    this.connecting ??= this.connectAndKeep().finally(() => (this.connecting = null))
+  private get askedBy(): string {
+    return `${this.workspace} ${this.code}`
+  }
+
+  private get office(): string | null | undefined {
+    if (this.asked?.by === this.askedBy) return this.asked.name
+    return this.code !== '' && this.code === this.cameAlong ? null : undefined
+  }
+
+  private askWhose(): Promise<string> {
+    if (this.asked?.by === this.askedBy) return this.asked.answer
+    const asked = { by: this.askedBy, name: null as string | null, answer: officeOf({ dataFolder: this.options.dataFolder, workspace: this.workspace, code: this.code }) }
+    this.asked = asked
+    asked.answer.then(
+      (name) => (asked.name = name),
+      () => this.asked === asked && (this.asked = null),
+    )
+    return asked.answer
+  }
+
+  /** A code that came along may be a stranger's: the page it is agreed on has to have named its office. */
+  private async wasNamed(shown: string): Promise<boolean> {
+    if (this.office === undefined && shown === '') return true
+    return shown === (this.office ?? (await this.askWhose()))
+  }
+
+  private async connect(look: Look, shown: string): Promise<string | { to: string }> {
+    const page = (problem?: Problem) => codePage(problem?.kind === 'code' ? { ...look, office: () => undefined } : look, { code: this.code, workspace: this.workspace, back: this.back, problem })
     try {
+      if (!(await this.wasNamed(shown))) return page()
+      this.connecting ??= this.connectAndKeep().finally(() => (this.connecting = null))
       await this.connecting
       return { to: '' }
     } catch (error) {
-      return codePage(look, { code: this.code, workspace: this.workspace, back: this.back, problem: asProblem(error) })
+      return page(asProblem(error))
     }
   }
 
@@ -412,7 +473,7 @@ class Session {
   private async install(): Promise<void> {
     this.installedAt = Date.now()
     try {
-      this.service = { installed: true, ...(await this.options.keeper.install(this.account)), problem: null }
+      this.service = { installed: true, ...(await this.options.keeper.install(this.usesNetwork ? this.account : undefined)), problem: null }
     } catch (error) {
       this.service = { installed: false, wholeMachine: false, problem: asProblem(error) }
       if (this.service.problem?.kind === 'service_account') this.accountAsked = false
@@ -422,6 +483,12 @@ class Session {
   private async startService(): Promise<{ to: string }> {
     this.afterAccount = 'service'
     return this.needsAccount ? { to: 'account' } : this.keepRunning()
+  }
+
+  private async renew(fields: Fields): Promise<{ to: string }> {
+    const agreed = this.connection !== null && this.older !== null && fields.get('do') === 'renew'
+    this.older = null
+    return agreed ? this.keepRunning() : { to: '' }
   }
 
   private async keepRunning(): Promise<{ to: string }> {
@@ -436,6 +503,13 @@ class Session {
     return disconnectedPage(look, told)
   }
 
+  private async remove(look: Look): Promise<string> {
+    const told = this.connection === null || (await disconnectServer(this.options.dataFolder))
+    await this.options.keeper.remove()
+    this.stay(REMOVED_PAGE_MS)
+    return removedPage(look, told)
+  }
+
   private goOnward(look: Look): string | null {
     if (!this.connection || !this.options.openAddress) return null
     this.options.openAddress(matchingPage(this.connection))
@@ -448,8 +522,7 @@ class Session {
   }
 }
 
-const asProblem = (error: unknown): Problem =>
-  error instanceof Problem ? error : new Problem('internal', { reason: String((error as NodeJS.ErrnoException)?.code ?? (error as Error)?.name ?? 'unknown') }, error)
+const asCode = (typed: string): string => readableCode(typed) ?? typed.trim()
 
 function send(response: ServerResponse, status: number, body: string, nonce: string): void {
   response.writeHead(status, {

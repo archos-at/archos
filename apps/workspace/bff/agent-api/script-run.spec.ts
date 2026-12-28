@@ -256,6 +256,13 @@ describe('script-run, code mode for an outside agent', () => {
     expect((result.content?.[0] as { text: string }).text).not.toContain('since they change or delete')
   })
 
+  it('takes an operation by the name the script calls it by too', async () => {
+    script = callsThen([], () => ({ status: 'ok', value: null, files: [] }))
+    const result = await runScript(outside, { source: 'x', operations: ['files_browse', 'files-browse', 'project_list'] })
+    expect(result.isError).toBeUndefined()
+    expect(received[0].tools).toEqual(['files_browse', 'project_list'])
+  })
+
   it('refuses an unknown operation name before the run starts', async () => {
     const result = await runScript(outside, { source: 'x', operations: ['project-lst'] })
     expect(result.isError).toBe(true)

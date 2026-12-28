@@ -41,6 +41,8 @@ if (onMac) {
   const app = join(downloads, `${PRODUCT_NAME} File Server.app`)
   execFileSync('codesign', ['--verify', '--deep', '--strict', app], { stdio: 'inherit' })
   execFileSync('open', [app])
+  const { found: question } = await until('the Mac asks for an administrator', 60, () => processes().find(({ command }) => /osascript .*with administrator privileges/.test(command)))
+  process.kill(question.pid)
 } else {
   const path = join(downloads, `${program}${onWindows ? '.exe' : ''}`)
   copyFileSync(join(release, downloaded), path)

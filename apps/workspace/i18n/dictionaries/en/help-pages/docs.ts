@@ -44,16 +44,16 @@ export const docs = {
     ask: 'Do we have a template for the site report in the office library?',
   },
   office_server: {
-    summary: 'Find and read documents that lie on your office’s own server, without uploading them.',
+    summary: 'Find and read documents that are on your office server, without uploading them.',
     when: [
       'The project’s correspondence has been on the server for years, and you are looking for a promise in it.',
       'You need the structural plan in the project, but not the whole folder.',
       'Someone asks what an official decision says, and it lies only on the server.',
     ],
     steps: [
-      'An administrator connects the server under Organization and links the folder to the project.',
-      'Open [[nav.sections.files]] in the project. The linked folders stand under [[fileServer.place.heading]].',
-      'Use [[fileServer.place.keep]] to take over a file you need in the project.',
+      'An administrator connects the office server under Organization and assigns the folder to the project.',
+      'Open [[nav.sections.files]] in the project. The project’s folders are under [[fileServer.place.heading]].',
+      'Open a file you need in the project, or tick several. Then choose [[fileServer.place.keep]].',
     ],
     ask: 'Search the office server for what was agreed about the load capacity of the floors.',
   },

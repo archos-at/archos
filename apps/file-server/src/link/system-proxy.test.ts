@@ -19,7 +19,7 @@ describe('the computer’s own proxy', () => {
   })
 
   test('Windows prefers what the person’s own settings say about this address', async () => {
-    const run = async (command: string) => (command === 'powershell' ? 'http://pac-answer.local:8080/\r\n' : 'x :  other:80')
+    const run = async (command: string) => (command.endsWith('\\powershell.exe') ? 'http://pac-answer.local:8080/\r\n' : 'x :  other:80')
     await expect(systemProxy(TARGET, 'win32', run)).resolves.toMatch(/^http:\/\/pac-answer\.local:8080/)
   })
 

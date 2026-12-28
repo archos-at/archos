@@ -24,8 +24,12 @@
 -- `document_access_log` also takes a file of a server: who opened or downloaded which one,
 -- through which project. Such a row names the server and the path in place of a document.
 --
--- Locks: new, empty tables, and `document_access_log` for as long as its columns and checks
--- are changed; the rows are read under a lock that lets it be written.
+-- Locks, held until the transaction of all pending migrations commits: `projects` and
+-- `documents` can be read but not written (their new foreign keys), and nobody reads or
+-- writes `document_access_log`, whose rows are read once to check them. So that comes last,
+-- and a lock that is not free within five seconds fails the migration, which then runs again.
+SET LOCAL lock_timeout = '5s';
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "file_server_codes" (
   "code_hash" text PRIMARY KEY NOT NULL,
   "organization_id" text NOT NULL,
@@ -91,7 +95,7 @@ DO $$ BEGIN
 END $$;
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "file_server_links" (
-  "project_id" uuid NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
+  "project_id" uuid NOT NULL,
   "server_id" uuid NOT NULL,
   "folder" text NOT NULL,
   "name" text NOT NULL,
@@ -100,6 +104,8 @@ CREATE TABLE IF NOT EXISTS "file_server_links" (
   "linked_at" timestamp with time zone DEFAULT now() NOT NULL,
   PRIMARY KEY ("project_id", "server_id", "folder"),
   CONSTRAINT file_server_links_name UNIQUE ("project_id", "name"),
+  CONSTRAINT file_server_links_project_fk
+    FOREIGN KEY ("project_id", "organization_id") REFERENCES "projects"("id", "organization_id") ON DELETE CASCADE,
   CONSTRAINT file_server_links_server_fk
     FOREIGN KEY ("server_id", "organization_id") REFERENCES "file_servers"("id", "organization_id") ON DELETE CASCADE,
   CONSTRAINT file_server_links_folder_bounded CHECK (octet_length("folder") BETWEEN 1 AND 2000)
@@ -128,6 +134,7 @@ CREATE TABLE IF NOT EXISTS "file_server_calls" (
   "given_again" boolean DEFAULT false NOT NULL,
   "finished_at" timestamp with time zone,
   "deadline_at" timestamp with time zone NOT NULL,
+  CONSTRAINT file_server_calls_id_organization UNIQUE ("id", "organization_id"),
   CONSTRAINT file_server_calls_server_fk
     FOREIGN KEY ("server_id", "organization_id") REFERENCES "file_servers"("id", "organization_id") ON DELETE CASCADE,
   CONSTRAINT file_server_calls_tool_known CHECK ("tool" IN ('list', 'glob', 'grep', 'read', 'send', 'save')),
@@ -147,9 +154,11 @@ CREATE INDEX IF NOT EXISTS "idx_file_server_calls_server" ON "file_server_calls"
 SELECT secure_table('file_server_calls', 'organization_id = current_org()');
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "file_server_answers" (
-  "call_id" uuid PRIMARY KEY NOT NULL REFERENCES "file_server_calls"("id") ON DELETE CASCADE,
+  "call_id" uuid PRIMARY KEY NOT NULL,
   "organization_id" text NOT NULL,
-  "content" text NOT NULL
+  "content" text NOT NULL,
+  CONSTRAINT file_server_answers_call_fk
+    FOREIGN KEY ("call_id", "organization_id") REFERENCES "file_server_calls"("id", "organization_id") ON DELETE CASCADE
 );
 --> statement-breakpoint
 SELECT secure_table('file_server_answers', 'organization_id = current_org()');
@@ -157,10 +166,10 @@ SELECT secure_table('file_server_answers', 'organization_id = current_org()');
 CREATE TABLE IF NOT EXISTS "file_server_kept_files" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "organization_id" text NOT NULL,
-  "project_id" uuid NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
+  "project_id" uuid NOT NULL,
   "document_id" uuid NOT NULL,
   "version_id" uuid,
-  "server_id" uuid REFERENCES "file_servers"("id") ON DELETE SET NULL,
+  "server_id" uuid,
   "server_name" text NOT NULL,
   "path" text NOT NULL,
   "path_key" text NOT NULL,
@@ -169,6 +178,10 @@ CREATE TABLE IF NOT EXISTS "file_server_kept_files" (
   "sha256" text NOT NULL,
   "kept_by" text NOT NULL,
   "kept_at" timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT file_server_kept_files_project_fk
+    FOREIGN KEY ("project_id", "organization_id") REFERENCES "projects"("id", "organization_id") ON DELETE CASCADE,
+  CONSTRAINT file_server_kept_files_server_fk
+    FOREIGN KEY ("server_id", "organization_id") REFERENCES "file_servers"("id", "organization_id") ON DELETE SET NULL ("server_id"),
   CONSTRAINT file_server_kept_files_document_fk
     FOREIGN KEY ("document_id", "organization_id") REFERENCES "documents"("id", "organization_id") ON DELETE CASCADE,
   CONSTRAINT file_server_kept_files_path_key_shape CHECK ("path_key" ~ '^[0-9a-f]{64}$'),
@@ -184,12 +197,14 @@ CREATE INDEX IF NOT EXISTS "idx_file_server_kept_files_server" ON "file_server_k
 SELECT secure_table('file_server_kept_files', 'organization_id = current_org()');
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "file_server_keeps" (
-  "project_id" uuid NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
+  "project_id" uuid NOT NULL,
   "path_key" text NOT NULL,
   "organization_id" text NOT NULL,
   "holder" uuid NOT NULL,
   "held_until" timestamp with time zone NOT NULL,
   PRIMARY KEY ("project_id", "path_key"),
+  CONSTRAINT file_server_keeps_project_fk
+    FOREIGN KEY ("project_id", "organization_id") REFERENCES "projects"("id", "organization_id") ON DELETE CASCADE,
   CONSTRAINT file_server_keeps_path_key_shape CHECK ("path_key" ~ '^[0-9a-f]{64}$')
 );
 --> statement-breakpoint
@@ -209,10 +224,6 @@ ALTER TABLE "document_access_log"
 --> statement-breakpoint
 ALTER TABLE "document_access_log"
   ADD CONSTRAINT "document_access_log_open_needs_own_list"
-    CHECK ("kind" = 'download' OR "own_list" OR "server_path" IS NOT NULL) NOT VALID,
+    CHECK ("kind" = 'download' OR "own_list" OR "server_path" IS NOT NULL),
   ADD CONSTRAINT "document_access_log_document_or_server"
-    CHECK (("document_id" IS NULL) = ("server_path" IS NOT NULL) AND ("server_name" IS NULL) = ("server_path" IS NULL) AND ("server_path" IS NULL OR "scope" = 'project')) NOT VALID;
---> statement-breakpoint
-ALTER TABLE "document_access_log" VALIDATE CONSTRAINT "document_access_log_open_needs_own_list";
---> statement-breakpoint
-ALTER TABLE "document_access_log" VALIDATE CONSTRAINT "document_access_log_document_or_server";
+    CHECK (("document_id" IS NULL) = ("server_path" IS NOT NULL) AND ("server_name" IS NULL) = ("server_path" IS NULL) AND ("server_path" IS NULL OR "scope" = 'project'));

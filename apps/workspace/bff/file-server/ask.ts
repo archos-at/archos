@@ -65,6 +65,7 @@ export async function ask<Tool extends FileServerTool>(asker: Asker, server: Fil
     throw error
   })
   const taken = await takeCall(asker, placed)
+  if (taken?.call.status === 'running') await wake(serverTopic(server.id))
   if (!taken) throw disconnectedMeanwhile()
   const { call } = taken
   if (taken.content !== null && (!signal?.aborted || call.tool === 'save')) return { result: JSON.parse(taken.content) as ToolResult<Tool>, sent: call }

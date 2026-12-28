@@ -18,21 +18,25 @@ import { untilAnswered } from '@/lib/realtime/until-answered'
 import { selectorOf } from '@/lib/selector-token/token'
 import { stageFile } from '@/lib/storage/admission'
 import { mimeTypeForFileName } from '@/shared/config/file-upload'
-import { attachFile, claimCalls, finishCall, noteRefused, openCallsOf, returnUndelivered, runningCall, settleLost, type Finish } from './call-repository'
+import { abandonedAmong, attachFile, claimCalls, finishCall, noteRefused, openCallsOf, returnUndelivered, runningCall, settleLost, type Finish } from './call-repository'
+import { tellWhoMadeTheLink } from './connected-notice'
 import { codeHashOf, serverTokens } from './credential'
 import { lostCall, notConnected } from './errors'
 import { callTopic, serverTopic, tellOffice, wake } from './live'
-import { offeredUpdate } from './release'
-import { exchangeCode, findServerBySelector, isConnected, officeOfCode, officeOfSelector, recordSync, signOff, stillConnected, whoMadeCode } from './server-repository'
-import { toolInputSchemas, toolResultSchemas, type CallResult, type ConnectRequest, type ConnectResponse, type SyncRequest, type SyncResponse } from './wire'
+import { currentOffer, offeredUpdate, openInstaller, withCodeInName } from './release'
+import { exchangeCode, findOpenCode, findServerBySelector, isConnected, officeOfCode, officeOfSelector, recordSync, signOff, stillConnected } from './server-repository'
+import { toolInputSchemas, toolResultSchemas, type CallResult, type ConnectRequest, type ConnectResponse, type FileServerInvitation, type OfficeResponse, type SyncRequest, type SyncResponse } from './wire'
 
 const FILE_TYPE = 'application/octet-stream'
 
 const codeUsedUp = () => new UnauthorizedError('This code is used up, too old or mistyped. Make a new one.')
+const notJustNow = () => new ServiceUnavailableError('The code could not be checked just now. Try again shortly.')
 const nobodyWaits = () => new NotFoundError('Nobody waits for this call any more.')
 
+const bearerOf = (request: Request): string => /^Bearer (\S+)$/.exec(request.headers.get('authorization') ?? '')?.[1] ?? ''
+
 export async function requireServer(request: Request): Promise<FileServer> {
-  const token = /^Bearer (\S+)$/.exec(request.headers.get('authorization') ?? '')?.[1] ?? ''
+  const token = bearerOf(request)
   const selector = selectorOf(token)
   const office = selector ? await officeOfSelector(selector) : null
   const server = office && selector ? await findServerBySelector(office, selector) : null
@@ -44,32 +48,64 @@ export async function requireServer(request: Request): Promise<FileServer> {
 async function administratorOf(organizationId: string, userId: string): Promise<AuthorizedSession> {
   const session = await resolvePinnedRequesterSessionStrict({ organizationId, userId, email: null }).catch((error: unknown) => {
     console.warn('[file-server] whoever made a code could not be looked up:', error)
-    throw new ServiceUnavailableError('The code could not be checked just now. Try again shortly.')
+    throw notJustNow()
   })
   if (!session || !isOrgAdmin(session) || !isFileServerEnabled(session)) throw codeUsedUp()
   return session
 }
 
-export async function connect(arriving: ConnectRequest, request: Request, now = new Date()): Promise<ConnectResponse> {
-  const codeHash = codeHashOf(arriving.code)
+async function openCode(typed: string, now: Date): Promise<{ codeHash: string; organizationId: string; expiresAt: Date; administrator: AuthorizedSession }> {
+  const codeHash = codeHashOf(typed)
   const organizationId = codeHash && (await officeOfCode(codeHash))
-  const createdBy = organizationId && (await whoMadeCode(organizationId, codeHash, now))
-  if (!createdBy) throw codeUsedUp()
-  const administrator = await administratorOf(organizationId, createdBy)
+  const made = organizationId && (await findOpenCode(organizationId, codeHash, now))
+  if (!made) throw codeUsedUp()
+  return { codeHash, organizationId, expiresAt: made.expiresAt, administrator: await administratorOf(organizationId, made.createdBy) }
+}
+
+/** Whoever holds a code reads whose it is before anything connects. The code stays as good as it was. */
+export async function whoseCode(request: Request, now = new Date()): Promise<OfficeResponse> {
+  const { administrator } = await openCode(bearerOf(request), now)
+  if (!administrator.organizationName) throw notJustNow()
+  return { organizationName: administrator.organizationName }
+}
+
+export async function invitationOf(request: Request, now = new Date()): Promise<FileServerInvitation> {
+  const { expiresAt, administrator } = await openCode(bearerOf(request), now)
+  const { organizationName, name, email } = administrator
+  if (!organizationName || !email) throw notJustNow()
+  const { installers, containerImage } = await currentOffer()
+  return {
+    organizationName,
+    invitedBy: { name, email },
+    expiresAt: expiresAt.toISOString(),
+    installers: installers.map((one) => ({ ...one, href: one.href && `/api/file-server/invitation/${one.system}` })),
+    containerImage,
+  }
+}
+
+export async function downloadWithCode(code: string, system: string, signal: AbortSignal, now = new Date()): Promise<Response> {
+  await openCode(code, now)
+  return withCodeInName(await openInstaller(system, signal), code)
+}
+
+export async function connect(arriving: ConnectRequest, request: Request, now = new Date()): Promise<ConnectResponse> {
+  const { codeHash, organizationId, administrator } = await openCode(arriving.code, now)
   const minted = serverTokens.mint()
-  const server = await exchangeCode(organizationId, codeHash, minted, arriving, now)
-  if (!server) throw codeUsedUp()
+  const exchanged = await exchangeCode(organizationId, codeHash, minted, arriving, now)
+  if (!exchanged) throw codeUsedUp()
+  const { server, byLink } = exchanged
   await wake(serverTopic(server.id))
   await tellOffice(organizationId)
   await recordAuditEvent({
     organizationId,
-    actor: { userId: createdBy, email: administrator.email },
+    actor: { userId: administrator.userId, email: administrator.email },
     action: 'file_server.connected',
     targetType: 'file_server',
     targetId: server.id,
-    metadata: { name: server.name, platform: server.platform, folders: server.folders.length },
+    metadata: { name: server.name, platform: server.platform, folders: server.folders.length, byLink },
     request,
   })
+  if (byLink) await tellWhoMadeTheLink(server)
   return { token: minted.token, organizationName: administrator.organizationName ?? null }
 }
 
@@ -106,19 +142,20 @@ export async function sync(server: FileServer, report: SyncRequest, signal: Abor
   await Promise.all(lost.failed.map((callId) => wake(callTopic(callId))))
   const update = await offeredUpdate(report.version)
 
-  const nextCalls = async (): Promise<FileServerCall[] | 'ended' | null> => {
+  const nextCalls = async (): Promise<{ claimed: FileServerCall[]; abandoned: string[] } | 'ended' | null> => {
+    const abandoned = await abandonedAmong(server, report.workingOn)
     const claimed = await claimCalls(server, report.free, new Date())
-    if (claimed.length > 0) return claimed
+    if (claimed.length + abandoned.length > 0) return { claimed, abandoned }
     return (await stillConnected(current)) ? null : 'ended'
   }
-  const calls = await untilAnswered(serverTopic(server.id), nextCalls, { waitMs: report.waitSeconds * 1000, signal })
-  if (calls === 'ended') throw notConnected()
-  if (!calls) return { calls: [], update }
-  if (signal.aborted) {
-    await returnUndelivered(server, calls.map(({ id }) => id))
-    return { calls: [], update }
+  const next = await untilAnswered(serverTopic(server.id), nextCalls, { waitMs: report.waitSeconds * 1000, signal })
+  if (next === 'ended') throw notConnected()
+  const { claimed, abandoned } = next ?? { claimed: [], abandoned: [] }
+  if (signal.aborted && claimed.length > 0) {
+    await returnUndelivered(server, claimed.map(({ id }) => id))
+    return { calls: [], abandoned, update }
   }
-  return { calls: calls.map(wireCall), update }
+  return { calls: claimed.map(wireCall), abandoned, update }
 }
 
 function finishOf(call: FileServerCall, result: CallResult): Finish {

@@ -23,6 +23,7 @@ vi.mock('@/lib/authz/projects', async (original) => ({
   ...(await original<object>()),
   requireProjectAccess: vi.fn(async () => ({ role: 'project-editor', closed: false, readsBecauseClosed: false })),
 }))
+vi.mock('@/lib/projects/service', async (original) => ({ ...(await original<object>()), listChatProjectsAmong: async (_session: unknown, ids: readonly string[]) => ids.map((id) => ({ id })) }))
 vi.mock('@/lib/limits/enforce', async (original) => ({ ...(await original<object>()), enforceLimit: async () => undefined }))
 const memberships = vi.hoisted(() => new Map<string, object>())
 vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: async ({ userId }: { userId: string }) => memberships.get(userId) ?? null }))
@@ -156,6 +157,18 @@ describe.skipIf(!url)('the office’s server at the door, against Postgres', () 
       await asked
     }
     for (const letGo of held) letGo()
+  })
+
+  it('answers an ordinary search after three seconds when the server is still at it, and takes the question back', async () => {
+    const { askedBeside, withServerBeside } = await import('./server-beside')
+    let letGo: () => void = () => undefined
+    program.before = () => new Promise((resolve) => (letGo = () => resolve(undefined)))
+    const asking = askedBeside({ principal: outside }, 'files-browse', { how: 'grep', pattern: 'floor', projectId })
+    const { content, isError } = await withServerBeside({ content: [{ type: 'text', text: 'No hits.' }] }, asking, { principal: outside })
+    expect(isError).toBeUndefined()
+    expect(JSON.stringify(content)).toContain('was not searched in time')
+    expect(await execute(sql`SELECT id FROM file_server_calls`)).toEqual([])
+    letGo()
   })
 
   it('lists, finds, reads and keeps in one script, and keeps nothing twice', async () => {

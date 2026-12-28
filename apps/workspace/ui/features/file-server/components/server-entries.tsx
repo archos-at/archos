@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
-import { TABLE_ROW_HAIRLINE } from '@/components/ui/row-hairline'
+import { ROW_REVEAL, TABLE_ROW_HAIRLINE } from '@/components/ui/row-hairline'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { TimeAgo } from '@/components/ui/time-ago'
 import { documentFilesHref, FileExtChip } from '@/features/documents'
@@ -30,7 +30,8 @@ const CELL = 'h-12 px-2 py-1'
 const CHECK_CELL = 'w-10 px-1! py-1'
 const SIZE_CELL = 'hidden w-28 px-2! text-right text-xs text-muted-foreground tabular-nums @xl:table-cell'
 const DATE_CELL = 'hidden w-36 px-2! text-xs text-muted-foreground tabular-nums @2xl:table-cell'
-const ACTIONS_CELL = 'w-12 px-1! py-1 text-right @xl:w-48'
+const STANDING_CELL = 'hidden w-36 px-1! py-1 @xl:table-cell'
+const ACTIONS_CELL = 'w-12 px-1! py-1 text-right'
 const COVER = cn('absolute inset-0 rounded-control', FOCUS_RING)
 
 export interface ServerEntriesProps {
@@ -62,7 +63,7 @@ export function ServerEntries({ projectId, foundIn, label, entries, keeping, sel
   return (
     <div className="@container -mx-2">
       <Table scrollX={false} aria-label={label} className="table-fixed border-separate border-spacing-0 text-left" data-testid="server-entries">
-        <TableHeader className={cn(!selection && 'hidden @xl:table-header-group')}>
+        <TableHeader className={cn(!selection && ['hidden', foundIn === null && '@xl:table-header-group'])}>
           <TableRow className="hover:bg-transparent">
             {selection && (
               <TableHead className={CHECK_CELL}>
@@ -78,6 +79,9 @@ export function ServerEntries({ projectId, foundIn, label, entries, keeping, sel
             <TableHead className="px-2">{t('place.name')}</TableHead>
             <TableHead className={SIZE_CELL}>{t('place.size')}</TableHead>
             <TableHead className={DATE_CELL}>{t('place.changed')}</TableHead>
+            <TableHead className={STANDING_CELL}>
+              <span className="sr-only">{t('place.own')}</span>
+            </TableHead>
             <TableHead className={ACTIONS_CELL}>
               <span className="sr-only">{t('place.actions')}</span>
             </TableHead>
@@ -94,7 +98,7 @@ export function ServerEntries({ projectId, foundIn, label, entries, keeping, sel
                 entry={entry}
                 foundIn={foundIn}
                 standing={standingOf(entry, keeping)}
-                choice={selection && { checked: selection.paths.has(entry.path), full: selection.paths.size >= KEEP_PATHS, toggle: () => toggle(entry.path) }}
+                choice={selection && { some: selection.paths.size > 0, checked: selection.paths.has(entry.path), full: selection.paths.size >= KEEP_PATHS, toggle: () => toggle(entry.path) }}
                 onOpen={() => onOpenFile(entry.path)}
                 onDownload={() => onDownload(entry.path)}
               />
@@ -164,6 +168,7 @@ function FolderEntry({ projectId, entry, selecting, onOpen, onRest }: FolderEntr
       </TableCell>
       <TableCell className={cn(CELL, SIZE_CELL)}>{items}</TableCell>
       <TableCell className={cn(CELL, DATE_CELL)}>{entry.modified && <TimeAgo date={entry.modified} locale={locale} />}</TableCell>
+      <TableCell className={STANDING_CELL} />
       <TableCell className={ACTIONS_CELL} />
     </TableRow>
   )
@@ -174,7 +179,7 @@ interface FileEntryProps {
   entry: ServerEntry
   foundIn: string | null
   standing: Standing
-  choice: { checked: boolean; full: boolean; toggle: () => void } | null
+  choice: { some: boolean; checked: boolean; full: boolean; toggle: () => void } | null
   onOpen: () => void
   onDownload: () => void
 }
@@ -188,13 +193,13 @@ function FileEntry({ projectId, entry, foundIn, standing, choice, onOpen, onDown
   const here = opensHere(entry.path)
   const { inProject, running, failed, keep } = standing
   const documentHref = inProject && documentFilesHref(projectId, inProject.document_id)
-  const says = inProject && t(inProject.newer ? (keep ? 'place.newer' : 'place.older') : 'place.inProject')
+  const state = inProject && t(inProject.newer ? 'place.older' : 'place.inProject')
   const checked = choice?.checked ?? false
   return (
     <TableRow className={cn(ROW, checked && 'bg-selected hover:bg-selected')} data-testid="server-entry-file" data-path={entry.path} data-state={checked ? 'selected' : undefined}>
       {choice && (
         <TableCell className={CHECK_CELL} data-row-skip>
-          <Checkbox className="mx-2 block" checked={checked} disabled={choice.full && !checked} onCheckedChange={choice.toggle} aria-label={t('place.select', { name })} data-testid="server-select" />
+          <Checkbox className={cn('mx-2 block', !choice.some && ROW_REVEAL)} checked={checked} disabled={choice.full && !checked} onCheckedChange={choice.toggle} aria-label={t('place.select', { name })} data-testid="server-select" />
         </TableCell>
       )}
       <TableCell className={CELL} data-row-text>
@@ -203,7 +208,7 @@ function FileEntry({ projectId, entry, foundIn, standing, choice, onOpen, onDown
           <span className="min-w-0 flex-1">
             <MiddleTruncate text={name} className="text-name" />
             <Facts className="hidden @xl:block" facts={[way]} />
-            <Facts className="@xl:hidden" facts={[says, way, size, entry.modified ? formatRelativeTime(entry.modified, locale) : null]} />
+            <Facts className="@xl:hidden" facts={[state, way, size, entry.modified ? formatRelativeTime(entry.modified, locale) : null]} />
             {failed && (
               <span role="alert" className="text-meta text-destructive block">
                 {t('place.fileFailed')}
@@ -221,28 +226,29 @@ function FileEntry({ projectId, entry, foundIn, standing, choice, onOpen, onDown
       </TableCell>
       <TableCell className={cn(CELL, SIZE_CELL)}>{size}</TableCell>
       <TableCell className={cn(CELL, DATE_CELL)}>{entry.modified && <TimeAgo date={entry.modified} locale={locale} />}</TableCell>
+      <TableCell className={STANDING_CELL}>
+        {keep && inProject ? (
+          <Button type="button" variant="secondary" size="sm" className="px-2" loading={running} onClick={keep} aria-label={t('place.keepNewer', { name })} title={t('place.keepNewer', { name })} data-attr="server-file-keep-newer" data-testid="server-file-keep-newer">
+            {t('place.newer')}
+          </Button>
+        ) : keep && !here && !choice ? (
+          <Button type="button" variant="ghost" size="icon-sm" className="text-muted-foreground" loading={running} onClick={keep} aria-label={t('place.keepNamed', { name })} title={t('place.keep')} data-attr="server-file-keep" data-testid="server-file-keep">
+            {!running && <FolderInput aria-hidden />}
+          </Button>
+        ) : (
+          documentHref && (
+            <Button asChild variant="ghost" size="sm" className="text-muted-foreground max-w-full min-w-0 gap-1.5 px-2 text-xs font-normal" data-attr="server-file-in-project">
+              <Link href={documentHref} aria-label={t('place.openInProject', { name })} data-testid="server-file-in-project">
+                {!inProject.newer && !inProject.differs && <Check className="text-success" aria-hidden />}
+                <span className="truncate">{state}</span>
+              </Link>
+            </Button>
+          )
+        )}
+      </TableCell>
       <TableCell className={ACTIONS_CELL}>
-        <div className="hidden items-center justify-end gap-1 @xl:flex">
-          {keep && inProject ? (
-            <Button type="button" variant="secondary" size="sm" className="px-2" loading={running} onClick={keep} aria-label={t('place.keepNewer', { name })} title={t('place.keepNewer', { name })} data-attr="server-file-keep-newer" data-testid="server-file-keep-newer">
-              {!running && <FolderInput aria-hidden />}
-              {says}
-            </Button>
-          ) : keep ? (
-            <Button type="button" variant="ghost" size="icon-sm" className="text-muted-foreground" loading={running} onClick={keep} aria-label={t('place.keepNamed', { name })} title={t('place.keep')} data-attr="server-file-keep" data-testid="server-file-keep">
-              {!running && <FolderInput aria-hidden />}
-            </Button>
-          ) : (
-            documentHref && (
-              <Button asChild variant="ghost" size="sm" className="text-muted-foreground min-w-0 px-1.5 text-xs" data-attr="server-file-in-project">
-                <Link href={documentHref} aria-label={t('place.openInProject', { name })} data-testid="server-file-in-project">
-                  {!inProject.newer && <Check className="text-success" aria-hidden />}
-                  <span className="truncate">{says}</span>
-                </Link>
-              </Button>
-            )
-          )}
-          <Button type="button" variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={onDownload} aria-label={t('place.downloadNamed', { name })} title={t('place.download')} data-attr="server-file-download" data-testid="server-file-download">
+        <div className="hidden @xl:block">
+          <Button type="button" variant="ghost" size="icon-sm" className={cn('text-muted-foreground', ROW_REVEAL)} onClick={onDownload} aria-label={t('place.downloadNamed', { name })} title={t('place.download')} data-attr="server-file-download" data-testid="server-file-download">
             <Download aria-hidden />
           </Button>
         </div>
@@ -251,7 +257,7 @@ function FileEntry({ projectId, entry, foundIn, standing, choice, onOpen, onDown
             mode="dropdown"
             subject={name}
             entries={[
-              ...(keep ? [{ type: 'item' as const, id: 'keep', label: t(inProject ? 'place.newerKeep' : 'place.keep'), icon: FolderInput, onSelect: keep, attr: 'server-file-keep' }] : []),
+              ...(keep ? [{ type: 'item' as const, id: 'keep', label: t(inProject ? 'place.newer' : 'place.keep'), icon: FolderInput, onSelect: keep, attr: 'server-file-keep' }] : []),
               ...(documentHref ? [{ type: 'item' as const, id: 'in-project', label: t('place.openInProject', { name }), icon: Check, href: documentHref, attr: 'server-file-in-project' }] : []),
               { type: 'item', id: 'download', label: t('place.download'), icon: Download, onSelect: onDownload, attr: 'server-file-download' },
             ]}

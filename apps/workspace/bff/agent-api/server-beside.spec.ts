@@ -11,9 +11,10 @@ const gate = vi.hoisted(() => ({ beforeRead: vi.fn(async (): Promise<string | nu
 vi.mock('./read-gate', () => ({ readGateFor: () => gate, backendReadShape: (op: object) => op }))
 
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { BadRequestError } from '@/lib/api/errors'
+import { BadRequestError, ServiceUnavailableError } from '@/lib/api/errors'
 import { browseServer, linkedFolders } from '@/lib/file-server/service'
 import { listChatProjectsAmong } from '@/lib/projects/service'
+import { callText } from './call-text'
 import type { AgentPrincipal } from './principal'
 import { askedBeside, withServerBeside } from './server-beside'
 import { serverRecipe } from './server-recipe'
@@ -118,6 +119,34 @@ describe('an exact search of a project, asked of the office’s server too', () 
     expect(textOf(shown)).toContain('No hits.')
     expect(textOf(shown)).toContain('The office’s own server was not searched.')
     expect(textOf(shown)).toContain('has not been reachable since')
+  })
+
+  const WHOLE = callText({ name: 'files-browse', input: { ...GREP, path: '/server/' } })
+
+  it('waits three seconds for the server, then answers with what the workspace has and the call that searches it', async () => {
+    vi.mocked(browseServer).mockImplementation((_session, _project, _question, signal) =>
+      new Promise((_, reject) => signal?.addEventListener('abort', () => reject(new ServiceUnavailableError('Nobody waited.')))))
+    const shown = await beside('files-browse', GREP)
+    expect(vi.mocked(browseServer).mock.calls.map(([, , , , within]) => within)).toEqual([3_000])
+    expect(shown.isError).toBeUndefined()
+    expect(textOf(shown)).toContain('In the workspace itself:\nNo hits.')
+    expect(textOf(shown)).toContain(`The office’s own server was not searched in time. To search it to the end, which can take a minute: ${WHOLE}`)
+    expect(shown.structuredContent).toMatchObject({ on_server: { next: expect.stringContaining(WHOLE) } })
+  }, 10_000)
+
+  it('says how to search the rest when the server had time for a part', async () => {
+    const part = { ...officeAnswer('grep', []), not_read_yet: { count: 1, paths: [PROMISE] } }
+    vi.mocked(browseServer).mockResolvedValue(part as never)
+    const shown = textOf(await beside('files-browse', GREP))
+    expect(shown).toContain('1 file holds it.')
+    expect(shown).toContain(`To search it to the end, which can take a minute: ${WHOLE}`)
+    vi.mocked(browseServer).mockResolvedValue(officeAnswer('grep', []) as never)
+    expect(textOf(await beside('files-browse', GREP))).not.toContain('To search it to the end')
+  })
+
+  it('does not hold back a refusal for the server', async () => {
+    const refused = { isError: true, content: [{ type: 'text' as const, text: 'No.' }] }
+    expect(await withServerBeside(refused, new Promise(() => undefined), { principal: person() })).toBe(refused)
   })
 
   it('only names the server where it cannot be asked that way', async () => {

@@ -1,23 +1,31 @@
 'use client'
 
-import { useLayoutEffect, useRef, useState, type JSX } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react'
 import { notFound } from 'next/navigation'
 import { ShellContent } from '@/components/shell'
 import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
 import { PageHeader } from '@/components/ui/page-header'
-import { FilesWithServer, OfficeFileServers, ServerFolderPage, type ServerPlace } from '@/features/file-server'
+import { ConnectByLink, FilesWithServer, OfficeFileServers, ServerFolderPage, type ServerPlace } from '@/features/file-server'
+import { documentFilesHref } from '@/features/documents'
+import { FilePreviewBridge } from '@/features/documents/components/file-preview-host'
 import { filesHref } from '@/features/file-server/lib/address'
 import { ORGANIZATION_SECTIONS, OrganizationNav } from '@/features/organization/components/organization-nav'
 import { I18nProvider, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
+import { connectServerHref } from '@/shared/navigation/connect-server-href'
+import { primeInboundMailWaiting } from '@/hooks/use-inbound-mail-waiting'
 import { serverHref } from '@/shared/navigation/server-href'
 import { DevRailShell } from '../_fixtures/rail-shell'
-import { FILES, FOLDERS } from '../file-browser/fixtures'
 import { serveProject } from '../files-page/project-api'
 import { HiddenDevChrome } from '../inbound-mail/dev-chrome'
-import { answer, office, OFFICE_STATES, PROJECT, stage, STATES, type State } from './office-api'
+import { answer, LINK_STATES, office, OFFICE_STATES, PROJECT, PROJECT_STATES, stage, STATES, type State } from './office-api'
+import { pressInTurn } from './press'
+import { CHANGED_COPY, FILES, FOLDERS } from './project-files'
+
+primeInboundMailWaiting(PROJECT.id, { count: 2, more: false })
 
 const isOneOf = (states: readonly string[], state: State): boolean => states.includes(state)
+const showsFiles = (state: State): boolean => isOneOf(PROJECT_STATES, state)
 
 function serve(): () => void {
   const real = window.fetch
@@ -55,7 +63,7 @@ function OfficePage({ state }: { state: State }): JSX.Element {
 function ProjectPage({ state }: { state: State }): JSX.Element {
   const mayLink = !state.endsWith('member')
   const place: ServerPlace = { folders: office.folders, mayLink, mayKeep: state !== 'folder-reader', serverName: mayLink ? 'SRV-BUERO' : null }
-  if (!state.startsWith('files')) return <ServerFolderPage projectId={PROJECT.id} place={place} />
+  if (!showsFiles(state)) return <ServerFolderPage projectId={PROJECT.id} place={place} />
   return (
     <FilesWithServer
       projectId={PROJECT.id}
@@ -72,7 +80,9 @@ function ProjectPage({ state }: { state: State }): JSX.Element {
 
 function addressOf(state: State, folder: string | null): string {
   if (isOneOf(OFFICE_STATES, state)) return '/app/organization/file-server'
-  if (state.startsWith('files')) return filesHref(PROJECT.id)
+  if (isOneOf(LINK_STATES, state)) return connectServerHref('', '7K3QD-M9XTB-4RWHZ-P2VCE')
+  if (state === 'details') return documentFilesHref(PROJECT.id, CHANGED_COPY)
+  if (showsFiles(state)) return filesHref(PROJECT.id)
   return serverHref(PROJECT.id, folder ?? '/server/2024_017 Lindengasse/02 Pläne')
 }
 
@@ -80,12 +90,14 @@ interface Staged {
   state: State
   locale: 'de' | 'en'
   address: string
+  /** What is pressed once it is there, as test ids in turn, `id:2` for the third of them, and `search=words` to type. */
+  press: string[]
 }
 
 function readStage(): Staged {
   const asked = new URLSearchParams(window.location.search)
   const state = STATES.find((one) => one === asked.get('state')) ?? 'connected'
-  return { state, locale: asked.get('lang') === 'en' ? 'en' : 'de', address: addressOf(state, asked.get('folder')) }
+  return { state, locale: asked.get('lang') === 'en' ? 'en' : 'de', address: addressOf(state, asked.get('folder')), press: asked.get('press')?.split(',') ?? [] }
 }
 
 export default function FileServerPreview(): JSX.Element | null {
@@ -104,8 +116,17 @@ export default function FileServerPreview(): JSX.Element | null {
       stopProject()
     }
   }, [])
+  useEffect(() => (staged ? pressInTurn(staged.press) : undefined), [staged])
   if (!staged) return null
   const { state, locale, address } = staged
+  if (isOneOf(LINK_STATES, state)) {
+    return (
+      <I18nProvider initialLocale={locale}>
+        <HiddenDevChrome />
+        <ConnectByLink downloadFailed={state === 'invited-failed'} />
+      </I18nProvider>
+    )
+  }
   return (
     <I18nProvider initialLocale={locale}>
       <HiddenDevChrome />
@@ -114,9 +135,11 @@ export default function FileServerPreview(): JSX.Element | null {
           <OfficePage state={state} />
         ) : (
           <div className="relative min-h-0 flex-1 max-md:pt-14">
-            <ProjectSectionFrame projectId={PROJECT.id} projectName={PROJECT.name} inboundMail decisions>
-              <ProjectPage state={state} />
-            </ProjectSectionFrame>
+            <FilePreviewBridge side={PROJECT.id}>
+              <ProjectSectionFrame projectId={PROJECT.id} projectName={PROJECT.name} inboundMail decisions>
+                <ProjectPage state={state} />
+              </ProjectSectionFrame>
+            </FilePreviewBridge>
           </div>
         )}
       </DevRailShell>

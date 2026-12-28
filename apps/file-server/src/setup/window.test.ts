@@ -2,20 +2,33 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { hasScreen, openWindow, windowArguments, windowBrowser } from './window.ts'
+import { asWindows } from '../../tests/windows.ts'
+import { canShowPage, hasScreen, openWindow, windowArguments, windowBrowser } from './window.ts'
 
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
-const CHROME = 'C:\\Users\\Eva\\AppData\\Local\\Google\\Chrome\\Application\\chrome.exe'
+const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
 const windows = { 'ProgramFiles(x86)': 'C:\\Program Files (x86)', ProgramFiles: 'C:\\Program Files', LOCALAPPDATA: 'C:\\Users\\Eva\\AppData\\Local' }
 const there = (...paths: string[]) => (path: string) => paths.includes(path)
 
 test('the browser of the window: Edge before Chrome on Windows, the first on the path on Linux, none on a Mac', () => {
   expect(windowBrowser('win32', windows, there(CHROME, EDGE))).toBe(EDGE)
   expect(windowBrowser('win32', windows, there(CHROME))).toBe(CHROME)
+  expect(windowBrowser('win32', windows, (path) => path.startsWith(windows.LOCALAPPDATA)), 'one of this person alone is not there for the administrator').toBeNull()
   expect(windowBrowser('win32', {}, there(EDGE))).toBeNull()
   expect(windowBrowser('linux', { PATH: '/usr/local/bin:/usr/bin' }, there('/usr/bin/chromium', '/usr/bin/google-chrome'))).toBe('/usr/bin/google-chrome')
   expect(windowBrowser('linux', { PATH: '/usr/bin' }, there())).toBeNull()
   expect(windowBrowser('darwin', { PATH: '/usr/bin' }, () => true)).toBeNull()
+})
+
+test('Windows without Edge and Chrome shows no page', () => {
+  try {
+    expect(canShowPage()).toBe(true)
+    asWindows({ env: { 'ProgramFiles(x86)': '', ProgramFiles: '', LOCALAPPDATA: '' } })
+    expect(canShowPage()).toBe(false)
+  } finally {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  }
 })
 
 test('a page can be seen where there is a screen', () => {
@@ -32,6 +45,7 @@ test('the window is one page with a profile of its own', () => {
 describe.skipIf(process.platform === 'win32')('while it is open', () => {
   const made: string[] = []
   afterEach(() => {
+    vi.unstubAllGlobals()
     vi.unstubAllEnvs()
     for (const folder of made.splice(0)) rmSync(folder, { recursive: true, force: true })
   })
@@ -57,6 +71,13 @@ describe.skipIf(process.platform === 'win32')('while it is open', () => {
     await window.close()
     await window.closed
     expect(existsSync(profile)).toBe(false)
+  })
+
+  test('on Windows, where the default browser may not know the page at all, the same one is asked again', async () => {
+    const browser = program('browser', 'echo "$1" >> "$0.opened"')
+    asWindows()
+    openWindow('http://127.0.0.1:1/x', { browser, entered: () => false })
+    await vi.waitFor(() => expect(readFileSync(`${browser}.opened`, 'utf8')).toBe('--app=http://127.0.0.1:1/x\nhttp://127.0.0.1:1/x\n'))
   })
 
   test('a browser that shows nothing leaves it to the default browser', async () => {

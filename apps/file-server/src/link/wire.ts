@@ -24,7 +24,10 @@ export const connectRequestSchema = z.object({
   version: z.string(),
   folders: z.array(offeredFolderSchema),
 })
-export const connectResponseSchema = z.object({ token: z.string().min(20), organizationName: z.string().nullable() })
+/** A person decides by this name, so nothing in it may hide or turn round what stands beside it. */
+const officeName = z.string().transform((name) => name.replace(/\p{C}/gu, '').trim())
+export const officeResponseSchema = z.object({ organizationName: officeName.refine((name) => name !== '') })
+export const connectResponseSchema = z.object({ token: z.string().min(20), organizationName: officeName.nullable() })
 
 export const syncFolderSchema = offeredFolderSchema.extend({ problem: z.string().max(80).nullable() })
 export const syncRequestSchema = z.object({
@@ -45,7 +48,7 @@ export const callSchema = z.object({
   deadlineAt: z.string().refine((moment) => Number.isFinite(Date.parse(moment)), 'not a moment'),
 })
 export type Call = z.infer<typeof callSchema>
-export const syncResponseSchema = z.object({ calls: z.array(callSchema), update: z.unknown().optional() })
+export const syncResponseSchema = z.object({ calls: z.array(callSchema), abandoned: z.array(z.string()).default([]), update: z.unknown().optional() })
 export type SyncResponse = z.infer<typeof syncResponseSchema>
 
 export const outcomeSchema = z.discriminatedUnion('outcome', [

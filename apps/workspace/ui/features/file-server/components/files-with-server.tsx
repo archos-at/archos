@@ -25,6 +25,7 @@ export function FilesWithServer({ place, ...workspace }: FilesWithServerProps): 
       beside={
         now.folders.length > 0
           ? {
+              heading: t('place.own'),
               search: (words) => <FoundOnServer projectId={projectId} words={words} folders={now.folders} mayKeep={place.mayKeep} />,
               whileEmpty: t('place.filedHere'),
             }

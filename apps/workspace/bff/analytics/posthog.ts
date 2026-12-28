@@ -17,10 +17,11 @@ import {
 } from './posthog-config'
 import { isControlFlowExceptionEvent, isFrameworkControlFlow } from './control-flow-error'
 import { isOpaqueScriptErrorEvent } from './opaque-script-error'
-import { SENSITIVE_QUERY_KEYS, scrubDeep, scrubNamedPlace } from './posthog-scrub'
+import { SENSITIVE_QUERY_KEYS, scrubDeep, scrubNamedPlace, scrubText } from './posthog-scrub'
 import { cadProgramAround, keptInsideCadProgram, withoutPageTitle } from './cad-program'
 import { withoutModelNames } from './model-content-scrub'
 import { isUuid } from '@/lib/ids'
+import { CONNECT_SERVER_PATH } from '@/shared/navigation/connect-server-href'
 
 export { DISABLED_POSTHOG_CONFIG, postHogConfigFromEnv, type PostHogConfig, type PostHogIdentity }
 
@@ -172,7 +173,7 @@ export const buildSessionRecordingOptions = (sampleRate: number): SessionRecordi
   recordHeaders: true,
   recordBody: true,
   maskCapturedNetworkRequestFn: maskReplayNetworkRequest,
-  maskAttributeFn: (_attribute, value) => scrubNamedPlace(value),
+  maskAttributeFn: (_attribute, value) => scrubText(value),
   sampleRate,
 })
 
@@ -245,6 +246,7 @@ export const buildPosthogInitOptions = (
   capture_performance: { web_vitals: true, web_vitals_attribution: ['CLS', 'INP', 'LCP'], network_timing: true },
   capture_dead_clicks: true,
   mask_personal_data_properties: true,
+  disable_capture_url_hashes: true,
   custom_personal_data_properties: [...SENSITIVE_QUERY_KEYS],
   mask_all_text: false,
   mask_all_element_attributes: false,
@@ -264,6 +266,7 @@ export const buildPosthogInitOptions = (
 export const initPosthogClient = (config: PostHogConfig, identity?: PostHogIdentity | null): void => {
   if (initialized || typeof window === 'undefined') return
   if (!config.host || !config.projectToken) return
+  if (window.location.pathname.replace(/\/+$/, '') === CONNECT_SERVER_PATH) return
   posthog.init(config.projectToken, buildPosthogInitOptions(config, identity, window.location.hostname))
   initialized = true
 }

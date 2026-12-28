@@ -4,7 +4,13 @@
 export const FILE_SERVER_AUDIT_SCHEMAS = /** @type {const} */ ({
   'file_server.connected': {
     targets: [{ type: 'file_server' }],
-    metadata: { name: 'string', platform: 'string', folders: 'number' },
+    metadata: { name: 'string', platform: 'string', folders: 'number', byLink: 'boolean' },
+  },
+  'file_server.invitation_made': {
+    targets: [{ type: 'file_server_invitation' }],
+  },
+  'file_server.invitation_withdrawn': {
+    targets: [{ type: 'file_server_invitation' }],
   },
   'file_server.disconnected': {
     targets: [{ type: 'file_server' }],

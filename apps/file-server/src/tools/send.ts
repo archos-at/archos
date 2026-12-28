@@ -41,7 +41,9 @@ function streamOf(handle: FileHandle, { identity }: Located, signal: AbortSignal
   return { stream, hash: () => hash.digest('hex'), failure: () => failure }
 }
 
-async function sendWhole(place: Located, transfer: Transfer, signal: AbortSignal): Promise<Pick<Output<'send'>, 'sha256' | 'problem'>> {
+const thrownAway: Transfer['upload'] = (stream) => stream.pipeTo(new WritableStream())
+
+async function readWhole(place: Located, take: Transfer['upload'], signal: AbortSignal): Promise<Pick<Output<'send'>, 'sha256' | 'problem'>> {
   let handle: FileHandle
   try {
     handle = await openProven(place.path, place.identity)
@@ -51,7 +53,7 @@ async function sendWhole(place: Located, transfer: Transfer, signal: AbortSignal
   try {
     const { stream, hash, failure } = streamOf(handle, place, signal)
     try {
-      await transfer.upload(stream, place.size)
+      await take(stream, place.size)
     } catch (error) {
       signal.throwIfAborted()
       if (failure() instanceof ChangedWhileRead) return { problem: 'changed' }
@@ -64,8 +66,9 @@ async function sendWhole(place: Located, transfer: Transfer, signal: AbortSignal
   }
 }
 
-export async function sendFile(place: LocatedOrNot, { max_bytes: most }: Input<'send'>, transfer: Transfer, signal: AbortSignal): Promise<Output<'send'>> {
+export async function sendFile(place: LocatedOrNot, { max_bytes: most, fingerprint }: Input<'send'>, transfer: Transfer, signal: AbortSignal): Promise<Output<'send'>> {
   if ('problem' in place) return { path: place.path, problem: place.problem === 'refused' ? 'refused' : 'not_found' }
   const told = { path: place.shown, size: place.size, modified: new Date(place.modified).toISOString() }
-  return { ...told, ...(place.size > most ? { problem: 'too_large' as const } : await sendWhole(place, transfer, signal)) }
+  if (fingerprint) return { ...told, ...(await readWhole(place, thrownAway, signal)) }
+  return { ...told, ...(place.size > most ? { problem: 'too_large' as const } : await readWhole(place, transfer.upload, signal)) }
 }

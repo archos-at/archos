@@ -30,6 +30,7 @@ interface OfServer {
   readonly principal: Pick<AgentPrincipal, 'credential' | 'projectId' | 'session'>
   readonly named: string | undefined
   readonly signal?: AbortSignal
+  readonly withinMs?: number
 }
 
 const pathsOf = ({ path, paths }: Given): string[] => [path, ...(Array.isArray(paths) ? paths : [])].filter((each): each is string => typeof each === 'string' && each.trim() !== '')
@@ -116,7 +117,7 @@ function questionOf({ op }: OfServer, input: Given): ServerQuestion {
 const addressOf = (projectId: string, { path, in_project: filed, text }: Given): string => {
   const origin = configuredAppOrigin() ?? ''
   const page = Number(rowsOf(text)[0]?.page ?? 1)
-  if (isRecord(filed) && filed.newer !== true) return origin + quoteHref({ id: String(filed.document_id), projectId }, { page })
+  if (isRecord(filed) && filed.newer !== true && filed.differs !== true) return origin + quoteHref({ id: String(filed.document_id), projectId }, { page })
   return `${origin}${serverHref(projectId, String(path))}?page=${page}`
 }
 
@@ -127,15 +128,20 @@ function evenly(input: Given, body: Given, projectId: string): Given {
   return input.output_mode === 'content' ? { ...body, files: files.map((row) => ({ ...row, lines: row.lines ?? [] })) } : body
 }
 
+const TWO_SEARCHES_MS = 10_000
 const HAS_PATTERN_SIGNS = /[|*+?^$\\[\](){}]/
 
-/** Wording that stands nowhere and is written as a pattern is searched as one, unless the call says how it is meant. */
+/** Wording that stands nowhere and is written as a pattern is searched as one, unless the call says how it is meant or the first search took long. */
 async function browsed(session: AuthorizedSession, projectId: string, of: OfServer, input: Given): Promise<Given> {
   const question = questionOf(of, input)
-  const found: Given = await browseServer(session, projectId, question, of.signal)
+  const startedAt = Date.now()
+  const found: Given = await browseServer(session, projectId, question, of.signal, of.withinMs)
   if (question.how !== 'grep' || typeof input.mode === 'string' || found.total !== 0 || !HAS_PATTERN_SIGNS.test(String(input.pattern))) return found
-  const matched: Given | null = await browseServer(session, projectId, { ...question, mode: 'regex' }, of.signal).catch(() => null)
-  return matched && matched.total !== 0 ? { ...matched, mode: 'regex' } : found
+  const took = Date.now() - startedAt
+  const left = (of.withinMs ?? TWO_SEARCHES_MS) - took
+  const matched: Given | null = left > took ? await browseServer(session, projectId, { ...question, mode: 'regex' }, of.signal, left).catch(() => null) : null
+  if (matched === null) return { ...found, mode: 'exact' }
+  return matched.total !== 0 ? { ...matched, mode: 'regex' } : found
 }
 
 export async function askServer(of: OfServer, input: Given): Promise<OperationResult> {

@@ -6,6 +6,7 @@ import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import type { FolderToLink } from '@/lib/file-server/wire'
+import { cn } from '@/lib/utils'
 import { matchesEveryWord } from '@/shared/utils/every-word'
 import type { Linking } from '../hooks/use-linking'
 import { pathSteps } from '../lib/address'
@@ -57,16 +58,25 @@ export function OpenFolders({ folders, sharedFolders, query, choices, projects, 
       ))}
     </ul>
   )
+  const offered = open.lately.length >= WORTH_AN_OFFER && !query.trim()
+  const lately = offered ? others.slice(0, open.lately.length) : []
+  const rest = others.slice(lately.length)
+  const left = Math.max(0, shown - suggested.length - lately.length)
   return (
     <div className="flex flex-col gap-8">
       {suggested.length > 0 && <Section title={t('matching.suggestedTitle')}>{rows(suggested.slice(0, shown))}</Section>}
       {others.length > 0 && (
-        <Section title={t('matching.othersTitle')} hint={t('matching.othersHint')}>
-          {open.lately.length >= WORTH_AN_OFFER && !query.trim() && <Offer folders={open.lately} choices={choices} onChoose={onChoose} />}
-          {rows(others.slice(0, Math.max(0, shown - suggested.length)))}
+        <Section title={t('matching.othersTitle')} said={offered ? <Offer folders={open.lately} choices={choices} onChoose={onChoose} /> : <Said>{t('matching.othersHint')}</Said>}>
+          {rows(offered ? lately : rest.slice(0, left))}
         </Section>
       )}
-      {suggested.length + others.length > shown && (
+      {offered && rest.length > 0 && (
+        <section aria-label={t('matching.othersHint')} className="flex flex-col gap-2">
+          <Said>{t('matching.othersHint')}</Said>
+          {rows(rest.slice(0, left))}
+        </section>
+      )}
+      {rest.length > left && (
         <Button type="button" variant="secondary" size="sm" className="self-center" onClick={() => setShown(shown + SHOWN_AT_ONCE)} data-attr="file-server-folders-more">
           {t('matching.more')}
         </Button>
@@ -75,15 +85,23 @@ export function OpenFolders({ folders, sharedFolders, query, choices, projects, 
   )
 }
 
-const Section = ({ title, hint, children }: { title: string; hint?: string; children: ReactNode }): JSX.Element => (
-  <section aria-label={title} className="flex flex-col gap-1">
-    <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
-      <h3 className="font-medium">{title}</h3>
-      {hint && <p className="text-muted-foreground">{hint}</p>}
+interface SectionProps {
+  title: string
+  said?: ReactNode
+  children: ReactNode
+}
+
+const Section = ({ title, said, children }: SectionProps): JSX.Element => (
+  <section aria-label={title} className="flex flex-col gap-2">
+    <div>
+      <h3 className="text-sm font-medium">{title}</h3>
+      {said}
     </div>
     {children}
   </section>
 )
+
+const Said = ({ children }: { children: ReactNode }): JSX.Element => <p className="text-muted-foreground min-w-0 text-sm text-pretty">{children}</p>
 
 function Offer({ folders, choices, onChoose }: Pick<OpenFoldersProps, 'choices' | 'onChoose'> & { folders: readonly FolderToLink[] }): JSX.Element {
   const t = useTranslations(fileServerCopy)
@@ -95,12 +113,15 @@ function Offer({ folders, choices, onChoose }: Pick<OpenFoldersProps, 'choices' 
   })
   const some = left.length > 0 ? left : taken
   return (
-    <div className="bg-desk rounded-control my-2 flex flex-wrap items-center gap-x-4 gap-y-2 py-2 pr-2 pl-4 text-sm" data-testid="file-server-lately">
-      <p className="min-w-0 flex-1 basis-60 text-pretty">{t(left.length > 0 ? 'matching.lately' : 'matching.latelyTaken', { count: some.length, formatted: count(some.length) })}</p>
+    <div className="flex flex-wrap items-end gap-x-6 gap-y-2 @xl:-mt-2.5" data-testid="file-server-lately">
+      <div className="min-w-0 flex-1 basis-60">
+        <Said>{t(left.length > 0 ? 'matching.lately' : 'matching.latelyTaken', { count: some.length, formatted: count(some.length) })}</Said>
+      </div>
       <Button
         type="button"
         variant={left.length > 0 ? 'secondary' : 'ghost'}
         size="sm"
+        className={cn(left.length === 0 && 'max-sm:-ml-3.5 sm:-mr-3.5')}
         onClick={() => (left.length > 0 ? onChoose(left, projectFrom) : onChoose(taken, () => undefined))}
         data-attr="file-server-offer"
         data-testid="file-server-offer"

@@ -11,7 +11,7 @@ import { Refusal, Revoked, type Workspace, writtenOutcome } from './workspace.ts
 
 const LONGEST_TRAVEL_MS = 3_000
 const RESULT_GRACE_MS = 30_000
-const SIGN_OF_LIFE_MS = 20_000
+const FULL_RECHECK_MS = 2_000
 const QUICK_MS = 1_000
 /** Too large, or no room left: the workspace keeps the reason and tells it itself. */
 const NOTED_BY_WORKSPACE = new Set([413, 507])
@@ -40,6 +40,7 @@ export async function keepLinked(options: LinkOptions): Promise<'stopped' | 'rev
 class Link {
   private readonly options: LinkOptions
   private readonly running = new Map<string, Promise<void>>()
+  private readonly stoppable = new Map<string, AbortController>()
   private readonly stop = new AbortController()
   private readonly signal: AbortSignal
   private revoked = false
@@ -72,7 +73,7 @@ class Link {
     const { workspace, server, version } = this.options
     const free = LIMITS.callsAtOnce - this.running.size
     const asked = Date.now()
-    const { calls, update } = await workspace.sync(
+    const { calls, abandoned, update } = await workspace.sync(
       {
         protocol: PROTOCOL,
         version,
@@ -86,17 +87,19 @@ class Link {
     )
     this.tell({ state: 'connected', problem: null })
     if (!this.heard) this.options.log('link.connected', { clockAheadMs: workspace.clockAheadMs, tries: this.failures })
+    for (const id of abandoned) this.stoppable.get(id)?.abort()
+    const nothingNew = calls.length === 0 && abandoned.every((id) => this.running.has(id) && !this.stoppable.has(id))
     for (const call of calls) this.take(call)
     this.options.onUpdate?.(update ?? null)
     const greeting = !this.heard
     this.heard = true
     if (free === 0) await this.untilFree()
-    else if (!greeting && calls.length === 0 && Date.now() - asked < QUICK_MS) await pause(QUICK_MS, this.signal)
+    else if (!greeting && nothingNew && Date.now() - asked < QUICK_MS) await pause(QUICK_MS, this.signal)
   }
 
   private async untilFree(): Promise<void> {
     const waited = new AbortController()
-    const patience = pause(SIGN_OF_LIFE_MS, AbortSignal.any([this.signal, waited.signal]))
+    const patience = pause(FULL_RECHECK_MS, AbortSignal.any([this.signal, waited.signal]))
     await Promise.race([...this.running.values(), patience])
     waited.abort()
   }
@@ -123,18 +126,23 @@ class Link {
 
   private take(call: Call): void {
     if (this.running.has(call.id)) return
+    const abandoned = new AbortController()
+    if (call.name !== 'save') this.stoppable.set(call.id, abandoned)
     this.running.set(
       call.id,
-      this.answer(call)
+      this.answer(call, abandoned.signal)
         .catch((error: unknown) => (error instanceof Revoked ? this.end() : this.options.log('call.unanswered', { id: call.id, tool: call.name, ...faultOf(error) })))
-        .finally(() => this.running.delete(call.id)),
+        .finally(() => {
+          this.running.delete(call.id)
+          this.stoppable.delete(call.id)
+        }),
     )
   }
 
-  private async answer(call: Call): Promise<void> {
+  private async answer(call: Call, abandoned: AbortSignal): Promise<void> {
     const started = Date.now()
     const deadline = this.options.workspace.here(call.deadlineAt)
-    const outcome = await this.outcomeOf(call, deadline)
+    const outcome = await this.outcomeOf(call, deadline, abandoned)
     const looked = lookedAt(call, outcome)
     if (looked) this.options.onLooked?.(looked)
     if (this.signal.aborted) return
@@ -149,12 +157,12 @@ class Link {
     })
   }
 
-  private async outcomeOf(call: Call, deadline: number): Promise<Outcome> {
+  private async outcomeOf(call: Call, deadline: number, abandoned: AbortSignal): Promise<Outcome> {
     const left = deadline - Date.now()
     if (left <= 0) return failed('timeout', 'The deadline had passed before the office’s server could begin.')
     const ending = new AbortController()
     const timer = setTimeout(() => ending.abort(new ToolError('timeout', 'The office’s server did not finish before the deadline. Ask for less at once, or ask again.')), Math.min(left, 2 ** 31 - 1))
-    const signal = AbortSignal.any([this.signal, ending.signal])
+    const signal = AbortSignal.any([this.signal, ending.signal, abandoned])
     const ended = new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }))
     try {
       const result = await Promise.race([
@@ -167,7 +175,7 @@ class Link {
       ])
       return { outcome: 'completed', result }
     } catch (error) {
-      if (this.signal.aborted && !ending.signal.aborted) throw error
+      if (abandoned.aborted || (this.signal.aborted && !ending.signal.aborted)) throw error
       return this.failureFor(call, ending.signal.aborted ? ending.signal.reason : error)
     } finally {
       clearTimeout(timer)

@@ -7925,6 +7925,20 @@
     "file-server-disconnect"
    ]
   },
+  "organization-change#file-server-link-end": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
+   "routes": [
+    "file-server-invitation-withdraw"
+   ]
+  },
   "design-system-get#resolved": {
    "kind": "variant",
    "domain": "organization",

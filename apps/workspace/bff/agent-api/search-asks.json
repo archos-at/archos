@@ -3958,6 +3958,14 @@
       "de": [
         "den Dateiserver des Büros trennen"
       ]
+    },
+    "organization-change#file-server-link-end": {
+      "en": [
+        "withdraw the open link that connects a file server"
+      ],
+      "de": [
+        "den offenen Link zum Verbinden des Büroservers zurückziehen"
+      ]
     }
   },
   "code": {

@@ -386,13 +386,12 @@ export async function scriptResult(
 
 function declaredOperations(principal: AgentPrincipal, names: readonly string[]): Map<string, string> | string {
   const declared = new Map<string, string>()
-  for (const name of names) {
+  for (const asked of names) {
+    const name = asked.replaceAll('_', '-')
     if (!findCallableOperation(principal, name) && !findVisibleBackendOperation(principal, name)) {
       return retiredNameRefusal(principal, name) ?? `${name} is not an operation this connection may run. Use search-operations to find the right name.`
     }
-    const tool = scriptToolName(name)
-    if (declared.has(tool)) return `${name} and ${declared.get(tool)} share the script name ${tool}.`
-    declared.set(tool, name)
+    declared.set(scriptToolName(name), name)
   }
   return declared
 }

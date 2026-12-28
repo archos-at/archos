@@ -19,8 +19,15 @@ type Asked = Record<string, unknown>
 export type ServerTool = Searching | 'read'
 export type ServerQuestion = { how: ServerTool; path?: string; paths?: string[]; [argument: string]: unknown }
 
-const LONGEST_MS = { list: 40_000, glob: 40_000, grep: 60_000, read: 60_000 } as const
+const LONGEST_MS = { list: 40_000, glob: 40_000, grep: 50_000, read: 50_000 } as const
 const ROWS_WITHOUT_LIMIT = 500
+
+interface Patience {
+  signal?: AbortSignal
+  withinMs?: number
+}
+
+const longestFor = (how: ServerTool, { withinMs = LONGEST_MS[how] }: Patience): number => Math.min(withinMs, LONGEST_MS[how])
 
 const reasonOf = (error: unknown): unknown => (error instanceof ApiError && error.details && typeof error.details === 'object' ? (error.details as Row).reason : undefined)
 
@@ -45,11 +52,11 @@ function writtenOnMount(mounted: Mounted, how: Searching, result: ToolResult<Sea
   }
 }
 
-async function searchIn(session: AuthorizedSession, how: Searching, place: MountPlace<Mounted>, asked: Asked, signal?: AbortSignal, questionId?: string): Promise<Row> {
+async function searchIn(session: AuthorizedSession, how: Searching, place: MountPlace<Mounted>, asked: Asked, patience: Patience, questionId?: string): Promise<Row> {
   const { mounted, below } = place
   requireReachable(mounted)
   try {
-    const { result } = await ask(session, mounted.server, { tool: how, arguments: { ...asked, folder: mounted.folder, ...(below ? { path: below } : {}) }, timeoutMs: LONGEST_MS[how], questionId }, signal)
+    const { result } = await ask(session, mounted.server, { tool: how, arguments: { ...asked, folder: mounted.folder, ...(below ? { path: below } : {}) }, timeoutMs: longestFor(how, patience), questionId }, patience.signal)
     return writtenOnMount(mounted, how, result)
   } catch (error) {
     throw aboutTheFolder(error, place)
@@ -57,17 +64,17 @@ async function searchIn(session: AuthorizedSession, how: Searching, place: Mount
 }
 
 /** The same question to every linked folder. One that cannot answer is named, and fails the others only when none could. */
-async function searchEverywhere(session: AuthorizedSession, how: Searching, mounted: readonly Mounted[], asked: Asked, signal?: AbortSignal): Promise<Row> {
+async function searchEverywhere(session: AuthorizedSession, how: Searching, mounted: readonly Mounted[], asked: Asked, patience: Patience): Promise<Row> {
   const offset = Number(asked.offset ?? 0)
   const limit = Number(asked.limit ?? ROWS_WITHOUT_LIMIT)
   const needed = offset + limit
   if (mounted.length > 1 && needed > FILE_SERVER_LIMITS.rows) throw badQuestion('That is too far down a list over all linked folders. Ask about one of them, by its own `path`.')
-  if (mounted.length === 1) return searchIn(session, how, { mounted: mounted[0], below: '' }, asked, signal)
+  if (mounted.length === 1) return searchIn(session, how, { mounted: mounted[0], below: '' }, asked, patience)
   const questionId = randomUUID()
   const parts = await Promise.all(
     mounted.map(async (one): Promise<Part> => {
       try {
-        return { path: mountPath(one.name), answer: await searchIn(session, how, { mounted: one, below: '' }, { ...asked, offset: 0, limit: needed }, signal, questionId) }
+        return { path: mountPath(one.name), answer: await searchIn(session, how, { mounted: one, below: '' }, { ...asked, offset: 0, limit: needed }, patience, questionId) }
       } catch (error) {
         if (error instanceof ApiError) return { path: mountPath(one.name), refused: error }
         throw error
@@ -81,12 +88,12 @@ async function searchEverywhere(session: AuthorizedSession, how: Searching, moun
 
 const asksForFiles = ({ depth, name_contains, changed_since, sort }: Asked): boolean => Number(depth ?? 1) > 1 || name_contains !== undefined || changed_since !== undefined || sort === 'newest'
 
-async function search(session: AuthorizedSession, how: Searching, mounted: readonly Mounted[], path: string, asked: Asked, signal?: AbortSignal): Promise<Row> {
+async function search(session: AuthorizedSession, how: Searching, mounted: readonly Mounted[], path: string, asked: Asked, patience: Patience): Promise<Row> {
   const place = placeOf(path, mounted)
   if (place === null) throw unknownPlace(path, mounted.map(({ name }) => name))
-  if (place !== 'root') return searchIn(session, how, place, asked, signal)
+  if (place !== 'root') return searchIn(session, how, place, asked, patience)
   if (how === 'list' && !asksForFiles(asked)) return { folders: mounted.map((one) => linkedFolderOf(one)), total: mounted.length, complete: true }
-  return searchEverywhere(session, how, mounted, asked, signal)
+  return searchEverywhere(session, how, mounted, asked, patience)
 }
 
 interface FileAsked {
@@ -96,14 +103,14 @@ interface FileAsked {
 
 const unreadBecause = (path: string, problem: string, reason: string): Row => ({ path, problem, reason })
 
-async function readTogether(session: AuthorizedSession, files: readonly FileAsked[], asked: Asked, questionId: string, signal?: AbortSignal): Promise<Row[]> {
+async function readTogether(session: AuthorizedSession, files: readonly FileAsked[], asked: Asked, questionId: string, patience: Patience): Promise<Row[]> {
   const { mounted } = files[0].place
   requireReachable(mounted)
-  const { result } = await ask(session, mounted.server, { tool: 'read', arguments: { ...asked, folder: mounted.folder, paths: files.map(({ place }) => place.below) }, timeoutMs: LONGEST_MS.read, questionId }, signal)
+  const { result } = await ask(session, mounted.server, { tool: 'read', arguments: { ...asked, folder: mounted.folder, paths: files.map(({ place }) => place.below) }, timeoutMs: longestFor('read', patience), questionId }, patience.signal)
   return rowsOnMount(mounted, result.files)
 }
 
-async function readFiles(session: AuthorizedSession, mounted: readonly Mounted[], paths: readonly string[], asked: Asked, signal?: AbortSignal): Promise<{ files: Row[] }> {
+async function readFiles(session: AuthorizedSession, mounted: readonly Mounted[], paths: readonly string[], asked: Asked, patience: Patience): Promise<{ files: Row[] }> {
   requireFewPaths(paths)
   const answers = new Map<string, Row>()
   const together = new Map<Mounted, FileAsked[]>()
@@ -120,7 +127,7 @@ async function readFiles(session: AuthorizedSession, mounted: readonly Mounted[]
   await Promise.all(
     groups.map(async (files) => {
       try {
-        const rows = await readTogether(session, files, { ...asked, max_characters: Math.max(characters, 1) }, questionId, signal)
+        const rows = await readTogether(session, files, { ...asked, max_characters: Math.max(characters, 1) }, questionId, patience)
         files.forEach(({ path }, index) => answers.set(path, rows[index] ?? unreadBecause(path, 'unreadable', 'The office’s server said nothing about this file.')))
       } catch (error) {
         if (!(error instanceof ApiError)) throw error
@@ -140,19 +147,20 @@ const readIn = (rows: readonly Row[], mounted: readonly Mounted[]) =>
     return place === null || place === 'root' ? [] : [asLogged(place)]
   })
 
-/** One question about a project’s folders on the office’s server. Answers records with `/server/…` paths. */
-export async function browseServer(session: AuthorizedSession, projectId: string, question: ServerQuestion, signal?: AbortSignal): Promise<Row> {
+/** One question about a project’s folders on the office’s server. Answers records with `/server/…` paths; a server given less time answers with what it has by then. */
+export async function browseServer(session: AuthorizedSession, projectId: string, question: ServerQuestion, signal?: AbortSignal, withinMs?: number): Promise<Row> {
+  const patience = { signal, withinMs }
   const mounted = await requireMounted(session, projectId)
   const how = browsingOf(question.how)
   const asked = toolArguments(how, question)
   const paths = pathsAsked(question)
   if (how === 'read') {
-    const answer = await readFiles(session, mounted, paths, asked, signal)
+    const answer = await readFiles(session, mounted, paths, asked, patience)
     await recordServerFileAccess(session, readIn(answer.files, mounted), 'text')
     return { files: await withInProject(session, projectId, mounted, answer.files) }
   }
   if (paths.length > 1) throw badQuestion(`\`${how}\` takes one \`path\`; \`paths\` belongs to \`read\`.`)
-  const answer = await search(session, how, mounted, paths[0] ?? SERVER_MOUNT, asked, signal)
+  const answer = await search(session, how, mounted, paths[0] ?? SERVER_MOUNT, asked, patience)
   const listed = how === 'list' ? 'entries' : 'files'
   const rows = answer[listed]
   return Array.isArray(rows) ? { ...answer, [listed]: await withInProject(session, projectId, mounted, rows as Row[]) } : answer

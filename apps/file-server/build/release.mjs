@@ -3,6 +3,7 @@ import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { APP } from './bundle.mjs'
+import { namesPublisher } from './publisher.mjs'
 
 const contract = JSON.parse(readFileSync(join(APP, '../../contracts/file-server-release.json'), 'utf8'))
 const { values: options } = parseArgs({
@@ -32,7 +33,7 @@ const described = (file) => {
   return { file, sha256: createHash('sha256').update(readFileSync(path)).digest('hex'), bytes: statSync(path).size }
 }
 /** Hashed again here: signing a program afterwards changes it. */
-const programs = built.programs.map(({ kind, system, arch, file }) => ({ kind, system, arch, ...described(file) }))
+const programs = built.programs.map(({ kind, system, arch, file }) => ({ kind, system, arch, ...described(file), publisherKnown: namesPublisher({ kind, system }, readFileSync(join(out, file))) }))
 
 const template = (name) => readFileSync(join(APP, 'build/installer', name), 'utf8')
 function filled(text, values) {

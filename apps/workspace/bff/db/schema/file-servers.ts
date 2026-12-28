@@ -48,7 +48,7 @@ export type FileServer = typeof fileServers.$inferSelect
 export const fileServerLinks = pgTable(
   'file_server_links',
   {
-    projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').notNull(),
     serverId: uuid('server_id').notNull(),
     folder: text('folder').notNull(),
     /** What it is called under `/server/`. */
@@ -60,6 +60,7 @@ export const fileServerLinks = pgTable(
   (table) => ({
     pk: primaryKey({ columns: [table.projectId, table.serverId, table.folder] }),
     ownName: unique('file_server_links_name').on(table.projectId, table.name),
+    project: foreignKey({ name: 'file_server_links_project_fk', columns: [table.projectId, table.organizationId], foreignColumns: [projects.id, projects.organizationId] }).onDelete('cascade'),
     server: foreignKey({ name: 'file_server_links_server_fk', columns: [table.serverId, table.organizationId], foreignColumns: [fileServers.id, fileServers.organizationId] }).onDelete('cascade'),
     serverIdx: index('idx_file_server_links_server').on(table.serverId),
   })
@@ -90,6 +91,7 @@ export const fileServerCalls = pgTable(
     deadlineAt: at('deadline_at').notNull(),
   },
   (table) => ({
+    idOrganization: unique('file_server_calls_id_organization').on(table.id, table.organizationId),
     server: foreignKey({ name: 'file_server_calls_server_fk', columns: [table.serverId, table.organizationId], foreignColumns: [fileServers.id, fileServers.organizationId] }).onDelete('cascade'),
     statusKnown: check('file_server_calls_status_known', sql`${table.status} IN ('queued', 'running', 'completed', 'failed')`),
     queueIdx: index('idx_file_server_calls_queue').on(table.serverId, table.createdAt).where(sql`${table.status} = 'queued'`),
@@ -98,21 +100,25 @@ export const fileServerCalls = pgTable(
 )
 export type FileServerCall = typeof fileServerCalls.$inferSelect
 
-export const fileServerAnswers = pgTable('file_server_answers', {
-  callId: uuid('call_id').primaryKey().references(() => fileServerCalls.id, { onDelete: 'cascade' }),
-  organizationId: text('organization_id').notNull(),
-  content: text('content').notNull(),
-})
+export const fileServerAnswers = pgTable(
+  'file_server_answers',
+  {
+    callId: uuid('call_id').primaryKey(),
+    organizationId: text('organization_id').notNull(),
+    content: text('content').notNull(),
+  },
+  (table) => ({ call: foreignKey({ name: 'file_server_answers_call_fk', columns: [table.callId, table.organizationId], foreignColumns: [fileServerCalls.id, fileServerCalls.organizationId] }).onDelete('cascade') })
+)
 
 export const fileServerKeptFiles = pgTable(
   'file_server_kept_files',
   {
     id: uuid('id').primaryKey().defaultRandom(),
     organizationId: text('organization_id').notNull(),
-    projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').notNull(),
     documentId: uuid('document_id').notNull(),
     versionId: uuid('version_id'),
-    serverId: uuid('server_id').references(() => fileServers.id, { onDelete: 'set null' }),
+    serverId: uuid('server_id'),
     serverName: text('server_name').notNull(),
     /** The shared folder's name, then the way below it. */
     path: text('path').notNull(),
@@ -124,6 +130,8 @@ export const fileServerKeptFiles = pgTable(
     keptAt: at('kept_at').notNull().defaultNow(),
   },
   (table) => ({
+    project: foreignKey({ name: 'file_server_kept_files_project_fk', columns: [table.projectId, table.organizationId], foreignColumns: [projects.id, projects.organizationId] }).onDelete('cascade'),
+    server: foreignKey({ name: 'file_server_kept_files_server_fk', columns: [table.serverId, table.organizationId], foreignColumns: [fileServers.id, fileServers.organizationId] }).onDelete('set null'),
     document: foreignKey({ name: 'file_server_kept_files_document_fk', columns: [table.documentId, table.organizationId], foreignColumns: [documents.id, documents.organizationId] }).onDelete('cascade'),
     pathIdx: index('idx_file_server_kept_files_path').on(table.projectId, table.pathKey, table.keptAt),
     documentIdx: index('idx_file_server_kept_files_document').on(table.documentId, table.keptAt),
@@ -135,11 +143,14 @@ export type FileServerKeptFile = typeof fileServerKeptFiles.$inferSelect
 export const fileServerKeeps = pgTable(
   'file_server_keeps',
   {
-    projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').notNull(),
     pathKey: text('path_key').notNull(),
     organizationId: text('organization_id').notNull(),
     holder: uuid('holder').notNull(),
     heldUntil: at('held_until').notNull(),
   },
-  (table) => ({ pk: primaryKey({ columns: [table.projectId, table.pathKey] }) })
+  (table) => ({
+    pk: primaryKey({ columns: [table.projectId, table.pathKey] }),
+    project: foreignKey({ name: 'file_server_keeps_project_fk', columns: [table.projectId, table.organizationId], foreignColumns: [projects.id, projects.organizationId] }).onDelete('cascade'),
+  })
 )

@@ -1,7 +1,8 @@
 import type { Readable } from 'node:stream'
+import type { ZodType } from 'zod'
 import { Problem } from '../config/problem.ts'
-import { type Answer, type Network, type Outgoing, readJson } from './network.ts'
-import { connectResponseSchema, LIMITS, NOT_CONNECTED, type Outcome, PROTOCOL, type Platform, type SyncRequest, type SyncResponse, syncResponseSchema } from './wire.ts'
+import { type Answer, type Ask, type Network, type Outgoing, readJson } from './network.ts'
+import { connectResponseSchema, LIMITS, NOT_CONNECTED, officeResponseSchema, type Outcome, PROTOCOL, type Platform, type SyncRequest, type SyncResponse, syncResponseSchema } from './wire.ts'
 
 const ORDINARY_SILENCE_MS = 30_000
 const FILE_SILENCE_MS = 60_000
@@ -50,18 +51,18 @@ async function refuse(answer: Answer): Promise<never> {
   throw new Refusal(answer.status, retryAfter(answer))
 }
 
-export async function introduce(network: Network, workspace: string, introduction: Introduction): Promise<{ token: string; organizationName: string | null }> {
-  const url = workspace + PATHS.connection
-  const answer = await network.ask(url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ protocol: PROTOCOL, ...introduction }),
-    silentMs: ORDINARY_SILENCE_MS,
-  })
+export const introduce = (network: Network, workspace: string, introduction: Introduction): Promise<{ token: string; organizationName: string | null }> =>
+  withCode(network, workspace, connectResponseSchema, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ protocol: PROTOCOL, ...introduction }) })
+
+export const askWhose = (network: Network, workspace: string, code: string): Promise<{ organizationName: string }> =>
+  withCode(network, workspace, officeResponseSchema, { method: 'GET', headers: { authorization: `Bearer ${code}` } })
+
+async function withCode<Accepted>(network: Network, workspace: string, schema: ZodType<Accepted>, { headers, ...asking }: Omit<Ask, 'silentMs'>): Promise<Accepted> {
+  const answer = await network.ask(workspace + PATHS.connection, { ...asking, headers: { ...headers, accept: 'application/json' }, silentMs: ORDINARY_SILENCE_MS })
   const details = { host: new URL(workspace).host, status: String(answer.status) }
   const spoken = await readJson(answer).catch(() => undefined)
   if (answer.status >= 200 && answer.status < 300) {
-    const accepted = connectResponseSchema.safeParse(spoken)
+    const accepted = schema.safeParse(spoken)
     if (accepted.success) return accepted.data
     throw new Problem('not_workspace', details)
   }

@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, eq, gt, isNotNull, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, gt, isNotNull, ne, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbTransaction } from '@/lib/db/executor'
 import { fileServerCodes, fileServers, type FileServer } from '@/lib/db/schema/file-servers'
@@ -25,27 +25,46 @@ export async function officeOfSelector(selector: string): Promise<string | null>
   return rows[0]?.office ?? null
 }
 
-/** A person has as many as they made within the hour: each downloaded program carries its own. */
-export async function insertCode(organizationId: string, createdBy: string, codeHash: string, expiresAt: Date): Promise<void> {
-  await withTenant({ organizationId }, () => getDb().insert(fileServerCodes).values({ codeHash, organizationId, createdBy, expiresAt }))
+/** A person has as many open ones as they made: each downloaded program and each link carries its own. */
+export async function insertCode(organizationId: string, createdBy: string, codeHash: string, createdAt: Date, expiresAt: Date): Promise<void> {
+  await withTenant({ organizationId }, () => getDb().insert(fileServerCodes).values({ codeHash, organizationId, createdBy, createdAt, expiresAt }))
+}
+
+const isLink = sql<boolean>`${fileServerCodes.expiresAt} - ${fileServerCodes.createdAt} > interval '1 day'`
+
+export type MadeCode = Pick<typeof fileServerCodes.$inferSelect, 'createdBy' | 'expiresAt'>
+const madeCode = { createdBy: fileServerCodes.createdBy, expiresAt: fileServerCodes.expiresAt }
+
+export const openLinks = (organizationId: string, now: Date): Promise<(MadeCode & { id: string })[]> =>
+  withTenant({ organizationId }, () =>
+    getDb()
+      .select({ id: fileServerCodes.codeHash, ...madeCode })
+      .from(fileServerCodes)
+      .where(and(eq(fileServerCodes.organizationId, organizationId), gt(fileServerCodes.expiresAt, now), isLink))
+      .orderBy(asc(fileServerCodes.expiresAt), asc(fileServerCodes.codeHash))
+  )
+
+export async function deleteLinkToConnect(organizationId: string, id: string, now: Date): Promise<boolean> {
+  const rows = await withTenant({ organizationId }, () => getDb().delete(fileServerCodes).where(and(openCode(organizationId, id, now), isLink)).returning(madeCode))
+  return rows.length > 0
 }
 
 const openCode = (organizationId: string, codeHash: string, now: Date) =>
   and(eq(fileServerCodes.codeHash, codeHash), eq(fileServerCodes.organizationId, organizationId), gt(fileServerCodes.expiresAt, now))
 
-export async function whoMadeCode(organizationId: string, codeHash: string, now: Date): Promise<string | null> {
-  const [row] = await withTenant({ organizationId }, () => getDb().select({ createdBy: fileServerCodes.createdBy }).from(fileServerCodes).where(openCode(organizationId, codeHash, now)))
-  return row?.createdBy ?? null
+export async function findOpenCode(organizationId: string, codeHash: string, now: Date): Promise<MadeCode | null> {
+  const [row] = await withTenant({ organizationId }, () => getDb().select(madeCode).from(fileServerCodes).where(openCode(organizationId, codeHash, now)))
+  return row ?? null
 }
 
 const lockServers = (tx: DbTransaction, organizationId: string) => tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`file_servers:${organizationId}`}, 0))`)
 
 /** The code goes and the server is there, or neither. Of two callers with one code, one finds it. */
-export async function exchangeCode(organizationId: string, codeHash: string, minted: MintedToken, arriving: ConnectRequest, now: Date): Promise<FileServer | null> {
+export async function exchangeCode(organizationId: string, codeHash: string, minted: MintedToken, arriving: ConnectRequest, now: Date): Promise<{ server: FileServer; byLink: boolean } | null> {
   return withTenant({ organizationId }, () =>
     getDb().transaction(async (tx) => {
       await lockServers(tx, organizationId)
-      const [code] = await tx.delete(fileServerCodes).where(openCode(organizationId, codeHash, now)).returning()
+      const [code] = await tx.delete(fileServerCodes).where(openCode(organizationId, codeHash, now)).returning({ ...getTableColumns(fileServerCodes), byLink: isLink })
       if (!code) return null
       const { machine: machineId, name, platform, version, folders } = arriving
       const others = await tx.select({ name: fileServers.name }).from(fileServers).where(and(eq(fileServers.organizationId, organizationId), ne(fileServers.machineId, machineId)))
@@ -66,7 +85,7 @@ export async function exchangeCode(organizationId: string, codeHash: string, min
         .values({ organizationId, machineId, ...connection })
         .onConflictDoUpdate({ target: [fileServers.organizationId, fileServers.machineId], set: connection })
         .returning()
-      return server
+      return { server, byLink: code.byLink }
     })
   )
 }

@@ -1,4 +1,4 @@
-/** Runs in the page: a button says that it is at work, a label follows the ticks, a change shows the way to keep it, and what is not there yet is asked for. */
+/** Runs in the page: a button says that it is at work, a change shows the way to keep it, and what is not there yet is asked for. */
 export const PAGE_SCRIPT = `
 const all = (what, within = document) => [...within.querySelectorAll(what)]
 addEventListener('pageshow', (event) => event.persisted && location.reload())
@@ -11,10 +11,6 @@ document.addEventListener('submit', (event) => {
   if (button.dataset.still) setTimeout(() => (button.textContent = button.dataset.still), 4000)
 })
 document.addEventListener('change', ({ target }) => {
-  for (const button of all('[data-counts]', target.form ?? document)) {
-    const count = all('input[name=folder]:checked', target.form).length
-    button.textContent = (button.dataset[count === 0 ? 'none' : count === 1 ? 'one' : 'many'] ?? '').replace('#', count)
-  }
   for (const bar of all('[data-changed]', target.form ?? document)) bar.hidden = false
 })
 document.addEventListener('toggle', ({ target }) => {

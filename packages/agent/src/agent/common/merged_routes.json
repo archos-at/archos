@@ -755,7 +755,8 @@
         "computer-end": "organization-computer-end",
         "cad-updates": "organization-cad-updates-set",
         "cad-reports": "organization-cad-reports-set",
-        "file-server-end": "file-server-disconnect"
+        "file-server-end": "file-server-disconnect",
+        "file-server-link-end": "file-server-invitation-withdraw"
       }
     },
     "organization-get": {
@@ -4195,6 +4196,11 @@
     "file-server-disconnect": {
       "params": [
         "serverId"
+      ]
+    },
+    "file-server-invitation-withdraw": {
+      "params": [
+        "invitationId"
       ]
     },
     "file-servers-get": {},

@@ -35,7 +35,7 @@ async function opened({ enters = true, shares, ...more }: Omit<Partial<SetupOpti
   writeFileSync(join(root, 'Projekte/Thumbs.db'), 'x')
   const workspace = await new FakeWorkspace().start()
   ends.push(() => workspace.stop())
-  const keeper = { install: vi.fn<Keeper['install']>(async () => ({ wholeMachine: true })), apply: vi.fn(async () => {}) }
+  const keeper = { install: vi.fn<Keeper['install']>(async () => ({ wholeMachine: true })), apply: vi.fn(async () => {}), remove: vi.fn(async () => {}) }
   const dataFolder = join(root, 'data')
   const openAddress = vi.fn<(address: string) => void>()
   const setup = await openSetup({ dataFolder, keeper, workspace: workspace.url, openAddress, shares: async () => (shares ?? []).map((name) => ({ name, path: join(root, name) })), ...more })
@@ -66,6 +66,7 @@ async function opened({ enters = true, shares, ...more }: Omit<Partial<SetupOpti
   return { root, workspace, keeper, openAddress, dataFolder, setup, visit, ask, get, post }
 }
 
+const named = { office: 'Berger Architekten' }
 const status = { state: 'connected', since: '2025-03-05T08:00:00.000Z', pid: process.pid, version: '1.0.0', lastContactAt: null, problem: null, folders: [], reading: null }
 const step = (reply: Reply) => reply.location?.split('/').at(-1)
 const ticks = (page: string, name = 'hide') => [...page.matchAll(new RegExp(`name="${name}" value="([^"]*)"( checked)?`, 'g'))].map(([, value, ticked]) => (ticked ? `[x] ${value}` : `[ ] ${value}`))
@@ -108,6 +109,14 @@ describe('who may use the page', () => {
     expect((await visit()).status).toBe(303)
   })
 
+  test('somebody turned away still reads the page in its own letters', async () => {
+    const { ask } = await opened()
+    const stranger = { headers: { cookie: '' } }
+    const { page } = await ask('GET', '/', stranger)
+    const font = /href="(\/[^"]+\.woff2)"/.exec(page)![1]!
+    expect(await ask('GET', font, stranger)).toMatchObject({ status: 200, page: expect.stringMatching(/^wOF2/) })
+  })
+
   test('nothing is loaded from anywhere and nobody may frame it', async () => {
     const { get } = await opened()
     const { headers, page } = await get()
@@ -133,19 +142,20 @@ describe('from the window to the office', () => {
     for (const project of ['2024_017 Lindengasse', '2025_003 Neubaugasse']) for (const part of ['Honorar', 'Pläne']) mkdirSync(join(root, 'Projekte', project, part))
     const [projects, archive, accounts] = ['Projekte', 'Archiv', 'Buchhaltung'].map((name) => join(root, name))
 
+    await get('office')
     const first = (await get()).page
-    expect(first).toContain(`Wo darf ${PRODUCT_NAME} nachsehen?`)
+    expect(first).toMatch(new RegExp(`Berger Architekten</p><h1>Wo darf ${PRODUCT_NAME} nachsehen\\?`))
     expect(ticks(first, 'folder')).toEqual([`[x] ${projects}`, `[ ] ${archive}`, `[ ] ${accounts}`])
     expect(ticks(first, 'saves')).toEqual([`[ ] ${projects}`, `[ ] ${archive}`, `[ ] ${accounts}`])
     expect(first).toContain('3 Ordner, zuletzt ')
-    expect(first).toContain('Weiter mit einem Ordner')
     expect(step(await post('folders', { do: 'next', folder: projects! }))).toBe('hidden')
 
     await get('hidden/names')
     const second = (await get('hidden')).page
     expect(ticks(second)).toEqual(['[x] Honorar', '[ ] Pläne'])
-    expect(second).toContain(`Mit ${PRODUCT_NAME} verbinden`)
-    expect(await post('hidden', { do: 'next', seen: 'yes', hide: 'Honorar' })).toMatchObject({ status: 303, location: '/' })
+    expect(second).toContain('>Mit Berger Architekten verbinden<')
+    expect(workspace.looks).toBe(1)
+    expect(await post('hidden', { do: 'next', seen: 'yes', hide: 'Honorar', ...named })).toMatchObject({ status: 303, location: '/' })
     expect(keeper.install).toHaveBeenCalledOnce()
     expect(readConfig(dataFolder)).toMatchObject({ connection: { organizationName: 'Berger Architekten' }, folders: [{ name: 'Projekte', saves: false }], hidden: ['Honorar'] })
 
@@ -166,19 +176,20 @@ describe('from the window to the office', () => {
       return { wholeMachine: true }
     })
     await post('folders', { do: 'next', folder: join(root, 'Projekte') })
-    await post('hidden', { do: 'next', seen: 'yes' })
+    await post('hidden', { do: 'next', seen: 'yes', ...named })
     const { page } = await get('doing')
     expect(page).toContain('2.172 von 3.677 Dateien gelesen')
     expect(page).toContain('data-again')
     reads(3677, 0)
     const done = (await get('doing')).page
     expect(done).toContain('>3.677 Dateien gelesen')
+    for (const shown of [page, done]) expect(shown).toContain('Gelesen wird nur auf diesem Server.')
     expect(done).not.toContain('data-again')
   })
 
   test('without shares it asks where the projects are, and a folder found there is chosen', async () => {
     const { root, get, post } = await opened()
-    expect((await get()).page).toContain('Wo liegen die Projekte Ihres Büros?')
+    expect((await get()).page).toMatch(new RegExp(`Wo liegen die Projekte Ihres Büros\\?</h1><p class="lead">${PRODUCT_NAME} sieht nur in Ordner, die Sie auswählen\\.`))
     expect((await get(`browse?folder=${encodeURIComponent(root)}`)).page).toMatch(/Archiv[\s\S]*Projekte/)
     expect(step(await post('browse', { path: `"${join(root, 'Archiv')}"` }))).toBe('folders')
     expect(ticks((await get()).page, 'folder')).toEqual([`[x] ${join(root, 'Archiv')}`])
@@ -226,7 +237,7 @@ describe('from the window to the office', () => {
   test('a double click connects once', async () => {
     const { root, workspace, post } = await opened({ code: GOOD_CODE, shares: ['Archiv'] })
     await post('folders', { do: 'next', folder: join(root, 'Archiv') })
-    const both = await Promise.all([1, 2].map(() => post('hidden', { do: 'next', seen: 'yes' })))
+    const both = await Promise.all([1, 2].map(() => post('hidden', { do: 'next', seen: 'yes', ...named })))
     expect(both.map(({ location }) => location)).toEqual(['/', '/'])
     expect(workspace.connects).toHaveLength(1)
   })
@@ -250,18 +261,64 @@ describe('from the window to the office', () => {
     writeConfig(chosen, { connection: null, folders: [{ name: 'Projekte', path: '\\\\NAS\\Projekte', saves: false }], hidden: [], proxy: null })
     const { keeper, get, post } = await opened({ platform: 'win32', dataFolder: chosen, code: GOOD_CODE })
     expect(step(await post('hidden', { do: 'next', seen: 'yes' }))).toBe('account')
-    expect((await get('account')).page).toContain(`Mit ${PRODUCT_NAME} verbinden`)
+    await get('office')
+    expect((await get('account')).page).toContain('>Mit Berger Architekten verbinden<')
     expect((await post('account', { do: 'next', name: 'BUERO\\dateien', password: '' })).page).toContain('Geben Sie Konto und Kennwort ein')
-    expect(await post('account', { do: 'next', name: 'BUERO\\dateien', password: 'secret of the office' })).toMatchObject({ status: 303, location: '/' })
+    expect(await post('account', { do: 'next', name: 'BUERO\\dateien', password: 'secret of the office', ...named })).toMatchObject({ status: 303, location: '/' })
     expect(keeper.install).toHaveBeenCalledWith({ name: 'BUERO\\dateien', password: 'secret of the office' })
     expect(JSON.stringify(readConfig(chosen))).not.toContain('secret of the office')
     expect((await get()).page).not.toContain('secret of the office')
   })
 
+  test('the account goes with the network folder it was given for', async () => {
+    const { root, keeper, get, post } = await opened({ platform: 'win32', code: GOOD_CODE })
+    await post('browse', { path: '\\\\NAS\\Projekte' })
+    await post('account', { do: 'next', name: 'dateien', password: 'x' })
+    await post('browse', { path: join(root, 'Archiv') })
+    await post('folders', { do: 'next', folder: join(root, 'Archiv') })
+    await get('office')
+    await post('hidden', { do: 'next', seen: 'yes', ...named })
+    expect(keeper.install).toHaveBeenCalledExactlyOnceWith(undefined)
+  })
+
+  test('a share this session cannot open leads to the account, and is chosen for it', async () => {
+    const { root, keeper, dataFolder, get, post } = await opened({ platform: 'win32', code: GOOD_CODE })
+    const share = '\\\\NAS\\Projekte'
+    expect(await post('browse', { path: share })).toMatchObject({ status: 303, location: '/account' })
+    const { page } = await get('account')
+    expect(page).toContain('Windows-Konto auf diesem Server, mit demselben Namen und Kennwort')
+    expect(page).not.toContain('NAS\\name')
+    expect(page).toContain('href="/folders"')
+    expect(step(await post('account', { do: 'next', name: 'dateien', password: 'x' }))).toBe('folders')
+    expect(ticks((await get()).page, 'folder')).toEqual([`[x] ${share}\\`])
+    expect(step(await post('browse', { path: join(root, 'Archiv') }))).toBe('folders')
+    await get('office')
+    expect(await post('hidden', { do: 'next', seen: 'yes', ...named })).toMatchObject({ status: 303, location: '/' })
+    expect(keeper.install).toHaveBeenCalledWith({ name: 'dateien', password: 'x' })
+    expect(readConfig(dataFolder).folders).toMatchObject([{ name: 'Projekte', path: `${share}\\` }, { name: 'Archiv' }])
+  })
+
+  test('on a Mac, set up for one person, the last page says how it serves the whole computer and which setting opens a closed folder', async () => {
+    const { root, dataFolder, keeper, get, post } = await opened({ code: GOOD_CODE })
+    const onMac = { program: '/Users/eva/.local/lib/file-server/file-server', forEverybody: 'sudo /Users/eva/.local/lib/file-server/file-server install' }
+    keeper.install.mockImplementation(async () => {
+      writeFileSync(join(dataFolder, 'status.json'), JSON.stringify({ ...status, at: new Date(Date.now() + 1000).toISOString(), folders: [{ name: 'Archiv', saves: false, problem: 'unreachable' }] }))
+      return { wholeMachine: false, onMac }
+    })
+    await post('browse', { path: join(root, 'Archiv') })
+    await post('hidden', { do: 'next', seen: 'yes', ...named })
+    const { page } = await get()
+    expect(page).toContain(`<kbd>${onMac.forEverybody}</kbd>`)
+    expect(page).toContain(`Festplattenvollzugriff. Fügen Sie dort mit + und Befehl-Umschalt-G hinzu: ${onMac.program}<`)
+    keeper.install.mockImplementation(async () => ({ wholeMachine: true, onMac }))
+    await post('service')
+    expect((await get()).page).not.toContain('<kbd>')
+  })
+
   test('where nothing can be opened for the person, the last page links there', async () => {
     const { root, workspace, get, post } = await opened({ code: GOOD_CODE, openAddress: undefined })
     await post('browse', { path: join(root, 'Archiv') })
-    await post('hidden', { do: 'next', seen: 'yes' })
+    await post('hidden', { do: 'next', seen: 'yes', ...named })
     expect((await get()).page).toContain(`href="${workspace.url}/app/organization/file-server"`)
     expect((await post('onward')).status).toBe(404)
   })
@@ -271,6 +328,65 @@ describe('from the window to the office', () => {
     for (const place of ['', 'folders', 'browse']) expect((await get(place)).page).toContain('Es ist noch kein Ordner ausgewählt.')
     await post('close')
     await expect(setup.finished).resolves.toBeUndefined()
+  })
+})
+
+describe('whose code it is', () => {
+  async function readyToConnect(more: Parameters<typeof opened>[0] = {}) {
+    const all = await opened({ code: GOOD_CODE, shares: ['Archiv'], ...more })
+    await all.post('folders', { do: 'next', folder: join(all.root, 'Archiv') })
+    return all
+  }
+
+  test('the page never waits for the name, and is told it as soon as it is there', async () => {
+    let answer: (() => void) | undefined
+    const slow = await new FakeWorkspace().start()
+    ends.push(() => slow.stop())
+    slow.intercept = (_, response) => {
+      answer = () => response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ organizationName: 'Berger Architekten' }))
+      return true
+    }
+    const { get } = await opened({ code: GOOD_CODE, workspace: slow.url, shares: ['Archiv'] })
+    expect((await get()).page).toContain('data-later="/office"></p><h1>')
+    const later = get('office')
+    await vi.waitFor(() => expect(answer).toBeDefined())
+    answer!()
+    expect((await later).page).toBe('<span>Berger Architekten</span>')
+    expect((await get()).page).toContain('Berger Architekten</p><h1>')
+  })
+
+  test('nothing connects from a page that did not name the office, and the name is asked for once more', async () => {
+    const { workspace, get, post } = await readyToConnect()
+    await get('office')
+    const { page } = await post('hidden', { do: 'next', seen: 'yes', office: '' })
+    expect(page).toContain('<h1>Mit Berger Architekten verbinden?</h1>')
+    expect(page).toContain('>Mit Berger Architekten verbinden<')
+    expect(workspace.connects).toHaveLength(0)
+    expect(await post('code', { code: GOOD_CODE, workspace: workspace.url, ...named })).toMatchObject({ status: 303, location: '/' })
+    expect(workspace.connects).toHaveLength(1)
+  })
+
+  test('when it cannot be asked the page says so and connects nothing', async () => {
+    const away = await new FakeWorkspace().start()
+    ends.push(() => away.stop())
+    away.failWith = { status: 503 }
+    const { workspace, get, post } = await readyToConnect({ workspace: away.url })
+    expect((await get('office')).page).toBe('')
+    const { page } = await post('hidden', { do: 'next', seen: 'yes' })
+    expect(page).toContain(`${PRODUCT_NAME} antwortet gerade nicht.`)
+    expect(page).toContain(`>Mit ${PRODUCT_NAME} verbinden<`)
+    expect((await post('code', { code: GOOD_CODE, workspace: workspace.url })).page).toContain('Mit Berger Architekten verbinden?')
+    expect(workspace.connects).toHaveLength(0)
+  })
+
+  test('another code than the one the page named is named first, one typed from the start is not asked about', async () => {
+    const { workspace, post } = await readyToConnect({ code: 'AAAAA-BBBBB-CCCCC-DDDDD' })
+    expect((await post('code', { code: GOOD_CODE, workspace: workspace.url, office: 'Fremd Architekten' })).page).toContain('Mit Berger Architekten verbinden?')
+    expect(workspace.connects).toHaveLength(0)
+    expect(await post('code', { code: GOOD_CODE, workspace: workspace.url })).toMatchObject({ page: expect.stringContaining('Mit Berger Architekten verbinden?') })
+    const typed = await readyToConnect({ code: undefined })
+    expect(await typed.post('code', { code: GOOD_CODE, workspace: typed.workspace.url })).toMatchObject({ status: 303, location: '/' })
+    expect(typed.workspace.looks).toBe(0)
   })
 })
 
@@ -350,9 +466,62 @@ test('afterwards the same page shows how it is doing, changes folders and discon
   writeFileSync(join(first.dataFolder, 'status.json'), JSON.stringify({ ...status, at: new Date().toISOString() }))
   expect((await get()).page).toContain('Verbunden mit Berger Architekten.')
   expect((await get('disconnect')).page).toContain('Verbindung trennen?')
-  expect((await post('disconnect')).page).toContain('Der Server ist getrennt.')
+  expect((await post('disconnect')).page).toMatch(/Der Server ist getrennt\.[\s\S]*href="\/remove">Programm entfernen</)
+  expect((await get('remove')).page).toContain('Programm entfernen?')
   expect(first.workspace.left).toBe(true)
   expect(readConfig(first.dataFolder).connection).toBeNull()
+})
+
+describe('a later program opened on a connected server', () => {
+  async function installed(version: string) {
+    const first = await opened()
+    await first.post('browse', { path: join(first.root, 'Projekte') })
+    await first.post('code', { code: GOOD_CODE, workspace: first.workspace.url })
+    writeFileSync(join(first.dataFolder, 'status.json'), JSON.stringify({ ...status, version, at: new Date().toISOString() }))
+    return opened({ dataFolder: first.dataFolder })
+  }
+
+  test('renews the installed one once the person agrees, and keeps the connection and the folders', async () => {
+    const { get, post, keeper, dataFolder } = await installed('0.0.9')
+    const before = readConfig(dataFolder)
+    const { page } = await get()
+    expect(page).toContain('Das Programm erneuern?')
+    expect(page).toContain('läuft Version 0.0.9')
+    expect(keeper.install).not.toHaveBeenCalled()
+    expect(await post('renew', { do: 'renew' })).toMatchObject({ status: 303, location: '/' })
+    expect(keeper.install).toHaveBeenCalledExactlyOnceWith(undefined)
+    expect(readConfig(dataFolder)).toEqual(before)
+    expect((await get()).page).toContain('Verbunden mit Berger Architekten.')
+  })
+
+  test('changes nothing when the person does not want it, and is not asked about when it is no later', async () => {
+    const { get, post, keeper } = await installed('0.0.9')
+    await post('renew', { do: 'later' })
+    expect((await get()).page).toContain('Verbindung trennen')
+    await post('renew', { do: 'renew' })
+    expect(keeper.install).not.toHaveBeenCalled()
+    expect((await (await installed('99.0')).get()).page).not.toContain('erneuern?')
+  })
+})
+
+test('the program is removed after a second yes: the office is told, and the page closes by itself', async () => {
+  const { root, workspace, keeper, get, post, setup } = await opened()
+  await post('browse', { path: join(root, 'Projekte') })
+  await post('code', { code: GOOD_CODE, workspace: workspace.url })
+  await post('folders', { do: 'save', folder: join(root, 'Projekte') })
+  expect((await get()).page).toContain('href="/remove">Programm entfernen<')
+  expect((await get('remove')).page).toMatch(/Programm entfernen\?[\s\S]*Ihre Dateien[\s\S]*Abbrechen/)
+  expect(keeper.remove).not.toHaveBeenCalled()
+  vi.useFakeTimers({ toFake: ['setTimeout'] })
+  try {
+    expect((await post('remove')).page).toContain('Das Programm ist entfernt.')
+    expect(workspace.left).toBe(true)
+    expect(keeper.remove).toHaveBeenCalledOnce()
+    vi.advanceTimersByTime(60_000)
+    await setup.finished
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 test('it speaks English to an English browser and ends when the person is finished', async () => {

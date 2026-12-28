@@ -19,11 +19,12 @@ import { getEffectiveMaxUploadBytes } from '@/lib/storage/upload-limit'
 import { inPool } from '@/lib/utils/in-pool'
 import { maxIfcBytesFrom } from '@/shared/config/request-body-limit'
 import { ask, forgetSent } from './ask'
-import { unknownPlace } from './errors'
-import { isAsKept, keptBefore, noteSeen, pathKeyOf, recordKept, releaseHold, renewHold, takeHold } from './kept-repository'
+import { badQuestion, unknownPlace } from './errors'
+import { keptBefore, noteSeen, pathKeyOf, recordKept, releaseHold, renewHold, takeHold } from './kept-repository'
 import { keepTopic, wake } from './live'
 import { joined, lastNameOf, mountPath, parentOf, spelled, type MountPlace } from './mount'
 import { asLogged, requireMounted, requireReachable, type Mounted } from './reach'
+import { isAsKept } from './standing'
 import { fetchFile, fileAt, type SentFile } from './transfer'
 import { FILE_SERVER_LIMITS, type KeepRequest, type KeptFile, type KeptFiles, type KeptStatus, type ToolResult } from './wire'
 
@@ -40,6 +41,7 @@ interface Keeping {
   session: AuthorizedSession
   projectId: string
   folderId: string | null
+  documentId: string | null
   request: Request
   listings: Map<string, Promise<Listing>>
 }
@@ -83,11 +85,16 @@ async function documentInProject({ session, projectId }: Keeping, documentId: st
 }
 
 interface Known {
-  kept: FileServerKeptFile
+  kept: FileServerKeptFile | null
   document: Document
 }
 
 async function stillThere(keeping: Keeping, earlier: readonly FileServerKeptFile[]): Promise<Known | null> {
+  if (keeping.documentId) {
+    const document = await documentInProject(keeping, keeping.documentId)
+    if (!document) throw new NotFoundError('This document is not in the project any more.')
+    return { document, kept: earlier.find(({ documentId }) => documentId === document.id) ?? null }
+  }
   for (const kept of earlier) {
     const document = await documentInProject(keeping, kept.documentId)
     if (document) return { kept, document }
@@ -137,13 +144,13 @@ async function keepHeld(keeping: Keeping, asked: MountPlace<Mounted>, pathKey: s
   const place = await stillLinked(keeping, asked)
   const earlier = await keptBefore({ organizationId, projectId, pathKey })
   const known = await stillThere(keeping, earlier)
-  if (known && (await isUnchanged(keeping, place, known.kept))) return said('already_there', known.document.id, known.document.filename)
+  if (known?.kept && (await isUnchanged(keeping, place, known.kept))) return said('already_there', known.document.id, known.document.filename)
 
   const sent = await fetchFile(session, place, await maxBytesOf(organizationId, place.below), request.signal)
   try {
     await recordServerFileAccess(session, [asLogged(place)], 'download')
     const modifiedAt = new Date(sent.modified)
-    if (known && known.kept.sha256 === sent.sha256) {
+    if (known?.kept?.sha256 === sent.sha256) {
       await noteSeen(known.kept, modifiedAt)
       return said('already_there', known.document.id, known.document.filename)
     }
@@ -216,9 +223,10 @@ async function keepOne(keeping: Keeping, mounted: readonly Mounted[], path: stri
   }
 }
 
-export async function keepServerFiles(session: AuthorizedSession, projectId: string, { paths, folderId = null }: KeepRequest, request: Request): Promise<KeptFiles> {
+export async function keepServerFiles(session: AuthorizedSession, projectId: string, { paths, folderId = null, documentId = null }: KeepRequest, request: Request): Promise<KeptFiles> {
+  if (documentId && paths.length > 1) throw badQuestion('One document has one next version: send `documentId` with a single path.')
   const mounted = await requireMounted(session, projectId)
   await requireFolderWrite(session, projectId, [folderId])
-  const keeping: Keeping = { session, projectId, folderId, request, listings: new Map() }
+  const keeping: Keeping = { session, projectId, folderId, documentId, request, listings: new Map() }
   return { files: await inPool([...new Set(paths)], AT_ONCE, (path) => keepOne(keeping, mounted, path)) }
 }

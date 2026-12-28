@@ -80,7 +80,7 @@ export async function claimCalls(server: FileServer, free: number, now: Date): P
         LIMIT ${free}
         FOR UPDATE OF call SKIP LOCKED`)
       if (next.length === 0) return []
-      return tx.update(fileServerCalls).set({ status: 'running', startedAt: now }).where(inArray(fileServerCalls.id, next.map((call) => call.id))).returning()
+      return tx.update(fileServerCalls).set({ status: 'running', startedAt: now }).where(and(callsOf(server), inArray(fileServerCalls.id, next.map((call) => call.id)))).returning()
     })
   )
   return claimed.sort((one, other) => one.createdAt.getTime() - other.createdAt.getTime())
@@ -139,9 +139,9 @@ export async function settleLost(server: FileServer, workingOn: readonly string[
         await tx
           .update(fileServerCalls)
           .set({ status: 'queued', startedAt: null, givenAgain: true, fileId: null, fileSize: null, fileSha256: null, fileRefused: null })
-          .where(inArray(fileServerCalls.id, again.map(({ id }) => id)))
+          .where(and(callsOf(server), inArray(fileServerCalls.id, again.map(({ id }) => id))))
       }
-      for (const { id, tool } of failed) await tx.update(fileServerCalls).set({ status: 'failed', finishedAt: now, error: errorOf(tool) }).where(eq(fileServerCalls.id, id))
+      for (const { id, tool } of failed) await tx.update(fileServerCalls).set({ status: 'failed', finishedAt: now, error: errorOf(tool) }).where(callOf(server, id))
       return { failed: failed.map(({ id }) => id), leftFiles: again.flatMap(({ fileId }) => fileId ?? []) }
     })
   )
@@ -183,6 +183,15 @@ export async function takeCall({ organizationId }: Office, callId: string): Prom
       return { call, content: answer?.content ?? null }
     })
   )
+}
+
+export async function abandonedAmong({ organizationId }: Office, workingOn: readonly string[]): Promise<string[]> {
+  if (workingOn.length === 0) return []
+  const rows = await withTenant({ organizationId }, () =>
+    getDb().select({ id: fileServerCalls.id }).from(fileServerCalls).where(and(eq(fileServerCalls.organizationId, organizationId), inArray(fileServerCalls.id, [...workingOn])))
+  )
+  const waitedFor = new Set(rows.map(({ id }) => id))
+  return workingOn.filter((id) => !waitedFor.has(id))
 }
 
 export async function openCallsOf({ organizationId }: Office, serverId: string): Promise<string[]> {

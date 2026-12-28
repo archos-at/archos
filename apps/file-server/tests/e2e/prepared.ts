@@ -10,7 +10,7 @@ import { onWindows, powershell } from './machine.ts'
 
 const { values: options } = parseArgs({ options: { releases: { type: 'string' }, user: { type: 'string' } } })
 const release = resolve(options.releases!, '1')
-const program = join(release, readdirSync(release).find((name) => /^file-server-(windows|macos|linux)-/.test(name))!)
+const program = join(release, readdirSync(release).find((name) => /^file-server-(windows|macos|linux)-/.test(name) && name.includes(`-${process.arch}-`))!)
 if (!onWindows) chmodSync(program, 0o755)
 
 const connection = { workspace: 'https://elsewhere.example.com', token: 'k'.repeat(64), organizationName: 'Somebody else', connectedAt: new Date().toISOString() }

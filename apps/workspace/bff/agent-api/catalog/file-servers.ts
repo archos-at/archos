@@ -1,10 +1,12 @@
 import { z } from 'zod'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
-import { keepRequestSchema, linkRequestSchema, saveRequestSchema, serverPathSchema } from '@/lib/file-server/wire'
+import { invitationParams, keepRequestSchema, linkRequestSchema, saveRequestSchema, serverPathSchema } from '@/lib/file-server/wire'
 import type { AgentOperation } from '../operation'
 
 const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
 const serverParams = z.object({ serverId: z.guid().describe('The file server’s id (a UUID), from organization-get `view: file-servers`.') })
+
+const invitationIdParams = invitationParams.extend({ invitationId: invitationParams.shape.invitationId.describe('The link’s id, from `invitations` of organization-get `view: file-servers`.') })
 
 const PROJECT = '0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11'
 const SERVER = '6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b'
@@ -15,12 +17,13 @@ export const fileServerOperations = [
   {
     name: 'server-files-keep',
     domain: 'documents',
-    summary: 'Keep files of the office’s server in the project',
+    summary: 'Copy files of the office’s server into the project',
     description:
-      'Keeps files of the office’s own server in the project, by the `/server/…` paths files-browse printed, optionally into `folderId`. ' +
+      'Copies files of the office’s own server into the project, by the `/server/…` paths files-browse printed, optionally into `folderId`. ' +
+      'A file of the same name that lies elsewhere now becomes the next version of `documentId` (one path); a new index under another name is copied without it. ' +
       'For an answer: the one to three it rests on, unasked. More than ten: first show the person the list, each file with its reason, and send `confirmed: true` after their yes. ' +
       'Offers, price lists, contracts, fees, wages and personnel files only when they ask for that very file. The server keeps its files as they are. Answers per file `status`: `kept`, ' +
-      '`already_there` (unchanged since it was kept), `new_version` (it changed on the server) or `failed` with a `reason`; one failure ' +
+      '`already_there` (unchanged since it was copied), `new_version` (it changed on the server) or `failed` with a `reason`; one failure ' +
       'never fails the others. Each has its `documentId`; follow the reading with document-get `view: status`. Needs project:documents:write.',
     method: 'POST',
     path: '/api/projects/[id]/server-files/keep',
@@ -125,7 +128,7 @@ export const fileServerOperations = [
     domain: 'folders',
     summary: 'Unlink a folder of the office’s server from a project',
     description:
-      'The project no longer looks into this folder. Nothing on the server changes, and what was kept in the project stays there. ' +
+      'The project no longer looks into this folder. Nothing on the server changes, and copies in the project stay. ' +
       '`serverId` and `folder` come from folder-list `view: server-linked`. Only an administrator of the office unlinks.',
     method: 'DELETE',
     path: '/api/projects/[id]/server-folders',
@@ -143,8 +146,8 @@ export const fileServerOperations = [
     summary: 'List the office’s own file servers that are connected',
     description:
       'Every file server the office connected: name, system, when it was last seen and whether it is reachable now, the folders it shares, how far ' +
-      'its files are read, and which folder is linked to which project. A person connects one at the server itself, with a code from the office’s ' +
-      'settings: no agent makes that code. Needs an administrator of the office.',
+      'its files are read, and which folder is linked to which project; and `invitations`, the links that still connect one, with who made each and until when it ' +
+      'holds, never the link itself. A person connects a server, with a code or a link from the office’s settings: no agent makes either. Needs an administrator of the office.',
     method: 'GET',
     path: '/api/organization/file-servers',
     spansProjects: 'always',
@@ -152,12 +155,27 @@ export const fileServerOperations = [
     load: () => import('@/app/api/organization/file-servers/route'),
   },
   {
+    name: 'file-server-invitation-withdraw',
+    domain: 'organization',
+    summary: 'Withdraw an open link to connect a file server',
+    description:
+      'Nobody can connect a file server with this link any more. A server that was connected with it stays connected: that ends with ' +
+      '`act: file-server-end`. No agent makes a new link, a person does. Needs an administrator of the office.',
+    method: 'DELETE',
+    path: '/api/organization/file-servers/invitations/[invitationId]',
+    params: invitationIdParams,
+    feature: FEATURE_FLAGS.fileServer,
+    sensitivity: 'access',
+    idempotent: true,
+    load: () => import('@/app/api/organization/file-servers/invitations/[invitationId]/route'),
+  },
+  {
     name: 'file-server-disconnect',
     domain: 'organization',
     summary: 'Disconnect one of the office’s file servers',
     description:
-      'The server’s access is dead at once and every project loses its folders on it. Nothing on the server changes, and what was kept in projects ' +
-      'stays. It comes back only when an administrator connects it anew and links its folders again. Needs an administrator of the office.',
+      'The server’s access is dead at once and every project loses its folders on it. Nothing on the server changes, and copies in projects ' +
+      'stay. It comes back only when an administrator connects it anew and links its folders again. Needs an administrator of the office.',
     method: 'DELETE',
     path: '/api/organization/file-servers/[serverId]',
     params: serverParams,

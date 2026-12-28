@@ -4,7 +4,7 @@ import { isHidden, nameOf, readConfig, type SharedFolder, type WantedFolder, wit
 import { Problem } from '../config/problem.ts'
 import { DEFAULT_WORKSPACE } from '../config/product.ts'
 import { trustedDataFolder } from '../install/index.ts'
-import { connectServer } from '../link/connect.ts'
+import { connectServer, officeOf } from '../link/connect.ts'
 import { isRunning, readStatus } from '../link/status.ts'
 import { readableCode } from '../link/wire.ts'
 import { codeInName } from '../setup/code-in-name.ts'
@@ -18,6 +18,7 @@ import { namesIn, proofOf, whereabouts } from './hidden.ts'
 import { asked, canAsk, type Command, complain, EXIT, explain, options, quiet, say, table, text, texts, usage, words } from './shell.ts'
 
 const MOST_CODES = 3
+export const isYes = (answer: string): boolean => answer === '' || words.yes.test(answer)
 const aside = (text: string): string => quiet(text, process.stderr)
 
 function completed(written: string): [string[], string] {
@@ -63,7 +64,7 @@ async function askPrivate(folders: readonly SharedFolder[]): Promise<string[]> {
   if (found.length === 0) return []
   complain(`\n${words.privateFound}\n\n${table(found.map(({ name }) => [name, aside(whereabouts(name, all))]), '  ')}\n`)
   const answer = await asked(words.keepPrivate)
-  return answer === '' || words.yes.test(answer) ? found.map(({ name }) => name) : []
+  return isYes(answer) ? found.map(({ name }) => name) : []
 }
 
 async function readCode(given: string | undefined): Promise<string> {
@@ -86,19 +87,27 @@ async function withCode<Answer>(given: string | undefined, use: (code: string) =
   }
 }
 
+const agreed = async (office: string): Promise<boolean> => isYes(await asked(words.connectWith(office)))
+
 export const connect: Command = async (args) => {
   const { values } = options(args, { code: text, workspace: text, folder: texts, saves: texts, hide: texts })
   const dataFolder = await trustedDataFolder()
   const before = readConfig(dataFolder)
-  const given = values.code ?? process.env.FILE_SERVER_CODE ?? codeInName(process.execPath)
-  if (given && !readableCode(given) && !canAsk()) throw new Problem('code_missing')
+  const written = values.code ?? process.env.FILE_SERVER_CODE
+  const handed = written ?? codeInName(process.execPath)
+  if (handed && !readableCode(handed) && !canAsk()) throw new Problem('code_missing')
+  const workspace = values.workspace ?? process.env.FILE_SERVER_WORKSPACE ?? before.connection?.workspace ?? DEFAULT_WORKSPACE
   const asks = !values.folder && before.folders.length === 0 && canAsk()
+  const given = canAsk() && (asks || !written) ? await withCode(handed, async (code) => ((await agreed(await officeOf({ dataFolder, workspace, code }))) ? code : null)) : handed
+  if (given === null) {
+    complain(words.nothingConnected)
+    return EXIT.failed
+  }
   let hidden = withHidden([...before.hidden, ...(values.hide ?? [])], values.folder ? [] : before.folders)
   const folders = values.folder ? wantedFolders(values.folder, values.saves, hidden) : asks ? await askFolders(hidden) : before.folders
   if (folders.length === 0) throw usage(words.missing('--folder NAME=PATH'))
   if (asks && hidden.length === 0) hidden = withHidden(await askPrivate(folders), folders)
   writeConfig(dataFolder, { ...before, folders, hidden })
-  const workspace = values.workspace ?? process.env.FILE_SERVER_WORKSPACE ?? before.connection?.workspace ?? DEFAULT_WORKSPACE
   const connection = await withCode(given, (code) => connectServer({ dataFolder, workspace, code, folders }))
   if (asks) complain('')
   say(words.connected(connection.organizationName, connection.workspace))

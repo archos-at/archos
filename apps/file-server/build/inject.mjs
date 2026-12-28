@@ -8,7 +8,8 @@ import { Data, NtExecutable, NtExecutableResource, Resource } from 'resedit'
 const NAME = 'NODE_SEA_BLOB'
 const FUSE = 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2'
 const identity = JSON.parse(readFileSync(new URL('../src/config/identity.json', import.meta.url), 'utf8'))
-export const TITLE = `${identity.name} File Server`
+export const PRODUCT = identity.name
+export const TITLE = `${PRODUCT} File Server`
 
 export async function assemble({ system, node, blob, version, path }) {
   if (system === 'windows') return writeFileSync(path, windowsProgram(node, blob, version))
@@ -17,7 +18,6 @@ export async function assemble({ system, node, blob, version, path }) {
   if (system === 'macos') await signForMac(path)
 }
 
-/** postject warns about names of ELF notes it added itself. */
 async function quietly(work) {
   const { warn, error } = console
   Object.assign(console, { warn() {}, error() {} })
@@ -68,6 +68,7 @@ const toArrayBuffer = (buffer) => buffer.buffer.slice(buffer.byteOffset, buffer.
 const LC_SEGMENT_64 = 0x19
 const LC_CODE_SIGNATURE = 0x1d
 const HEADER_BYTES = 32
+const MAC_PAGE = 14
 
 /** What `codesign --remove-signature` does: the signature would no longer fit once the program is inside. */
 export function withoutSignature(original) {
@@ -93,12 +94,28 @@ export function withoutSignature(original) {
   return program
 }
 
-/** A Mac starts nothing unsigned. Without an identity the signature only says that the file is whole. */
+/** What `lipo -create` does: one file with a program for each kind of Mac, which takes its own out of it. */
+export function universal(programs) {
+  const aligned = (size) => Math.ceil(size / 2 ** MAC_PAGE) * 2 ** MAC_PAGE
+  const head = Buffer.alloc(aligned(1))
+  head.writeUInt32BE(0xcafebabe, 0)
+  head.writeUInt32BE(programs.length, 4)
+  const parts = [head]
+  let at = head.byteLength
+  for (const [index, program] of programs.entries()) {
+    const values = [program.readUInt32LE(4), program.readUInt32LE(8), at, program.byteLength, MAC_PAGE]
+    for (const [place, value] of values.entries()) head.writeUInt32BE(value, 8 + (index * values.length + place) * 4)
+    parts.push(program, Buffer.alloc(aligned(program.byteLength) - program.byteLength))
+    at += aligned(program.byteLength)
+  }
+  return Buffer.concat(parts.slice(0, -1))
+}
+
+/** A Mac starts nothing unsigned. This signature only says that the file is whole; the release's own is put over it on a Mac. */
 export async function signForMac(path) {
   const entitlements = fileURLToPath(new URL('macos-entitlements.plist', import.meta.url))
   if (process.platform === 'darwin') {
-    const identityName = process.env.MACOS_SIGNING_IDENTITY || '-'
-    execFileSync('codesign', ['--force', '--identifier', 'file-server', '--sign', identityName, '--options', 'runtime', '--entitlements', entitlements, ...(identityName === '-' ? [] : ['--timestamp']), path], { stdio: 'inherit' })
+    execFileSync('codesign', ['--force', '--identifier', 'file-server', '--sign', '-', '--options', 'runtime', '--entitlements', entitlements, path], { stdio: 'inherit' })
     return
   }
   execFileSync(await macSigner(), ['sign', '--binary-identifier', 'file-server', '--code-signature-flags', 'runtime', '--entitlements-xml-file', entitlements, path], { stdio: ['ignore', 'ignore', 'pipe'] })

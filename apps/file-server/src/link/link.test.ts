@@ -109,6 +109,43 @@ describe('answering', () => {
     expect(told?.aborted).toBe(true)
   })
 
+  test('what nobody waits for any more is stopped, and its places are free again', async () => {
+    const told: AbortSignal[] = []
+    const { fake, lines } = await linked({
+      send: (_, { signal }) => {
+        told.push(signal!)
+        return new Promise(() => {})
+      },
+      list: async () => ({}),
+    })
+    const hashes = Array.from({ length: 8 }, () => fake.ask('send', { fingerprint: true }))
+    await vi.waitFor(() => expect(told).toHaveLength(8))
+    for (const { id } of hashes) fake.abandon(id)
+    const asked = Date.now()
+    await expect(fake.ask('list', {}).answer).resolves.toEqual(completed({}))
+    expect(Date.now() - asked).toBeLessThan(3_000)
+    expect(told.every(({ aborted }) => aborted)).toBe(true)
+    expect(fake.answers).toHaveLength(1)
+    expect(lines.filter(({ event }) => event === 'call.fault')).toEqual([])
+  })
+
+  test('a file being saved is saved to its end, whoever left', async () => {
+    let saved = false
+    const { fake } = await linked({
+      save: async (_, { signal }) => {
+        await sleep(1_500)
+        signal!.throwIfAborted()
+        saved = true
+        return {}
+      },
+    })
+    const { id } = fake.ask('save', {})
+    await vi.waitFor(() => expect(fake.syncs.some(({ workingOn }) => workingOn.includes(id))).toBe(true))
+    fake.abandon(id)
+    await vi.waitFor(() => expect(saved).toBe(true), 3_000)
+    expect(fake.syncs.length).toBeLessThan(8)
+  })
+
   test('the tool gets its deadline in this computer’s time and with room for the way back', async () => {
     let given: Date | undefined
     const { fake } = await linked(

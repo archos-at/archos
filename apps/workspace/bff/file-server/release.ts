@@ -2,13 +2,15 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
+import { PRODUCT_NAME } from '@/lib/brand'
+import { contentDisposition } from '@/lib/documents/content-disposition'
 import { artifactFields, manifestFields, signedReleases, type ReleaseSource, type SignedRelease } from '@/lib/signed-release/release'
 import { isLaterVersion } from '@/lib/signed-release/versions'
 import { FILE_SERVER_RELEASE_KEYS } from './release-keys'
 import { FILE_SERVER_PLATFORMS, type FileServerOffer, type FileServerPlatform, type ProgramUpdate } from './wire'
 
 const fileFields = { system: z.enum(FILE_SERVER_PLATFORMS), ...artifactFields }
-const builtFields = { arch: z.enum(['x64', 'arm64']), ...fileFields }
+const opensFields = { ...fileFields, publisherKnown: z.boolean().optional() }
 const manifestSchema = z.object({
   ...manifestFields,
   image: z
@@ -16,7 +18,7 @@ const manifestSchema = z.object({
     .regex(/^[a-z0-9][a-z0-9.:-]*(?:\/[a-z0-9][a-z0-9._-]*)+:[A-Za-z0-9._-]+$/)
     .optional(),
   artifacts: z
-    .array(z.discriminatedUnion('kind', [z.object({ kind: z.literal('program'), ...builtFields }), z.object({ kind: z.literal('app'), ...builtFields }), z.object({ kind: z.literal('script'), ...fileFields })]))
+    .array(z.discriminatedUnion('kind', [z.object({ kind: z.literal('program'), arch: z.enum(['x64', 'arm64']), ...opensFields }), z.object({ kind: z.literal('app'), arch: z.enum(['x64', 'arm64', 'universal']), ...opensFields }), z.object({ kind: z.literal('script'), ...fileFields })]))
     .min(1)
     .max(20),
 })
@@ -36,17 +38,14 @@ export async function offeredUpdate(runs: string, source?: ReleaseSource): Promi
   return release && updateFor(release, runs)
 }
 
-/** What opens on a double-click: on Windows the program itself, on a Mac an app around it. */
-const OPENS: Partial<Record<FileServerPlatform, { kind: 'program' | 'app'; arch: 'x64' | 'arm64' }>> = {
+/** What opens on a double-click: on Windows the program itself, on a Mac an app for both kinds, since no browser says which one it runs on. */
+const OPENS: Partial<Record<FileServerPlatform, { kind: 'program' | 'app'; arch: 'x64' | 'universal' }>> = {
   windows: { kind: 'program', arch: 'x64' },
-  macos: { kind: 'app', arch: 'arm64' },
+  macos: { kind: 'app', arch: 'universal' },
 }
 
-function openedOn({ artifacts }: ReleaseManifest, system: FileServerPlatform): Artifact | undefined {
-  const wanted = OPENS[system]
-  const here = artifacts.flatMap((one) => (one.kind !== 'script' && one.system === system && one.kind === wanted?.kind ? [one] : []))
-  return here.find(({ arch }) => arch === wanted?.arch) ?? here[0]
-}
+const openedOn = ({ artifacts }: ReleaseManifest, system: FileServerPlatform): Exclude<Artifact, { kind: 'script' }> | undefined =>
+  artifacts.find((one): one is Exclude<Artifact, { kind: 'script' }> => one.kind !== 'script' && one.system === system && one.kind === OPENS[system]?.kind && one.arch === OPENS[system]?.arch)
 
 /** The script for Linux serves macOS too. */
 const scriptFor = ({ artifacts }: ReleaseManifest, system: FileServerPlatform): Artifact | undefined =>
@@ -60,10 +59,12 @@ export async function currentOffer(source?: ReleaseSource): Promise<FileServerOf
   const { address, manifest } = release
   const installers = FILE_SERVER_PLATFORMS.map((system) => {
     const script = scriptFor(manifest, system)
+    const opens = openedOn(manifest, system)
     return {
       system,
       version: manifest.version,
-      href: openedOn(manifest, system) ? `/api/file-server/installer/${system}` : null,
+      href: opens ? `/api/file-server/installer/${system}` : null,
+      systemWarns: opens !== undefined && opens.publisherKnown !== true,
       script: script ? { url: besides(address, script), sha256: script.sha256 } : null,
     }
   }).filter(({ href, script }) => href ?? script)
@@ -105,3 +106,13 @@ export async function openInstaller(system: string, signal: AbortSignal, source:
   if (!answer?.ok || !answer.body) throw new ServiceUnavailableError('The program could not be fetched just now. Try again shortly.')
   return { body: answer.body.pipeThrough(proven(file)), bytes: file.bytes, extension: file.file.slice(file.file.lastIndexOf('.')) }
 }
+
+export const withCodeInName = ({ body, bytes, extension }: OpenedInstaller, code: string): Response =>
+  new Response(body, {
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'Content-Length': String(bytes),
+      'Content-Disposition': contentDisposition('attachment', `${PRODUCT_NAME}-Server-${code}${extension}`),
+      'Cache-Control': 'private, no-store',
+    },
+  })

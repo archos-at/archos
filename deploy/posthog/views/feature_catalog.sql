@@ -27,7 +27,7 @@ FROM (SELECT arrayJoin([
         tuple(15, 'chat.proposals', 'Chat', 'Vorschläge prüfen und übernehmen', true, false, true, ''),
         tuple(16, 'chat.research', 'Chat', 'Frühere Recherchen', true, true, false, ''),
         tuple(17, 'docs.project_files', 'Dokumente und Ablage', 'Projektdateien', true, true, true, ''),
-        tuple(18, 'docs.office_server', 'Dokumente und Ablage', 'Server des Büros', true, true, false, ''),
+        tuple(18, 'docs.office_server', 'Dokumente und Ablage', 'Büroserver', true, true, false, ''),
         tuple(19, 'docs.pages', 'Dokumente und Ablage', 'Seiten schreiben und verknüpfen', true, false, true, ''),
         tuple(20, 'docs.office_shelf', 'Dokumente und Ablage', 'Bürobibliothek', true, true, false, ''),
         tuple(21, 'docs.personal_shelf', 'Dokumente und Ablage', 'Meine Ablage', true, true, false, ''),

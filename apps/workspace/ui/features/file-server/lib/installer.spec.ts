@@ -1,6 +1,7 @@
 // @disk-inputs: ../file-server/build/container/compose.yaml
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { parse } from 'yaml'
 import { IMAGE, INSTALLERS } from '../fixtures'
 import { composeText } from './compose'
 import { hostsAsked, installLine, kindsOffered, likelyServer } from './installer'
@@ -29,7 +30,9 @@ describe('the program to install', () => {
   })
 
   it('names whom it speaks to, each once', () => {
-    expect(hostsAsked(ENTRANCE.workspace, INSTALLERS)).toEqual(['office.example', 'downloads.example.com'])
+    const offer = { installers: INSTALLERS, containerImage: IMAGE }
+    expect(hostsAsked(ENTRANCE.workspace, offer, 'windows')).toEqual(['office.example', 'downloads.example.com'])
+    expect(hostsAsked(ENTRANCE.workspace, offer, 'nas')).toEqual(['office.example', 'ghcr.io'])
   })
 })
 
@@ -38,6 +41,12 @@ describe('the line', () => {
   it.each(['windows', 'macos', 'linux'] as const)('runs the script only when it is the published one: %s', (system) => {
     expect(line(system)).not.toContain('\n')
     expect(line(system).indexOf('5c5c')).toBeLessThan(line(system).lastIndexOf(system === 'windows' ? 'powershell' : 'sh install'))
+  })
+
+  it('reaches a download that asks for TLS 1.2 from a Windows whose browser was never opened', () => {
+    const [before, download] = line('windows').split('iwr ')
+    expect(before).toContain("SecurityProtocol = 'Tls12'")
+    expect(download).toMatch(/^'[^']+' -UseBasicParsing /)
   })
 
   it('carries the code and the address of the workspace, so nobody types them', () => {
@@ -52,5 +61,20 @@ describe('the text for a NAS', () => {
     const tried = readFileSync(new URL('../../../../../file-server/build/container/compose.yaml', import.meta.url), 'utf8')
     const filled = tried.replace('file-server:latest', IMAGE).replace('XXXXX-XXXXX-XXXXX-XXXXX', ENTRANCE.code).replace('https://app.example.com', ENTRANCE.workspace)
     expect(composeText(IMAGE, ENTRANCE)).toBe(filled)
+  })
+
+  it('starts nothing when a path is wrong, instead of sharing an empty folder made for it', () => {
+    const { volumes } = parse(composeText(IMAGE, ENTRANCE)).services['file-server'] as { volumes: (string | { target: string })[] }
+    const folders = volumes.filter((one) => typeof one !== 'string')
+    expect(folders.map(({ target }) => target)).toEqual(['/folders/Projekte', '/folders/Archiv'])
+    for (const folder of folders) expect(folder).toMatchObject({ type: 'bind', read_only: true, bind: { create_host_path: false } })
+  })
+
+  it('says whose right to read counts, and lets a group be named without rewriting it', () => {
+    const text = composeText(IMAGE, ENTRANCE)
+    expect(text).toMatch(/user: .* # .*this user itself/)
+    expect(parse(text).services['file-server'].group_add).toBeUndefined()
+    expect(parse(text.replace(/# (?=group_add)/, '')).services['file-server'].group_add).toEqual(['65536'])
+    expect(text).toContain('/share/Projekte')
   })
 })

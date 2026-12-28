@@ -29,6 +29,7 @@ export class FakeProgram {
   reading: SyncRequest['reading'] = null
   token = ''
   version = '0.1.0'
+  knowsFingerprints = true
   /** Runs before a call is answered; what it returns is answered instead. */
   before: (call: FileServerCallRequest) => Promise<CallResult | void> = async () => undefined
   sentAs: (bytes: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer> = (bytes) => bytes
@@ -45,6 +46,8 @@ export class FakeProgram {
     this.disk.set(path, { bytes: new TextEncoder().encode(text) as Uint8Array<ArrayBuffer>, modified })
     return this
   }
+
+  whose = (code: string): Promise<Response> => this.send('GET', '/connection', { headers: { authorization: `Bearer ${code}` } })
 
   async connect(code: string, over: Partial<ConnectRequest> = {}): Promise<Response> {
     const { machine, name, version, folders } = this
@@ -75,7 +78,8 @@ export class FakeProgram {
       while (!this.stopped.signal.aborted) {
         const response = await this.syncing({ waitSeconds: 5 })
         if (!response.ok) return
-        const { calls, update } = (await response.json()) as SyncResponse
+        const { calls, abandoned, update } = (await response.json()) as SyncResponse
+        for (const id of abandoned) this.working.delete(id)
         if (update) this.updates.push(update)
         for (const call of calls) this.working.set(call.id, this.answer(call).finally(() => this.working.delete(call.id)))
       }
@@ -135,8 +139,11 @@ export class FakeProgram {
       return { entries: shown, ...page }
     },
     glob: (asked) => {
-      const ending = String(asked.pattern).replace(/^.*\*/, '')
-      const { shown, ...page } = this.page(this.inside(String(asked.folder), asked.path).filter(({ path }) => path.endsWith(ending)), asked)
+      const pattern = String(asked.pattern)
+      const ending = pattern.replace(/^.*\*/, '')
+      const names = pattern.replace(/^\{(.*)\}$/, '$1').split(',').map((name) => new RegExp(`^${RegExp.escape(name).replaceAll('\\?', '.')}$`, 'i'))
+      const fits = pattern.includes('*') ? (path: string) => path.endsWith(ending) : (path: string) => names.some((name) => name.test(path.slice(path.lastIndexOf('/') + 1)))
+      const { shown, ...page } = this.page(this.inside(String(asked.folder), asked.path).filter(({ path }) => fits(path)), asked)
       return { files: shown, ...page }
     },
     grep: (asked) => {
@@ -155,11 +162,13 @@ export class FakeProgram {
       const { path } = asked
       const file = this.disk.get(below(String(asked.folder), path))
       if (!file) return { path, problem: 'not_found' }
-      if (file.bytes.length > Number(asked.max_bytes)) return { path, problem: 'too_large' }
+      const told = { path, size: file.bytes.length, modified: file.modified }
+      if (asked.fingerprint && this.knowsFingerprints) return { ...told, sha256: sha256(file.bytes) }
+      if (file.bytes.length > Number(asked.max_bytes)) return { ...told, problem: 'too_large' }
       const bytes = this.sentAs(file.bytes)
       const headers = this.asItself({ 'content-type': 'application/octet-stream', 'content-length': String(bytes.length) })
       await this.send('PUT', `/calls/${callId}/file`, { body: bytes, headers })
-      return { path, size: file.bytes.length, modified: file.modified, sha256: sha256(file.bytes) }
+      return { ...told, sha256: sha256(file.bytes) }
     },
     save: async (asked, callId) => {
       const path = below(String(asked.folder), asked.path)

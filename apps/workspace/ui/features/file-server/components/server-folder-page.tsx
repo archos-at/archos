@@ -24,14 +24,15 @@ import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { KEEP_PATHS, type LinkedFolder } from '@/lib/file-server/wire'
-import { formatMoment } from '@/lib/format'
+import { formatMomentNamingToday } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { askHref } from '@/shared/navigation/ask-href'
 import { useDownload } from '../hooks/use-download'
 import { useKeep } from '../hooks/use-keep'
 import { useLinkedFolders } from '../hooks/use-linked-folders'
 import { useServerAddress, type ServerSteps } from '../hooks/use-server-address'
 import { useServerFolder } from '../hooks/use-server-folder'
-import { askHref, filesHref, lastStep, placesAbove, stepsBelowMount } from '../lib/address'
+import { filesHref, lastStep, placesAbove, stepsBelowMount } from '../lib/address'
 import { standingOf, type Keeping } from '../lib/keeping'
 import { readAhead } from '../lib/listings'
 import { isAway, linkOf, troubleOf, type ServerPlace } from '../lib/place'
@@ -267,14 +268,18 @@ function Away({ link }: { link: LinkedFolder }): JSX.Element {
   const title = (): string => {
     if (link.problem === 'not_shared') return t('place.notShared', about)
     if (link.problem) return t('place.awayFolder', about)
-    return link.awaySince ? t('place.away', { ...about, since: formatMoment(link.awaySince, locale) }) : t('place.awayNow', about)
+    return t('place.away')
   }
   return (
-    <Alert role="status" data-testid="server-away">
+    <Alert role="status" className="max-w-2xl" data-testid="server-away">
       <TriangleAlert className="text-warning!" aria-hidden />
       <AlertTitle>{title()}</AlertTitle>
       <AlertDescription>
-        <p>{t(link.problem === 'not_shared' ? 'place.notSharedHint' : 'place.awayHint')}</p>
+        <p className="text-pretty">
+          {t(link.problem === 'not_shared' ? 'place.notSharedHint' : 'place.awayHint')}
+          {link.awaySince && ` ${t('place.awayCall')}`}
+        </p>
+        {link.awaySince && <p className="tabular-nums">{t('place.awayFacts', { ...about, since: formatMomentNamingToday(link.awaySince, locale) })}</p>}
       </AlertDescription>
     </Alert>
   )

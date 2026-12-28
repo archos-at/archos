@@ -1,5 +1,5 @@
 import type { ServerEntry, ServerListing } from '@/adapters/api/file-server-client'
-import type { FileServerInstaller, FileServerPlatform, FileServersView, FileServerView, FolderToLink, LinkedFolder } from '@/lib/file-server/wire'
+import type { FileServerInstaller, FileServerInvitation, FileServerPlatform, FileServersView, FileServerView, FolderToLink, LinkedFolder, OpenInvitation } from '@/lib/file-server/wire'
 
 const HOUR = 3_600_000
 export const ago = (hours: number): string => new Date(Date.now() - hours * HOUR).toISOString()
@@ -9,6 +9,7 @@ const installer = (system: FileServerPlatform, script: string): FileServerInstal
   system,
   version: VERSION,
   href: system === 'linux' ? null : `/api/file-server/installer/${system}`,
+  systemWarns: false,
   script: { url: `https://downloads.example.com/file-server/${VERSION}/${script}`, sha256: '5c'.repeat(32) },
 })
 export const IMAGE = `ghcr.io/office/file-server:${VERSION}`
@@ -35,7 +36,17 @@ export const serverFixture = (more: Partial<FileServerView> = {}): FileServerVie
   ...more,
 })
 
-export const serversFixture = (...servers: FileServerView[]): FileServersView => ({ servers, installers: INSTALLERS, containerImage: IMAGE })
+export const serversFixture = (...servers: FileServerView[]): FileServersView => ({ servers, installers: INSTALLERS, containerImage: IMAGE, invitations: [] })
+
+export const openInvitation = (more: Partial<OpenInvitation> = {}): OpenInvitation => ({ id: 'a'.repeat(64), madeBy: 'Anna Berger', expiresAt: ago(-7 * 24), ...more })
+
+export const INVITATION: FileServerInvitation = {
+  organizationName: 'Berger Architekten',
+  invitedBy: { name: 'Anna Berger', email: 'anna@berger-architekten.example' },
+  expiresAt: ago(-6 * 24),
+  installers: INSTALLERS.map((one) => ({ ...one, href: one.href && `/api/file-server/invitation/${one.system}` })),
+  containerImage: IMAGE,
+}
 
 export const PROJECTS = [
   { id: 'lindengasse', name: 'Wohnhaus Lindengasse' },

@@ -4,7 +4,7 @@ One program that lets the workspace and its agent look things up in chosen folde
 
 ## Install
 
-The workspace shows the line for each system under Organization, Office server, with the code in it. The line asks only which folders to share.
+The workspace shows the line for each system under Organization, Office server, with the code in it. It names the office, then asks which folders to share.
 
 ```bash
 sudo sh install.sh --code CODE --workspace ADDRESS
@@ -17,16 +17,16 @@ With the folders in the line it asks nothing: `--folder Projekte=/srv/projekte -
 | --- | --- | --- |
 | Windows Server 2016 and later | scheduled task, starts with the computer | `%ProgramFiles%\PRODUCT\File Server\data` |
 | Linux with systemd | the user `file-server`, everything read-only but folders with saving | `/var/lib/file-server` |
-| macOS | launchd, starts with the computer | `/Library/Application Support/PRODUCT/File Server` |
-| Linux or macOS without `sudo` | whoever installs it | `~/.local/share/file-server`, `~/Library/Application Support/PRODUCT/File Server` |
+| macOS with `sudo`, or the app after its administrator question | launchd as root, starts with the computer | `/Library/Application Support/PRODUCT/File Server` |
+| Linux without `sudo`, macOS without an administrator | whoever installs it, on a Mac only while they are signed in | `~/.local/share/file-server`, `~/Library/Application Support/PRODUCT/File Server` |
 
 `PRODUCT` is the product's name from `src/config/identity.json`.
 
-**NAS.** Paste the text the workspace shows (`build/container/compose.yaml`), set the user and the folders, start it. Every folder mounted under `/folders` is shared by that name, `FILE_SERVER_HIDE` takes names with commas between them. A container never updates itself: pull the new image. To connect it again, put in a new code.
+**NAS.** Paste the text the workspace shows (`build/container/compose.yaml`), set the user and the folders (Synology: `/volume1/…`, QNAP: `/share/…`), start it. The user itself needs the right to read; a right it has through a group counts only when `group_add` names that group. With a path that does not exist nothing starts. Every folder mounted under `/folders` is shared by that name, `FILE_SERVER_HIDE` takes names with commas between them. A container never updates itself: pull the new image. To connect it again, put in a new code.
 
 **Folders on another machine (Windows).** The service signs in as LocalSystem, which other machines know only as this computer's account. Either give `OFFICE\SERVER$` read access to the share, or name an account that has it: `-Account OFFICE\files` asks for the password; `file-server install --account` takes it from `FILE_SERVER_PASSWORD`.
 
-**macOS.** Folders on a second disk or a network volume need Full Disk Access for the program: System Settings, Privacy & Security.
+**macOS.** One app for Intel and Apple silicon. When the administrator question is refused, it runs for the person; `sudo ~/.local/lib/file-server/file-server install` then has it serve the computer, with the connection and the folders it has. Folders on a second disk or a network volume need Full Disk Access (System Settings, Privacy & Security) for `/usr/local/lib/file-server/file-server`.
 
 ## Use
 
@@ -45,7 +45,7 @@ The workspace offers a version; the program takes it only if it is later, the re
 
 ## Remove
 
-`file-server uninstall`, or "Apps" on Windows. It ends the connection and takes away the program, its settings and the list of texts. The office's files are never touched.
+"Remove program" on the page `file-server setup` opens, `file-server uninstall`, or "Apps" on Windows. It ends the connection and takes away the program, its settings and the list of texts. The office's files are never touched.
 
 ## Work on it
 
@@ -66,7 +66,12 @@ Programs are Node.js 24 single executables; the archives they are made from are 
 | Name | What | Without it |
 | --- | --- | --- |
 | secret `FILE_SERVER_RELEASE_SIGNING_KEY` | ECDSA P-256 private key (PEM) of `file-server-release-1`; its public half goes into `keys` of the contract and into `apps/workspace/bff/file-server/release-keys.ts` | signed with a throwaway key, which no computer takes |
-| secrets `WINDOWS_SIGNING_PFX_BASE64`, `WINDOWS_SIGNING_PFX_PASSWORD` | the certificate for the Windows program | Windows warns before the setup |
+| variables `WINDOWS_SIGNING_ACCOUNT`, `WINDOWS_SIGNING_PROFILE`, `WINDOWS_SIGNING_ENDPOINT` | the Azure Artifact Signing account, its public-trust certificate profile and the address of its region, such as `https://weu.codesigning.azure.net/` | Windows warns before the setup |
+| variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | the Entra application that may sign: role Artifact Signing Certificate Profile Signer, federated credential for this repository and the environment `file-server-release`. There is no password to keep | as above |
+| secrets `MACOS_SIGNING_P12_BASE64`, `MACOS_SIGNING_P12_PASSWORD` | the Developer ID Application certificate with its key | a Mac opens the app only after it is allowed in the system settings |
+| secrets `MACOS_NOTARY_KEY_BASE64`, `MACOS_NOTARY_KEY_ID`, `MACOS_NOTARY_ISSUER_ID` | the App Store Connect key that has the programs notarized | nothing is signed for the Mac |
 | variable `FILE_SERVER_RELEASE_PUBLISH` = `true` (of the repository) | publishes to GitHub releases, newest as `file-server-develop` | kept as a build artifact |
+
+GitHub keeps the first container image private: make the package public once, or the publishing job stops before it releases a program.
 
 The workspace reads the address of `release.json` from `FILE_SERVER_RELEASE_URL`.

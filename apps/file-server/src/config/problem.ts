@@ -1,11 +1,15 @@
 /** Everything a person may have to read and act on. The words for each are in `problem-words.ts`. */
 export type ProblemKind =
   | 'no_rights'
+  | 'not_allowed'
   | 'config_broken'
   | 'data_folder_open'
   | 'not_a_folder'
   | 'folder_missing'
   | 'folder_closed'
+  | 'volume_closed'
+  | 'drive_missing'
+  | 'share_closed'
   | 'folders_overlap'
   | 'folder_name'
   | 'folder_unknown'
@@ -49,3 +53,7 @@ export class Problem extends Error {
     this.details = details
   }
 }
+
+/** Whatever was thrown, as something a person can be told. */
+export const asProblem = (error: unknown): Problem =>
+  error instanceof Problem ? error : new Problem('internal', { reason: String((error as NodeJS.ErrnoException)?.code ?? (error as Error)?.name ?? 'unknown') }, error)

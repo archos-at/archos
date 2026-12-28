@@ -10,7 +10,7 @@ import type { LinkedFolder } from '@/lib/file-server/wire'
 
 export interface UnlinkDialogProps {
   projectId: string
-  folder: LinkedFolder
+  folder: Pick<LinkedFolder, 'serverId' | 'folder' | 'name'>
   open: boolean
   onClose: () => void
   onUnlinked: (left: readonly LinkedFolder[]) => void
@@ -32,6 +32,7 @@ export function UnlinkDialog({ projectId, folder, open, onClose, onUnlinked }: U
     <ConfirmDialog
       open={open}
       onOpenChange={(next) => !next && onClose()}
+      tone="default"
       title={t('place.unlinkTitle', { name: folder.name })}
       description={t('place.unlinkBody')}
       confirmLabel={t('place.unlinkConfirm')}

@@ -31,9 +31,10 @@ interface NameSearchResultsProps {
   whereOf: (folderId: string | null | undefined) => string | undefined
   /** What another place found for the same words. */
   beside?: ReactNode
+  heading?: string
 }
 
-export function NameSearchResults({ hits, query, view, namesOnly, onClear, suggestion, onSuggestion, pending, footer, list, fileCard, folderTile, whereOf, beside }: NameSearchResultsProps): ReactNode {
+export function NameSearchResults({ hits, query, view, namesOnly, onClear, suggestion, onSuggestion, pending, footer, list, fileCard, folderTile, whereOf, beside, heading }: NameSearchResultsProps): ReactNode {
   const t = useTranslations(filesCopy)
   const tSearch = useTranslations(searchCopy)
   const { files, folders } = hits
@@ -98,6 +99,7 @@ export function NameSearchResults({ hits, query, view, namesOnly, onClear, sugge
         folderTile={(folder) => folderTile(folder, false)}
         fileCard={(file) => fileCard(file, { where: whereOf(file.folderId) })}
         foldersTestId="found-folders"
+        heading={heading}
       />
       {footer}
       {beside && <div className="pt-6 pb-4">{beside}</div>}

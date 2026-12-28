@@ -59,13 +59,26 @@ describe('a release of the program, signed by the build', () => {
 
   it('names what opens on a double-click and the line, for each system that has one of them', async () => {
     expect(await currentOffer(source())).toEqual({ containerImage: null, installers: [
-      { system: 'windows', version: '0.1.0.148', href: '/api/file-server/installer/windows', script: { url: 'https://downloads.example.com/file-server/0.1.0.148/install-0.1.0.148.ps1', sha256: '5c'.repeat(32) } },
+      { system: 'windows', version: '0.1.0.148', href: '/api/file-server/installer/windows', systemWarns: true, script: { url: 'https://downloads.example.com/file-server/0.1.0.148/install-0.1.0.148.ps1', sha256: '5c'.repeat(32) } },
     ] })
-    const { fetcher, keys } = released([built('app', 'macos', 'arm64', 'app.zip'), built('app', 'macos', 'x64', 'intel.zip'), { kind: 'script', system: 'linux', file: 'install.sh', sha256: SHA256, bytes: PROGRAM.length }])
+    const { fetcher, keys } = released([built('app', 'macos', 'universal', 'app.zip'), { kind: 'script', system: 'linux', file: 'install.sh', sha256: SHA256, bytes: PROGRAM.length }])
     expect((await currentOffer(source({ fetcher, keys }))).installers.map(({ system, href, script }) => [system, href, script?.url.split('/').at(-1)])).toEqual([
       ['macos', '/api/file-server/installer/macos', 'install.sh'],
       ['linux', null, 'install.sh'],
     ])
+  })
+
+  it('says that the system warns, unless what opens names its publisher', async () => {
+    const warns = async (more: object) => (await currentOffer(source(released([{ ...built('program', 'windows', 'x64', 'program.exe'), ...more }])))).installers.map(({ systemWarns }) => systemWarns)
+    expect(await warns({ publisherKnown: true })).toEqual([false])
+    expect(await warns({ publisherKnown: false })).toEqual([true])
+    expect(await warns({})).toEqual([true])
+  })
+
+  it.each(['arm64', 'x64'])('offers no Mac an app that only opens on %s: a browser does not say which Mac it runs on', async (arch) => {
+    const { fetcher, keys } = released([built('app', 'macos', arch, 'app.zip')])
+    expect((await currentOffer(source({ fetcher, keys }))).installers).toEqual([])
+    await expect(openInstaller('macos', new AbortController().signal, source({ fetcher, keys }))).rejects.toThrow('no program for this system')
   })
 
   it('names where a NAS loads the container from, and is no release with an address that is none', async () => {
@@ -76,7 +89,7 @@ describe('a release of the program, signed by the build', () => {
   })
 
   it('is passed on as it was released, and never to its end when it is another file', async () => {
-    const { fetcher, keys, served } = released([built('program', 'windows', 'x64', 'setup.exe'), built('app', 'macos', 'arm64', 'app.zip')])
+    const { fetcher, keys, served } = released([built('program', 'windows', 'x64', 'setup.exe'), built('app', 'macos', 'universal', 'app.zip')])
     const opened = (system: string) => openInstaller(system, new AbortController().signal, source({ fetcher, keys }))
     const windows = await opened('windows')
     expect([windows.bytes, windows.extension]).toEqual([PROGRAM.length, '.exe'])

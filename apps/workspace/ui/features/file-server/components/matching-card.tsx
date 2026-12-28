@@ -45,8 +45,8 @@ export function MatchingCard({ ref, servers, picked, onPick, onChanged }: Matchi
   return (
     <Card ref={ref} tabIndex={-1} className="outline-none!" data-testid="file-server-matching">
       <CardHeader>
-        <CardTitle>{t('matching.title')}</CardTitle>
-        <CardDescription className="text-balance">{t('matching.description')}</CardDescription>
+        <CardTitle className="text-section">{t('matching.title')}</CardTitle>
+        <CardDescription className="max-w-xl">{t('matching.description')}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         {servers.length > 1 && (
@@ -112,6 +112,7 @@ function Matching({ server, onChanged }: { server: FileServerView; onChanged: ()
     setChoices((now) => new Map([...now].flatMap(([folder, project]) => (linked.has(folder) ? [] : [[folder, (project && made.get(project.name)) ?? project]]))))
     const latest = latestOf(folders.filter(({ folder }) => linked.has(folder)))
     const project = latest && linked.get(latest.folder)
+    if (project && failed.size === 0) setView('linked')
     setReady(project ? { project, others: new Set([...linked.values()].map(({ id }) => id)).size - 1 } : null)
     if (failed.size > 0) toast.error(linked.size === 0 ? t('matching.allFailed') : t('matching.someFailed', { count: failed.size, formatted: count(failed.size) }))
   }

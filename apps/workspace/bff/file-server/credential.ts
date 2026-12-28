@@ -5,6 +5,7 @@ import { FILE_SERVER_LIMITS } from './wire'
 export const serverTokens = selectorTokens('file-server:v1:')
 
 export const CODE_LIFETIME_MS = FILE_SERVER_LIMITS.codeMinutes * 60_000
+export const LINK_LIFETIME_MS = 7 * 24 * 60 * 60_000
 
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 const CODE_LENGTH = 20

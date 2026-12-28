@@ -99,7 +99,7 @@ export function OneTimeCode(): JSX.Element {
           data-testid="cad-code"
         >
           <SectionLabel>{t('connect.codeLabel')}</SectionLabel>
-          <CopyableValue value={code.code} className="text-left font-mono text-sm" />
+          <CopyableValue value={code.code} className="ph-no-capture text-left font-mono text-sm" />
           <p className="text-meta text-muted-foreground">
             {t('connect.codeValid', { time: formatTimeOfDay(code.expiresAt, locale) })}
           </p>

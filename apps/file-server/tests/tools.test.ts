@@ -339,6 +339,17 @@ describe('send', () => {
     expect(transfer.sent).toHaveLength(2)
   })
 
+  it('tells the fingerprint of a file of any size, and sends nothing', async () => {
+    const { projects, call } = office()
+    const plan = Buffer.alloc(3_000_000, 'plan')
+    put(projects, { 'P/a.dwg': plan })
+    const transfer = transferOf()
+    const asked = (at: string) => call('send', { folder: 'Projekte/P', path: at, max_bytes: 1, fingerprint: true }, { transfer })
+    expect(await asked('a.dwg')).toMatchObject({ path: 'a.dwg', size: 3_000_000, sha256: sha256(plan) })
+    expect(await asked('fehlt')).toEqual({ path: 'fehlt', problem: 'not_found' })
+    expect(transfer.sent).toEqual([])
+  })
+
   it('notices a file that changes under way', async () => {
     const { projects, call } = office()
     put(projects, { 'P/a.bin': Buffer.alloc(8_000_000) })

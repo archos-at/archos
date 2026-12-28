@@ -37,8 +37,8 @@ import { MailProvenanceRow, MailThreadTab, ThreadRailViews } from '../mail-threa
 import { isFindable } from '../../lib/in-flight-wording'
 import { RoomsDetails } from './rooms-table'
 import { ServerOriginSection } from './server-origin-section'
-import { serverHref } from '@/shared/navigation/server-href'
 import { useServerOrigin } from '../../hooks/use-server-origin'
+import { namedAsDrawing } from '../../document-kind'
 import type { DocumentViewState } from './use-document-view-state'
 import { ChangesRow } from './change-panel'
 
@@ -47,6 +47,17 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
   const { previewUrl, surface } = state
   const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, file, fileFacts, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, indexedReady, isFailed, isHeld, isPhoto, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, pagesInWell, projectId, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, scope, setShownFinding, setShownPage, showIndexedHeading, showMark, showPage, shownFinding, t, wellSeen } = state
   const serverOrigin = useServerOrigin(projectId, file.id, () => onReingested?.(file.id, 'pending'))
+  const outdated = serverOrigin?.standing?.state === 'newer'
+  const originSection = serverOrigin && projectId && (
+    <ServerOriginSection
+      {...serverOrigin}
+      projectId={projectId}
+      documentName={file.filename}
+      mayTake={canManage === true}
+      mayHaveSuccessor={state.holdsDrawing || namedAsDrawing(file)}
+      className={outdated ? 'mb-5' : 'mt-5'}
+    />
+  )
   const originPathSection = serverOrigin !== undefined && file.originPath ? (
     <InspectorSection
       label={t('preview.properties')}
@@ -115,6 +126,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
               {projectId && !mailThread && <MailProvenanceRow key={`provenance-${file.id}`} projectId={projectId} documentId={file.id} />}
               {reviewEnabled && <ChangesRow changes={state.changes} file={file} review={review} className="mb-4 rounded-control border px-3" />}
               {detailsLead && <div className="mb-5" data-testid="file-preview-details-lead">{detailsLead}</div>}
+              {outdated && originSection}
               {hasOwnershipBlock && (
               <div className="mb-5 flex flex-col gap-3">
                 <AuthorshipLine authoredBy={file.authoredBy} />
@@ -189,14 +201,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 className={cn(showIndexedHeading && 'mt-5')}
               />
 
-              {serverOrigin && projectId && (
-                <ServerOriginSection
-                  {...serverOrigin}
-                  folderHref={serverOrigin.origin.at && serverHref(projectId, serverOrigin.origin.at.slice(0, serverOrigin.origin.at.lastIndexOf('/')))}
-                  mayTake={canManage === true}
-                  className="mt-5"
-                />
-              )}
+              {!outdated && originSection}
 
               {reviewEnabled && state.holdsDrawing && (
                 <RoomsDetails rooms={state.rooms} measure={state.takesRooms ? state.takeRoom : null} className="mt-5" />
@@ -238,7 +243,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 />
               )}
 
-              {!serverOrigin && originPathSection}
+              {!serverOrigin?.origin && originPathSection}
 
               {isFailed && (
                 <div className="mt-6 space-y-2.5">

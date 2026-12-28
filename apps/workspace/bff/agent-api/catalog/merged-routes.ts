@@ -503,6 +503,7 @@ export const MERGED_ROUTES = {
     'cad-updates': 'organization-cad-updates-set',
     'cad-reports': 'organization-cad-reports-set',
     'file-server-end': 'file-server-disconnect',
+    'file-server-link-end': 'file-server-invitation-withdraw',
   },
   'design-system-get': {
     resolved: 'design-system-resolve',

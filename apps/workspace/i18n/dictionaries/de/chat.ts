@@ -1586,7 +1586,7 @@ export const chat: typeof en.chat = {
         fileServerEnd: { doing: 'Trennt den Büroserver', done: 'Büroserver getrennt', name: 'Büroserver trennen' },
         serverFileRead: { doing: 'Öffnet eine Datei auf dem Büroserver', done: 'Datei auf dem Büroserver geöffnet', name: 'Datei auf dem Büroserver öffnen' },
         serverFileSave: { doing: 'Speichert ein Dokument auf dem Büroserver', done: 'Dokument auf dem Büroserver gespeichert', name: 'Dokument auf dem Büroserver speichern' },
-        serverFilesKeep: { doing: 'Übernimmt Dateien vom Büroserver ins Projekt', done: 'Dateien vom Büroserver ins Projekt übernommen', name: 'Dateien vom Büroserver ins Projekt übernehmen' },
+        serverFilesKeep: { doing: 'Kopiert Dateien vom Büroserver ins Projekt', done: 'Dateien vom Büroserver ins Projekt kopiert', name: 'Dateien vom Büroserver ins Projekt kopieren' },
         serverFoldersRead: { doing: 'Liest die Ordner auf dem Büroserver', done: 'Ordner auf dem Büroserver gelesen', name: 'Ordner auf dem Büroserver lesen' },
         serverFolderLink: { doing: 'Ordnet dem Projekt einen Ordner vom Büroserver zu', done: 'Ordner vom Büroserver dem Projekt zugeordnet', name: 'Ordner vom Büroserver dem Projekt zuordnen' },
         serverFolderUnlink: { doing: 'Nimmt einen Ordner des Büroservers aus dem Projekt', done: 'Ordner des Büroservers aus dem Projekt genommen', name: 'Ordner des Büroservers aus dem Projekt nehmen' },

@@ -150,6 +150,19 @@ describe('files-browse under /server/', () => {
     expect(browseServer).toHaveBeenCalledTimes(4)
   })
 
+  it('does not search a second time after a long search, and says how the wording was read', async () => {
+    const now = vi.spyOn(Date, 'now')
+    vi.mocked(browseServer).mockImplementation(async () => {
+      now.mockReturnValue(Date.now() + 20_000)
+      return { files: [], total: 0, complete: true }
+    })
+    const shown = text(await browse(outside(), { projectId: PROJECT, how: 'grep', path: '/server/', pattern: 'floor|slab' }))
+    now.mockRestore()
+    expect(browseServer).toHaveBeenCalledTimes(1)
+    expect(shown).toContain('No file holds it.')
+    expect(shown).toContain('the same call with `mode: "regex"`')
+  })
+
   it('reads several files at once and says what to do with one that holds no text', async () => {
     const shown = text(await browse(outside(), { projectId: PROJECT, how: 'read', paths: [PROMISE, SCAN] }))
 
@@ -157,6 +170,7 @@ describe('files-browse under /server/', () => {
     expect(shown).toContain('2 files.')
     expect(shown).toContain('look at it with document-look')
     expect(shown).toContain(WHAT_TO_KEEP)
+    expect(WHAT_TO_KEEP).toContain('the one to three files it rests on, with document-upload')
     expect(shown).toContain(HOW_TO_ANSWER)
   })
 
@@ -167,7 +181,7 @@ describe('files-browse under /server/', () => {
       files: [
         { path: PROMISE, text: [{ page: 3, text: TEXT }], in_project: { document_id: KEPT, newer: false } },
         { path: newer, text: [{ page: 1, text: 'Index D' }], in_project: { document_id: KEPT, newer: true } },
-        { path: SCAN, problem: 'no_text' },
+        { path: SCAN, problem: 'no_text', in_project: { document_id: KEPT, newer: false, differs: true } },
         { path: `${OFFICE_FOLDER}/gone.pdf`, problem: 'not_found' },
       ],
     } as never)
@@ -185,6 +199,7 @@ describe('files-browse under /server/', () => {
     const shown = text({ content })
     expect(shown).toContain(' | in the project | ')
     expect(shown).toContain(' | in the project, this one is newer | ')
+    expect(shown).toContain(' | in the project, this one may be another state | ')
   })
 
   it('says which pages of a file it read are scans', async () => {

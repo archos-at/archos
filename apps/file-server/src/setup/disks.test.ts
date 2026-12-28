@@ -2,20 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { foldersIn, sharesInRegistry, sharesInSamba, trailOf } from './disks.ts'
+import { foldersIn, officeShares, sharesInSamba, trailOf } from './disks.ts'
 
 test('the shares of a Windows server, without its own', () => {
-  const listed = String.raw`
-HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\LanmanServer\Shares
-    Projekte    REG_MULTI_SZ    CSCFlags=0\0MaxUses=4294967295\0Path=D:\Daten\Projekte\0Permissions=0\0Remark=\0ShareName=Projekte\0Type=0
-    Archiv alt    REG_MULTI_SZ    CSCFlags=0\0Path=E:\Archiv alt\0Type=0
-    Verwaltung$    REG_MULTI_SZ    CSCFlags=0\0Path=D:\Verwaltung\0Type=0
-    print    REG_MULTI_SZ    CSCFlags=0\0Path=C:\Windows\system32\spool\drivers\0Type=0
-`
-  expect(sharesInRegistry(listed)).toEqual([
-    { name: 'Projekte', path: 'D:\\Daten\\Projekte' },
-    { name: 'Archiv alt', path: 'E:\\Archiv alt' },
-  ])
+  const [projects, old] = [{ name: 'Projekte', path: 'D:\\0815 Haus' }, { name: 'Büro alt', path: 'e:\\Archiv alt' }]
+  expect(officeShares([projects, { name: 'Verwaltung$', path: 'D:\\Verwaltung' }, old, { name: 'print', path: 'C:\\Windows\\system32\\spool\\drivers' }, { name: 'Drucker', path: 'HP LaserJet,LocalsplOnly' }])).toEqual([projects, old])
 })
 
 test('the shares of a Samba server', () => {

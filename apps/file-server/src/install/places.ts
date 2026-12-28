@@ -52,6 +52,8 @@ export function placesOn(scope: Scope, { platform, env, home }: Where): Places {
 
 export const PLACES = (scope: Scope): Places => placesOn(scope, thisMachine())
 
+export const servesOnlyOnePerson = (): boolean => scopeHere() === 'person' && existsSync(PLACES('person').service)
+
 /** An installation for the whole computer is the one meant, whoever asks. */
 export function scopeHere(): Scope {
   const machine = thisMachine()

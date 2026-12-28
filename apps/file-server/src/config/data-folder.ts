@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { posix, win32 } from 'node:path'
 import { PRODUCT_NAME } from './product.ts'
+import { system32 } from './windows-system.ts'
 
 export const CONFIG_FILE = 'config.json'
 
@@ -18,7 +19,7 @@ export interface Machine {
 function isAdministrator(): boolean {
   if (process.platform !== 'win32') return process.getuid?.() === 0
   try {
-    readdirSync(`${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\config`)
+    readdirSync(system32('config'))
     return true
   } catch {
     return false

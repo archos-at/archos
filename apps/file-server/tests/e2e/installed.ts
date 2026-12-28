@@ -26,9 +26,9 @@ const note = (what: string, seconds?: number): void => {
 const releaseOf = (number: string) => {
   const envelope = JSON.parse(readFileSync(join(releases, number, 'release.json'), 'utf8')) as { payload: string; signature: string }
   const payload = Buffer.from(envelope.payload, 'base64')
-  const { version, artifacts } = JSON.parse(payload.toString('utf8')) as { version: string; artifacts: { kind: string; system: string; file: string }[] }
+  const { version, artifacts } = JSON.parse(payload.toString('utf8')) as { version: string; artifacts: { kind: string; system: string; arch?: string; file: string }[] }
   const offer = { version, url: `http://localhost:${PORT}/${number}/release.json`, sha256: createHash('sha256').update(payload).digest('hex'), signature: envelope.signature }
-  return { version, offer, programs: artifacts.filter(({ kind }) => kind === 'program'), script: artifacts.find(({ kind, system }) => kind === 'script' && system === (onWindows ? 'windows' : 'linux'))!.file }
+  return { version, offer, program: artifacts.find(({ kind, arch }) => kind === 'program' && arch === process.arch)!.file, script: artifacts.find(({ kind, system }) => kind === 'script' && system === (onWindows ? 'windows' : 'linux'))!.file }
 }
 const [first, second, broken] = ['1', '2', '3'].map(releaseOf) as [ReturnType<typeof releaseOf>, ReturnType<typeof releaseOf>, ReturnType<typeof releaseOf>]
 
@@ -115,7 +115,7 @@ const watching = setInterval(() => {
 
 /** A helper that took itself for the program would start another one, and that one the next. */
 function checkHelpers(): void {
-  const program = join(releases, '1', first.programs[0]!.file)
+  const program = join(releases, '1', first.program)
   chmodSync(program, 0o755)
   for (const role of ['', 'nonsense', 'look']) {
     for (const args of [[], ['run'], ['supervise'], ['setup']]) {

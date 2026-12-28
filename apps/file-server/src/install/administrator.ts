@@ -1,11 +1,11 @@
 import { thisMachine } from '../config/data-folder.ts'
 import { Problem } from '../config/problem.ts'
-import { elevated } from './windows.ts'
+import { type Console, elevated } from './windows.ts'
 
 /** Added when a program starts itself again with more rights, so that it can never do so twice. */
 export const ELEVATED = '--elevated'
 
-export const startHidden = (args: readonly string[]): Promise<number> => elevated(args, 'startHidden')
+export const startAnew = (args: readonly string[], console: Console): Promise<number> => elevated([...args, ELEVATED], console)
 
 /** Null when this program runs as administrator already; otherwise the exit code of the same command run again with the rights. */
 export async function asAdministrator(args: readonly string[]): Promise<number | null> {

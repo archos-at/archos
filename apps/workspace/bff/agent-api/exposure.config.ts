@@ -195,6 +195,7 @@ export const EXPOSURE = {
   'folder-change#server-unlink': SENSITIVE,
   'organization-get#file-servers': OFFERED,
   'organization-change#file-server-end': SENSITIVE,
+  'organization-change#file-server-link-end': SENSITIVE,
   'document-upload#link': {
     needs: NO_TURN,
     reason:

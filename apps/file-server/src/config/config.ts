@@ -1,9 +1,9 @@
-import { basename, join, resolve, sep } from 'node:path'
-import { realpathSync, statSync } from 'node:fs'
+import { basename, join, resolve, sep, win32 } from 'node:path'
+import { existsSync, realpathSync, statSync } from 'node:fs'
 import { z } from 'zod'
 import { CONFIG_FILE } from './data-folder.ts'
 import { hider, segmentsOf, spellingKey } from '../folders/names.ts'
-import { Problem } from './problem.ts'
+import { Problem, type ProblemKind } from './problem.ts'
 import { readIfThere, writePrivateFile } from './private-file.ts'
 
 const sharedFolderSchema = z.object({ name: z.string().min(1).max(200), path: z.string().min(1), saves: z.boolean() })
@@ -92,9 +92,32 @@ export function withFolder(folders: readonly SharedFolder[], wanted: WantedFolde
     stored = networkAddress(path)
   } catch (error) {
     if (error instanceof Problem) throw error
-    const { code } = error as NodeJS.ErrnoException
-    throw new Problem(code === 'EACCES' || code === 'EPERM' ? 'folder_closed' : 'folder_missing', { path })
+    throw new Problem(whyNotOpen(wanted.path, (error as NodeJS.ErrnoException).code), { path: isShare(wanted.path) ? wanted.path : path, drive: wanted.path.slice(0, 2) })
   }
+  return joined(folders, { ...wanted, path, real, stored }, hidden)
+}
+
+export function withUnopenedShare(folders: readonly SharedFolder[], written: string, hidden: readonly string[] = []): SharedFolder[] {
+  const path = win32.resolve(written)
+  const name = freeName(win32.basename(path), folders.map((folder) => folder.name))
+  return joined(folders, { path, name, real: path, stored: path }, hidden)
+}
+
+export const isShare = (path: string): boolean => /^\\\\[^\\/?.][^\\/]*\\+[^\\]/.test(path)
+
+function whyNotOpen(path: string, code: string | undefined): ProblemKind {
+  const { root } = win32.parse(path)
+  if (isShare(path) && !(code === 'ENOENT' && existsSync(root))) return 'share_closed'
+  if (process.platform === 'win32' && /^[a-z]:/i.test(path) && !existsSync(root)) return 'drive_missing'
+  return code === 'EACCES' || code === 'EPERM' ? 'folder_closed' : 'folder_missing'
+}
+
+interface FoundFolder extends WantedFolder {
+  real: string
+  stored: string
+}
+
+function joined(folders: readonly SharedFolder[], { path, real, stored, ...wanted }: FoundFolder, hidden: readonly string[]): SharedFolder[] {
   if (folders.length >= MOST_FOLDERS) throw new Problem('too_many_folders', { path })
   for (const other of folders) {
     const otherReal = realOrAsWritten(other.path)

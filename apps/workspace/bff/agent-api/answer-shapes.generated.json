@@ -3738,7 +3738,7 @@
     "  modelCopy: ModelCopy | null; openVersion: OpenVersion | null; pageCount?: number;",
     "  quarantine: Quarantine {…} | null; revision: RevisionLinks {…} | null;",
     "  revisionFacts: RevisionFacts {…} | null; scope: \"office_shelf\" | \"personal\" | \"project\" | \"session\";",
-    "  serverOrigin: ServerOrigin {…} | null;",
+    "  serverLinked: boolean; serverOrigin: ServerOrigin {…} | null;",
     "  status: \"cancelled\" | \"completed\" | \"failed\" | \"pending\" | \"processing\" | \"quarantined\" | (2 more values);",
     "  summary?: string; tags?: string[]; topics?: string[]; updatedAt: string; versionCount: number;",
     "}",
@@ -4385,12 +4385,19 @@
   "file-server-disconnect": [
     "{ result: null }"
   ],
+  "file-server-invitation-withdraw": [
+    "{ result: null }"
+  ],
   "file-servers-get": [
-    "{ containerImage: string | null; installers: FileServerInstaller[]; servers: FileServerView[] }",
+    "{",
+    "  containerImage: string | null; installers: FileServerInstaller[]; invitations: OpenInvitation[];",
+    "  servers: FileServerView[];",
+    "}",
     "FileServerInstaller = {",
     "  href: string | null; script: { sha256: string; url: string } | null; system: \"linux\" | \"macos\" | \"windows\";",
-    "  version: string;",
+    "  systemWarns: boolean; version: string;",
     "}",
+    "OpenInvitation = { id: string; expiresAt: string; madeBy: string | null }",
     "FileServerView = {",
     "  id: string; connected: boolean; connectedAt: string; folders: Folder[]; lastSeenAt: string;",
     "  links: { folder: string; projectId: string; projectName: string }[]; name: string;",
@@ -4986,7 +4993,7 @@
     "  resourceType: \"conversation\" | \"document\" | \"organization\" | \"product_feedback\" | \"project\" | \"upload_batch\";",
     "  snoozedUntil?: string | null; state: \"archived\" | \"inert\" | \"read\" | \"resolved\" | \"unread\";",
     "  subject: string | null;",
-    "  type: \"agent.asks_you\" | \"agent.intake_ready\" | \"agent.proposal_waiting\" | \"agent.revision_checked\" | \"agent.work_done\" | \"agent.work_failed\" | (51 more values);",
+    "  type: \"agent.asks_you\" | \"agent.intake_ready\" | \"agent.proposal_waiting\" | \"agent.revision_checked\" | \"agent.work_done\" | \"agent.work_failed\" | (52 more values);",
     "  updatedAt: string; uploadReport?: UploadReport | null; variant: string | null; via?: string | null;",
     "  waiting?: number | null;",
     "}",
@@ -5024,7 +5031,7 @@
     "  id: string; canRemind: boolean; dueOn: string | null; excerpt: string | null; external: boolean; href: string;",
     "  people: People[]; projectId: string | null; projectName: string | null; related: string | null;",
     "  remindedOn: string | null; since: string; subject: string | null;",
-    "  type: \"agent.asks_you\" | \"agent.intake_ready\" | \"agent.proposal_waiting\" | \"agent.revision_checked\" | \"agent.work_done\" | \"agent.work_failed\" | (51 more values);",
+    "  type: \"agent.asks_you\" | \"agent.intake_ready\" | \"agent.proposal_waiting\" | \"agent.revision_checked\" | \"agent.work_done\" | \"agent.work_failed\" | (52 more values);",
     "}",
     "People = { name: string | null; promisedFor?: string | null; userId: string }"
   ],

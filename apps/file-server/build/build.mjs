@@ -48,11 +48,15 @@ try {
     await assemble({ system, node: await nodeBinary(target), blob, version, path: draft })
     renameSync(draft, join(out, file))
     built('program', TARGETS[target], file, began)
-    if (system !== 'macos') continue
-    const zip = `${file}.app.zip`
-    await macApp({ program: join(out, file), version, work: join(work, target), path: join(work, zip) })
+  }
+  const macs = programs.filter(({ system }) => system === 'macos')
+  if (macs.length > 0) {
+    const began = Date.now()
+    const arch = macs.length > 1 ? 'universal' : macs[0].arch
+    const zip = `file-server-macos-${version}.app.zip`
+    await macApp({ programs: macs.map(({ file }) => join(out, file)), version, work: join(work, 'app'), path: join(work, zip) })
     renameSync(join(work, zip), join(out, zip))
-    built('app', TARGETS[target], zip, began)
+    built('app', { system: 'macos', arch }, zip, began)
   }
   renameSync(licences, join(out, 'LICENSES.txt'))
   writeFileSync(join(out, 'programs.json'), `${JSON.stringify({ version, bundleBytes: statSync(script).size, programs }, null, 2)}\n`)

@@ -9,6 +9,7 @@ describe('contracts/file-server.json', () => {
   test.each([
     ['connectRequest', wire.connectRequestSchema],
     ['connectResponse', wire.connectResponseSchema],
+    ['officeResponse', wire.officeResponseSchema],
     ['syncRequest', wire.syncRequestSchema],
     ['syncResponse', wire.syncResponseSchema],
     ['resultCompleted', wire.outcomeSchema],
@@ -23,6 +24,12 @@ describe('contracts/file-server.json', () => {
     expect(Object.keys(contract.errorCodes).sort()).toEqual([...wire.ERROR_CODES].sort())
     expect([...TOOL_ERROR_CODES].sort()).toEqual([...wire.ERROR_CODES].sort())
   })
+})
+
+test('the name of an office cannot pass for another in a window or a terminal', () => {
+  const read = (organizationName: string) => wire.officeResponseSchema.safeParse({ organizationName }).data?.organizationName
+  expect(read(' Atelier\u001b[2J \u202eNord\u0007 ')).toBe('Atelier[2J Nord')
+  expect(read('\u200b')).toBeUndefined()
 })
 
 describe('a code, however it is typed', () => {

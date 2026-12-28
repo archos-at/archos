@@ -47,7 +47,7 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   },
   'POST /api/organization/file-servers': {
     category: 'other',
-    reason: 'makes the one-time code that connects the office’s file server: a credential an administrator carries to that server themselves',
+    reason: 'makes the one-time code or link that connects the office’s file server: a credential an administrator hands on themselves',
   },
   'POST /api/organization/file-servers/[serverId]/links': {
     category: 'ui-state',
@@ -60,6 +60,10 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   'POST /api/projects/[id]/server-files/browse': {
     category: 'ui-state',
     reason: 'the person’s own look into the office’s server; an agent asks the same service with files-browse and a path under /server/',
+  },
+  'POST /api/documents/[id]/server-origin': {
+    category: 'ui-state',
+    reason: 'the details comparing a document with the office’s server by content while they are open. An agent gets less in one answer: document-get `view: status` says where the copy came from, a files-browse row there whether its file is newer or may differ; that it is gone, or lies elsewhere now, it finds by looking',
   },
   'DELETE /api/cad/devices/[deviceId]': {
     category: 'other',
@@ -275,6 +279,7 @@ const SENSITIVE: Record<string, Sensitivity> = {
   'PUT /api/projects/[id]/server-folders': 'access',
   'DELETE /api/projects/[id]/server-folders': 'access',
   'DELETE /api/organization/file-servers/[serverId]': 'access',
+  'DELETE /api/organization/file-servers/invitations/[invitationId]': 'access',
   'PATCH /api/sharing/[resourceType]/[resourceId]': 'access',
   'POST /api/sharing/[resourceType]/[resourceId]/grants': 'access',
   'PATCH /api/sharing/[resourceType]/[resourceId]/grants': 'access',
