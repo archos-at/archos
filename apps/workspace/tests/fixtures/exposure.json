@@ -2232,6 +2232,20 @@
     "document-upload-link"
    ]
   },
+  "document-upload#web": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-link-import"
+   ]
+  },
   "document-upload-batch#open": {
    "kind": "variant",
    "domain": "documents",
