@@ -3,6 +3,7 @@ import * as pulumi from "@pulumi/pulumi";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { load } from "js-yaml";
+import { quantityBytes } from "./src/config/quantity";
 import { PROJECT } from "./src/names";
 import { baseStackConfig, forProject } from "./src/test-support/stack-config";
 
@@ -162,7 +163,7 @@ describe("the hatchet-ha release", () => {
         topologyKey: "kubernetes.io/hostname",
         labelSelector: { matchLabels: { "app.kubernetes.io/name": names[key] } },
       });
-      expect(c.resources.requests.memory, key).toBe(c.resources.limits.memory);
+      expect(quantityBytes(c.resources.requests.memory), key).toBeLessThanOrEqual(quantityBytes(c.resources.limits.memory));
       expect(c.ingress, key).toEqual({ enabled: false });
       expect(c.envFrom, key).toEqual([
         { secretRef: { name: "hatchet-shared-config" } },

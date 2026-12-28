@@ -30,7 +30,7 @@ config:
 
   grid-oib:nodeGroupApp: Node
   grid-oib:nodeGroupData: data
-  grid-oib:nodeGroupBatch: batch
+  grid-oib:nodeGroupBatch: Node
 
   grid-oib:pgInstances: "3" # HA: 1 primary + 2 streaming replicas
   grid-oib:pgStorageSize: 20Gi
@@ -69,7 +69,7 @@ config:
 
   grid-oib:backendReplicas: "1"
 
-  grid-oib:frontendMinReplicas: "1"
+  grid-oib:frontendMinReplicas: "2"
   grid-oib:frontendMaxReplicas: "3"
 
   grid-oib:requireAuth: "true"
@@ -105,7 +105,7 @@ config:
   grid-oib:openrouterWorkspaceId: df64b8a6-4c39-4863-96d8-7e7159c7d390 # the production workspace; the management key covers the organization to read the balance
   grid-oib:officeModelKeysFor: all
   grid-oib:pgPoolerInstances: "2"
-  grid-oib:apiMinReplicas: "1"
+  grid-oib:apiMinReplicas: "2"
   grid-oib:apiMaxReplicas: "3"
   grid-oib:posthogHost: https://eu.i.posthog.com
   grid-oib:posthogProjectToken: phc_CVrz2Nt2hoJSmBQ9duYHDbWSjkdyQkQxKs7GHxDvg27X # pragma: allowlist secret (public project token)

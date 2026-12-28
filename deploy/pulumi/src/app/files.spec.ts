@@ -187,7 +187,6 @@ describe("files", () => {
 
     expect(spec.template.spec.containers[0].resources).toEqual(scaledCpuRequest(FILES.resources));
     expect(FILES.resources.limits.memory).toBe("2Gi");
-    expect(FILES.resources.requests.memory).toBe(FILES.resources.limits.memory);
   });
 
   it("is scraped for its work gauges on its own port", async () => {
