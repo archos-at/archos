@@ -14,7 +14,7 @@
     "postinstall": "node scripts/copy-pdfjs-assets.mjs && node scripts/copy-excalidraw-assets.mjs && node scripts/copy-view-libs.mjs",
     "lint": "bun run lint:design && bun run lint:code",
     "lint:design": "node scripts/check-static-utility-modifiers.mjs && node scripts/check-concentric-radius.mjs",
-    "lint:code": "node scripts/check-install.mjs && TSRS_FAST=1 oxlint --type-aware .",
+    "lint:code": "node scripts/check-install.mjs && GOMAXPROCS=4 TSRS_FAST=1 oxlint --threads=4 --type-aware .",
     "lint:fix": "node scripts/check-static-utility-modifiers.mjs && node scripts/check-concentric-radius.mjs --fix && TSRS_FAST=1 oxlint --type-aware . --fix",
     "a11y": "node scripts/a11y-audit.mjs",
     "phone-audit": "node scripts/phone-audit.mjs",

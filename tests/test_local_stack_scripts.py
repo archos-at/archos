@@ -263,11 +263,15 @@ def test_the_ui_asks_the_stand_in_for_models_unless_the_provider_is_chosen():
     assert "OPENROUTER_BASE_URL" not in provider
 
 
-@pytest.fixture
-def stand_in_model():
+def _free_port() -> int:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
+        return probe.getsockname()[1]
+
+
+@pytest.fixture
+def stand_in_model():
+    port = _free_port()
     env = {"PATH": os.environ["PATH"], "LOCAL_STACK_LLM_PORT": str(port)}
     process = subprocess.Popen(["node", str(STACK / "fake-llm.mjs")], env=env, stdout=subprocess.PIPE, text=True)
     assert process.stdout is not None
@@ -388,7 +392,7 @@ def test_previews_drops_a_dev_build_of_another_commit_and_keeps_its_own(tmp_path
                 "HOME": str(tmp_path),
                 "LOCAL_STACK_DIR": str(tmp_path / "stack"),
                 "LOCAL_STACK_UI_DIR": str(ui),
-                "LOCAL_STACK_PREVIEW_PORT": "3399",
+                "LOCAL_STACK_PREVIEW_PORT": str(_free_port()),
             },
             capture_output=True,
             text=True,
