@@ -3070,6 +3070,11 @@
   "document-ingest-cancel": [
     "{ id: string; result: \"cancelled\" | \"finished\" | \"unavailable\"; status: string }"
   ],
+  "document-link-import": [
+    "{ failed: LinkImportFailed[]; filed: LinkImportFiled[] }",
+    "LinkImportFailed = { filename?: string; reason: string; url: string }",
+    "LinkImportFiled = { documentId: string; filename: string; url: string }"
+  ],
   "document-list": [
     "{ documents: Document[]; nextCursor: string | null; since?: string; suggestion?: string }",
     "Document = {",

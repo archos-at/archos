@@ -337,7 +337,8 @@
         "diagram": "diagram-file",
         "base-knowledge": "base-knowledge-upload",
         "edition": "base-knowledge-edition-add",
-        "link": "document-upload-link"
+        "link": "document-upload-link",
+        "web": "document-link-import"
       }
     },
     "document-upload-batch": {
@@ -1507,6 +1508,12 @@
       "params": [
         "id"
       ]
+    },
+    "document-link-import": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "document-list": {
       "query": [

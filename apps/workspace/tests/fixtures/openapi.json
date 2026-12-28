@@ -8186,6 +8186,114 @@
         }
       }
     },
+    "/api/projects/{id}/documents/from-links": {
+      "post": {
+        "operationId": "document-link-import",
+        "summary": "Fetch files from public links into a project",
+        "description": "Fetches up to 20 files from public https addresses and files them in the project, a ZIP as the files it holds. Give the address of each file itself, as the page that links it gives it. Answers `filed` (url, documentId, filename) and `failed` with the reason: a file behind a sign-in has to be downloaded by a person. Follow the reading with document-get `view: status`.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "links": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "maxLength": 2000,
+                          "format": "uri",
+                          "description": "The https address of the file itself, as the page or the person gives it."
+                        },
+                        "name": {
+                          "description": "The file name to keep it under, with its extension. Default: the name the server gives.",
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 255
+                        }
+                      },
+                      "required": [
+                        "url"
+                      ]
+                    },
+                    "description": "The files to fetch."
+                  },
+                  "folderId": {
+                    "description": "From folder-list; omit for the root.",
+                    "type": "string"
+                  },
+                  "onConflict": {
+                    "type": "string",
+                    "enum": [
+                      "replace",
+                      "keep_both",
+                      "skip"
+                    ]
+                  }
+                },
+                "required": [
+                  "links"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Fetch files from public links into a project",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/documents": {
       "get": {
         "operationId": "document-list",
