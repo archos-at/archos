@@ -29,10 +29,11 @@ runs:
         key: venv-compiled-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ github.workspace }}-${{ hashFiles('uv.lock', 'pyproject.toml', '*/*/pyproject.toml') }}
 
     - name: Create venv and sync dev deps
+      if: steps.venv.outputs.cache-hit != 'true'
       shell: bash
       env:
         PYTHON_VERSION: ${{ inputs.python-version }}
-        UV_COMPILE_BYTECODE: ${{ steps.venv.outputs.cache-hit != 'true' }}
+        UV_COMPILE_BYTECODE: "true"
       run: |
         [ -x .venv/bin/python ] || uv venv --python "$PYTHON_VERSION" .venv
         uv sync --group dev
