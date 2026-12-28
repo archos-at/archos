@@ -1240,6 +1240,14 @@
         "neuen Planstand hochladen"
       ]
     },
+    "document-upload#web": {
+      "en": [
+        "file the documents behind a link into a project"
+      ],
+      "de": [
+        "Unterlagen hinter einem Link ins Projekt holen"
+      ]
+    },
     "document-upload-batch#open": {
       "en": [
         "announce an upload of many files"
