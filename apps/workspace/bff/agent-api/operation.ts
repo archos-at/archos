@@ -78,8 +78,6 @@ export interface AgentOperation {
   readonly requiresPersonConfirmation?: PersonConfirmation
   readonly spansProjects?: SpansProjects
   readonly selfJudged?: true
-  readonly inputDefaults?: OperationExample
-  readonly rewriteInput?: (given: OperationExample) => OperationExample
   readonly links?: LinkKind
   readonly generatedContent?: GeneratedContent
   readonly tier?: OperationTier

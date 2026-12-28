@@ -6,7 +6,6 @@ import {
   findMergedOperation,
   findOperation,
   isVariantRoute,
-  renamedTo,
   variantOfRoute,
 } from './catalog'
 import { isRecord } from './json-record'
@@ -88,8 +87,7 @@ export function findVisibleOperation(principal: AgentPrincipal, name: string): D
 }
 
 export function isRetiredName(name: string): boolean {
-  const current = renamedTo(name) ?? name
-  return isVariantRoute(current) && !findMergedOperation(current)
+  return isVariantRoute(name) && !findMergedOperation(name)
 }
 
 export function findCallableOperation(principal: AgentPrincipal, name: string): DoorOperation | undefined {
@@ -97,7 +95,7 @@ export function findCallableOperation(principal: AgentPrincipal, name: string): 
 }
 
 export function retiredNameRefusal(principal: AgentPrincipal, name: string): string | undefined {
-  const of = isRetiredName(name) ? variantOfRoute(renamedTo(name) ?? name) : undefined
+  const of = isRetiredName(name) ? variantOfRoute(name) : undefined
   const op = of && findMergedOperation(of.operation)
   if (!of || !op || !visibleVariants(principal, op).includes(of.variant)) return undefined
   const argument = shelfArgumentOf(of.shelf)
@@ -198,41 +196,16 @@ export function visibleBackendOperations(principal: AgentPrincipal): readonly Ba
   return BACKEND_OPERATIONS.filter((op) => canSee(principal, op))
 }
 
-// Old names, with `RENAMED_OPERATIONS` in `catalog/index.ts`: drop after release 2026-W53.
-export const RENAMED_BACKEND_OPERATIONS: Readonly<Record<string, string>> = {
-  'knowledge-image-view': 'document-look',
-  'files-list': 'files-browse',
-}
-
-function filesListInput(given: Record<string, unknown>): Record<string, unknown> {
-  const { folder, revisions_of: revisionsOf, view, ...rest } = given
-  const named = typeof folder === 'string' && folder.trim() !== '' ? folder.trim().replace(/\/+$/, '') : undefined
-  if (typeof revisionsOf === 'string' && revisionsOf.trim() !== '') {
-    return { ...rest, how: 'revisions', path: named ? `${named}/${revisionsOf.trim()}` : revisionsOf.trim() }
-  }
-  const at = named ? { path: named } : {}
-  return view === 'tree' ? { ...rest, how: 'tree', ...at } : { offset: 0, ...rest, how: 'list', ...at }
-}
-
-const RENAMED_BACKEND_INPUTS: Readonly<Record<string, (given: Record<string, unknown>) => Record<string, unknown>>> = {
-  'files-list': filesListInput,
-}
-
 const INPUT_PARTS = ['params', 'query', 'body'] as const
 
-function laidFlat(given: Record<string, unknown>): Record<string, unknown> {
+export function backendInputOf(given: Record<string, unknown>): Record<string, unknown> {
   const parts = INPUT_PARTS.filter((part) => isRecord(given[part]))
   const beside = Object.entries(given).filter(([key]) => !parts.some((part) => part === key))
   return Object.assign({}, ...parts.map((part) => given[part]), Object.fromEntries(beside))
 }
 
-export function backendInputOf(name: string, given: Record<string, unknown>): Record<string, unknown> {
-  const input = laidFlat(given)
-  return Object.hasOwn(RENAMED_BACKEND_INPUTS, name) ? RENAMED_BACKEND_INPUTS[name](input) : input
-}
-
 export function findVisibleBackendOperation(principal: AgentPrincipal, name: string): BackendOperation | undefined {
-  const op = findBackendOperation(name) ?? findBackendOperation(RENAMED_BACKEND_OPERATIONS[name] ?? '')
+  const op = findBackendOperation(name)
   return op && canSee(principal, op) ? op : undefined
 }
 

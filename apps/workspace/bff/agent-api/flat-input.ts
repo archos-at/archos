@@ -71,7 +71,7 @@ function holdsSlot(op: AgentOperation, fields: FlatFields, key: string, value: u
 }
 
 export function straySlot(op: AgentOperation): Slot {
-  return op.body || op.rewriteInput ? 'body' : 'query'
+  return op.body ? 'body' : 'query'
 }
 
 function fieldNamed(fields: FlatFields, name: string): FlatField | undefined {
