@@ -22,6 +22,8 @@ from repo_files import repo_files  # noqa: E402
 from tree_sitter import Language  # noqa: E402
 from tree_sitter import Node  # noqa: E402
 from tree_sitter import Parser  # noqa: E402
+from tree_sitter import Query  # noqa: E402
+from tree_sitter import QueryCursor  # noqa: E402
 
 BASELINE = Path("ci/comment_baseline.json")
 FREE = 3
@@ -96,33 +98,31 @@ def prose_comment_count(path: str, source: str) -> int:
 
 
 @functools.cache
-def _parser(kind: str) -> Parser:
+def _parser(kind: str) -> tuple[Parser, Query]:
     grammars = {
         "tsx": tree_sitter_typescript.language_tsx,
         "ts": tree_sitter_typescript.language_typescript,
         "js": tree_sitter_javascript.language,
     }
-    return Parser(Language(grammars[kind]()))
+    language = Language(grammars[kind]())
+    return Parser(language), Query(language, "(comment) @comment")
 
 
 def _kind(path: str) -> str:
     return "tsx" if path.endswith(".tsx") else "ts" if path.endswith(".ts") else "js"
 
 
-def _comment_nodes(node: Node) -> list[Node]:
-    found, stack = [], [node]
-    while stack:
-        current = stack.pop()
-        if current.type == "comment":
-            found.append(current)
-        stack.extend(current.children)
-    return found
+def _comment_nodes(kind: str, source: bytes) -> list[Node]:
+    if b"//" not in source and b"/*" not in source:
+        return []
+    parser, comments = _parser(kind)
+    return QueryCursor(comments).captures(parser.parse(source).root_node).get("comment", [])
 
 
 def script_prose_lines(path: str, source: bytes) -> int:
     rows = source.split(b"\n")
     lines: set[int] = set()
-    for comment in _comment_nodes(_parser(_kind(path)).parse(source).root_node):
+    for comment in _comment_nodes(_kind(path), source):
         text = source[comment.start_byte : comment.end_byte].decode("utf-8", "replace")
         (first, start_col), (last, end_col) = comment.start_point, comment.end_point
         alone = not rows[first][:start_col].strip() and not rows[last][end_col:].strip()
@@ -214,6 +214,9 @@ DOC_READ = (
 )
 
 
+MAY_READ_DOCSTRING = re.compile(r"__doc__|getdoc|\btool\b|from_function")
+
+
 def _bare_tool(decorator: ast.expr) -> bool:
     if isinstance(decorator, ast.Name):
         return decorator.id == "tool"
@@ -222,6 +225,8 @@ def _bare_tool(decorator: ast.expr) -> bool:
 
 
 def docstring_reads(path: str, source: str) -> list[str]:
+    if not MAY_READ_DOCSTRING.search(source):
+        return []
     try:
         tree = ast.parse(source)
     except SyntaxError:

@@ -134,7 +134,8 @@ def _without_exempt_names(text: str) -> str:
 
 
 def count_text(text: str) -> int:
-    if not BRAND.search(text):
+    lowered = text.lower()
+    if not any(brand in lowered for brand in BRANDS):
         return 0
     return sum(len(brand_words(token)) for token in branded_tokens(_without_exempt_names(text)))
 
