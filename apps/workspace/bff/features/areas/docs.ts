@@ -16,7 +16,7 @@ export const DOCS = {
     operations: [
       'document-rename', 'document-copy-run-start', 'document-copy-run-get', 'document-copy-run-resolve', 'document-copy-run-undo',
       'document-move', 'document-tags-update', 'document-archive', 'document-unarchive', 'document-status', 'document-reingest',
-      'document-ingest-cancel', 'document-by-name-resolve', 'document-upload', 'document-upload-link', 'project-folder-list',
+      'document-ingest-cancel', 'document-by-name-resolve', 'document-upload', 'document-upload-link', 'document-link-import', 'project-folder-list',
       'project-folder-create', 'project-folder-ensure', 'project-folder-update', 'project-folder-delete', 'document-list',
       'document-role-list', 'project-document-findings', 'document-role-declare', 'document-role-clear', 'project-upload-list',
       'upload-arriving-get', 'upload-batch-open', 'upload-batch-seal', 'upload-batch-get', 'project-folder-access-get',

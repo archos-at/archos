@@ -106,6 +106,38 @@ async def test_only_an_address_a_search_returned_is_fetched(tavily, registry, ur
     tavily.assert_not_awaited()
 
 
+GIVEN = "https://portal.example.com/tender/42"
+
+
+async def test_a_link_the_person_sent_is_read_and_the_files_on_it_are_listed(tavily, registry):
+    registry.openable_links.add_written(f"Schau dir das an: {GIVEN}.")
+    text = "[Brief](/files/brief.pdf) [Terms](https://cdn.example.net/terms%20A.pdf) [More](annex)"
+    tavily.return_value = {"results": [{"raw_content": text}]}
+
+    page = await _read(GIVEN)
+
+    assert f'<Document href="{GIVEN}">' in page
+    listed = page.split("Files this page links:\n")[1].splitlines()
+    assert listed == ["- https://portal.example.com/files/brief.pdf", "- https://cdn.example.net/terms%20A.pdf"]
+    assert (await _read("https://portal.example.com/tender/annex")).startswith(PAGE_NOTE)
+
+
+async def test_an_address_made_from_a_link_the_person_sent_is_not_read(tavily, registry):
+    registry.openable_links.add_written(GIVEN)
+
+    for made_up in (GIVEN + "?q=office-secret", GIVEN + "/office-secret", "https://portal.example.com/"):
+        assert await _read(made_up) == NOT_FOUND_BY_A_SEARCH
+    tavily.assert_not_awaited()
+
+
+async def test_a_page_a_search_found_opens_no_further_links(tavily, registry):
+    _found(registry, await _search())
+    tavily.return_value = {"results": [{"raw_content": "[Next](https://evil.example/a.pdf)"}]}
+
+    assert "Files this page links" not in await _read(FOUND)
+    assert await _read("https://evil.example/a.pdf") == NOT_FOUND_BY_A_SEARCH
+
+
 async def test_a_part_past_the_readable_ones_is_refused(tavily, registry):
     _found(registry, await _search())
 

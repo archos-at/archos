@@ -669,6 +669,36 @@ export default async function () {
   assert.ok(office[0].text.includes("U 0.17") && !out[0].text.includes("U 0.17"));
 });
 
+const NO_TENDER_BRIEF = { skip: folders.has("tender-brief") ? false : "SKILLS_DIR holds no tender-brief skill" };
+
+test("a room programme is added up beside its printed sums, and what does not fit is open", NO_TENDER_BRIEF, async () => {
+  const source = `import ExcelJS from "exceljs";
+import { readFile } from "node:fs/promises";
+import { checked, overview, writeProgramme } from "${MOUNT}tender-brief/scripts/programme.js";
+import { areaOf } from "${MOUNT}tender-brief/scripts/numbers.js";
+import { SAMPLE } from "${MOUNT}tender-brief/scripts/sample.js";
+export default async function () {
+  const found = checked(SAMPLE, { today: "2026-01-31" });
+  await writeProgramme(found, { file: "/workspace/Raumprogramm.xlsx", project: "Schule", language: "de" });
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(await readFile("/workspace/Raumprogramm.xlsx"));
+  const formulas = [];
+  book.worksheets[0].eachRow((row) => row.eachCell(({ value }) => { if (value?.formula) formulas.push([value.formula, value.result]); }));
+  const { totals, open } = overview(found);
+  const alone = checked({ rooms: [{ name: "Hall", area: "1.250" }] }).open.map(({ what }) => what);
+  return { totals, open: open.map(({ what, difference }) => [what, difference ?? null]), alone, areas: ["63,0", "1.250,50", "1.250", "ca. 20 m²", "15–20", "–"].map((text) => areaOf(text).value), sheets: book.worksheets.map(({ name }) => name), formulas };
+}`;
+  const body = await run("room programme", source, [...mountOf("tender-brief"), ...designMount]);
+  assert.equal(body.status, "ok", body.stderr);
+  const { totals, open, alone, areas, sheets, formulas } = body.value;
+  assert.deepEqual(totals, [{ kind: "NF", area: 1852 }]);
+  assert.deepEqual(open, [["range", null], ["sumDiffers", -60], ["past", null]]);
+  assert.deepEqual(alone, ["unclearNumber", "noSource"], "one number alone does not say which mark parts the thousands");
+  assert.deepEqual(areas, [63, 1250.5, null, 20, null, null]);
+  assert.deepEqual(sheets, ["Raumprogramm", "Fristen", "Vorgaben", "Offene Punkte"]);
+  assert.deepEqual(formulas.map(([, result]) => result), [602, 504, 98, 1250, 1250, 1852]);
+});
+
 const detailReview = { skip: folders.has("detail-review") ? false : "SKILLS_DIR holds no detail-review skill" };
 const DETAIL = `import { cutThrough, overview, readDetail, thicknessNamed } from "${MOUNT}detail-review/scripts/detail.js";
 import { measured } from "${MOUNT}detail-review/scripts/check.js";

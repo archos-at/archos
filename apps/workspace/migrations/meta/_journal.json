@@ -2920,6 +2920,13 @@
       "when": 1798378360000,
       "tag": "0416_plan_drawings",
       "breakpoints": true
+    },
+    {
+      "idx": 417,
+      "version": "7",
+      "when": 1798464760000,
+      "tag": "0417_tender_brief_skill",
+      "breakpoints": true
     }
   ]
 }

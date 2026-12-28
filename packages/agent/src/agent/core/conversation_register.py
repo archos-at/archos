@@ -323,6 +323,7 @@ async def _prepare_turn(
 
 async def _answer(turn: _Turn, *, message_id: str, stream: bool) -> AsyncIterator[EventBody]:
     runtime = turn.runtime
+    turn.session_registry.openable_links.add_written(turn.inputs.query_text)
     outcome: TurnOutcome[ConversationState] | None = None
     async with turn_registries(
         runtime.thread_id,

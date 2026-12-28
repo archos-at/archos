@@ -16,6 +16,7 @@ import { resolveDocumentMoveRunSchema, startDocumentMoveRunSchema } from '@/lib/
 import { resolveDocumentCopyRunSchema, startDocumentCopyRunSchema } from '@/lib/projects/document-copy-runs/types'
 import { DOCUMENT_STATUSES } from '@/lib/documents/document-status'
 import { SHELF_SCOPES } from '@/lib/documents/shelf-scope'
+import { linkImportRequestSchema } from '@/lib/documents/link-import-wire'
 import { stagedFileIdField, stagedFileNameField, uploadLinkRequestSchema } from '@/lib/documents/upload-link-wire'
 import { OLDER_REVISION_CHOICES } from '@/lib/documents/sheet-revisions-wire'
 import { workspaceSearchOperations } from './workspace-search-operations'
@@ -596,6 +597,28 @@ export const documentsOperations = [
     body: uploadLinkRequestSchema,
     examples: [{ body: { name: 'Grundriss EG.pdf', size: 48_234_112, mimeType: 'application/pdf' } }],
     load: () => import('@/app/api/documents/upload-links/route'),
+  },
+  {
+    name: 'document-link-import',
+    domain: 'documents',
+    summary: 'Fetch files from public links into a project',
+    description:
+      'Fetches up to 20 files from public https addresses and files them in the project, a ZIP as the files it holds. Give the ' +
+      'address of each file itself, as the page that links it gives it. Answers `filed` (url, documentId, filename) and ' +
+      '`failed` with the reason: a file behind a sign-in has to be downloaded by a person. Follow the reading with ' +
+      'document-get `view: status`.',
+    method: 'POST',
+    path: '/api/projects/[id]/documents/from-links',
+    params: z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') }),
+    body: linkImportRequestSchema,
+    links: 'document',
+    examples: [
+      {
+        params: { id: '0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11' },
+        body: { links: [{ url: 'https://tenders.example.com/42/brief.pdf', name: 'Brief.pdf' }] },
+      },
+    ],
+    load: () => import('@/app/api/projects/[id]/documents/from-links/route'),
   },
   {
     name: 'session-document-upload',
