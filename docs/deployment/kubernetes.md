@@ -36,6 +36,12 @@ Change a count there together with the console.
   the other two serve.
 - **A group of its own for bulk work** is `grid-oib:nodeGroupBatch`: create the
   group in the console, then name it there. Do it when bulk imports slow the app.
+- **A group of its own for the CI runners** (dev) is `grid-oib:ciRunnersNodeGroup`.
+  A full CI run wants about 25 runners at once, and one run's jobs waited 3 minutes
+  each (median, 2026-11-30) when 6 to 12 runners shared staging's nodes. Only with
+  the group may `ciRunnersScratchOnNodeDisk` put a job's files on the node's own
+  disk. IPAX cannot taint a group, so name staging's group in `nodeGroupApp`,
+  `nodeGroupData` and `nodeGroupBatch` first, or its pods move onto the runners' nodes.
 
 Before a group or node goes, check that no pod of ours is left on it
 (`kubectl get pods -A -o wide --field-selector spec.nodeName=<node>`). From `data`
