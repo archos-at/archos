@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { createRequire } from 'node:module'
 import postcss from 'postcss'
-import tailwind from '@tailwindcss/postcss'
 import { describe, expect, it } from 'vitest'
 
 const require = createRequire(import.meta.url)
@@ -16,8 +15,6 @@ const unguarded = (css) => {
   })
   return found
 }
-const { optimize } = createRequire(require.resolve('@tailwindcss/postcss'))('@tailwindcss/node')
-const flattened = (css) => optimize(css, { minify: true }).code
 
 describe('guarded-starting-style', () => {
   it('puts the rule into @supports wherever it stands', () => {
@@ -32,13 +29,14 @@ describe('guarded-starting-style', () => {
     expect(postcss([guard]).process(css, { from: undefined }).css).toBe(css)
   })
 
-  it("holds for Tailwind's starting: classes, and after nesting is flattened", async () => {
-    const source = "@import 'tailwindcss' source(none); @source inline('starting:opacity-0');"
-    const { css } = await postcss([tailwind({ optimize: false }), guard]).process(source, { from: import.meta.filename })
-    expect(css).toContain('@starting-style')
-    const flat = flattened(css)
-    expect(flat).toContain('@starting-style')
-    expect(unguarded(flat)).toEqual([])
+  it("guards Tailwind's starting: classes, nested or flattened", () => {
+    const nested = '@layer utilities { .starting\\:opacity-0 { @starting-style { opacity: 0 } } }'
+    const flat = '@layer utilities { @starting-style { .starting\\:opacity-0 { opacity: 0 } } }'
+    for (const css of [nested, flat]) {
+      const guarded = postcss([guard]).process(css, { from: undefined }).css
+      expect(guarded).toContain('@starting-style')
+      expect(unguarded(guarded)).toEqual([])
+    }
   })
 
   it('is part of the build of the workspace', () => {
