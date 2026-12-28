@@ -23,7 +23,7 @@ pods to one by its label (`grid-oib:nodeGroupApp`, `nodeGroupData`,
 | `Node` (4 vCPU / 16 GB) | 4 to 6 | the app, its workers, Gotenberg, the bulk file readers, ClamAV, Hatchet, RabbitMQ |
 | `data` (8 vCPU / 32 GB) | 4, and 3 are enough | Postgres, the pooler, Qdrant, SeaweedFS, ClickHouse, Dragonfly |
 
-`deploy/pulumi/index-node-fit.spec.ts` packs prod's requests onto these counts:
+`deploy/pulumi/index-node-fit.spec.ts` packs prod's requests onto 4 `Node` and 3 `data` nodes:
 with a node lost, during a deploy, and with every autoscaler at its ceiling.
 Change a count there together with the console.
 
