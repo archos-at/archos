@@ -39,7 +39,7 @@ import { fromBackendResult, fromOperationResult, recordsIn, said, withRecords } 
 import { faultsOf } from './input-faults'
 import { isRecord } from './json-record'
 import { type AgentOperation, type DoorOperation, PERSONAL_SHELF, annotationsOf, isMerged, withInputDefaults } from './operation'
-import { doorNameOf, findMergedOperation, findOperation, renamedTo } from './catalog'
+import { doorNameOf, findMergedOperation, findOperation } from './catalog'
 import { oncePerKey } from './door-idempotency'
 import { proposeOperation } from './operation-proposals'
 import { ANSWER_PAGE, oneLine } from './print'
@@ -208,7 +208,7 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
   const found = findCallableOperation(ctx.principal, name)
   if (!found) {
     const backend = findVisibleBackendOperation(ctx.principal, name)
-    if (backend) return runBackendOperation(ctx, backend, backendInputOf(name, isRecord(given) ? { ...given } : {}), page)
+    if (backend) return runBackendOperation(ctx, backend, backendInputOf(isRecord(given) ? { ...given } : {}), page)
     const refusal = unknownOperation(ctx, name, { ...given })
     recordOperationCalled(ctx, { operation: null, domain: null, decision: 'refused', status: refusalStatusOf(refusal), startedAt, ...problemCodeOf(refusal) })
     return refusal
@@ -235,7 +235,7 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'refused', status: 400, startedAt, problemCode: WRONG_TOOL })
     return held
   }
-  const answer = await runRoute(ctx, op, input, { calledAs: found.name, requested: name, page, startedAt })
+  const answer = await runRoute(ctx, op, input, { calledAs: found.name, page, startedAt })
   return meant === asWritten ? answer : saying(answer, ranLine(found.name, meant, takesSecrets(found)))
 }
 
@@ -285,7 +285,6 @@ export function wrongToolRefusal(ctx: McpCallContext, name: unknown, input: unkn
 
 interface RouteCall {
   readonly calledAs?: string
-  readonly requested?: string
   readonly page?: number
   readonly startedAt?: number
 }
@@ -294,7 +293,7 @@ export async function runRoute(
   ctx: McpCallContext,
   op: AgentOperation,
   input: OperationInput,
-  { calledAs = op.name, requested = calledAs, page, startedAt = Date.now() }: RouteCall = {},
+  { calledAs = op.name, page, startedAt = Date.now() }: RouteCall = {},
 ): Promise<CallToolResult> {
   const decision = callDecision(ctx.principal, op)
   const record = (status: number, problemCode?: string, why?: Why) =>
@@ -327,7 +326,7 @@ export async function runRoute(
   if (task) return task
   const printing = { page, before: outcome.result.replayed ? undefined : before, mayCall: (next: AgentOperation) => canSee(ctx.principal, next) }
   const answer = fromOperationResult(op, outcome.result, input, undefined, printing)
-  return withRenamedNotice(await withPreparedWrite(ctx, op, input, outcome.result.body, answer), requested)
+  return withPreparedWrite(ctx, op, input, outcome.result.body, answer)
 }
 
 async function withPreparedWrite(
@@ -352,15 +351,6 @@ async function withPreparedWrite(
   const read = answer.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n').slice(0, MAX_EVIDENCE_CHARS)
   const both = { ...answer, content: [...answer.content, ...asked.content], _meta: { ...asked._meta, ...answer._meta } }
   return withRecords(both, { ...recordsIn(answer), ...recordsIn(asked), [EVIDENCE_KEY]: read })
-}
-
-function withRenamedNotice(result: CallToolResult, requested: string): CallToolResult {
-  const to = renamedTo(requested)
-  const notice = to && to !== requested ? `"${requested}" is now ${to}; call ${to} instead.` : undefined
-  if (!notice) return result
-  const [first, ...rest] = result.content
-  if (first?.type !== 'text') return result
-  return { ...result, content: [{ ...first, text: `${notice}\n\n${first.text}` }, ...rest] }
 }
 
 const PAGED_WRITE = `${ANSWER_PAGE} pages an answer that was read. This call changes something, so it was not run again. Send the idempotencyKey of the first call to see its answer.`

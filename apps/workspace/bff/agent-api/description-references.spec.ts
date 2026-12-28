@@ -5,16 +5,14 @@ import { describe, expect, it } from 'vitest'
 
 
 import { BACKEND_OPERATIONS } from './backend-operations'
-import { AGENT_OPERATIONS, RENAMED_OPERATIONS } from './catalog'
+import { AGENT_OPERATIONS } from './catalog'
 import { inputSchemaOf } from './discovery-input-schema'
 import { type Credential, isAnyValueOfferedTo } from './exposure'
-import { RENAMED_BACKEND_OPERATIONS } from './policy'
 
 const ALL = [...AGENT_OPERATIONS, ...BACKEND_OPERATIONS]
 const NAMES = new Set(ALL.map((op) => op.name))
 const AUDIENCES: readonly Credential[] = ['person', 'turn']
 const SENSITIVE = new Set(AGENT_OPERATIONS.filter((op) => op.sensitivity).map((op) => op.name))
-const RENAMED = new Set([...Object.keys(RENAMED_OPERATIONS), ...Object.keys(RENAMED_BACKEND_OPERATIONS)])
 
 const seenBy = (credential: Credential, name: string): boolean =>
   isAnyValueOfferedTo(credential, name) && !(credential === 'turn' && SENSITIVE.has(name))
@@ -46,8 +44,7 @@ function brokenReferences(): string[] {
       for (const text of textsOf(op)) {
         for (const word of text.match(/[a-z][a-z0-9]*(?:-[a-z0-9]+)+/g) ?? []) {
           if (word === op.name) continue
-          if (RENAMED.has(word)) broken.add(`${audience}: ${op.name} → renamed ${word}`)
-          else if (NAMES.has(word) && !seenBy(audience, word)) broken.add(`${audience}: ${op.name} → ${word}`)
+          if (NAMES.has(word) && !seenBy(audience, word)) broken.add(`${audience}: ${op.name} → ${word}`)
         }
       }
     }
