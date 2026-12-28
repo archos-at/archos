@@ -22,8 +22,8 @@ export const PUBLIC_SOURCE_FETCHER = {
   ],
   privateV6: ["fc00::/7", "fe80::/10", "::1/128", "64:ff9b::/96"],
   resources: {
-    // The server idles at about 65 MiB (measured 2026-11-10); two PDF readers at 1 GiB each fit the limit.
-    requests: { cpu: "1000m", memory: "1Gi" },
+    // The server peaked at 87Mi in the 21 days to 2026-12-28; two PDF readers at 1 GiB each fit the limit.
+    requests: { cpu: "1000m", memory: "256Mi" },
     limits: { cpu: "1000m", memory: "2560Mi" },
   },
 } as const;
