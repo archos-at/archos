@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-28
+fixes:
+  - >
+    Attachments in project mail are still checked for viruses when the
+    publisher of the virus signatures skips a day. Before, one skipped day
+    stopped the check until new signatures arrived.
