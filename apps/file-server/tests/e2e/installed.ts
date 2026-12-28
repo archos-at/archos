@@ -191,7 +191,7 @@ try {
     const path = join(places.dataFolder, 'log', file)
     if (existsSync(path)) console.error(`--- ${file}\n${readFileSync(path, 'utf8').slice(-6_000)}`)
   }
-  console.error('--- processes', processesOf(places))
+  console.error('--- processes', processesOf(places), '--- left', traces(places, scope))
   if (existsSync(places.program)) spawnSync(places.program, ['uninstall', '--yes'], { stdio: 'inherit', timeout: 120_000 })
   throw error
 } finally {

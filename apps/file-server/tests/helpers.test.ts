@@ -71,7 +71,7 @@ describe('helper processes', () => {
     const waiting = [look.run('state', task, { ...SLOW, signal: stop.signal }), look.run('state', task, { ...SLOW, signal: stop.signal })]
     stop.abort(new Error('withdrawn'))
     for (const one of await Promise.allSettled(waiting)) expect(one).toMatchObject({ status: 'rejected', reason: { message: 'withdrawn' } })
-    await expect(look.run('state', task, SLOW)).resolves.toEqual({ unreachable: false })
+    await expect(look.run('state', task, SLOW)).resolves.toMatchObject({ unreachable: false })
   })
 
   it('that would take all the memory there is takes only itself down', async () => {

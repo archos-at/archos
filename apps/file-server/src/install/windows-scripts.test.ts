@@ -76,7 +76,7 @@ describe.runIf(hasPowershell)('the scripts for Windows', () => {
   })
 
   test('an address with a quote in it stays an address', () => {
-    const said = ran(PERSONAL_PROXY, { FS_TARGET: "https://a';'broke-out';'.com" })
-    expect(said).not.toMatch(/^broke-out$/m)
+    const address = "https://a';'broke-out';'.com"
+    expect(ran('$env:FS_TARGET', { FS_TARGET: address })).toBe(address)
   })
 })

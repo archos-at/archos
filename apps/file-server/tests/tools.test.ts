@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
-import { appendFileSync, chmodSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync } from 'node:fs'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -9,8 +10,10 @@ import type { FileServer, Transfer } from '../src/server.ts'
 import contract from '../../../contracts/file-server.json' with { type: 'json' }
 import { inputSchemas, outputSchemas, type ToolName } from '../src/tools/schemas.ts'
 import { madePdf, madeWord, wordParagraph } from './made-files.ts'
-import { failsWith, office, put } from './office.ts'
+import { failsWith, office, put, temporaryFolder } from './office.ts'
 
+const onWindows = process.platform === 'win32'
+const icacls = (...args: string[]): Buffer => execFileSync('icacls.exe', args)
 const sha256 = (content: string | Buffer): string => createHash('sha256').update(content).digest('hex')
 
 function transferOf(incoming = Buffer.alloc(0)): Transfer & { sent: Buffer[] } {
@@ -85,7 +88,10 @@ describe('list', () => {
     const { projects, call } = office()
     put(projects, { 'P/a/1.txt': '1', 'P/zu/2.txt': '2', 'P/z/3.txt': '3' })
     const closed = path.join(projects, 'P/zu')
-    chmodSync(closed, 0)
+    const [close, open] = onWindows
+      ? [() => icacls(closed, '/deny', '*S-1-1-0:(RD)'), () => icacls(closed, '/remove:d', '*S-1-1-0')]
+      : [() => chmodSync(closed, 0), () => chmodSync(closed, 0o755)]
+    close()
     try {
       expect(await call('glob', { folder: 'Projekte/P', pattern: '*' })).toMatchObject({ total: 2, complete: false, unopened: ['zu'] })
       const { entries, complete, unopened } = await call('list', { folder: 'Projekte/P' })
@@ -93,7 +99,7 @@ describe('list', () => {
       expect(entries.map(({ files }) => files)).toEqual([1, 1, undefined])
       expect(await call('grep', { folder: 'Projekte/P', pattern: '3' })).toMatchObject({ total: 1, complete: false, unopened: ['zu'] })
     } finally {
-      chmodSync(closed, 0o755)
+      open()
     }
   })
 })
@@ -101,8 +107,10 @@ describe('list', () => {
 it('answers for a file whose date no calendar has', async () => {
   const { projects, call } = office()
   put(projects, { 'P/a.txt': 'Fund', 'P/b.txt': 'Fund' }, '2026-03-01T12:00:00Z')
-  utimesSync(path.join(projects, 'P/a.txt'), 1e14, 1e14)
-  const [damaged, sound] = [{ path: 'a.txt', modified: '9999-12-31T23:59:59.999Z' }, { path: 'b.txt', modified: '2026-03-01T12:00:00.000Z' }]
+  const farAhead = Date.parse('+012000-01-01T00:00:00Z') / 1000
+  utimesSync(path.join(projects, 'P/a.txt'), farAhead, farAhead)
+  const kept = Math.min(statSync(path.join(projects, 'P/a.txt')).mtimeMs, Date.parse('9999-12-31T23:59:59.999Z'))
+  const [damaged, sound] = [{ path: 'a.txt', modified: new Date(kept).toISOString() }, { path: 'b.txt', modified: '2026-03-01T12:00:00.000Z' }]
   const folder = 'Projekte/P'
   expect((await call('list', { folder })).entries).toMatchObject([damaged, sound])
   expect((await call('glob', { folder, pattern: '*', sort: 'newest' })).files).toMatchObject([damaged, sound])
@@ -128,7 +136,9 @@ describe('names', () => {
     renameSync(path.join(projects, 'Haus Müller'), path.join(archive, 'Haus Müller'))
     for (const tool of ['list', 'glob', 'grep'] as const) await expect(call(tool, { folder: 'Projekte/Haus Müller', ...(tool === 'list' ? {} : { pattern: '*' }) }), tool).rejects.toMatchObject(failsWith('not_found', /no folder “Projekte\/Haus Müller”/))
     await expect(call('read', { folder: 'Projekte/Haus Müller', paths: ['fee.txt'] })).rejects.toMatchObject(failsWith('not_found'))
-    await expect(call('list', { folder: 'Projekte/haus mueller' })).rejects.toMatchObject(failsWith('not_found'))
+    const inSmallLetters = call('list', { folder: 'Projekte/haus mueller' })
+    if (existsSync(path.join(projects, 'haus mueller'))) expect((await inSmallLetters).entries).toMatchObject([{ path: 'fee.txt' }])
+    else await expect(inSmallLetters).rejects.toMatchObject(failsWith('not_found'))
   })
 
   it('asks when a spelling could be two', async () => {
@@ -322,6 +332,17 @@ describe('shared folders', () => {
     rmSync(path.join(projects, 'a.txt'))
     await expect.poll(() => problems(server)).toEqual(['unreachable', null])
   })
+
+  it('takes it for that too when the office wrote down a link to it', async () => {
+    const root = temporaryFolder()
+    const [drive, link] = [path.join(root, 'drive'), path.join(root, 'link')]
+    put(drive, { 'a.txt': 'a' })
+    symlinkSync(drive, link, 'junction')
+    const { server, call } = office({ folders: [{ name: 'Projekte', path: link, saves: false }] })
+    await call('grep', { folder: 'Projekte', pattern: 'a' })
+    rmSync(path.join(drive, 'a.txt'))
+    await expect.poll(() => problems(server)).toEqual(['unreachable'])
+  })
 })
 
 describe('send', () => {
@@ -424,7 +445,7 @@ describe('save', () => {
     await expect(call('save', save('a.txt', { folder: 'Archiv/P' }), { transfer })).rejects.toMatchObject(failsWith('refused'))
     await expect(call('save', save('neu/a.txt'), { transfer })).rejects.toMatchObject(failsWith('not_found'))
     await expect(call('save', save('../a.txt'), { transfer })).rejects.toMatchObject(failsWith('refused'))
-    for (const name of ['a:b.txt', 'NUL.txt', 'a.txt.', '~$a.docx', 'a?.txt', '\\a.txt']) await expect(call('save', save(name), { transfer }), name).rejects.toMatchObject(failsWith('invalid'))
+    for (const name of ['a:b.txt', 'NUL.txt', 'a.txt.', '~$a.docx', 'a?.txt', ...(onWindows ? [] : ['\\a.txt'])]) await expect(call('save', save(name), { transfer }), name).rejects.toMatchObject(failsWith('invalid'))
     await expect(call('save', save('a.txt', { sha256: '0'.repeat(64) }), { transfer })).rejects.toMatchObject(failsWith('internal'))
     await expect(call('save', save('a.txt', { size: 3 }), { transfer })).rejects.toMatchObject(failsWith('internal'))
     expect(readdirSync(path.join(projects, 'P'))).toEqual([])

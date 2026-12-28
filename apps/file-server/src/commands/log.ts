@@ -11,10 +11,14 @@ import { type Command, count, EXIT, moment, options, quiet, say, size, untilStop
 
 const LOOK_AGAIN_MS = 500
 
+/** A name may hold a line break or turn the direction of what follows, and then a line would say what never happened. */
+const plainly = (written: string): string => written.replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu, (sign) => `<U+${sign.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}>`)
+
 /** One line per file that left or arrived, and one per look. */
-function linesOf({ at, did, place, wording, found, files = [], bytes }: Looked): string[] {
+function linesOf({ at, did, bytes, found, ...told }: Looked): string[] {
+  const [place, below, wording] = [told.place, told.below, told.wording].map((written) => plainly(written ?? '')) as [string, string, string]
+  const files = (told.files ?? []).map(plainly)
   const line = (verb: keyof typeof words.did, ...rest: (string | undefined)[]): string => [moment(at), words.did[verb].padEnd(words.didWidth), ...rest.filter(Boolean)].join('  ')
-  /** On a screen the file's own name stands out from where it lies. */
   const ofFile = (verb: 'read' | 'quoted' | 'sent' | 'saved', file: string, ...rest: string[]): string => {
     const name = file.lastIndexOf('/') + 1
     return `${quiet(`${moment(at)}  `)}${words.did[verb].padEnd(words.didWidth)}  ${quiet(file.slice(0, name))}${[file.slice(name), ...rest].join('  ')}`
@@ -23,7 +27,7 @@ function linesOf({ at, did, place, wording, found, files = [], bytes }: Looked):
   const each = (verb: 'read' | 'quoted'): string[] => files.map((file) => ofFile(verb, `${place}/${file}`))
   if (did === 'read') return each('read')
   if (did === 'listed') return [quiet(line('listed', place))]
-  return [quiet(line('searched', place, words.wording(wording ?? ''), found === undefined ? undefined : words.found(count(found)))), ...each('quoted')]
+  return [quiet(line('searched', below ? `${place}/${below}` : place, words.wording(wording), found === undefined ? undefined : words.found(count(found)))), ...each('quoted')]
 }
 
 function shown(written: string, fits: (line: string) => boolean): string[] {
@@ -79,6 +83,7 @@ export const log: Command = async (args) => {
   const most = Number(values.lines)
   if (!Number.isInteger(most) || most < 0) throw usage(words.missing('-n NUMBER'))
   const [wanted] = positionals
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- letters only, each escaped, typed by whoever sits at this server
   const pattern = wanted === undefined ? null : new RegExp(foldedPattern(foldName(wanted)), 'u')
   const fits = (line: string): boolean => pattern === null || pattern.test(foldName(stripVTControlCharacters(line)))
   const path = recordPath(await trustedDataFolder())

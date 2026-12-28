@@ -58,6 +58,7 @@ const wordingOf = (folded: string): Piece[] => lettersOf(folded).map((forms) => 
 function oneOf(inner: string): Takes {
   const refused = /^[!^]/.test(inner)
   const members = inner.slice(refused ? 1 : 0).replace(/[\\\]^[]/g, '\\$&')
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- one class of characters, its signs escaped, tried on one character
   const expression = new RegExp(refused ? `[^/${members}]` : `[${members}]`, 'u')
   return (character) => expression.test(character)
 }

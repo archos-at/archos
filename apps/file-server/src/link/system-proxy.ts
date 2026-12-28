@@ -20,7 +20,8 @@ export const asProxyAddress = (written: string): string | null => {
 }
 
 export function proxyInMacSettings(settings: string): string | null {
-  const value = (key: string) => settings.match(new RegExp(`^\\s*${key}\\s*:\\s*(\\S+)`, 'm'))?.[1]
+  const values = new Map([...settings.matchAll(/^\s*(\w+)\s*:\s*(\S+)/gm)].map(([, key, value]) => [key, value]))
+  const value = (key: string) => values.get(key)
   if (value('HTTPSEnable') !== '1' || !value('HTTPSProxy')) return null
   return asProxyAddress(`${value('HTTPSProxy')}:${value('HTTPSPort') ?? '443'}`)
 }

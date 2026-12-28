@@ -240,7 +240,7 @@ describe('matching folders and projects', () => {
     const takeOut = screen.getByRole('button', { name: 'Take 2024_017 Lindengasse out of Wohnhaus Lindengasse' })
     await userEvent.click(takeOut)
     const asked = await screen.findByRole('dialog', { name: 'Take 2024_017 Lindengasse out of the project?' })
-    expect(asked).toHaveTextContent('Copies in the project stay.')
+    expect(asked).toHaveTextContent('Copies in the project and quotes in chats stay.')
     await userEvent.click(within(asked).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(api.unlinkServerFolder).not.toHaveBeenCalled()

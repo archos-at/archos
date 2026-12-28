@@ -102,7 +102,7 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
   return (
     <div className="flex flex-col gap-4" data-testid="download-log">
       <p className="text-muted-foreground max-w-2xl text-pretty text-xs leading-5">
-        {[t('downloadLog.purpose'), retentionDays !== null && t('downloadLog.retention', { days: retentionDays }), t('downloadLog.readRecorded')].filter(Boolean).join(' ')}
+        {[t('downloadLog.purpose'), retentionDays !== null && t('downloadLog.retention', { days: retentionDays }), entries?.some(({ serverPath }) => serverPath) && t('downloadLog.ofServer'), t('downloadLog.readRecorded')].filter(Boolean).join(' ')}
       </p>
 
       <form
@@ -237,7 +237,7 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
                   </TableCell>
                   <TableCell>
                     <Chip variant={entry.access === 'download' ? 'info' : 'muted'} size="sm">
-                      {t(`downloadLog.kinds.${entry.kind}`)}
+                      {entry.serverPath && entry.kind === 'text' ? t('downloadLog.serverText') : t(`downloadLog.kinds.${entry.kind}`)}
                     </Chip>
                   </TableCell>
                   <TableCell>

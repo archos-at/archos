@@ -96,15 +96,7 @@ export async function removeFromWindows(managed: Managed): Promise<void> {
   needsAdministrator(managed.places)
   const given = values(managed)
   await must('remove', given)
-  const { command, args, env } = powershellCall(WINDOWS_SCRIPTS.removeProgram, given)
-  const broom = spawn(command, args, {
-    env,
-    cwd: process.env.SystemRoot,
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: true,
-  })
-  broom.unref()
+  await must('sweep', given)
 }
 
 /** It belongs to the administrators or the system, and takes over no rights from the folder above, which might let anybody write. */

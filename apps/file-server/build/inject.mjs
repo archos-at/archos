@@ -15,7 +15,9 @@ export async function assemble({ system, node, blob, version, path }) {
   if (system === 'windows') return writeFileSync(path, windowsProgram(node, blob, version))
   writeFileSync(path, system === 'macos' ? withoutSignature(node) : node, { mode: 0o755 })
   await quietly(() => inject(path, NAME, blob, { sentinelFuse: FUSE, ...(system === 'macos' ? { machoSegmentName: 'NODE_SEA' } : {}) }))
-  if (system === 'macos') await signForMac(path)
+  if (system !== 'macos') return
+  writeFileSync(path, withEmptySectionsMoved(node, readFileSync(path)))
+  await signForMac(path)
 }
 
 async function quietly(work) {
@@ -67,10 +69,11 @@ const toArrayBuffer = (buffer) => buffer.buffer.slice(buffer.byteOffset, buffer.
 
 const LC_SEGMENT_64 = 0x19
 const LC_CODE_SIGNATURE = 0x1d
+const SECTION_BYTES = 80
+const EMPTY_ON_DISK = new Set([0x1, 0xc, 0x12])
 const HEADER_BYTES = 32
 const MAC_PAGE = 14
 
-/** What `codesign --remove-signature` does: the signature would no longer fit once the program is inside. */
 export function withoutSignature(original) {
   const program = Buffer.from(original)
   if (program.readUInt32LE(0) !== 0xfeedfacf) throw new Error('not a program for one kind of Mac')
@@ -90,6 +93,30 @@ export function withoutSignature(original) {
     program.writeUInt32LE(size - own, 20)
     program.writeBigUInt64LE(BigInt(start) - program.readBigUInt64LE(linkedit + 40), linkedit + 48)
     return program.subarray(0, start)
+  }
+  return program
+}
+
+function segmentsOf(program) {
+  const segments = new Map()
+  for (let index = 0, at = HEADER_BYTES; index < program.readUInt32LE(16); index += 1, at += program.readUInt32LE(at + 4)) {
+    if (program.readUInt32LE(at) !== LC_SEGMENT_64) continue
+    const sections = Array.from({ length: program.readUInt32LE(at + 64) }, (_, section) => at + 72 + section * SECTION_BYTES)
+    segments.set(program.toString('latin1', at + 8, at + 24), { address: program.readBigUInt64LE(at + 24), sections })
+  }
+  return segments
+}
+
+/** Making room moves every segment, but postject forgets the sections that take no room on the disk. An Intel Mac then finds the memory of a thread before its beginning and starts nothing. */
+export function withEmptySectionsMoved(original, assembled) {
+  const program = Buffer.from(assembled)
+  const before = segmentsOf(original)
+  for (const [name, { address, sections }] of segmentsOf(program)) {
+    const from = before.get(name)
+    for (const [index, at] of sections.entries()) {
+      if (!from || !EMPTY_ON_DISK.has(program.readUInt32LE(at + 64) & 0xff)) continue
+      program.writeBigUInt64LE(original.readBigUInt64LE(from.sections[index] + 32) + address - from.address, at + 32)
+    }
   }
   return program
 }

@@ -457,11 +457,6 @@ export async function uploadToShelf(
     leftToTheSweep(documentId),
   )
 
-  if (shelf.kind === 'project') {
-    const { lookSoon } = await import('@/lib/file-server/recognise')
-    lookSoon(session, shelf.projectId, documentId)
-  }
-
   announceDocumentUploaded(session.organizationId, session.userId, {
     source: input.priority === 'bulk' ? 'mail' : 'web',
     filename,

@@ -61,7 +61,7 @@ export const notSharedAnyMore = (serverName: string, folder: string): ApiError =
   })
 
 export const folderGone = (serverName: string, folder: string): ApiError =>
-  new NotFoundError(`The linked folder “${folder}” is no longer on ${serverName}: it was renamed, moved or deleted. Say so: ${OFFICE_ADMIN} links the right folder again.`, {
+  new NotFoundError(`The linked folder “${folder}” is not to be found on ${serverName}: it was renamed, moved or deleted, or the office hides it there. Say so: ${OFFICE_ADMIN} links the right folder again.`, {
     reason: 'folder_gone',
     folder,
   })

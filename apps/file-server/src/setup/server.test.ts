@@ -69,7 +69,7 @@ async function opened({ enters = true, shares, ...more }: Omit<Partial<SetupOpti
 const named = { office: 'Berger Architekten' }
 const status = { state: 'connected', since: '2025-03-05T08:00:00.000Z', pid: process.pid, version: '1.0.0', lastContactAt: null, problem: null, folders: [], reading: null }
 const step = (reply: Reply) => reply.location?.split('/').at(-1)
-const ticks = (page: string, name = 'hide') => [...page.matchAll(new RegExp(`name="${name}" value="([^"]*)"( checked)?`, 'g'))].map(([, value, ticked]) => (ticked ? `[x] ${value}` : `[ ] ${value}`))
+const ticks = (page: string, name = 'hide') => [...page.matchAll(/name="(\w+)" value="([^"]*)"( checked)?/g)].filter(([, field]) => field === name).map(([, , value, ticked]) => (ticked ? `[x] ${value}` : `[ ] ${value}`))
 
 describe('who may use the page', () => {
   test('the address lets one browser in, and nobody who reads it later', async () => {

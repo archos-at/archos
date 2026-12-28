@@ -18,6 +18,7 @@ class Refused extends Error {
 }
 
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
+const like = (name: string, wanted: string) => name.length === wanted.length && [...wanted].every((sign, index) => sign === '?' || sign === name[index])
 const below = (folder: string, path: unknown) => [folder, path].filter(Boolean).join('/')
 
 /** The program on an office’s server in memory: its disk is a map, its line to the workspace the routes themselves. */
@@ -141,8 +142,8 @@ export class FakeProgram {
     glob: (asked) => {
       const pattern = String(asked.pattern)
       const ending = pattern.replace(/^.*\*/, '')
-      const names = pattern.replace(/^\{(.*)\}$/, '$1').split(',').map((name) => new RegExp(`^${RegExp.escape(name).replaceAll('\\?', '.')}$`, 'i'))
-      const fits = pattern.includes('*') ? (path: string) => path.endsWith(ending) : (path: string) => names.some((name) => name.test(path.slice(path.lastIndexOf('/') + 1)))
+      const names = pattern.replace(/^\{(.*)\}$/, '$1').split(',').map((name) => name.toLowerCase())
+      const fits = pattern.includes('*') ? (path: string) => path.endsWith(ending) : (path: string) => names.some((name) => like(path.slice(path.lastIndexOf('/') + 1).toLowerCase(), name))
       const { shown, ...page } = this.page(this.inside(String(asked.folder), asked.path).filter(({ path }) => fits(path)), asked)
       return { files: shown, ...page }
     },

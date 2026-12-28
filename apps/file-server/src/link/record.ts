@@ -11,7 +11,8 @@ export const lookedSchema = z.object({
   at: z.string(),
   did: z.enum(DID),
   place: z.string(),
-  /** What was asked for, where something was searched. */
+  /** Where below it was searched; the files are named from `place` on. */
+  below: z.string().optional(),
   wording: z.string().optional(),
   found: z.number().optional(),
   files: z.array(z.string()).optional(),
@@ -41,7 +42,7 @@ export function lookedAt({ name, arguments: asked }: Pick<Call, 'name' | 'argume
   const searched = typeof wording === 'string' ? { wording: wording.slice(0, LONGEST_WORDING), found: told.total } : {}
   if (name === 'grep') {
     const quoted = (told.files ?? []).filter(({ lines }) => lines && lines.length > 0)
-    return { at, did: 'searched', place, ...searched, ...(quoted.length > 0 ? { files: names(quoted) } : {}) }
+    return { at, did: 'searched', place: inside(asked.folder), ...(asked.path ? { below: inside(asked.path) } : {}), ...searched, ...(quoted.length > 0 ? { files: names(quoted) } : {}) }
   }
   if (name === 'glob' || name === 'list') return { at, did: typeof wording === 'string' ? 'searched' : 'listed', place, ...searched }
   if (name === 'read') {

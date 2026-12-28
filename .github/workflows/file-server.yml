@@ -140,6 +140,7 @@ jobs:
       - name: A data folder somebody without administrator rights prepared is not trusted
         run: |
           $password = 'Aa1!' + [guid]::NewGuid().ToString('N')
+          # nosemgrep: yaml.github-actions.security.audit.unsafe-add-mask-workflow-command.unsafe-add-mask-workflow-command
           Write-Host "::add-mask::$password"
           New-LocalUser -Name file-server-guest -Password (ConvertTo-SecureString $password -AsPlainText -Force) | Out-Null
           $env:FILE_SERVER_TEST_PASSWORD = $password
@@ -157,6 +158,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           $password = 'Aa1!' + [guid]::NewGuid().ToString('N')
+          # nosemgrep: yaml.github-actions.security.audit.unsafe-add-mask-workflow-command.unsafe-add-mask-workflow-command
           Write-Host "::add-mask::$password"
           New-LocalUser -Name file-server-test -Password (ConvertTo-SecureString $password -AsPlainText -Force) -PasswordNeverExpires | Out-Null
           $env:FILE_SERVER_TEST_PASSWORD = $password
@@ -208,6 +210,13 @@ jobs:
       - run: node build/test-releases.mjs
       - name: Started without anything, it shows the setup in a window of its own
         run: xvfb-run --auto-servernum node tests/e2e/window.ts --release dist/test-releases/1
+      - name: What the browser says when it shows nothing
+        if: failure()
+        run: |
+          for browser in microsoft-edge-stable google-chrome-stable; do
+            echo "== $(command -v $browser) $($browser --version)"
+            timeout 15 xvfb-run --auto-servernum "$browser" --app=http://127.0.0.1:9/ --user-data-dir="$(mktemp -d)" --no-first-run --enable-logging=stderr 2>&1 | head -40 || true
+          done
       - name: A data folder somebody without administrator rights prepared is not trusted
         run: sudo env "PATH=$PATH" node tests/e2e/prepared.ts --releases dist/test-releases
       - name: Install it for the computer, kill it, update it, let it go back and remove it

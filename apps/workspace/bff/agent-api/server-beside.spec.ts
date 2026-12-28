@@ -4,9 +4,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/db/tenant-context', () => ({ withTenant: vi.fn((_tenant: unknown, run: () => unknown) => run()) }))
-vi.mock('@/lib/projects/service', () => ({ listChatProjectsAmong: vi.fn() }))
+vi.mock('@/lib/projects/service', async (original) => ({ ...(await original<object>()), listChatProjectsAmong: vi.fn() }))
 vi.mock('@/lib/authz/projects', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/authz/projects')>()), requireProjectAccess: vi.fn() }))
-vi.mock('@/lib/file-server/service', () => ({ linkedFolders: vi.fn(), browseServer: vi.fn() }))
+vi.mock('@/lib/file-server/service', async (original) => ({ ...(await original<object>()), linkedFolders: vi.fn(), browseServer: vi.fn() }))
 const gate = vi.hoisted(() => ({ beforeRead: vi.fn(async (): Promise<string | null> => null) }))
 vi.mock('./read-gate', () => ({ readGateFor: () => gate, backendReadShape: (op: object) => op }))
 
@@ -15,6 +15,7 @@ import { BadRequestError, ServiceUnavailableError } from '@/lib/api/errors'
 import { browseServer, linkedFolders } from '@/lib/file-server/service'
 import { listChatProjectsAmong } from '@/lib/projects/service'
 import { callText } from './call-text'
+import { callOperationTool } from './discovery-call'
 import type { AgentPrincipal } from './principal'
 import { askedBeside, withServerBeside } from './server-beside'
 import { serverRecipe } from './server-recipe'
@@ -142,6 +143,12 @@ describe('an exact search of a project, asked of the office’s server too', () 
     expect(shown).toContain(`To search it to the end, which can take a minute: ${WHOLE}`)
     vi.mocked(browseServer).mockResolvedValue(officeAnswer('grep', []) as never)
     expect(textOf(await beside('files-browse', GREP))).not.toContain('To search it to the end')
+  })
+
+  it('asks the server nothing when the workspace refuses the call', async () => {
+    const refused = await callOperationTool({ principal: person() }, { name: 'files-browse', input: { ...GREP, limit: 'many' } })
+    expect(refused.isError).toBe(true)
+    expect(browseServer).not.toHaveBeenCalled()
   })
 
   it('does not hold back a refusal for the server', async () => {

@@ -802,6 +802,32 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(await logged()).toEqual([row('text', 'Protokoll 14.pdf')])
     })
 
+    it('names no file the server says nothing of, and none it names outside the folder', async () => {
+      const { program } = await linked()
+      const [quoted, elsewhere, silent] = ['Protokoll 14.pdf', '../2023_001 Fremdes Haus/Honorar.pdf', 'Scan 1972.pdf']
+      const file = (path: string, lines: object[]) => ({ path, size: 1, modified: '2026-11-20T08:00:00.000Z', lines })
+      const words = [{ page: 1, text: 'T04' }]
+      program.before = async () => ({ outcome: 'completed', result: { files: [file(quoted, words), file(elsewhere, words), file(silent, [])], total: 3, complete: true, searched: 3 } })
+      const { files } = (await service.browseServer(ANNA, projectId, { how: 'grep', path: '/server/', pattern: 'T04', output_mode: 'content' })) as { files: { path: string }[] }
+      expect(files.map(({ path }) => path)).toEqual(['/server/2024_017 Lindengasse/Protokoll 14.pdf', '/server/2024_017 Lindengasse/Scan 1972.pdf'])
+      expect(await logged()).toEqual([row('text', quoted)])
+    })
+
+    it('names what had already arrived when nobody waited for it any more', async () => {
+      const { program } = await linked()
+      const giveUp = new AbortController()
+      let arrived = false
+      program.before = async (call) => {
+        const outcome = await program.outcomeOf(call)
+        arrived = (await program.deliver(call.id, outcome)).ok
+        giveUp.abort()
+        return outcome
+      }
+      await service.browseServer(ANNA, projectId, { how: 'read', path: SECTION }, giveUp.signal).catch(() => undefined)
+      expect(arrived).toBe(true)
+      expect(await logged()).toEqual([row('text', 'Pläne/S-101_D.pdf')])
+    })
+
     it('comes first: nothing leaves when it cannot be written', async () => {
       await linked()
       const log = await import('@/lib/download-log/repository')
@@ -1047,6 +1073,8 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(entries.filter((entry) => 'in_project' in entry)).toEqual([])
       expect((await refusalOf(originNow(BEN, before))).status).toBe(404)
       const minutes = await uploaded('Protokoll 14.pdf', 'Die Tür T04 wird als EI2 30-C ausgeführt.')
+      const { lookSoon } = await import('./recognise')
+      await withTenant({ organizationId: ORG, userId: ANNA.userId }, async () => lookSoon(ANNA, projectId, minutes))
       await vi.waitFor(async () => expect(await linksOf(minutes)).toHaveLength(1), { timeout: 8_000, interval: 100 })
       const { manyInOneGo } = await import('./keep-check')
       expect(await manyInOneGo(ANNA, projectId, Array.from({ length: 10 }, (_, at) => `/server/${at}`))).toBeNull()

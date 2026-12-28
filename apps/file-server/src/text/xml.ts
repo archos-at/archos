@@ -19,6 +19,7 @@ export interface Reader {
 const localName = (name: string): string => name.slice(name.indexOf(':') + 1)
 
 function attributeOf(tag: string, wanted: string): string | null {
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- a name out of this program, tried on one tag
   const found = new RegExp(`(?:^|[\\s:])${wanted}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(tag)
   return found ? decodeEntities(found[1] ?? found[2] ?? '') : null
 }

@@ -565,8 +565,8 @@ function badCall(ctx: McpCallContext, text: string, why: Why, operation: string 
 
 async function runBesideServer(ctx: McpCallContext, name: string, input: Record<string, unknown>, page?: number): Promise<CallToolResult> {
   if ((page ?? 1) > 1) return runOperation(ctx, name, input as OperationInput, page)
-  const asking = askedBeside(ctx, name, input)
-  return withServerBeside(await runOperation(ctx, name, input as OperationInput, page), asking, ctx)
+  const answer = await runOperation(ctx, name, input as OperationInput, page)
+  return answer.isError ? answer : withServerBeside(answer, askedBeside(ctx, name, input), ctx)
 }
 
 export function callOperationTool(ctx: McpCallContext, args: unknown): Promise<CallToolResult> {

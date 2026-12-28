@@ -1,7 +1,7 @@
 /** Before the administrator came, somebody without rights left a data folder with a connection of their own in it. Needs an administrator, and on Windows `--user` with FILE_SERVER_TEST_PASSWORD. */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { PLACES } from '../../src/install/places.ts'
@@ -24,12 +24,15 @@ function prepare(folder: string): void {
     spawnSync('sh', ['-c', 'umask 077; mkdir -p "$1" && printf %s "$2" > "$1/config.json"', 'sh', folder, theirs], { uid, gid, cwd: '/' })
     return
   }
+  const lent = join(process.env.PUBLIC!, `prepare-${process.pid}.ps1`)
   const script = `$ErrorActionPreference = 'Stop'; New-Item -ItemType Directory -Force '${folder}' | Out-Null; [IO.File]::WriteAllText('${join(folder, 'config.json')}', '${theirs}')`
+  writeFileSync(lent, `\ufeff${script}`)
   powershell(
     `$person = New-Object Management.Automation.PSCredential($env:PERSON, (ConvertTo-SecureString $env:FILE_SERVER_TEST_PASSWORD -AsPlainText -Force))
-Start-Process powershell.exe -Credential $person -WorkingDirectory C:\\ -Wait -ArgumentList '-NoProfile', '-NonInteractive', '-EncodedCommand', $env:SCRIPT`,
-    { PERSON: options.user!, SCRIPT: Buffer.from(script, 'utf16le').toString('base64') },
+Start-Process powershell.exe -Credential $person -WorkingDirectory C:\\ -Wait -ArgumentList '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $env:SCRIPT`,
+    { PERSON: options.user!, SCRIPT: lent },
   )
+  rmSync(lent)
 }
 
 const COMMANDS = [['status', '--json'], ['folders', 'list', '--json'], ['connect', '--code', GOOD_CODE, '--folder', `Office=${release}`, '--workspace', 'http://localhost:1'], ['disconnect'], ['install']]

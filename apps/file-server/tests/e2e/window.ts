@@ -63,7 +63,10 @@ if (onMac) {
   console.log(`ok  the window is there after ${seconds.toFixed(1)} s`)
   if (!onWindows) {
     const port = /--app="?http:\/\/127\.0\.0\.1:(\d+)/.exec(window.command)![1]!
-    await until('the window has asked for the page', 30, () => execFileSync('ss', ['-Htn', 'state', 'established', `( dport = :${port} )`], { encoding: 'utf8' }).trim())
+    await until('the window has asked for the page', 30, () => execFileSync('ss', ['-Htn', 'state', 'established', `( dport = :${port} )`], { encoding: 'utf8' }).trim()).catch((error: unknown) => {
+      console.error(processes().filter(({ command }) => /user-data-dir|xdg-open/.test(command)), execFileSync('ss', ['-Htanp'], { encoding: 'utf8' }))
+      throw error
+    })
     await sleep(1000)
   }
   const profile = /--user-data-dir=(?:"([^"]+)"|(\S+))|"--user-data-dir=([^"]+)"/.exec(window.command)?.slice(1).find(Boolean)

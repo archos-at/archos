@@ -74,7 +74,7 @@ export function unit({ scope, places, folders, lingers = false }: UnitContent): 
           `CapabilityBoundingSet=${reads}`,
           ...HARDENED,
           ...(sharesFromTmp ? [] : ['PrivateTmp=yes']),
-          `ReadWritePaths=${[places.dataFolder, ...writable].map((path) => quotedForUnit(path).replace('"', '"-')).join(' ')}`,
+          `ReadWritePaths=${[places.dataFolder, ...writable].map((path) => `"-${quotedForUnit(path).slice(1)}`).join(' ')}`,
         ]
       : ['NoNewPrivileges=yes']),
     '',

@@ -222,8 +222,8 @@ class Running implements FileServer {
   async #askState({ name, path }: SharedFolder): Promise<void> {
     this.#asking.add(name)
     try {
-      const { unreachable } = await this.#look.run<{ unreachable: boolean }>('state', { shared: { name, path }, known: this.#texts.knows(path) }, { silentMs: STATE_SILENT_MS, first: true, group: name })
-      if (unreachable) this.#unreachable.add(name)
+      const { unreachable, emptyAt } = await this.#look.run<{ unreachable: boolean; emptyAt: string | null }>('state', { shared: { name, path } }, { silentMs: STATE_SILENT_MS, first: true, group: name })
+      if (unreachable || (emptyAt !== null && this.#texts.knows(emptyAt))) this.#unreachable.add(name)
       else this.#unreachable.delete(name)
     } catch (error) {
       if (error instanceof HelperSilent) this.#unreachable.add(name)

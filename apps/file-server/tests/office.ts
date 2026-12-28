@@ -7,7 +7,7 @@ import type { ToolErrorCode } from '../src/tools/errors.ts'
 import { outputSchemas, type Output, type ToolName } from '../src/tools/schemas.ts'
 
 export function temporaryFolder(): string {
-  const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'file-server-')))
+  const folder = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'file-server-')))
   onTestFinished(() => rmSync(folder, { recursive: true, force: true }))
   return folder
 }

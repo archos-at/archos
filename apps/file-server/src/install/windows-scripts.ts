@@ -132,7 +132,7 @@ Remove-Item -Force $menu -ErrorAction SilentlyContinue
 if (Test-Path -LiteralPath $env:FS_DATA) { Remove-Item -LiteralPath $env:FS_DATA -Recurse -Force }
 `}`
 
-/** A program cannot delete itself while it runs: this waits until it has ended. */
+/** A program cannot delete itself while it runs: this waits until it has ended, in a console of its own, without which PowerShell ends at once. */
 const REMOVE_PROGRAM = String.raw`
 $programs = Split-Path -Parent $env:FS_PROGRAM
 foreach ($try in 1..240) {
@@ -142,6 +142,13 @@ foreach ($try in 1..240) {
 }
 $above = Split-Path -Parent $programs
 if ((Split-Path -Leaf $above) -eq $env:FS_PRODUCT -and (Test-Path -LiteralPath $above) -and -not (Get-ChildItem -Force -LiteralPath $above)) { Remove-Item -LiteralPath $above -Force }
+`
+
+const SWEEP = String.raw`
+$ErrorActionPreference = 'Stop'
+$script = '${Buffer.from(REMOVE_PROGRAM, 'utf16le').toString('base64')}'
+$shell = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
+Start-Process -FilePath $shell -WindowStyle Hidden -WorkingDirectory ([Environment]::SystemDirectory) -ArgumentList '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $script
 `
 
 /** Whatever goes wrong here leaves the word unsaid. */
@@ -163,4 +170,4 @@ $ErrorActionPreference = 'Stop'
 try { Start-Process -FilePath $env:FS_PROGRAM -ArgumentList $env:FS_ARGUMENTS -Verb RunAs -WindowStyle $env:FS_WINDOW } catch { exit 223 }
 `
 
-export const WINDOWS_SCRIPTS = { stop: STOP, resume: RESUME, install: INSTALL, remove: REMOVE, removeProgram: REMOVE_PROGRAM, whose: WHOSE, elevate: ELEVATE, start: START } as const
+export const WINDOWS_SCRIPTS = { stop: STOP, resume: RESUME, install: INSTALL, remove: REMOVE, removeProgram: REMOVE_PROGRAM, sweep: SWEEP, whose: WHOSE, elevate: ELEVATE, start: START } as const

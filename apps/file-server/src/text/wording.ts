@@ -123,14 +123,17 @@ export function exactExpression(wording: string): RegExp | null {
   if (wanted === '') return null
   const strict = spacedPattern(wanted, false)
   const loose = spacedPattern(wanted, true)
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- the wording letter by letter, escaped, with nothing that repeats inside a repetition
   return new RegExp(strict === loose ? strict : `${strict}|(?<![\\p{L}\\p{N}])${loose}(?![\\p{L}\\p{N}])`, 'gu')
 }
 
 export function regexExpression(pattern: string): RegExp {
   const source = pattern.replace(/^\(\?[aimsuL]+\)/, '').replace(/\(\?P</g, '(?<').replace(/\(\?P=(\w+)\)/g, '\\k<$1>').replace(/\\Z$/, '$').replace(/^\\A/, '^')
   try {
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- somebody asked for a regular expression; the helper it runs in is ended when it stays silent
     return new RegExp(source, 'gimu')
   } catch {
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- as above
     return new RegExp(source, 'gim')
   }
 }

@@ -31,14 +31,19 @@ const longestFor = (how: ServerTool, { withinMs = LONGEST_MS[how] }: Patience): 
 
 const reasonOf = (error: unknown): unknown => (error instanceof ApiError && error.details && typeof error.details === 'object' ? (error.details as Row).reason : undefined)
 
-/** Of a question about a linked folder itself, a folder that is not there is the link’s fault, not the question’s. */
 function aboutTheFolder(error: unknown, { mounted, below }: MountPlace<Mounted>): unknown {
   if (reasonOf(error) === 'unreachable') return shareAway(mounted.server.name, mounted.folder)
   return reasonOf(error) === 'not_found' && below === '' ? folderGone(mounted.server.name, mounted.folder) : error
 }
 
 const onMount = ({ name }: Mounted, paths: readonly string[]): string[] => paths.map((path) => mountPath(name, path))
-const rowsOnMount = <One extends { path: string }>({ name }: Mounted, rows: readonly One[]): One[] => rows.map((row) => ({ ...row, path: mountPath(name, row.path) }))
+/** Null for a file the server names outside the folder it was asked about: nothing of it is shown. */
+function onMountOnly<One extends { path: string }>(mounted: Mounted, row: One): One | null {
+  const path = mountPath(mounted.name, row.path)
+  const place = placeOf(path, [mounted])
+  return place === null || place === 'root' ? null : { ...row, path }
+}
+const rowsOnMount = <One extends { path: string }>(mounted: Mounted, rows: readonly One[]): One[] => rows.flatMap((row) => onMountOnly(mounted, row) ?? [])
 const someOnMount = (mounted: Mounted, some: { count: number; paths: string[] } | undefined) => some && { ...some, paths: onMount(mounted, some.paths) }
 
 function writtenOnMount(mounted: Mounted, how: Searching, result: ToolResult<Searching>): Row {
@@ -103,11 +108,11 @@ interface FileAsked {
 
 const unreadBecause = (path: string, problem: string, reason: string): Row => ({ path, problem, reason })
 
-async function readTogether(session: AuthorizedSession, files: readonly FileAsked[], asked: Asked, questionId: string, patience: Patience): Promise<Row[]> {
+async function readTogether(session: AuthorizedSession, files: readonly FileAsked[], asked: Asked, questionId: string, patience: Patience): Promise<(Row | null)[]> {
   const { mounted } = files[0].place
   requireReachable(mounted)
   const { result } = await ask(session, mounted.server, { tool: 'read', arguments: { ...asked, folder: mounted.folder, paths: files.map(({ place }) => place.below) }, timeoutMs: longestFor('read', patience), questionId }, patience.signal)
-  return rowsOnMount(mounted, result.files)
+  return result.files.map((file) => onMountOnly(mounted, file))
 }
 
 async function readFiles(session: AuthorizedSession, mounted: readonly Mounted[], paths: readonly string[], asked: Asked, patience: Patience): Promise<{ files: Row[] }> {
@@ -141,9 +146,11 @@ async function readFiles(session: AuthorizedSession, mounted: readonly Mounted[]
   return { files: paths.map((path) => answers.get(path) ?? {}) }
 }
 
+const some = (rows: unknown): boolean => Array.isArray(rows) && rows.length > 0
+
 const quotedIn = (rows: readonly Row[], mounted: readonly Mounted[]) =>
   rows.flatMap(({ path, text, lines }) => {
-    const place = text || (Array.isArray(lines) && lines.length > 0) ? placeOf(String(path), mounted) : null
+    const place = some(text) || some(lines) ? placeOf(String(path), mounted) : null
     return place === null || place === 'root' ? [] : [asLogged(place)]
   })
 

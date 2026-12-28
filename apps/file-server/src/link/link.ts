@@ -194,6 +194,7 @@ class Link {
     const { workspace } = this.options
     return {
       upload: (stream, size) =>
+        // nosemgrep: javascript.express.security.audit.express-res-sendfile.express-res-sendfile -- not Express: it sends the bytes of a file already found inside a shared folder
         workspace.sendFile(callId, { size, type: 'application/octet-stream', stream: Readable.fromWeb(stream as WebStream<Uint8Array>) }, signal).catch((error: unknown) => {
           if (!(error instanceof Refusal && NOTED_BY_WORKSPACE.has(error.status))) throw error
           this.options.log('file.refused', { id: callId, status: error.status })

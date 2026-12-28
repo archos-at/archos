@@ -15,6 +15,7 @@ test('a look says where, a search also what for and how much was found', () => {
 test('what left is named file by file: quoted lines, a text, a whole file', () => {
   const quoted = { total: 2, files: [{ path: 'a.pdf', lines: [{ text: 'T30' }] }, { path: 'b.pdf', lines: [] }] }
   expect(seen('grep', { folder: 'Projekte', pattern: 'T30' }, quoted)).toMatchObject({ did: 'searched', found: 2, files: ['a.pdf'] })
+  expect(seen('grep', { folder: 'Projekte', path: 'Pläne', pattern: 'T30' }, { total: 1, files: [{ path: 'Pläne/a.pdf', lines: [{ text: 'T30' }] }] })).toEqual({ at, did: 'searched', place: 'Projekte', below: 'Pläne', wording: 'T30', found: 1, files: ['Pläne/a.pdf'] })
   expect(seen('read', { folder: 'Projekte', paths: ['a.pdf', 'b.jpg'] }, { files: [{ path: 'a.pdf', text: [{ text: 'T30' }] }, { path: 'b.jpg', text: [] }] })).toEqual({ at, did: 'read', place: 'Projekte', files: ['a.pdf'] })
   expect(seen('send', { folder: 'Projekte', path: 'a.dwg' }, { path: 'a.dwg', size: 9, sha256: 'x' })).toEqual({ at, did: 'sent', place: 'Projekte/a.dwg', bytes: 9 })
   expect(seen('send', { folder: 'Projekte', path: 'a.dwg', fingerprint: true }, { path: 'a.dwg', size: 9, sha256: 'x' })).toEqual({ at, did: 'listed', place: 'Projekte/a.dwg' })

@@ -95,6 +95,7 @@ function momentOf(written: string): number {
 async function listFiles(scope: Scope, input: Input<'list'>, tell: Tell): Promise<Output<'list'>> {
   const { folder, start } = folderToWalk(scope, input.path)
   const since = input.changed_since === undefined ? null : momentOf(input.changed_since)
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- letters only, each escaped, tried on one file name
   const words = foldName(input.name_contains ?? '').split(' ').filter(Boolean).map((word) => new RegExp(foldedPattern(word), 'u'))
   const files: WalkedFile[] = []
   const unopened = new Unopened()
@@ -426,14 +427,13 @@ function create({ scope, written, from }: { scope: Scope; written: string; from:
   }
 }
 
-/** Whether each shared folder can be read now. `known`: files were read there before, so that an empty folder means a missing disk. */
-function state({ shared, known }: { shared: Scope['shared']; known: boolean }): { unreachable: boolean } {
+/** Whether each shared folder can be read now, and where an empty one really lies: the texts read there before tell an empty folder from a missing disk. */
+function state({ shared }: { shared: Scope['shared'] }): { unreachable: boolean; emptyAt: string | null } {
   try {
     const root = rootOf(shared)
-    const empty = inDirectory(root, readDirectoryInPlace).length === 0
-    return { unreachable: empty && known }
+    return { unreachable: false, emptyAt: inDirectory(root, readDirectoryInPlace).length === 0 ? root : null }
   } catch {
-    return { unreachable: true }
+    return { unreachable: true, emptyAt: null }
   }
 }
 

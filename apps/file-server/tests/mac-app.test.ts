@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest'
 
-const { universal } = (await import(new URL('../build/inject.mjs', import.meta.url).href)) as { universal: (programs: Buffer[]) => Buffer }
+const { universal, withEmptySectionsMoved } = (await import(new URL('../build/inject.mjs', import.meta.url).href)) as {
+  universal: (programs: Buffer[]) => Buffer
+  withEmptySectionsMoved: (original: Buffer, assembled: Buffer) => Buffer
+}
 
 const APPLE = 0x0100000c
 const INTEL = 0x01000007
@@ -20,4 +23,28 @@ test('the app for a Mac holds a program for each kind of Mac, where the system l
     expect([processor, page, at % 2 ** page]).toEqual([program.readUInt32LE(4), 14, 0])
     expect(both.subarray(at, at + size).equals(program)).toBe(true)
   }
+})
+
+/** One segment with the beginning of a thread's memory, which is in the file, and its rest, which is not. */
+function withThreadMemory(segment: number, sections: readonly [kind: number, address: number][]): Buffer {
+  const program = Buffer.alloc(32 + 72 + 80 * sections.length)
+  program.writeUInt32LE(1, 16)
+  program.writeUInt32LE(0x19, 32)
+  program.writeUInt32LE(program.length - 32, 36)
+  program.write('__DATA', 40)
+  program.writeBigUInt64LE(BigInt(segment), 56)
+  program.writeUInt32LE(sections.length, 96)
+  for (const [index, [kind, address]] of sections.entries()) {
+    program.writeBigUInt64LE(BigInt(address), 104 + index * 80 + 32)
+    program.writeUInt32LE(kind, 104 + index * 80 + 64)
+  }
+  return program
+}
+
+test('the memory of a thread stays in one piece when the program inside needs room', () => {
+  const original = withThreadMemory(0x1000, [[0x11, 0x1800], [0x12, 0x1808]])
+  const forgotten = withThreadMemory(0x5000, [[0x11, 0x5800], [0x12, 0x1808]])
+  const whole = withThreadMemory(0x5000, [[0x11, 0x5800], [0x12, 0x5808]])
+  expect(withEmptySectionsMoved(original, forgotten).equals(whole)).toBe(true)
+  expect(withEmptySectionsMoved(original, whole).equals(whole)).toBe(true)
 })
