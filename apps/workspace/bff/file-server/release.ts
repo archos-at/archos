@@ -3,8 +3,9 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { getCached } from '@/lib/cache'
 import { contentDisposition } from '@/lib/documents/content-disposition'
-import { artifactFields, manifestFields, signedReleases, type ReleaseSource, type SignedRelease } from '@/lib/signed-release/release'
+import { artifactFields, manifestFields, RELEASE_MS, signedReleases, UNREACHABLE, type ReleaseSource, type SignedRelease } from '@/lib/signed-release/release'
 import { isLaterVersion } from '@/lib/signed-release/versions'
 import { FILE_SERVER_RELEASE_KEYS } from './release-keys'
 import { FILE_SERVER_PLATFORMS, type FileServerOffer, type FileServerPlatform, type ProgramUpdate } from './wire'
@@ -25,7 +26,12 @@ const manifestSchema = z.object({
 type ReleaseManifest = z.infer<typeof manifestSchema>
 type Artifact = ReleaseManifest['artifacts'][number]
 
-export const { verifiedManifest, currentRelease } = signedReleases('FILE_SERVER_RELEASE_URL', manifestSchema, FILE_SERVER_RELEASE_KEYS)
+export const { verifiedManifest, currentRelease } = signedReleases({
+  variable: 'FILE_SERVER_RELEASE_URL',
+  manifestSchema,
+  pinned: FILE_SERVER_RELEASE_KEYS,
+  kept: (load) => getCached('file-server:release', RELEASE_MS, load, UNREACHABLE),
+})
 
 function updateFor({ address, envelope, manifest }: SignedRelease<ReleaseManifest>, runs: string): ProgramUpdate | null {
   if (!isLaterVersion(manifest.version, runs)) return null

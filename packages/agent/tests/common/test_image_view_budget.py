@@ -117,9 +117,9 @@ def test_a_spent_budget_is_told_in_the_period_it_is_counted_in(period, span):
     assert f"at most {MAX_IMAGE_VIEWS_PER_TURN} looks {span}." in told("region", looks)
 
 
-def test_a_client_counted_by_the_minute_is_told_it_may_look_again():
+def test_a_client_counted_by_the_minute_is_told_to_answer_now_and_name_what_it_did_not_see():
     token = begin_image_view_budget(spent=LooksSpent(looks=MAX_IMAGE_VIEWS_PER_TURN), period="five_minutes")
     try:
-        assert "look again" in spent_text("look", "region")
+        assert "answer now and name what you did not look at" in spent_text("look", "region")
     finally:
         end_image_view_budget(token)

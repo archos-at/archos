@@ -1,11 +1,10 @@
 import 'server-only'
 import { createPublicKey, verify } from 'node:crypto'
 import { z } from 'zod'
-import { getCached } from '@/lib/cache'
 import { DOTTED_VERSION } from './versions'
 
-const RELEASE_MS = 5 * 60_000
-const UNREACHABLE_MS = 60_000
+export const RELEASE_MS = 5 * 60_000
+export const UNREACHABLE = { negativeTtlMs: 60_000 }
 const FETCH_MS = 10_000
 const MOST_RELEASE_BYTES = 256 * 1024
 const SIGNATURE_BYTES = 64
@@ -39,6 +38,8 @@ export interface SignedRelease<Manifest> {
   manifest: Manifest
 }
 
+type Load = () => Promise<ReleaseEnvelope | null>
+
 export interface ReleaseSource {
   env?: NodeJS.ProcessEnv
   keys?: ReleaseKeys
@@ -62,7 +63,14 @@ async function fetchEnvelope(address: URL, fetcher: typeof fetch): Promise<Relea
   }
 }
 
-export function signedReleases<Manifest>(variable: string, manifestSchema: z.ZodType<Manifest>, pinned: ReleaseKeys) {
+interface ReleasesOf<Manifest> {
+  variable: string
+  manifestSchema: z.ZodType<Manifest>
+  pinned: ReleaseKeys
+  kept: (load: Load) => ReturnType<Load>
+}
+
+export function signedReleases<Manifest>({ variable, manifestSchema, pinned, kept }: ReleasesOf<Manifest>) {
   /** The manifest an envelope carries, only when its key is pinned and its signature (ECDSA P-256, SHA-256, r‖s) holds. */
   function verifiedManifest(envelope: unknown, keys: ReleaseKeys = pinned): Manifest | null {
     const { data } = envelopeSchema.safeParse(envelope)
@@ -83,7 +91,7 @@ export function signedReleases<Manifest>(variable: string, manifestSchema: z.Zod
   async function currentRelease({ env = process.env, keys = pinned, fetcher = fetch }: ReleaseSource = {}): Promise<SignedRelease<Manifest> | null> {
     const address = releaseAddress(env[variable]?.trim() ?? '')
     if (address === null) return null
-    const envelope = await getCached(`signed-release:${variable}`, RELEASE_MS, () => fetchEnvelope(address, fetcher), { negativeTtlMs: UNREACHABLE_MS })
+    const envelope = await kept(() => fetchEnvelope(address, fetcher))
     const manifest = envelope && verifiedManifest(envelope, keys)
     return envelope && manifest ? { address, envelope, manifest } : null
   }

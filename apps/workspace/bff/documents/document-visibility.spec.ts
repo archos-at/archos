@@ -95,6 +95,8 @@ const AT_HOME_IN_A_PROJECT =
   "Issues of a project the service read first, or joined to it: an issue at home on a document has no project, so none of its rows is a document's fact."
 
 const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
+  'lib/file-server/kept-repository.ts#heldContents|documentVersions':
+    'Size, hash and dates of the versions of a document `getAccessibleDocument` or `findProjectDocumentsByIds` reads for this person, to compare it with the file on the office server. A row the person may not see is dropped with them.',
   'lib/project-decisions/sources-repository.ts#versionsOfStates|documentVersions':
     'Which kept version holds the state a decision was attached to, for the documents `seenSources` just found open to this person. An id, no fact.',
   'lib/documents/repository/levels.ts#lastEditOfPageOrNewestVersion|documentVersions':
@@ -333,6 +335,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/document-roles/repository.ts#findBindingsForRole': {
     makes: ['internal:identity'],
     why: "Whether a role is taken, which the unique index answers over every row; returns no held document's facts.",
+  },
+  'lib/file-server/kept-repository.ts#documentsFromNowhere': {
+    makes: ['internal:identity'],
+    why: 'Which file on the office server a document is, by name, size and hash. The match is stored on the document and nothing is returned to a person; its origin is shown only behind `getAccessibleDocument`.',
   },
   'lib/documents/repository/lookup-by-ref.ts#findDocumentAuthoredByRef': {
     makes: ['internal:identity'],

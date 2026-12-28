@@ -6,6 +6,8 @@ import { documents, type Document } from '@/lib/db/schema/documents'
 import { documentVersions } from '@/lib/db/schema/document-versions'
 import { fileServerKeeps, fileServerKeptFiles, type FileServer, type FileServerKeptFile } from '@/lib/db/schema/file-servers'
 import { withTenant } from '@/lib/db/tenant-context'
+import { internalRead } from '@/lib/documents/document-reader'
+import { documentVisibleTo } from '@/lib/documents/visibility'
 import { folded, spelled } from './mount'
 import type { Held } from './standing'
 
@@ -90,6 +92,7 @@ export const documentsFromNowhere = (organizationId: string, projectId: string, 
         and(
           eq(documents.organizationId, organizationId),
           eq(documents.projectId, projectId),
+          documentVisibleTo(internalRead('identity')),
           isNotNull(documents.fileId),
           isNotNull(documents.contentHash),
           ids ? inArray(documents.id, [...ids]) : undefined,

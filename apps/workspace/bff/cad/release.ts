@@ -1,6 +1,7 @@
 import 'server-only'
 import { z } from 'zod'
-import { artifactFields, manifestFields, signedReleases, type ReleaseEnvelope, type ReleaseSource } from '@/lib/signed-release/release'
+import { getCached } from '@/lib/cache'
+import { artifactFields, manifestFields, RELEASE_MS, signedReleases, UNREACHABLE, type ReleaseEnvelope, type ReleaseSource } from '@/lib/signed-release/release'
 import { CAD_RELEASE_KEYS } from './release-keys'
 import { CAD_SYSTEMS } from './setup-wire'
 
@@ -23,7 +24,12 @@ export interface CadRelease {
   files: CadReleaseFile[]
 }
 
-const releases = signedReleases('CAD_RELEASE_URL', manifestSchema, CAD_RELEASE_KEYS)
+const releases = signedReleases({
+  variable: 'CAD_RELEASE_URL',
+  manifestSchema,
+  pinned: CAD_RELEASE_KEYS,
+  kept: (load) => getCached('cad:release', RELEASE_MS, load, UNREACHABLE),
+})
 export const { verifiedManifest } = releases
 
 export async function currentRelease(source?: ReleaseSource): Promise<CadRelease | null> {
