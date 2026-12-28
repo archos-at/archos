@@ -4,6 +4,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { chmodSync, copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 import { PRODUCT_NAME } from '../../src/config/product.ts'
 import { GOOD_CODE } from '../fake-workspace.ts'
@@ -60,6 +61,11 @@ if (onMac) {
 } else {
   const { found: window, seconds } = await until('a window of its own shows the page', 60, browser)
   console.log(`ok  the window is there after ${seconds.toFixed(1)} s`)
+  if (!onWindows) {
+    const port = /--app="?http:\/\/127\.0\.0\.1:(\d+)/.exec(window.command)![1]!
+    await until('the window has asked for the page', 30, () => execFileSync('ss', ['-Htn', 'state', 'established', `( dport = :${port} )`], { encoding: 'utf8' }).trim())
+    await sleep(1000)
+  }
   const profile = /--user-data-dir=(?:"([^"]+)"|(\S+))|"--user-data-dir=([^"]+)"/.exec(window.command)?.slice(1).find(Boolean)
   assert(profile && existsSync(profile), 'it has a profile of its own')
   if (onWindows) powershell(`if (-not (Get-Process -Id ${window.pid}).CloseMainWindow()) { throw 'The window cannot be closed' }`)
