@@ -1,5 +1,5 @@
-import { generateKeyPairSync, sign } from 'node:crypto'
 import { describe, expect, test } from 'vitest'
+import { signedRelease, TEST_KEYS } from '../../tests/signed-release.ts'
 import contract from '../../../../contracts/file-server-release.json' with { type: 'json' }
 import { digest, laterThan, offeredProgram, openEnvelope, PINNED_KEYS, Untrusted } from './release.ts'
 
@@ -7,15 +7,9 @@ const { keys, envelope, manifest } = contract.example
 const offer = contract.offer.example
 const linux = { keys, platform: 'linux' as const, arch: 'x64' }
 
-function signed(content: unknown) {
-  const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
-  const payload = Buffer.from(JSON.stringify(content))
-  const signature = sign('sha256', payload, { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64')
-  return {
-    keys: { own: publicKey.export({ type: 'spki', format: 'pem' }) as string },
-    envelope: { keyId: 'own', payload: payload.toString('base64'), signature },
-    offer: { version: (content as { version: string }).version, url: 'https://downloads.example.com/release.json', sha256: digest(payload), signature },
-  }
+function signed(content: { version: string; [more: string]: unknown }) {
+  const { payload, envelope } = signedRelease(content)
+  return { envelope, offer: { version: content.version, url: 'https://downloads.example.com/release.json', sha256: digest(payload), signature: envelope.signature } }
 }
 
 describe('a release', () => {
@@ -40,8 +34,8 @@ describe('a release', () => {
   })
 
   test('gives each computer its own program', () => {
-    expect(offeredProgram(offer, envelope, linux)).toMatchObject({ system: 'linux', file: `file-server-linux-x64-${manifest.version}` })
-    expect(offeredProgram(offer, envelope, { ...linux, platform: 'win32' })).toMatchObject({ system: 'windows' })
+    expect(offeredProgram(offer, envelope, linux).program).toMatchObject({ system: 'linux', file: `file-server-linux-x64-${manifest.version}` })
+    expect(offeredProgram(offer, envelope, { ...linux, platform: 'win32' }).program).toMatchObject({ system: 'windows' })
     expect(() => offeredProgram(offer, envelope, { ...linux, arch: 'arm64' })).toThrow(new Untrusted('system'))
   })
 
@@ -54,7 +48,7 @@ describe('a release', () => {
   test('cannot name a file somewhere else, even signed', () => {
     for (const file of ['../../etc/passwd', '/bin/sh', 'https://elsewhere.example.com/x', 'a\\b', '.hidden', '']) {
       const made = signed({ ...manifest, artifacts: [{ ...manifest.artifacts[1], file }] })
-      expect(() => offeredProgram(made.offer, made.envelope, { ...linux, keys: made.keys })).toThrow(new Untrusted('manifest'))
+      expect(() => offeredProgram(made.offer, made.envelope, { ...linux, keys: TEST_KEYS })).toThrow(new Untrusted('manifest'))
     }
   })
 })

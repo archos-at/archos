@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const LIMITS = { rows: 5000, readPaths: 100, sendPaths: 50, readCharacters: 4_000_000, named: 50, unopened: 500, linesOfAFile: 50 } as const
+export const LIMITS = { rows: 5000, readPaths: 100, readCharacters: 4_000_000, named: 50, unopened: 500, linesOfAFile: 50 } as const
 const PATH_CHARACTERS = 4000
 
 const folder = z.string().min(1).max(PATH_CHARACTERS).describe('Where to look: the name of a shared folder, then the way below it, such as `Projekte/2024_017 Lindengasse`. Every other path is relative to it.')
@@ -51,13 +51,12 @@ export const inputSchemas = {
   }),
   send: z.object({
     folder,
-    files: z.array(z.object({ path: path.min(1), index: z.number().int().min(0) })).min(1).max(LIMITS.sendPaths),
+    path: path.min(1),
     max_bytes: z.number().int().min(1),
   }),
   save: z.object({
     folder,
     path: path.min(1),
-    index: z.number().int().min(0),
     size: z.number().int().min(0),
     sha256: z.string().regex(/^[0-9a-f]{64}$/i),
   }),
@@ -120,9 +119,7 @@ export const outputSchemas = {
       }),
     ),
   }),
-  send: z.object({
-    files: z.array(z.object({ path: z.string(), index: count, size: count.optional(), modified: moment.optional(), sha256: z.string().optional(), problem: z.enum(SEND_PROBLEMS).optional() })),
-  }),
+  send: z.object({ path: z.string(), size: count.optional(), modified: moment.optional(), sha256: z.string().optional(), problem: z.enum(SEND_PROBLEMS).optional() }),
   save: z.object(located),
 } as const
 
@@ -132,7 +129,7 @@ export const descriptions: Record<ToolName, { title: string; description: string
   list: {
     title: 'List a folder',
     description:
-      'What is in a folder of the office’s file server: subfolders with how many files lie below them, files with size and date. `depth` goes deeper, folder by folder. With `name_contains`, `changed_since` or `sort: newest` only files are answered, as one list. Dates are when a file was last changed, which copying to another disk can alter. System and temporary files are left out.',
+      'What is in a folder of the office’s file server: subfolders with how many files lie below them, files with size and date. `depth` goes deeper, folder by folder. With `name_contains`, `changed_since` or `sort: newest` only files are answered, as one list. Dates are when a file was last changed, which copying to another disk can alter. System and temporary files are left out, and so are folders the office keeps to itself.',
     readOnly: true,
   },
   glob: {
@@ -152,6 +149,6 @@ export const descriptions: Record<ToolName, { title: string; description: string
       'The text of up to 100 files of the office’s file server at once, page by page. Each file has its own answer: `problem` says why one could not be read (`no_text` is a scan or a drawing without letters, `locked` has a password, `kind` holds no text such as a photo or a CAD drawing, `timeout` was not finished in time and is there when asked again) and never fails the others.',
     readOnly: true,
   },
-  send: { title: 'Send files', description: 'Sends the files themselves to the workspace.', readOnly: true },
+  send: { title: 'Send a file', description: 'Sends the file itself to the workspace.', readOnly: true },
   save: { title: 'Save a new file', description: 'Puts one new file into an existing folder. Never replaces, renames or removes one.', readOnly: false },
 }

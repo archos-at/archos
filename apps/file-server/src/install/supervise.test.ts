@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { LogValue } from '../link/log.ts'
-import { digest } from '../update/release.ts'
-import { folderFor, hasFailed, programOf, readVersions, tryVersion } from '../update/versions.ts'
+import { fetchedVersion, TEST_KEYS } from '../../tests/signed-release.ts'
+import { hasFailed, readVersions, tryVersion } from '../update/versions.ts'
 import { faultIn, supervise } from './supervise.ts'
 
 const TIMES = { firstWaitMs: 20, longestWaitMs: 60, steadyMs: 5_000, reportInMs: 1_500, goodbyeMs: 1_000 }
@@ -35,9 +35,7 @@ function program(path: string, name: string, body: string): string {
   return path
 }
 function newVersion(version: string, body: string): void {
-  folderFor(data, version)
-  program(programOf(data, version), version, body)
-  tryVersion(data, { version, sha256: digest(readFileSync(programOf(data, version))) })
+  tryVersion(data, fetchedVersion(data, version, content(version, body)))
 }
 const starts = () => (existsSync(join(data, 'starts')) ? readFileSync(join(data, 'starts'), 'utf8').trim().split('\n').map((line) => line.split(' ')) : [])
 const names = () => starts().map(([name]) => name)
@@ -45,7 +43,7 @@ const events = () => lines.map(({ event }) => event)
 
 function watch(body: string): void {
   const installed = program(join(data, 'installed'), 'installed', body)
-  ended = supervise({ dataFolder: data, installed, run: ['run'], signal: stop.signal, times: TIMES, log: (event, details) => void lines.push({ event, details }) })
+  ended = supervise({ dataFolder: data, installed, run: ['run'], signal: stop.signal, times: TIMES, keys: TEST_KEYS, log: (event, details) => void lines.push({ event, details }) })
 }
 
 describe.skipIf(process.platform === 'win32')('the supervisor', () => {
@@ -78,7 +76,7 @@ describe.skipIf(process.platform === 'win32')('the supervisor', () => {
     watch(`${STAYS}; setTimeout(() => process.send('restart'), 300)`)
     await vi.waitFor(() => expect(starts()).toHaveLength(1))
     newVersion('0.2.0', `${STAYS}; process.send('reported-in')`)
-    await vi.waitFor(() => expect(readVersions(data)).toMatchObject({ current: { version: '0.2.0' }, trying: null }), 3_000)
+    await vi.waitFor(() => expect(readVersions(data)).toMatchObject({ current: '0.2.0', trying: null }), 3_000)
     await sleep(TIMES.reportInMs + 300)
     expect(names()).toEqual(['installed', '0.2.0'])
   })

@@ -1,22 +1,25 @@
 import 'server-only'
-import { and, asc, eq, isNull } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { fileServerLinks, fileServers, type FileServer } from '@/lib/db/schema/file-servers'
 import { projects, type Project } from '@/lib/db/schema/projects'
 import { withTenant } from '@/lib/db/tenant-context'
+import type { FolderLink } from './folder-links'
+import { folded, freeName, lastNameOf } from './mount'
 import type { LinkRequest } from './wire'
 
 export interface ProjectLink {
+  projectId: string
+  name: string
   folder: string
   linkedAt: Date
   server: FileServer
 }
 
-/** In the order they were linked, so that a folder keeps its name when another of the same name is linked after it. */
 export const linksOfProject = (organizationId: string, projectId: string): Promise<ProjectLink[]> =>
   withTenant({ organizationId }, () =>
     getDb()
-      .select({ folder: fileServerLinks.folder, linkedAt: fileServerLinks.linkedAt, server: fileServers })
+      .select({ projectId: fileServerLinks.projectId, name: fileServerLinks.name, folder: fileServerLinks.folder, linkedAt: fileServerLinks.linkedAt, server: fileServers })
       .from(fileServerLinks)
       .innerJoin(fileServers, and(eq(fileServers.id, fileServerLinks.serverId), eq(fileServers.organizationId, fileServerLinks.organizationId)))
       .where(and(eq(fileServerLinks.organizationId, organizationId), eq(fileServerLinks.projectId, projectId)))
@@ -40,12 +43,30 @@ export const linksOfOffice = (organizationId: string): Promise<OfficeLink[]> =>
       .orderBy(asc(fileServerLinks.folder), asc(projects.name))
   )
 
-/** False when it was linked already. */
-export async function insertLink(organizationId: string, projectId: string, { serverId, folder }: LinkRequest, linkedBy: string): Promise<boolean> {
-  const rows = await withTenant({ organizationId }, () =>
-    getDb().insert(fileServerLinks).values({ organizationId, projectId, serverId, folder, linkedBy }).onConflictDoNothing().returning({ folder: fileServerLinks.folder })
+/** The links that were not there before. Each keeps the name it gets here, whatever is linked or unlinked beside it later. */
+export async function insertLinks(organizationId: string, serverId: string, links: readonly FolderLink[], linkedBy: string): Promise<FolderLink[]> {
+  if (links.length === 0) return []
+  return withTenant({ organizationId }, () =>
+    getDb().transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`file_server_links:${organizationId}`}, 0))`)
+      const taken = new Map(links.map(({ projectId }) => [projectId, new Set<string>()]))
+      const named = await tx
+        .select({ projectId: fileServerLinks.projectId, name: fileServerLinks.name })
+        .from(fileServerLinks)
+        .where(and(eq(fileServerLinks.organizationId, organizationId), inArray(fileServerLinks.projectId, [...taken.keys()])))
+      for (const { projectId, name } of named) taken.get(projectId)?.add(folded(name))
+      const values = links.map(({ projectId, folder }) => {
+        const name = freeName(lastNameOf(folder), taken.get(projectId) ?? new Set())
+        taken.get(projectId)?.add(folded(name))
+        return { organizationId, projectId, serverId, folder, name, linkedBy }
+      })
+      return tx
+        .insert(fileServerLinks)
+        .values(values)
+        .onConflictDoNothing({ target: [fileServerLinks.projectId, fileServerLinks.serverId, fileServerLinks.folder] })
+        .returning({ projectId: fileServerLinks.projectId, folder: fileServerLinks.folder })
+    })
   )
-  return rows.length > 0
 }
 
 export async function deleteLink(organizationId: string, projectId: string, { serverId, folder }: LinkRequest): Promise<boolean> {
@@ -63,14 +84,4 @@ export async function deleteLink(organizationId: string, projectId: string, { se
       .returning({ folder: fileServerLinks.folder })
   )
   return rows.length > 0
-}
-
-export async function projectsOfServer(organizationId: string, serverId: string): Promise<string[]> {
-  const rows = await withTenant({ organizationId }, () =>
-    getDb()
-      .selectDistinct({ projectId: fileServerLinks.projectId })
-      .from(fileServerLinks)
-      .where(and(eq(fileServerLinks.organizationId, organizationId), eq(fileServerLinks.serverId, serverId)))
-  )
-  return rows.map(({ projectId }) => projectId)
 }

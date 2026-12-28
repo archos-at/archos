@@ -2,9 +2,10 @@ import { type ChildProcess, spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { type Log, openLog } from '../link/log.ts'
+import { PINNED_KEYS, type ReleaseKeys } from '../update/release.ts'
 import { startedBySupervisor, SUPERVISED, type ToSupervisor } from '../update/supervised.ts'
-import { countStart, currentProgram, goBack, readVersions, settle } from '../update/versions.ts'
-import { noteVersion } from './windows.ts'
+import { countStart, newestPublishedProgram, goBack, readVersions, settle } from '../update/versions.ts'
+import { showVersionInApps } from './windows.ts'
 
 export interface SupervisorTimes {
   firstWaitMs: number
@@ -26,6 +27,7 @@ export interface SupervisorOptions {
   signal: AbortSignal
   times?: SupervisorTimes
   log?: Log
+  keys?: ReleaseKeys
 }
 
 export const serviceLogPath = (dataFolder: string): string => join(dataFolder, 'log', 'service.log')
@@ -43,14 +45,16 @@ class Supervisor {
   private readonly signal: AbortSignal
   private readonly times: SupervisorTimes
   private readonly log: Log
+  private readonly keys: ReleaseKeys
 
-  constructor({ dataFolder, installed = process.execPath, run = ['run'], signal, times = TIMES, log = openLog(serviceLogPath(dataFolder)) }: SupervisorOptions) {
+  constructor({ dataFolder, installed = process.execPath, run = ['run'], signal, times = TIMES, log = openLog(serviceLogPath(dataFolder)), keys = PINNED_KEYS }: SupervisorOptions) {
     this.folder = dataFolder
     this.installed = installed
     this.run = run
     this.signal = signal
     this.times = times
     this.log = log
+    this.keys = keys
   }
 
   async watch(): Promise<void> {
@@ -70,7 +74,7 @@ class Supervisor {
   /** One life of the program. `changed` when another version is to follow at once. */
   private async once(): Promise<'ended' | 'changed'> {
     if (readVersions(this.folder).trying && countStart(this.folder) > MOST_STARTS_ON_TRIAL) return this.back('kept ending')
-    const { path, version } = await currentProgram(this.folder, this.installed)
+    const { path, version } = await newestPublishedProgram(this.folder, this.installed, this.keys)
     const child = spawn(path, [...this.run], {
       stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
       env: { ...process.env, [SUPERVISED]: '1', FILE_SERVER_DATA: this.folder },
@@ -91,7 +95,7 @@ class Supervisor {
         clearTimeout(patience)
         if (settle(this.folder)) {
           this.log('version.settled', { version })
-          if (version) noteVersion(version)
+          if (version) showVersionInApps(version)
         }
       }
       if (message === 'restart') {
@@ -110,7 +114,7 @@ class Supervisor {
 
   private back(reason: string): 'changed' {
     const left = goBack(this.folder)
-    this.log('version.left', { version: left?.version, reason })
+    this.log('version.left', { version: left, reason })
     return 'changed'
   }
 

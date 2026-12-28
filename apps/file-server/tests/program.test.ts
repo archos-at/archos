@@ -2,7 +2,6 @@ import { type ChildProcess, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { expect, onTestFinished, test, vi } from 'vitest'
@@ -10,9 +9,9 @@ import { folderArgument } from '../src/commands/folder-argument.ts'
 import { HELPER_MARK } from '../src/helpers/role.ts'
 import { FakeWorkspace, GOOD_CODE } from './fake-workspace.ts'
 import { put, temporaryFolder } from './office.ts'
+import { COMMAND, FIRST } from './command.ts'
 
 /** The built program when `FILE_SERVER_PROGRAM` names one, otherwise its source. */
-const [COMMAND, ...FIRST] = process.env.FILE_SERVER_PROGRAM ? [process.env.FILE_SERVER_PROGRAM] : [process.execPath, fileURLToPath(new URL('../src/cli.ts', import.meta.url))]
 /** What a set-up machine has: its own data folder, no proxy, and no language but the one asked for. */
 const environment = (data: string, language = 'en'): Record<string, string> => ({
   PATH: process.env.PATH ?? '',
@@ -97,12 +96,12 @@ test('from the code to the answer: connect, run, look, send, save, share more, b
   await expect(fake.ask('list', { folder: 'Projekte/../data' }).answer).resolves.toMatchObject({ outcome: 'failed' })
 
   const photo = readFileSync(join(projects, 'Lindengasse/Foto.jpg'))
-  const sent = fake.ask('send', { folder: 'Projekte', files: [{ path: 'Lindengasse/Foto.jpg', index: 0 }], max_bytes: 1_000_000 })
-  await expect(sent.answer).resolves.toMatchObject({ result: { files: [{ sha256: createHash('sha256').update(photo).digest('hex') }] } })
-  expect(fake.received.get(`${sent.id}/0`)?.equals(photo)).toBe(true)
+  const sent = fake.ask('send', { folder: 'Projekte', path: 'Lindengasse/Foto.jpg', max_bytes: 1_000_000 })
+  await expect(sent.answer).resolves.toMatchObject({ result: { sha256: createHash('sha256').update(photo).digest('hex') } })
+  expect(fake.received.get(sent.id)?.equals(photo)).toBe(true)
 
   const protocol = Buffer.from('Protokoll der Baubesprechung')
-  const told = { index: 0, size: protocol.byteLength, sha256: createHash('sha256').update(protocol).digest('hex') }
+  const told = { size: protocol.byteLength, sha256: createHash('sha256').update(protocol).digest('hex') }
   fake.offerNext = protocol
   await expect(fake.ask('save', { folder: 'Projekte', path: 'Lindengasse/Protokoll.txt', ...told }).answer).resolves.toMatchObject({ outcome: 'completed' })
   expect(readFileSync(join(projects, 'Lindengasse/Protokoll.txt')).equals(protocol)).toBe(true)
@@ -129,6 +128,37 @@ test('from the code to the answer: connect, run, look, send, save, share more, b
   expect(await service.ended).toMatchObject({ code: 0 })
 }, 120_000)
 
+test('connect names the next step, unless the installer takes it', async () => {
+  const { data, projects, fake } = await prepared()
+  const args = ['connect', '--code', GOOD_CODE, '--workspace', fake.url, '--folder', `Projekte=${projects}`]
+  expect((await program(data, ...args)).out).toContain('file-server install')
+  expect((await begin(data, args, 'en', { FILE_SERVER_INSTALLS_NEXT: 'yes' }).ended).out).not.toContain('file-server install')
+})
+
+test('folders that stay with the office: named before or after connecting, shown, and gone from every answer while the program runs', async () => {
+  const { data, projects, fake } = await prepared()
+  put(projects, { 'Lindengasse/99_Intern/Honorar.txt': 'Honorar Stiegenhaus', 'Lindengasse/Personal/Huber.txt': 'Huber Stiegenhaus' })
+  expect(await program(data, 'folders', 'hide', '99_*')).toMatchObject({ code: 1, err: expect.stringContaining('not the name of a folder') })
+  expect(await program(data, 'folders', 'hide', '99_Intern')).toMatchObject({ code: 0, out: expect.stringContaining('Stays with the office: 99_Intern') })
+  expect(await program(data, 'connect', '--code', GOOD_CODE, '--workspace', fake.url, '--folder', `Projekte=${projects}`, '--hide', 'Entwurf')).toMatchObject({ code: 0 })
+  expect(JSON.parse((await program(data, 'status', '--json')).out)).toMatchObject({ hidden: ['99_Intern', 'Entwurf'] })
+  expect((await program(data, 'status')).out).toMatch(/Stay with the office.*\n {2}99_Intern\n {2}Entwurf/)
+
+  begin(data, ['run'])
+  const found = async () => {
+    const { result } = (await fake.ask('grep', { folder: 'Projekte', pattern: 'stiegenhaus' }).answer) as { result?: { files: { path: string }[] } }
+    return result?.files.map(({ path }) => path)
+  }
+  expect(await found()).toEqual(['Lindengasse/Personal/Huber.txt', 'Lindengasse/Türliste.txt'])
+  expect(await program(data, 'folders', 'hide', 'personal')).toMatchObject({ code: 0 })
+  await vi.waitFor(async () => expect(await found()).toEqual(['Lindengasse/Türliste.txt']), { timeout: 15_000, interval: 500 })
+
+  expect(await program(data, 'folders', 'unhide', 'Other')).toMatchObject({ code: 1, err: expect.stringContaining('“Other” is not among') })
+  expect(await program(data, 'folders', 'unhide', 'PERSONAL')).toMatchObject({ code: 0 })
+  expect(await program(data, 'folders', 'hide', 'Projekte')).toMatchObject({ code: 1, err: expect.stringContaining('itself a shared folder') })
+  expect((await program(data, 'folders')).out).toMatch(/99_Intern\n {2}Entwurf\n$/)
+}, 60_000)
+
 test('to disconnect takes the key back on both sides', async () => {
   const { data, projects, fake } = await prepared()
   await program(data, 'connect', '--code', GOOD_CODE, '--workspace', fake.url, '--folder', `Projekte=${projects}`)
@@ -140,8 +170,9 @@ test('to disconnect takes the key back on both sides', async () => {
 
 test('any MCP client can use the folders without a workspace', async () => {
   const { data, projects } = await prepared()
+  put(projects, { 'Lindengasse/99_Intern/Türen.txt': 'Türen T30' })
   const client = new Client({ name: 'test', version: '1' })
-  await client.connect(new StdioClientTransport({ command: COMMAND!, args: [...FIRST, 'mcp', '--folder', projects], env: environment(data) }))
+  await client.connect(new StdioClientTransport({ command: COMMAND!, args: [...FIRST, 'mcp', '--folder', projects, '--hide', '99_intern'], env: environment(data) }))
   onTestFinished(() => client.close())
   expect((await client.listTools()).tools.map(({ name }) => name)).toEqual(['list', 'glob', 'grep', 'read'])
   const found = await client.callTool({ name: 'glob', arguments: { folder: 'Projekte', pattern: '*tuer*' } })

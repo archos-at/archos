@@ -140,6 +140,14 @@ jobs:
         with:
           name: test-releases-windows-x64
           path: apps/file-server/dist/test-releases
+      - name: A data folder somebody without administrator rights prepared is not trusted
+        run: |
+          $password = 'Aa1!' + [guid]::NewGuid().ToString('N')
+          Write-Host "::add-mask::$password"
+          New-LocalUser -Name file-server-guest -Password (ConvertTo-SecureString $password -AsPlainText -Force) | Out-Null
+          $env:FILE_SERVER_TEST_PASSWORD = $password
+          node tests/e2e/prepared.ts --releases dist/test-releases --user file-server-guest
+          exit $LASTEXITCODE
       - name: Install it, kill it, update it, let it go back and remove it
         run: |
           node tests/e2e/installed.ts --releases dist/test-releases
@@ -178,6 +186,8 @@ jobs:
         with:
           name: test-releases-${{ matrix.system }}
           path: apps/file-server/dist/test-releases
+      - name: A data folder somebody without administrator rights prepared is not trusted
+        run: sudo env "PATH=$PATH" node tests/e2e/prepared.ts --releases dist/test-releases
       - name: Install it for the computer, kill it, update it, let it go back and remove it
         run: sudo env "PATH=$PATH" node tests/e2e/installed.ts --releases dist/test-releases
 
@@ -195,6 +205,8 @@ jobs:
       - uses: ./.github/actions/setup-bun
       - run: bun install --frozen-lockfile
       - run: node build/test-releases.mjs
+      - name: A data folder somebody without administrator rights prepared is not trusted
+        run: sudo env "PATH=$PATH" node tests/e2e/prepared.ts --releases dist/test-releases
       - name: Install it for the computer, kill it, update it, let it go back and remove it
         run: sudo env "PATH=$PATH" node tests/e2e/installed.ts --releases dist/test-releases
       - name: The same for one person without administrator rights

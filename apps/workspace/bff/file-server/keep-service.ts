@@ -12,21 +12,26 @@ import { NameConflictError } from '@/lib/documents/name-conflict'
 import { findProjectDocumentsByFilenames } from '@/lib/documents/repository'
 import { uploadDocument, type UploadConflictPolicy, type UploadDocumentResult } from '@/lib/documents/shelf-upload'
 import { assertUploadTypeAllowed } from '@/lib/documents/upload-type'
+import { recordServerFileAccess } from '@/lib/download-log/service'
 import { untilAnswered } from '@/lib/realtime/until-answered'
 import { contentHashOf } from '@/lib/storage/admission'
 import { getEffectiveMaxUploadBytes } from '@/lib/storage/upload-limit'
 import { inPool } from '@/lib/utils/in-pool'
 import { maxIfcBytesFrom } from '@/shared/config/request-body-limit'
 import { ask, forgetSent } from './ask'
-import { keptBefore, noteSeen, pathKeyOf, recordKept, releaseHold, takeHold } from './kept-repository'
+import { unknownPlace } from './errors'
+import { keptBefore, noteSeen, pathKeyOf, recordKept, releaseHold, renewHold, takeHold } from './kept-repository'
 import { keepTopic, wake } from './live'
-import { joined, lastNameOf, parentOf, spelled, type MountPlace } from './mount'
-import { requireMounted, requireReachable, type Mounted } from './reach'
+import { joined, lastNameOf, mountPath, parentOf, spelled, type MountPlace } from './mount'
+import { asLogged, requireMounted, requireReachable, type Mounted } from './reach'
 import { fetchFile, fileAt, type SentFile } from './transfer'
 import { FILE_SERVER_LIMITS, type KeepRequest, type KeptFile, type KeptFiles, type KeptStatus, type ToolResult } from './wire'
 
 const AT_ONCE = 4
-const HOLD_MS = 15 * 60_000
+/** Whoever holds a file renews it, so that a file nobody files any more is free again soon. */
+const HOLD_MS = 20_000
+const RENEW_MS = 5_000
+const WAIT_MS = 2 * HOLD_MS
 const LISTING_MS = 30_000
 
 type Listing = ToolResult<'list'>['entries']
@@ -36,7 +41,6 @@ interface Keeping {
   projectId: string
   folderId: string | null
   request: Request
-  /** One listing for all files asked for in one folder. */
   listings: Map<string, Promise<Listing>>
 }
 
@@ -84,8 +88,7 @@ interface Known {
 }
 
 async function stillThere(keeping: Keeping, earlier: readonly FileServerKeptFile[]): Promise<Known | null> {
-  const newestOfEach = [...new Map(earlier.toReversed().map((kept) => [kept.documentId, kept])).values()].toReversed()
-  for (const kept of newestOfEach) {
+  for (const kept of earlier) {
     const document = await documentInProject(keeping, kept.documentId)
     if (document) return { kept, document }
   }
@@ -104,7 +107,7 @@ async function maxBytesOf(organizationId: string, name: string): Promise<number>
   return isIfcFilename(name) ? maxIfcBytesFrom(process.env) : getEffectiveMaxUploadBytes(organizationId)
 }
 
-function upload({ session, projectId, request }: Keeping, sent: SentFile, to: { folderId: string | null; onConflict: UploadConflictPolicy; uploadKey: string }): Promise<UploadDocumentResult> {
+function upload({ session, projectId, request }: Keeping, sent: SentFile, to: { folderId: string | null; onConflict: UploadConflictPolicy; uploadKey?: string }): Promise<UploadDocumentResult> {
   const file = { name: sent.name, type: sent.mimeType, size: sent.size, fileId: sent.fileId }
   return uploadDocument(session, { projectId, file, originPath: sent.folderPath, priority: 'interactive', ...to }, request)
 }
@@ -120,15 +123,25 @@ async function fileNew(keeping: Keeping, sent: SentFile, uploadKey: string): Pro
   }
 }
 
-async function keepHeld(keeping: Keeping, place: MountPlace<Mounted>, pathKey: string): Promise<Outcome> {
+/** A long keep outlives rights: the folder may be unlinked, or the person taken off the project, before its turn comes. */
+async function stillLinked({ session, projectId }: Keeping, { mounted, below }: MountPlace<Mounted>): Promise<MountPlace<Mounted>> {
+  const linked = await requireMounted(session, projectId)
+  const same = linked.find(({ server, folder }) => server.id === mounted.server.id && folder === mounted.folder)
+  if (!same) throw unknownPlace(mountPath(mounted.name, below), linked.map(({ name }) => name))
+  return { mounted: same, below }
+}
+
+async function keepHeld(keeping: Keeping, asked: MountPlace<Mounted>, pathKey: string): Promise<Outcome> {
   const { session, projectId, request } = keeping
   const { organizationId, userId } = session
+  const place = await stillLinked(keeping, asked)
   const earlier = await keptBefore({ organizationId, projectId, pathKey })
   const known = await stillThere(keeping, earlier)
   if (known && (await isUnchanged(keeping, place, known.kept))) return said('already_there', known.document.id, known.document.filename)
 
   const sent = await fetchFile(session, place, await maxBytesOf(organizationId, place.below), request.signal)
   try {
+    await recordServerFileAccess(session, [asLogged(place)], 'download')
     const modifiedAt = new Date(sent.modified)
     if (known && known.kept.sha256 === sent.sha256) {
       await noteSeen(known.kept, modifiedAt)
@@ -150,7 +163,7 @@ async function keepHeld(keeping: Keeping, place: MountPlace<Mounted>, pathKey: s
         keptBy: userId,
       })
     if (known) {
-      const result = await upload(keeping, sent, { folderId: known.document.folderId, onConflict: { replaces: known.document.id }, uploadKey: `file-server:${pathKey}` })
+      const result = await upload(keeping, sent, { folderId: known.document.folderId, onConflict: { replaces: known.document.id } })
       await remember(result.documentId, result.versionId ?? null)
       return said(result.unchanged ? 'already_there' : 'new_version', result.documentId, result.filename)
     }
@@ -163,7 +176,7 @@ async function keepHeld(keeping: Keeping, place: MountPlace<Mounted>, pathKey: s
     await remember(result.documentId, result.versionId ?? null)
     return said(result.unchanged ? 'already_there' : 'kept', result.documentId, result.filename, reason)
   } finally {
-    await forgetSent(session, [{ direction: 'upload', fileId: sent.fileId }])
+    await forgetSent(session, sent.fileId)
   }
 }
 
@@ -172,18 +185,16 @@ async function alone<T>(keeping: Keeping, pathKey: string, run: () => Promise<T>
   const place = { organizationId: keeping.session.organizationId, projectId: keeping.projectId, pathKey }
   const holder = randomUUID()
   const topic = keepTopic(keeping.projectId, pathKey)
-  const held = await untilAnswered(
-    topic,
-    async () => {
-      const now = new Date()
-      return (await takeHold(place, holder, new Date(now.getTime() + HOLD_MS), now)) || null
-    },
-    { waitMs: HOLD_MS, signal: keeping.request.signal }
-  )
+  const until = () => new Date(Date.now() + HOLD_MS)
+  const held = await untilAnswered(topic, async () => (await takeHold(place, holder, until(), new Date())) || null, { waitMs: WAIT_MS, signal: keeping.request.signal })
   if (!held) throw new ApiError(409, 'CONFLICT', 'Somebody else is keeping this file right now. Try again in a moment.', { reason: 'busy' })
+  const renewing = setInterval(() => {
+    renewHold(place, holder, until()).catch((error: unknown) => console.warn('[file-server] the hold on a file could not be renewed:', error))
+  }, RENEW_MS)
   try {
     return await run()
   } finally {
+    clearInterval(renewing)
     await releaseHold(place, holder)
     await wake(topic)
   }
@@ -205,7 +216,7 @@ async function keepOne(keeping: Keeping, mounted: readonly Mounted[], path: stri
   }
 }
 
-export async function keep(session: AuthorizedSession, projectId: string, { paths, folderId = null }: KeepRequest, request: Request): Promise<KeptFiles> {
+export async function keepServerFiles(session: AuthorizedSession, projectId: string, { paths, folderId = null }: KeepRequest, request: Request): Promise<KeptFiles> {
   const mounted = await requireMounted(session, projectId)
   await requireFolderWrite(session, projectId, [folderId])
   const keeping: Keeping = { session, projectId, folderId, request, listings: new Map() }

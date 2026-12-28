@@ -11,10 +11,13 @@ Lässt ${PRODUCT_NAME} in ausgewählten Ordnern dieses Servers nachsehen.
       --code CODE                   aus ${PRODUCT_NAME}: Organisation, Dateiserver
       --folder NAME=PFAD            freigegebener Ordner, mehrmals möglich
       --saves NAME                  dort dürfen neue Dateien abgelegt werden
+      --hide NAME                   Ordner dieses Namens bleiben im Büro
       --workspace ADRESSE           sonst ${DEFAULT_WORKSPACE}
   file-server folders             Freigegebene Ordner zeigen
       add NAME=PFAD [--saves]       Ordner freigeben
       remove NAME                   Freigabe beenden
+      hide NAME                     Ordner dieses Namens bleiben im Büro, in jedem Projekt
+      unhide NAME                   sie gehören wieder dazu
   file-server status [--json]     Stand der Verbindung
   file-server install             Als Dienst einrichten, der mit dem Server startet
       --account NAME                unter diesem Konto, Kennwort in FILE_SERVER_PASSWORD (Windows)
@@ -26,7 +29,7 @@ Lässt ${PRODUCT_NAME} in ausgewählten Ordnern dieses Servers nachsehen.
 Ende: 0 gut, 1 Fehler, 2 falscher Aufruf.
 Bei status: 0 verbunden, 3 nicht verbunden, 4 läuft nicht, 5 ${PRODUCT_NAME} nicht erreichbar.`,
   noScreen: 'Dieser Server hat keinen Bildschirm. Verbinden Sie ihn hier mit einer Zeile:\n\n  file-server connect --code CODE --folder Projekte=/pfad/zu/Projekte\n\nOder öffnen Sie die Einrichtung für einen Browser: file-server setup --no-browser',
-  setupOpen: (address: string) => `Die Einrichtung ist im Browser offen. Falls nicht, öffnen Sie diese Adresse auf diesem Server:\n\n  ${address}\n\nDieses Fenster bleibt so lange offen. Abbrechen mit Strg+C.`,
+  setupOpen: (address: string) => `Die Einrichtung ist im Browser offen. Falls nicht, öffnen Sie diese Adresse auf diesem Server. Sie gilt für einen Besuch:\n\n  ${address}\n\nDieses Fenster bleibt so lange offen. Abbrechen mit Strg+C.`,
   setupClosed: 'Die Einrichtung ist geschlossen.',
   askCode: `Code aus ${PRODUCT_NAME}: `,
   connected: (organization: string | null, workspace: string) => `Verbunden mit ${organization ?? PRODUCT_NAME} (${workspace}).`,
@@ -42,6 +45,9 @@ Bei status: 0 verbunden, 3 nicht verbunden, 4 läuft nicht, 5 ${PRODUCT_NAME} ni
   disconnected: 'Der Server ist getrennt. Die freigegebenen Ordner bleiben für das nächste Mal gemerkt.',
   folderAdded: (name: string) => `Freigegeben: ${name}`,
   folderRemoved: (name: string) => `Nicht mehr freigegeben: ${name}`,
+  folderHidden: (name: string) => `Bleibt im Büro: ${name}. ${PRODUCT_NAME} findet, liest und speichert nichts in Ordnern dieses Namens.`,
+  folderUnhidden: (name: string) => `Gehört wieder dazu: ${name}`,
+  hidden: 'Bleiben im Büro, in jedem Projekt',
   noFolders: 'Kein Ordner ist freigegeben.',
   saves: 'neue Dateien erlaubt',
   unreachable: 'nicht erreichbar',
@@ -78,10 +84,13 @@ Lets ${PRODUCT_NAME} look things up in chosen folders of this server.
       --code CODE                   from ${PRODUCT_NAME}: Organization, File server
       --folder NAME=PATH            a folder to share, can be repeated
       --saves NAME                  new files may be put there
+      --hide NAME                   folders of this name stay with the office
       --workspace ADDRESS           otherwise ${DEFAULT_WORKSPACE}
   file-server folders             Show the shared folders
       add NAME=PATH [--saves]       share a folder
       remove NAME                   stop sharing it
+      hide NAME                     folders of this name stay with the office, in every project
+      unhide NAME                   they are included again
   file-server status [--json]     How the connection is doing
   file-server install             Set up as a service that starts with the server
       --account NAME                under this account, password in FILE_SERVER_PASSWORD (Windows)
@@ -93,7 +102,7 @@ Lets ${PRODUCT_NAME} look things up in chosen folders of this server.
 Exit codes: 0 fine, 1 failed, 2 called wrongly.
 For status: 0 connected, 3 not connected, 4 not running, 5 ${PRODUCT_NAME} cannot be reached.`,
   noScreen: 'This server has no screen. Connect it here with one line:\n\n  file-server connect --code CODE --folder Projects=/path/to/Projects\n\nOr open the setup for a browser: file-server setup --no-browser',
-  setupOpen: (address) => `The setup is open in the browser. If not, open this address on this server:\n\n  ${address}\n\nThis window stays open meanwhile. Cancel with Ctrl+C.`,
+  setupOpen: (address) => `The setup is open in the browser. If not, open this address on this server. It works for one visit:\n\n  ${address}\n\nThis window stays open meanwhile. Cancel with Ctrl+C.`,
   setupClosed: 'The setup is closed.',
   askCode: `Code from ${PRODUCT_NAME}: `,
   connected: (organization, workspace) => `Connected to ${organization ?? PRODUCT_NAME} (${workspace}).`,
@@ -109,6 +118,9 @@ For status: 0 connected, 3 not connected, 4 not running, 5 ${PRODUCT_NAME} canno
   disconnected: 'The server is disconnected. The shared folders are remembered for the next time.',
   folderAdded: (name) => `Shared: ${name}`,
   folderRemoved: (name) => `No longer shared: ${name}`,
+  folderHidden: (name) => `Stays with the office: ${name}. ${PRODUCT_NAME} finds, reads and saves nothing in folders of this name.`,
+  folderUnhidden: (name) => `Included again: ${name}`,
+  hidden: 'Stay with the office, in every project',
   noFolders: 'No folder is shared.',
   saves: 'new files allowed',
   unreachable: 'cannot be reached',
@@ -134,5 +146,4 @@ For status: 0 connected, 3 not connected, 4 not running, 5 ${PRODUCT_NAME} canno
   unknown: (command) => `There is no command “${command}”.`,
 }
 
-export type CommandWords = Words
 export const commandWords = (language: Language): Words => (language === 'de' ? german : english)

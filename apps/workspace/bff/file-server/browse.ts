@@ -1,17 +1,22 @@
 import 'server-only'
+import { randomUUID } from 'node:crypto'
 import { ApiError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { recordServerFileAccess } from '@/lib/download-log/service'
 import { ask } from './ask'
 import { badQuestion, folderGone, shareAway, unknownPlace } from './errors'
 import { mergedRows, type Part } from './merged-rows'
 import { mountPath, placeOf, type MountPlace } from './mount'
 import { browsingOf, pathsAsked, requireFewPaths, toolArguments } from './question'
-import { linkedFolderOf, requireMounted, requireReachable, type Mounted } from './reach'
+import { asLogged, linkedFolderOf, requireMounted, requireReachable, type Mounted } from './reach'
 import { FILE_SERVER_LIMITS, SERVER_MOUNT, type ToolResult } from './wire'
 
 type Searching = 'list' | 'glob' | 'grep'
 type Row = Record<string, unknown>
 type Asked = Record<string, unknown>
+
+export type ServerTool = Searching | 'read'
+export type ServerQuestion = { how: ServerTool; path?: string; paths?: string[]; [argument: string]: unknown }
 
 const LONGEST_MS = { list: 40_000, glob: 40_000, grep: 60_000, read: 60_000 } as const
 const ROWS_WITHOUT_LIMIT = 500
@@ -39,11 +44,11 @@ function writtenOnMount(mounted: Mounted, how: Searching, result: ToolResult<Sea
   }
 }
 
-async function searchIn(session: AuthorizedSession, how: Searching, place: MountPlace<Mounted>, asked: Asked, signal?: AbortSignal): Promise<Row> {
+async function searchIn(session: AuthorizedSession, how: Searching, place: MountPlace<Mounted>, asked: Asked, signal?: AbortSignal, questionId?: string): Promise<Row> {
   const { mounted, below } = place
   requireReachable(mounted)
   try {
-    const { result } = await ask(session, mounted.server, { tool: how, arguments: { ...asked, folder: mounted.folder, ...(below ? { path: below } : {}) }, timeoutMs: LONGEST_MS[how] }, signal)
+    const { result } = await ask(session, mounted.server, { tool: how, arguments: { ...asked, folder: mounted.folder, ...(below ? { path: below } : {}) }, timeoutMs: LONGEST_MS[how], questionId }, signal)
     return writtenOnMount(mounted, how, result)
   } catch (error) {
     throw aboutTheFolder(error, place)
@@ -57,10 +62,11 @@ async function searchEverywhere(session: AuthorizedSession, how: Searching, moun
   const needed = offset + limit
   if (mounted.length > 1 && needed > FILE_SERVER_LIMITS.rows) throw badQuestion('That is too far down a list over all linked folders. Ask about one of them, by its own `path`.')
   if (mounted.length === 1) return searchIn(session, how, { mounted: mounted[0], below: '' }, asked, signal)
+  const questionId = randomUUID()
   const parts = await Promise.all(
     mounted.map(async (one): Promise<Part> => {
       try {
-        return { answer: await searchIn(session, how, { mounted: one, below: '' }, { ...asked, offset: 0, limit: needed }, signal) }
+        return { path: mountPath(one.name), answer: await searchIn(session, how, { mounted: one, below: '' }, { ...asked, offset: 0, limit: needed }, signal, questionId) }
       } catch (error) {
         if (error instanceof ApiError) return { path: mountPath(one.name), refused: error }
         throw error
@@ -89,14 +95,14 @@ interface FileAsked {
 
 const unreadBecause = (path: string, problem: string, reason: string): Row => ({ path, problem, reason })
 
-async function readTogether(session: AuthorizedSession, files: readonly FileAsked[], asked: Asked, signal?: AbortSignal): Promise<Row[]> {
+async function readTogether(session: AuthorizedSession, files: readonly FileAsked[], asked: Asked, questionId: string, signal?: AbortSignal): Promise<Row[]> {
   const { mounted } = files[0].place
   requireReachable(mounted)
-  const { result } = await ask(session, mounted.server, { tool: 'read', arguments: { ...asked, folder: mounted.folder, paths: files.map(({ place }) => place.below) }, timeoutMs: LONGEST_MS.read }, signal)
+  const { result } = await ask(session, mounted.server, { tool: 'read', arguments: { ...asked, folder: mounted.folder, paths: files.map(({ place }) => place.below) }, timeoutMs: LONGEST_MS.read, questionId }, signal)
   return rowsOnMount(mounted, result.files)
 }
 
-async function readFiles(session: AuthorizedSession, mounted: readonly Mounted[], paths: readonly string[], asked: Asked, signal?: AbortSignal): Promise<Row> {
+async function readFiles(session: AuthorizedSession, mounted: readonly Mounted[], paths: readonly string[], asked: Asked, signal?: AbortSignal): Promise<{ files: Row[] }> {
   requireFewPaths(paths)
   const answers = new Map<string, Row>()
   const together = new Map<Mounted, FileAsked[]>()
@@ -109,10 +115,11 @@ async function readFiles(session: AuthorizedSession, mounted: readonly Mounted[]
   const groups = [...together.values()]
   const characters = Math.floor(Number(asked.max_characters ?? FILE_SERVER_LIMITS.readCharacters) / Math.max(groups.length, 1))
   const refusals: ApiError[] = []
+  const questionId = randomUUID()
   await Promise.all(
     groups.map(async (files) => {
       try {
-        const rows = await readTogether(session, files, { ...asked, max_characters: Math.max(characters, 1) }, signal)
+        const rows = await readTogether(session, files, { ...asked, max_characters: Math.max(characters, 1) }, questionId, signal)
         files.forEach(({ path }, index) => answers.set(path, rows[index] ?? unreadBecause(path, 'unreadable', 'The office’s server said nothing about this file.')))
       } catch (error) {
         if (!(error instanceof ApiError)) throw error
@@ -123,15 +130,26 @@ async function readFiles(session: AuthorizedSession, mounted: readonly Mounted[]
   )
   if (refusals.length > 0 && refusals.length === groups.length) throw refusals[0]
   if (groups.length === 0) throw unknownPlace(paths[0], mounted.map(({ name }) => name))
-  return { files: paths.map((path) => answers.get(path)) }
+  return { files: paths.map((path) => answers.get(path) ?? {}) }
 }
 
-export async function browse(session: AuthorizedSession, projectId: string, question: Asked & { how: string }, signal?: AbortSignal): Promise<Row> {
+const readIn = (rows: readonly Row[], mounted: readonly Mounted[]) =>
+  rows.flatMap(({ path, text }) => {
+    const place = text ? placeOf(String(path), mounted) : null
+    return place === null || place === 'root' ? [] : [asLogged(place)]
+  })
+
+/** One question about a project’s folders on the office’s server. Answers records with `/server/…` paths. */
+export async function browseServer(session: AuthorizedSession, projectId: string, question: ServerQuestion, signal?: AbortSignal): Promise<Row> {
   const mounted = await requireMounted(session, projectId)
   const how = browsingOf(question.how)
   const asked = toolArguments(how, question)
   const paths = pathsAsked(question)
-  if (how === 'read') return readFiles(session, mounted, paths, asked, signal)
+  if (how === 'read') {
+    const answer = await readFiles(session, mounted, paths, asked, signal)
+    await recordServerFileAccess(session, readIn(answer.files, mounted), 'text')
+    return answer
+  }
   if (paths.length > 1) throw badQuestion(`\`${how}\` takes one \`path\`; \`paths\` belongs to \`read\`.`)
   return search(session, how, mounted, paths[0] ?? SERVER_MOUNT, asked, signal)
 }

@@ -13,16 +13,12 @@ export interface StoredText {
   id: number
   state: TextState
   pages: number
-  /** Pages that show something but hold no text, or could not be read. */
   gaps: number[]
-  /** The file was closed to this program for the moment; from then on it is tried again. */
   againAt: number | null
 }
 
 export interface ReadText extends Omit<StoredText, 'id'> {
-  /** The pages, zstd over UTF-8, divided by form feeds. */
   original: Uint8Array | null
-  /** The same folded for exact search. */
   key: Uint8Array | null
 }
 
@@ -45,7 +41,6 @@ interface Row {
 
 const storedOf = (row: Row): StoredText => ({ id: row.id, state: row.state, pages: row.pages, gaps: row.gaps ? (JSON.parse(row.gaps) as number[]) : [], againAt: row.again_at })
 
-/** The path range of everything below a directory: `/` is followed by `0` in every byte order. */
 function rangeBelow(directory: string): [string, string] {
   const from = directory.endsWith(path.sep) ? directory : directory + path.sep
   return [from, from.slice(0, -1) + String.fromCharCode(path.sep.charCodeAt(0) + 1)]
@@ -53,7 +48,6 @@ function rangeBelow(directory: string): [string, string] {
 
 export const textsPath = (dataFolder: string): string => path.join(dataFolder, FILE_NAME)
 
-/** The texts as a helper process sees them: it only reads. */
 export class TextsToRead {
   readonly #database: DatabaseSync
   readonly #below: StatementSync
@@ -121,7 +115,6 @@ function openedOrRemade(file: string): DatabaseSync {
   return database
 }
 
-/** Only the server itself writes. */
 export class Texts {
   readonly file: string
   readonly #database: DatabaseSync
@@ -151,7 +144,6 @@ export class Texts {
     this.#any = this.#database.prepare('SELECT 1 FROM files WHERE path >= ? AND path < ? LIMIT 1')
   }
 
-  /** What is known of exactly this version of a file. */
   find({ path: at, size, modified }: Version): StoredText | null {
     const row = this.#find.get(at) as unknown as Row | undefined
     return row && row.size === size && row.modified === modified ? storedOf(row) : null

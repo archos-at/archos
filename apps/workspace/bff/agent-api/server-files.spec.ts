@@ -29,6 +29,7 @@ vi.mock('./conversation-audience', async (importOriginal) => ({
 }))
 vi.mock('./operation-targets', async (importOriginal) => ({ ...(await importOriginal<typeof import('./operation-targets')>()), placesOf: vi.fn(async () => []) }))
 
+import { AGENT_KIND } from '@/lib/agent-kind'
 import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
@@ -66,7 +67,7 @@ const session: AuthorizedSession = {
 
 const outside = (over: Partial<AgentPrincipal> = {}): AgentPrincipal => ({ actor: 'external_agent', credential: 'person', session, clientId: 'client_1', scopes: [], ...over })
 const ownAgent = (over: Partial<AgentPrincipal> = {}): AgentPrincipal => ({
-  actor: 'piloti',
+  actor: AGENT_KIND,
   credential: 'turn',
   session,
   clientId: null,
@@ -139,7 +140,16 @@ describe('files-browse under /server/', () => {
     expect(askedOf()[0].question).toEqual({ how: 'read', paths: [PROMISE, SCAN] })
     expect(shown).toContain('2 files.')
     expect(shown).toContain('look at it with document-look')
-    expect(shown).toContain('keep a file the answer rests on with document-upload `as: server`')
+    expect(shown).toContain('keep the few files the answer rests on with document-upload `as: server`')
+  })
+
+  it('says which folder to ask alone, and which files were searched only at their beginning', async () => {
+    vi.mocked(browseServer).mockResolvedValue({ files: [], total: 40, complete: false, cut_short: ['/server/Archive'], partly_read: { count: 1, paths: ['/server/Plans/log.txt'] } })
+
+    const shown = text(await browse(outside(), { projectId: PROJECT, how: 'grep', path: '/server/', pattern: 'door' }))
+
+    expect(shown).toContain('"/server/Archive" has more than fits here')
+    expect(shown).toContain('1 very long file: "/server/Plans/log.txt"')
   })
 
   it('names the folder that did not answer, and why', async () => {
@@ -237,7 +247,7 @@ describe('a look at a file on the server', () => {
 
     await look(SCAN)
 
-    expect(vi.mocked(stageServerFile).mock.calls[0].slice(1)).toEqual([PROJECT, SCAN])
+    expect(vi.mocked(stageServerFile).mock.calls[0].slice(1, 3)).toEqual([PROJECT, SCAN])
     const sent = vi.mocked(callBackendOperation).mock.calls[0][1]
     expect(sent).toMatchObject({ run_file: '7a1f0c2d-6b3e-4f57-9c80-1d2e3f4a5b6c', run_file_name: SCAN, page: 2 })
     expect(sent).not.toHaveProperty('document')

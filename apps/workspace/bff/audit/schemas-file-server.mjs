@@ -12,12 +12,18 @@ export const FILE_SERVER_AUDIT_SCHEMAS = /** @type {const} */ ({
   },
   'file_server.folder_linked': {
     targets: [{ type: 'project' }, { type: 'file_server' }],
+    metadata: { folder: 'string', nameWithheld: 'boolean' },
   },
   'file_server.folder_unlinked': {
     targets: [{ type: 'project' }, { type: 'file_server' }],
+    metadata: { folder: 'string', nameWithheld: 'boolean' },
   },
-  'file_server.file_saved': {
+  'file_server.save_started': {
     targets: [{ type: 'document' }, { type: 'file_server' }],
-    metadata: { projectId: 'string', fileSize: 'number' },
+    metadata: { projectId: 'string', folder: 'string', filename: 'string', fileSize: 'number', nameWithheld: 'boolean' },
+  },
+  'file_server.save_ended': {
+    targets: [{ type: 'document' }, { type: 'file_server' }],
+    metadata: { projectId: 'string', folder: 'string', filename: 'string', fileSize: 'number', outcome: 'string', nameWithheld: 'boolean' },
   },
 })

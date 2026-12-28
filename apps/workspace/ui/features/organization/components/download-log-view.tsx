@@ -91,6 +91,7 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
     if (entry.scope === 'office_shelf') return t('downloadLog.place.officeShelf')
     if (entry.scope === 'session') return t('downloadLog.place.session')
     const project = entry.projectName ?? t('downloadLog.place.projectGone')
+    if (entry.serverPath) return `${project} · ${entry.serverName}: ${entry.serverPath}`
     if (!entry.folderId) return `${project} · ${t('downloadLog.place.root')}`
     if (entry.nameWithheld) return `${project} · ${t('downloadLog.place.folderWithheld')}`
     return `${project} · ${entry.folderPath ?? t('downloadLog.place.folderGone')}`

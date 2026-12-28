@@ -44,6 +44,13 @@ describe('exact wording', () => {
     ['a.b', 'axb'],
   ])('%s is not found in “%s”', (wording, page) => expect(finds(wording, page)).toBe(false))
 
+  it('gives up at once on a dashed line', () => {
+    const began = performance.now()
+    expect(finds(`${'-'.repeat(40)} x`, '- '.repeat(200))).toBe(false)
+    expect(finds('- - -', 'a - - - b')).toBe(true)
+    expect(performance.now() - began).toBeLessThan(500)
+  })
+
   it('has nothing to look for in blanks', () => expect(exactExpression(' \u00ad ')).toBeNull())
 })
 

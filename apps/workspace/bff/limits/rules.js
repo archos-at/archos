@@ -581,14 +581,6 @@ const FILE_SERVER_CONNECT_CLIENT_LIMIT = {
 }
 
 /** @type {LimitRule} */
-const FILE_SERVER_CONNECT_LIMIT = {
-  name: 'file-server-connect',
-  limit: 300,
-  windowMs: 10 * 60 * 1000,
-  burst: { limit: 30, windowMs: 5 * 1000 },
-}
-
-/** @type {LimitRule} */
 const FILE_SERVER_PROGRAM_LIMIT = {
   name: 'file-server-program',
   limit: 12_000,
@@ -606,7 +598,6 @@ const FILE_SERVER_CALL_LIMIT = {
 
 module.exports = {
   FILE_SERVER_CONNECT_CLIENT_LIMIT,
-  FILE_SERVER_CONNECT_LIMIT,
   FILE_SERVER_PROGRAM_LIMIT,
   FILE_SERVER_CALL_LIMIT,
   CAD_ENROLL_CLIENT_LIMIT,

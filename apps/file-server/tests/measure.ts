@@ -1,10 +1,4 @@
-/**
- * Measures the program on an archive of the size an office has.
- *
- *   node tests/measure.ts <empty folder> [files]
- *
- * Makes the archive there once and keeps it. Run it with the processes and the memory it may have capped.
- */
+/** Measures the program on an archive of the size an office has, made once and kept: node tests/measure.ts <empty folder> [files] */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { start } from '../src/server.ts'
@@ -49,7 +43,7 @@ if (!existsSync(plans)) {
 }
 
 rmSync(data, { recursive: true, force: true })
-const server = start({ folders: [{ name: 'Projekte', path: archive, saves: false }, { name: 'Plans', path: plans, saves: false }], dataFolder: data, readAhead: false, log: console.error })
+const server = start({ folders: [{ name: 'Projekte', path: archive, saves: false }, { name: 'Plans', path: plans, saves: false }], hidden: ['99_Intern'], dataFolder: data, readAhead: false, log: console.error })
 
 let longestStall = 0
 let last = performance.now()

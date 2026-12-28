@@ -28,7 +28,6 @@ export function folderOfAddress(projectId: string, pathname: string): string {
   return SERVER_MOUNT + (pathname.startsWith(base) ? pathSteps(pathname.slice(base.length)).map(decoded).join('/') : '')
 }
 
-/** The mount and every folder above this one, from the top down. */
 export function placesAbove(path: string): string[] {
   const steps = stepsBelowMount(path)
   return steps.map((_, at) => SERVER_MOUNT + steps.slice(0, at).join('/'))

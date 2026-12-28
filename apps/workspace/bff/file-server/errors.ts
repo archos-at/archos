@@ -1,12 +1,15 @@
 import 'server-only'
 import { ApiError, BadRequestError, ConflictError, ForbiddenError, InsufficientStorageError, NotFoundError, ServiceUnavailableError, UnprocessableError, formatMegabytes } from '@/lib/api/errors'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
-import type { FileServerCallFile } from '@/lib/db/schema/file-servers'
+import type { FileServerCall } from '@/lib/db/schema/file-servers'
 import { STORAGE_QUOTA_EXCEEDED_MESSAGE } from '@/lib/storage/service'
-import type { CallError } from './wire'
+import type { CallError, FileServerTool } from './wire'
 
 const OFFICE_ADMIN = 'an administrator of the office'
 const quoted = (names: readonly string[]): string => names.map((name) => `“${name}”`).join(', ')
+
+/** The program ends its connection on this code alone. */
+export const notConnected = (): ApiError => new ApiError(401, 'FILE_SERVER_NOT_CONNECTED', 'This server is not connected. Connect it again with a new code.')
 
 export const notSwitchedOn = (): ApiError =>
   new ForbiddenError('The office’s file server is not switched on for this organization. Use the files that are in the project.', {
@@ -29,6 +32,13 @@ export const unknownPlace = (path: string, names: readonly string[]): ApiError =
 
 export const onlyAFile = (path: string): ApiError =>
   new UnprocessableError(`“${path}” is a folder. Name one file in it, as files-browse \`list\` or \`glob\` writes its path.`, { reason: 'not_a_file' })
+
+/** Why it was refused, in one word. */
+export function reasonOf(error: unknown): string {
+  if (!(error instanceof ApiError)) return 'internal'
+  const { reason } = (error.details ?? {}) as { reason?: unknown }
+  return typeof reason === 'string' ? reason : error.code
+}
 
 const since = (moment: string | null): string => (moment === null ? '' : ` since ${moment.slice(0, 16).replace('T', ' ')} UTC`)
 
@@ -62,6 +72,16 @@ export const disconnectedMeanwhile = (): ApiError =>
 export const noAnswer = (serverName: string): ApiError =>
   new ServiceUnavailableError(`The office’s server ${serverName} did not answer in time. Ask for less at once (a folder further down, fewer files) or ask again.`, { reason: 'timeout' })
 
+const SAVE_UNSETTLED = 'The connection to the office’s server was lost while it saved the file, so nobody knows whether it is there. `list` the folder before you save it again.'
+
+export const saveUnsettled = (): ApiError => new ServiceUnavailableError(SAVE_UNSETTLED, { reason: 'save_unsettled' })
+
+/** Why a call the server was given ended without an answer. */
+export const lostCall = (tool: FileServerTool): CallError => ({
+  code: 'internal',
+  message: tool === 'save' ? SAVE_UNSETTLED : 'The connection to the office’s server was lost twice while it worked on this. Ask again in a few minutes.',
+})
+
 export const tooManyCalls = (): ApiError =>
   new ConflictError('The office’s server is still working on earlier questions. Ask again in a moment, and fewer at once.', { reason: 'busy' })
 
@@ -91,7 +111,7 @@ export const savesNothing = (serverName: string, folder: string): ApiError =>
 export const tooLarge = (maxBytes?: number): ApiError =>
   new ApiError(413, 'FILE_TOO_LARGE', maxBytes === undefined ? 'The file is larger than the workspace takes.' : `The file is larger than the ${formatMegabytes(maxBytes)} MB the workspace takes.`, { reason: 'too_large', maxBytes })
 
-export const refusedFile = (refused: NonNullable<FileServerCallFile['refused']>, maxBytes?: number): ApiError =>
+export const refusedFile = (refused: NonNullable<FileServerCall['fileRefused']>, maxBytes?: number): ApiError =>
   refused === 'quota' ? new InsufficientStorageError(STORAGE_QUOTA_EXCEEDED_MESSAGE) : tooLarge(maxBytes)
 
 const UNSENT: Readonly<Record<string, string>> = {

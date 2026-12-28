@@ -97,8 +97,7 @@ describe.skipIf(!url)('the skills an agent picks from, against live Postgres', (
     const { findBackendOperation } = await import('@/lib/agent-api/backend-operations')
     const { toolArguments } = await import('@/lib/file-server/question')
     const body = await withPlatformAccess('office server skill integration spec', async () => (await findPlatformSkillRowByName('office-server-files'))!.body)
-    const script = join(mkdtempSync(join(tmpdir(), 'skill-script-')), 'server.mjs')
-    writeFileSync(script, `const tools = globalThis.officeServerTools\n${/```js\n([\s\S]*?)```/.exec(body)![1]!.replace('<project id>', PROJECT)}`)
+    const script = `const tools = globalThis.officeServerTools\n${/```js\n([\s\S]*?)```/.exec(body)![1]!.replace('<project id>', PROJECT)}`
 
     const files = [{ path: '/server/2019 Schulzubau/Protokoll 14.pdf' }]
     const asked: Record<string, unknown>[] = []
@@ -108,7 +107,7 @@ describe.skipIf(!url)('the skills an agent picks from, against live Postgres', (
         return input.how === 'list' ? { folders: [], total: 0, complete: true } : { files, total: 1, complete: true }
       },
     })
-    const answer = await (await import(/* @vite-ignore */ pathToFileURL(script).href)).default()
+    const answer = await (await import(/* @vite-ignore */ `data:text/javascript,${encodeURIComponent(script)}`)).default()
     vi.unstubAllGlobals()
 
     expect(Object.keys(answer)).toEqual(['folders', 'plans', 'wording', 'said'])

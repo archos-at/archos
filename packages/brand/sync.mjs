@@ -5,9 +5,8 @@
  *
  *   website    tokens.css (shared tokens only), components.css, motion.css, covers.css, status.css, blocks.css, fonts/, identity.json
  *   workspace  tokens.vars.css (shared and app-scoped tokens as --ds-*), fonts/, identity.json
- *   agent      identity.json alone, which `agent.common.brand` reads the product's name from
+ *   agent, file-server  identity.json alone, for the product's name
  *   drawings   fonts/ and identity.json, for the sheet the backend draws a DXF onto
- *   file-server  identity.json alone, for the program on an office's own server
  *
  * so the app's shadows and radius ladder never reach the website, and the website's
  * component CSS never sits unused in the app. Last, it writes the product's name into the

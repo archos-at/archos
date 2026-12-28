@@ -3,7 +3,7 @@ import { ServiceUnavailableError } from '@/lib/api/errors'
 import { mergedRows, type Part } from './merged-rows'
 
 const file = (path: string, modified = '2026-01-01T00:00:00.000Z') => ({ path, modified })
-const answer = (files: object[], over: object = {}): Part => ({ answer: { files, total: files.length, complete: true, ...over } })
+const answer = (files: object[], over: object = {}): Part => ({ path: '/server/Any', answer: { files, total: files.length, complete: true, ...over } })
 
 describe('one answer from several linked folders', () => {
   it('pages through them without a gap and without a row twice', () => {
@@ -40,6 +40,14 @@ describe('one answer from several linked folders', () => {
       { offset: 0, limit: 10, newestFirst: false }
     )
     expect(merged).toMatchObject({ complete: false, searched: 7, without_text: { count: 3, paths: ['s1', 's2', 's3'] }, partly_read: { count: 1, paths: ['p1'] }, unopened: ['/server/Archiv'], not_answered: [{ path: '/server/Archiv', reason: 'The server is away.' }] })
+  })
+
+  it('says which folder has more than fits in one answer, and never calls that complete', () => {
+    const rows = Array.from({ length: 5 }, (_, at) => file(`a${at}`))
+    const large = answer(rows, { total: 40, complete: false, next_offset: 5 })
+    const seen = [0, 4, 8].map((offset) => mergedRows('files', [large, answer([file('b')])], { offset, limit: 4, newestFirst: false }))
+    expect(seen.map(({ next_offset }) => next_offset)).toEqual([4, undefined, undefined])
+    expect(seen.slice(1)).toMatchObject([{ total: 41, complete: false, cut_short: ['/server/Any'] }, { complete: false, cut_short: ['/server/Any'] }])
   })
 
   it('is not complete while files wait to be read', () => {

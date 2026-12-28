@@ -1,13 +1,13 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
-import { ApiError, BadRequestError, ConflictError, InsufficientStorageError, NotFoundError, PayloadTooLargeError, ServiceUnavailableError, UnauthorizedError } from '@/lib/api/errors'
+import { ApiError, ConflictError, InsufficientStorageError, NotFoundError, PayloadTooLargeError, ServiceUnavailableError, UnauthorizedError } from '@/lib/api/errors'
 import { declaredContentLength, streamBodyTo } from '@/lib/api/bounded-body'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { isFileServerEnabled } from '@/lib/authz/feature-flags'
 import { isOrgAdmin } from '@/lib/authz/organizations'
-import type { FileServer, FileServerCall, FileServerCallFile } from '@/lib/db/schema/file-servers'
+import type { FileServer, FileServerCall } from '@/lib/db/schema/file-servers'
 import { answered } from '@/lib/documents/file-answers'
 import { claimUploadLinkPut, recordUploadLink } from '@/lib/documents/upload-link-stagings'
 import { UPLOAD_LINK_SECONDS } from '@/lib/documents/upload-link-wire'
@@ -18,17 +18,16 @@ import { untilAnswered } from '@/lib/realtime/until-answered'
 import { selectorOf } from '@/lib/selector-token/token'
 import { stageFile } from '@/lib/storage/admission'
 import { mimeTypeForFileName } from '@/shared/config/file-upload'
-import { attachFile, claimCalls, failForgotten, filesOfCall, finishCall, noteRefused, returnUndelivered, runningCall, type Finish } from './call-repository'
+import { attachFile, claimCalls, finishCall, noteRefused, openCallsOf, returnUndelivered, runningCall, settleLost, type Finish } from './call-repository'
 import { codeHashOf, serverTokens } from './credential'
+import { lostCall, notConnected } from './errors'
 import { callTopic, serverTopic, tellOffice, wake } from './live'
 import { offeredUpdate } from './release'
 import { exchangeCode, findServerBySelector, isConnected, officeOfCode, officeOfSelector, recordSync, signOff, stillConnected, whoMadeCode } from './server-repository'
 import { toolInputSchemas, toolResultSchemas, type CallResult, type ConnectRequest, type ConnectResponse, type SyncRequest, type SyncResponse } from './wire'
 
 const FILE_TYPE = 'application/octet-stream'
-const DELIVERY_GRACE_MS = 5_000
 
-const notConnected = () => new UnauthorizedError('This server is not connected. Connect it again with a new code.')
 const codeUsedUp = () => new UnauthorizedError('This code is used up, too old or mistyped. Make a new one.')
 const nobodyWaits = () => new NotFoundError('Nobody waits for this call any more.')
 
@@ -76,8 +75,8 @@ export async function connect(arriving: ConnectRequest, request: Request, now = 
 
 export async function leave(server: FileServer, request: Request): Promise<void> {
   if (!(await signOff(server))) throw notConnected()
-  await loseCalls(server, [], new Date(), 'The office’s server signed off while it worked on this.')
-  await wake(serverTopic(server.id))
+  const waiting = await openCallsOf(server, server.id)
+  await Promise.all([serverTopic(server.id), ...waiting.map(callTopic)].map(wake))
   await tellOffice(server.organizationId, { kind: 'file-server.servers' })
   await recordAuditEvent({
     organizationId: server.organizationId,
@@ -88,11 +87,6 @@ export async function leave(server: FileServer, request: Request): Promise<void>
     metadata: { because: 'server', name: server.name, platform: server.platform },
     request,
   })
-}
-
-async function loseCalls(server: FileServer, workingOn: readonly string[], startedBefore: Date, message: string): Promise<void> {
-  const lost = await failForgotten(server, workingOn, startedBefore, { code: 'internal', message: `${message} Ask again.` }, new Date())
-  await Promise.all(lost.map((callId) => wake(callTopic(callId))))
 }
 
 const sameJson = (one: unknown, other: unknown): boolean => JSON.stringify(one) === JSON.stringify(other)
@@ -108,7 +102,9 @@ export async function sync(server: FileServer, report: SyncRequest, signal: Abor
   const current = await recordSync(server, report, now)
   if (!current) throw notConnected()
   await tellWhatChanged(server, current, now)
-  await loseCalls(server, report.workingOn, new Date(now.getTime() - DELIVERY_GRACE_MS), 'The program on the office’s server was restarted while it worked on this.')
+  const lost = await settleLost(server, report.workingOn, now, lostCall)
+  await forgetBlobs(server.organizationId, lost.leftFiles)
+  await Promise.all(lost.failed.map((callId) => wake(callTopic(callId))))
   const update = await offeredUpdate(report.version)
 
   const nextCalls = async (): Promise<FileServerCall[] | 'ended' | null> => {
@@ -140,56 +136,39 @@ export async function acceptResult(server: FileServer, callId: string, result: C
   await wake(callTopic(callId))
 }
 
-/** The name the call asked for under this index, so that the bytes are kept as what they are. */
-function mediaTypeOf(call: FileServerCall, index: number): string {
-  const asked = toolInputSchemas.send.safeParse(call.arguments).data?.files.find((file) => file.index === index)
-  return (asked && mimeTypeForFileName(asked.path)) || FILE_TYPE
-}
-
-const roomLeft = (call: FileServerCall, sent: readonly FileServerCallFile[]): number =>
-  (toolInputSchemas.send.safeParse(call.arguments).data?.max_bytes ?? 0) - sent.reduce((sum, { size }) => sum + (size ?? 0), 0)
-
 /** A file on its way from the server is a staged upload of the person who asked: it counts against the quota, and is forgotten with it when nobody uses it. */
-export async function acceptFile(server: FileServer, callId: string, index: number, request: Request): Promise<void> {
+export async function acceptFile(server: FileServer, callId: string, request: Request): Promise<void> {
   if (request.headers.get('content-type')?.split(';')[0].trim() !== FILE_TYPE) throw new ApiError(415, 'UNSUPPORTED_MEDIA_TYPE', `Send the file as ${FILE_TYPE}.`)
   const call = await runningCall(server, callId)
-  const sent = call ? await filesOfCall(server, callId) : []
-  const wanted = sent.find((file) => file.index === index && file.direction === 'upload')
-  if (!call || !wanted) throw nobodyWaits()
-  if (wanted.fileId) throw new ConflictError('This file came already.')
+  if (call?.tool !== 'send') throw nobodyWaits()
+  if (call.fileId) throw new ConflictError('This file came already.')
+  const asked = toolInputSchemas.send.parse(call.arguments)
   const length = declaredContentLength(request)
   if (length === 0) return
-  const room = roomLeft(call, sent)
-  if (length > room) {
-    await noteRefused(server, callId, index, 'too_large')
-    throw new PayloadTooLargeError(Math.max(room, 0))
+  if (length > asked.max_bytes) {
+    await noteRefused(server, callId, 'too_large')
+    throw new PayloadTooLargeError(asked.max_bytes)
   }
   const fileId = randomUUID()
   const { organizationId } = server
   const forget = () => forgetBlobs(organizationId, [fileId])
   await recordUploadLink({ fileId, organizationId, userId: call.askedBy, size: length, expiresAt: new Date(Date.now() + UPLOAD_LINK_SECONDS * 1000) })
   const stored = await streamBodyTo(request, { expectedLength: length, maxBytes: length }, (body) =>
-    stageFile(organizationId, fileId, uploadLinkHome(call.askedBy), { body, length, contentType: mediaTypeOf(call, index) })
+    stageFile(organizationId, fileId, uploadLinkHome(call.askedBy), { body, length, contentType: mimeTypeForFileName(asked.path) || FILE_TYPE })
   ).catch(async (error: unknown) => {
     await forget()
-    if (error instanceof InsufficientStorageError) await noteRefused(server, callId, index, 'quota')
+    if (error instanceof InsufficientStorageError) await noteRefused(server, callId, 'quota')
     throw error
   })
   await claimUploadLinkPut(organizationId, fileId)
-  if (await attachFile(server, callId, index, { fileId, size: stored.fileSize, sha256: stored.contentHash.replace(/^sha256:/, '') })) return
+  if (await attachFile(server, callId, { fileId, size: stored.fileSize, sha256: stored.contentHash.replace(/^sha256:/, '') })) return
   await forget()
   throw nobodyWaits()
 }
 
-export async function handOutFile(server: FileServer, callId: string, index: number): Promise<Response> {
+export async function handOutFile(server: FileServer, callId: string): Promise<Response> {
   const call = await runningCall(server, callId)
-  const file = call && (await filesOfCall(server, callId)).find((one) => one.index === index && one.direction === 'download')
-  if (!file?.fileId) throw nobodyWaits()
-  const bytes = await answered(files.bytes(server.organizationId, file.fileId))
-  return new Response(bytes.body, { headers: { 'Content-Type': FILE_TYPE, 'Content-Length': String(file.size), 'Cache-Control': 'private, no-store' } })
-}
-
-export function indexOf(given: string): number {
-  if (!/^\d{1,2}$/.test(given)) throw new BadRequestError('A file of a call is named by its index.')
-  return Number(given)
+  if (call?.tool !== 'save' || !call.fileId) throw nobodyWaits()
+  const bytes = await answered(files.bytes(server.organizationId, call.fileId))
+  return new Response(bytes.body, { headers: { 'Content-Type': FILE_TYPE, 'Content-Length': String(call.fileSize), 'Cache-Control': 'private, no-store' } })
 }

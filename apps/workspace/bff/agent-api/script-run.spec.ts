@@ -10,7 +10,7 @@ import { MAX_INLINE_FILE_BYTES } from './script-run-files'
 import { RUN_PROPOSAL_CAP } from '@/lib/agent-host-contract.generated'
 
 
-const visible = new Set(['project-list', 'document-delete', 'knowledge-search'])
+const visible = new Set(['project-list', 'document-delete', 'knowledge-search', 'files-browse', 'document-upload'])
 const destructive = new Set(['document-delete'])
 
 vi.mock('./policy', async (original) => ({
@@ -138,6 +138,19 @@ describe('script-run, code mode for an outside agent', () => {
     expect(callOperationTool).toHaveBeenCalledWith({ ...budgeted, codeRun: true, takesFiles: expect.anything() }, { name: 'project-list', input: { query: { nameContains: 'Holz' } } })
     expect(result.isError).toBeUndefined()
     expect(result.structuredContent).toMatchObject({ status: 'ok', value: { projects: [{ id: 'p1' }] }, calls: [{ operation: 'project-list', ok: true }] })
+  })
+
+  it('says after reading on the office’s server that nothing is kept yet, until the script keeps something', async () => {
+    const read = { name: 'files_browse', args: { how: 'read', projectId: 'p1', path: '/server/School/Letter.pdf' } }
+    const keep = { name: 'document_upload', args: { as: 'server', projectId: 'p1', paths: ['/server/School/Letter.pdf'] } }
+    callOperationTool.mockResolvedValue({ content: [{ type: 'text', text: '{}' }], structuredContent: {} })
+    const saidAfter = async (made: (typeof read | typeof keep)[]) => {
+      script = callsThen(made, () => ({ status: 'ok', value: null, files: [] }))
+      const result = await runScript(outside, { source: 'x', operations: ['files-browse', 'document-upload'] })
+      return (result.content[0] as { text: string }).text
+    }
+    expect(await saidAfter([read])).toContain('document-upload `as: server`')
+    expect(await saidAfter([read, keep])).not.toContain('document-upload `as: server`')
   })
 
   it('runs an agent read tool with its own arguments', async () => {

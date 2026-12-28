@@ -41,6 +41,7 @@ export function office(options: Partial<ServerOptions> = {}): Office {
       { name: 'Projekte', path: projects, saves: true },
       { name: 'Archiv', path: archive, saves: false },
     ],
+    hidden: [],
     dataFolder: data,
     readAhead: false,
     ...options,

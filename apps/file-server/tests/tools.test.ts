@@ -1,8 +1,11 @@
 import { createHash } from 'node:crypto'
-import { appendFileSync, chmodSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync } from 'node:fs'
+import { appendFileSync, chmodSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
-import type { Transfer } from '../src/server.ts'
+import { Readable } from 'node:stream'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { HelperPool } from '../src/helpers/pool.ts'
+import type { FileServer, Transfer } from '../src/server.ts'
 import contract from '../../../contracts/file-server.json' with { type: 'json' }
 import { inputSchemas, outputSchemas, type ToolName } from '../src/tools/schemas.ts'
 import { madePdf, madeWord, wordParagraph } from './made-files.ts'
@@ -10,23 +13,23 @@ import { failsWith, office, put } from './office.ts'
 
 const sha256 = (content: string | Buffer): string => createHash('sha256').update(content).digest('hex')
 
-function transferOf(incoming: Record<number, Buffer> = {}): Transfer & { sent: Map<number, Buffer> } {
-  const sent = new Map<number, Buffer>()
+function transferOf(incoming = Buffer.alloc(0)): Transfer & { sent: Buffer[] } {
+  const sent: Buffer[] = []
   return {
     sent,
-    async upload(index, stream, size) {
+    async upload(stream, size) {
       const pieces: Uint8Array[] = []
       for await (const piece of stream) pieces.push(piece)
       const whole = Buffer.concat(pieces)
       expect(whole.length).toBe(size)
-      sent.set(index, whole)
+      sent.push(whole)
     },
-    download: async (index) => new Blob([new Uint8Array(incoming[index] as Buffer)]).stream(),
+    download: async () => new Blob([new Uint8Array(incoming)]).stream(),
   }
 }
 
 describe('the contract', () => {
-  it.each(Object.keys(contract.tools) as ToolName[])('%s: its example is an answer of this program, and its arguments are taken', (name) => {
+  it.each(Object.keys(contract.tools) as (ToolName & keyof typeof contract.tools)[])('%s: its example is an answer of this program, and its arguments are taken', (name) => {
     const { example, input } = contract.tools[name]
     expect(outputSchemas[name].strict().parse(example)).toEqual(example)
     expect(Object.keys(inputSchemas[name].shape).sort()).toEqual(Object.keys(input).sort())
@@ -78,13 +81,37 @@ describe('list', () => {
   })
 })
 
+it('answers for a file whose date no calendar has', async () => {
+  const { projects, call } = office()
+  put(projects, { 'P/a.txt': 'Fund', 'P/b.txt': 'Fund' }, '2026-03-01T12:00:00Z')
+  utimesSync(path.join(projects, 'P/a.txt'), 1e14, 1e14)
+  const [damaged, sound] = [{ path: 'a.txt', modified: '9999-12-31T23:59:59.999Z' }, { path: 'b.txt', modified: '2026-03-01T12:00:00.000Z' }]
+  const folder = 'Projekte/P'
+  expect((await call('list', { folder })).entries).toMatchObject([damaged, sound])
+  expect((await call('glob', { folder, pattern: '*', sort: 'newest' })).files).toMatchObject([damaged, sound])
+  for (let turn = 0; turn < 2; turn += 1) expect(await call('grep', { folder, pattern: 'Fund' })).toMatchObject({ files: [damaged, sound], complete: true })
+  expect((await call('read', { folder, paths: ['a.txt'] })).files).toMatchObject([{ ...damaged, text: [{ text: 'Fund' }] }])
+  expect(await call('send', { folder, path: 'a.txt', max_bytes: 10 }, { transfer: transferOf() })).toMatchObject({ ...damaged, sha256: sha256('Fund') })
+}, 30_000)
+
 describe('names', () => {
   it('finds a folder under any spelling and answers as the disk spells it', async () => {
     const { projects, call } = office()
     put(projects, { ['Übergabe Pla\u0308ne/Tür 1.txt']: 'x' })
-    for (const folder of ['Projekte/Übergabe Pläne', 'projekte/uebergabe plaene', 'Projekte/U\u0308bergabe Pla\u0308ne/', 'Projekte/ÜBERGABE PLÄNE']) {
-      expect((await call('read', { folder, paths: ['tuer 1.TXT'] })).files, folder).toMatchObject([{ path: 'Tür 1.txt', text: [{ page: 1, text: 'x' }] }])
+    for (const written of ['Übergabe Pläne/tuer 1.TXT', 'uebergabe plaene/Tür 1.txt', 'U\u0308bergabe Pla\u0308ne/tür 1.txt', 'ÜBERGABE PLÄNE/TÜR 1.txt']) {
+      expect((await call('read', { folder: 'Projekte', paths: [written] })).files, written).toMatchObject([{ path: 'Übergabe Pla\u0308ne/Tür 1.txt', text: [{ page: 1, text: 'x' }] }])
     }
+  })
+
+  it('opens the folder of a call by its own name only, never one that looks alike', async () => {
+    const { projects, archive, call } = office()
+    put(projects, { 'Haus Müller/a.txt': 'unseres', 'Haus Mueller/fee.txt': 'fremdes', ['Pla\u0308ne O\u0308st/b.txt']: 'x' })
+    for (const folder of ['Projekte/Haus Müller', 'Projekte/Haus Mu\u0308ller', 'Projekte/Haus Müller/']) expect((await call('list', { folder })).entries, folder).toMatchObject([{ path: 'a.txt' }])
+    for (const folder of ['Projekte/Pläne Öst', 'Projekte/Pla\u0308ne O\u0308st']) expect((await call('list', { folder })).total, folder).toBe(1)
+    renameSync(path.join(projects, 'Haus Müller'), path.join(archive, 'Haus Müller'))
+    for (const tool of ['list', 'glob', 'grep'] as const) await expect(call(tool, { folder: 'Projekte/Haus Müller', ...(tool === 'list' ? {} : { pattern: '*' }) }), tool).rejects.toMatchObject(failsWith('not_found', /no folder “Projekte\/Haus Müller”/))
+    await expect(call('read', { folder: 'Projekte/Haus Müller', paths: ['fee.txt'] })).rejects.toMatchObject(failsWith('not_found'))
+    await expect(call('list', { folder: 'Projekte/haus mueller' })).rejects.toMatchObject(failsWith('not_found'))
   })
 
   it('asks when a spelling could be two', async () => {
@@ -158,6 +185,22 @@ describe('grep and read', () => {
     ])
   })
 
+  it.skipIf(process.platform !== 'linux')('counts what stands everywhere without holding it in memory', async () => {
+    const { projects, call } = office()
+    const text = Array.from({ length: 250_000 }, (_, line) => `Punkt ${line} auf der Höhe 412.33 m`).join('\n')
+    put(projects, { 'P/Punkte.txt': text })
+    expect((await call('grep', { folder: 'Projekte/P', pattern: '.', mode: 'regex', output_mode: 'content', max_count: 2 })).files).toMatchObject([{ count: text.replaceAll('\n', '').length, lines: [{ page: 1 }, { page: 1 }] }])
+    const held = readdirSync('/proc').filter((name) => /^\d+$/.test(name)).flatMap((pid) => {
+      try {
+        const status = readFileSync(`/proc/${pid}/status`, 'utf8')
+        return status.includes(`\nPPid:\t${process.pid}\n`) ? [Number(/VmHWM:\s+(\d+)/.exec(status)?.[1]) / 1000] : []
+      } catch {
+        return []
+      }
+    })
+    expect(Math.max(...held)).toBeLessThan(500)
+  }, 60_000)
+
   it('ends an endless expression and goes on answering', async () => {
     const { projects, call } = office()
     put(projects, { 'P/a.txt': `${'a'.repeat(60)}!` })
@@ -210,13 +253,48 @@ describe('reading ahead', () => {
   })
 })
 
+it('looks through the folders once for all that is to be read', async () => {
+  const run = vi.spyOn(HelperPool.prototype, 'run')
+  onTestFinished(() => run.mockRestore())
+  const { projects, archive, server } = office({ readAhead: true })
+  await server.stop()
+  put(projects, Object.fromEntries(Array.from({ length: 2100 }, (_, index) => [`P/${index}.txt`, ''])))
+  put(archive, { 'a.txt': 'a' })
+  run.mockClear()
+  const again = office({ folders: [{ name: 'Projekte', path: projects, saves: false }, { name: 'Archiv', path: archive, saves: false }], readAhead: true })
+  await expect.poll(() => again.server.reading(), { timeout: 50_000 }).toEqual({ files: 2101, read: 2101, withoutText: 0, waiting: 0 })
+  expect(run.mock.calls.filter(([name]) => name === 'scan')).toHaveLength(2)
+}, 60_000)
+
 describe('shared folders', () => {
-  it('says which is out of reach', async () => {
+  it('that keep all who ask about them waiting leave room for the others', async () => {
+    const { projects, archive, call } = office()
+    put(projects, { 'a.txt': `${'a'.repeat(60)}!` })
+    put(archive, { 'b.txt': 'b' })
+    await call('grep', { folder: 'Projekte', pattern: 'a' })
+    const stuck = Promise.allSettled(Array.from({ length: 6 }, () => call('grep', { folder: 'Projekte', pattern: '(a+)+$', mode: 'regex' }, { deadline: new Date(Date.now() + 8000) })))
+    const began = Date.now()
+    expect((await call('list', { folder: 'Archiv' })).total).toBe(1)
+    expect(Date.now() - began).toBeLessThan(4000)
+    expect((await stuck).every(({ status }) => status === 'rejected')).toBe(true)
+  })
+
+  it('are described as they were last, without waiting for a disk', async () => {
+    const { server } = office()
+    const answered = vi.fn()
+    void server.folders().then(answered)
+    await new Promise(setImmediate)
+    expect(answered).toHaveBeenCalledOnce()
+  })
+
+  const problems = async (server: FileServer) => (await server.folders()).map(({ problem }) => problem)
+
+  it('says which is out of reach, once it knows', async () => {
     const { projects, archive, server, call } = office()
     put(projects, { 'a.txt': 'a' })
     expect(await server.folders()).toEqual([{ name: 'Projekte', saves: true, problem: null }, { name: 'Archiv', saves: false, problem: null }])
     rmSync(archive, { recursive: true })
-    expect((await server.folders()).map(({ problem }) => problem)).toEqual([null, 'unreachable'])
+    await expect.poll(() => problems(server)).toEqual([null, 'unreachable'])
     await expect(call('list', { folder: 'Archiv' })).rejects.toMatchObject(failsWith('unreachable', /Archiv/))
   })
 
@@ -225,7 +303,7 @@ describe('shared folders', () => {
     put(projects, { 'a.txt': 'a' })
     await call('grep', { folder: 'Projekte', pattern: 'a' })
     rmSync(path.join(projects, 'a.txt'))
-    expect((await server.folders())[0]?.problem).toBe('unreachable')
+    await expect.poll(() => problems(server)).toEqual(['unreachable', null])
   })
 })
 
@@ -233,42 +311,42 @@ describe('send', () => {
   it('sends the bytes and says what it could not send', async () => {
     const { projects, call } = office()
     const plan = Buffer.alloc(3_000_000, 'plan')
-    put(projects, { 'P/a.dwg': plan, 'P/b.txt': 'b', 'P/groß.pdf': Buffer.alloc(9_000_000), 'P/leer.txt': '' })
+    put(projects, { 'P/a.dwg': plan, 'P/groß.pdf': Buffer.alloc(9_000_000), 'P/leer.txt': '', 'P/x/b.txt': 'b' })
     const transfer = transferOf()
-    const { files } = await call('send', { folder: 'Projekte/P', files: ['a.dwg', 'gross.pdf', 'fehlt', '../../x', 'b.txt', 'leer.txt'].map((at, index) => ({ path: at, index })), max_bytes: 5_000_000 }, { transfer })
-    expect(files.map(({ path: at, problem }) => [at, problem])).toEqual([['a.dwg', undefined], ['groß.pdf', 'too_large'], ['fehlt', 'not_found'], ['../../x', 'refused'], ['b.txt', undefined], ['leer.txt', undefined]])
-    expect(files[0]).toMatchObject({ size: 3_000_000, sha256: sha256(plan) })
-    expect(files[5]).toMatchObject({ size: 0, sha256: sha256('') })
-    expect(transfer.sent.get(0)?.equals(plan)).toBe(true)
-    expect([...transfer.sent.keys()]).toEqual([0, 4, 5])
+    const send = (at: string) => call('send', { folder: 'Projekte/P', path: at, max_bytes: 5_000_000 }, { transfer })
+    expect(await send('a.dwg')).toMatchObject({ path: 'a.dwg', size: 3_000_000, sha256: sha256(plan) })
+    expect(await send('leer.txt')).toMatchObject({ size: 0, sha256: sha256('') })
+    expect(transfer.sent).toEqual([plan, Buffer.alloc(0)])
+    expect(await send('gross.pdf')).toMatchObject({ path: 'groß.pdf', size: 9_000_000, problem: 'too_large' })
+    expect(await Promise.all(['fehlt', 'x', '../../x'].map(send))).toEqual([{ path: 'fehlt', problem: 'not_found' }, { path: 'x', problem: 'not_found' }, { path: '../../x', problem: 'refused' }])
+    expect(transfer.sent).toHaveLength(2)
   })
 
-  it('notices a file that changes under way, and sends the next one', async () => {
+  it('notices a file that changes under way', async () => {
     const { projects, call } = office()
-    put(projects, { 'P/a.bin': Buffer.alloc(8_000_000), 'P/b.txt': 'b' })
+    put(projects, { 'P/a.bin': Buffer.alloc(8_000_000) })
     const transfer = transferOf()
-    const upload: Transfer['upload'] = async (index, stream, size) => {
-      if (index === 0) appendFileSync(path.join(projects, 'P/a.bin'), 'mehr')
-      await transfer.upload(index, stream, size)
+    const upload: Transfer['upload'] = async (stream, size) => {
+      appendFileSync(path.join(projects, 'P/a.bin'), 'mehr')
+      await transfer.upload(stream, size)
     }
-    const { files } = await call('send', { folder: 'Projekte/P', files: [{ path: 'a.bin', index: 0 }, { path: 'b.txt', index: 1 }], max_bytes: 1e9 }, { transfer: { ...transfer, upload } })
-    expect(files).toMatchObject([{ problem: 'changed' }, { sha256: sha256('b') }])
-    expect(transfer.sent.has(0)).toBe(false)
+    expect(await call('send', { folder: 'Projekte/P', path: 'a.bin', max_bytes: 1e9 }, { transfer: { ...transfer, upload } })).toMatchObject({ path: 'a.bin', problem: 'changed' })
+    expect(transfer.sent).toEqual([])
   })
 
   it('is not for a client without the link', async () => {
-    await expect(office().call('send', { folder: 'Projekte', files: [{ path: 'a', index: 0 }], max_bytes: 1 })).rejects.toMatchObject(failsWith('invalid'))
+    await expect(office().call('send', { folder: 'Projekte', path: 'a', max_bytes: 1 })).rejects.toMatchObject(failsWith('invalid'))
   })
 })
 
 describe('save', () => {
   const content = Buffer.from('Protokoll 15')
-  const save = (at: string, more = {}) => ({ folder: 'Projekte/P', path: at, index: 0, size: content.length, sha256: sha256(content), ...more })
+  const save = (at: string, more = {}) => ({ folder: 'Projekte/P', path: at, size: content.length, sha256: sha256(content), ...more })
 
   it('puts a new file into a folder and never touches one that is there', async () => {
     const { projects, data, call } = office()
     put(projects, { 'P/Protokolle/Übersicht.txt': 'alt' })
-    const transfer = transferOf({ 0: content })
+    const transfer = transferOf(content)
     expect(await call('save', save('protokolle/Protokoll 15.txt'), { transfer })).toMatchObject({ path: 'Protokolle/Protokoll 15.txt', size: content.length })
     expect(readFileSync(path.join(projects, 'P/Protokolle/Protokoll 15.txt'))).toEqual(content)
     for (const at of ['Protokolle/Protokoll 15.txt', 'Protokolle/PROTOKOLL 15.txt', 'Protokolle/Uebersicht.txt']) await expect(call('save', save(at), { transfer }), at).rejects.toMatchObject(failsWith('exists'))
@@ -276,11 +354,45 @@ describe('save', () => {
     expect(readdirSync(path.join(data, 'incoming'))).toEqual([])
   })
 
+  it('shows a file only once it is whole, and clears away what an interruption left', async () => {
+    const { projects, data, server, call } = office()
+    const folder = path.join(projects, 'P')
+    mkdirSync(folder)
+    const [piece, pieces] = [Buffer.alloc(4_000_000, 'plan'), 100]
+    const hash = createHash('sha256')
+    for (let index = 0; index < pieces; index += 1) hash.update(piece)
+    const wanted = save('plan.pdf', { size: piece.length * pieces, sha256: hash.digest('hex') })
+    const download = async () => Readable.toWeb(Readable.from((function* () { for (let index = 0; index < pieces; index += 1) yield new Uint8Array(piece) })())) as ReadableStream<Uint8Array>
+    const transfer = { ...transferOf(), download }
+    const interrupted = call('save', wanted, { transfer }).catch(({ code }: { code: string }) => code)
+    while (readdirSync(folder).length === 0) await sleep(1)
+    await server.stop()
+    expect(await interrupted).toBe('internal')
+    expect(readdirSync(folder)).toEqual([expect.stringMatching(/^~being-saved-.*\.tmp$/)])
+
+    const again = office({ folders: [{ name: 'Projekte', path: projects, saves: true }], dataFolder: data })
+    await expect.poll(() => [readdirSync(folder), readdirSync(path.join(data, 'incoming'))]).toEqual([[], []])
+    expect(await again.call('save', wanted, { transfer })).toMatchObject({ path: 'plan.pdf', size: piece.length * pieces })
+    expect(readdirSync(folder)).toEqual(['plan.pdf'])
+  }, 60_000)
+
+  it('gives a name to one of those who want it at once', async () => {
+    const { projects, call } = office()
+    mkdirSync(path.join(projects, 'P'))
+    const contents = Array.from({ length: 8 }, (_, index) => Buffer.alloc(2_000_000, `${index}`))
+    const saved = await Promise.allSettled(contents.map((one) => call('save', save('a.bin', { size: one.length, sha256: sha256(one) }), { transfer: transferOf(one) })))
+    const winners = saved.flatMap(({ status }, index) => (status === 'fulfilled' ? [index] : []))
+    expect(winners).toHaveLength(1)
+    for (const one of saved) if (one.status === 'rejected') expect(one.reason).toMatchObject(failsWith('exists'))
+    expect(readFileSync(path.join(projects, 'P/a.bin')).equals(contents[winners[0] as number] as Buffer)).toBe(true)
+    expect(readdirSync(path.join(projects, 'P'))).toEqual(['a.bin'])
+  })
+
   it('refuses what the office did not allow, a folder that is not there, and names no computer takes', async () => {
     const { projects, archive, call } = office()
     mkdirSync(path.join(projects, 'P'))
     mkdirSync(path.join(archive, 'P'))
-    const transfer = transferOf({ 0: content })
+    const transfer = transferOf(content)
     await expect(call('save', save('a.txt', { folder: 'Archiv/P' }), { transfer })).rejects.toMatchObject(failsWith('refused'))
     await expect(call('save', save('neu/a.txt'), { transfer })).rejects.toMatchObject(failsWith('not_found'))
     await expect(call('save', save('../a.txt'), { transfer })).rejects.toMatchObject(failsWith('refused'))

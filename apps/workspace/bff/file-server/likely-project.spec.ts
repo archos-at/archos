@@ -10,9 +10,10 @@ describe('the project a folder probably belongs to', () => {
     expect(likely('2024.017')).toEqual(['2024-017 Lindengasse 12'])
   })
 
-  it('has its name, with umlauts written out and with small mistakes', () => {
+  it('has its name, with umlauts written out, by whole words', () => {
     expect(likely('Kindergarten Muehlgasse')[0]).toBe('Kindergarten Mühlgasse')
-    expect(likely('KIGA_Mühlgase')[0]).toBe('Kindergarten Mühlgasse')
+    expect(likely('KIGA_Mühlgasse')[0]).toBe('Kindergarten Mühlgasse')
+    expect(likely('Mühlgase')).toEqual([])
   })
 
   it('is not one with another number, nor any at all when nothing speaks for it', () => {

@@ -125,7 +125,7 @@ ui_build() {
 
 # ui_up HASH: the gateway on the build of that code, or before `next dev`.
 ui_up() {
-  local heap_mb=384 # one person's use; without it the server keeps 1 GB after a hundred pages
+  local heap_mb="${LOCAL_STACK_UI_HEAP_MB:-384}" # one person's use; without it the server keeps 1 GB after a hundred pages
   echo "$LOCAL_STACK_UI_MODE" >"$RUN_DIR/ui-mode"
   if [ "$LOCAL_STACK_UI_MODE" = production ]; then
     stop next

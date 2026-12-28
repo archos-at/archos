@@ -6,10 +6,10 @@ import { fileServerKeeps, fileServerKeptFiles, type FileServer, type FileServerK
 import { withTenant } from '@/lib/db/tenant-context'
 import { folded, spelled } from './mount'
 
-/** Which file of which server this is, by the server’s name: a server that is connected anew is still the same. Only Linux tells names apart by their case. */
-export function pathKeyOf(server: Pick<FileServer, 'name' | 'platform'>, path: string): string {
+/** Which file of which machine this is. Only Linux tells names apart by their case. */
+export function pathKeyOf(server: Pick<FileServer, 'machineId' | 'platform'>, path: string): string {
   const place = server.platform === 'linux' ? spelled(path) : folded(path)
-  return createHash('sha256').update(JSON.stringify([folded(server.name), place])).digest('hex')
+  return createHash('sha256').update(JSON.stringify([server.machineId, place])).digest('hex')
 }
 
 interface KeptPlace {
@@ -20,7 +20,6 @@ interface KeptPlace {
 
 const EARLIER_AT_MOST = 20
 
-/** The newest first. */
 export const keptBefore = ({ organizationId, projectId, pathKey }: KeptPlace): Promise<FileServerKeptFile[]> =>
   withTenant({ organizationId }, () =>
     getDb()
@@ -70,10 +69,13 @@ export async function takeHold({ organizationId, projectId, pathKey }: KeptPlace
   return rows.length > 0
 }
 
-export async function releaseHold({ organizationId, projectId, pathKey }: KeptPlace, holder: string): Promise<void> {
-  await withTenant({ organizationId }, () =>
-    getDb()
-      .delete(fileServerKeeps)
-      .where(and(eq(fileServerKeeps.organizationId, organizationId), eq(fileServerKeeps.projectId, projectId), eq(fileServerKeeps.pathKey, pathKey), eq(fileServerKeeps.holder, holder)))
-  )
+const heldBy = ({ organizationId, projectId, pathKey }: KeptPlace, holder: string) =>
+  and(eq(fileServerKeeps.organizationId, organizationId), eq(fileServerKeeps.projectId, projectId), eq(fileServerKeeps.pathKey, pathKey), eq(fileServerKeeps.holder, holder))
+
+export async function renewHold(place: KeptPlace, holder: string, heldUntil: Date): Promise<void> {
+  await withTenant({ organizationId: place.organizationId }, () => getDb().update(fileServerKeeps).set({ heldUntil }).where(heldBy(place, holder)))
+}
+
+export async function releaseHold(place: KeptPlace, holder: string): Promise<void> {
+  await withTenant({ organizationId: place.organizationId }, () => getDb().delete(fileServerKeeps).where(heldBy(place, holder)))
 }

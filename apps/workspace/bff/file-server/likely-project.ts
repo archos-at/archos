@@ -25,42 +25,20 @@ const wordsOf = (text: string): string[] => [...new Set((plain(text).match(/\p{L
 /** Numbers as an office writes them, `2024_017` like `2024-017`. A year alone says too little. */
 const numbersOf = (text: string): string[] => (text.match(NUMBER) ?? []).map((number) => number.replace(/\D/g, '')).filter((digits) => digits.length >= DIGITS_THAT_TELL && !YEAR.test(digits))
 
-function pairsOf(word: string): Map<string, number> {
-  const pairs = new Map<string, number>()
-  for (let at = 0; at < word.length - 1; at += 1) {
-    const pair = word.slice(at, at + 2)
-    pairs.set(pair, (pairs.get(pair) ?? 0) + 1)
-  }
-  return pairs
-}
-
-/** The share of letter pairs two words have in common, 0 to 1; a word that begins the other counts as an abbreviation of it. */
-function likeness(one: string, other: string): number {
-  if (one === other) return 1
-  const [short, long] = one.length < other.length ? [one, other] : [other, one]
-  if (short.length > LETTERS_OF_A_WORD && long.startsWith(short)) return 0.9
-  const [left, right] = [pairsOf(one), pairsOf(other)]
-  let shared = 0
-  for (const [pair, count] of left) shared += Math.min(count, right.get(pair) ?? 0)
-  const alike = (2 * shared) / (one.length + other.length - 2)
-  return alike >= 0.7 ? alike : 0
-}
-
+/** The share of the words, by their letters, that stand in the other name too. */
 function covered(words: readonly string[], by: readonly string[]): number {
-  const letters = words.reduce((sum, word) => sum + word.length, 0)
-  if (letters === 0) return 0
-  return words.reduce((sum, word) => sum + word.length * Math.max(0, ...by.map((other) => likeness(word, other))), 0) / letters
+  const lettersOf = (some: readonly string[]): number => some.reduce((sum, word) => sum + word.length, 0)
+  return words.length === 0 ? 0 : lettersOf(words.filter((word) => by.includes(word))) / lettersOf(words)
 }
 
 const NUMBER_WEIGHT = 0.75
-const OTHER_NUMBER = 0.3
 
 function scoreOf(folder: string, project: string): number {
   const [folderWords, projectWords] = [wordsOf(folder), wordsOf(project)]
   const name = 0.7 * covered(projectWords, folderWords) + 0.3 * covered(folderWords, projectWords)
   const [folderNumbers, projectNumbers] = [numbersOf(folder), numbersOf(project)]
   if (folderNumbers.some((number) => projectNumbers.includes(number))) return NUMBER_WEIGHT + (1 - NUMBER_WEIGHT) * name
-  return folderNumbers.length > 0 && projectNumbers.length > 0 ? name * OTHER_NUMBER : name
+  return folderNumbers.length > 0 && projectNumbers.length > 0 ? 0 : name
 }
 
 /** The projects a folder probably belongs to, by the number and the words in its name, the likeliest first. */

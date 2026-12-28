@@ -26,17 +26,29 @@ interface OfServer {
   readonly op: Pick<BackendOperation, 'name' | 'inputSchema'>
   readonly principal: Pick<AgentPrincipal, 'credential' | 'projectId' | 'session'>
   readonly named: string | undefined
+  readonly signal?: AbortSignal
 }
 
 const pathsOf = ({ path, paths }: Given): string[] => [path, ...(Array.isArray(paths) ? paths : [])].filter((each): each is string => typeof each === 'string' && each.trim() !== '')
 
-const onServer = (path: unknown): path is string => typeof path === 'string' && isServerPath(path.trim())
+const onServer = (path: unknown): path is string => typeof path === 'string' && isServerPath(path)
 
 export const asksServer = (input: Given): boolean => pathsOf(input).some(onServer) || Array.isArray(input.paths)
 
 export const looksOnServer = (input: Given): boolean => onServer(input.document)
 
 export const asksForMounts = ({ how, path }: Given): boolean => how === 'list' && typeof path === 'string' && path.trim() === '/'
+
+export type ServerUse = 'read' | 'kept'
+
+/** Whether a call read what a file on the server says, or kept one in the project. */
+export function serverUseOf(operation: string, given: unknown): ServerUse | null {
+  const input = isRecord(given) ? given : {}
+  if (operation === 'document-upload') return input.as === 'server' ? 'kept' : null
+  if (operation === 'document-look') return looksOnServer(input) ? 'read' : null
+  if (operation !== 'files-browse' || !asksServer(input)) return null
+  return input.how === 'read' || input.output_mode === 'content' ? 'read' : null
+}
 
 const NOT_ALL_ON_SERVER = `\`paths\` reads several files of the office’s server in one call, each a path under ${SERVER_MOUNT}. Read any other document by its own \`path\`.`
 
@@ -77,7 +89,6 @@ const defaultOf = (op: OfServer['op'], key: string): unknown => {
   return isRecord(field) ? field.default : undefined
 }
 
-/** What was asked, without the values an input gets when nobody named them. */
 function questionOf({ op }: OfServer, input: Given): ServerQuestion {
   const asked = Object.entries(input).filter(
     ([key, value]) => !DOOR_ONLY.has(key) && value !== null && value !== undefined && value !== defaultOf(op, key) && !(key === SHELF_WORD && value === 'project'),
@@ -87,14 +98,14 @@ function questionOf({ op }: OfServer, input: Given): ServerQuestion {
 
 export async function askServer(of: OfServer, input: Given): Promise<OperationResult> {
   if (!pathsOf(input).every(onServer)) return refusal(400, 'invalid_input', NOT_ALL_ON_SERVER)
-  const answered = await inProject(of, (session, projectId) => browseServer(session, projectId, questionOf(of, input)))
+  const answered = await inProject(of, (session, projectId) => browseServer(session, projectId, questionOf(of, input), of.signal))
   return 'refused' in answered ? answered.refused : { status: 200, ok: true, body: answered.value }
 }
 
 /** The look of a file on the server is the look of a file waiting to be filed: it is brought here for the hour and kept nowhere. */
 export async function stagedForLook(of: OfServer, { document, ...rest }: Given): Promise<{ input: Record<string, unknown> } | { refused: OperationResult }> {
-  const path = String(document).trim()
-  const staged = await inProject(of, (session, projectId) => stageServerFile(session, projectId, path))
+  const path = String(document)
+  const staged = await inProject(of, (session, projectId) => stageServerFile(session, projectId, path, of.signal))
   return 'refused' in staged ? staged : { input: { ...rest, run_file: staged.value.stagedFileId, run_file_name: path } }
 }
 

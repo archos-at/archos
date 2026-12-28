@@ -33,7 +33,6 @@ function rangeOf(page: string, start: number, end: number, context: number): [nu
   return [from, to]
 }
 
-/** The lines around a place, shortened around it when a table or a paragraph is one endless line. */
 function excerpt(page: string, start: number, end: number, context: number): { text: string; to: number } {
   const [from, to] = rangeOf(page, start, end, context)
   if (to - from <= LONGEST_LINE) return { text: page.slice(from, to), to }
@@ -42,58 +41,84 @@ function excerpt(page: string, start: number, end: number, context: number): { t
   return { text: `${first > from ? '… ' : ''}${page.slice(first, last).toWellFormed()}${last < to ? ' …' : ''}`, to: last }
 }
 
+class Lines {
+  readonly #wanted: Pick<Search, 'context' | 'lines'>
+  readonly #found: FoundLine[]
+  #shownTo = -1
+
+  constructor(wanted: Search, found: FoundLine[]) {
+    this.#wanted = wanted
+    this.#found = found
+  }
+
+  get full(): boolean {
+    return this.#found.length >= this.#wanted.lines
+  }
+
+  add(page: string, number: number, start: number, end: number): void {
+    if (start < this.#shownTo) return
+    const { text, to } = excerpt(page, start, end, this.#wanted.context)
+    this.#found.push({ page: number, text: text.trim() })
+    this.#shownTo = to
+  }
+}
+
+/** Counts what fits without keeping it: a single letter stands millions of times in a long text. */
+function countIn(text: string, expression: RegExp, onPlace: (start: number, end: number) => void): number {
+  let count = 0
+  expression.lastIndex = 0
+  for (let match = expression.exec(text); match; match = expression.exec(text)) {
+    if (match[0] === '') {
+      expression.lastIndex += 1
+      continue
+    }
+    count += 1
+    onPlace(match.index, match.index + match[0].length)
+  }
+  return count
+}
+
 interface Place {
+  text: string
+  number: number
   start: number
   end: number
 }
 
-function linesOf(page: string, number: number, places: Iterable<Place>, search: Search, found: FoundLine[]): void {
-  let shownTo = -1
-  for (const { start, end } of places) {
-    if (found.length >= search.lines) return
-    if (start < shownTo) continue
-    const { text, to } = excerpt(page, start, end, search.context)
-    found.push({ page: number, text: text.trim() })
-    shownTo = to
+function searchEach(texts: Iterable<string>, search: Search, show: (place: Place, lines: Lines) => void): FoundText {
+  const found: FoundText = { count: 0, pages: [], lines: [] }
+  let number = 0
+  for (const text of texts) {
+    number += 1
+    const lines = new Lines(search, found.lines)
+    const count = countIn(text, search.expression, (start, end) => {
+      if (!lines.full) show({ text, number, start, end }, lines)
+    })
+    if (count === 0) continue
+    found.count += count
+    found.pages.push(number)
   }
+  return found
 }
 
-function placesOf(expression: RegExp, text: string): Place[] {
-  const places: Place[] = []
-  expression.lastIndex = 0
-  for (let match = expression.exec(text); match; match = expression.exec(text)) {
-    if (match[0] === '') expression.lastIndex += 1
-    else places.push({ start: match.index, end: match.index + match[0].length })
-  }
-  return places
-}
-
-/** Searches pages whose keys are kept beside them, and opens the pages themselves only where something was found. */
+/** Searches pages whose keys are kept beside them, and opens the pages themselves only where something is shown. */
 export function searchExact(keys: readonly string[], pagesOf: () => readonly string[], search: Search): FoundText {
-  const found: FoundText = { count: 0, pages: [], lines: [] }
-  for (const [index, key] of keys.entries()) {
-    const places = placesOf(search.expression, key)
-    if (places.length === 0) continue
-    found.count += places.length
-    found.pages.push(index + 1)
-    if (found.lines.length >= search.lines) continue
-    const page = pagesOf()[index] ?? ''
-    const { from } = foldPage(page, true)
-    if (!from) continue
-    linesOf(page, index + 1, places.map(({ start, end }) => ({ start: from[start] ?? 0, end: (from[end - 1] ?? 0) + 1 })), search, found.lines)
-  }
-  return found
+  let pages: readonly string[] | null = null
+  let traced: { number: number; page: string; from: Uint32Array } | null = null
+  return searchEach(keys, search, ({ number, start, end }, lines) => {
+    if (traced?.number !== number) {
+      pages ??= pagesOf()
+      const page = pages[number - 1] ?? ''
+      traced = { number, page, from: foldPage(page, true).from as Uint32Array }
+    }
+    const { page, from } = traced
+    lines.add(page, number, from[start] ?? 0, (from[end - 1] ?? 0) + 1)
+  })
 }
 
-export function searchPages(pages: readonly string[], search: Search): FoundText {
-  const found: FoundText = { count: 0, pages: [], lines: [] }
-  for (const [index, page] of pages.entries()) {
-    const text = wholeWords(page)
-    const places = placesOf(search.expression, text)
-    if (places.length === 0) continue
-    found.count += places.length
-    found.pages.push(index + 1)
-    if (found.lines.length < search.lines) linesOf(text, index + 1, places, search, found.lines)
-  }
-  return found
+function* whole(pages: readonly string[]): Generator<string> {
+  for (const page of pages) yield wholeWords(page)
 }
+
+export const searchPages = (pages: readonly string[], search: Search): FoundText =>
+  searchEach(whole(pages), search, ({ text, number, start, end }, lines) => lines.add(text, number, start, end))

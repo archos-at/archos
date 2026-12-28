@@ -1,20 +1,13 @@
-// Derived from pinned-directory.ts and lib.ts of @modelcontextprotocol/server-filesystem 2.6.0
-// (see LICENSE and NOTICE). Changed: only reads and the one creation this program has, run in a
-// helper process of their own, and files are handed on by identity instead of by descriptor.
-//
-// A path that was checked is resolved again when it is used, and a directory on it swapped for a
-// link in between would lead somewhere else. So the process enters the directory, reads back where
-// it really is, and only then acts on names relative to it: the working directory holds the
-// directory itself, whatever happens to its path. Everything between entering and leaving is
-// synchronous. On Windows the working directory is only a string (and ends at 260 characters), so
-// there the directory is proven before and after by its real path and its file id, which narrows
-// the race without closing it.
+/**
+ * @license Derived from pinned-directory.ts and lib.ts of @modelcontextprotocol/server-filesystem 2.6.0
+ * (see LICENSE and NOTICE). Changed: only reads and the one creation this program has, run in a
+ * helper process of their own, and files are handed on by identity instead of by descriptor.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 
 const onWindows = (): boolean => process.platform === 'win32'
 
-/** What makes a file this file. Opened later, it is only accepted when all four still agree. */
 export interface Identity {
   dev: number
   ino: number
@@ -35,7 +28,6 @@ export class DirectoryChanged extends Error {
   }
 }
 
-// realpath keeps /System/Volumes/Data/... as spelled, getcwd reports the firmlinked path.
 const DATA_VOLUME = '/System/Volumes/Data'
 const withoutDataVolume = (directory: string): string => (directory.startsWith(`${DATA_VOLUME}/`) ? directory.slice(DATA_VOLUME.length) : directory)
 
@@ -56,10 +48,6 @@ function insideOnWindows<T>(directory: string, action: (at: (name: string) => st
   return result
 }
 
-/**
- * Runs `action` in `directory`, a real path, and refuses when the path no longer leads to it.
- * `action` is synchronous and reaches entries through `at`.
- */
 export function inDirectory<T>(directory: string, action: (at: (name: string) => string) => T): T {
   if (onWindows()) return insideOnWindows(directory, action)
   const previous = whereItStands()
@@ -82,17 +70,14 @@ function whereItStands(): string {
 
 export const readDirectoryInPlace = (at: (name: string) => string): fs.Dirent[] => fs.readdirSync(at('.'), { withFileTypes: true })
 
-/** The entry at a real path, described from inside its directory. */
 export function statInPlace(real: string): fs.Stats {
   const name = path.basename(real)
   if (name === '') return fs.lstatSync(real)
   return inDirectory(path.dirname(real), (at) => fs.lstatSync(at(name)))
 }
 
-// Never through a link, and never waiting on a pipe put in a file's place.
 const READ_FLAGS = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0)
 
-/** Opens a file whose identity was read from inside its directory: whatever the path leads to now, it is that file or nothing. */
 export async function openProven(real: string, identity: Identity): Promise<fs.promises.FileHandle> {
   const handle = await fs.promises.open(real, READ_FLAGS)
   try {
@@ -114,21 +99,37 @@ function copyInto(target: number, source: number): void {
   }
 }
 
-/** Creates `name` in `directory` with the content of `from`. Fails with EEXIST rather than touch what is there, and leaves nothing half written. */
-export function createInDirectory(directory: string, name: string, from: string): fs.Stats {
+function nameFinished(draft: string, name: string): void {
+  try {
+    fs.linkSync(draft, name)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw error
+    fs.closeSync(fs.openSync(name, 'wx', 0o666))
+    try {
+      fs.renameSync(draft, name)
+    } catch (failed) {
+      fs.rmSync(name, { force: true })
+      throw failed
+    }
+  }
+}
+
+export function createInDirectory(directory: string, { name, draft, from }: { name: string; draft: string; from: string }): fs.Stats {
   const source = fs.openSync(from, 'r')
   try {
     return inDirectory(directory, (at) => {
-      const target = fs.openSync(at(name), 'wx', 0o666)
+      const target = fs.openSync(at(draft), 'wx', 0o666)
       try {
-        copyInto(target, source)
-        fs.fsyncSync(target)
-        return fs.fstatSync(target)
-      } catch (error) {
-        fs.rmSync(at(name), { force: true })
-        throw error
+        try {
+          copyInto(target, source)
+          fs.fsyncSync(target)
+        } finally {
+          fs.closeSync(target)
+        }
+        nameFinished(at(draft), at(name))
+        return fs.lstatSync(at(name))
       } finally {
-        fs.closeSync(target)
+        fs.rmSync(at(draft), { force: true })
       }
     })
   } finally {

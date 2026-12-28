@@ -1,11 +1,12 @@
 import 'server-only'
+import { randomUUID } from 'node:crypto'
 import { ServiceUnavailableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import type { FileServer, FileServerCallFile } from '@/lib/db/schema/file-servers'
+import type { FileServer, FileServerCall } from '@/lib/db/schema/file-servers'
 import { forgetBlobs } from '@/lib/files/blobs'
 import { untilAnswered } from '@/lib/realtime/until-answered'
 import { insertCall, standingOf, takeCall, type NewCall } from './call-repository'
-import { callFailure, disconnectedMeanwhile, noAnswer, refusedFile, serverAway, tooManyCalls } from './errors'
+import { callFailure, disconnectedMeanwhile, noAnswer, refusedFile, saveUnsettled, serverAway, tooManyCalls } from './errors'
 import { callTopic, serverTopic, wake } from './live'
 import { findServer, isConnected } from './server-repository'
 import type { FileServerTool, ToolResult } from './wire'
@@ -20,17 +21,18 @@ export type Asker = Pick<AuthorizedSession, 'organizationId' | 'userId'>
 export interface Question<Tool extends FileServerTool> {
   tool: Tool
   arguments: Record<string, unknown>
-  files?: NewCall['files']
+  file?: NewCall['file']
   timeoutMs: number
+  /** The same for every call of a question that goes to several folders. */
+  questionId?: string
 }
 
 export interface Answered<Tool extends FileServerTool> {
   result: ToolResult<Tool>
-  files: FileServerCallFile[]
+  sent: Pick<FileServerCall, 'fileId' | 'fileSize' | 'fileSha256'>
 }
 
-export const forgetSent = ({ organizationId }: Pick<Asker, 'organizationId'>, sent: readonly Pick<FileServerCallFile, 'direction' | 'fileId'>[]): Promise<string[]> =>
-  forgetBlobs(organizationId, sent.flatMap(({ direction, fileId }) => (direction === 'upload' && fileId ? [fileId] : [])))
+export const forgetSent = ({ organizationId }: Pick<Asker, 'organizationId'>, fileId: string | null): Promise<string[]> => forgetBlobs(organizationId, fileId ? [fileId] : [])
 
 const awaySince = ({ lastSeenAt }: FileServer): string => lastSeenAt.toISOString()
 
@@ -44,7 +46,7 @@ export async function ask<Tool extends FileServerTool>(asker: Asker, server: Fil
   const deadlineAt = new Date(Date.now() + question.timeoutMs)
   const placed = await insertCall(
     asker,
-    { serverId: server.id, askedBy: asker.userId, tool: question.tool, arguments: question.arguments, files: question.files, deadlineAt },
+    { serverId: server.id, askedBy: asker.userId, tool: question.tool, arguments: question.arguments, questionId: question.questionId ?? randomUUID(), file: question.file, deadlineAt },
     MOST_WAITING
   )
   if (placed === 'too_many') throw tooManyCalls()
@@ -64,11 +66,12 @@ export async function ask<Tool extends FileServerTool>(asker: Asker, server: Fil
   })
   const taken = await takeCall(asker, placed)
   if (!taken) throw disconnectedMeanwhile()
-  if (taken.content !== null && !signal?.aborted) return { result: JSON.parse(taken.content) as ToolResult<Tool>, files: taken.files }
-  await forgetSent(asker, taken.files)
-  const refused = taken.files.find((file) => file.refused !== null)?.refused
-  if (refused) throw refusedFile(refused)
-  if (taken.error) throw callFailure(taken.error)
+  const { call } = taken
+  if (taken.content !== null && (!signal?.aborted || call.tool === 'save')) return { result: JSON.parse(taken.content) as ToolResult<Tool>, sent: call }
+  if (call.tool === 'send') await forgetSent(asker, call.fileId)
+  if (call.fileRefused) throw refusedFile(call.fileRefused)
+  if (call.error) throw callFailure(call.error)
+  if (call.tool === 'save' && call.status === 'running') throw saveUnsettled()
   if (signal?.aborted) throw new ServiceUnavailableError('Nobody waited for the answer of the office’s server any more.')
   if (ended === 'away') throw serverAway(server.name, awaySince(await lastWordOf(asker, server)))
   throw noAnswer(server.name)

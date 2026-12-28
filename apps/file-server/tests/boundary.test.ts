@@ -1,6 +1,6 @@
-import { lstatSync, mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import fs, { lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { DirectoryChanged, createInDirectory, identityOf, inDirectory, openProven, readDirectoryInPlace, statInPlace } from '../src/folders/anchored.ts'
 import { liesInside } from '../src/folders/path-rules.ts'
 import { walk } from '../src/folders/walk.ts'
@@ -55,9 +55,9 @@ describe('links', () => {
     expect((await call('grep', { folder: 'Projekte/Lindengasse', pattern: SECRET })).total).toBe(0)
     await expect(call('list', { folder: 'Projekte/Lindengasse', path: 'Nachbar' })).rejects.toMatchObject(failsWith('refused'))
     await expect(call('list', { folder: 'Projekte/Lindengasse/Nachbar' })).rejects.toMatchObject(failsWith('refused'))
-    const sent = await call('send', { folder: 'Projekte/Lindengasse', files: [{ path: 'nachbar.txt', index: 0 }], max_bytes: 100 }, { transfer: { upload: () => Promise.reject(new Error('nothing may be sent')), download: () => Promise.reject(new Error('')) } })
-    expect(sent.files).toMatchObject([{ problem: 'refused' }])
-    await expect(call('save', { folder: 'Projekte/Lindengasse', path: 'Nachbar/neu.txt', index: 0, size: 0, sha256: '0'.repeat(64) }, { transfer: { upload: async () => {}, download: () => Promise.reject(new Error('')) } })).rejects.toMatchObject(failsWith('refused'))
+    const sent = await call('send', { folder: 'Projekte/Lindengasse', path: 'nachbar.txt', max_bytes: 100 }, { transfer: { upload: () => Promise.reject(new Error('nothing may be sent')), download: () => Promise.reject(new Error('')) } })
+    expect(sent).toEqual({ path: 'nachbar.txt', problem: 'refused' })
+    await expect(call('save', { folder: 'Projekte/Lindengasse', path: 'Nachbar/neu.txt', size: 0, sha256: '0'.repeat(64) }, { transfer: { upload: async () => {}, download: () => Promise.reject(new Error('')) } })).rejects.toMatchObject(failsWith('refused'))
   })
 
   it('are followed inside the folder, without going round in circles', async () => {
@@ -99,7 +99,7 @@ describe.skipIf(process.platform === 'win32')('a folder that is swapped for a li
     expect(() => inDirectory(real, readDirectoryInPlace)).toThrow(DirectoryChanged)
     expect(() => statInPlace(path.join(real, 'a.txt'))).toThrow(DirectoryChanged)
     writeFileSync(path.join(root, 'neu'), 'neu')
-    expect(() => createInDirectory(real, 'neu.txt', path.join(root, 'neu'))).toThrow(DirectoryChanged)
+    expect(() => createInDirectory(real, { name: 'neu.txt', draft: 'neu.tmp', from: path.join(root, 'neu') })).toThrow(DirectoryChanged)
     expect(lstatSync(path.join(root, 'out/neu.txt'), { throwIfNoEntry: false })).toBeUndefined()
   })
 
@@ -118,7 +118,7 @@ describe.skipIf(process.platform === 'win32')('a folder that is swapped for a li
     const seen: string[] = []
     const unopened: string[] = []
     await walk({
-      folder, start: folder, shown: '', depth: 20, stats: true,
+      folder: { real: folder, hides: () => false }, start: folder, shown: '', depth: 20, stats: true,
       onFile: ({ shown }) => {
         seen.push(shown)
         if (shown !== 'a/1.txt') return
@@ -171,4 +171,18 @@ it('keeps the recycle bin to itself', async () => {
   writeFileSync(path.join(projects, 'Lindengasse/#recycle/weg.txt'), SECRET)
   expect((await call('glob', { folder: 'Projekte/Lindengasse', pattern: '**' })).total).toBe(2)
   await expect(call('list', { folder: 'Projekte/Lindengasse', path: '#recycle' })).rejects.toMatchObject(failsWith('not_found'))
+})
+
+it('replaces nothing and leaves nothing half done on a disk that gives a file no second name', () => {
+  const linking = vi.spyOn(fs, 'linkSync').mockImplementation(() => {
+    throw Object.assign(new Error('not here'), { code: 'EPERM' })
+  })
+  onTestFinished(() => linking.mockRestore())
+  const root = temporaryFolder()
+  put(root, { 'in/da.txt': 'alt', neu: 'neu' })
+  const create = (name: string) => createInDirectory(path.join(root, 'in'), { name, draft: 'x.tmp', from: path.join(root, 'neu') })
+  expect(create('b.txt').size).toBe(3)
+  expect(() => create('da.txt')).toThrow(expect.objectContaining({ code: 'EEXIST' }))
+  expect(readdirSync(path.join(root, 'in')).map((name) => [name, readFileSync(path.join(root, 'in', name), 'utf8')])).toEqual([['b.txt', 'neu'], ['da.txt', 'alt']])
+  expect(linking).toHaveBeenCalledTimes(2)
 })

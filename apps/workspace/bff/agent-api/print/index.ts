@@ -18,6 +18,7 @@ export { ANSWER_PAGE, type DoorCall, callOfRoute } from './call'
 export { oneLine, quoted } from './cell'
 export { describedText, foundText } from './operations'
 export { type Receipt, recordHolding } from './receipt'
+export { KEEP_TO_CITE } from './server-files'
 
 export interface Asked {
   readonly call: DoorCall
@@ -100,7 +101,7 @@ export function printServerAnswer(asked: Asked, body: Row): string {
 
 export function printServerMounts(folders: readonly object[]): string {
   const { lead, blocks } = mountsSection(folders as readonly Row[])
-  return ['On the office’s own server, linked to this project (list, glob, grep and read them by these paths):', lead, ...blocks].join('\n')
+  return ['Not searched here: these folders of the office’s own server, linked to this project. grep, glob, list and read them with files-browse by these paths:', lead, ...blocks].join('\n')
 }
 
 const VALUE_REST = 'The rest of the value is not shown. Return less, or write it to a file under /workspace.'

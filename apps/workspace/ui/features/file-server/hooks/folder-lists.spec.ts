@@ -1,12 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-const api = vi.hoisted(() => ({ linkServerFolder: vi.fn(), listFoldersToLink: vi.fn() }))
-vi.mock('@/adapters/api/file-server-client', () => api)
+vi.mock('@/adapters/api/file-server-client', () => ({ listFoldersToLink: vi.fn() }))
 
 import type { FoldersToLink } from '@/lib/file-server/wire'
-import { ARCHIVE_FOLDERS, folderToLink, PROJECT_FOLDERS, SHARED_FOLDERS } from '../fixtures'
+import { ARCHIVE_FOLDERS, PROJECT_FOLDERS, SHARED_FOLDERS } from '../fixtures'
 import { listGroups } from './use-folders-to-link'
-import { linkAll } from './use-linking'
 
 const answer = (path: string, folders: FoldersToLink['folders'], complete = true): FoldersToLink => ({ serverId: 's', serverName: 'SRV', path, folders, complete })
 
@@ -28,26 +26,5 @@ describe('the start of the list', () => {
 
   it('shows an opened folder as it is', async () => {
     expect((await listGroups('Projekte', ask())).groups).toEqual([{ within: null, folders: PROJECT_FOLDERS }])
-  })
-})
-
-describe('linking many folders', () => {
-  beforeEach(() => vi.clearAllMocks())
-
-  it('asks a few at a time, and one that fails holds up none of the others', async () => {
-    let open = 0
-    let most = 0
-    api.linkServerFolder.mockImplementation(async (_project: string, { folder }: { folder: string }) => {
-      most = Math.max(most, (open += 1))
-      await new Promise((resolve) => setTimeout(resolve, 1))
-      open -= 1
-      if (folder.endsWith('7')) throw new Error('no')
-      return { folders: [] }
-    })
-    const links = Array.from({ length: 20 }, (_, at) => ({ folder: folderToLink(`Projekte/${at}`).folder, project: { id: `p${at}`, name: `P${at}` } }))
-    const { linked, failed } = await linkAll('server-1', links)
-    expect(most).toBe(4)
-    expect(failed.map(({ folder }) => folder)).toEqual(['Projekte/7', 'Projekte/17'])
-    expect(linked).toHaveLength(18)
   })
 })

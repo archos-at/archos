@@ -74,7 +74,7 @@ export function toolArguments(how: Browsing, question: Given): Record<string, un
 }
 
 export function pathsAsked({ path, paths }: Given): string[] {
-  const all = [path, ...(Array.isArray(paths) ? paths : [])].filter((one): one is string => typeof one === 'string' && one.trim() !== '').map((one) => one.trim())
+  const all = [path, ...(Array.isArray(paths) ? paths : [])].filter((one): one is string => typeof one === 'string' && one.trim() !== '')
   return [...new Set(all)]
 }
 

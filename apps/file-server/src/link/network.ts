@@ -15,7 +15,6 @@ export interface Ask {
   method: string
   headers?: Record<string, string>
   body?: string | Outgoing
-  /** How long the line may be silent. */
   silentMs: number
   signal?: AbortSignal
 }
@@ -30,7 +29,6 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 const NEVER_THROUGH_PROXY = 'localhost,127.0.0.1,::1'
 const CERTIFICATE_FAULTS = /^(CERT_|UNABLE_TO_|SELF_SIGNED|DEPTH_ZERO|ERR_TLS_CERT)/
 
-/** The workspace's address as scheme and host. Only https, or http on this computer. */
 export function workspaceOrigin(written: string): string {
   const address = /^[a-z]+:\/\//i.test(written.trim()) ? written.trim() : `https://${written.trim()}`
   if (!URL.canParse(address)) throw new Problem('address', { address: written })

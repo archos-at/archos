@@ -19,6 +19,8 @@ it.each([
   ['*Türliste*', 'TUERLISTE.xlsx'],
   ['a+b (1).pdf', 'a+b (1).pdf'],
   ['[offen.pdf', '[offen.pdf'],
+  ['?😀[😀🙂]*.pdf', 'a😀🙂.pdf'],
+  ['{S-{1,2}*,*.dwg}', 'S-2 alt.pdf'],
 ])('%s fits %s', (pattern, at) => expect(fits(pattern, at)).toBe(true))
 
 it.each([
@@ -28,3 +30,10 @@ it.each([
   ['?.pdf', 'ab.pdf'],
   ['*neue*', 'neu.pdf'],
 ])('%s does not fit %s', (pattern, at) => expect(fits(pattern, at)).toBe(false))
+
+it.each(['*?*?*?*?*?*?*?*?#', '*a*a*a*a*a*a*a*a*a*a#', '**/**/**/**/**/**/a#', '{a,aa}{a,aa}{a,aa}{a,aa}{a,aa}{a,aa}{a,aa}{a,aa}*{a*,*a}*#', '*tue*tue*tue*tue*tue*tue*#'])('%s is done with a long name at once', (pattern) => {
+  const matcher = namePattern(pattern)
+  const began = performance.now()
+  for (const name of ['a'.repeat(240), 'a/'.repeat(120), 'tüe'.repeat(80)]) expect(matcher.matches(name, name)).toBe(false)
+  expect(performance.now() - began).toBeLessThan(200)
+})

@@ -1,6 +1,5 @@
-import { appendFileSync, renameSync, rmSync, statSync } from 'node:fs'
-import { join } from 'node:path'
-import { privateFolder } from '../config/private-file.ts'
+import { appendFileSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
 const FILE_BYTES = 5_000_000
 const FILES_KEPT = 5
@@ -28,7 +27,7 @@ export const logLine = (event: string, details: Record<string, LogValue> = {}, n
 
 /** One line of JSON per event. What a file is called, what is in it and what opens the connection never gets here. */
 export function openLog(path: string, { fileBytes = FILE_BYTES, kept = FILES_KEPT }: { fileBytes?: number; kept?: number } = {}): Log {
-  privateFolder(join(path, '..'))
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
   let size = sizeOf(path)
   return (event, details) => {
     const line = logLine(event, details)

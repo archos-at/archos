@@ -1,4 +1,4 @@
-import { foldedPattern, foldName } from './names.ts'
+import { foldName, lettersOf } from './names.ts'
 
 export class BadPattern extends Error {}
 
@@ -26,52 +26,144 @@ function choices(inner: string): string[] {
   return [...parts, inner.slice(from)]
 }
 
-function characterClass(inner: string): string {
-  const refused = /^[!^]/.test(inner)
-  const members = inner.slice(refused ? 1 : 0).replace(/[\\\]^[]/g, '\\$&')
-  return refused ? `[^/${members}]` : `[${members}]`
+type Takes = (character: string) => boolean
+
+/** A point in a pattern: the character that may stand here, and where it goes on, with it (`then`) or without one (`or`). */
+interface Point {
+  takes: Takes | null
+  then: Point | null
+  or: Point[]
 }
 
-function translate(pattern: string): string {
-  let source = ''
+type Piece = (after: Point) => Point
+
+const one = (takes: Takes): Piece => (after) => ({ takes, then: after, or: [] })
+const inTurn = (pieces: readonly Piece[]): Piece => (after) => pieces.reduceRight((next, piece) => piece(next), after)
+const either = (ways: readonly Piece[]): Piece => (after) => ({ takes: null, then: null, or: ways.map((way) => way(after)) })
+const many = (takes: Takes): Piece => (after) => {
+  const point: Point = { takes, then: null, or: [after] }
+  point.then = point
+  return point
+}
+const anyFolders: Piece = (after) => {
+  const start: Point = { takes: null, then: null, or: [after] }
+  start.or.push(inTurn([many(inName), one(isSlash)])(start))
+  return start
+}
+
+const isSlash: Takes = (character) => character === '/'
+const inName: Takes = (character) => character !== '/'
+const wordingOf = (folded: string): Piece[] => lettersOf(folded).map((forms) => either(forms.map((form) => inTurn([...form].map((letter) => one((character) => character === letter))))))
+
+function oneOf(inner: string): Takes {
+  const refused = /^[!^]/.test(inner)
+  const members = inner.slice(refused ? 1 : 0).replace(/[\\\]^[]/g, '\\$&')
+  const expression = new RegExp(refused ? `[^/${members}]` : `[${members}]`, 'u')
+  return (character) => expression.test(character)
+}
+
+function piecesOf(pattern: string): Piece[] {
+  const pieces: Piece[] = []
   let wording = ''
-  const flush = (): void => {
-    source += foldedPattern(wording)
+  const add = (piece: Piece): void => {
+    pieces.push(...wordingOf(wording), piece)
     wording = ''
   }
   for (let index = 0; index < pattern.length; index += 1) {
     const character = pattern[index] as string
     if (character === '*') {
-      flush()
-      if (pattern[index + 1] !== '*') source += '[^/]*'
+      if (pattern[index + 1] !== '*') add(many(inName))
       else {
         while (pattern[index + 1] === '*') index += 1
         if (pattern[index + 1] === '/') {
-          source += '(?:[^/]*/)*'
+          add(anyFolders)
           index += 1
-        } else source += '.*'
+        } else add(many(() => true))
       }
-    } else if (character === '?') {
-      flush()
-      source += '[^/]'
-    } else if (character === '[' && pattern.indexOf(']', index + 2) > 0) {
-      flush()
+    } else if (character === '?') add(one(inName))
+    else if (character === '[' && pattern.indexOf(']', index + 2) > 0) {
       const end = pattern.indexOf(']', index + 2)
-      source += characterClass(pattern.slice(index + 1, end))
+      add(one(oneOf(pattern.slice(index + 1, end))))
       index = end
     } else if (character === '{' && closing(pattern, index, '{', '}') > 0) {
-      flush()
       const end = closing(pattern, index, '{', '}')
-      source += `(?:${choices(pattern.slice(index + 1, end)).map(translate).join('|')})`
+      add(either(choices(pattern.slice(index + 1, end)).map((choice) => inTurn(piecesOf(choice)))))
       index = end
     } else wording += character
   }
-  flush()
-  return source
+  return [...pieces, ...wordingOf(wording)]
+}
+
+interface Reached {
+  points: Point[]
+  lost: boolean
+  atEnd: boolean
+  by: (Reached | undefined)[]
+}
+
+const MOST_REMEMBERED = 2000
+
+/** Goes through a name once, at all points of the pattern together: no name and no pattern makes it try again from the start. */
+class Matcher {
+  readonly #end: Point = { takes: null, then: null, or: [] }
+  readonly #first: Point
+  readonly #numbers = new Map<Point, number>()
+  readonly #remembered = new Map<string, Reached>()
+  #start: Reached
+
+  constructor(pattern: string) {
+    this.#first = inTurn(piecesOf(pattern))(this.#end)
+    this.#start = this.#reach([this.#first])
+  }
+
+  matches(name: string): boolean {
+    if (this.#remembered.size > MOST_REMEMBERED) {
+      this.#remembered.clear()
+      this.#start = this.#reach([this.#first])
+    }
+    let reached = this.#start
+    for (let index = 0; index < name.length; index += 1) {
+      let code = name.charCodeAt(index)
+      if (code >= 0xd800 && code < 0xdc00) {
+        code = name.codePointAt(index) as number
+        if (code > 0xffff) index += 1
+      }
+      let next = reached.by[code]
+      if (next === undefined) {
+        next = this.#after(reached, String.fromCodePoint(code))
+        reached.by[code] = next
+      }
+      if (next.lost) return false
+      reached = next
+    }
+    return reached.atEnd
+  }
+
+  #after({ points }: Reached, character: string): Reached {
+    return this.#reach(points.flatMap(({ takes, then }) => (takes?.(character) && then ? [then] : [])))
+  }
+
+  #reach(from: Point[]): Reached {
+    const found = new Set(from)
+    for (const { or } of found) for (const point of or) found.add(point)
+    const points = [...found].filter((point) => point.takes !== null || point === this.#end)
+    const key = points.map((point) => this.#numberOf(point)).sort((a, b) => a - b).join()
+    let reached = this.#remembered.get(key)
+    if (!reached) {
+      reached = { points, lost: points.length === 0, atEnd: found.has(this.#end), by: [] }
+      this.#remembered.set(key, reached)
+    }
+    return reached
+  }
+
+  #numberOf(point: Point): number {
+    const number = this.#numbers.get(point) ?? this.#numbers.size
+    this.#numbers.set(point, number)
+    return number
+  }
 }
 
 export interface NamePattern {
-  /** `path` is relative, with forward slashes. */
   matches(path: string, name: string): boolean
 }
 
@@ -80,11 +172,11 @@ export function namePattern(written: string): NamePattern {
   const pattern = foldName(written.trim()).replace(/^\.\//, '')
   if (pattern === '') throw new BadPattern('The pattern is empty.')
   const anchored = pattern.includes('/')
-  let expression: RegExp
+  let matcher: Matcher
   try {
-    expression = new RegExp(`^(?:${translate(pattern.replace(/^\/+/, ''))})$`, 'su')
+    matcher = new Matcher(pattern.replace(/^\/+/, ''))
   } catch (error) {
     throw new BadPattern(`The pattern “${written}” cannot be read: ${(error as Error).message}`)
   }
-  return { matches: (path, name) => expression.test(foldName(anchored ? path : name)) }
+  return { matches: (path, name) => matcher.matches(foldName(anchored ? path : name)) }
 }

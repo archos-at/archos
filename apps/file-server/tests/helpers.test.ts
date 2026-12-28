@@ -91,7 +91,7 @@ it('ends by itself once it is stopped', () => {
   const root = temporaryFolder()
   put(root, { 'P/a.txt': 'Tür' })
   const script = `const { start } = await import(${JSON.stringify(new URL('../src/server.ts', import.meta.url).href)})
-const server = start({ folders: [{ name: 'P', path: ${JSON.stringify(path.join(root, 'P'))}, saves: false }], dataFolder: ${JSON.stringify(path.join(root, 'data'))}, readAhead: false })
+const server = start({ folders: [{ name: 'P', path: ${JSON.stringify(path.join(root, 'P'))}, saves: false }], hidden: [], dataFolder: ${JSON.stringify(path.join(root, 'data'))}, readAhead: false })
 await server.callTool('grep', { folder: 'P', pattern: 'tuer' })
 await server.stop()
 console.log('stopped')`

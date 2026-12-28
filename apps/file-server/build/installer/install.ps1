@@ -83,12 +83,14 @@ try {
     $client.DownloadFile("$address/$file", $program)
     if ((Get-FileHash $program -Algorithm SHA256).Hash -ne $expected) { throw $words.otherFile }
 
+    $env:FILE_SERVER_INSTALLS_NEXT = 'yes'
     if ($Code) {
         if (-not (Connect-Server $program $Code $Folder)) { throw $words.notConnected }
     } else {
         & $program status --json | Out-Null
-        # 0 connected, 4 connected but the service does not run, 5 the workspace cannot be reached now.
-        if ($LASTEXITCODE -notin 0, 4, 5) {
+        # 0 connected, 4 connected but the service does not run, 5 the workspace cannot be reached now, 3 not connected.
+        if ($LASTEXITCODE -notin 0, 3, 4, 5) { throw $words.notConnected }
+        if ($LASTEXITCODE -eq 3) {
             if (-not $Folder -and (& $program folders list --json | Out-String).Trim() -eq '[]') { $Folder = Read-Folders }
             $connected = $false
             foreach ($try in 1..3) {
@@ -106,6 +108,7 @@ try {
     & $program @install
     if ($LASTEXITCODE -ne 0) { throw $words.notInstalled }
 } finally {
+    Remove-Item Env:FILE_SERVER_INSTALLS_NEXT -ErrorAction SilentlyContinue
     Remove-Item Env:FILE_SERVER_PASSWORD -ErrorAction SilentlyContinue
     Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
 }

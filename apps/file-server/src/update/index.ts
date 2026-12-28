@@ -11,7 +11,7 @@ import { type Answer, Network, readJson } from '../link/network.ts'
 import { type Log, noLog } from '../link/log.ts'
 import { type Artifact, laterThan, offeredProgram, type Offer, offerSchema, PINNED_KEYS, type ReleaseKeys, Untrusted } from './release.ts'
 import { askForRestart, isSupervised } from './supervised.ts'
-import { folderFor, hasFailed, programOf, tryVersion } from './versions.ts'
+import { folderFor, hasFailed, keepRelease, programOf, tryVersion } from './versions.ts'
 
 export { followSupervisor, reportIn } from './supervised.ts'
 
@@ -70,12 +70,13 @@ async function take(offer: Offer, { folder, keys }: { folder: string; keys: Rele
   const draft = `${target}.part`
   try {
     const release = safeAddress(offer.url)
-    const program = offeredProgram(offer, await readJson(await get(network, release)), { keys })
+    const { program, envelope } = offeredProgram(offer, await readJson(await get(network, release)), { keys })
     folderFor(folder, offer.version)
     await fetchProgram(await get(network, new URL(program.file, release)), program, draft)
     renameSync(draft, target)
     await runsHere(target, offer.version)
-    tryVersion(folder, { version: offer.version, sha256: program.sha256 })
+    keepRelease(folder, offer.version, envelope)
+    tryVersion(folder, offer.version)
   } finally {
     rmSync(draft, { force: true })
     network.close()

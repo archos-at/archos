@@ -41,8 +41,8 @@ try {
   const folder = 'Projekte/2024_017 Größenstraße'
   const { files } = (await answered('grep', { folder, pattern: 'Tür T04' })).result as { files: { path: string }[] }
   assert.deepEqual(files.map(({ path }) => path), ['Protokoll Übergabe.txt'])
-  const { id } = await answered('send', { folder, files: [{ path: 'Protokoll Übergabe.txt', index: 0 }], max_bytes: 1_000_000 })
-  assert.deepEqual(workspace.received.get(`${id}/0`), minutes)
+  const { id } = await answered('send', { folder, path: 'Protokoll Übergabe.txt', max_bytes: 1_000_000 })
+  assert.deepEqual(workspace.received.get(id), minutes)
   assert.equal(engine('exec', name, '/file-server', 'status', '--json').includes('"state": "connected"'), true)
 
   const before = workspace.syncs.length

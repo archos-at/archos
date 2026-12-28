@@ -7,7 +7,6 @@ import contract from '../../../../contracts/file-server-release.json'
 import { InProcessStore, setCacheStore } from '@/lib/cache'
 import { currentRelease, installerAddress, listInstallers, offeredUpdate, verifiedManifest } from './release'
 import { FILE_SERVER_RELEASE_KEYS } from './release-keys'
-import { isLaterVersion } from './versions'
 
 const { example, offer } = contract
 const ADDRESS = offer.example.url
@@ -59,13 +58,4 @@ describe('a release of the program, signed by the build', () => {
     expect(fetcher).not.toHaveBeenCalled()
     expect(await currentRelease(source({ fetcher: async () => Promise.reject(new Error('offline')) }))).toBeNull()
   })
-})
-
-describe('versions', () => {
-  it.each([
-    ['0.1.0.148', '0.1.0', true],
-    ['0.1.10', '0.1.9', true],
-    ['0.1', '0.1.0', false],
-    ['1.0', 'x', false],
-  ])('%s after %s: %s', (one, other, later) => expect(isLaterVersion(one, other)).toBe(later))
 })

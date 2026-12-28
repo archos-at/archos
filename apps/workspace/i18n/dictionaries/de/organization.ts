@@ -130,7 +130,7 @@ export const organization: typeof en.organization = {
     nameWithheld: 'Name ausgeblendet: Sie dürfen diesen Ordner nicht lesen',
     version: 'Version {id}',
     empty: 'Für diese Filter ist nichts protokolliert.',
-    emptyHint: 'Downloads werden überall protokolliert, das Öffnen eines Dokuments nur in Ordnern mit eigener Zugriffsliste.',
+    emptyHint: 'Downloads werden überall protokolliert, das Öffnen eines Dokuments nur in Ordnern mit eigener Zugriffsliste. Von Ihrem Server wird jede gelesene Datei protokolliert.',
     loadError: 'Das Download-Protokoll konnte nicht geladen werden. Es wurde nichts angezeigt und nichts als gelesen vermerkt.',
     loadMore: 'Ältere Einträge anzeigen',
     loading: 'Wird geladen…',

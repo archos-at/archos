@@ -98,8 +98,8 @@ async function answersEverything(): Promise<void> {
   assert.deepEqual(listed.entries.map(({ path }) => path), [[...longPath, 'Türliste Obergeschoß.txt'].join('/')])
   const found = (await answered('grep', { folder, pattern: 'Tür T04', output_mode: 'content' })).result as { files: { path: string }[] }
   assert.deepEqual(found.files.map(({ path }) => path).sort(), [[...longPath, 'Türliste Obergeschoß.txt'].join('/'), 'Protokoll Übergabe.txt'].sort())
-  const { id } = await answered('send', { folder, files: [{ path: 'Protokoll Übergabe.txt', index: 0 }], max_bytes: 1_000_000 })
-  assert.deepEqual(workspace.received.get(`${id}/0`), minutes)
+  const { id } = await answered('send', { folder, path: 'Protokoll Übergabe.txt', max_bytes: 1_000_000 })
+  assert.deepEqual(workspace.received.get(id), minutes)
 }
 
 /** Looked at the whole time: nothing in here may ever start more and more of itself. */

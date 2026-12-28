@@ -138,7 +138,6 @@ async function accessToken(user, lifetime) {
     .sign(await jose.importJWK(jwk, 'RS256'))
 }
 
-/** What a person's own client, such as Claude, sends to /api/mcp after it signed in through AuthKit. */
 async function clientToken(user) {
   const jwk = await signingKey()
   return new jose.SignJWT({ org_id: ORG.id, client_id: 'local-stack-client', scope: 'openid profile email offline_access' })

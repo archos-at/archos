@@ -1,11 +1,12 @@
 import { hostname } from 'node:os'
 import { type Connection, readConfig, type SharedFolder, writeConfig } from '../config/config.ts'
+import { machineId } from '../config/machine.ts'
 import { Problem } from '../config/problem.ts'
 import { PROGRAM_VERSION } from '../config/product.ts'
 import { Network, trustSystemCertificates, workspaceOrigin } from './network.ts'
 import { proxyFor, proxyFromEnvironment } from './system-proxy.ts'
 import { platformOf, readableCode } from './wire.ts'
-import { introduce, Workspace } from './workspace.ts'
+import { introduce, Revoked, Workspace } from './workspace.ts'
 
 export interface ConnectOptions {
   dataFolder: string
@@ -29,6 +30,7 @@ export async function connectServer({ dataFolder, workspace, code, folders }: Co
   trustSystemCertificates()
   const introduction = {
     code: readable,
+    machine: machineId(dataFolder),
     name: serverName(),
     platform: platformOf(process.platform),
     version: PROGRAM_VERSION,
@@ -36,7 +38,7 @@ export async function connectServer({ dataFolder, workspace, code, folders }: Co
   }
   const { token, organizationName, proxy } = await throughProxyOrNot(origin, before.proxy, (network) => introduce(network, origin, introduction))
   const connection: Connection = { workspace: origin, token, organizationName, connectedAt: new Date().toISOString() }
-  writeConfig(dataFolder, { connection, folders: [...folders], proxy })
+  writeConfig(dataFolder, { ...before, connection, folders: [...folders], proxy })
   if (before.connection) await leaveQuietly(before.connection, before.proxy)
   return connection
 }
@@ -63,8 +65,8 @@ async function leaveQuietly({ workspace, token }: Connection, proxy: string | nu
   try {
     await new Workspace(network, workspace, token).leave()
     return true
-  } catch {
-    return false
+  } catch (error) {
+    return error instanceof Revoked
   } finally {
     network.close()
   }

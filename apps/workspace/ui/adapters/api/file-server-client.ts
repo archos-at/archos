@@ -1,3 +1,4 @@
+import type { FolderLink, LinkedAtOnce } from '@/lib/file-server/folder-links'
 import type {
   FileServerCode,
   FileServersView,
@@ -72,6 +73,9 @@ export const listLinkedFolders = (projectId: string, signal?: AbortSignal): Prom
 
 export const linkServerFolder = (projectId: string, link: LinkRequest): Promise<LinkedFolders> =>
   read(`${projectPath(projectId)}/server-folders`, { method: 'PUT', body: link })
+
+export const linkServerFolders = (serverId: string, links: readonly FolderLink[]): Promise<LinkedAtOnce> =>
+  read(`${SERVERS_PATH}/${encodeURIComponent(serverId)}/links`, { method: 'POST', body: { links } })
 
 export const unlinkServerFolder = (projectId: string, link: LinkRequest): Promise<LinkedFolders> =>
   read(`${projectPath(projectId)}/server-folders`, { method: 'DELETE', body: link })

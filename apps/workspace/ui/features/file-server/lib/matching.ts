@@ -14,7 +14,6 @@ export const isMatchView = (view: string): view is MatchView => MATCH_VIEWS.some
 
 const SURE = 0.5
 
-/** The likely project, unless a second one is just as likely: then a person has to look. */
 export function suggestedProject({ likely }: FolderToLink): ProjectChoice | null {
   const [first, second] = [...likely].sort((a, b) => b.score - a.score)
   if (!first || first.score < SURE || first.score === second?.score) return null
@@ -33,7 +32,6 @@ export function chosenProject(folder: FolderToLink, choices: Choices): ProjectCh
 export const isOpenIn = (folder: FolderToLink, view: Exclude<MatchView, 'linked'>): boolean =>
   !isLinked(folder) && (view === 'open' || suggestedProject(folder) === null)
 
-/** The links as they are now, over the ones a listing came with. */
 export const withLinks = (folders: readonly FolderToLink[], links: FileServerView['links']): FolderToLink[] =>
   folders.map((folder) => ({
     ...folder,
@@ -43,20 +41,11 @@ export const withLinks = (folders: readonly FolderToLink[], links: FileServerVie
 /** A shared folder that holds the projects is opened; one that is a project itself, or was linked as a whole, stands as it is. */
 export const holdsProjects = (shared: FolderToLink): boolean => !isLinked(shared) && suggestedProject(shared) === null
 
-const fold = (text: string): string => text.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '')
-
-export const matchesQuery = (query: string, ...texts: readonly string[]): boolean => {
-  const wanted = fold(query).split(/\s+/).filter(Boolean)
-  const own = fold(texts.join(' '))
-  return wanted.every((word) => own.includes(word))
-}
-
 export interface LinkToMake {
   folder: string
   project: ProjectChoice
 }
 
-/** Everything one press links: what is chosen in the open list, and what was picked in folders looked into before. */
 export function linksToMake(folders: readonly FolderToLink[], choices: Choices): LinkToMake[] {
   const here = folders.flatMap((folder): LinkToMake[] => {
     const project = chosenProject(folder, choices)
@@ -67,7 +56,6 @@ export function linksToMake(folders: readonly FolderToLink[], choices: Choices):
   return [...here, ...elsewhere]
 }
 
-/** For one project: the folders that look like its own, the likeliest first. */
 export function likelyFor(projectId: string, folders: readonly FolderToLink[]): FolderToLink[] {
   const scoreOf = ({ likely }: FolderToLink): number => likely.find((one) => one.projectId === projectId)?.score ?? 0
   return folders

@@ -10,6 +10,6 @@ export const fileServerTopic = (organizationId: string): string => `rt:file-serv
 export const fileServerEventSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('file-server.servers') }),
   z.object({ kind: z.literal('file-server.reading') }),
-  z.object({ kind: z.literal('file-server.links'), projectId: z.string() }),
+  z.object({ kind: z.literal('file-server.links') }),
 ])
 export type FileServerEvent = z.infer<typeof fileServerEventSchema>

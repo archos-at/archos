@@ -17,7 +17,7 @@ export async function placeProgram({ program, dataFolder }: Places): Promise<voi
   if (!isSea()) throw new Problem('not_installable')
   const there = existsSync(program)
   const other = there ? await versionOf(program) : null
-  if (!there || !laterThan(readVersions(dataFolder).current?.version ?? '0.0', PROGRAM_VERSION)) rmSync(versionsFolder(dataFolder), { recursive: true, force: true })
+  if (!there || !laterThan(readVersions(dataFolder).current ?? '0.0', PROGRAM_VERSION)) rmSync(versionsFolder(dataFolder), { recursive: true, force: true })
   if (process.execPath === program || (other && laterThan(other, PROGRAM_VERSION))) return
   mkdirSync(dirname(program), { recursive: true, mode: 0o755 })
   const draft = `${program}.new`

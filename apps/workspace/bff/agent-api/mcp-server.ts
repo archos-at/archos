@@ -59,6 +59,7 @@ import { SCRIPT_READ, SCRIPT_RUN, SCRIPT_RUN_TOOL, type ScriptCall, offersScript
 import { namingOneTool } from './call-text'
 import { SCRIPT_READ_TOOL } from './script-read'
 import { configuredAppOrigin } from '@/lib/app-origin'
+import { isFileServerEnabled } from '@/lib/authz/feature-flags'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { offersRunTasks } from './run-tasks'
 import { runAsTask } from './script-tasks'
@@ -81,6 +82,8 @@ export const MCP_INSTRUCTIONS = [
   IDEMPOTENCY_KEY_DESCRIPTION,
 ].join(' ') + `\n\n${CAPABILITY_LIST}`
 
+export const OFFICE_SERVER_INSTRUCTION = 'files-browse `/server/`: the office’s server. Keep what you cite: document-upload `as: server`.'
+
 export const CODE_MODE_FIRST = `More than one call? Write one ${SCRIPT_READ} or ${SCRIPT_RUN} script.`
 
 export const PLATFORM_MCP_INSTRUCTIONS = [
@@ -93,6 +96,8 @@ export const PLATFORM_MCP_INSTRUCTIONS = [
   IDEMPOTENCY_KEY_DESCRIPTION,
   'A refusal names its reason, its HTTP status and its code.',
 ].join(' ')
+
+const offersOfficeServer = (principal: AgentPrincipal): boolean => doorOfPrincipal(principal) === 'office' && isFileServerEnabled(principal.session)
 
 const SERVER_IDENTITY: Readonly<Record<AgentDoor, { name: string; title: string; instructions: string }>> = {
   office: { name: OFFICE_SERVER_NAME, title: PRODUCT_NAME, instructions: MCP_INSTRUCTIONS },
@@ -141,6 +146,9 @@ function naming<T>(ctx: McpCallContext, run: () => T): T {
   return takesOneCallTool(ctx.principal) ? namingOneTool(run) : run()
 }
 
+/** Without a session the transport never learns that the caller hung up; the request itself does. */
+const givenUp = (ctx: McpCallContext, req: ServerContext): AbortSignal => (ctx.signal ? AbortSignal.any([ctx.signal, req.mcpReq.signal]) : req.mcpReq.signal)
+
 function registerMetaTools(server: McpServer, ctx: McpCallContext, era: McpEra, retiredCall: boolean): void {
   const handlers: Record<MetaToolName, (callCtx: McpCallContext, args: unknown, req: ServerContext) => ToolAnswer> = {
     'search-operations': searchOperations,
@@ -170,7 +178,7 @@ function registerMetaTools(server: McpServer, ctx: McpCallContext, era: McpEra, 
         _meta: ALWAYS_LOAD_META,
       },
       async (args: unknown, req: ServerContext) => {
-        const callCtx = codeRunOf(ctx, req.mcpReq._meta)
+        const callCtx = { ...codeRunOf(ctx, req.mcpReq._meta), signal: givenUp(ctx, req) }
         return naming(ctx, async () => forReader(callCtx, await handlers[name](callCtx, args, req)))
       },
     )
@@ -222,7 +230,7 @@ function registerOperationTool(server: McpServer, ctx: McpCallContext, op: Agent
   }
   const handler = async (args: unknown, req: ServerContext) => {
     const input = (args ?? {}) as OperationInput
-    const answer = await naming(ctx, () => confirmThenRun(ctx, req, { operation: op.name, input }, (runCtx) => (isBackend(op) ? runOperation(runCtx, op.name, input) : runRoute(runCtx, op, input))))
+    const answer = await naming(ctx, () => confirmThenRun({ ...ctx, signal: givenUp(ctx, req) }, req, { operation: op.name, input }, (runCtx) => (isBackend(op) ? runOperation(runCtx, op.name, input) : runRoute(runCtx, op, input))))
     return view ? sayingPresses(ctx, answer) : forReader(ctx, answer)
   }
   if (view) registerAppTool(server, op.name, { ...config, _meta: view }, handler)
@@ -252,6 +260,7 @@ export function buildMcpServer(
   clientCapabilities?: unknown,
   traceparent?: string,
   retiredCall = false,
+  signal?: AbortSignal,
 ): McpServer {
   const { name, title, instructions } = SERVER_IDENTITY[doorOfPrincipal(principal)]
   const confirmation = era === 'modern' ? confirmationFor(principal) : null
@@ -266,13 +275,14 @@ export function buildMcpServer(
     protocol,
     ...(confirmation ? { confirmation } : {}),
     appHost,
+    ...(signal ? { signal } : {}),
   }
   const websiteUrl = configuredAppOrigin()
   const capabilities = capabilitiesFor(ctx, era)
   const server = new McpServer(
     { name, title, version: '1.0.0', icons: serverIcons(websiteUrl), ...(websiteUrl ? { websiteUrl } : {}) },
     {
-      instructions: [offersScriptRun(principal) && CODE_MODE_FIRST, instructions, offersPresses(ctx) && ASK_PERSON_INSTRUCTION].filter(Boolean).join('\n\n'),
+      instructions: [offersScriptRun(principal) && CODE_MODE_FIRST, offersOfficeServer(principal) && OFFICE_SERVER_INSTRUCTION, instructions, offersPresses(ctx) && ASK_PERSON_INSTRUCTION].filter(Boolean).join('\n\n'),
       capabilities,
       cacheHints: DOOR_CACHE_HINTS,
       extensions: [
@@ -339,7 +349,7 @@ function acceptingJson(request: Request): Request {
 async function serveLegacyAsJson(request: Request, authInfo: AuthInfo | undefined, onerror: (error: Error) => void): Promise<Response> {
   const { principal } = authInfo?.extra as unknown as AgentDoorRequest
   const body: unknown = await request.clone().json().catch(() => null)
-  const server = buildMcpServer(principal, 'legacy', undefined, undefined, callsRetiredTool(body))
+  const server = buildMcpServer(principal, 'legacy', undefined, undefined, callsRetiredTool(body), request.signal)
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
   transport.onerror = onerror
   await server.connect(transport)

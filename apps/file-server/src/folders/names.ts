@@ -40,27 +40,28 @@ export function foldName(name: string): string {
 
 const escaped = (character: string): string => character.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')
 
-/**
- * Folded wording as a pattern over folded text. An umlaut, its two-letter form and its bare letter
- * find each other, but "neue" does not find "neu".
- */
-export function foldedPattern(folded: string): string {
-  let source = ''
+/** Folded wording letter by letter, each with everything that is taken for it: "tuer" finds "tür" and "tur", but "neue" does not find "neu". */
+export function lettersOf(folded: string): string[][] {
+  const letters: string[][] = []
   for (let index = 0; index < folded.length; index += 1) {
-    const character = folded[index] as string
-    const umlaut = UMLAUTS['aou'.indexOf(character)]
-    const twoLetters = umlaut !== undefined && 'aou'.includes(character)
-    if (twoLetters && folded[index + 1] === 'e') {
-      source += `(?:[${character}${umlaut}]e|${umlaut})`
+    const character = String.fromCodePoint(folded.codePointAt(index) as number)
+    index += character.length - 1
+    const bare = 'aou'.indexOf(character)
+    const umlaut = UMLAUTS.indexOf(character)
+    if (bare >= 0 && folded[index + 1] === 'e') {
+      letters.push([`${character}e`, `${UMLAUTS[bare]}e`, UMLAUTS[bare] as string])
       index += 1
-    } else if (twoLetters) source += `[${character}${umlaut}]`
-    else if (UMLAUTS.includes(character)) source += `(?:${character}|${'aou'[UMLAUTS.indexOf(character)]}e?)`
-    else source += escaped(character)
+    } else if (bare >= 0) letters.push([character, UMLAUTS[bare] as string])
+    else if (umlaut >= 0) letters.push([character, `${'aou'[umlaut]}e`, 'aou'[umlaut] as string])
+    else letters.push([character])
   }
-  return source
+  return letters
 }
 
-/** One spelling for names that differ only in case, accents or two-letter umlauts. */
+export const letterPattern = (forms: readonly string[]): string => (forms.length === 1 ? escaped(forms[0] as string) : `(?:${forms.map(escaped).join('|')})`)
+
+export const foldedPattern = (folded: string): string => lettersOf(folded).map(letterPattern).join('')
+
 export const spellingKey = (name: string): string => foldName(name).replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
 
 const SYSTEM_FOLDERS = new Set([
@@ -71,15 +72,24 @@ const SYSTEM_FOLDERS = new Set([
 const SYSTEM_FILES = new Set(['thumbs.db', 'ehthumbs.db', 'desktop.ini', '.ds_store', '.localized', '.apdisk', 'icon\r'])
 const TEMPORARY = /^(?:~\$|\._|\.~lock\.|\.smbdelete|\.fuse_hidden|\.nfs[0-9a-f])|^~.*\.tmp$|\.(?:tmp|temp|part|crdownload|dwl2?|laccdb|ldb|lck)$/i
 
-/** What a computer keeps for itself: nobody means it, and it is never answered. */
 export const isSystemFolder = (name: string): boolean => SYSTEM_FOLDERS.has(name.toLowerCase()) || /^\.trash-\d+$/i.test(name)
 export const isSystemFile = (name: string): boolean => SYSTEM_FILES.has(name.toLowerCase()) || TEMPORARY.test(name)
 
+const hiddenKey = (name: string): string => spellingKey(name).trim()
+
+export type Hides = (name: string) => boolean
+
+export function hider(hidden: readonly string[]): Hides {
+  const keys = new Set(hidden.map(hiddenKey))
+  return keys.size === 0 ? () => false : (name) => keys.has(hiddenKey(name))
+}
+
+/** Whether a path leads through or to a name the office keeps to itself. */
+export const hides = (hidden: readonly string[], written: string): boolean => written.split(path.sep === '\\' ? /[\\/]/ : '/').some(hider(hidden))
+
 const order = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
-/** `S-9` before `S-10`, and always the same order for the same names. */
 export const byName = (one: string, other: string): number => order.compare(one, other) || (one < other ? -1 : one > other ? 1 : 0)
 
-/** The segments of a path as somebody wrote it, or null when it steps upwards or names nothing. */
 export function segmentsOf(written: string): string[] | null {
   const separators = path.sep === '\\' ? /[\\/]+/ : /\/+/
   const segments = written.split(separators).filter((part) => part !== '' && part !== '.')

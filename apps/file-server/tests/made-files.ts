@@ -48,7 +48,6 @@ export function madePdf(pages: readonly PdfPage[], { ballast = 0 }: { ballast?: 
   return Buffer.concat(parts)
 }
 
-/** A zip archive, as every Office file since 2007 is one. */
 export function madeArchive(files: Record<string, string | Buffer>, claimed?: number): Buffer {
   const parts: Buffer[] = []
   const list: Buffer[] = []

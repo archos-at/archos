@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import type { CallResult, ConnectRequest, FileServerCallRequest, SharedFolder, SyncRequest, SyncResponse } from '../wire'
 
 type Json = Record<string, unknown>
@@ -37,7 +37,8 @@ export class FakeProgram {
 
   constructor(
     private readonly send: Send,
-    readonly name = 'SRV-BUERO'
+    readonly name = 'SRV-BUERO',
+    readonly machine: string = randomUUID()
   ) {}
 
   write(path: string, text: string, modified = '2026-11-20T08:00:00.000Z'): this {
@@ -46,8 +47,8 @@ export class FakeProgram {
   }
 
   async connect(code: string, over: Partial<ConnectRequest> = {}): Promise<Response> {
-    const { name, version, folders } = this
-    const response = await this.send('POST', '/connection', { body: JSON.stringify({ protocol: 1, code, name, platform: 'windows', version, folders, ...over }) })
+    const { machine, name, version, folders } = this
+    const response = await this.send('POST', '/connection', { body: JSON.stringify({ protocol: 1, code, machine, name, platform: 'windows', version, folders, ...over }) })
     if (response.ok) this.token = ((await response.clone().json()) as { token: string }).token
     return response
   }
@@ -150,23 +151,20 @@ export class FakeProgram {
         return file ? { path, size: file.bytes.length, modified: file.modified, pages: 1, text: [{ page: 1, text: new TextDecoder().decode(file.bytes) }], cut: false } : { path, problem: 'not_found' }
       }),
     }),
-    send: async (asked, callId) => ({
-      files: await Promise.all(
-        (asked.files as { path: string; index: number }[]).map(async ({ path, index }) => {
-          const file = this.disk.get(below(String(asked.folder), path))
-          if (!file) return { path, index, problem: 'not_found' }
-          if (file.bytes.length > Number(asked.max_bytes)) return { path, index, problem: 'too_large' }
-          const bytes = this.sentAs(file.bytes)
-          const headers = this.asItself({ 'content-type': 'application/octet-stream', 'content-length': String(bytes.length) })
-          await this.send('PUT', `/calls/${callId}/files/${index}`, { body: bytes, headers })
-          return { path, index, size: file.bytes.length, modified: file.modified, sha256: sha256(file.bytes) }
-        })
-      ),
-    }),
+    send: async (asked, callId) => {
+      const { path } = asked
+      const file = this.disk.get(below(String(asked.folder), path))
+      if (!file) return { path, problem: 'not_found' }
+      if (file.bytes.length > Number(asked.max_bytes)) return { path, problem: 'too_large' }
+      const bytes = this.sentAs(file.bytes)
+      const headers = this.asItself({ 'content-type': 'application/octet-stream', 'content-length': String(bytes.length) })
+      await this.send('PUT', `/calls/${callId}/file`, { body: bytes, headers })
+      return { path, size: file.bytes.length, modified: file.modified, sha256: sha256(file.bytes) }
+    },
     save: async (asked, callId) => {
       const path = below(String(asked.folder), asked.path)
       if (this.disk.has(path)) throw new Refused('exists', `“${String(asked.path)}” is there already.`)
-      const response = await this.send('GET', `/calls/${callId}/files/${String(asked.index)}`, { headers: this.asItself() })
+      const response = await this.send('GET', `/calls/${callId}/file`, { headers: this.asItself() })
       const bytes = new Uint8Array(await response.arrayBuffer())
       if (sha256(bytes) !== asked.sha256) throw new Refused('invalid', 'The file did not arrive whole.')
       this.disk.set(path, { bytes, modified: '2026-12-28T16:00:00.000Z' })

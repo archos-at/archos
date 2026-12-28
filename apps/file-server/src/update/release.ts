@@ -16,7 +16,7 @@ const bareName = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/)
 export const offerSchema = z.object({ version, url: z.url(), sha256, signature: z.base64() })
 export type Offer = z.infer<typeof offerSchema>
 
-export const envelopeSchema = z.object({ keyId: z.string().min(1).max(100), payload: z.base64(), signature: z.base64() })
+const envelopeSchema = z.object({ keyId: z.string().min(1).max(100), payload: z.base64(), signature: z.base64() })
 
 const artifactSchema = z.object({
   kind: z.string(),
@@ -44,7 +44,9 @@ export function laterThan(one: string, other: string): boolean {
   return false
 }
 
-export function openEnvelope(written: unknown, keys: ReleaseKeys = PINNED_KEYS): { manifest: Manifest; payload: Buffer; signature: string } {
+export type Envelope = z.infer<typeof envelopeSchema>
+
+export function openEnvelope(written: unknown, keys: ReleaseKeys = PINNED_KEYS): { manifest: Manifest; payload: Buffer; envelope: Envelope } {
   const envelope = envelopeSchema.safeParse(written)
   if (!envelope.success) throw new Untrusted('envelope')
   const { keyId, payload: encoded, signature } = envelope.data
@@ -54,7 +56,7 @@ export function openEnvelope(written: unknown, keys: ReleaseKeys = PINNED_KEYS):
   const signed = Buffer.from(signature, 'base64')
   if (signed.byteLength !== SIGNATURE_BYTES || !verify('sha256', payload, { key, dsaEncoding: 'ieee-p1363' }, signed)) throw new Untrusted('signature')
   try {
-    return { manifest: manifestSchema.parse(JSON.parse(payload.toString('utf8'))), payload, signature }
+    return { manifest: manifestSchema.parse(JSON.parse(payload.toString('utf8'))), payload, envelope: envelope.data }
   } catch {
     throw new Untrusted('manifest')
   }
@@ -62,10 +64,19 @@ export function openEnvelope(written: unknown, keys: ReleaseKeys = PINNED_KEYS):
 
 const SYSTEMS: Partial<Record<NodeJS.Platform, string>> = { win32: 'windows', darwin: 'macos', linux: 'linux' }
 
-export function offeredProgram(offer: Offer, written: unknown, { keys = PINNED_KEYS, platform = process.platform, arch = process.arch as string } = {}): Artifact {
-  const { manifest, payload, signature } = openEnvelope(written, keys)
-  if (digest(payload) !== offer.sha256 || signature !== offer.signature || manifest.version !== offer.version) throw new Untrusted('offer')
-  const program = manifest.artifacts.find((one) => one.kind === 'program' && one.system === SYSTEMS[platform] && one.arch === arch)
+interface Computer {
+  platform?: NodeJS.Platform
+  arch?: string
+}
+
+export function programIn({ artifacts }: Manifest, { platform = process.platform, arch = process.arch }: Computer = {}): Artifact {
+  const program = artifacts.find((one) => one.kind === 'program' && one.system === SYSTEMS[platform] && one.arch === arch)
   if (!program) throw new Untrusted('system')
   return program
+}
+
+export function offeredProgram(offer: Offer, written: unknown, { keys = PINNED_KEYS, ...computer }: Computer & { keys?: ReleaseKeys } = {}): { program: Artifact; envelope: Envelope } {
+  const { manifest, payload, envelope } = openEnvelope(written, keys)
+  if (digest(payload) !== offer.sha256 || envelope.signature !== offer.signature || manifest.version !== offer.version) throw new Untrusted('offer')
+  return { program: programIn(manifest, computer), envelope }
 }

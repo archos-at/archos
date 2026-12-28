@@ -34,7 +34,7 @@ describe('a question of files-browse as the server’s tool takes it', () => {
     expect(() => browsingOf('x')).toThrow('list, glob, grep or read')
   })
 
-  it('takes path and paths together, each once', () => {
-    expect(pathsAsked({ path: ' /server/a ', paths: ['/server/a', '/server/b', ''] })).toEqual(['/server/a', '/server/b'])
+  it('takes path and paths together, each once and as written', () => {
+    expect(pathsAsked({ path: '/server/a ', paths: ['/server/a', '/server/b', '/server/a', ''] })).toEqual(['/server/a ', '/server/a', '/server/b'])
   })
 })

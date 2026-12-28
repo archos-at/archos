@@ -22,7 +22,8 @@ import { cn } from '@/lib/utils'
 import { useFoldersToLink } from '../hooks/use-folders-to-link'
 import { useLoaded } from '../hooks/use-loaded'
 import { lastStep } from '../lib/address'
-import { likelyFor, matchesQuery } from '../lib/matching'
+import { matchesEveryWord } from '@/shared/utils/every-word'
+import { likelyFor } from '../lib/matching'
 
 export interface LinkFolderDialogProps {
   projectId: string
@@ -120,7 +121,7 @@ function Folders({ server, projectId, linked, onLinked, onClose }: FoldersProps)
     )
   }
   const suggested = query.trim() === '' ? likely : []
-  const groups = data.groups.map(({ within, folders }) => ({ within, folders: folders.filter((folder) => !suggested.includes(folder) && matchesQuery(query, folder.name)) })).filter(({ folders }) => folders.length > 0)
+  const groups = data.groups.map(({ within, folders }) => ({ within, folders: folders.filter((folder) => !suggested.includes(folder) && matchesEveryWord([folder.name], query)) })).filter(({ folders }) => folders.length > 0)
   return (
     <>
       <SearchField className="flex-none" value={query} onChange={setQuery} label={t('linking.search')} placeholder={t('linking.search')} clearLabel={t('matching.clearSearch')} />

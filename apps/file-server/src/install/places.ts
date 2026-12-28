@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { posix, win32 } from 'node:path'
-import { type Machine, machineFolder, personFolder, thisMachine } from '../config/data-folder.ts'
+import { type Machine, machineFolder, personFolder, programFiles, thisMachine } from '../config/data-folder.ts'
 import identity from '../config/identity.json' with { type: 'json' }
 import { PRODUCT_NAME } from '../config/product.ts'
 
@@ -34,7 +34,7 @@ export function placesOn(scope: Scope, { platform, env, home }: Where): Places {
   const shared = scope === 'machine'
   const data = env.FILE_SERVER_DATA || (shared ? machineFolder({ platform, env }) : personFolder({ platform, env, home }))
   if (platform === 'win32') {
-    const programs = shared ? (env.ProgramW6432 ?? env.ProgramFiles ?? 'C:\\Program Files') : win32.join(env.LOCALAPPDATA ?? home, 'Programs')
+    const programs = shared ? programFiles(env) : win32.join(env.LOCALAPPDATA ?? home, 'Programs')
     return { program: win32.join(programs, PRODUCT_NAME, 'File Server', `${SERVICE_NAME}.exe`), dataFolder: data, service: SERVICE_TITLE, shortcut: null }
   }
   if (platform === 'darwin') {

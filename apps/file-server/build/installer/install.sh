@@ -8,6 +8,7 @@
 # Without administrator rights it is set up for the person who runs it.
 set -eu
 
+export FILE_SERVER_INSTALLS_NEXT=yes
 version='@VERSION@'
 address='@ADDRESS@'
 
@@ -49,9 +50,9 @@ main() {
 }
 
 is_connected() {
-  "$program" status --json >/dev/null 2>&1 && return 0
-  # 4: connected, the service only does not run. 5: the workspace cannot be reached now.
-  case $? in 4 | 5) return 0 ;; *) return 1 ;; esac
+  "$program" status --json >/dev/null && return 0
+  # 4: connected, the service only does not run. 5: the workspace cannot be reached now. Otherwise it has said what is wrong.
+  case $? in 3) return 1 ;; 4 | 5) return 0 ;; *) stop "$nothing_installed" ;; esac
 }
 
 ask_and_connect() {

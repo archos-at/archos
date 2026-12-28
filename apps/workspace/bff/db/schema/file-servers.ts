@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { bigint, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, check, foreignKey, index, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import type { CallError, FileServerPlatform, FileServerTool, ReadingProgress, SharedFolder } from '@/lib/file-server/wire'
 import { documents } from './documents'
 import { projects } from './projects'
@@ -23,6 +23,7 @@ export const fileServers = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     organizationId: text('organization_id').notNull(),
+    machineId: uuid('machine_id').notNull(),
     name: text('name').notNull(),
     platform: text('platform').$type<FileServerPlatform>().notNull(),
     version: text('version').notNull(),
@@ -36,6 +37,7 @@ export const fileServers = pgTable(
   },
   (table) => ({
     idOrganization: unique('file_servers_id_organization').on(table.id, table.organizationId),
+    machine: unique('file_servers_machine').on(table.organizationId, table.machineId),
     platformKnown: check('file_servers_platform_known', sql`${table.platform} IN ('windows', 'macos', 'linux')`),
     selectorUniq: uniqueIndex('uniq_file_servers_selector').on(table.credentialSelector),
     organizationIdx: index('idx_file_servers_organization').on(table.organizationId, table.name),
@@ -49,12 +51,15 @@ export const fileServerLinks = pgTable(
     projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
     serverId: uuid('server_id').notNull(),
     folder: text('folder').notNull(),
+    /** What it is called under `/server/`. */
+    name: text('name').notNull(),
     organizationId: text('organization_id').notNull(),
     linkedBy: text('linked_by').notNull(),
     linkedAt: at('linked_at').notNull().defaultNow(),
   },
   (table) => ({
     pk: primaryKey({ columns: [table.projectId, table.serverId, table.folder] }),
+    ownName: unique('file_server_links_name').on(table.projectId, table.name),
     server: foreignKey({ name: 'file_server_links_server_fk', columns: [table.serverId, table.organizationId], foreignColumns: [fileServers.id, fileServers.organizationId] }).onDelete('cascade'),
     serverIdx: index('idx_file_server_links_server').on(table.serverId),
   })
@@ -68,12 +73,19 @@ export const fileServerCalls = pgTable(
     serverId: uuid('server_id').notNull(),
     organizationId: text('organization_id').notNull(),
     askedBy: text('asked_by').notNull(),
+    /** The same for every call one question became, one to each linked folder. */
+    questionId: uuid('question_id').notNull(),
     tool: text('tool').$type<FileServerTool>().notNull(),
     arguments: jsonb('arguments').$type<Record<string, unknown>>().notNull(),
+    fileId: uuid('file_id'),
+    fileSize: bigint('file_size', { mode: 'number' }),
+    fileSha256: text('file_sha256'),
+    fileRefused: text('file_refused').$type<'too_large' | 'quota'>(),
     status: text('status').$type<'queued' | 'running' | 'completed' | 'failed'>().notNull().default('queued'),
     error: jsonb('error').$type<CallError>(),
     createdAt: at('created_at').notNull().defaultNow(),
     startedAt: at('started_at'),
+    givenAgain: boolean('given_again').notNull().default(false),
     finishedAt: at('finished_at'),
     deadlineAt: at('deadline_at').notNull(),
   },
@@ -86,31 +98,11 @@ export const fileServerCalls = pgTable(
 )
 export type FileServerCall = typeof fileServerCalls.$inferSelect
 
-/** Apart from the queue, which never has to read past 8 MB to find the next question. */
 export const fileServerAnswers = pgTable('file_server_answers', {
   callId: uuid('call_id').primaryKey().references(() => fileServerCalls.id, { onDelete: 'cascade' }),
   organizationId: text('organization_id').notNull(),
   content: text('content').notNull(),
 })
-
-export const fileServerCallFiles = pgTable(
-  'file_server_call_files',
-  {
-    callId: uuid('call_id').notNull().references(() => fileServerCalls.id, { onDelete: 'cascade' }),
-    index: integer('index').notNull(),
-    organizationId: text('organization_id').notNull(),
-    direction: text('direction').$type<'upload' | 'download'>().notNull(),
-    fileId: uuid('file_id'),
-    size: bigint('size', { mode: 'number' }),
-    sha256: text('sha256'),
-    refused: text('refused').$type<'too_large' | 'quota'>(),
-  },
-  (table) => ({
-    pk: primaryKey({ columns: [table.callId, table.index] }),
-    directionKnown: check('file_server_call_files_direction_known', sql`${table.direction} IN ('upload', 'download')`),
-  })
-)
-export type FileServerCallFile = typeof fileServerCallFiles.$inferSelect
 
 export const fileServerKeptFiles = pgTable(
   'file_server_kept_files',
@@ -124,7 +116,6 @@ export const fileServerKeptFiles = pgTable(
     serverName: text('server_name').notNull(),
     /** The shared folder's name, then the way below it. */
     path: text('path').notNull(),
-    /** The hash of `path`, which an index could not always hold. */
     pathKey: text('path_key').notNull(),
     size: bigint('size', { mode: 'number' }).notNull(),
     modifiedAt: at('modified_at').notNull(),

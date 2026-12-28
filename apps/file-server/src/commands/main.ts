@@ -4,13 +4,13 @@ import { join } from 'node:path'
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util'
 import { commandWords } from './words.ts'
 import { folderArgument } from './folder-argument.ts'
-import { type Config, readConfig, type SharedFolder, type WantedFolder, withFolder, withFolders, writeConfig } from '../config/config.ts'
+import { type Config, isHidden, readConfig, type SharedFolder, withFolder, withFolders, withHidden, writeConfig } from '../config/config.ts'
 import { dataFolder as dataFolderHere, personFolder, thisMachine } from '../config/data-folder.ts'
 import { languageOfSystem } from '../config/language.ts'
 import { wordsFor } from '../config/problem-words.ts'
 import { Problem } from '../config/problem.ts'
 import { DEFAULT_WORKSPACE, PROGRAM_VERSION } from '../config/product.ts'
-import { asAdministrator, installService, serviceStatus, supervise, uninstallService } from '../install/index.ts'
+import { asAdministrator, installService, serviceStatus, supervise, trustedDataFolder, uninstallService } from '../install/index.ts'
 import { ELEVATED } from '../install/administrator.ts'
 import { prepareContainer } from '../install/container.ts'
 import { connectServer, disconnectServer, serverName } from '../link/connect.ts'
@@ -74,7 +74,7 @@ const setup: Command = async (args) => {
     const code = await asAdministrator(['setup', ...args])
     if (code !== null) return code
   }
-  const dataFolder = dataFolderHere()
+  const dataFolder = await trustedDataFolder()
   const { address, finished, close } = await openSetup({
     dataFolder,
     code: values.code as string | undefined,
@@ -98,59 +98,73 @@ async function applyFolders(): Promise<void> {
   if (process.platform === 'linux' && (await serviceStatus()).state !== 'absent') await installService()
 }
 
-function wantedFolders(written: readonly string[] = [], saves: readonly string[] = []): SharedFolder[] {
-  const folders = withFolders(written.map(folderArgument))
+function wantedFolders(written: readonly string[] = [], saves: readonly string[] = [], hidden: readonly string[] = []): SharedFolder[] {
+  const folders = withFolders(written.map(folderArgument), hidden)
   const unknown = saves.find((name) => !folders.some((folder) => folder.name === name))
   if (unknown !== undefined) throw new Problem('folder_unknown', { name: unknown })
   return folders.map((folder) => ({ ...folder, saves: saves.includes(folder.name) }))
 }
 
 const connect: Command = async (args) => {
-  const { values } = options(args, { code: text, workspace: text, folder: texts, saves: texts })
-  const dataFolder = dataFolderHere()
+  const { values } = options(args, { code: text, workspace: text, folder: texts, saves: texts, hide: texts })
+  const dataFolder = await trustedDataFolder()
   const before = readConfig(dataFolder)
-  const folders = values.folder ? wantedFolders(values.folder, values.saves) : before.folders
+  const hidden = withHidden([...before.hidden, ...(values.hide ?? [])], values.folder ? [] : before.folders)
+  const folders = values.folder ? wantedFolders(values.folder, values.saves, hidden) : before.folders
   if (folders.length === 0) throw usage(words.missing('--folder NAME=PATH'))
   const code = values.code ?? process.env.FILE_SERVER_CODE ?? (process.stdin.isTTY ? await asked(words.askCode) : undefined)
   if (!code) throw usage(words.missing('--code CODE'))
   const workspace = values.workspace ?? process.env.FILE_SERVER_WORKSPACE ?? before.connection?.workspace ?? DEFAULT_WORKSPACE
+  if (values.hide) writeConfig(dataFolder, { ...before, hidden })
   const connection = await connectServer({ dataFolder, workspace, code, folders })
   say(words.connected(connection.organizationName, connection.workspace))
   await applyFolders()
-  say(isRunning(readStatus(dataFolder)) ? words.runsAlready : words.installNext)
+  if (isRunning(readStatus(dataFolder))) say(words.runsAlready)
+  else if (!process.env.FILE_SERVER_INSTALLS_NEXT) say(words.installNext)
   return EXIT.fine
 }
 
 const folderLine = ({ name, path, saves }: SharedFolder, problem: string | null = null): string =>
   [`  ${name}`, path, saves ? words.saves : '', problem ? words.unreachable : ''].filter(Boolean).join('  ')
 
-async function keepFolders(dataFolder: string, config: Config, folders: SharedFolder[]): Promise<void> {
-  writeConfig(dataFolder, { ...config, folders })
-  await applyFolders()
+const folderLines = ({ folders, hidden }: Config, status: Status | null = null): string => {
+  const lines = folders.map((folder) => folderLine(folder, status?.folders.find(({ name }) => name === folder.name)?.problem))
+  return [...(lines.length > 0 ? lines : [`  ${words.noFolders}`]), ...(hidden.length > 0 ? ['', words.hidden, ...hidden.map((name) => `  ${name}`)] : [])].join('\n')
+}
+
+const CHANGES: Record<string, (config: Config, which: string, saves?: boolean) => { config: Config; said: string }> = {
+  add(config, which, saves) {
+    const folders = withFolder(config.folders, { ...folderArgument(which), saves }, config.hidden)
+    return { config: { ...config, folders }, said: words.folderAdded(folders.at(-1)!.name) }
+  },
+  remove(config, which) {
+    const folders = config.folders.filter(({ name }) => name !== which)
+    if (folders.length === config.folders.length) throw new Problem('folder_unknown', { name: which })
+    return { config: { ...config, folders }, said: words.folderRemoved(which) }
+  },
+  hide: (config, which) => ({ config: { ...config, hidden: withHidden([...config.hidden, which], config.folders) }, said: words.folderHidden(which) }),
+  unhide(config, which) {
+    if (!isHidden(config.hidden, which)) throw new Problem('not_hidden', { name: which })
+    return { config: { ...config, hidden: config.hidden.filter((name) => !isHidden([which], name)) }, said: words.folderUnhidden(which) }
+  },
 }
 
 const folders: Command = async (args) => {
   const { values, positionals } = options(args, { saves: flag, json: flag }, 2)
   const [what = 'list', which] = positionals
-  const dataFolder = dataFolderHere()
+  const dataFolder = await trustedDataFolder()
   const config = readConfig(dataFolder)
   if (what === 'list') {
-    if (values.json) say(JSON.stringify(config.folders, null, 2))
-    else say(config.folders.map((folder) => folderLine(folder)).join('\n') || words.noFolders)
+    say(values.json ? JSON.stringify(config.folders, null, 2) : folderLines(config))
     return EXIT.fine
   }
-  if (what !== 'add' && what !== 'remove') throw usage(words.unknown(`folders ${what}`))
+  const change = Object.hasOwn(CHANGES, what) ? CHANGES[what] : undefined
+  if (!change) throw usage(words.unknown(`folders ${what}`))
   if (!which) throw usage(words.missing(what === 'add' ? 'NAME=PATH' : 'NAME'))
-  if (what === 'add') {
-    const wanted: WantedFolder = { ...folderArgument(which), saves: values.saves }
-    const after = withFolder(config.folders, wanted)
-    await keepFolders(dataFolder, config, after)
-    say(words.folderAdded(after.at(-1)!.name))
-    return EXIT.fine
-  }
-  if (!config.folders.some(({ name }) => name === which)) throw new Problem('folder_unknown', { name: which })
-  await keepFolders(dataFolder, config, config.folders.filter(({ name }) => name !== which))
-  say(words.folderRemoved(which))
+  const { config: after, said } = change(config, which, values.saves)
+  writeConfig(dataFolder, after)
+  await applyFolders()
+  say(said)
   return EXIT.fine
 }
 
@@ -162,7 +176,7 @@ function statusExit(config: Config, status: Status | null): number {
 
 const status: Command = async (args) => {
   const { values } = options(args, { json: flag })
-  const dataFolder = dataFolderHere()
+  const dataFolder = await trustedDataFolder()
   const config = readConfig(dataFolder)
   const written = readStatus(dataFolder)
   const running = isRunning(written) ? written : null
@@ -181,6 +195,7 @@ const status: Command = async (args) => {
       workspace: connection?.workspace ?? null,
       organizationName: connection?.organizationName ?? null,
       folders: config.folders.map((folder) => ({ ...folder, problem: running?.folders.find(({ name }) => name === folder.name)?.problem ?? null })),
+      hidden: config.hidden,
       reading: running?.reading ?? null,
       dataFolder,
     }
@@ -208,7 +223,7 @@ const status: Command = async (args) => {
     say(`\n${title}\n${hint}`)
   }
   say(`\n${words.folders}`)
-  say(config.folders.map((folder) => folderLine(folder, running?.folders.find(({ name }) => name === folder.name)?.problem)).join('\n') || `  ${words.noFolders}`)
+  say(folderLines(config, running))
   return code
 }
 
@@ -240,11 +255,12 @@ const keepAlive: Command = async (args) => {
 }
 
 const mcp: Command = async (args) => {
-  const { values } = options(args, { folder: texts, saves: texts })
-  const shared = wantedFolders(values.folder, values.saves)
+  const { values } = options(args, { folder: texts, saves: texts, hide: texts })
+  const hidden = withHidden(values.hide ?? [], [])
+  const shared = wantedFolders(values.folder, values.saves, hidden)
   if (shared.length === 0) throw usage(words.missing('--folder PATH'))
   const mine = createHash('sha256').update(JSON.stringify(shared.map(({ path }) => path))).digest('hex').slice(0, 16)
-  const server = start({ folders: shared, dataFolder: join(personFolder(thisMachine()), 'mcp', mine) })
+  const server = start({ folders: shared, hidden, dataFolder: join(personFolder(thisMachine()), 'mcp', mine) })
   await Promise.race([server.serveStdio(), new Promise((resolve) => untilStopped().addEventListener('abort', resolve, { once: true }))])
   await server.stop()
   return EXIT.fine
@@ -252,7 +268,7 @@ const mcp: Command = async (args) => {
 
 const disconnect: Command = async (args) => {
   options(args, {})
-  const told = await disconnectServer(dataFolderHere())
+  const told = await disconnectServer(await trustedDataFolder())
   say(words.disconnected)
   if (!told) complain(words.removedUntold)
   return EXIT.fine
@@ -283,7 +299,7 @@ const uninstall: Command = async (args) => {
     say(words.notRemoved)
     return EXIT.failed
   }
-  const told = await disconnectServer(dataFolderHere()).catch(() => true)
+  const told = await disconnectServer(await trustedDataFolder()).catch(() => true)
   await uninstallService()
   say(words.removed)
   if (!told) complain(words.removedUntold)
@@ -304,7 +320,7 @@ const COMMANDS: Record<string, Command> = { setup, connect, folders, status, run
 
 const nothingAsked: Command = async () => {
   if (hasScreen()) return setup([])
-  if (readConfig(dataFolderHere()).connection) return status([])
+  if (readConfig(await trustedDataFolder()).connection) return status([])
   complain(words.noScreen)
   return EXIT.usage
 }

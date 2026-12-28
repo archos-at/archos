@@ -30,7 +30,7 @@ const store = vi.hoisted(() => ({ files: null as unknown }))
 vi.mock('@/lib/files/client', async (original) => ({ ...(await original<object>()), get files() { return store.files } }))
 vi.mock('@/lib/files/declaration', async (original) => ({ ...(await original<object>()), declareDocuments: async () => undefined }))
 vi.mock('@/lib/authz/folder-access', async (original) => ({ ...(await original<object>()), clearanceOf: async () => ({ levels: {}, seesEverything: true }) }))
-vi.mock('@/lib/audit/service', async (original) => ({ ...(await original<object>()), recordAuditEvent: vi.fn(async () => undefined), recordAuditEventAfterCommit: () => undefined }))
+vi.mock('@/lib/audit/service', async (original) => ({ ...(await original<object>()), recordAuditEvent: vi.fn(async () => undefined), recordAuditEventOrThrow: vi.fn(async () => undefined), recordAuditEventAfterCommit: () => undefined }))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_server_door_${Date.now()}`
@@ -130,6 +130,34 @@ describe.skipIf(!url)('the office’s server at the door, against Postgres', () 
     vi.unstubAllEnvs()
   })
 
+  it('takes a question back from the server when the agent ends its request', async () => {
+    const { createAgentDoorHandler } = await import('./mcp-server')
+    const held: (() => void)[] = []
+    program.before = () => new Promise((resolve) => held.push(resolve))
+    const call = (name: string, args: unknown, signal: AbortSignal) =>
+      createAgentDoorHandler(() => undefined).fetch(
+        new Request('https://app.example.test/api/mcp', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': '2025-11-25' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+          signal,
+        }),
+        { authInfo: { token: '', clientId: 'client_1', scopes: [], extra: { principal: outside } } },
+      )
+    const waiting = async () => (await execute(sql`SELECT id FROM file_server_calls`)).length
+    const browse = { projectId, how: 'list', path: '/server/2019 School' }
+    const source = `export default async (input) => tools.files_browse(input)`
+    for (const [tool, args] of [['read-operation', { name: 'files-browse', input: browse }], ['script-read', { source, input: browse }]] as const) {
+      const leaving = new AbortController()
+      const asked = Promise.resolve(call(tool, args, leaving.signal)).catch(() => null)
+      await vi.waitFor(async () => expect(await waiting()).toBe(1))
+      leaving.abort()
+      await vi.waitFor(async () => expect(await waiting()).toBe(0), { timeout: 5_000 })
+      await asked
+    }
+    for (const letGo of held) letGo()
+  })
+
   it('lists, finds, reads and keeps in one script, and keeps nothing twice', async () => {
     const result = await runScript({ principal: outside, mode: 'discovery' } as never, { source: RESEARCH, input: { projectId } })
 
@@ -167,12 +195,12 @@ async function programLine(): Promise<Send> {
     connection: await import('@/app/api/file-server/connection/route'),
     sync: await import('@/app/api/file-server/sync/route'),
     result: await import('@/app/api/file-server/calls/[callId]/result/route'),
-    file: await import('@/app/api/file-server/calls/[callId]/files/[index]/route'),
+    file: await import('@/app/api/file-server/calls/[callId]/file/route'),
   }
   return async (method, path, init = {}) => {
-    const [, kind, callId, part, index] = path.split('/')
+    const [, kind, callId, part] = path.split('/')
     const called = kind === 'calls' ? (part === 'result' ? routes.result : routes.file) : kind === 'sync' ? routes.sync : routes.connection
     const route = called as unknown as Record<string, (request: Request, context: object) => Promise<Response>>
-    return route[method](new Request(`https://office.test/api/file-server${path}`, { method, ...init }), { params: Promise.resolve({ callId, index }) })
+    return route[method](new Request(`https://office.test/api/file-server${path}`, { method, ...init }), { params: Promise.resolve({ callId }) })
   }
 }

@@ -49,6 +49,10 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'other',
     reason: 'makes the one-time code that connects the office’s file server: a credential an administrator carries to that server themselves',
   },
+  'POST /api/organization/file-servers/[serverId]/links': {
+    category: 'ui-state',
+    reason: 'the one press that links every matched folder; an agent links the same folders with folder-change `act: server-link`, many in one script-run',
+  },
   'GET /api/file-server/installer/[system]': {
     category: 'other',
     reason: 'a program an administrator downloads and starts on the office’s file server; an agent has no machine to install it on',

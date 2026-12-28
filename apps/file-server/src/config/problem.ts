@@ -2,6 +2,7 @@
 export type ProblemKind =
   | 'no_rights'
   | 'config_broken'
+  | 'data_folder_open'
   | 'not_a_folder'
   | 'folder_missing'
   | 'folder_closed'
@@ -11,6 +12,9 @@ export type ProblemKind =
   | 'name_taken'
   | 'too_many_folders'
   | 'no_folder'
+  | 'hidden_name'
+  | 'not_hidden'
+  | 'shared_and_hidden'
   | 'address'
   | 'code'
   | 'code_tries'

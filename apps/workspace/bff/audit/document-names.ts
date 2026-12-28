@@ -10,6 +10,8 @@ export const DOCUMENT_NAME_ACTIONS = [
   'document.unarchived',
   'document.generated',
   'document.renamed',
+  'file_server.save_started',
+  'file_server.save_ended',
 ] as const satisfies readonly AuditAction[]
 export type DocumentNameAction = (typeof DOCUMENT_NAME_ACTIONS)[number]
 

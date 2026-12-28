@@ -14,18 +14,18 @@ import { Workspace } from './workspace.ts'
 
 const LOOK_AT_CONFIG_MS = 2_000
 const SIGN_OF_LIFE_MS = 20_000
+const ENDED_WAIT_MS = 60 * 60_000
 
 export interface ServiceOptions {
   dataFolder: string
   startServer: (options: ServerOptions) => FileServer
   signal: AbortSignal
-  /** The workspace has answered. */
   onContact?: () => void
   onUpdate?: (offer: unknown, log: Log) => void
   log?: Log
+  endedWaitMs?: number
 }
 
-/** What runs all day: linked while there is a connection, waiting for one while there is none, and new again when the settings change. */
 export async function runService(options: ServiceOptions): Promise<void> {
   const { dataFolder, signal } = options
   privateFolder(dataFolder)
@@ -65,14 +65,33 @@ async function underOneConfig(options: ServiceOptions, log: Log): Promise<void> 
   await watching
 }
 
+/** An ended connection is tried again after a rest: the workspace may have ended it by mistake, and nobody should have to walk to the server for that. */
 async function linked(options: ServiceOptions, config: Config, log: Log, signal: AbortSignal): Promise<void> {
+  const { dataFolder, endedWaitMs = ENDED_WAIT_MS } = options
+  let live = (): Pick<Status, 'folders' | 'reading'> => ({ folders: [], reading: null })
+  const report = reporter(dataFolder, () => live(), signal)
+  report({ state: 'connecting', problem: null })
+  while (!signal.aborted) {
+    await oneLink(options, config, { log, signal, report, show: (now) => (live = now) })
+    await pause(endedWaitMs, signal)
+  }
+}
+
+interface LinkSurroundings {
+  log: Log
+  signal: AbortSignal
+  report: (told: Told) => void
+  show: (live: () => Pick<Status, 'folders' | 'reading'>) => void
+}
+
+async function oneLink(options: ServiceOptions, config: Config, { log, signal, report, show }: LinkSurroundings): Promise<void> {
   const { dataFolder } = options
   const { workspace: origin, token } = config.connection!
   const network = new Network(await proxyFor(origin, config.proxy))
-  const server = options.startServer({ folders: config.folders, dataFolder, log: (line) => log('server', { line: withoutNames(line) }) })
+  const server = options.startServer({ folders: config.folders, hidden: config.hidden, dataFolder, log: (line) => log('server', { line: withoutNames(line) }) })
   try {
     let folders = await server.folders()
-    const report = reporter(dataFolder, () => ({ folders, reading: server.reading() }), signal)
+    show(() => ({ folders, reading: server.reading() }))
     log('link.started', { host: new URL(origin).host, folders: config.folders.length })
     await keepLinked({
       workspace: new Workspace(network, origin, token),
@@ -96,9 +115,8 @@ async function linked(options: ServiceOptions, config: Config, log: Log, signal:
   }
 }
 
-type Told = LinkState | { state: 'not_connected' | 'config'; problem: Status['problem'] }
+type Told = LinkState | { state: 'connecting' | 'not_connected' | 'config'; problem: Status['problem'] }
 
-/** Writes the status whenever it changes and every few seconds, for `status` and the setup page to read. */
 function reporter(dataFolder: string, live: () => Pick<Status, 'folders' | 'reading'>, signal: AbortSignal): (told: Told) => void {
   let told: Told | null = null
   let since = new Date().toISOString()

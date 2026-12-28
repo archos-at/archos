@@ -2,13 +2,14 @@ import { basename, join, resolve, sep } from 'node:path'
 import { realpathSync, statSync } from 'node:fs'
 import { z } from 'zod'
 import { CONFIG_FILE } from './data-folder.ts'
+import { hider, segmentsOf, spellingKey } from '../folders/names.ts'
 import { Problem } from './problem.ts'
 import { readIfThere, writePrivateFile } from './private-file.ts'
 
-export const sharedFolderSchema = z.object({ name: z.string().min(1).max(200), path: z.string().min(1), saves: z.boolean() })
+const sharedFolderSchema = z.object({ name: z.string().min(1).max(200), path: z.string().min(1), saves: z.boolean() })
 export type SharedFolder = z.infer<typeof sharedFolderSchema>
 
-export const connectionSchema = z.object({
+const connectionSchema = z.object({
   workspace: z.string(),
   token: z.string(),
   organizationName: z.string().nullable(),
@@ -16,9 +17,10 @@ export const connectionSchema = z.object({
 })
 export type Connection = z.infer<typeof connectionSchema>
 
-export const configSchema = z.object({
+const configSchema = z.object({
   connection: connectionSchema.nullable().default(null),
   folders: z.array(sharedFolderSchema).default([]),
+  hidden: z.array(z.string().min(1)).default([]),
   /** The office's proxy, noted when somebody connected: the service itself runs without that person's settings. */
   proxy: z.string().nullable().default(null),
 })
@@ -61,13 +63,12 @@ const comparable = (path: string): string => (process.platform === 'win32' || pr
 const withSeparator = (path: string): string => (path.endsWith(sep) ? path : path + sep)
 const holds = (outer: string, inner: string): boolean => withSeparator(comparable(inner)).startsWith(withSeparator(comparable(outer)))
 
-/** The name a shared folder gets when nobody gave one: its own, or for a whole disk `Disk D`. */
 export function nameOf(path: string): string {
   const own = basename(resolve(path))
   return own || `Disk ${path.replace(/[^A-Za-z0-9]/g, '') || '/'}`.replace('/', 'root')
 }
 
-export function freeName(name: string, taken: readonly string[]): string {
+function freeName(name: string, taken: readonly string[]): string {
   const used = new Set(taken.map((other) => other.normalize('NFC').toLowerCase()))
   let candidate = name
   for (let number = 2; used.has(candidate.normalize('NFC').toLowerCase()); number += 1) candidate = `${name} (${number})`
@@ -81,7 +82,7 @@ export interface WantedFolder {
 }
 
 /** Checks a folder on this disk and adds it. Two shared folders never overlap, so a file has one address. */
-export function withFolder(folders: readonly SharedFolder[], wanted: WantedFolder): SharedFolder[] {
+export function withFolder(folders: readonly SharedFolder[], wanted: WantedFolder, hidden: readonly string[] = []): SharedFolder[] {
   const path = resolve(wanted.path)
   let real: string
   let stored = path
@@ -103,7 +104,26 @@ export function withFolder(folders: readonly SharedFolder[], wanted: WantedFolde
   const name = wanted.name?.trim()
   if (name !== undefined && (name === '' || name.length > 200 || /[\\/]/.test(name))) throw new Problem('folder_name', { name })
   if (name !== undefined && freeName(name, taken) !== name) throw new Problem('name_taken', { name })
-  return [...folders, { name: name ?? freeName(nameOf(path), taken), path: stored, saves: wanted.saves ?? false }]
+  const folder = { name: name ?? freeName(nameOf(path), taken), path: stored, saves: wanted.saves ?? false }
+  refuseSharedAndHidden([folder], hidden)
+  return [...folders, folder]
+}
+
+export const isHidden = (hidden: readonly string[], name: string): boolean => hider(hidden)(name)
+
+function refuseSharedAndHidden(folders: readonly SharedFolder[], hidden: readonly string[]): void {
+  const both = folders.find(({ name, path }) => isHidden(hidden, name) || isHidden(hidden, nameOf(path)))
+  if (both) throw new Problem('shared_and_hidden', { name: both.name })
+}
+
+export function withHidden(names: readonly string[], folders: readonly SharedFolder[]): string[] {
+  const hidden: string[] = []
+  for (const name of names) {
+    if (name.includes('*') || segmentsOf(name)?.length !== 1 || spellingKey(name).trim() === '') throw new Problem('hidden_name', { name })
+    if (!isHidden(hidden, name)) hidden.push(name)
+  }
+  refuseSharedAndHidden(folders, hidden)
+  return hidden
 }
 
 /** A mapped drive letter belongs to the person who is signed in; the service only finds the share's own address. */
@@ -121,6 +141,6 @@ function realOrAsWritten(path: string): string {
   }
 }
 
-export function withFolders(wanted: readonly WantedFolder[]): SharedFolder[] {
-  return wanted.reduce<SharedFolder[]>((folders, folder) => withFolder(folders, folder), [])
+export function withFolders(wanted: readonly WantedFolder[], hidden: readonly string[] = []): SharedFolder[] {
+  return wanted.reduce<SharedFolder[]>((folders, folder) => withFolder(folders, folder, hidden), [])
 }

@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process'
-import { basename, dirname, win32 } from 'node:path'
+import { win32 } from 'node:path'
 import { Problem } from '../config/problem.ts'
 import { PRODUCT_NAME, PROGRAM_VERSION } from '../config/product.ts'
 import { thisMachine } from '../config/data-folder.ts'
@@ -55,13 +55,11 @@ const AS_SCRIPT = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass'
 const cleanEnvironment = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'psmodulepath'))
 
 function values({ places, account }: Managed): Record<string, string> {
-  const parent = dirname(places.dataFolder)
   return {
     FS_TITLE: SERVICE_TITLE,
     FS_PRODUCT: PRODUCT_NAME,
     FS_PROGRAM: places.program,
     FS_DATA: places.dataFolder,
-    FS_DATA_PARENT: basename(parent) === PRODUCT_NAME ? parent : '',
     FS_VERSION: PROGRAM_VERSION,
     FS_PUBLISHER: PUBLISHER,
     FS_WEBSITE: WEBSITE,
@@ -108,13 +106,17 @@ export async function removeFromWindows(managed: Managed): Promise<void> {
   broom.unref()
 }
 
+/** It belongs to the administrators or the system, and takes over no rights from the folder above, which might let anybody write. */
+export async function isClosedOnWindows(folder: string): Promise<boolean> {
+  return (await run('whose', { FS_DATA: folder })).said === 'closed'
+}
+
 export async function windowsState(managed: Managed): Promise<ServiceState> {
   const { said } = await run('state', values(managed))
   return said === 'running' || said === 'stopped' ? said : 'absent'
 }
 
-/** What "Apps" shows. Only the system may write it, so under another account it keeps the installed version. */
-export function noteVersion(version: string): void {
+export function showVersionInApps(version: string): void {
   if (process.platform !== 'win32') return
   const key = `HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${SERVICE_TITLE}`
   execFile('reg.exe', ['add', key, '/v', 'DisplayVersion', '/d', version, '/f'], { windowsHide: true }, () => {})

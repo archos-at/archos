@@ -18,12 +18,14 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
+import { LINKS_AT_ONCE } from '@/lib/file-server/folder-links'
 import type { FileServerView, FolderToLink } from '@/lib/file-server/wire'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 import { useFoldersToLink } from '../hooks/use-folders-to-link'
 import { useLinking } from '../hooks/use-linking'
 import { useLoaded } from '../hooks/use-loaded'
 import { lastStep } from '../lib/address'
-import { chosenProject, isLinked, isMatchView, isOpenIn, linksToMake, MATCH_VIEWS, matchesQuery, withLinks, type Choices, type MatchView, type ProjectChoice } from '../lib/matching'
+import { chosenProject, isLinked, isMatchView, isOpenIn, linksToMake, MATCH_VIEWS, withLinks, type Choices, type MatchView, type ProjectChoice } from '../lib/matching'
 import { LinkedRow, MatchingRow } from './matching-row'
 
 const SHOWN_AT_ONCE = 200
@@ -89,7 +91,7 @@ function Matching({ server, onChanged }: { server: FileServerView; onChanged: ()
 
   const groups = useMemo(() => (listed.data?.groups ?? []).map((group) => ({ ...group, folders: withLinks(group.folders, server.links) })), [listed.data, server.links])
   const folders = useMemo(() => groups.flatMap((group) => group.folders), [groups])
-  const links = useMemo(() => linksToMake(folders, choices), [folders, choices])
+  const links = useMemo(() => linksToMake(folders, choices).slice(0, LINKS_AT_ONCE), [folders, choices])
   const counts: Record<MatchView, number> = {
     open: folders.filter((folder) => isOpenIn(folder, 'open')).length,
     unmatched: folders.filter((folder) => isOpenIn(folder, 'unmatched')).length,
@@ -112,10 +114,10 @@ function Matching({ server, onChanged }: { server: FileServerView; onChanged: ()
   const linkThem = async (): Promise<void> => {
     const { linked, failed } = await linking.link(links)
     await onChanged()
-    setChoices((now) => new Map([...now].filter(([folder]) => !linked.some((one) => one.folder === folder))))
-    if (linked.length > 0) toast.success(t('matching.done', { count: linked.length, formatted: count(linked.length) }))
-    if (failed.length > 0) toast.error(linked.length === 0 ? t('matching.allFailed') : t('matching.someFailed', { count: failed.length, formatted: count(failed.length) }))
-    if (failed.length === 0) list.current?.focus()
+    setChoices((now) => new Map([...now].filter(([folder]) => !linked.has(folder))))
+    if (linked.size > 0) toast.success(t('matching.done', { count: linked.size, formatted: count(linked.size) }))
+    if (failed.size > 0) toast.error(linked.size === 0 ? t('matching.allFailed') : t('matching.someFailed', { count: failed.size, formatted: count(failed.size) }))
+    if (failed.size === 0) list.current?.focus()
   }
 
   if (projects.data?.length === 0) {
@@ -144,7 +146,7 @@ function Matching({ server, onChanged }: { server: FileServerView; onChanged: ()
     const found = groups
       .map(({ within, folders: inside }) => ({
         within,
-        folders: inside.filter((folder) => isOpenIn(folder, view) && matchesQuery(query, folder.name, chosenProject(folder, choices)?.name ?? '')),
+        folders: inside.filter((folder) => isOpenIn(folder, view) && matchesEveryWord([folder.name, chosenProject(folder, choices)?.name], query)),
       }))
       .filter(({ folders: inside }) => inside.length > 0)
     if (found.length === 0) {
@@ -276,7 +278,7 @@ function LinkedList({ server, query, onChanged }: { server: FileServerView; quer
       setBusy(null)
     }
   }
-  const found = server.links.filter(({ folder, projectName }) => matchesQuery(query, folder, projectName))
+  const found = server.links.filter(({ folder, projectName }) => matchesEveryWord([folder, projectName], query))
   if (found.length === 0) {
     return (
       <p className="text-muted-foreground py-6 text-sm" role="status">

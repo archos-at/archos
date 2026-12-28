@@ -39,13 +39,13 @@ test('folders come in the order people count in, hidden ones do not', async () =
   expect(trailOf('/srv/Projekte').map(({ name }) => name)).toEqual(['/', 'srv', 'Projekte'])
 })
 
-test('a finished count stays finished when its time is over', async () => {
+test('a count leaves out what stays with the office, and stays finished when its time is over', async () => {
   const root = mkdtempSync(join(tmpdir(), 'file-server-count-'))
-  mkdirSync(join(root, 'Huber', 'Pläne'), { recursive: true })
-  for (const name of ['a.pdf', 'Thumbs.db', 'Huber/b.pdf', 'Huber/Pläne/c.dwg']) writeFileSync(join(root, name), '')
+  for (const folder of ['Huber/Pläne', 'Huber/99_Intern']) mkdirSync(join(root, folder), { recursive: true })
+  for (const name of ['a.pdf', 'Thumbs.db', 'Huber/b.pdf', 'Huber/Pläne/c.dwg', 'Huber/99_Intern/Honorar.pdf']) writeFileSync(join(root, name), '')
   const shared = [{ name: 'Projekte', path: root, saves: false }]
   try {
-    const whole = countFiles(shared, new AbortController().signal, 200)
+    const whole = countFiles(shared, ['99_intern'], new AbortController().signal, 200)
     await vi.waitFor(() => expect(whole.done).toBe(true))
     await new Promise((resolve) => setTimeout(resolve, 250))
     expect(whole.shared).toEqual([{ name: 'Projekte', files: 3, folders: ['Huber'], closed: 0, cutShort: false }])

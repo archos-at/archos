@@ -3,7 +3,7 @@ import http, { type IncomingMessage, type ServerResponse } from 'node:http'
 import https from 'node:https'
 import type { AddressInfo, Socket } from 'node:net'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { type Call, connectRequestSchema, type Outcome, outcomeSchema, type SyncRequest, syncRequestSchema } from '../src/link/wire.ts'
+import { type Call, connectRequestSchema, NOT_CONNECTED, type Outcome, outcomeSchema, type SyncRequest, syncRequestSchema } from '../src/link/wire.ts'
 
 export const GOOD_CODE = '7K3QD-M9XTB-4RWHZ-P2VCE'
 
@@ -14,7 +14,6 @@ interface Question extends Call {
 export interface FakeWorkspaceOptions {
   code?: string
   organizationName?: string | null
-  /** How far this workspace's clock is ahead of the computer's. */
   clockAheadMs?: number
   tls?: { key: string; cert: string }
 }
@@ -28,16 +27,13 @@ export class FakeWorkspace {
   readonly answers: { id: string; outcome: Outcome }[] = []
   connected = false
   left = false
-  /** Answers every request with this status instead. */
   failWith: { status: number; headers?: Record<string, string>; body?: string } | null = null
-  /** Decides for one request, before anything else happens to it. */
   intercept: ((request: IncomingMessage, response: ServerResponse) => boolean) | null = null
   update: unknown = null
   largestFile = Infinity
-  /** What the next call finds under index 0, for a caller that cannot know the call's id before it is asked. */
+  /** The file of the next call, for a caller that cannot know the call's id before it is asked. */
   offerNext: Buffer | null = null
   url = ''
-  /** The key of the server that connected last; the ones before it no longer open anything. */
   token = newToken()
 
   private readonly options: Required<Omit<FakeWorkspaceOptions, 'tls'>> & { tls?: FakeWorkspaceOptions['tls'] }
@@ -83,7 +79,7 @@ export class FakeWorkspace {
 
   ask(name: string, args: Record<string, unknown>, { seconds = 30 }: { seconds?: number } = {}): { id: string; answer: Promise<Outcome> } {
     const id = randomUUID()
-    if (this.offerNext) this.offered.set(`${id}/0`, this.offerNext)
+    if (this.offerNext) this.offered.set(id, this.offerNext)
     this.offerNext = null
     const deadlineAt = new Date(this.now() + seconds * 1000).toISOString()
     const answer = new Promise<Outcome>((answered) => this.waiting.push({ id, name, arguments: args, deadlineAt, answered }))
@@ -91,8 +87,8 @@ export class FakeWorkspace {
     return { id, answer }
   }
 
-  sha256(callId: string, index: number): string {
-    return createHash('sha256').update(this.received.get(`${callId}/${index}`) ?? '').digest('hex')
+  sha256(callId: string): string {
+    return createHash('sha256').update(this.received.get(callId) ?? '').digest('hex')
   }
 
   private now(): number {
@@ -114,17 +110,17 @@ export class FakeWorkspace {
     }
     const path = new URL(request.url ?? '/', 'http://fake').pathname
     if (path === '/api/file-server/connection' && request.method === 'POST') return this.connect(request, response)
-    if (!this.connected || request.headers.authorization !== `Bearer ${this.token}`) return this.reply(response, 401, { error: 'unknown server' })
+    if (!this.connected || request.headers.authorization !== `Bearer ${this.token}`) return this.reply(response, 401, UNKNOWN_SERVER)
     if (path === '/api/file-server/connection' && request.method === 'DELETE') {
       this.connected = false
       this.left = true
       return this.reply(response, 200, {})
     }
     if (path === '/api/file-server/sync' && request.method === 'POST') return this.sync(request, response)
-    const [, callId, what, index] = path.match(/^\/api\/file-server\/calls\/([^/]+)\/(result|files)(?:\/(\d+))?$/) ?? []
+    const [, callId, what] = path.match(/^\/api\/file-server\/calls\/([^/]+)\/(result|file)$/) ?? []
     if (callId && what === 'result' && request.method === 'POST') return this.take(callId, request, response)
-    if (callId && what === 'files' && request.method === 'PUT') return this.receive(`${callId}/${index}`, request, response)
-    if (callId && what === 'files' && request.method === 'GET') return this.offer(`${callId}/${index}`, response)
+    if (callId && what === 'file' && request.method === 'PUT') return this.receive(callId, request, response)
+    if (callId && what === 'file' && request.method === 'GET') return this.offer(callId, response)
     this.reply(response, 404, { error: 'no such place' })
   }
 
@@ -149,7 +145,7 @@ export class FakeWorkspace {
       await Promise.race([woken, sleep(Math.min(200, until - Date.now()))])
     }
     if (gone) return
-    if (!this.connected) return this.reply(response, 401, { error: 'unknown server' })
+    if (!this.connected) return this.reply(response, 401, UNKNOWN_SERVER)
     const handed = this.waiting.splice(0, asked.free)
     for (const question of handed) this.working.set(question.id, question)
     this.reply(response, 200, { calls: handed.map(({ answered: _, ...call }) => call), update: this.update })
@@ -165,24 +161,25 @@ export class FakeWorkspace {
     this.reply(response, 200, {})
   }
 
-  private async receive(key: string, request: IncomingMessage, response: ServerResponse): Promise<void> {
+  private async receive(callId: string, request: IncomingMessage, response: ServerResponse): Promise<void> {
     if (Number(request.headers['content-length']) > this.largestFile) return this.reply(response, 413, { error: 'too large' })
     const parts: Buffer[] = []
     for await (const part of request as AsyncIterable<Buffer>) parts.push(part)
     const file = Buffer.concat(parts)
     if (file.byteLength !== Number(request.headers['content-length'])) return this.reply(response, 400, { error: 'cut short' })
-    this.received.set(key, file)
+    this.received.set(callId, file)
     this.reply(response, 200, {})
   }
 
-  private offer(key: string, response: ServerResponse): void {
-    const file = this.offered.get(key)
+  private offer(callId: string, response: ServerResponse): void {
+    const file = this.offered.get(callId)
     if (!file) return this.reply(response, 404, { error: 'no such file' })
     response.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': String(file.byteLength) })
     response.end(file)
   }
 }
 
+const UNKNOWN_SERVER = { code: NOT_CONNECTED, message: 'This server is not connected.' }
 const newToken = (): string => randomBytes(48).toString('base64url')
 
 async function jsonOf(request: IncomingMessage): Promise<unknown> {

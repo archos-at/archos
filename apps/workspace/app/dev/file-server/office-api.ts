@@ -1,4 +1,5 @@
 import { ago, ARCHIVE_FOLDERS, linkedFolder, listing, PLANS, PROJECT_FOLDERS, PROJECT_TOP, PROJECTS, serverFixture, serversFixture, SHARED_FOLDERS } from '@/features/file-server/fixtures'
+import type { FolderLink, LinkedAtOnce } from '@/lib/file-server/folder-links'
 import type { FileServersView, FileServerView, FolderToLink, KeptFile, LinkedFolder, LinkRequest } from '@/lib/file-server/wire'
 
 export const OFFICE_STATES = ['none', 'connecting', 'code-error', 'no-download', 'connected', 'read', 'away', 'folder-away', 'several', 'linked', 'no-projects', 'link-error', 'loading', 'error'] as const
@@ -70,23 +71,32 @@ function servers(method: string): Response | Promise<Response> {
   return json(office.office)
 }
 
-const HELD: Readonly<Record<string, FolderToLink[]>> = {
-  '': SHARED_FOLDERS.map((shared) => ({ ...shared, likely: [{ projectId: PROJECT.id, projectName: PROJECT.name, score: 0.3 }] })),
-  Projekte: PROJECT_FOLDERS,
-  Archiv: ARCHIVE_FOLDERS,
-}
+const HELD: ReadonlyMap<string, FolderToLink[]> = new Map([
+  ['', SHARED_FOLDERS.map((shared) => ({ ...shared, likely: [{ projectId: PROJECT.id, projectName: PROJECT.name, score: 0.3 }] }))],
+  ['Projekte', PROJECT_FOLDERS],
+  ['Archiv', ARCHIVE_FOLDERS],
+])
 
 function toLink(serverId: string, path: string): Response {
   const server = office.office.servers.find(({ id }) => id === serverId)
   if (!server) return json({ error: 'Not found' }, 404)
   if (!server.connected) return refusal('server_away', 503)
   const names = new Set(server.folders.map(({ name }) => name))
-  const folders = (HELD[path] ?? []).filter((folder) => path !== '' || names.has(folder.name))
+  const folders = (HELD.get(path) ?? []).filter((folder) => path !== '' || names.has(folder.name))
   return json({ serverId, serverName: server.name, path, complete: true, folders })
 }
 
+const cannotBeLinked = (folder: string): boolean => office.state === 'link-error' && folder.includes('Mühlgasse')
+
+function linkMany(serverId: string, links: readonly FolderLink[]): Promise<Response> {
+  const linked = links.filter(({ folder }) => !cannotBeLinked(folder))
+  for (const { projectId, folder } of linked) void link(projectId, 'PUT', { serverId, folder })
+  const failed = links.filter(({ folder }) => cannotBeLinked(folder)).map((one) => ({ ...one, reason: 'folder_gone' }))
+  return later({ linked, failed } satisfies LinkedAtOnce, 350)
+}
+
 function link(projectId: string, method: string, { serverId, folder }: LinkRequest): Response | Promise<Response> {
-  if (office.state === 'link-error' && folder.includes('Mühlgasse')) return json({ error: 'Internal error' }, 500)
+  if (cannotBeLinked(folder)) return json({ error: 'Internal error' }, 500)
   const projectName = PROJECTS.find(({ id }) => id === projectId)?.name ?? ''
   const without = (all: FileServerView['links']) => all.filter((one) => one.folder !== folder || one.projectId !== projectId)
   office.office = {
@@ -131,14 +141,15 @@ function keep(paths: readonly string[]): Promise<Response> {
   return later({ files }, 900)
 }
 
-const SERVERS = /^\/api\/organization\/file-servers(?:\/([^/]+)(\/folders)?)?$/
+const SERVERS = /^\/api\/organization\/file-servers(?:\/([^/]+)(?:\/(folders|links))?)?$/
 const OF_PROJECT = /^\/api\/projects\/([^/]+)\/server-(folders|files\/browse|files\/keep|files\/content)$/
 
 export function answer({ pathname, searchParams }: URL, method: string, body: unknown): Response | Promise<Response> | null {
   if (pathname === '/api/projects') return json(office.state === 'no-projects' ? [] : PROJECTS)
-  const [asked, serverId, folders] = SERVERS.exec(pathname) ?? []
+  const [asked, serverId, about] = SERVERS.exec(pathname) ?? []
   if (asked && !serverId) return servers(method)
-  if (asked && folders) return toLink(serverId, searchParams.get('path') ?? '')
+  if (asked && about === 'links') return linkMany(serverId, (body as { links: FolderLink[] }).links)
+  if (asked && about) return toLink(serverId, searchParams.get('path') ?? '')
   if (asked) {
     office.office = { ...office.office, servers: office.office.servers.filter(({ id }) => id !== serverId) }
     return new Response(null, { status: 204 })

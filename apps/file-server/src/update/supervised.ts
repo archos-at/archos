@@ -1,5 +1,4 @@
 export type ToSupervisor = 'reported-in' | 'restart'
-export type FromSupervisor = 'stop'
 export const SUPERVISED = 'FILE_SERVER_SUPERVISED'
 
 /** Read once and taken away, so that nothing this program starts carries it on. */

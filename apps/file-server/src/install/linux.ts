@@ -9,10 +9,9 @@ import { placeProgram, placeShortcut, removeProgram } from './program-file.ts'
 import { ask, must } from './system.ts'
 
 const UNIT = `${SERVICE_NAME}.service`
-export const SERVICE_USER = SERVICE_NAME
+const SERVICE_USER = SERVICE_NAME
 
-/** A path or value inside a unit: quoted, and `%` is systemd's own sign. */
-const written = (value: string): string => `"${value.replace(/[\\"]/g, '\\$&').replace(/%/g, '%%')}"`
+const quotedForUnit = (value: string): string => `"${value.replace(/[\\"]/g, '\\$&').replace(/%/g, '%%')}"`
 
 const HARDENED = [
   'NoNewPrivileges=yes',
@@ -49,8 +48,7 @@ const LINGERS = 'X-Lingers=yes'
 export function unit({ scope, places, folders, lingers = false }: UnitContent): string {
   const machine = scope === 'machine'
   const writable = folders.filter(({ saves }) => saves).map(({ path }) => path)
-  // Its own empty /tmp would hide a folder that is shared from there.
-  const ownTmp = !folders.some(({ path }) => /^\/(?:var\/)?tmp(?:\/|$)/.test(path))
+  const sharesFromTmp = folders.some(({ path }) => /^\/(?:var\/)?tmp(?:\/|$)/.test(path))
   const reads = ['CAP_DAC_READ_SEARCH', ...(writable.length > 0 ? ['CAP_DAC_OVERRIDE'] : [])].join(' ')
   return `${[
     '[Unit]',
@@ -60,8 +58,8 @@ export function unit({ scope, places, folders, lingers = false }: UnitContent): 
     ...(lingers ? [LINGERS] : []),
     '',
     '[Service]',
-    `ExecStart=${written(places.program)} supervise`,
-    `Environment=${written(`FILE_SERVER_DATA=${places.dataFolder}`)}`,
+    `ExecStart=${quotedForUnit(places.program)} supervise`,
+    `Environment=${quotedForUnit(`FILE_SERVER_DATA=${places.dataFolder}`)}`,
     'Restart=always',
     'RestartSec=2',
     'KillMode=mixed',
@@ -75,8 +73,8 @@ export function unit({ scope, places, folders, lingers = false }: UnitContent): 
           `AmbientCapabilities=${reads}`,
           `CapabilityBoundingSet=${reads}`,
           ...HARDENED,
-          ...(ownTmp ? ['PrivateTmp=yes'] : []),
-          `ReadWritePaths=${[places.dataFolder, ...writable].map((path) => written(path).replace('"', '"-')).join(' ')}`,
+          ...(sharesFromTmp ? [] : ['PrivateTmp=yes']),
+          `ReadWritePaths=${[places.dataFolder, ...writable].map((path) => quotedForUnit(path).replace('"', '"-')).join(' ')}`,
         ]
       : ['NoNewPrivileges=yes']),
     '',
@@ -120,7 +118,7 @@ export async function removeFromLinux({ scope, places }: Managed): Promise<void>
   await ask('systemctl', systemctl(scope, 'reset-failed', UNIT))
   removeProgram(places)
   if (before?.includes(LINGERS)) await ask('loginctl', ['disable-linger', userInfo().username])
-  if (scope === 'machine' && (await userId()) !== null) await ask('userdel', [SERVICE_USER])
+  if (scope === 'machine' && (await serviceUser()) !== null) await ask('userdel', [SERVICE_USER])
 }
 
 export async function linuxState({ scope }: Managed): Promise<ServiceState> {
@@ -135,23 +133,30 @@ async function startLingering(): Promise<boolean> {
   return (await ask('loginctl', ['enable-linger', username])).code === 0
 }
 
-async function userId(): Promise<{ uid: number; gid: number } | null> {
+interface User {
+  uid: number
+  gid: number
+}
+
+export async function serviceUser(): Promise<User | null> {
   const [uid, gid] = await Promise.all([ask('id', ['-u', SERVICE_USER]), ask('id', ['-g', SERVICE_USER])])
   return uid.code === 0 && gid.code === 0 ? { uid: Number(uid.said), gid: Number(gid.said) } : null
 }
 
 async function handToServiceUser(dataFolder: string): Promise<void> {
-  if ((await userId()) === null) {
+  if ((await serviceUser()) === null) {
     await must('useradd', ['--system', '--user-group', '--no-create-home', '--home-dir', dataFolder, '--shell', '/usr/sbin/nologin', '--comment', SERVICE_TITLE, SERVICE_USER])
   }
-  const owner = await userId()
+  const owner = await serviceUser()
   if (!owner) throw new Problem('service_refused', { command: 'useradd', said: SERVICE_USER })
   mkdirSync(dataFolder, { recursive: true, mode: 0o700 })
-  own(dataFolder, owner)
   chmodSync(dataFolder, 0o700)
+  const isHandedOver = lstatSync(dataFolder).uid === owner.uid
+  if (!isHandedOver) handOver(dataFolder, owner)
 }
 
-function own(path: string, { uid, gid }: { uid: number; gid: number }): void {
-  lchownSync(path, uid, gid)
-  if (lstatSync(path).isDirectory()) for (const name of readdirSync(path)) own(join(path, name), { uid, gid })
+/** The folder itself last: until then only root can put anything into it, and afterwards root changes nothing in it again. */
+function handOver(path: string, owner: User): void {
+  if (lstatSync(path).isDirectory()) for (const name of readdirSync(path)) handOver(join(path, name), owner)
+  lchownSync(path, owner.uid, owner.gid)
 }

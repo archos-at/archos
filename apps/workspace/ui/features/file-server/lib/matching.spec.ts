@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FolderToLink } from '@/lib/file-server/wire'
-import { chosenProject, holdsProjects, isOpenIn, linksToMake, matchesQuery, suggestedProject, withLinks } from './matching'
+import { chosenProject, holdsProjects, isOpenIn, linksToMake, suggestedProject, withLinks } from './matching'
 
 const folder = (name: string, more: Partial<FolderToLink> = {}): FolderToLink => ({
   folder: `Projekte/${name}`,
@@ -66,12 +66,5 @@ describe('one press', () => {
       ['Projekte/S', 's'],
       ['Archiv/Alt', 'alt'],
     ])
-  })
-})
-
-describe('the search', () => {
-  it('finds by parts of the folder or the project, without accents or case', () => {
-    expect(matchesQuery('pläne linden', '2024_017 Lindengasse', 'PLANE')).toBe(true)
-    expect(matchesQuery('berg', '2024_017 Lindengasse', 'Lindengasse')).toBe(false)
   })
 })

@@ -5,6 +5,7 @@ import { basename, dirname, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { Problem } from '../config/problem.ts'
+import { byName } from '../folders/names.ts'
 
 export interface Place {
   name: string
@@ -13,10 +14,8 @@ export interface Place {
 
 export interface FolderPage {
   path: string
-  /** From the disk down to this folder. */
   trail: Place[]
   folders: Place[]
-  /** More folders than are shown. */
   more: number
 }
 
@@ -26,7 +25,6 @@ const PATIENCE_MS = 10_000
 const LETTERS = 'CDEFGHIJKLMNOPQRSTUVWXYZAB'
 const MACHINERY = new Set(['proc', 'sys', 'dev', 'run', 'boot', 'lost+found', 'tmp', 'snap'])
 const HIDDEN = /^[.$@#~]|^System Volume Information$|^RECYCLER$|^Recovery$/i
-const inOrder = new Intl.Collator('de', { numeric: true, sensitivity: 'base' }).compare
 
 const soon = <Value>(work: Promise<Value>, path: string): Promise<Value> =>
   Promise.race([
@@ -38,11 +36,10 @@ const soon = <Value>(work: Promise<Value>, path: string): Promise<Value> =>
 
 const isThere = (path: string): Promise<boolean> => soon(access(path), path).then(() => true, () => false)
 
-/** The folder's own folders, without what belongs to the system. */
 export async function foldersIn(path: string): Promise<FolderPage> {
   try {
     const folders = await soon(namesIn(path), path)
-    folders.sort((a, b) => inOrder(a.name, b.name))
+    folders.sort((a, b) => byName(a.name, b.name))
     return { path, trail: trailOf(path), folders: folders.slice(0, MOST_FOLDERS), more: Math.max(0, folders.length - MOST_FOLDERS) }
   } catch (error) {
     if (error instanceof Problem) throw error
@@ -69,7 +66,6 @@ export function trailOf(path: string): Place[] {
   }
 }
 
-/** Where looking begins: the disks, and on Linux the places where they are usually mounted. */
 export async function disks(platform: NodeJS.Platform = process.platform): Promise<Place[]> {
   if (platform === 'win32') return thoseThere([...LETTERS].map((letter) => ({ name: `${letter}:`, path: `${letter}:\\` })))
   const home = { name: basename(homedir()) || 'home', path: homedir() }

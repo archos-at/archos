@@ -16,9 +16,9 @@ const places = { program: '/opt/file-server/file-server', dataFolder: '/var/lib/
 describe('where it is put', () => {
   test('for the whole computer', () => {
     expect(linux).toEqual({ ...places, service: '/etc/systemd/system/file-server.service', shortcut: '/usr/local/bin/file-server' })
-    expect(placesOn('machine', { platform: 'win32', env: { ProgramFiles: 'C:\\Program Files', ProgramData: 'C:\\ProgramData' }, home })).toMatchObject({
+    expect(placesOn('machine', { platform: 'win32', env: { ProgramFiles: 'C:\\Program Files' }, home })).toMatchObject({
       program: expect.stringMatching(/^C:\\Program Files\\[^\\]+\\File Server\\file-server\.exe$/),
-      dataFolder: expect.stringMatching(/^C:\\ProgramData\\[^\\]+\\File Server$/),
+      dataFolder: expect.stringMatching(/^C:\\Program Files\\[^\\]+\\File Server\\data$/),
     })
   })
 

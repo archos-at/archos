@@ -6,7 +6,7 @@ export const fileServer = {
   intro: {
     title: 'No file server connected yet',
     description:
-      '{productName} finds and reads documents where they already are: on your office’s server. Only the files that matter to a project are filed in it, and your archive stays where it is.',
+      '{productName} finds and reads documents where they already are: on your office’s server. Only the files that matter to a project are filed in it, and everything else stays where it is.',
     connect: 'Connect file server',
   },
   connectAnother: 'Connect another server',

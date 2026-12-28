@@ -9,7 +9,8 @@ import { useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import type { FolderToLink } from '@/lib/file-server/wire'
 import { cn } from '@/lib/utils'
-import { matchesQuery, type ProjectChoice } from '../lib/matching'
+import { matchesEveryWord } from '@/shared/utils/every-word'
+import type { ProjectChoice } from '../lib/matching'
 
 export interface ProjectPickerProps {
   folder: FolderToLink
@@ -64,7 +65,7 @@ function ProjectList({ folder, chosen, projects, onChoose }: Omit<ProjectPickerP
   const [query, setQuery] = useState('')
   const { likely, others } = useMemo(() => {
     const likelyIds = new Set(folder.likely.map(({ projectId }) => projectId))
-    const found = projects.filter(({ name }) => matchesQuery(query, name))
+    const found = projects.filter(({ name }) => matchesEveryWord([name], query))
     return { likely: found.filter(({ id }) => likelyIds.has(id)), others: found.filter(({ id }) => !likelyIds.has(id)) }
   }, [folder.likely, projects, query])
   const row = (project: ProjectChoice): JSX.Element => (

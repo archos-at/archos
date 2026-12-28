@@ -38,7 +38,7 @@ export const STYLE = `
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--paper);color:var(--ink);font:440 16px/24px "General Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.005em}
-h1,h2,p,ul,ol,dl,dd,form,fieldset{margin:0;padding:0;border:0}
+h1,h2,p,ul,ol,dl,dd,form,fieldset,legend{margin:0;padding:0;border:0}
 ul,ol{list-style:none}
 .page{max-width:592px;min-height:100vh;margin:0 auto;padding:32px 24px 64px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:64px}
@@ -61,6 +61,10 @@ h2{font-size:14px;line-height:20px;font-weight:500;margin:32px 0 8px}
 .path{color:var(--muted);font-size:14px;line-height:20px;overflow-wrap:anywhere}
 .check{display:flex;gap:10px;margin-top:12px;font-size:14px;line-height:20px;cursor:pointer}
 .check input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--ink)}
+.names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
+.names .check{margin:0;padding:6px 0;overflow-wrap:anywhere}
+legend{margin-bottom:8px;font-size:14px;line-height:20px;font-weight:500}
+@supports selector(:has(*)){.means{visibility:hidden}form:has(.names input:checked,input[name=name]:not(:placeholder-shown)) .means{visibility:visible}}
 .row{display:flex;align-items:center;min-height:44px}
 .row a{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:10px 16px;color:inherit;text-decoration:none;overflow-wrap:anywhere}
 .row a>span{min-width:0}
@@ -107,6 +111,7 @@ details>*:not(summary){margin-top:12px}
 .bad::before{background:var(--fault)}
 .count{flex:none;font-variant-numeric:tabular-nums;font-size:14px;line-height:24px}
 @media (max-width:480px){
+.names{grid-template-columns:minmax(0,1fr)}
 .page{padding:20px 16px 48px}
 .top{margin-bottom:40px;flex-wrap:wrap}
 .steps{gap:16px}

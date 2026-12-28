@@ -147,13 +147,13 @@ describe('files', () => {
     const file = randomBytes(60_000_000)
     const { fake } = await linked({
       send: async (_, { transfer }) => {
-        await transfer!.upload(0, inParts(file), file.byteLength)
+        await transfer!.upload(inParts(file), file.byteLength)
         return {}
       },
     })
     const { id, answer } = fake.ask('send', {})
     await expect(answer).resolves.toEqual(completed({}))
-    expect(fake.sha256(id, 0)).toBe(createHash('sha256').update(file).digest('hex'))
+    expect(fake.sha256(id)).toBe(createHash('sha256').update(file).digest('hex'))
   })
 
   test.each([
@@ -163,7 +163,7 @@ describe('files', () => {
     let fault: unknown
     const { fake } = await linked({
       send: async (_, { transfer }) => {
-        await transfer!.upload(0, inParts(randomBytes(real)), 1_000).catch((error: unknown) => (fault = error))
+        await transfer!.upload(inParts(randomBytes(real)), 1_000).catch((error: unknown) => (fault = error))
         return {}
       },
     })
@@ -172,7 +172,7 @@ describe('files', () => {
     expect(fake.received.size).toBe(0)
   })
 
-  test('a file that breaks off while it is read fails alone', async () => {
+  test('a file that breaks off while it is read is not taken', async () => {
     let fault: unknown
     const { fake } = await linked({
       send: async (_, { transfer }) => {
@@ -181,18 +181,16 @@ describe('files', () => {
             controller.error(new Error('changed'))
           },
         })
-        await transfer!.upload(0, broken, 1_000).catch((error: unknown) => (fault = error))
-        await transfer!.upload(1, inParts(randomBytes(10)), 10)
+        await transfer!.upload(broken, 1_000).catch((error: unknown) => (fault = error))
         return {}
       },
     })
-    const { id, answer } = fake.ask('send', {})
-    await expect(answer).resolves.toEqual(completed({}))
+    await expect(fake.ask('send', {}).answer).resolves.toEqual(completed({}))
     expect(String(fault)).toContain('broke off')
-    expect([...fake.received.keys()]).toEqual([`${id}/1`])
+    expect(fake.received.size).toBe(0)
   })
 
-  test('a file the workspace refuses is not sent to its end, and the next one still goes', async () => {
+  test('a file the workspace refuses is not sent to its end', async () => {
     let read = 0
     const { fake } = await linked({
       send: async (_, { transfer }) => {
@@ -202,15 +200,13 @@ describe('files', () => {
             controller.enqueue(new Uint8Array(65_536))
           },
         })
-        await transfer!.upload(0, endless, 2_000_000_000)
-        await transfer!.upload(1, inParts(randomBytes(10)), 10)
+        await transfer!.upload(endless, 2_000_000_000)
         return {}
       },
     })
     fake.largestFile = 1_000_000
-    const { id, answer } = fake.ask('send', {})
-    await expect(answer).resolves.toEqual(completed({}))
-    expect([...fake.received.keys()]).toEqual([`${id}/1`])
+    await expect(fake.ask('send', {}).answer).resolves.toEqual(completed({}))
+    expect(fake.received.size).toBe(0)
     expect(read).toBeLessThan(100_000_000)
   })
 
@@ -219,12 +215,12 @@ describe('files', () => {
     const { fake } = await linked({
       save: async ({ key }, { transfer }) => {
         const parts: Uint8Array[] = []
-        for await (const part of await transfer!.download(0)) parts.push(part)
+        for await (const part of await transfer!.download()) parts.push(part)
         return { key, same: Buffer.concat(parts).equals(file) }
       },
     })
     const { id, answer } = fake.ask('save', {})
-    fake.offered.set(`${id}/0`, file)
+    fake.offered.set(id, file)
     await expect(answer).resolves.toEqual(completed({ same: true }))
   })
 })
@@ -267,6 +263,23 @@ describe('when the line breaks', () => {
     fake.cutLines()
     await vi.waitFor(() => expect(states.at(-1)).toMatchObject({ state: 'away', problem: { kind: 'not_workspace' } }), 5_000)
     fake.failWith = null
+  })
+
+  test.each([
+    ['a gateway', { status: 401, headers: { 'content-type': 'text/plain' }, body: 'Unauthorized' }],
+    ['a workspace that does not have this yet', { status: 401, body: '{"code":"UNAUTHORIZED"}' }],
+  ])('a 401 of %s ends nothing, and what was being worked on still arrives', async (_, refusal) => {
+    const { fake, states } = await linked({ list: () => sleep(1_000, { late: true }) })
+    const { answer } = fake.ask('list', {})
+    await vi.waitFor(() => expect(fake.syncs.some(({ workingOn }) => workingOn.length === 1)).toBe(true))
+    fake.failWith = refusal
+    fake.cutLines()
+    await vi.waitFor(() => expect(states.at(-1)).toMatchObject({ state: 'away', problem: { kind: 'workspace_busy' } }), 5_000)
+    await sleep(1_500)
+    fake.failWith = null
+    await expect(answer).resolves.toEqual(completed({ late: true }))
+    await vi.waitFor(() => expect(states.at(-1)?.state).toBe('connected'), 10_000)
+    expect(states.map(({ state }) => state)).not.toContain('revoked')
   })
 
   test('a server that was disconnected stops and says so', async () => {

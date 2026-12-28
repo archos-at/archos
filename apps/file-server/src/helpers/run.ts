@@ -12,7 +12,7 @@ const handlersOf: Record<Role, () => Promise<Record<string, Handler>>> = {
   extract: async () => ({ extract: (await import('../text/extract.ts')).extract }),
 }
 
-/** A document can make its reader ask for all the memory there is, in one go. Only a second thread still sees that. */
+/** A document or a search can ask for all the memory there is, in one go. Only a second thread still sees that. */
 function guardMemory(): void {
   const watch = `const { memoryUsage, kill, pid } = process
 setInterval(() => { if (memoryUsage.rss() > ${MOST_MEMORY}) kill(pid, 'SIGKILL') }, ${LOOK_AT_MEMORY_MS})`
@@ -21,17 +21,14 @@ setInterval(() => { if (memoryUsage.rss() > ${MOST_MEMORY}) kill(pid, 'SIGKILL')
 
 export { isHelper }
 
-/**
- * What a process does that carries the marker, instead of anything else. Without a known role, or
- * without a parent that listens, it ends at once. It never starts a process itself.
- */
+/** What a process does that carries the marker, instead of anything else. Without a known role, or without a parent that listens, it ends at once. */
 export function runHelper(): void {
   const role = markedAs() as Role
   const tell = process.send?.bind(process) as ((told: Told) => boolean) | undefined
   if (!Object.hasOwn(handlersOf, role) || !tell || !process.connected) process.exit(NOT_A_HELPER)
   process.on('disconnect', () => process.exit(0))
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => {})
-  if (role === 'extract') guardMemory()
+  guardMemory()
   const loading = handlersOf[role]()
   process.on('message', async ({ id, name, args }: Task) => {
     try {

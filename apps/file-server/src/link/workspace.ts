@@ -1,7 +1,7 @@
 import type { Readable } from 'node:stream'
 import { Problem } from '../config/problem.ts'
 import { type Answer, type Network, type Outgoing, readJson } from './network.ts'
-import { connectResponseSchema, LIMITS, type Outcome, PROTOCOL, type Platform, type SyncRequest, type SyncResponse, syncResponseSchema } from './wire.ts'
+import { connectResponseSchema, LIMITS, NOT_CONNECTED, type Outcome, PROTOCOL, type Platform, type SyncRequest, type SyncResponse, syncResponseSchema } from './wire.ts'
 
 const ORDINARY_SILENCE_MS = 30_000
 const FILE_SILENCE_MS = 60_000
@@ -10,10 +10,8 @@ const PATHS = { connection: '/api/file-server/connection', sync: '/api/file-serv
 /** The Date header counts whole seconds and travels a while: less than this says nothing. */
 const SMALLEST_CLOCK_DIFFERENCE_MS = 2_000
 
-/** The workspace no longer knows this server: an administrator disconnected it. */
 export class Revoked extends Error {}
 
-/** The workspace answered, but not with what was asked for. */
 export class Refusal extends Error {
   readonly status: number
   readonly retryAfterMs: number | null
@@ -24,14 +22,15 @@ export class Refusal extends Error {
     this.retryAfterMs = retryAfterMs
   }
 
-  /** Whether the same request can succeed later. */
+  /** A 401 without the workspace's own word is somebody in between, or a workspace of another version. */
   get passing(): boolean {
-    return this.status >= 500 || this.status === 408 || this.status === 425 || this.status === 429
+    return this.status >= 500 || this.status === 401 || this.status === 408 || this.status === 425 || this.status === 429
   }
 }
 
 export interface Introduction {
   code: string
+  machine: string
   name: string
   platform: Platform
   version: string
@@ -43,9 +42,11 @@ function retryAfter(answer: Answer): number | null {
   return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null
 }
 
-function refuse(answer: Answer): never {
-  answer.body.resume()
-  if (answer.status === 401) throw new Revoked()
+async function refuse(answer: Answer): Promise<never> {
+  if (answer.status === 401) {
+    const spoken = (await readJson(answer).catch(() => null)) as { code?: unknown } | null
+    if (spoken?.code === NOT_CONNECTED) throw new Revoked()
+  } else answer.body.resume()
   throw new Refusal(answer.status, retryAfter(answer))
 }
 
@@ -91,39 +92,38 @@ export class Workspace {
     this.token = token
   }
 
-  /** The moment the workspace means, told by this computer's clock. */
   here(moment: string): number {
     return Date.parse(moment) - this.clockAheadMs
   }
 
   async sync(request: SyncRequest, signal: AbortSignal): Promise<SyncResponse> {
     const answer = await this.ask('POST', PATHS.sync, { json: request, silentMs: request.waitSeconds * 1000 + ORDINARY_SILENCE_MS, signal })
-    if (answer.status !== 200) refuse(answer)
+    if (answer.status !== 200) return refuse(answer)
     this.readClock(answer)
     return syncResponseSchema.parse(await readJson(answer))
   }
 
   async answer(callId: string, outcome: string, signal: AbortSignal): Promise<void> {
     const answer = await this.ask('POST', `${PATHS.calls}/${callId}/result`, { json: outcome, silentMs: FILE_SILENCE_MS, signal })
-    if (answer.status >= 300) refuse(answer)
+    if (answer.status >= 300) return refuse(answer)
     answer.body.resume()
   }
 
-  async sendFile(callId: string, index: number, file: Outgoing, signal: AbortSignal): Promise<void> {
-    const answer = await this.ask('PUT', `${PATHS.calls}/${callId}/files/${index}`, { file, silentMs: FILE_SILENCE_MS, signal })
-    if (answer.status >= 300) refuse(answer)
+  async sendFile(callId: string, file: Outgoing, signal: AbortSignal): Promise<void> {
+    const answer = await this.ask('PUT', `${PATHS.calls}/${callId}/file`, { file, silentMs: FILE_SILENCE_MS, signal })
+    if (answer.status >= 300) return refuse(answer)
     answer.body.resume()
   }
 
-  async fetchFile(callId: string, index: number, signal: AbortSignal): Promise<Readable> {
-    const answer = await this.ask('GET', `${PATHS.calls}/${callId}/files/${index}`, { silentMs: FILE_SILENCE_MS, signal })
-    if (answer.status !== 200) refuse(answer)
+  async fetchFile(callId: string, signal: AbortSignal): Promise<Readable> {
+    const answer = await this.ask('GET', `${PATHS.calls}/${callId}/file`, { silentMs: FILE_SILENCE_MS, signal })
+    if (answer.status !== 200) return refuse(answer)
     return answer.body
   }
 
   async leave(): Promise<void> {
     const answer = await this.ask('DELETE', PATHS.connection, { silentMs: ORDINARY_SILENCE_MS })
-    if (answer.status >= 300 && answer.status !== 401 && answer.status !== 404) refuse(answer)
+    if (answer.status >= 300 && answer.status !== 404) return refuse(answer)
     answer.body.resume()
   }
 
@@ -145,7 +145,6 @@ export class Workspace {
   }
 }
 
-/** The outcome as it goes over the wire, or a failure that says what to ask for instead. */
 export function writtenOutcome(outcome: Outcome): string {
   const written = JSON.stringify(outcome)
   if (Buffer.byteLength(written) <= LIMITS.resultBytes) return written

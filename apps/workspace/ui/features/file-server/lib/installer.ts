@@ -12,7 +12,6 @@ export const installerFor = (kind: ServerKind, installers: readonly FileServerIn
 
 const SHA256_CHECK: Readonly<Record<Exclude<ServerKind, 'windows'>, string>> = { macos: 'shasum -a 256 -c -', linux: 'sha256sum -c -', nas: 'sha256sum -c -' }
 
-/** The one line an administrator pastes on the server itself. It starts the script only when it is the one ARCHOS names. */
 export function installLine(kind: ServerKind, { script }: FileServerInstaller): string | null {
   if (!script) return null
   const { url, sha256 } = script
@@ -23,7 +22,6 @@ export function installLine(kind: ServerKind, { script }: FileServerInstaller): 
   return `curl -fsSLO '${url}' && echo '${sha256}  ${file}' | ${SHA256_CHECK[kind]} && sudo sh ${file}`
 }
 
-/** Where a double click starts the setup. Elsewhere the line is the way. */
 export const opensByDoubleClick = (kind: ServerKind): boolean => kind === 'windows' || kind === 'macos'
 
 /** The machine the person sits at is the best first guess: many small offices sit at their server. */

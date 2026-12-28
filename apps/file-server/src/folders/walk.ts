@@ -1,60 +1,57 @@
 import { type Dirent, lstatSync, type Stats } from 'node:fs'
 import path from 'node:path'
 import { setImmediate as turn } from 'node:timers/promises'
-import { inDirectory, readDirectoryInPlace, statInPlace } from './anchored.ts'
-import { byName, isSystemFile, isSystemFolder } from './names.ts'
+import { type Identity, identityOf, inDirectory, readDirectoryInPlace, statInPlace } from './anchored.ts'
+import { byName, type Hides, isSystemFile, isSystemFolder } from './names.ts'
 import { isRepresentablePath } from './path-rules.ts'
-import { joinShown, linkTarget } from './resolve.ts'
+import { joinShown, linkTarget, type OpenFolder } from './resolve.ts'
 
 export interface WalkedFile {
-  /** Where the content lies, every link resolved. */
   real: string
   shown: string
   name: string
   level: number
-  stats: Stats | null
+  stats: Identity | null
 }
 
 export interface WalkedFolder extends WalkedFile {
-  /** A link: what lies behind it is met where it really is. */
   linked: boolean
 }
 
 export interface Walk {
-  folder: string
+  folder: Pick<OpenFolder, 'real' | 'hides'>
   start: string
   shown: string
-  /** 1 is the start's own content. */
   depth: number
-  /** Whether size and date are read on the way: one more question to the disk for every file. */
   stats: boolean
   onFile?: (file: WalkedFile) => void
-  /** Answers whether to go into it. */
   onFolder?: (folder: WalkedFolder) => boolean | void
   onUnopened: (shown: string, level: number, real: string) => void
-  /** Told between folders that the walk is alive. */
   beat: () => void
 }
 
 interface Listed {
   name: string
   kind: 'file' | 'folder' | 'link'
-  stats: Stats | null
+  stats: Identity | null
 }
 
 const TURN_EVERY_MS = 40
+/** A single folder can hold more files than can be described before the one who waits takes the disk for dead. */
+const BEAT_EVERY_FILES = 500
 
 function kindOf(entry: Dirent | Stats): Listed['kind'] | null {
   return entry.isDirectory() ? 'folder' : entry.isFile() ? 'file' : entry.isSymbolicLink() ? 'link' : null
 }
 
 /** What is in a folder, read from inside it. Links are told apart even where the file system hides them. */
-function contentOf(directory: string, withStats: boolean): { listed: Listed[]; unreadable: string[] } {
+function contentOf(directory: string, { hides, withStats, beat }: { hides: Hides; withStats: boolean; beat: () => void }): { listed: Listed[]; unreadable: string[] } {
   return inDirectory(directory, (at) => {
     const listed: Listed[] = []
     const unreadable: string[] = []
     for (const entry of readDirectoryInPlace(at)) {
       const { name } = entry
+      if (hides(name)) continue
       let kind = kindOf(entry)
       const untyped = kind === null && !entry.isFIFO() && !entry.isSocket() && !entry.isBlockDevice() && !entry.isCharacterDevice()
       if (kind === null && !untyped) continue
@@ -63,12 +60,14 @@ function contentOf(directory: string, withStats: boolean): { listed: Listed[]; u
         unreadable.push(name)
         continue
       }
-      let stats: Stats | null = null
+      let stats: Identity | null = null
       if (kind !== 'link' && (withStats || untyped)) {
-        stats = lstat(at(name))
-        if (!stats) continue
-        kind = kindOf(stats)
+        const found = lstat(at(name))
+        if (!found) continue
+        kind = kindOf(found)
         if (kind === null) continue
+        stats = identityOf(found)
+        if (listed.length % BEAT_EVERY_FILES === BEAT_EVERY_FILES - 1) beat()
       }
       listed.push({ name, kind: kind as Listed['kind'], stats })
     }
@@ -98,8 +97,9 @@ export async function walk(options: Walk): Promise<void> {
     await rest()
     let content: ReturnType<typeof contentOf>
     try {
-      content = contentOf(directory, options.stats)
-    } catch {
+      content = contentOf(directory, { hides: options.folder.hides, withStats: options.stats, beat: options.beat })
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === undefined) throw error
       options.onUnopened(shown, level, directory)
       return
     }
@@ -131,8 +131,8 @@ export async function walk(options: Walk): Promise<void> {
     } catch {
       return
     }
-    if (stats.isFile()) options.onFile?.({ ...link, real, stats })
-    else if (stats.isDirectory()) options.onFolder?.({ ...link, real, stats, linked: true })
+    if (stats.isFile()) options.onFile?.({ ...link, real, stats: identityOf(stats) })
+    else if (stats.isDirectory()) options.onFolder?.({ ...link, real, stats: identityOf(stats), linked: true })
   }
 
   await enter(options.start, options.shown, 1)

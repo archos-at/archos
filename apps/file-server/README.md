@@ -8,7 +8,7 @@ The workspace shows the code and the line under Organization, File server. The l
 
 | System | How | Runs as | Program | Settings, log, list of texts |
 | --- | --- | --- | --- | --- |
-| Windows Server 2016 and later | double-click the program, or `install.ps1` as administrator | scheduled task, starts with the computer | `%ProgramFiles%\PRODUCT\File Server` | `%ProgramData%\PRODUCT\File Server` |
+| Windows Server 2016 and later | double-click the program, or `install.ps1` as administrator | scheduled task, starts with the computer | `%ProgramFiles%\PRODUCT\File Server` | `%ProgramFiles%\PRODUCT\File Server\data` |
 | Linux with systemd | `sudo sh install.sh` | the user `file-server`, everything read-only but folders with saving | `/opt/file-server` | `/var/lib/file-server` |
 | macOS | `sudo sh install.sh` | launchd, starts with the computer | `/usr/local/lib/file-server` | `/Library/Application Support/PRODUCT/File Server` |
 | Linux or macOS without administrator rights | `sh install.sh` | whoever installs it | `~/.local/lib/file-server` | `~/.local/share/file-server`, `~/Library/Application Support/PRODUCT/File Server` |
@@ -25,6 +25,8 @@ sudo sh install.sh --code CODE --folder Projekte=/srv/projekte --folder Protokol
 
 Running the installer again renews the program and keeps the connection. `file-server help` lists everything else.
 
+**Folders that stay with the office.** The setup page asks for the names of folders nobody outside may see, such as `99_Intern`; without a screen it is `file-server folders hide 99_Intern` (and `unhide`), or `--hide 99_Intern` with `connect`. A folder of that name, at any depth of any shared folder and in any spelling, is not listed, searched, read, sent or saved into. The running program takes a change over within seconds; `file-server status` shows the names.
+
 **Folders on another machine (Windows).** The service signs in as LocalSystem, which other machines know only as this computer's account. Either give the computer account (`OFFICE\SERVER$`) read access to the share, or name an account that has it: `-Account OFFICE\files` asks for the password; `file-server install --account` takes it from `FILE_SERVER_PASSWORD`. The account gets the right to run without anybody signed in and needs no others.
 
 **macOS.** Folders on a second disk or a network volume need Full Disk Access for the program: System Settings, Privacy & Security.
@@ -33,7 +35,7 @@ Running the installer again renews the program and keeps the connection. `file-s
 
 ## Update
 
-The workspace offers a version; the program takes it only if it is later, the release is signed by a key pinned in `contracts/file-server-release.json` and the file has the hash the release names. The installed program supervises: it starts the new version beside the old one and goes back if that one does not reach the workspace within ten minutes or ends three times. A version that failed is left alone for a week.
+The workspace offers a version; the program takes it only if it is later, the release is signed by a key pinned in `contracts/file-server-release.json` and the file has the hash the release names. The installed program supervises: it starts the new version beside the old one and goes back if that one does not reach the workspace within ten minutes or ends three times. A version that failed is left alone for a week. The signature and the hash are checked again at every start, by the installed program with the keys it was built with: after a key is rotated, an office that is to follow runs the installer once.
 
 ## Remove
 

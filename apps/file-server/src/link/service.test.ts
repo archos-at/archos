@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
 import { FakeWorkspace, GOOD_CODE } from '../../tests/fake-workspace.ts'
 import { configPath, readConfig, withFolder, withFolders, writeConfig } from '../config/config.ts'
+import { machineId } from '../config/machine.ts'
 import type { FileServer, ServerOptions } from '../server.ts'
 import { connectServer, disconnectServer } from './connect.ts'
 import { logPath } from './log.ts'
@@ -26,17 +27,18 @@ async function office() {
   return { root, workspace, dataFolder: join(root, 'data'), folders: withFolders([{ path: join(root, 'Projekte') }]) }
 }
 
+let stopped = 0
 const answering = ({ folders }: ServerOptions): FileServer => ({
   callTool: async (name, args) => ({ name, args, sees: folders.map(({ name }) => name) }),
   folders: async () => folders.map(({ name, saves }) => ({ name, saves, problem: null })),
   reading: () => ({ files: 3, read: 1, withoutText: 0, waiting: 2 }),
   serveStdio: async () => {},
-  stop: async () => {},
+  stop: async () => void (stopped += 1),
 })
 
-function running(dataFolder: string) {
+function running(dataFolder: string, endedWaitMs?: number) {
   const stop = new AbortController()
-  const ended = runService({ dataFolder, startServer: answering, signal: stop.signal })
+  const ended = runService({ dataFolder, startServer: answering, signal: stop.signal, endedWaitMs })
   ends.push(async () => {
     stop.abort()
     await ended
@@ -64,7 +66,7 @@ test('from the code to an answered call, with a status and a log that give nothi
   running(dataFolder)
   await vi.waitFor(() => expect(readStatus(dataFolder)?.state).toBe('not_connected'), PATIENCE)
   await connectServer({ dataFolder, workspace: workspace.url, code: GOOD_CODE.toLowerCase().replaceAll('-', ' '), folders })
-  expect(workspace.connects).toEqual([{ protocol: 1, code: GOOD_CODE, name: hostname().split('.')[0], platform: 'linux', version: expect.any(String), folders: [{ name: 'Projekte', saves: false }] }])
+  expect(workspace.connects).toEqual([{ protocol: 1, code: GOOD_CODE, machine: machineId(dataFolder), name: hostname().split('.')[0], platform: 'linux', version: expect.any(String), folders: [{ name: 'Projekte', saves: false }] }])
   await vi.waitFor(() => expect(readStatus(dataFolder)?.state).toBe('connected'), PATIENCE)
   await expect(workspace.ask('list', { folder: 'Projekte', path: 'Kündigung Huber' }).answer).resolves.toMatchObject({ outcome: 'completed', result: { sees: ['Projekte'] } })
   const status = readStatus(dataFolder)
@@ -97,6 +99,43 @@ test('a server disconnected in the workspace says so, and a new code brings it b
   await vi.waitFor(() => expect(readStatus(dataFolder)?.state).toBe('revoked'), PATIENCE)
   await connectServer({ dataFolder, workspace: workspace.url, code: GOOD_CODE, folders })
   await vi.waitFor(() => expect(readStatus(dataFolder)?.state).toBe('connected'), PATIENCE)
+})
+
+test('an ended connection rests, is tried again by itself and takes up its work', async () => {
+  const { workspace, dataFolder, folders } = await office()
+  await connectServer({ dataFolder, workspace: workspace.url, code: GOOD_CODE, folders })
+  running(dataFolder, 1_000)
+  await vi.waitFor(() => expect(readStatus(dataFolder)?.state).toBe('connected'), PATIENCE)
+  const before = stopped
+  workspace.revoke()
+  await vi.waitFor(() => expect(readStatus(dataFolder)?.state).toBe('revoked'), PATIENCE)
+  expect(stopped).toBe(before + 1)
+  workspace.connected = true
+  await vi.waitFor(() => expect(readStatus(dataFolder)?.state).toBe('connected'), PATIENCE)
+  await expect(workspace.ask('list', { folder: 'Projekte' }).answer).resolves.toMatchObject({ outcome: 'completed' })
+})
+
+test('the same machine is known by one id, however often it is connected', async () => {
+  const { workspace, dataFolder, folders } = await office()
+  const other = await office()
+  const connect = (into: string) => connectServer({ dataFolder: into, workspace: workspace.url, code: GOOD_CODE, folders })
+  await connect(dataFolder)
+  await disconnectServer(dataFolder)
+  await connect(dataFolder)
+  await connect(other.dataFolder)
+  const [first, again, elsewhere] = workspace.connects.map((asked) => (asked as { machine: string }).machine)
+  expect(again).toBe(first)
+  expect(elsewhere).not.toBe(first)
+})
+
+test.each([
+  ['the workspace no longer knows it', true, (workspace: FakeWorkspace) => workspace.revoke()],
+  ['something in between refuses', false, (workspace: FakeWorkspace) => void (workspace.failWith = { status: 401, body: 'Sign in first' })],
+])('leaving when %s counts as told: %s', async (_, told, meanwhile) => {
+  const { workspace, dataFolder, folders } = await office()
+  await connectServer({ dataFolder, workspace: workspace.url, code: GOOD_CODE, folders })
+  meanwhile(workspace)
+  await expect(disconnectServer(dataFolder)).resolves.toBe(told)
 })
 
 test('leaving while the workspace is away still forgets the key', async () => {

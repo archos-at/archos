@@ -28,11 +28,6 @@ function Stop-Service-Processes {
   }
   throw 'The running program did not end.'
 }
-
-function Invoke-Icacls {
-  & icacls.exe @args | Out-Null
-  if ($LASTEXITCODE -ne 0) { throw ('icacls ' + ($args -join ' ') + ' answered ' + $LASTEXITCODE) }
-}
 `
 
 const STOP = `${COMMON}
@@ -40,9 +35,8 @@ Stop-Service-Processes
 `
 
 const INSTALL = `${COMMON}${String.raw`
-$system = '*S-1-5-18'
-$administrators = '*S-1-5-32-544'
-$whole = ':(OI)(CI)F'
+$system = 'S-1-5-18'
+$administrators = 'S-1-5-32-544'
 $sid = $null
 $before = Get-ScheduledTask -TaskName $env:FS_TITLE -ErrorAction SilentlyContinue
 # Its password is not known here, so a task under an account of the office stays as it is.
@@ -55,16 +49,17 @@ if ($account) {
   } catch { [Console]::Error.WriteLine('account'); exit 3 }
 }
 
-New-Item -ItemType Directory -Force $env:FS_DATA | Out-Null
-if ($env:FS_DATA_PARENT) {
-  Invoke-Icacls $env:FS_DATA_PARENT '/setowner' $administrators '/Q'
-  Invoke-Icacls $env:FS_DATA_PARENT '/reset' '/Q'
+$list = New-Object Security.AccessControl.DirectorySecurity
+$list.SetAccessRuleProtection($true, $false)
+$list.SetOwner((New-Object Security.Principal.SecurityIdentifier($administrators)))
+$allowed = @{ $system = 'FullControl'; $administrators = 'FullControl' }
+if ($sid) { $allowed[$sid] = 'Modify' }
+foreach ($who in $allowed.Keys) {
+  $reader = New-Object Security.Principal.SecurityIdentifier($who)
+  $list.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($reader, $allowed[$who], 'ContainerInherit, ObjectInherit', 'None', 'Allow')))
 }
-Invoke-Icacls $env:FS_DATA '/setowner' $administrators '/T' '/C' '/Q'
-Invoke-Icacls $env:FS_DATA '/reset' '/T' '/C' '/Q'
-$allowed = @(($system + $whole), ($administrators + $whole))
-if ($sid) { $allowed += ('*' + $sid + ':(OI)(CI)M') }
-Invoke-Icacls $env:FS_DATA '/inheritance:r' '/grant:r' @allowed '/Q'
+New-Item -ItemType Directory -Force $env:FS_DATA | Out-Null
+[IO.Directory]::SetAccessControl($env:FS_DATA, $list)
 
 if ($sid -and -not $keeps) {
   $work = Join-Path $env:FS_DATA ([guid]::NewGuid().ToString())
@@ -126,7 +121,6 @@ Get-ScheduledTask -TaskName $env:FS_TITLE -ErrorAction SilentlyContinue | Unregi
 Remove-Item -Recurse -Force $registry -ErrorAction SilentlyContinue
 Remove-Item -Force $menu -ErrorAction SilentlyContinue
 if (Test-Path -LiteralPath $env:FS_DATA) { Remove-Item -LiteralPath $env:FS_DATA -Recurse -Force }
-if ($env:FS_DATA_PARENT -and (Test-Path -LiteralPath $env:FS_DATA_PARENT) -and -not (Get-ChildItem -Force -LiteralPath $env:FS_DATA_PARENT)) { Remove-Item -LiteralPath $env:FS_DATA_PARENT -Force }
 `}`
 
 /** A program cannot delete itself while it runs: this waits until it has ended. */
@@ -141,6 +135,14 @@ $above = Split-Path -Parent $programs
 if ((Split-Path -Leaf $above) -eq $env:FS_PRODUCT -and (Test-Path -LiteralPath $above) -and -not (Get-ChildItem -Force -LiteralPath $above)) { Remove-Item -LiteralPath $above -Force }
 `
 
+/** Whatever goes wrong here leaves the word unsaid. */
+const WHOSE = String.raw`
+$ErrorActionPreference = 'Stop'
+$list = Get-Acl -LiteralPath $env:FS_DATA
+$owner = $list.GetOwner([Security.Principal.SecurityIdentifier]).Value
+if ($list.AreAccessRulesProtected -and $owner -in 'S-1-5-18', 'S-1-5-32-544') { 'closed' }
+`
+
 const STATE = String.raw`
 $task = Get-ScheduledTask -TaskName $env:FS_TITLE -ErrorAction SilentlyContinue
 if (-not $task) { 'absent' } elseif ($task.State -eq 'Running') { 'running' } else { 'stopped' }
@@ -152,4 +154,4 @@ try { $started = Start-Process -FilePath $env:FS_PROGRAM -ArgumentList $env:FS_A
 exit $started.ExitCode
 `
 
-export const WINDOWS_SCRIPTS = { stop: STOP, install: INSTALL, remove: REMOVE, removeProgram: REMOVE_PROGRAM, state: STATE, elevate: ELEVATE } as const
+export const WINDOWS_SCRIPTS = { stop: STOP, install: INSTALL, remove: REMOVE, removeProgram: REMOVE_PROGRAM, state: STATE, whose: WHOSE, elevate: ELEVATE } as const

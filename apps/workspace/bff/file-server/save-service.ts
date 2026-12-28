@@ -1,6 +1,7 @@
 import 'server-only'
 import { NotFoundError, UnprocessableError } from '@/lib/api/errors'
-import { recordAuditEvent } from '@/lib/audit/service'
+import { filedInOf } from '@/lib/audit/document-names'
+import { recordAuditEvent, recordAuditEventOrThrow } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { getAccessibleDocument } from '@/lib/documents/access'
@@ -8,12 +9,13 @@ import { hasPassedScreening } from '@/lib/documents/document-reader'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { uploadExtensionOf } from '@/shared/config/file-upload'
 import { ask } from './ask'
-import { badQuestion, savesNothing, unknownPlace } from './errors'
+import { badQuestion, reasonOf, savesNothing, unknownPlace } from './errors'
 import { joined, lastNameOf, mountPath, placeOf } from './mount'
 import { requireMounted, requireReachable } from './reach'
 import type { SavedFile, SaveRequest } from './wire'
 
 const LONGEST_MS = 10 * 60_000
+const AUDIT_CHARACTERS = 500
 
 /** A name given without its ending gets the document’s own, so that the office’s programs still open it. */
 function nameFor(filename: string, asked: string | undefined): string {
@@ -38,27 +40,29 @@ export async function saveToServer(session: AuthorizedSession, projectId: string
   const { server, folder, share } = place.mounted
   if (!share?.saves) throw savesNothing(server.name, folder)
 
-  await recordDocumentAccess(session, document, 'download')
-  const { result } = await ask(
-    session,
-    server,
-    {
-      tool: 'save',
-      arguments: { folder, path: joined(place.below, nameFor(document.filename, name)), index: 0, size: fileSize, sha256 },
-      files: [{ index: 0, direction: 'download', fileId, size: fileSize }],
-      timeoutMs: LONGEST_MS,
-    },
-    request.signal
-  )
-  await recordAuditEvent({
+  const saveName = nameFor(document.filename, name)
+  const saving = {
     organizationId: session.organizationId,
     actor: { userId: session.userId, email: session.email },
-    action: 'file_server.file_saved',
     targetType: 'document',
     targetId: document.id,
     alsoTargets: [{ type: 'file_server', id: server.id }],
-    metadata: { projectId, fileSize },
+    filedIn: filedInOf(document),
     request,
+  }
+  const metadata = { projectId, folder: joined(folder, place.below).slice(0, AUDIT_CHARACTERS), filename: saveName.slice(0, AUDIT_CHARACTERS), fileSize }
+  await recordDocumentAccess(session, document, 'download')
+  await recordAuditEventOrThrow({ ...saving, action: 'file_server.save_started', metadata })
+  const ended = (outcome: string) => recordAuditEvent({ ...saving, action: 'file_server.save_ended', metadata: { ...metadata, outcome } })
+  const { result } = await ask(
+    session,
+    server,
+    { tool: 'save', arguments: { folder, path: joined(place.below, saveName), size: fileSize, sha256 }, file: { fileId, size: fileSize }, timeoutMs: LONGEST_MS },
+    request.signal
+  ).catch(async (error: unknown) => {
+    await ended(reasonOf(error))
+    throw error
   })
+  await ended('saved')
   return { path: mountPath(place.mounted.name, result.path), name: lastNameOf(result.path), size: result.size ?? fileSize, modified: result.modified ?? null }
 }

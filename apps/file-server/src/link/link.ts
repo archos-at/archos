@@ -4,21 +4,19 @@ import type { FileServer, Transfer } from '../server.ts'
 import { isToolErrorCode, ToolError } from '../tools/errors.ts'
 import { Problem, type ProblemKind } from '../config/problem.ts'
 import type { Log } from './log.ts'
-import { pause, waitBefore } from './waiting.ts'
+import { LONGEST_WAIT_MS, pause, waitBefore } from './waiting.ts'
 import { type Call, LIMITS, type Outcome, PROTOCOL } from './wire.ts'
 import { Refusal, Revoked, type Workspace, writtenOutcome } from './workspace.ts'
 
-/** Both sides stop here; the answer still has to travel before the workspace stops waiting. */
 const LONGEST_TRAVEL_MS = 3_000
 const RESULT_GRACE_MS = 30_000
 const SIGN_OF_LIFE_MS = 20_000
 const QUICK_MS = 1_000
-const REFUSED_WAIT_MS = 60_000
-/** Too large, or no room left: the workspace keeps the reason and tells it itself, and the other files still go. */
+/** Too large, or no room left: the workspace keeps the reason and tells it itself. */
 const NOTED_BY_WORKSPACE = new Set([413, 507])
 
 export interface LinkState {
-  state: 'connecting' | 'connected' | 'away' | 'revoked'
+  state: 'connected' | 'away' | 'revoked'
   problem: { kind: ProblemKind; details: Record<string, string> } | null
 }
 
@@ -29,7 +27,6 @@ export interface LinkOptions {
   log: Log
   signal: AbortSignal
   onState?: (state: LinkState) => void
-  /** The workspace offers a newer program with every answer until this one runs it. */
   onUpdate?: (offer: unknown) => void
 }
 
@@ -45,7 +42,6 @@ class Link {
   private readonly signal: AbortSignal
   private revoked = false
   private failures = 0
-  /** The first round after silence comes back at once: it tells both sides that the line is open. */
   private heard = false
 
   constructor(options: LinkOptions) {
@@ -54,7 +50,6 @@ class Link {
   }
 
   async run(): Promise<'stopped' | 'revoked'> {
-    this.tell({ state: 'connecting', problem: null })
     while (!this.signal.aborted) {
       try {
         await this.round()
@@ -107,7 +102,7 @@ class Link {
   private async stayAway(error: unknown): Promise<void> {
     const refusal = error instanceof Refusal ? error : null
     const problem = asLinkProblem(error)
-    const wait = Math.max(refusal && !refusal.passing ? REFUSED_WAIT_MS : waitBefore(this.failures), refusal?.retryAfterMs ?? 0)
+    const wait = waitBefore(this.failures, refusal && !refusal.passing ? LONGEST_WAIT_MS : refusal?.retryAfterMs)
     this.failures += 1
     this.heard = false
     this.options.log('link.away', { problem: problem.kind, ...problem.details, tries: this.failures, nextTryMs: wait })
@@ -186,12 +181,12 @@ class Link {
   private transferFor(callId: string, signal: AbortSignal): Transfer {
     const { workspace } = this.options
     return {
-      upload: (index, stream, size) =>
-        workspace.sendFile(callId, index, { size, type: 'application/octet-stream', stream: Readable.fromWeb(stream as WebStream<Uint8Array>) }, signal).catch((error: unknown) => {
+      upload: (stream, size) =>
+        workspace.sendFile(callId, { size, type: 'application/octet-stream', stream: Readable.fromWeb(stream as WebStream<Uint8Array>) }, signal).catch((error: unknown) => {
           if (!(error instanceof Refusal && NOTED_BY_WORKSPACE.has(error.status))) throw error
-          this.options.log('file.refused', { id: callId, index, status: error.status })
+          this.options.log('file.refused', { id: callId, status: error.status })
         }),
-      download: async (index) => Readable.toWeb(await workspace.fetchFile(callId, index, signal)) as unknown as ReadableStream<Uint8Array>,
+      download: async () => Readable.toWeb(await workspace.fetchFile(callId, signal)) as unknown as ReadableStream<Uint8Array>,
     }
   }
 

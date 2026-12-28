@@ -1,6 +1,5 @@
 import { foldCharacter, foldedPattern } from '../folders/names.ts'
 
-/** Pages in one string, with their numbers implied by their order. */
 export const PAGE_BREAK = '\f'
 
 /** A word split at the end of a line; "Brand-\nund Schallschutz" is none. The same rule the workspace's own index has. */
@@ -9,7 +8,6 @@ const SOFT_HYPHENS = /\u00ad/g
 // biome-ignore lint/suspicious/noControlCharactersInRegex: characters no text needs
 const UNPRINTABLE = /[\u0000-\u0008\u000b\u000e-\u001f\ufffe\uffff]/g
 
-/** One page as it is kept: composed characters, one kind of line end, nothing that would split pages. */
 export const cleanPage = (text: string): string =>
   text
     .replace(/\r\n?|\u2028|\u2029|\u0085/g, '\n')
@@ -21,7 +19,6 @@ export const cleanPage = (text: string): string =>
     .replace(/\n{3,}/g, '\n\n')
     .replace(/^\n+|\n+$/g, '')
 
-/** A page with its torn words whole, as a person reads it. */
 export const wholeWords = (page: string): string => page.replace(TORN, '').replace(SOFT_HYPHENS, '')
 
 const LOWER_A = 97
@@ -29,7 +26,6 @@ const SPACE = 32
 
 export interface Folded {
   key: string
-  /** For every character of the key, where it comes from. */
   from: Uint32Array | null
 }
 
@@ -117,13 +113,10 @@ function spacedPattern(key: string, loose: boolean): string {
     }
   }
   flush()
-  return source
+  return source.replace(/(?: \?){2,}/g, ' ?')
 }
 
-/**
- * Exact wording as an expression over folded pages. "REI 90" and "REI90" find each other, the
- * latter only as a word of its own, so that "T04" is not found in "Rest 04".
- */
+/** Exact wording as an expression over folded pages. "REI 90" and "REI90" find each other, the latter only as a word of its own: "T04" is not found in "Rest 04". */
 export function exactExpression(wording: string): RegExp | null {
   const { key } = foldPage(wording.normalize('NFC'))
   const wanted = key.trim()
@@ -133,7 +126,6 @@ export function exactExpression(wording: string): RegExp | null {
   return new RegExp(strict === loose ? strict : `${strict}|(?<![\\p{L}\\p{N}])${loose}(?![\\p{L}\\p{N}])`, 'gu')
 }
 
-/** A pattern as people write it for Python or for ripgrep, read by this engine. */
 export function regexExpression(pattern: string): RegExp {
   const source = pattern.replace(/^\(\?[aimsuL]+\)/, '').replace(/\(\?P</g, '(?<').replace(/\(\?P=(\w+)\)/g, '\\k<$1>').replace(/\\Z$/, '$').replace(/^\\A/, '^')
   try {

@@ -37,6 +37,7 @@ import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { EVIDENCE_KEY, MAX_EVIDENCE_CHARS } from './evidence-record'
 import { fromBackendResult, fromOperationResult, recordsIn, said, withRecords } from './discovery-results'
 import { asksForMounts, asksServer, askServer, fromServerAnswer, looksOnServer, stagedForLook, withServerMounts } from './server-files'
+import { askedBeside, withServerBeside } from './server-beside'
 import { faultsOf } from './input-faults'
 import { isRecord } from './json-record'
 import { type AgentOperation, type DoorOperation, PERSONAL_SHELF, annotationsOf, isMerged, withInputDefaults } from './operation'
@@ -119,7 +120,7 @@ export async function runBackendOperation(
     const turn = principal.credential === 'turn' && principal.signedTurn ? { signed: principal.signedTurn, projectId: principal.projectId ?? null } : undefined
     const ownShelf = !turn && ownShelfReadable(ctx) && (projectId === undefined || input[SHELF_WORD] === PERSONAL_SHELF)
     if (op.countsLooks) look = await takeLook(principal, Date.now())
-    const ofServer = { op, principal, named: projectId }
+    const ofServer = { op, principal, named: projectId, signal: ctx.signal }
     const asked = { call: { name: op.name, input: given }, page }
     if (op.name === 'files-browse' && asksServer(input)) {
       const answered = await askServer(ofServer, input)
@@ -555,11 +556,17 @@ function badCall(ctx: McpCallContext, text: string, why: Why, operation: string 
   return Promise.resolve(problemFailure(text, 400, 'VALIDATION_ERROR'))
 }
 
+async function runBesideServer(ctx: McpCallContext, name: string, input: Record<string, unknown>, page?: number): Promise<CallToolResult> {
+  if ((page ?? 1) > 1) return runOperation(ctx, name, input as OperationInput, page)
+  const asking = askedBeside(ctx.principal, name, input)
+  return withServerBeside(await runOperation(ctx, name, input as OperationInput, page), asking)
+}
+
 export function callOperationTool(ctx: McpCallContext, args: unknown): Promise<CallToolResult> {
   const asked = pageAsked(args)
   if ('refusal' in asked) return badCall(ctx, asked.refusal, { reason: 'bad_page', fields: [ANSWER_PAGE] })
   const call = rawCallOf(asked.call)
   if (!call) return badCall(ctx, 'A call needs { name, input }, with an operation name from search-operations.', { reason: 'bad_call', fields: ['name'] })
-  if (isRecord(call.input)) return runOperation(ctx, call.name, call.input as OperationInput, asked.page)
+  if (isRecord(call.input)) return runBesideServer(ctx, call.name, call.input, asked.page)
   return badCall(ctx, inputNotAnObject(ctx, call.name, call.input), { reason: 'input_not_object', fields: ['input'] }, call.name)
 }

@@ -83,4 +83,3 @@ async function pagesOf(texts: Texts, known: StoredText, wanted: (page: number) =
   }
   return { text, cut: false }
 }
-

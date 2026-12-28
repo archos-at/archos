@@ -5,8 +5,6 @@ import type { Transfer } from '../server.ts'
 import type { Located, LocatedOrNot } from './look.ts'
 import type { Input, Output } from './schemas.ts'
 
-type SentFile = Output<'send'>['files'][number]
-
 const PIECE_BYTES = 1024 * 1024
 
 class ChangedWhileRead extends Error {}
@@ -43,46 +41,31 @@ function streamOf(handle: FileHandle, { identity }: Located, signal: AbortSignal
   return { stream, hash: () => hash.digest('hex'), failure: () => failure }
 }
 
-async function sendOne(place: Located, index: number, transfer: Transfer, signal: AbortSignal): Promise<SentFile> {
-  const told = { path: place.shown, index, size: place.size, modified: new Date(place.modified).toISOString() }
+async function sendWhole(place: Located, transfer: Transfer, signal: AbortSignal): Promise<Pick<Output<'send'>, 'sha256' | 'problem'>> {
   let handle: FileHandle
   try {
     handle = await openProven(place.path, place.identity)
   } catch (error) {
-    return { ...told, problem: (error as NodeJS.ErrnoException).code === 'ECHANGED' ? 'changed' : 'unreadable' }
+    return { problem: (error as NodeJS.ErrnoException).code === 'ECHANGED' ? 'changed' : 'unreadable' }
   }
   try {
     const { stream, hash, failure } = streamOf(handle, place, signal)
     try {
-      await transfer.upload(index, stream, place.size)
+      await transfer.upload(stream, place.size)
     } catch (error) {
       signal.throwIfAborted()
-      if (failure() instanceof ChangedWhileRead) return { ...told, problem: 'changed' }
-      if (failure()) return { ...told, problem: 'unreadable' }
+      if (failure() instanceof ChangedWhileRead) return { problem: 'changed' }
+      if (failure()) return { problem: 'unreadable' }
       throw error
     }
-    return failure() ? { ...told, problem: 'changed' } : { ...told, sha256: hash() }
+    return failure() ? { problem: 'changed' } : { sha256: hash() }
   } finally {
     await handle.close()
   }
 }
 
-export async function sendFiles(places: readonly LocatedOrNot[], input: Input<'send'>, transfer: Transfer, signal: AbortSignal): Promise<Output<'send'>> {
-  let left = input.max_bytes
-  const files: SentFile[] = []
-  for (const [position, { path, index }] of input.files.entries()) {
-    const place = places[position]
-    if (!place || 'problem' in place) {
-      files.push({ path: place?.path ?? path, index, problem: place?.problem === 'refused' ? 'refused' : 'not_found' })
-      continue
-    }
-    if (place.size > left) {
-      files.push({ path: place.shown, index, size: place.size, modified: new Date(place.modified).toISOString(), problem: 'too_large' })
-      continue
-    }
-    const sent = await sendOne(place, index, transfer, signal)
-    if (sent.sha256) left -= place.size
-    files.push(sent)
-  }
-  return { files }
+export async function sendFile(place: LocatedOrNot, { max_bytes: most }: Input<'send'>, transfer: Transfer, signal: AbortSignal): Promise<Output<'send'>> {
+  if ('problem' in place) return { path: place.path, problem: place.problem === 'refused' ? 'refused' : 'not_found' }
+  const told = { path: place.shown, size: place.size, modified: new Date(place.modified).toISOString() }
+  return { ...told, ...(place.size > most ? { problem: 'too_large' as const } : await sendWhole(place, transfer, signal)) }
 }

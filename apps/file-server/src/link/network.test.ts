@@ -4,7 +4,7 @@ import http from 'node:http'
 import { type AddressInfo, connect as dial } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { FakeWorkspace } from '../../tests/fake-workspace.ts'
 import { Network, trustSystemCertificates, workspaceOrigin } from './network.ts'
 
@@ -74,7 +74,7 @@ describe('an office that opens encrypted connections and allows only its proxy',
   })
 
   test('an authority the operating system knows is enough, through the proxy, by name', async () => {
-    process.env.SSL_CERT_FILE = certificate
+    vi.stubEnv('SSL_CERT_FILE', certificate)
     trustSystemCertificates()
     const through = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`
     await expect(ask(new Network(through, {}), 'https://workspace.test/api')).resolves.toBe(200)

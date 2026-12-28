@@ -8,7 +8,7 @@ export const fileServer: typeof en.fileServer = {
   intro: {
     title: 'Noch kein Dateiserver verbunden',
     description:
-      '{productName} findet und liest Unterlagen dort, wo sie schon liegen: auf dem Server Ihres Büros. Ins Projekt kommen nur die Dateien, auf die es ankommt, Ihr Archiv bleibt, wo es ist.',
+      '{productName} findet und liest Unterlagen dort, wo sie schon liegen: auf dem Server Ihres Büros. Ins Projekt kommen nur die Dateien, auf die es ankommt, alles andere bleibt, wo es ist.',
     connect: 'Dateiserver verbinden',
   },
   connectAnother: 'Weiteren Server verbinden',

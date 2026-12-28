@@ -6,16 +6,13 @@ import { fileURLToPath } from 'node:url'
 import { ToolError, type ToolErrorCode } from '../tools/errors.ts'
 import { HELPER_MARK, isHelper, type Role, type Told } from './role.ts'
 
-/** Over everything this process ever has at the same time. */
-export const MOST_HELPERS = 8
+export const MOST_HELPERS = 10
 const IDLE_MS = 60_000
 const START_MS = 30_000
 const FAILED_STARTS = 5
 const PAUSE_AFTER_FAILED_STARTS_MS = 60_000
 
-/** The helper died of what it was given. */
 export class HelperDied extends Error {}
-/** The helper said nothing for too long and was ended. */
 export class HelperSilent extends Error {
   readonly phase: string | null
 
@@ -25,13 +22,16 @@ export class HelperSilent extends Error {
   }
 }
 
+/** Of the memory for objects; a whole archive of files fits into it. The built program is given the same in build/bundle.mjs. */
+export const MOST_OBJECTS_MB = 1024
+
 const living = new Set<ChildProcess>()
 const pools = new Set<HelperPool>()
 
 function whatToRun(): string[] {
   if (isSea()) return []
   const here = fileURLToPath(import.meta.url)
-  return [here.endsWith('.ts') ? join(dirname(here), 'main.ts') : here]
+  return [`--max-old-space-size=${MOST_OBJECTS_MB}`, here.endsWith('.ts') ? join(dirname(here), 'main.ts') : here]
 }
 
 function startProcess(role: Role): ChildProcess {
@@ -45,11 +45,10 @@ function startProcess(role: Role): ChildProcess {
 
 export interface TaskOptions {
   signal?: AbortSignal
-  /** The helper is ended when it gave no sign of life for this long. */
   silentMs: number
-  /** Before others that wait. */
   first?: boolean
-  /** A helper has taken it up. */
+  /** What the task depends on, such as a disk: all that hang on the same one leave a helper for the others. */
+  group?: string
   onBegin?: () => void
 }
 
@@ -69,7 +68,6 @@ interface Helper {
   ended: unknown
 }
 
-/** Processes of one role, started when there is work and ended when there is none. Each does one task at a time and may be killed at it. */
 export class HelperPool {
   readonly #role: Role
   readonly #most: number
@@ -106,13 +104,22 @@ export class HelperPool {
     }) as Promise<Result>
   }
 
+  #nextTask(): Waiting | undefined {
+    const most = Math.max(1, this.#most - 1)
+    const held = (group: string): number => [...this.#helpers].filter(({ task }) => task?.group === group).length
+    return this.#waiting.find(({ group }) => group === undefined || held(group) < most)
+  }
+
   pump(): void {
-    while (this.#waiting.length > 0 && !this.#stopped) {
-      const free = [...this.#helpers].find(({ task, ended }) => !task && ended === undefined)
-      if (free) this.#give(free, this.#waiting.shift() as Waiting)
-      else if (this.#helpers.size >= this.#most) return
+    while (!this.#stopped) {
+      const task = this.#nextTask()
+      if (!task) return
+      const free = [...this.#helpers].find((helper) => !helper.task && helper.ended === undefined)
+      if (free) {
+        this.#waiting.splice(this.#waiting.indexOf(task), 1)
+        this.#give(free, task)
+      } else if (this.#helpers.size >= this.#most) return
       else if (living.size >= MOST_HELPERS) {
-        // One that rests in another pool makes room; its end calls this again.
         for (const pool of pools) if (pool !== this && pool.#endOneResting()) return
         return
       } else if (!this.#start()) return
@@ -165,7 +172,7 @@ export class HelperPool {
       living.delete(child)
       clearTimeout(helper.timer)
       const { task } = helper
-      if (task) this.#settle(task, () => task.reject(helper.ended ?? new HelperDied(`ended while ${helper.phase ?? 'at work'}`)))
+      if (task && helper.ended === undefined) this.#settle(task, () => task.reject(new HelperDied(`ended while ${helper.phase ?? 'at work'}`)))
       if (!ready && helper.ended === undefined) this.#startFailed()
       for (const pool of pools) pool.pump()
     }
@@ -175,7 +182,6 @@ export class HelperPool {
       try {
         setPriority(child.pid, constants.priority.PRIORITY_LOW)
       } catch {
-        // It then works beside the others at their pace.
       }
     }
     return true
@@ -235,8 +241,11 @@ export class HelperPool {
 
   #abandon(task: Waiting): void {
     const place = this.#waiting.indexOf(task)
-    if (place >= 0) this.#waiting.splice(place, 1)
-    else for (const helper of this.#helpers) if (helper.task === task) this.#end(helper, task.signal?.reason)
+    if (place < 0) {
+      for (const helper of this.#helpers) if (helper.task === task) this.#end(helper, task.signal?.reason)
+      return
+    }
+    this.#waiting.splice(place, 1)
     this.#settle(task, () => task.reject(task.signal?.reason))
   }
 
@@ -245,11 +254,14 @@ export class HelperPool {
     how()
   }
 
+  /** One that hangs on a dead disk may outlive its end for long: who waits is told at once, and it still counts. */
   #end(helper: Helper, why: unknown): void {
     if (helper.ended !== undefined) return
+    const { task } = helper
     helper.ended = why ?? new HelperDied('ended')
     clearTimeout(helper.timer)
     helper.child.kill('SIGKILL')
+    if (task) this.#settle(task, () => task.reject(helper.ended))
   }
 
   #endOneResting(): boolean {

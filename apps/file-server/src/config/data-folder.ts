@@ -33,9 +33,11 @@ export const thisMachine = (): Machine => ({
   exists: existsSync,
 })
 
-/** Where the service of this machine keeps its settings, its list of texts and its log. */
+export const programFiles = (env: Environment): string => env.ProgramW6432 ?? env.ProgramFiles ?? 'C:\\Program Files'
+
+/** Where the service of this machine keeps its settings, its list of texts and its log: a place in which only an administrator can make a folder. On Windows that is not ProgramData. */
 export function machineFolder({ platform, env }: Pick<Machine, 'platform' | 'env'>): string {
-  if (platform === 'win32') return win32.join(env.ProgramData ?? 'C:\\ProgramData', PRODUCT_NAME, 'File Server')
+  if (platform === 'win32') return win32.join(programFiles(env), PRODUCT_NAME, 'File Server', 'data')
   if (platform === 'darwin') return posix.join('/Library/Application Support', PRODUCT_NAME, 'File Server')
   return '/var/lib/file-server'
 }

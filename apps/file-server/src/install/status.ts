@@ -19,7 +19,7 @@ export interface ServiceStatus {
 export async function statusOf(scope: Scope): Promise<ServiceStatus> {
   const places = PLACES(scope)
   const state = !existsSync(places.program) ? 'absent' : await stateOf({ scope, places })
-  const version = state === 'absent' ? null : (readVersions(places.dataFolder).current?.version ?? (await versionOf(places.program)))
+  const version = state === 'absent' ? null : (readVersions(places.dataFolder).current ?? (await versionOf(places.program)))
   return { state, scope, version, program: places.program, dataFolder: places.dataFolder }
 }
 

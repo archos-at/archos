@@ -1,10 +1,11 @@
 import { z } from 'zod'
+import { machineIdSchema } from '../config/machine.ts'
 
 export const PROTOCOL = 1
 export const LIMITS = { waitSeconds: 25, liveSeconds: 60, callsAtOnce: 8, resultBytes: 8_000_000 } as const
 
 export const ERROR_CODES = ['not_found', 'refused', 'invalid', 'exists', 'unreachable', 'timeout', 'internal'] as const
-export type ErrorCode = (typeof ERROR_CODES)[number]
+export const NOT_CONNECTED = 'FILE_SERVER_NOT_CONNECTED'
 
 export type Platform = 'windows' | 'macos' | 'linux'
 export const platformOf = (platform: NodeJS.Platform): Platform => (platform === 'win32' ? 'windows' : platform === 'darwin' ? 'macos' : 'linux')
@@ -17,6 +18,7 @@ export type Reading = z.infer<typeof readingSchema>
 export const connectRequestSchema = z.object({
   protocol: z.literal(PROTOCOL),
   code: z.string(),
+  machine: machineIdSchema,
   name: z.string().min(1).max(120),
   platform: z.enum(['windows', 'macos', 'linux']),
   version: z.string(),
@@ -25,7 +27,6 @@ export const connectRequestSchema = z.object({
 export const connectResponseSchema = z.object({ token: z.string().min(20), organizationName: z.string().nullable() })
 
 export const syncFolderSchema = offeredFolderSchema.extend({ problem: z.string().max(80).nullable() })
-export type SyncFolder = z.infer<typeof syncFolderSchema>
 export const syncRequestSchema = z.object({
   protocol: z.literal(PROTOCOL),
   version: z.string(),
