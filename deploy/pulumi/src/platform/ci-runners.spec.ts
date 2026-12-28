@@ -19,6 +19,12 @@ pulumi.runtime.setMocks(
 );
 
 const ENABLED = ciRunnersStackConfig();
+const OWN_GROUP = {
+  "grid-oib:ciRunnersNodeGroup": "ci",
+  "grid-oib:nodeGroupApp": "staging",
+  "grid-oib:nodeGroupData": "staging",
+  "grid-oib:nodeGroupBatch": "staging",
+};
 
 async function loadWith(values: Record<string, string>): Promise<Error | null> {
   pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...values });
@@ -66,7 +72,12 @@ describe("CI runner config", () => {
   it("refuses to fill the disk of a node that staging runs on", async () => {
     const onNodeDisk = { ...ENABLED, "grid-oib:ciRunnersScratchOnNodeDisk": "true" };
     expect((await loadWith(onNodeDisk))?.message).toMatch(/ciRunnersScratchOnNodeDisk requires grid-oib:ciRunnersNodeGroup/);
-    expect(await loadWith({ ...onNodeDisk, "grid-oib:ciRunnersNodeGroup": "ci" })).toBeNull();
+    expect(await loadWith({ ...onNodeDisk, ...OWN_GROUP })).toBeNull();
+  });
+
+  it("refuses a group of its own while staging's pods may still land on it", async () => {
+    const err = await loadWith({ ...ENABLED, ...OWN_GROUP, "grid-oib:nodeGroupData": "" });
+    expect(err?.message).toMatch(/ciRunnersNodeGroup requires grid-oib:nodeGroupData: IPAX cannot taint/);
   });
 
   it("refuses a floor above the ceiling", async () => {
@@ -77,7 +88,7 @@ describe("CI runner config", () => {
 
 describe("CI runners, rendered", () => {
   beforeAll(async () => {
-    pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...ENABLED, "grid-oib:ciRunnersNodeGroup": "ci" });
+    pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...ENABLED, ...OWN_GROUP });
     const { loadConfig } = await import("../config");
     const { installCiRunners } = await import("./ci-runners");
     const k8s = await import("@pulumi/kubernetes");
@@ -119,7 +130,7 @@ describe("CI runners, rendered", () => {
     pulumi.runtime.setAllConfig({
       ...baseStackConfig(),
       ...ENABLED,
-      "grid-oib:ciRunnersNodeGroup": "ci",
+      ...OWN_GROUP,
       "grid-oib:ciRunnersScratchOnNodeDisk": "true",
       "grid-oib:ciRunnersScratchSize": "8Gi",
     });
