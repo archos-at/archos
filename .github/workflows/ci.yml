@@ -536,9 +536,7 @@ jobs:
           save-cache: "true"
       - run: task workspace:cards:check
       - run: task files:clients:check
-      - run: task workspace:lint -- --format=github
-      - run: task workspace:types
-      - run: task workspace:blast-radius
+      - run: task --output=group workspace:checks -- --format=github
 
   workspace-rls:
     name: Tenant isolation (row-level security, real Postgres)
