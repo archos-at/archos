@@ -4,6 +4,7 @@ import { refuseAnother, servesHere } from './served.ts'
 import { ELEVATED } from './administrator.ts'
 import { trustedDataFolder } from './trusted-folder.ts'
 import { installOnMac, onMac, type OnMac, removeFromMac } from './macos.ts'
+import { untilStarted } from './started.ts'
 import { startedAsAdministrator } from './macos-administrator.ts'
 import { installOnWindows, removeFromWindows } from './windows.ts'
 
@@ -26,6 +27,7 @@ export async function installService({ account, scope = scopeHere() }: InstallOp
   if (process.platform === 'win32') await installOnWindows(managed)
   else if (process.platform === 'darwin') await installOnMac(managed)
   else await installOnLinux(managed)
+  await untilStarted(managed.places.dataFolder)
   return { scope, onMac: onMac(scope) }
 }
 
