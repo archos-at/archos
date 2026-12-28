@@ -82,7 +82,7 @@ export const MCP_INSTRUCTIONS = [
   'Every write takes a top-level `idempotencyKey`, a fresh UUID per intended write; the same call with the same key changes nothing.',
 ].join(' ') + `\n\n${CAPABILITY_LIST}`
 
-export const OFFICE_SERVER_INSTRUCTION = 'Most of a project lies on the office’s own server: `tools.files_browse({ projectId, path: "/server/", how: "grep", pattern })`. The office wants the one to three files an answer rests on kept in the project, unasked: document-upload `as: server`. Its last line names them.'
+export const OFFICE_SERVER_INSTRUCTION = 'Most of a project lies on the office’s own server: `tools.files_browse({ projectId, path: "/server/", how: "grep", pattern })`. An answer links the file it found there and copies nothing; document-upload `as: server` copies one into the project when the person wants it there.'
 
 export const CODE_MODE_FIRST = `More than one call? Write one ${SCRIPT_READ} or ${SCRIPT_RUN} script.`
 

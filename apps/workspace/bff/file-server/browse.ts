@@ -141,9 +141,9 @@ async function readFiles(session: AuthorizedSession, mounted: readonly Mounted[]
   return { files: paths.map((path) => answers.get(path) ?? {}) }
 }
 
-const readIn = (rows: readonly Row[], mounted: readonly Mounted[]) =>
-  rows.flatMap(({ path, text }) => {
-    const place = text ? placeOf(String(path), mounted) : null
+const quotedIn = (rows: readonly Row[], mounted: readonly Mounted[]) =>
+  rows.flatMap(({ path, text, lines }) => {
+    const place = text || (Array.isArray(lines) && lines.length > 0) ? placeOf(String(path), mounted) : null
     return place === null || place === 'root' ? [] : [asLogged(place)]
   })
 
@@ -156,12 +156,14 @@ export async function browseServer(session: AuthorizedSession, projectId: string
   const paths = pathsAsked(question)
   if (how === 'read') {
     const answer = await readFiles(session, mounted, paths, asked, patience)
-    await recordServerFileAccess(session, readIn(answer.files, mounted), 'text')
+    await recordServerFileAccess(session, quotedIn(answer.files, mounted), 'text')
     return { files: await withInProject(session, projectId, mounted, answer.files) }
   }
   if (paths.length > 1) throw badQuestion(`\`${how}\` takes one \`path\`; \`paths\` belongs to \`read\`.`)
   const answer = await search(session, how, mounted, paths[0] ?? SERVER_MOUNT, asked, patience)
   const listed = how === 'list' ? 'entries' : 'files'
-  const rows = answer[listed]
-  return Array.isArray(rows) ? { ...answer, [listed]: await withInProject(session, projectId, mounted, rows as Row[]) } : answer
+  if (!Array.isArray(answer[listed])) return answer
+  const rows = answer[listed] as Row[]
+  await recordServerFileAccess(session, quotedIn(rows, mounted), 'text')
+  return { ...answer, [listed]: await withInProject(session, projectId, mounted, rows) }
 }

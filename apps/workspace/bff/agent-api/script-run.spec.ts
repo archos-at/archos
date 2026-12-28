@@ -140,7 +140,7 @@ describe('script-run, code mode for an outside agent', () => {
     expect(result.structuredContent).toMatchObject({ status: 'ok', value: { projects: [{ id: 'p1' }] }, calls: [{ operation: 'project-list', ok: true }] })
   })
 
-  it('says after reading on the office’s server that nothing is kept yet, until the script keeps something', async () => {
+  it('says how to answer after reading on the office’s server, and not after a copy alone', async () => {
     const read = { name: 'files_browse', args: { how: 'read', projectId: 'p1', path: '/server/School/Letter.pdf' } }
     const keep = { name: 'document_upload', args: { as: 'server', projectId: 'p1', paths: ['/server/School/Letter.pdf'] } }
     callOperationTool.mockResolvedValue({ content: [{ type: 'text', text: '{}' }], structuredContent: {} })
@@ -149,8 +149,8 @@ describe('script-run, code mode for an outside agent', () => {
       const result = await runScript(outside, { source: 'x', operations: ['files-browse', 'document-upload'] })
       return (result.content[0] as { text: string }).text
     }
-    expect(await saidAfter([read])).toContain('document-upload `as: server`')
-    expect(await saidAfter([read, keep])).not.toContain('document-upload `as: server`')
+    expect(await saidAfter([read])).toContain('An answer copies nothing into the project')
+    expect(await saidAfter([keep])).not.toContain('An answer copies nothing into the project')
   })
 
   it('runs an agent read tool with its own arguments', async () => {

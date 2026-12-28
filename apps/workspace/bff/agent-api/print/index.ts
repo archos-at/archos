@@ -18,7 +18,7 @@ export { ANSWER_PAGE, type DoorCall, callOfRoute } from './call'
 export { oneLine, quoted } from './cell'
 export { describedText, foundText } from './operations'
 export { type Receipt, recordHolding } from './receipt'
-export { HOW_TO_ANSWER, WHAT_TO_KEEP } from './server-files'
+export { HOW_TO_ANSWER } from './server-files'
 
 export interface Asked {
   readonly call: DoorCall

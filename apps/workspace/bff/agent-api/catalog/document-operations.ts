@@ -137,8 +137,8 @@ export const documentUpload = mergeOperations({
     'document-get `view: status`; announce an upload of many files with document-upload-batch.',
   valueText: {
     server:
-      '`server` copies files of the office’s own server into the project (`projectId`, `paths` under /server/ from files-browse, up to 50): the one to three an answer ' +
-      'rests on. More than ten: first show the person the list, each file with its reason, and send `confirmed: true` after their yes. Offers, price lists, contracts, fees, wages and personnel files only ' +
+      '`server` copies files of the office’s own server into the project (`projectId`, `paths` under /server/ from files-browse, up to 50), when the person wants them ' +
+      'there; an answer needs no copy. More than ten: first show the person the list, each file with its reason, and send `confirmed: true` after their yes. Offers, price lists, contracts, fees, wages and personnel files only ' +
       'when they ask for that very file. Again for a file that changed there makes the next version; for one that lies elsewhere now under the same name, add `documentId`.',
     'to-server':
       '`to-server` is the other way: a copy of a document of the project (`documentId`) as a new file in a linked folder of that server (`path`), once a person said yes.',

@@ -43,7 +43,7 @@ import { NOT_ALLOWED } from './first-words'
 import { proposeOperation } from './operation-proposals'
 import type { AgentPrincipal } from './principal'
 import { sharedConversationReadRefusal } from './read-gate'
-import { HOW_TO_ANSWER, WHAT_TO_KEEP } from './print'
+import { HOW_TO_ANSWER } from './print'
 import { recordOperationCalled } from './telemetry'
 import { doorCall } from './testing/door-call'
 import { OFFICE_FOLDER, PROMISE, SCAN, TEXT, linkedFolder, nothingLinked, officeAnswer, serverAway } from './testing/office-server'
@@ -169,9 +169,8 @@ describe('files-browse under /server/', () => {
     expect(askedOf()[0].question).toEqual({ how: 'read', paths: [PROMISE, SCAN] })
     expect(shown).toContain('2 files.')
     expect(shown).toContain('look at it with document-look')
-    expect(shown).toContain(WHAT_TO_KEEP)
-    expect(WHAT_TO_KEEP).toContain('the one to three files it rests on, with document-upload')
     expect(shown).toContain(HOW_TO_ANSWER)
+    expect(HOW_TO_ANSWER).toContain('copies nothing into the project')
   })
 
   it('gives every file it read the address that opens it: the one kept in the project, or the server’s own', async () => {

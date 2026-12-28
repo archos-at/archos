@@ -24,7 +24,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { browseServer, keepServerFiles } from '@/lib/file-server/service'
 import { callOperation } from './dispatch'
 import type { AgentPrincipal } from './principal'
-import { HOW_TO_ANSWER, WHAT_TO_KEEP } from './print'
+import { HOW_TO_ANSWER } from './print'
 import { runScript } from './script-run'
 import { OFFICE_FOLDER, PROMISE, SCAN, TEXT, officeAnswer } from './testing/office-server'
 import { scriptRunner } from './testing/script-runner'
@@ -124,7 +124,6 @@ describe('one script over the office’s server', () => {
     expect(text).toContain(`> p. 3: ${TEXT}`)
     expect(text).toContain('Empty: minutes.')
     expect(text.split(TEXT)).toHaveLength(2)
-    expect(text).toContain(WHAT_TO_KEEP)
     expect(text).toContain(HOW_TO_ANSWER)
   })
 
@@ -150,9 +149,4 @@ describe('one script over the office’s server', () => {
     expect(text).not.toContain('fulfilled')
   })
 
-  it('no longer says what to keep once something was kept', async () => {
-    const text = await printed(RESEARCH)
-    expect(text).not.toContain(WHAT_TO_KEEP)
-    expect(text).toContain(HOW_TO_ANSWER)
-  })
 })

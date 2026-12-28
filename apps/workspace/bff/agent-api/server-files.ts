@@ -51,17 +51,14 @@ export const asksForMounts = ({ how, path }: Given): boolean => how === 'list' &
 
 export const ON_SERVER_KEY = 'on_server'
 
-export type ServerUse = 'read' | 'kept'
-
 const saysLines = (answered: unknown): boolean => isRecord(answered) && rowsOf(answered.files).some(({ lines }) => rowsOf(lines).length > 0)
 
-export function serverUseOf(operation: string, given: unknown, answered?: unknown): ServerUse | null {
+export function saysServerText(operation: string, given: unknown, answered?: unknown): boolean {
   const input = isRecord(given) ? given : {}
-  if (operation === 'document-upload') return input.as === 'server' ? 'kept' : null
-  if (operation === 'document-look') return looksOnServer(input) ? 'read' : null
-  if (operation !== 'files-browse') return null
-  if (!asksServer(input)) return isRecord(answered) && saysLines(answered[ON_SERVER_KEY]) ? 'read' : null
-  return input.how === 'read' || input.output_mode === 'content' ? 'read' : null
+  if (operation === 'document-look') return looksOnServer(input)
+  if (operation !== 'files-browse') return false
+  if (!asksServer(input)) return isRecord(answered) && saysLines(answered[ON_SERVER_KEY])
+  return input.how === 'read' || input.output_mode === 'content'
 }
 
 const NOT_ALL_ON_SERVER = `\`paths\` and \`changed_since\` ask the office’s server, each path under ${SERVER_MOUNT}. Read any other document by its own \`path\`, and find newer ones with \`added_since\`.`

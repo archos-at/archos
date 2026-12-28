@@ -6,8 +6,9 @@ features:
     server. Ask which section is current, and one click on the source shows you
     the sentence behind the answer.
   - >
-    The few files an answer rests on are copied into the project by themselves.
-    A copy tells you when the office server has a newer state.
+    One click copies a file from the office server into the project, where it
+    has versions like any document. The copy tells you when the office server
+    has a newer state.
   - >
     A plan you uploaded yourself or got by mail is found on the office server on
     its own. Its details say whether both are the same, and lead to its folder

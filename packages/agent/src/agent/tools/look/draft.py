@@ -70,8 +70,8 @@ TOO_LARGE = "`{path}` is too large to be made into a PDF for a look. " + UNSEEN
 NO_ENVELOPE = "This run carries no signed request context, so `{path}` cannot be made into a PDF to look at. " + UNSEEN
 
 SERVER_FILE_TOO_LARGE = (
-    "`{path}` is too large to be looked at where it lies. Keep it in the project with document-upload `as: server`, "
-    "then look at that document."
+    "`{path}` is too large to be looked at where it lies. Say so and offer to copy it into the project "
+    "(document-upload `as: server`), where it can be looked at."
 )
 
 REFUSED = "`{path}` could not be made into a PDF to look at (HTTP {status}). " + UNSEEN

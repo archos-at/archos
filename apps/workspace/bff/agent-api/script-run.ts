@@ -7,8 +7,8 @@ import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { textOf, valueOf } from './discovery-results'
 import { callOperationTool } from './discovery-call'
 import { isRecord } from './json-record'
-import { HOW_TO_ANSWER, WHAT_TO_KEEP, printValue, quoted } from './print'
-import { type ServerUse, serverUseOf } from './server-files'
+import { HOW_TO_ANSWER, printValue, quoted } from './print'
+import { saysServerText } from './server-files'
 import { LIMITED_PAGE_CHARS } from './print/page'
 import { problemFailure } from './door-problem'
 import { findCallableOperation, findVisibleBackendOperation, retiredNameRefusal } from './policy'
@@ -131,7 +131,7 @@ export interface ScriptCall {
   pictures?: number
   otherPictures?: number
   refusal?: string
-  onServer?: ServerUse
+  saidServerText?: true
 }
 
 interface RunnerBody {
@@ -176,8 +176,7 @@ function answerer(ctx: McpCallContext, declared: ReadonlyMap<string, string>, ca
     calls.push(call)
     const result = await callOperationTool({ ...ctx, codeRun: true }, scriptCall(operation, args)).finally(() => delete call.unfinished)
     call.ok = !result.isError
-    const onServer = call.ok && serverUseOf(operation, args, result.structuredContent)
-    if (onServer) call.onServer = onServer
+    if (call.ok && saysServerText(operation, args, result.structuredContent)) call.saidServerText = true
     if (result.isError) {
       const error = refusalText(result)
       call.refusal = `${tool}: ${error}`
@@ -328,11 +327,7 @@ function lostLines(calls: readonly ScriptCall[], stderr: string): string[] {
   return ['A refused call ended the run, so what the other calls answered is not returned. `.catch` it, or use `Promise.allSettled`, to keep the rest.']
 }
 
-const answerLines = (calls: readonly ScriptCall[]): string[] => {
-  const uses = calls.map(({ onServer }) => onServer)
-  if (!uses.includes('read')) return []
-  return uses.includes('kept') ? [HOW_TO_ANSWER] : [WHAT_TO_KEEP, HOW_TO_ANSWER]
-}
+const answerLines = (calls: readonly ScriptCall[]): string[] => (calls.some(({ saidServerText }) => saidServerText) ? [HOW_TO_ANSWER] : [])
 
 const MOUNTED_ROOTS = [RUN_SKILLS_ROOT, RUN_DESIGN_ROOT]
 
@@ -354,7 +349,7 @@ export async function scriptResult(
     files: handed,
     ...skills,
     ...(design.leftOut !== null ? { designLeftOut: design.leftOut } : {}),
-    calls: calls.map(({ refusal: _said, onServer: _use, ...call }) => call),
+    calls: calls.map(({ refusal: _said, saidServerText: _text, ...call }) => call),
     durationMs: body.durationMs,
   }
   const failed = calls.filter((call) => !call.ok && !call.unfinished).length

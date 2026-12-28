@@ -796,12 +796,19 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(await listAccessLog({ organizationId: ORG, userId: ANNA.userId, documentName: 'Protokoll 14' }, null, 5)).toMatchObject([{ documentId: null, serverName: 'SRV-BUERO', serverPath: `${LINDENGASSE}/Protokoll 14.pdf`, projectName: 'Lindengasse 12' }])
     })
 
+    it('names the files whose lines a search quotes', async () => {
+      await linked()
+      await service.browseServer(ANNA, projectId, { how: 'grep', path: '/server/', pattern: 'T04', output_mode: 'content' })
+      expect(await logged()).toEqual([row('text', 'Protokoll 14.pdf')])
+    })
+
     it('comes first: nothing leaves when it cannot be written', async () => {
       await linked()
       const log = await import('@/lib/download-log/repository')
       const failing = vi.spyOn(log, 'insertAccessLogEntries').mockRejectedValue(new Error('no database'))
       try {
         expect(await reasonOf(service.browseServer(ANNA, projectId, { how: 'read', path: SECTION }))).toBe('download-log-unavailable')
+        expect(await reasonOf(service.browseServer(ANNA, projectId, { how: 'grep', path: '/server/', pattern: 'T04', output_mode: 'content' }))).toBe('download-log-unavailable')
         expect(await reasonOf(service.readServerFile(ANNA, projectId, SECTION))).toBe('download-log-unavailable')
         expect(await reasonOf(service.stageServerFile(ANNA, projectId, SECTION))).toBe('download-log-unavailable')
         expect(await keep(ANNA, SECTION)).toMatchObject([{ status: 'failed' }])

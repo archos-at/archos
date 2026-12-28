@@ -27,7 +27,7 @@ export default async () => {
 }`,
     'Then in one script `server({ how: "read", paths: [/* up to 100 */] })`: `files: [{ path, url, text: [{ page, text }], problem }]`. ' +
       `A scan or plotted plan has no text: return ${look} of the likely ones beside it and see them.`,
-    `Keep: document-upload { as: "server", projectId, paths, idempotencyKey }${outside ? `, in a ${SCRIPT_RUN}` : ''}. ` +
+    `Only when the person wants a file in the project: document-upload { as: "server", projectId, paths, idempotencyKey }${outside ? `, in a ${SCRIPT_RUN}` : ''}. ` +
       'Which of several plans counts, filling a project, what is new since a day: skill://office-server-files/SKILL.md.',
   ].join('\n')
 }
