@@ -88,6 +88,11 @@ export const addressRegisterSchema = z
       .max(500)
       .refine((url) => url.includes('{yyyymmdd}'), 'names the reference date as {yyyymmdd}')
       .describe('The bulk file the importer reads: an official download, never a query.'),
+    latestDownloadUrl: z
+      .url()
+      .max(500)
+      .optional()
+      .describe('Where the publisher keeps the newest bulk file under one unchanging address, when `downloadUrl` holds only the earlier ones.'),
   })
   .strict()
 export type AddressRegisterRecord = z.infer<typeof addressRegisterSchema>

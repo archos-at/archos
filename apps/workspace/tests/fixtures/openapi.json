@@ -55451,6 +55451,12 @@
                                                   "maxLength": 500,
                                                   "format": "uri",
                                                   "description": "The bulk file the importer reads: an official download, never a query."
+                                                },
+                                                "latestDownloadUrl": {
+                                                  "description": "Where the publisher keeps the newest bulk file under one unchanging address, when `downloadUrl` holds only the earlier ones.",
+                                                  "type": "string",
+                                                  "maxLength": 500,
+                                                  "format": "uri"
                                                 }
                                               },
                                               "required": [

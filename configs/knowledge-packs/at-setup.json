@@ -479,7 +479,8 @@
                 "pattern": "^([1-9])\\d{4}$",
                 "territory": "AT-{1}"
               },
-              "downloadUrl": "https://data.bev.gv.at/download/Adressregister/Archiv_Adressregister/Adresse_Relationale_Tabellen_Stichtagsdaten_{yyyymmdd}.zip"
+              "downloadUrl": "https://data.bev.gv.at/download/Adressregister/Archiv_Adressregister/Adresse_Relationale_Tabellen_Stichtagsdaten_{yyyymmdd}.zip",
+              "latestDownloadUrl": "https://data.bev.gv.at/download/Adressregister/Adresse_Relationale_Tabellen_Stichtagsdaten.zip"
             },
             "subdivisions": {
               "factKey": "federal_state",

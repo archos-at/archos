@@ -3,7 +3,9 @@
 The CronJob `address-register-refresh` keeps the register up to date: every
 night at 03:30 UTC it reads which registers the released records name, asks the
 publisher for each release newer than the active one, and imports the newest. A
-new cell gets its first import the same way. A release that is truncated,
+register whose publisher keeps the newest release under one unchanging address
+names it as `latestDownloadUrl`; it is asked first and read again only when the
+publisher replaced the file since the last import. A new cell gets its first import the same way. A release that is truncated,
 wrongly dated or unreadable fails the run and leaves the active release in
 place; so does a year without a newer one. To run it now:
 
