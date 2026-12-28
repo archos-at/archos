@@ -37,7 +37,7 @@ export function readConfig(dataFolder: string): Config {
     content = readIfThere(path)
   } catch (error) {
     const { code } = error as NodeJS.ErrnoException
-    if (code === 'EACCES' || code === 'EPERM') throw new Problem('no_rights', { path })
+    if (code === 'EACCES' || code === 'EPERM') throw new Problem('closed', { path })
     throw error
   }
   if (content === null) return configSchema.parse({})

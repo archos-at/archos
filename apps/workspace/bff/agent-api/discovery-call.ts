@@ -36,7 +36,7 @@ import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
 import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { EVIDENCE_KEY, MAX_EVIDENCE_CHARS } from './evidence-record'
 import { fromBackendResult, fromOperationResult, recordsIn, said, withRecords } from './discovery-results'
-import { asksForMounts, asksServer, askServer, fromServerAnswer, looksOnServer, stagedForLook, withServerMounts } from './server-files'
+import { asksForMounts, asksServer, askServer, fromServerAnswer, looksOnServer, stagedForLook, withImpliedHow, withServerMounts } from './server-files'
 import { askedBeside, withServerBeside } from './server-beside'
 import { faultsOf } from './input-faults'
 import { isRecord } from './json-record'
@@ -125,7 +125,7 @@ export async function runBackendOperation(
     if (op.name === 'files-browse' && asksServer(input)) {
       const answered = await askServer(ofServer, input)
       record(answered.status, undefined, saidOf(op, answered))
-      const answer = answered.ok && isRecord(answered.body) ? fromServerAnswer(answered.body, asked) : refusalResult(answered)
+      const answer = answered.ok && isRecord(answered.body) ? fromServerAnswer(answered.body, asked, ctx.codeRun === true) : refusalResult(answered)
       return repaired ? saying(answer, ranLine(op.name, sent, false)) : answer
     }
     const looked = op.name === 'document-look' && looksOnServer(input) ? await stagedForLook(ofServer, input) : { input }
@@ -220,7 +220,7 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
   const found = findCallableOperation(ctx.principal, name)
   if (!found) {
     const backend = findVisibleBackendOperation(ctx.principal, name)
-    if (backend) return runBackendOperation(ctx, backend, backendInputOf(isRecord(given) ? { ...given } : {}), page)
+    if (backend) return runBackendOperation(ctx, backend, withImpliedHow(backendInputOf(isRecord(given) ? { ...given } : {})), page)
     const refusal = unknownOperation(ctx, name, { ...given })
     recordOperationCalled(ctx, { operation: null, domain: null, decision: 'refused', status: refusalStatusOf(refusal), startedAt, ...problemCodeOf(refusal) })
     return refusal
@@ -258,6 +258,7 @@ function saying(result: CallToolResult, line: string): CallToolResult {
 }
 
 export const WRONG_TOOL = 'WRONG_TOOL'
+const NEEDS_YES = 'NEEDS_YES'
 
 const CLASS_DOES: Readonly<Record<OperationClass, string>> = { read: 'only reads', change: 'changes something', delete: 'deletes, or changes who may do what' }
 
@@ -316,7 +317,13 @@ export async function runRoute(
     record(400, 'VALIDATION_ERROR', { reason: 'paged_write', fields: [ANSWER_PAGE] })
     return problemFailure(PAGED_WRITE, 400, 'VALIDATION_ERROR')
   }
-  const before = faultsOf(op, checkedInput(op, input)).length === 0 ? await valuesBefore(ctx, op, input) : undefined
+  const isWellFormed = faultsOf(op, checkedInput(op, input)).length === 0
+  const asksFirst = isWellFormed ? await op.needsYes?.(ctx.principal.session, input) : null
+  if (asksFirst) {
+    record(409, NEEDS_YES)
+    return problemFailure(notRun(asksFirst), 409, NEEDS_YES)
+  }
+  const before = isWellFormed ? await valuesBefore(ctx, op, input) : undefined
   const outcome = await executeOperation(ctx, op, input, startedAt)
   if ('refusal' in outcome) return outcome.refusal
   const waiting = waitsForPerson(ctx.principal, outcome.result)
@@ -558,8 +565,8 @@ function badCall(ctx: McpCallContext, text: string, why: Why, operation: string 
 
 async function runBesideServer(ctx: McpCallContext, name: string, input: Record<string, unknown>, page?: number): Promise<CallToolResult> {
   if ((page ?? 1) > 1) return runOperation(ctx, name, input as OperationInput, page)
-  const asking = askedBeside(ctx.principal, name, input)
-  return withServerBeside(await runOperation(ctx, name, input as OperationInput, page), asking)
+  const asking = askedBeside(ctx, name, input)
+  return withServerBeside(await runOperation(ctx, name, input as OperationInput, page), asking, ctx)
 }
 
 export function callOperationTool(ctx: McpCallContext, args: unknown): Promise<CallToolResult> {

@@ -17,7 +17,7 @@ export const inputSchemas = {
     folder,
     path: startPath,
     depth: z.number().int().min(1).max(20).default(1).describe('1 is the folder itself, 20 everything below it.'),
-    name_contains: z.string().max(400).optional().describe('Only files with this in their name; case, accents and two-letter umlauts do not matter.'),
+    name_contains: z.string().max(400).optional().describe('Only files with every one of these words in their name, in any order; case, accents and two-letter umlauts do not matter.'),
     changed_since: day.optional().describe('Only files changed since this date (YYYY-MM-DD) or moment.'),
     sort,
     offset,
@@ -140,7 +140,7 @@ export const descriptions: Record<ToolName, { title: string; description: string
   grep: {
     title: 'Search inside files',
     description:
-      'Wording inside the files of the office’s file server: PDF, Word, Excel, PowerPoint (also from before 2007), OpenDocument, RTF, mails and plain text. Answers which files hold it, how often and on which pages. It finds words, not meanings: try the words the office would use, and abbreviations. A workbook’s numbers are written `1234.5` and its dates `2026-12-18`, however the office formats them. The answer says what it could not search: `without_text` names scans and closed files, `not_read_yet` files still to be read for the first time, and asking again goes on with them. Only when both are empty and `complete` is true does nothing found mean that it stands nowhere.',
+      'Wording inside the files of the office’s file server: PDF, Word, Excel, PowerPoint (also from before 2007), OpenDocument, RTF, mails and plain text. Answers which files hold it, how often and on which pages. It finds words, not meanings: try the words the office would use, and abbreviations. A workbook’s numbers are written `1234.5` and its dates `2026-12-18`, however the office formats them. The answer says what it could not search: `without_text` names scans and closed files, `partly_read` files with some pages that are scans or could not be read, `not_read_yet` files still to be read for the first time, and asking again goes on with them. Only when all three are empty and `complete` is true does nothing found mean that it stands nowhere.',
     readOnly: true,
   },
   read: {

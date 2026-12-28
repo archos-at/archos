@@ -148,6 +148,10 @@ jobs:
           $env:FILE_SERVER_TEST_PASSWORD = $password
           node tests/e2e/prepared.ts --releases dist/test-releases --user file-server-guest
           exit $LASTEXITCODE
+      - name: A double-click shows the setup in a window of its own, without a console
+        run: |
+          node tests/e2e/window.ts --release dist/test-releases/1
+          exit $LASTEXITCODE
       - name: Install it, kill it, update it, let it go back and remove it
         run: |
           node tests/e2e/installed.ts --releases dist/test-releases
@@ -188,6 +192,8 @@ jobs:
           path: apps/file-server/dist/test-releases
       - name: A data folder somebody without administrator rights prepared is not trusted
         run: sudo env "PATH=$PATH" node tests/e2e/prepared.ts --releases dist/test-releases
+      - name: A double-click on the app opens the setup
+        run: node tests/e2e/window.ts --release dist/test-releases/1
       - name: Install it for the computer, kill it, update it, let it go back and remove it
         run: sudo env "PATH=$PATH" node tests/e2e/installed.ts --releases dist/test-releases
 
@@ -205,6 +211,8 @@ jobs:
       - uses: ./.github/actions/setup-bun
       - run: bun install --frozen-lockfile
       - run: node build/test-releases.mjs
+      - name: Started without anything, it shows the setup in a window of its own
+        run: xvfb-run --auto-servernum node tests/e2e/window.ts --release dist/test-releases/1
       - name: A data folder somebody without administrator rights prepared is not trusted
         run: sudo env "PATH=$PATH" node tests/e2e/prepared.ts --releases dist/test-releases
       - name: Install it for the computer, kill it, update it, let it go back and remove it
@@ -337,7 +345,8 @@ jobs:
             signed=(--key-id file-server-release-build)
             check=(--release-key "file-server-release-build=$RUNNER_TEMP/release.pub")
           fi
-          FILE_SERVER_RELEASE_KEY="$SIGNING_KEY" node build/release.mjs --from dist --address "$RELEASES/file-server-$version" --commit "$COMMIT" "${signed[@]}"
+          FILE_SERVER_RELEASE_KEY="$SIGNING_KEY" node build/release.mjs --from dist --address "$RELEASES/file-server-$version" --commit "$COMMIT" \
+            --image "ghcr.io/${GITHUB_REPOSITORY,,}/file-server:$version" "${signed[@]}"
           node build/check-release.mjs --from dist "${check[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -355,6 +364,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+      packages: write
     concurrency:
       group: file-server-publish-release
       cancel-in-progress: false
@@ -378,6 +388,19 @@ jobs:
           path: apps/file-server/images
       - name: Hold it to the pinned keys, so that nothing else is published
         run: node build/check-release.mjs --from dist
+      - name: Publish the image for both processors where the release says it is
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image="$(jq -r .payload dist/release.json | base64 -d | jq -r .image)"
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          for arch in arm64 x64; do
+            docker load --input "$(ls images/file-server-container-"$arch"-*.tar.gz)"
+            docker tag file-server:latest "$image-$arch"
+            docker push "$image-$arch"
+          done
+          docker manifest create "$image" "$image-arm64" "$image-x64"
+          docker manifest push "$image"
       - name: Publish it under its version and as the newest develop build
         env:
           GH_TOKEN: ${{ github.token }}

@@ -25,13 +25,9 @@ export async function officeOfSelector(selector: string): Promise<string | null>
   return rows[0]?.office ?? null
 }
 
+/** A person has as many as they made within the hour: each downloaded program carries its own. */
 export async function insertCode(organizationId: string, createdBy: string, codeHash: string, expiresAt: Date): Promise<void> {
-  await withTenant({ organizationId }, () =>
-    getDb().transaction(async (tx) => {
-      await tx.delete(fileServerCodes).where(and(eq(fileServerCodes.organizationId, organizationId), eq(fileServerCodes.createdBy, createdBy)))
-      await tx.insert(fileServerCodes).values({ codeHash, organizationId, createdBy, expiresAt })
-    })
-  )
+  await withTenant({ organizationId }, () => getDb().insert(fileServerCodes).values({ codeHash, organizationId, createdBy, expiresAt }))
 }
 
 const openCode = (organizationId: string, codeHash: string, now: Date) =>
@@ -41,9 +37,6 @@ export async function whoMadeCode(organizationId: string, codeHash: string, now:
   const [row] = await withTenant({ organizationId }, () => getDb().select({ createdBy: fileServerCodes.createdBy }).from(fileServerCodes).where(openCode(organizationId, codeHash, now)))
   return row?.createdBy ?? null
 }
-
-export const dropCodes = (organizationId: string, createdBy: string): Promise<unknown> =>
-  withTenant({ organizationId }, () => getDb().delete(fileServerCodes).where(and(eq(fileServerCodes.organizationId, organizationId), eq(fileServerCodes.createdBy, createdBy))))
 
 const lockServers = (tx: DbTransaction, organizationId: string) => tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`file_servers:${organizationId}`}, 0))`)
 

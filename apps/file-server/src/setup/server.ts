@@ -1,22 +1,28 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import http, { type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { getAsset, isSea } from 'node:sea'
 import { readConfig, type SharedFolder, withFolder, withHidden, writeConfig } from '../config/config.ts'
 import { languageOfBrowser } from '../config/language.ts'
 import { Problem } from '../config/problem.ts'
 import { DEFAULT_WORKSPACE } from '../config/product.ts'
-import { connectServer, disconnectServer, serverName } from '../link/connect.ts'
+import { connectServer, disconnectServer } from '../link/connect.ts'
 import { isRunning, readStatus, type Status } from '../link/status.ts'
-import { type Count, countFiles } from './found.ts'
 import { disks, foldersIn, type Place, sharedHere } from './disks.ts'
+import { type Inside, lookInside } from './inside.ts'
+import { chosenNames, namesToHide } from './names-to-hide.ts'
+import { soundsPrivate } from './private-names.ts'
 import { type NamesBelow, namesBelow, together } from './repeated-names.ts'
-import { accountPage, browsePage, codePage, disconnectedPage, disconnectPage, donePage, foldersPage, type FoundNames, foundNames, hiddenPage, type Look, managePage, plainPage, problemPage } from './views.ts'
+import { accountPage, browsePage, codePage, disconnectedPage, disconnectPage, type Doing, doing, donePage, foldersPage, hiddenPage, type Look, managePage, matchingPage, type NamesToHide, namesPart, type OfferedFolder, plainPage, problemPage, type Service } from './views.ts'
 import { wordsIn } from './words.ts'
 
 const LONGEST_FORM = 65_536
 const LEFT_ALONE_MS = 60 * 60_000
 const REPORT_IN_MS = 45_000
+const LAST_PAGE_MS = 300
+const NOTHING = { folders: [], hidden: [], connection: null }
 
 export interface Account {
   name: string
@@ -34,10 +40,14 @@ export interface SetupOptions {
   code?: string
   workspace?: string
   platform?: NodeJS.Platform
+  openAddress?: (address: string) => void
+  problem?: Problem
+  shares?: () => Promise<Place[]>
 }
 
 export interface Setup {
   address: string
+  entered(): boolean
   finished: Promise<void>
   close(): Promise<void>
 }
@@ -54,7 +64,7 @@ export async function openSetup(options: SetupOptions): Promise<Setup> {
     server.closeAllConnections()
     await closed
   }
-  return { address: `http://${session.host}${session.entrance}`, finished: session.finished, close }
+  return { address: `http://${session.host}${session.entrance}`, entered: () => session.entered, finished: session.finished, close }
 }
 
 interface Fields {
@@ -72,11 +82,14 @@ class Session {
   private finish: () => void = () => {}
   private readonly options: SetupOptions
   private readonly key = secret()
-  private entered = false
+  entered = false
   private readonly windows: boolean
   private readonly stop = new AbortController()
   private folders: SharedFolder[]
-  private hidden: string[]
+  /** Null until the person has seen the names. */
+  private hidden: string[] | null
+  private offered: Place[] | null = null
+  private readonly insides = new Map<string, Promise<Inside | null>>()
   private readonly names = new Map<string, NamesBelow>()
   private code: string
   private workspace: string
@@ -84,20 +97,18 @@ class Session {
   private accountAsked = false
   private afterAccount: 'code' | 'service' = 'code'
   private connecting: Promise<void> | null = null
-  private count: Count | null = null
-  private service: { installed: boolean; wholeMachine: boolean; problem: Problem | null } = { installed: false, wholeMachine: false, problem: null }
+  private service: Service = { installed: false, wholeMachine: false, problem: null }
   private installedAt = 0
-  /** Set once this visit has connected, so that `/` keeps showing what was found. */
   private fresh = false
   private leaving: NodeJS.Timeout | undefined
-  private places: Promise<{ shared: Place[]; disks: Place[] }> | null = null
+  private disks: Promise<Place[]> | null = null
 
   constructor(options: SetupOptions) {
     this.options = options
     this.windows = (options.platform ?? process.platform) === 'win32'
-    const config = readConfig(options.dataFolder)
+    const config = options.problem ? NOTHING : readConfig(options.dataFolder)
     this.folders = config.folders
-    this.hidden = config.hidden
+    this.hidden = config.connection || config.hidden.length > 0 ? config.hidden : null
     this.code = options.code ?? ''
     this.workspace = options.workspace ?? config.connection?.workspace ?? DEFAULT_WORKSPACE
     this.finished = new Promise((resolve) => (this.finish = resolve))
@@ -125,9 +136,12 @@ class Session {
       return void response.end()
     }
     if (!this.isAllowed(request)) return send(response, 403, plainPage(look, look.words.refused.title, look.words.refused.lead), nonce)
-    this.stay()
     const place = url.pathname.slice(1)
+    if (place === 'font.woff2') return sendFont(response)
+    if (place !== 'doing') this.stay()
     try {
+      const { problem } = this.options
+      if (problem && place !== 'close') return send(response, 200, problemPage(look, problem, true), nonce)
       const answer = request.method === 'POST' ? await this.change(place, await fieldsOf(request), look) : await this.show(place, url.searchParams, look)
       if (answer === null) send(response, 404, plainPage(look, '404'), nonce)
       else if (typeof answer === 'string') send(response, 200, answer, nonce)
@@ -172,21 +186,25 @@ class Session {
     return isRunning(status) && Date.parse(status.at) >= this.installedAt ? status : null
   }
 
-  private start(look: Look, saved = false): string {
-    const connection = this.connection
-    if (!connection) return foldersPage(look, { folders: this.folders })
-    return (this.fresh && this.done(look)) || managePage(look, { connection, folders: this.folders, hidden: this.hidden, status: this.status, saved })
+  private get doing(): Doing {
+    return { connection: this.connection!, status: this.status, service: this.fresh ? this.service : null, overdue: Date.now() - this.installedAt > REPORT_IN_MS }
+  }
+
+  private async start(look: Look, saved = false): Promise<string> {
+    if (!this.connection) return this.showFolders(look)
+    if (this.fresh) return donePage(look, { ...this.doing, opens: this.options.openAddress !== undefined })
+    return managePage(look, { ...this.doing, folders: await this.offer(), hidden: this.hidden ?? [], saved })
   }
 
   private async show(place: string, query: URLSearchParams, look: Look): Promise<string | { to: string } | null> {
     if (place === '') return this.start(look, query.has('saved'))
-    if (place === 'folders') return this.connection ? { to: '' } : foldersPage(look, { folders: this.folders })
+    if (place === 'doing') return this.connection ? doing(look, this.doing).text : null
+    if (place === 'folders') return this.connection ? { to: '' } : this.showFolders(look)
     if (place === 'browse') return this.browse(look, query.get('folder'))
-    if (place === 'hidden') return this.folders.length > 0 ? this.showHidden(look) : { to: 'folders' }
-    if (place === 'hidden/names') return this.namesOnceLooked(look)
-    if (place === 'account') return accountPage(look, { name: this.account?.name ?? '', back: this.back })
-    if (place === 'code') return this.folders.length > 0 ? codePage(look, { code: this.code, workspace: this.workspace, back: this.back }) : { to: 'folders' }
-    if (place === 'done') return this.done(look) ?? { to: '' }
+    if (place === 'hidden') return this.folders.length > 0 ? this.showHidden(look) : { to: '' }
+    if (place === 'hidden/names') return namesPart(look, await this.namesOnceLooked()).text
+    if (place === 'account') return accountPage(look, { name: this.account?.name ?? '', ...this.fromAccount })
+    if (place === 'code') return this.folders.length > 0 ? codePage(look, { code: this.code, workspace: this.workspace, back: this.back }) : { to: '' }
     if (place === 'disconnect') return this.connection ? disconnectPage(look) : { to: '' }
     return null
   }
@@ -196,24 +214,77 @@ class Session {
     if (place === 'browse') return this.addFolder(fields.get('path'), look)
     if (place === 'hidden') return this.changeHidden(fields, look)
     if (place === 'account') return this.takeAccount(fields, look)
-    if (place === 'code') return this.connect(fields, look)
-    if (place === 'service') return this.askForAccount('service') ? { to: 'account' } : this.keepRunning()
+    if (place === 'code') return this.takeCode(fields, look)
+    if (place === 'service') return this.startService()
     if (place === 'disconnect') return this.disconnect(look)
+    if (place === 'onward') return this.goOnward(look)
     if (place === 'close') return this.close(look)
     return null
   }
 
+  private async offer(): Promise<OfferedFolder[]> {
+    if (!this.offered) {
+      const shares = await (this.options.shares ?? (() => sharedHere(this.options.platform)))().catch(() => [])
+      this.offered = shares.map(({ name, path }) => ({ name, path: resolve(path) }))
+      if (this.folders.length === 0) await this.chooseProjects()
+      this.lookForNames()
+    }
+    for (const { name, path } of this.folders) if (!this.offered.some((place) => place.path === path)) this.offered.push({ name, path })
+    return Promise.all(
+      this.offered.map(async ({ name, path }) => {
+        const chosen = this.folders.find((folder) => folder.path === path)
+        return { name: chosen?.name ?? name, path, inside: await this.inside(path), chosen: chosen !== undefined, saves: chosen?.saves ?? false }
+      }),
+    )
+  }
+
+  private inside(path: string): Promise<Inside | null> {
+    const inside = this.insides.get(path) ?? lookInside(path)
+    this.insides.set(path, inside)
+    void inside.then((seen) => seen ?? this.insides.delete(path))
+    return inside
+  }
+
+  private async chooseProjects(): Promise<void> {
+    const insides = await Promise.all(this.offered!.map(({ path }) => this.inside(path)))
+    for (const [index, place] of this.offered!.entries()) {
+      if (!insides[index]?.projects || soundsPrivate(place.name)) continue
+      try {
+        this.folders = this.withPlace(this.folders, place)
+      } catch {
+        // Of two folders one inside the other, the person chooses.
+      }
+    }
+  }
+
+  private withPlace(folders: readonly SharedFolder[], { name, path }: Place): SharedFolder[] {
+    const taken = folders.some((folder) => folder.name.toLowerCase() === name.toLowerCase())
+    return withFolder(folders, { path, name: taken ? undefined : name }, this.hidden ?? [])
+  }
+
+  private async showFolders(look: Look, problem?: Problem): Promise<string> {
+    const folders = await this.offer()
+    return folders.length > 0 ? foldersPage(look, { folders, problem }) : this.browse(look, null)
+  }
+
   private async changeFolders(fields: Fields, look: Look): Promise<string | { to: string }> {
-    const saving = new Set(fields.all('saves'))
-    this.folders = this.folders.map((folder) => ({ ...folder, saves: saving.has(folder.name) }))
+    const offered = await this.offer()
+    const [ticked, saving] = [new Set(fields.all('folder')), new Set(fields.all('saves'))]
     const wish = fields.get('do')
-    if (wish.startsWith('remove:')) this.folders = this.folders.filter((_, index) => index !== Number(wish.slice('remove:'.length)))
+    try {
+      const kept = this.folders.filter(({ path }) => ticked.has(path))
+      const all = offered.filter(({ path, chosen }) => ticked.has(path) && !chosen).reduce((folders, place) => this.withPlace(folders, place), kept)
+      const order = offered.map(({ path }) => path)
+      this.folders = all.map((folder) => ({ ...folder, saves: saving.has(folder.path) })).sort((one, other) => order.indexOf(one.path) - order.indexOf(other.path))
+    } catch (error) {
+      const asTicked = offered.map((folder) => ({ ...folder, chosen: ticked.has(folder.path), saves: saving.has(folder.path) }))
+      return foldersPage(look, { folders: asTicked, problem: asProblem(error) })
+    }
+    this.lookForNames()
     if (this.connection) await this.keepChoice()
     if (wish === 'browse') return { to: 'browse' }
     if (this.connection) return { to: '?saved' }
-    if (wish !== 'next') return { to: 'folders' }
-    if (this.folders.length === 0) return foldersPage(look, { folders: this.folders, problem: new Problem('no_folder') })
-    return { to: 'hidden' }
+    return this.folders.length === 0 ? this.showFolders(look, new Problem('no_folder')) : { to: 'hidden' }
   }
 
   private get back(): '/' | '/hidden' {
@@ -228,72 +299,79 @@ class Session {
     })
   }
 
-  private showHidden(look: Look, attempt: { hidden: readonly string[]; typed: string; problem: Problem } | null = null): string {
+  private showHidden(look: Look, attempt: { hidden: string[]; typed: string; problem: Problem } | null = null): string {
     const names = this.lookForNames()
-    const found = names.some(({ state }) => state === 'looking') ? null : foundOf(names)
-    return hiddenPage(look, { hidden: this.hidden, ...attempt, found, connected: this.connection !== null })
+    const found = names.some(({ state }) => state === 'looking') ? null : this.namesIn(names, attempt?.hidden)
+    return hiddenPage(look, { ...attempt, names: found, then: this.connection ? 'save' : this.code !== '' && !this.needsAccount ? 'connect' : 'next' })
   }
 
-  private async namesOnceLooked(look: Look): Promise<string> {
+  private namesIn(names: readonly NamesBelow[], hidden = this.hidden): NamesToHide {
+    return namesToHide(together(names), { hidden, folders: this.folders, complete: names.every(({ state }) => state === 'complete') })
+  }
+
+  private async namesOnceLooked(): Promise<NamesToHide> {
     const names = this.lookForNames()
     await Promise.all(names.map(({ looked }) => looked))
-    return foundNames(look, foundOf(names), this.hidden).text
+    return this.namesIn(names)
   }
 
   private async changeHidden(fields: Fields, look: Look): Promise<string | { to: string }> {
-    const ticked = fields.all('hide')
     const typed = fields.get('name').trim()
+    const seen = fields.get('seen') !== ''
+    const ticked = seen ? fields.all('hide') : chosenNames(await this.namesOnceLooked())
     try {
       this.hidden = withHidden(typed === '' ? ticked : [...ticked, typed], this.folders)
     } catch (error) {
       return this.showHidden(look, { hidden: ticked, typed, problem: asProblem(error) })
     }
     if (this.connection) await this.keepChoice()
-    if (fields.get('do') !== 'next') return { to: 'hidden' }
+    if (!seen || fields.get('do') !== 'next') return { to: 'hidden' }
     if (this.connection) return { to: '?saved' }
-    return { to: this.askForAccount('code') ? 'account' : 'code' }
+    this.afterAccount = 'code'
+    return this.needsAccount ? { to: 'account' } : this.goOn(look)
   }
 
   private async keepChoice(): Promise<void> {
     const { dataFolder, keeper } = this.options
-    writeConfig(dataFolder, { ...readConfig(dataFolder), folders: this.folders, hidden: this.hidden })
+    writeConfig(dataFolder, { ...readConfig(dataFolder), folders: this.folders, hidden: this.hidden ?? [] })
     this.fresh = false
     await keeper.apply()
   }
 
-  /** On Windows the service's own account is a stranger on every other device. */
-  private askForAccount(then: 'code' | 'service'): boolean {
-    this.afterAccount = then
+  private get needsAccount(): boolean {
     return this.windows && !this.accountAsked && this.folders.some(({ path }) => path.startsWith('\\\\'))
+  }
+
+  private get fromAccount(): { back: string; connects: boolean } {
+    return { back: this.back, connects: this.afterAccount === 'code' && this.code !== '' }
   }
 
   private async takeAccount(fields: Fields, look: Look): Promise<string | { to: string }> {
     const name = fields.get('name').trim()
     const password = fields.get('password')
     const skips = fields.get('do') === 'skip'
-    if (!skips && (name === '' || password === '')) return accountPage(look, { name, missing: true, back: this.back })
+    if (!skips && (name === '' || password === '')) return accountPage(look, { name, missing: true, ...this.fromAccount })
     this.account = skips ? undefined : { name, password }
     this.accountAsked = true
-    return this.afterAccount === 'service' ? this.keepRunning() : { to: 'code' }
+    return this.afterAccount === 'service' ? this.keepRunning() : this.goOn(look)
   }
 
   private async browse(look: Look, at: string | null, problem?: Problem, typed?: string): Promise<string> {
-    this.places ??= Promise.all([sharedHere(this.options.platform), disks(this.options.platform)]).then(([shared, found]) => ({ shared, disks: found }))
-    const { shared, disks: found } = await this.places
-    const step = this.connection ? undefined : 1
-    const frame = { shared, disks: found, windows: this.windows, step, typed } as const
+    this.disks ??= disks(this.options.platform)
+    const known = { disks: await this.disks, windows: this.windows, first: (await this.offer()).length === 0, typed }
     try {
-      return browsePage(look, { ...frame, at: at ? await foldersIn(resolve(at)) : null, problem })
+      return browsePage(look, { ...known, at: at ? await foldersIn(resolve(at)) : null, problem })
     } catch (error) {
-      return browsePage(look, { ...frame, at: null, problem: asProblem(error) })
+      return browsePage(look, { ...known, at: null, problem: asProblem(error) })
     }
   }
 
   private async addFolder(written: string, look: Look): Promise<string | { to: string }> {
     const path = written.trim().replace(/^"(.*)"$/, '$1')
     if (path === '') return { to: 'browse' }
+    await this.offer()
     try {
-      this.folders = withFolder(this.folders, { path }, this.hidden)
+      this.folders = withFolder(this.folders, { path }, this.hidden ?? [])
     } catch (error) {
       return this.browse(look, null, asProblem(error), path)
     }
@@ -302,30 +380,32 @@ class Session {
     return { to: this.connection ? '?saved' : 'folders' }
   }
 
-  private async connect(fields: Fields, look: Look): Promise<string | { to: string }> {
-    if (this.connecting) await this.connecting.catch(() => {})
-    else {
-      this.code = fields.get('code').trim()
-      this.workspace = fields.get('workspace').trim() || this.workspace
-      this.connecting = this.connectAndKeep()
-      try {
-        await this.connecting
-      } catch (error) {
-        return codePage(look, { code: this.code, workspace: this.workspace, back: this.back, problem: asProblem(error) })
-      } finally {
-        this.connecting = null
-      }
+  private goOn(look: Look): Promise<string | { to: string }> | { to: string } {
+    return this.code === '' ? { to: 'code' } : this.connect(look)
+  }
+
+  private takeCode(fields: Fields, look: Look): Promise<string | { to: string }> {
+    this.code = fields.get('code').trim()
+    this.workspace = fields.get('workspace').trim() || this.workspace
+    return this.connect(look)
+  }
+
+  private async connect(look: Look): Promise<string | { to: string }> {
+    this.connecting ??= this.connectAndKeep().finally(() => (this.connecting = null))
+    try {
+      await this.connecting
+      return { to: '' }
+    } catch (error) {
+      return codePage(look, { code: this.code, workspace: this.workspace, back: this.back, problem: asProblem(error) })
     }
-    return { to: 'done' }
   }
 
   private async connectAndKeep(): Promise<void> {
     const { dataFolder } = this.options
-    writeConfig(dataFolder, { ...readConfig(dataFolder), hidden: this.hidden })
+    writeConfig(dataFolder, { ...readConfig(dataFolder), hidden: this.hidden ?? [] })
     await connectServer({ dataFolder, workspace: this.workspace, code: this.code, folders: this.folders })
     this.code = ''
     this.fresh = true
-    this.count = countFiles(this.folders, this.hidden, this.stop.signal)
     await this.install()
   }
 
@@ -339,18 +419,15 @@ class Session {
     }
   }
 
+  private async startService(): Promise<{ to: string }> {
+    this.afterAccount = 'service'
+    return this.needsAccount ? { to: 'account' } : this.keepRunning()
+  }
+
   private async keepRunning(): Promise<{ to: string }> {
     await this.install()
     this.fresh = true
-    this.count ??= countFiles(this.folders, this.hidden, this.stop.signal)
-    return { to: 'done' }
-  }
-
-  private done(look: Look): string | null {
-    const connection = this.connection
-    if (!connection || !this.count) return null
-    const overdue = Date.now() - this.installedAt > REPORT_IN_MS
-    return donePage(look, { connection, server: serverName(), count: this.count, status: this.status, service: this.service, overdue })
+    return { to: '' }
   }
 
   private async disconnect(look: Look): Promise<string> {
@@ -359,13 +436,17 @@ class Session {
     return disconnectedPage(look, told)
   }
 
+  private goOnward(look: Look): string | null {
+    if (!this.connection || !this.options.openAddress) return null
+    this.options.openAddress(matchingPage(this.connection))
+    return this.close(look)
+  }
+
   private close(look: Look): string {
-    setTimeout(() => this.finish(), 500)
+    setTimeout(() => this.finish(), LAST_PAGE_MS)
     return plainPage(look, look.words.closed.title, look.words.closed.lead)
   }
 }
-
-const foundOf = (names: readonly NamesBelow[]): FoundNames => ({ names: together(names), complete: names.every(({ state }) => state === 'complete') })
 
 const asProblem = (error: unknown): Problem =>
   error instanceof Problem ? error : new Problem('internal', { reason: String((error as NodeJS.ErrnoException)?.code ?? (error as Error)?.name ?? 'unknown') }, error)
@@ -377,9 +458,17 @@ function send(response: ServerResponse, status: number, body: string, nonce: str
     'referrer-policy': 'same-origin',
     'x-content-type-options': 'nosniff',
     'cross-origin-opener-policy': 'same-origin',
-    'content-security-policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; img-src data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+    'content-security-policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; img-src data:; connect-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
   })
   response.end(body)
+}
+
+const FONT = 'fonts/GeneralSans-Variable.woff2'
+const font = (): Buffer => (isSea() ? Buffer.from(getAsset(FONT)) : readFileSync(new URL(`../config/${FONT}`, import.meta.url)))
+
+function sendFont(response: ServerResponse): void {
+  response.writeHead(200, { 'content-type': 'font/woff2', 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' })
+  response.end(font())
 }
 
 async function fieldsOf(request: IncomingMessage): Promise<Fields> {

@@ -165,18 +165,34 @@ class Matcher {
 
 export interface NamePattern {
   matches(path: string, name: string): boolean
+  /** False for a folder below which no file can match, so that nobody has to open it. `level` 1 lies in the start itself. */
+  leadsInto(folder: { name: string; level: number }): boolean
 }
 
-/** Without a slash the pattern is about the name, wherever the file lies; with one it is about the way from the start. */
-export function namePattern(written: string): NamePattern {
-  const pattern = foldName(written.trim()).replace(/^\.\//, '')
-  if (pattern === '') throw new BadPattern('The pattern is empty.')
-  const anchored = pattern.includes('/')
-  let matcher: Matcher
+function read(pattern: string, written: string): Matcher {
   try {
-    matcher = new Matcher(pattern.replace(/^\/+/, ''))
+    return new Matcher(pattern)
   } catch (error) {
     throw new BadPattern(`The pattern “${written}” cannot be read: ${(error as Error).message}`)
   }
-  return { matches: (path, name) => matcher.matches(foldName(anchored ? path : name)) }
+}
+
+const SPANS_STEPS = /[{}]|\[[^\]]*\//
+
+export function namePattern(written: string): NamePattern {
+  const pattern = foldName(written.trim()).replace(/^\.\//, '')
+  if (pattern === '') throw new BadPattern('The pattern is empty.')
+  if (!pattern.includes('/')) {
+    const matcher = read(pattern, written)
+    return { matches: (_, name) => matcher.matches(foldName(name)), leadsInto: () => true }
+  }
+  const way = pattern.replace(/^\/+/, '')
+  const matcher = read(way, written)
+  const steps = way.split('/')
+  const open = SPANS_STEPS.test(way) ? 0 : steps.findIndex((step) => step.includes('**'))
+  const leading = steps.slice(0, open < 0 ? -1 : open).map((step) => read(step, written))
+  return {
+    matches: (path) => matcher.matches(foldName(path)),
+    leadsInto: ({ name, level }) => leading[level - 1]?.matches(foldName(name)) ?? open >= 0,
+  }
 }

@@ -33,6 +33,10 @@ export type ProblemKind =
   | 'service_refused'
   | 'service_account'
   | 'not_installable'
+  | 'another_service'
+  | 'closed'
+  | 'update_untrusted'
+  | 'update_failed'
 
 export class Problem extends Error {
   readonly kind: ProblemKind

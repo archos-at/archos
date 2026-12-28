@@ -24,7 +24,7 @@ export interface Located extends Version {
 
 type Tell = (phase: string) => void
 
-const COUNTING_MS = 3_000
+const COUNTING_MS = 250
 const MOST_BYTES = 6_500_000
 export const MOST_MISSING = 20_000
 
@@ -95,13 +95,14 @@ function momentOf(written: string): number {
 async function listFiles(scope: Scope, input: Input<'list'>, tell: Tell): Promise<Output<'list'>> {
   const { folder, start } = folderToWalk(scope, input.path)
   const since = input.changed_since === undefined ? null : momentOf(input.changed_since)
-  const wanted = input.name_contains === undefined ? null : new RegExp(foldedPattern(foldName(input.name_contains)), 'u')
+  const words = foldName(input.name_contains ?? '').split(' ').filter(Boolean).map((word) => new RegExp(foldedPattern(word), 'u'))
   const files: WalkedFile[] = []
   const unopened = new Unopened()
   await walk({
     folder, start: start.real, shown: start.shown, depth: input.depth, stats: since !== null || input.sort === 'newest',
     onFile: (file) => {
-      if (wanted && !wanted.test(foldName(file.name))) return
+      const name = words.length > 0 ? foldName(file.name) : ''
+      if (!words.every((word) => word.test(name))) return
       if (since !== null && (file.stats?.mtimeMs ?? 0) < since) return
       files.push(file)
     },
@@ -186,7 +187,7 @@ async function glob({ scope, input }: { scope: Scope; input: Input<'glob'> }, te
   const files: WalkedFile[] = []
   const unopened = new Unopened()
   await walk({
-    folder, start: start.real, shown: start.shown, depth: Number.POSITIVE_INFINITY, stats: input.sort === 'newest',
+    folder, start: start.real, shown: start.shown, depth: Number.POSITIVE_INFINITY, stats: input.sort === 'newest', onFolder: pattern.leadsInto,
     onFile: (file) => {
       if (pattern.matches(below(file.shown, start), file.name)) files.push(file)
     },
@@ -278,7 +279,7 @@ async function grep({ scope, input, texts: file }: GrepTask, tell: Tell): Promis
   const unopened = new Unopened()
   if (start.directory) {
     await walk({
-      folder, start: start.real, shown: start.shown, depth: Number.POSITIVE_INFINITY, stats: true,
+      folder, start: start.real, shown: start.shown, depth: Number.POSITIVE_INFINITY, stats: true, onFolder: pattern?.leadsInto,
       onFile: (found) => {
         if (kindOf(found.name) && (!pattern || pattern.matches(below(found.shown, start), found.name))) files.push(found)
       },

@@ -5,6 +5,8 @@ import { elevated } from './windows.ts'
 /** Added when a program starts itself again with more rights, so that it can never do so twice. */
 export const ELEVATED = '--elevated'
 
+export const startHidden = (args: readonly string[]): Promise<number> => elevated(args, 'startHidden')
+
 /** Null when this program runs as administrator already; otherwise the exit code of the same command run again with the rights. */
 export async function asAdministrator(args: readonly string[]): Promise<number | null> {
   if (thisMachine().administrator) return null

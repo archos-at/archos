@@ -17,10 +17,13 @@ export function useOfficeEvents(onChange: () => unknown): void {
     latest.current = onChange
   })
   const { status } = useChannel(user ? FILE_SERVER_CHANNEL_KEY : null, { enabled: Boolean(user), parse, onEvent: () => void latest.current() })
+  const wasLive = useRef(false)
   const dropped = useRef(false)
   useEffect(() => {
-    if (status === 'offline') dropped.current = true
-    if (status !== 'live' || !dropped.current) return
+    if (status === 'offline') dropped.current = wasLive.current
+    if (status !== 'live') return
+    wasLive.current = true
+    if (!dropped.current) return
     dropped.current = false
     void latest.current()
   }, [status])

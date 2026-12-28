@@ -1,11 +1,11 @@
 /**
  * @vitest-environment node
  */
-import { createHash } from 'node:crypto'
+import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import contract from '../../../../contracts/file-server-release.json'
 import { InProcessStore, setCacheStore } from '@/lib/cache'
-import { currentRelease, installerAddress, listInstallers, offeredUpdate, verifiedManifest } from './release'
+import { currentOffer, currentRelease, offeredUpdate, openInstaller, verifiedManifest } from './release'
 import { FILE_SERVER_RELEASE_KEYS } from './release-keys'
 
 const { example, offer } = contract
@@ -16,6 +16,22 @@ const flipped = (base64: string, at: number): string => {
   const bytes = Buffer.from(base64, 'base64')
   bytes[at] ^= 1
   return bytes.toString('base64')
+}
+
+const PROGRAM = 'the program, in several pieces'
+const SHA256 = createHash('sha256').update(PROGRAM).digest('hex')
+const built = (kind: 'program' | 'app', system: string, arch: string, file: string) => ({ kind, system, arch, file, sha256: SHA256, bytes: PROGRAM.length })
+
+/** A release of these files, signed with a key of its own, and the place that serves them. */
+function released(artifacts: readonly object[], more: object = {}) {
+  setCacheStore(new InProcessStore())
+  const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+  const payload = Buffer.from(JSON.stringify({ ...example.manifest, artifacts, ...more }))
+  const envelope = { keyId: 'test', payload: payload.toString('base64'), signature: sign('sha256', payload, { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64') }
+  const served = { body: PROGRAM, status: 200 }
+  const inPieces = () => new ReadableStream({ start: (stream) => { for (const piece of served.body.match(/.{1,7}/g)!) stream.enqueue(new TextEncoder().encode(piece)); stream.close() } })
+  const fetcher = async (address: URL | string) => (String(address) === ADDRESS ? new Response(JSON.stringify(envelope)) : new Response(inPieces(), { status: served.status }))
+  return { served, fetcher: fetcher as unknown as typeof fetch, keys: { test: publicKey.export({ type: 'spki', format: 'pem' }) as string } }
 }
 
 beforeEach(() => setCacheStore(new InProcessStore()))
@@ -41,14 +57,43 @@ describe('a release of the program, signed by the build', () => {
     expect(await offeredUpdate('built-by-hand', source())).toBeNull()
   })
 
-  it('names the program and the line for each system it has', async () => {
-    const installers = await listInstallers(source())
-    expect(installers.map(({ system }) => system)).toEqual(['windows', 'linux'])
-    expect(installers[0]).toMatchObject({ version: '0.1.0.148', href: '/api/file-server/installer/windows', script: { url: 'https://downloads.example.com/file-server/0.1.0.148/install-0.1.0.148.ps1' } })
-    expect(installers[1].script).toBeNull()
-    expect(await installerAddress('windows', source())).toBe('https://downloads.example.com/file-server/0.1.0.148/file-server-windows-x64-0.1.0.148.exe')
-    await expect(installerAddress('macos', source())).rejects.toThrow('no program for this system')
-    await expect(installerAddress('beos', source())).rejects.toThrow('no program for this system')
+  it('names what opens on a double-click and the line, for each system that has one of them', async () => {
+    expect(await currentOffer(source())).toEqual({ containerImage: null, installers: [
+      { system: 'windows', version: '0.1.0.148', href: '/api/file-server/installer/windows', script: { url: 'https://downloads.example.com/file-server/0.1.0.148/install-0.1.0.148.ps1', sha256: '5c'.repeat(32) } },
+    ] })
+    const { fetcher, keys } = released([built('app', 'macos', 'arm64', 'app.zip'), built('app', 'macos', 'x64', 'intel.zip'), { kind: 'script', system: 'linux', file: 'install.sh', sha256: SHA256, bytes: PROGRAM.length }])
+    expect((await currentOffer(source({ fetcher, keys }))).installers.map(({ system, href, script }) => [system, href, script?.url.split('/').at(-1)])).toEqual([
+      ['macos', '/api/file-server/installer/macos', 'install.sh'],
+      ['linux', null, 'install.sh'],
+    ])
+  })
+
+  it('names where a NAS loads the container from, and is no release with an address that is none', async () => {
+    const files = [built('program', 'linux', 'x64', 'program')]
+    const imageOf = async (image: string) => currentOffer(source(released(files, { image })))
+    expect((await imageOf('ghcr.io/office/file-server:0.1.0.148')).containerImage).toBe('ghcr.io/office/file-server:0.1.0.148')
+    expect(await imageOf('ghcr.io/office/file-server:1\n    privileged: true')).toEqual({ installers: [], containerImage: null })
+  })
+
+  it('is passed on as it was released, and never to its end when it is another file', async () => {
+    const { fetcher, keys, served } = released([built('program', 'windows', 'x64', 'setup.exe'), built('app', 'macos', 'arm64', 'app.zip')])
+    const opened = (system: string) => openInstaller(system, new AbortController().signal, source({ fetcher, keys }))
+    const windows = await opened('windows')
+    expect([windows.bytes, windows.extension]).toEqual([PROGRAM.length, '.exe'])
+    expect(await new Response(windows.body).text()).toBe(PROGRAM)
+    expect((await opened('macos')).extension).toBe('.zip')
+    served.body = `${PROGRAM.slice(0, -1)}!`
+    const passed: string[] = []
+    await expect(
+      (async () => {
+        for await (const piece of (await opened('windows')).body) passed.push(new TextDecoder().decode(piece))
+      })()
+    ).rejects.toThrow('not the one that was released')
+    expect(passed.join('').length).toBeLessThan(PROGRAM.length)
+    await expect(opened('linux')).rejects.toThrow('no program for this system')
+    await expect(opened('beos')).rejects.toThrow('no program for this system')
+    served.status = 404
+    await expect(opened('windows')).rejects.toThrow('could not be fetched')
   })
 
   it('is none without an address, from one without https, or from one that does not answer', async () => {

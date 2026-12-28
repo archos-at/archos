@@ -238,13 +238,17 @@ export interface FileServerView {
 export interface FileServerInstaller {
   system: FileServerPlatform
   version: string
-  href: string
+  href: string | null
   script: { url: string; sha256: string } | null
 }
 
-export interface FileServersView {
-  servers: FileServerView[]
+export interface FileServerOffer {
   installers: FileServerInstaller[]
+  containerImage: string | null
+}
+
+export interface FileServersView extends FileServerOffer {
+  servers: FileServerView[]
 }
 
 export interface FileServerCode {
@@ -259,7 +263,6 @@ export interface LikelyProject {
 }
 
 export interface FolderToLink {
-  /** What `linkFolder` takes: the shared folder's name, then the way below it. */
   folder: string
   name: string
   files: number | null
@@ -268,9 +271,16 @@ export interface FolderToLink {
   likely: LikelyProject[]
 }
 
+/** On a file row of `/server/`: the document of the project this file was filed as, and whether the server has another state of it by now. */
+export interface InProject {
+  document_id: string
+  newer: boolean
+}
+
 export interface ServerOrigin {
   serverName: string
   path: string
+  at: string | null
   modified: string
   keptAt: string
   keptBy: string

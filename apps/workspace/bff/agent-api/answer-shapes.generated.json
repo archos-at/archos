@@ -3857,7 +3857,8 @@
   ],
   "document-status#ServerOrigin": [
     "ServerOrigin = {",
-    "  keptAt: string; keptBy: string; modified: string; path: string; serverName: string; versionId: string | null;",
+    "  at: string | null; keptAt: string; keptBy: string; modified: string; path: string; serverName: string;",
+    "  versionId: string | null;",
     "}"
   ],
   "document-status#Suggestion": [
@@ -4385,9 +4386,9 @@
     "{ result: null }"
   ],
   "file-servers-get": [
-    "{ installers: FileServerInstaller[]; servers: FileServerView[] }",
+    "{ containerImage: string | null; installers: FileServerInstaller[]; servers: FileServerView[] }",
     "FileServerInstaller = {",
-    "  href: string; script: { sha256: string; url: string } | null; system: \"linux\" | \"macos\" | \"windows\";",
+    "  href: string | null; script: { sha256: string; url: string } | null; system: \"linux\" | \"macos\" | \"windows\";",
     "  version: string;",
     "}",
     "FileServerView = {",
@@ -5460,12 +5461,13 @@
   "organization-download-log-list": [
     "{ entries: DownloadLogEntry[]; nextCursor: string | null; retentionDays: number }",
     "DownloadLogEntry = {",
-    "  id: string; access: \"download\" | \"open\"; documentId: string; documentName: string | null;",
+    "  id: string; access: \"download\" | \"open\"; documentId: string | null; documentName: string | null;",
     "  folderId: string | null; folderPath: string | null;",
     "  kind: \"download\" | \"model\" | \"pdf\" | \"preview\" | \"text\" | \"version\"; nameWithheld: boolean;",
     "  occurredAt: string; ownList: boolean; person: Person | null; projectId: string | null;",
     "  projectName: string | null; projectStatus: \"active\" | \"closed\" | \"paused\" | null;",
-    "  scope: \"office_shelf\" | \"personal\" | \"project\" | \"session\"; userId: string; versionId: string | null;",
+    "  scope: \"office_shelf\" | \"personal\" | \"project\" | \"session\"; serverName: string | null;",
+    "  serverPath: string | null; userId: string; versionId: string | null;",
     "}",
     "Person = { email: string | null; name: string }"
   ],

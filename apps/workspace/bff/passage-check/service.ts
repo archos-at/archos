@@ -8,8 +8,8 @@ import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { corpusStoredFile } from '@/lib/knowledge/corpus-files'
 import { releasedCorpusDocument, type ReleasedFile } from '@/lib/knowledge/released-corpus'
-import { describeResource } from '@/lib/sharing/registry'
 import { kindOfStored, placeFinder } from './find-place'
+import { quoteHref } from './quote-href'
 import type { CheckedQuote, PassageCheckRequest, PassageCheckResult } from './wire'
 
 export async function documentOrNone(session: AuthorizedSession, id: string): Promise<Document | null> {
@@ -71,10 +71,11 @@ export async function checkPassages(session: AuthorizedSession, asked: PassageCh
         ...said,
         name: document.filename,
         kind: kindOfStored(document),
-        url: `${origin}${describeResource('document').deepLink(documentId, { projectId: document.projectId, collectionName: document.collectionName })}`,
       }
-      if (licensed.has(documentId)) return { ...known, ...(await ofLicensedCopy(document, page, quote)) }
-      return { ...known, storedDocumentId: documentId, ...(await placeOf(document, { page, quote })) }
+      if (licensed.has(documentId)) return { ...known, url: origin + quoteHref(document, {}), ...(await ofLicensedCopy(document, page, quote)) }
+      const place = await placeOf(document, { page, quote })
+      const found = place.verdict === 'verbatim' ? { quote, page: place.page } : {}
+      return { ...known, url: origin + quoteHref(document, found), storedDocumentId: documentId, ...place }
     }),
   )
   return { state: 'completed', author: 'assistant', question: asked.question ?? null, answer: { text: asked.answer ?? null, sources } }

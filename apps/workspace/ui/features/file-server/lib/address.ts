@@ -4,13 +4,11 @@ export const filesHref = (projectId: string): string => `/app/projects/${encodeU
 
 export const serverPlaceHref = (projectId: string): string => `${filesHref(projectId)}/server`
 
+export const askHref = (projectId: string, question: string): string => `/app/projects/${encodeURIComponent(projectId)}/chat?new=1&ask=${encodeURIComponent(question)}`
+
 export const pathSteps = (path: string): string[] => path.split('/').filter(Boolean)
 
 export const lastStep = (path: string): string => pathSteps(path).at(-1) ?? path
-
-/** The page's address for a folder on the server: `/server/Lindengasse/Pläne` is `…/files/server/Lindengasse/Pl%C3%A4ne`. */
-export const folderHref = (projectId: string, path: string): string =>
-  [serverPlaceHref(projectId), ...stepsBelowMount(path).map(encodeURIComponent)].join('/')
 
 export const stepsBelowMount = (path: string): string[] => pathSteps(path.startsWith(SERVER_MOUNT) ? path.slice(SERVER_MOUNT.length) : '')
 
@@ -22,16 +20,28 @@ const decoded = (step: string): string => {
   }
 }
 
-/** The folder an address names, or the mount itself, where the linked folders are. */
-export function folderOfAddress(projectId: string, pathname: string): string {
-  const base = `${serverPlaceHref(projectId)}/`
-  return SERVER_MOUNT + (pathname.startsWith(base) ? pathSteps(pathname.slice(base.length)).map(decoded).join('/') : '')
+const NAMES_A_FILE = /[^.]\.(pdf|png|jpe?g|webp|tiff?|heic|dwg|dxf|dwf|ifc|rvt|pln|skp|3dm|docx?|xlsx?|pptx?|od[tsp]|rtf|txt|csv|md|eml|msg|html?)$/i
+
+export interface ServerAddress {
+  folder: string
+  file: string | null
 }
 
+/** What an address names: a folder, or one file in it. */
+export function placeOfAddress(projectId: string, pathname: string): ServerAddress {
+  const base = `${serverPlaceHref(projectId)}/`
+  const steps = pathname.startsWith(base) ? pathSteps(pathname.slice(base.length)).map(decoded) : []
+  const file = steps.length > 1 && NAMES_A_FILE.test(steps[steps.length - 1]) ? SERVER_MOUNT + steps.join('/') : null
+  return { folder: SERVER_MOUNT + (file ? steps.slice(0, -1) : steps).join('/'), file }
+}
+
+/** The linked folder and every folder on the way to this one, without itself. */
 export function placesAbove(path: string): string[] {
   const steps = stepsBelowMount(path)
-  return steps.map((_, at) => SERVER_MOUNT + steps.slice(0, at).join('/'))
+  return steps.slice(1).map((_, at) => SERVER_MOUNT + steps.slice(0, at + 1).join('/'))
 }
+
+export const folderOf = (path: string): string => path.slice(0, path.lastIndexOf('/'))
 
 /** Where a found file lies below the folder that was searched, without its own name. */
 export function wayTo(path: string, below: string): string {

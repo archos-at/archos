@@ -20,9 +20,9 @@ const OPENED_AT_ONCE = 6
 
 type Ask = (path: string) => Promise<FoldersToLink>
 
-async function inTurns<T, R>(all: readonly T[], work: (one: T) => Promise<R>): Promise<R[]> {
+export async function inTurns<T, R>(all: readonly T[], work: (one: T) => Promise<R>, atOnce = OPENED_AT_ONCE): Promise<R[]> {
   const done: R[] = []
-  for (let at = 0; at < all.length; at += OPENED_AT_ONCE) done.push(...(await Promise.all(all.slice(at, at + OPENED_AT_ONCE).map(work))))
+  for (let at = 0; at < all.length; at += atOnce) done.push(...(await Promise.all(all.slice(at, at + atOnce).map(work))))
   return done
 }
 

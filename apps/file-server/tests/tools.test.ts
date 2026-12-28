@@ -64,6 +64,23 @@ describe('list', () => {
     expect((await call('list', { folder: 'Projekte/P', name_contains: 'protokoll' })).total).toBe(1)
   })
 
+  it('takes the words of a name in any order, and wants all of them', async () => {
+    const { projects, call } = office()
+    put(projects, { 'P/MFG-P-102_E Grundriss EG.pdf': '1', 'P/MFG-P-103 Grundriss OG.pdf': '2', 'P/EG Ansicht.pdf': '3' })
+    expect((await call('list', { folder: 'Projekte/P', name_contains: 'EG  grundriss' })).entries).toMatchObject([{ path: 'MFG-P-102_E Grundriss EG.pdf' }])
+  })
+
+  it('does not open the folders a pattern leaves aside', async () => {
+    const { projects, call } = office()
+    put(projects, { '017 Linde/Pläne/a.pdf': '1', '018 Bad/Pläne/b.pdf': '2' })
+    chmodSync(path.join(projects, '018 Bad'), 0)
+    try {
+      expect(await call('glob', { folder: 'Projekte', pattern: '017*/**/*.pdf' })).toMatchObject({ total: 1, complete: true })
+    } finally {
+      chmodSync(path.join(projects, '018 Bad'), 0o755)
+    }
+  })
+
   it('names a folder it may not open, and goes on', async () => {
     const { projects, call } = office()
     put(projects, { 'P/a/1.txt': '1', 'P/zu/2.txt': '2', 'P/z/3.txt': '3' })

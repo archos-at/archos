@@ -78,14 +78,12 @@ export function OfficeFileServers({ initial = null }: { initial?: FileServersVie
           <ConnectDialog
             open={open}
             before={before}
-            onOpenChange={(next) => !next && setConnecting(null)}
+            onClose={() => setConnecting(null)}
             onConnected={replace}
-            onMatch={({ id }) => {
+            onArrived={({ id }) => {
               setPicked(id)
-              requestAnimationFrame(() => {
-                matching.current?.scrollIntoView({ block: 'start' })
-                matching.current?.focus({ preventScroll: true })
-              })
+              root.current?.scrollIntoView({ block: 'start' })
+              matching.current?.focus({ preventScroll: true })
             }}
           />
         )}

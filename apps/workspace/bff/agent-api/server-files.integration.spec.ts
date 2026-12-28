@@ -174,6 +174,26 @@ describe.skipIf(!url)('the office’s server at the door, against Postgres', () 
     expect(await execute(sql`SELECT id, filename, created_by FROM documents WHERE project_id = ${projectId}`)).toMatchObject([{ id: kept[0].documentId, filename: 'Load promise.txt' }])
   })
 
+  it('fills a project only after the person’s yes, however the files are split over calls', async () => {
+    const names = Array.from({ length: 12 }, (_, index) => `Plan ${index + 1}.txt`)
+    for (const name of names) program.write(`${FOLDER}/${name}`, name)
+    const paths = names.map((name) => `/server/2019 School/${name}`)
+    const keep = async (some: string[], confirmed?: true) => {
+      const source = `export default async ({ input }) => (await tools.document_upload(input).catch((error) => ({ refused: error.message })))`
+      const input = { as: 'server', id: projectId, paths: some, idempotencyKey: randomUUID(), ...(confirmed && { confirmed }) }
+      const { structuredContent } = await runScript({ principal: outside, mode: 'discovery' } as never, { source, input: { input } })
+      return (structuredContent as { value: { files?: unknown[]; refused?: string } }).value
+    }
+    const filed = async () => (await execute(sql`SELECT id FROM documents WHERE project_id = ${projectId}`)).length
+
+    expect((await keep(paths)).refused).toContain('that would be 12 files at once')
+    expect(await filed()).toBe(0)
+    expect((await keep(paths.slice(0, 6))).files).toHaveLength(6)
+    expect((await keep(paths.slice(6))).refused).toContain('that would be 12 files at once')
+    expect((await keep(paths.slice(6), true)).files).toHaveLength(6)
+    expect(await filed()).toBe(12)
+  })
+
   it('brings a file for a look, which the look then finds under the name it was given', async () => {
     program.write(`${FOLDER}/Permit.pdf`, '%PDF-1.4 a scan')
     const [{ stagedForLook }, { callOperation }, { findBackendOperation }, { findOperation }] = await Promise.all([

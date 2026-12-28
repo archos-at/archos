@@ -4,34 +4,40 @@ One program that lets the workspace and its agent look things up in chosen folde
 
 ## Install
 
-The workspace shows the code and the line under Organization, File server. The line loads the script, checks it and runs it.
+The workspace shows the line for each system under Organization, Office server, with the code in it. The line asks only which folders to share.
 
-| System | How | Runs as | Program | Settings, log, list of texts |
-| --- | --- | --- | --- | --- |
-| Windows Server 2016 and later | double-click the program, or `install.ps1` as administrator | scheduled task, starts with the computer | `%ProgramFiles%\PRODUCT\File Server` | `%ProgramFiles%\PRODUCT\File Server\data` |
-| Linux with systemd | `sudo sh install.sh` | the user `file-server`, everything read-only but folders with saving | `/opt/file-server` | `/var/lib/file-server` |
-| macOS | `sudo sh install.sh` | launchd, starts with the computer | `/usr/local/lib/file-server` | `/Library/Application Support/PRODUCT/File Server` |
-| Linux or macOS without administrator rights | `sh install.sh` | whoever installs it | `~/.local/lib/file-server` | `~/.local/share/file-server`, `~/Library/Application Support/PRODUCT/File Server` |
-| NAS, or any server with containers | `build/container/compose.yaml` | the user named there | the image | `./data` |
+```bash
+sudo sh install.sh --code CODE --workspace ADDRESS
+.\install.ps1 -Code CODE -Workspace ADDRESS
+```
+
+With the folders in the line it asks nothing: `--folder Projekte=/srv/projekte --hide 99_Intern --saves Protokolle`, in PowerShell `-Folder 'Projekte=D:\Projekte' -Hide 99_Intern`. Without a code it renews an installed program and keeps its connection.
+
+| System | Runs as | Settings, log, list of texts |
+| --- | --- | --- |
+| Windows Server 2016 and later | scheduled task, starts with the computer | `%ProgramFiles%\PRODUCT\File Server\data` |
+| Linux with systemd | the user `file-server`, everything read-only but folders with saving | `/var/lib/file-server` |
+| macOS | launchd, starts with the computer | `/Library/Application Support/PRODUCT/File Server` |
+| Linux or macOS without `sudo` | whoever installs it | `~/.local/share/file-server`, `~/Library/Application Support/PRODUCT/File Server` |
 
 `PRODUCT` is the product's name from `src/config/identity.json`.
 
-Without questions, for a fleet or a script:
+**NAS.** Paste the text the workspace shows (`build/container/compose.yaml`), set the user and the folders, start it. Every folder mounted under `/folders` is shared by that name, `FILE_SERVER_HIDE` takes names with commas between them. A container never updates itself: pull the new image. To connect it again, put in a new code.
 
-```bash
-sudo sh install.sh --code CODE --folder Projekte=/srv/projekte --folder Protokolle=/srv/protokolle --saves Protokolle
-.\install.ps1 -Code CODE -Folder 'Projekte=D:\Projekte'
-```
-
-Running the installer again renews the program and keeps the connection. `file-server help` lists everything else.
-
-**Folders that stay with the office.** The setup page asks for the names of folders nobody outside may see, such as `99_Intern`; without a screen it is `file-server folders hide 99_Intern` (and `unhide`), or `--hide 99_Intern` with `connect`. A folder of that name, at any depth of any shared folder and in any spelling, is not listed, searched, read, sent or saved into. The running program takes a change over within seconds; `file-server status` shows the names.
-
-**Folders on another machine (Windows).** The service signs in as LocalSystem, which other machines know only as this computer's account. Either give the computer account (`OFFICE\SERVER$`) read access to the share, or name an account that has it: `-Account OFFICE\files` asks for the password; `file-server install --account` takes it from `FILE_SERVER_PASSWORD`. The account gets the right to run without anybody signed in and needs no others.
+**Folders on another machine (Windows).** The service signs in as LocalSystem, which other machines know only as this computer's account. Either give `OFFICE\SERVER$` read access to the share, or name an account that has it: `-Account OFFICE\files` asks for the password; `file-server install --account` takes it from `FILE_SERVER_PASSWORD`.
 
 **macOS.** Folders on a second disk or a network volume need Full Disk Access for the program: System Settings, Privacy & Security.
 
-**NAS.** Load the image with `docker load -i file-server-container-x64-VERSION.tar.gz`, change the user, code and folders in the compose file, create `data` for that user, then `docker compose up -d`. Every folder mounted under `/folders` is shared by that name. To renew it, load the new image and run the last line again: a container never updates itself.
+## Use
+
+```bash
+file-server folders hide 99_Intern    # never shown, at any depth, in any spelling; says where it was found
+file-server folders add Archiv=/srv/archiv
+file-server log -f                    # what was looked at and what left the office
+file-server status                    # exit code 0 connected, 3 not connected, 4 not running, 5 workspace away, 6 no rights
+```
+
+Changes take effect within seconds. The service is started anew only when the folders it may write to change on Linux. The log of what was looked at stays on the server, in five files of 5 MB at most. `FILE_SERVER_DATA` names another data folder; a command that has one never touches a service installed with a different one.
 
 ## Update
 
@@ -55,7 +61,7 @@ Programs are Node.js 24 single executables; the archives they are made from are 
 
 ## Release
 
-`.github/workflows/file-server.yml` builds, installs and tries it on Windows, Linux and macOS, and signs every release. What it needs, in the environment `file-server-release`:
+`.github/workflows/file-server.yml` builds, installs and tries it on Windows, Linux and macOS, and signs every release. The container image goes to `ghcr.io` beside it; `release.json` names it as `image`. What it needs, in the environment `file-server-release`:
 
 | Name | What | Without it |
 | --- | --- | --- |

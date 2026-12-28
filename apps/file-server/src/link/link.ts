@@ -4,6 +4,7 @@ import type { FileServer, Transfer } from '../server.ts'
 import { isToolErrorCode, ToolError } from '../tools/errors.ts'
 import { Problem, type ProblemKind } from '../config/problem.ts'
 import type { Log } from './log.ts'
+import { type Looked, lookedAt } from './record.ts'
 import { LONGEST_WAIT_MS, pause, waitBefore } from './waiting.ts'
 import { type Call, LIMITS, type Outcome, PROTOCOL } from './wire.ts'
 import { Refusal, Revoked, type Workspace, writtenOutcome } from './workspace.ts'
@@ -28,6 +29,7 @@ export interface LinkOptions {
   signal: AbortSignal
   onState?: (state: LinkState) => void
   onUpdate?: (offer: unknown) => void
+  onLooked?: (looked: Looked) => void
 }
 
 /** Asks the workspace for calls and answers them, until `signal` aborts or an administrator disconnects this server. */
@@ -85,7 +87,7 @@ class Link {
     this.tell({ state: 'connected', problem: null })
     if (!this.heard) this.options.log('link.connected', { clockAheadMs: workspace.clockAheadMs, tries: this.failures })
     for (const call of calls) this.take(call)
-    if (update) this.options.onUpdate?.(update)
+    this.options.onUpdate?.(update ?? null)
     const greeting = !this.heard
     this.heard = true
     if (free === 0) await this.untilFree()
@@ -133,6 +135,8 @@ class Link {
     const started = Date.now()
     const deadline = this.options.workspace.here(call.deadlineAt)
     const outcome = await this.outcomeOf(call, deadline)
+    const looked = lookedAt(call, outcome)
+    if (looked) this.options.onLooked?.(looked)
     if (this.signal.aborted) return
     const written = writtenOutcome(outcome)
     await this.deliver(call.id, written, deadline + RESULT_GRACE_MS)

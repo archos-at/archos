@@ -37,3 +37,11 @@ it.each(['*?*?*?*?*?*?*?*?#', '*a*a*a*a*a*a*a*a*a*a#', '**/**/**/**/**/**/a#', '
   for (const name of ['a'.repeat(240), 'a/'.repeat(120), 'tüe'.repeat(80)]) expect(matcher.matches(name, name)).toBe(false)
   expect(performance.now() - began).toBeLessThan(200)
 })
+
+it('opens only the folders a pattern leads into', () => {
+  const leads = (pattern: string, name: string, level: number): boolean => namePattern(pattern).leadsInto({ name, level })
+  expect([leads('2023_014*/**/*.pdf', '2023_014 Mühlfeldgasse', 1), leads('2023_014*/**/*.pdf', '2022_001 Bad', 1), leads('2023_014*/**/*.pdf', 'Pläne', 2)]).toEqual([true, false, true])
+  expect([leads('Pläne/**', 'Plaene', 1), leads('Pläne/**', 'Fotos', 1), leads('Pläne/**', 'alt', 5)]).toEqual([true, false, true])
+  expect([leads('Pläne/*.pdf', 'Pläne', 1), leads('Pläne/*.pdf', 'alt', 2)]).toEqual([true, false])
+  expect([leads('*.pdf', 'Fotos', 3), leads('{a/b,c}/*.pdf', 'x', 1), leads('**/Schnitte/*', 'x', 1)]).toEqual([true, true, true])
+})

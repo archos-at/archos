@@ -251,7 +251,7 @@ function backendHit(principal: AgentPrincipal, op: BackendOperation): Hit {
     readOnly: op.annotations.readOnlyHint,
     destructive: op.annotations.destructiveHint,
     ...callWith(principal, () => CLASS_TOOLS[classOf(op.annotations)]),
-    input: inputLine(op.inputSchema as JsonSchemaNode),
+    input: op.inputShown ?? inputLine(op.inputSchema as JsonSchemaNode),
   }
 }
 

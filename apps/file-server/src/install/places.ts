@@ -6,7 +6,6 @@ import { PRODUCT_NAME } from '../config/product.ts'
 
 /** `machine`: starts with the computer. `person`: belongs to whoever installed it, without administrator rights. */
 export type Scope = 'machine' | 'person'
-export type ServiceState = 'absent' | 'stopped' | 'running'
 
 export interface Places {
   /** The program the system starts. It never changes itself; later versions lie in the data folder. */

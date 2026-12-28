@@ -3,6 +3,7 @@ import type {
   FileServerCode,
   FileServersView,
   FoldersToLink,
+  InProject,
   KeepRequest,
   KeptFiles,
   LinkedFolders,
@@ -37,6 +38,7 @@ export interface ServerEntry {
   files?: number
   size?: number
   modified?: string
+  in_project?: InProject
 }
 
 export interface ServerListing {
@@ -49,8 +51,9 @@ export interface ServerListing {
 
 export interface ServerQuestion {
   path: string
-  /** Files below `path` whose name holds this, instead of what lies directly in it. */
+  /** Files below `path` whose name holds this, the newest first, instead of what lies directly in it. */
   nameContains?: string
+  limit?: number
   offset?: number
 }
 
@@ -80,18 +83,30 @@ export const linkServerFolders = (serverId: string, links: readonly FolderLink[]
 export const unlinkServerFolder = (projectId: string, link: LinkRequest): Promise<LinkedFolders> =>
   read(`${projectPath(projectId)}/server-folders`, { method: 'DELETE', body: link })
 
-export const listServerFiles = (projectId: string, { path, nameContains, offset }: ServerQuestion, signal?: AbortSignal): Promise<ServerListing> =>
+export const listServerFiles = (projectId: string, { path, nameContains, limit = PAGE, offset }: ServerQuestion, signal?: AbortSignal): Promise<ServerListing> =>
   read(`${projectPath(projectId)}/server-files/browse`, {
     method: 'POST',
     signal,
     body: {
       how: 'list',
       path,
-      limit: PAGE,
-      ...(nameContains ? { name_contains: nameContains, depth: BELOW } : {}),
+      limit,
+      ...(nameContains ? { name_contains: nameContains, depth: BELOW, sort: 'newest' } : {}),
       ...(offset ? { offset } : {}),
     },
   })
+
+/** One file as the server has it now, or null where it lies no more. */
+export async function findServerFile(projectId: string, path: string, signal?: AbortSignal): Promise<ServerEntry | null> {
+  const cut = path.lastIndexOf('/')
+  const { entries } = await read<ServerListing>(`${projectPath(projectId)}/server-files/browse`, {
+    method: 'POST',
+    signal,
+    body: { how: 'list', path: path.slice(0, cut), name_contains: path.slice(cut + 1), depth: 1, limit: PAGE },
+  })
+  const wanted = path.normalize('NFC')
+  return entries.find((entry) => entry.kind === 'file' && entry.path.normalize('NFC') === wanted) ?? null
+}
 
 export const keepServerFiles = (projectId: string, keep: KeepRequest): Promise<KeptFiles> =>
   read(`${projectPath(projectId)}/server-files/keep`, { method: 'POST', body: keep })

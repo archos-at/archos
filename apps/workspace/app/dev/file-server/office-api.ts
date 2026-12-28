@@ -1,9 +1,10 @@
-import { ago, ARCHIVE_FOLDERS, linkedFolder, listing, PLANS, PROJECT_FOLDERS, PROJECT_TOP, PROJECTS, serverFixture, serversFixture, SHARED_FOLDERS } from '@/features/file-server/fixtures'
+import { ago, ARCHIVE_FOLDERS, linkedFolder, listing, MANY_FOLDERS, PLANS_PARTLY_FILED, PROJECT_FOLDERS, PROJECT_TOP, PROJECTS, serverFixture, serversFixture, SHARED_FOLDERS } from '@/features/file-server/fixtures'
+import { namedLike } from '@/features/file-server/lib/named-like'
 import type { FolderLink, LinkedAtOnce } from '@/lib/file-server/folder-links'
 import type { FileServersView, FileServerView, FolderToLink, KeptFile, LinkedFolder, LinkRequest } from '@/lib/file-server/wire'
 
-export const OFFICE_STATES = ['none', 'connecting', 'code-error', 'no-download', 'connected', 'read', 'away', 'folder-away', 'several', 'linked', 'no-projects', 'link-error', 'loading', 'error'] as const
-export const PROJECT_STATES = ['files', 'files-two', 'files-offer', 'files-member', 'files-away', 'server', 'server-empty', 'server-empty-member'] as const
+export const OFFICE_STATES = ['none', 'connecting', 'code-error', 'no-download', 'only-line', 'connected', 'many', 'make-error', 'read', 'away', 'folder-away', 'several', 'linked', 'no-projects', 'link-error', 'loading', 'error'] as const
+export const PROJECT_STATES = ['files', 'files-two', 'files-offer', 'files-member', 'files-away', 'files-fresh'] as const
 export const FOLDER_STATES = ['folder', 'folder-reader', 'folder-loading', 'folder-empty', 'folder-server-away', 'folder-disk-away', 'folder-not-shared', 'folder-gone', 'folder-error', 'folder-unopened', 'folder-long', 'keep-some'] as const
 export const STATES = [...OFFICE_STATES, ...PROJECT_STATES, ...FOLDER_STATES] as const
 export type State = (typeof STATES)[number]
@@ -14,8 +15,11 @@ const CONNECTS_AFTER_MS = 6_000
 const linkAt = (at: number, project: number): FileServerView['links'][number] => ({ folder: PROJECT_FOLDERS[at].folder, projectId: PROJECTS[project].id, projectName: PROJECTS[project].name })
 const archive = serverFixture({ id: 'server-2', name: 'NAS-ARCHIV', platform: 'linux', folders: [{ name: 'Archiv', saves: false, problem: null }], reading: { files: 7_190, read: 7_190, withoutText: 912, waiting: 0 } })
 
+const isBusyOffice = (state: State): boolean => state === 'many' || state === 'make-error' || state === 'no-projects'
+
 const serversIn = (state: State): FileServerView[] => {
-  if (['none', 'connecting', 'code-error', 'no-download'].includes(state)) return []
+  if (['none', 'connecting', 'code-error', 'no-download', 'only-line'].includes(state)) return []
+  if (isBusyOffice(state)) return [serverFixture({ folders: [{ name: 'Projekte', saves: true, problem: null }] })]
   if (state === 'read') return [serverFixture({ reading: { files: 48_210, read: 48_210, withoutText: 2_204, waiting: 0 } })]
   if (state === 'away') return [serverFixture({ connected: false, lastSeenAt: ago(19), links: [linkAt(0, 0)] })]
   if (state === 'folder-away') return [serverFixture({ folders: [{ name: 'Projekte', saves: true, problem: null }, { name: 'Archiv', saves: false, problem: 'unreachable' }] })]
@@ -27,11 +31,11 @@ const serversIn = (state: State): FileServerView[] => {
 const second = linkedFolder({ path: '/server/2014_006 Lindengasse Dachausbau', name: '2014_006 Lindengasse Dachausbau', folder: 'Archiv/2014_006 Lindengasse Dachausbau', serverId: 'server-2', serverName: 'NAS-ARCHIV' })
 
 const linkedIn = (state: State): LinkedFolder[] => {
-  if (state === 'files-offer' || state.startsWith('server-empty')) return []
+  if (state === 'files-offer') return []
   if (state === 'files-away' || state === 'folder-server-away') return [linkedFolder({ connected: false, awaySince: ago(19) }), second]
   if (state === 'folder-disk-away') return [linkedFolder({ problem: 'unreachable' })]
   if (state === 'folder-not-shared') return [linkedFolder({ problem: 'not_shared' })]
-  if (state === 'files-two' || state === 'server') return [linkedFolder(), second]
+  if (state === 'files-two') return [linkedFolder(), second]
   return [linkedFolder()]
 }
 
@@ -39,17 +43,19 @@ interface Office {
   state: State
   office: FileServersView
   folders: LinkedFolder[]
-  codeMade: number | null
+  projects: { id: string; name: string }[]
+  stagedAt: number
 }
 
-export const office: Office = { state: 'none', office: serversFixture(), folders: [], codeMade: null }
+export const office: Office = { state: 'none', office: serversFixture(), folders: [], projects: [], stagedAt: 0 }
 
 export function stage(state: State): void {
   const view = serversFixture(...serversIn(state))
   office.state = state
-  office.office = state === 'no-download' ? { ...view, installers: view.installers.filter(({ system }) => system === 'windows') } : view
+  office.office = { ...view, containerImage: state === 'no-download' ? null : view.containerImage, installers: state === 'no-download' ? [] : view.installers.map((one) => (state === 'only-line' ? { ...one, href: null } : one)) }
+  office.projects = state === 'no-projects' ? [] : isBusyOffice(state) ? PROJECTS.slice(0, 3) : [...PROJECTS]
   office.folders = linkedIn(state)
-  office.codeMade = null
+  office.stagedAt = Date.now()
 }
 
 const json = (body: unknown, status = 200): Response => Response.json(body, { status })
@@ -60,12 +66,11 @@ const later = (body: unknown, ms: number): Promise<Response> => new Promise((res
 function servers(method: string): Response | Promise<Response> {
   if (method === 'POST') {
     if (office.state === 'code-error') return json({ error: 'Internal error' }, 500)
-    office.codeMade = Date.now()
     return json({ code: '7K3QD-M9XTB-4RWHZ-P2VCE', expiresAt: ago(-1) })
   }
   if (office.state === 'loading') return never()
   if (office.state === 'error') return json({ error: 'Internal error' }, 500)
-  if (office.state === 'connecting' && office.codeMade !== null && Date.now() - office.codeMade > CONNECTS_AFTER_MS && office.office.servers.length === 0) {
+  if (office.state === 'connecting' && Date.now() - office.stagedAt > CONNECTS_AFTER_MS && office.office.servers.length === 0) {
     office.office = { ...office.office, servers: [serverFixture({ connectedAt: ago(0), reading: { files: 48_210, read: 120, withoutText: 4, waiting: 48_090 } })] }
   }
   return json(office.office)
@@ -82,11 +87,20 @@ function toLink(serverId: string, path: string): Response {
   if (!server) return json({ error: 'Not found' }, 404)
   if (!server.connected) return refusal('server_away', 503)
   const names = new Set(server.folders.map(({ name }) => name))
-  const folders = (HELD.get(path) ?? []).filter((folder) => path !== '' || names.has(folder.name))
+  const folders = (isBusyOffice(office.state) && path === 'Projekte' ? MANY_FOLDERS : (HELD.get(path) ?? []))
+    .filter((folder) => path !== '' || names.has(folder.name))
+    .map((folder) => (office.state === 'no-projects' ? { ...folder, likely: [] } : folder))
   return json({ serverId, serverName: server.name, path, complete: true, folders })
 }
 
 const cannotBeLinked = (folder: string): boolean => office.state === 'link-error' && folder.includes('Mühlgasse')
+
+function makeProject(name: string): Promise<Response> | Response {
+  if (office.state === 'make-error' && name.includes('Bauhof')) return json({ error: 'Internal error' }, 500)
+  const project = { id: `project-${office.projects.length + 1}`, name }
+  office.projects = [...office.projects, project]
+  return later(project, 700)
+}
 
 function linkMany(serverId: string, links: readonly FolderLink[]): Promise<Response> {
   const linked = links.filter(({ folder }) => !cannotBeLinked(folder))
@@ -97,7 +111,7 @@ function linkMany(serverId: string, links: readonly FolderLink[]): Promise<Respo
 
 function link(projectId: string, method: string, { serverId, folder }: LinkRequest): Response | Promise<Response> {
   if (cannotBeLinked(folder)) return json({ error: 'Internal error' }, 500)
-  const projectName = PROJECTS.find(({ id }) => id === projectId)?.name ?? ''
+  const projectName = office.projects.find(({ id }) => id === projectId)?.name ?? ''
   const without = (all: FileServerView['links']) => all.filter((one) => one.folder !== folder || one.projectId !== projectId)
   office.office = {
     ...office.office,
@@ -125,8 +139,8 @@ function browse({ path, name_contains: words, offset = 0, limit = 200 }: { path:
   if (office.state === 'folder-error') return json({ error: 'Internal error' }, 500)
   if (office.state === 'folder-gone') return refusal('folder_gone', 404)
   if (office.state === 'folder-empty') return json(listing([]))
-  const all = office.state === 'folder-long' ? LONG : path.endsWith('02 Pläne') ? PLANS : path.endsWith('2024_017 Lindengasse') ? PROJECT_TOP : []
-  const found = words ? [...PROJECT_TOP, ...PLANS].filter((entry) => entry.kind === 'file' && entry.path.toLowerCase().includes(words.toLowerCase())) : all
+  const all = office.state === 'folder-long' ? LONG : path.endsWith('02 Pläne') ? PLANS_PARTLY_FILED : path.endsWith('2024_017 Lindengasse') ? PROJECT_TOP : []
+  const found = words ? (namedLike(listing([...PROJECT_TOP, ...PLANS_PARTLY_FILED]), words)?.entries ?? []) : all
   const next = offset + limit < found.length ? offset + limit : null
   const unopened = office.state === 'folder-unopened' ? [`${path}/05 Honorar`] : undefined
   return later(listing(found.slice(offset, offset + limit), { total: found.length, next_offset: next, complete: next === null, unopened }), 150)
@@ -145,7 +159,7 @@ const SERVERS = /^\/api\/organization\/file-servers(?:\/([^/]+)(?:\/(folders|lin
 const OF_PROJECT = /^\/api\/projects\/([^/]+)\/server-(folders|files\/browse|files\/keep|files\/content)$/
 
 export function answer({ pathname, searchParams }: URL, method: string, body: unknown): Response | Promise<Response> | null {
-  if (pathname === '/api/projects') return json(office.state === 'no-projects' ? [] : PROJECTS)
+  if (pathname === '/api/projects') return method === 'POST' ? makeProject((body as { name: string }).name) : json(office.projects)
   const [asked, serverId, about] = SERVERS.exec(pathname) ?? []
   if (asked && !serverId) return servers(method)
   if (asked && about === 'links') return linkMany(serverId, (body as { links: FolderLink[] }).links)

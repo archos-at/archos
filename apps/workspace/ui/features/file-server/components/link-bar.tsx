@@ -1,0 +1,75 @@
+'use client'
+
+import { useEffect, useRef, type JSX, type ReactNode } from 'react'
+import Link from 'next/link'
+import { ArrowRight, Check } from 'lucide-react'
+import { BusyButton } from '@/components/ui/busy-button'
+import { Button } from '@/components/ui/button'
+import { useNumberFormats } from '@/hooks/use-number-formats'
+import { useLocale, useTranslations } from '@/i18n'
+import { fileServerCopy } from '@/i18n/namespaces/file-server'
+import type { Linking } from '../hooks/use-linking'
+import { askHref } from '../lib/address'
+import { projectsToMake, type ExistingProject, type LinkToMake } from '../lib/matching'
+
+const Bar = ({ children, ...props }: { children: ReactNode; 'data-testid': string }): JSX.Element => (
+  <div
+    className="bg-card scroll-edge-bottom sticky bottom-0 z-20 -mx-6 -mb-5 flex flex-col gap-x-4 gap-y-3 rounded-b-surface px-6 py-3 sm:flex-row sm:items-center sm:justify-end"
+    {...props}
+  >
+    {children}
+  </div>
+)
+
+/** Says exactly what the press does: which folders get their project, and how many projects are made. */
+export function LinkBar({ links, linking, onLink }: { links: readonly LinkToMake[]; linking: Linking; onLink: () => void }): JSX.Element {
+  const t = useTranslations(fileServerCopy)
+  const { count } = useNumberFormats(useLocale().locale)
+  const fresh = projectsToMake(links).length
+  const parts = [t('matching.link', { count: links.length, formatted: count(links.length) }), ...(fresh > 0 ? [t('matching.make', { count: fresh, formatted: count(fresh) })] : [])]
+  return (
+    <Bar data-testid="file-server-link-bar">
+      <BusyButton
+        type="button"
+        className="shrink-0"
+        busy={linking.running}
+        busyLabel={linking.making ? t('matching.making', { made: count(linking.making.made), of: count(linking.making.of) }) : t('matching.linking')}
+        onClick={onLink}
+        data-attr="file-server-link-all"
+        data-testid="file-server-link-all"
+      >
+        {parts.join(', ')}
+      </BusyButton>
+    </Bar>
+  )
+}
+
+export interface Ready {
+  /** Of what was linked, the project whose folder was worked on last. */
+  project: ExistingProject
+  others: number
+}
+
+export function ReadyBar({ ready: { project, others } }: { ready: Ready }): JSX.Element {
+  const t = useTranslations(fileServerCopy)
+  const { count } = useNumberFormats(useLocale().locale)
+  const next = useRef<HTMLAnchorElement>(null)
+  useEffect(() => next.current?.focus({ preventScroll: true }), [])
+  return (
+    <Bar data-testid="file-server-ready">
+      <p className="arrives flex min-w-0 flex-1 items-start gap-2 text-sm text-pretty" role="status">
+        <Check className="text-success mt-0.5 size-4 shrink-0" aria-hidden />
+        <span className="min-w-0">
+          <span className="font-medium [overflow-wrap:anywhere]">{t('matching.ready', { project: project.name })}</span>
+          {others > 0 && <span className="text-muted-foreground"> {t('matching.readyToo', { count: others, formatted: count(others) })}</span>}
+        </span>
+      </p>
+      <Button asChild className="shrink-0" data-attr="file-server-first-question" data-testid="file-server-first-question">
+        <Link ref={next} href={askHref(project.id, t('matching.firstQuestion'))}>
+          {t('matching.askFirst')}
+          <ArrowRight aria-hidden />
+        </Link>
+      </Button>
+    </Bar>
+  )
+}

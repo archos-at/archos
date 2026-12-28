@@ -12,27 +12,30 @@ import type { FileServerView, FolderToLink } from '@/lib/file-server/wire'
 import { CLAUSE_JOIN, formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { lastStep } from '../lib/address'
-import type { ProjectChoice } from '../lib/matching'
+import type { LinkFailure } from '../hooks/use-linking'
+import type { ExistingProject, ProjectChoice } from '../lib/matching'
 import { ProjectPicker } from './project-picker'
 
-const ROW = cn(ROW_HAIRLINE, 'flex flex-col gap-x-4 gap-y-2 py-2.5 [--row-text:1.75rem] sm:flex-row sm:items-center')
-const PROJECT_SIDE = 'flex min-w-0 items-center gap-1 max-sm:pl-7 sm:w-[22rem] sm:shrink-0'
+const ROW = cn(ROW_HAIRLINE, 'flex flex-col gap-x-4 gap-y-2 py-2.5 [--row-text:1.75rem] @xl:flex-row @xl:items-center')
+const PROJECT_SIDE = 'flex min-w-0 items-center gap-1 @max-xl:pl-7 @xl:w-80 @xl:shrink-0'
 
 export interface MatchingRowProps {
   folder: FolderToLink
+  /** The shared folder it lies in, where there are several. */
+  within: string | null
   chosen: ProjectChoice | null
-  suggested: boolean
-  failed: boolean
-  projects: readonly ProjectChoice[]
+  failed: LinkFailure | undefined
+  projects: readonly ExistingProject[]
   onChoose: (project: ProjectChoice | null) => void
   onOpen: () => void
 }
 
-export function MatchingRow({ folder, chosen, suggested, failed, projects, onChoose, onOpen }: MatchingRowProps): JSX.Element {
+export function MatchingRow({ folder, within, chosen, failed, projects, onChoose, onOpen }: MatchingRowProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { locale } = useLocale()
   const { count } = useNumberFormats(locale)
   const facts = [
+    within,
     folder.files !== null && t('matching.files', { count: folder.files, formatted: count(folder.files) }),
     folder.modified && t('matching.changed', { when: formatRelativeTime(folder.modified, locale) }),
   ].filter(Boolean)
@@ -54,13 +57,13 @@ export function MatchingRow({ folder, chosen, suggested, failed, projects, onCho
           {facts.length > 0 && <p className="text-meta text-muted-foreground tabular-nums">{facts.join(CLAUSE_JOIN)}</p>}
           {failed && (
             <p role="alert" className="arrives text-meta text-destructive">
-              {t('matching.failed')}
+              {t(`matching.failed.${failed}`)}
             </p>
           )}
         </div>
       </div>
       <div className={PROJECT_SIDE}>
-        <ProjectPicker folder={folder} chosen={chosen} suggested={suggested} projects={projects} onChoose={onChoose} />
+        <ProjectPicker folder={folder} chosen={chosen} projects={projects} onChoose={onChoose} />
         <Button
           type="button"
           variant="ghost"

@@ -37,6 +37,8 @@ import { MailProvenanceRow, MailThreadTab, ThreadRailViews } from '../mail-threa
 import { isFindable } from '../../lib/in-flight-wording'
 import { RoomsDetails } from './rooms-table'
 import { ServerOriginSection } from './server-origin-section'
+import { serverHref } from '@/shared/navigation/server-href'
+import { useServerOrigin } from '../../hooks/use-server-origin'
 import type { DocumentViewState } from './use-document-view-state'
 import { ChangesRow } from './change-panel'
 
@@ -44,7 +46,8 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
   const { mailFocus, mailThread, railView, setRailView, viewerUserId } = state
   const { previewUrl, surface } = state
   const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, file, fileFacts, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, indexedReady, isFailed, isHeld, isPhoto, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, pagesInWell, projectId, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, scope, setShownFinding, setShownPage, showIndexedHeading, showMark, showPage, shownFinding, t, wellSeen } = state
-  const originPathSection = file.originPath ? (
+  const serverOrigin = useServerOrigin(projectId, file.id, () => onReingested?.(file.id, 'pending'))
+  const originPathSection = serverOrigin !== undefined && file.originPath ? (
     <InspectorSection
       label={t('preview.properties')}
       icon={Info}
@@ -186,6 +189,15 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 className={cn(showIndexedHeading && 'mt-5')}
               />
 
+              {serverOrigin && projectId && (
+                <ServerOriginSection
+                  {...serverOrigin}
+                  folderHref={serverOrigin.origin.at && serverHref(projectId, serverOrigin.origin.at.slice(0, serverOrigin.origin.at.lastIndexOf('/')))}
+                  mayTake={canManage === true}
+                  className="mt-5"
+                />
+              )}
+
               {reviewEnabled && state.holdsDrawing && (
                 <RoomsDetails rooms={state.rooms} measure={state.takesRooms ? state.takeRoom : null} className="mt-5" />
               )}
@@ -226,7 +238,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 />
               )}
 
-              {projectId ? <ServerOriginSection key={`server-origin-${file.id}`} documentId={file.id} className="mt-5" otherwise={originPathSection} /> : originPathSection}
+              {!serverOrigin && originPathSection}
 
               {isFailed && (
                 <div className="mt-6 space-y-2.5">

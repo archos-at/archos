@@ -3,6 +3,7 @@ import { badQuestion } from './errors'
 import { FILE_SERVER_LIMITS, toolInputSchemas } from './wire'
 
 export const ALL_BELOW = 20
+const MOST_CONTEXT = 3
 
 type Given = Readonly<Record<string, unknown>>
 type Browsing = 'list' | 'glob' | 'grep' | 'read'
@@ -44,7 +45,7 @@ function pagesOf(pages: unknown): unknown {
 }
 
 function translated(how: Browsing, asked: Given): Record<string, unknown> {
-  const { added_since, pages, sort, ...rest } = asked
+  const { added_since, pages, sort, context, ...rest } = asked
   const order = sort === 'folder' ? 'name' : sort
   const onlyFiles = how === 'list' && (rest.name_contains !== undefined || rest.changed_since !== undefined || added_since !== undefined || order === 'newest')
   return {
@@ -52,6 +53,7 @@ function translated(how: Browsing, asked: Given): Record<string, unknown> {
     ...(added_since === undefined ? {} : { changed_since: added_since }),
     ...rest,
     ...(order === undefined ? {} : { sort: order }),
+    ...(context === undefined ? {} : { context: typeof context === 'number' ? Math.min(context, MOST_CONTEXT) : context }),
     ...(pages === undefined ? {} : { pages: pagesOf(pages) }),
   }
 }

@@ -1,0 +1,35 @@
+'use client'
+
+import type { ComponentProps, JSX } from 'react'
+import { ProjectFileWorkspace } from '@/features/documents/project-files'
+import { useTranslations } from '@/i18n'
+import { fileServerCopy } from '@/i18n/namespaces/file-server'
+import { useLinkedFolders } from '../hooks/use-linked-folders'
+import type { ServerPlace } from '../lib/place'
+import { FoundOnServer } from './found-on-server'
+import { LinkedFolders } from './linked-folders'
+
+export interface FilesWithServerProps extends Omit<ComponentProps<typeof ProjectFileWorkspace>, 'officeServer' | 'beside'> {
+  place: ServerPlace
+}
+
+/** A project's files, with the folders of the office's server that belong to it above them and searched along with them. */
+export function FilesWithServer({ place, ...workspace }: FilesWithServerProps): JSX.Element {
+  const t = useTranslations(fileServerCopy)
+  const { projectId, projectName } = workspace
+  const now = useLinkedFolders(projectId, place)
+  return (
+    <ProjectFileWorkspace
+      {...workspace}
+      officeServer={<LinkedFolders projectId={projectId} projectName={projectName} place={place} now={now} />}
+      beside={
+        now.folders.length > 0
+          ? {
+              search: (words) => <FoundOnServer projectId={projectId} words={words} folders={now.folders} mayKeep={place.mayKeep} />,
+              whileEmpty: t('place.filedHere'),
+            }
+          : undefined
+      }
+    />
+  )
+}

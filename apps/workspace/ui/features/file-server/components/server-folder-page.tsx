@@ -1,10 +1,11 @@
 'use client'
 
 import { useEffect, useMemo, useState, type JSX } from 'react'
-import { useRouter } from 'next/navigation'
-import { ChevronRight, FolderInput, FolderX, TriangleAlert, X } from 'lucide-react'
+import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { ChevronRight, FolderInput, FolderX, MessageSquareText, TriangleAlert, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { listLinkedFolders, serverFileHref } from '@/adapters/api/file-server-client'
+import { findServerFile, type ServerEntry } from '@/adapters/api/file-server-client'
 import { Arrival } from '@/components/motion/height-arrival'
 import { ProjectSectionActions, ProjectSectionPlace } from '@/components/shell/project-section-frame'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -16,73 +17,74 @@ import { LoadError } from '@/components/ui/load-error'
 import { LoadMore } from '@/components/ui/load-more'
 import { SearchField } from '@/components/ui/search-field'
 import { Skeleton } from '@/components/ui/skeleton'
-import { TOOL_ROW_SEARCH_CLASS } from '@/features/documents'
-import { useDebouncedValue } from '@/hooks/use-debounced-value'
+import { WhileOpen } from '@/components/ui/while-open'
+import { locusOfAddress, TOOL_ROW_SEARCH_CLASS, usePhoneLayout } from '@/features/documents'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
-import { downloadFetched } from '@/lib/browser-download'
-import { KEEP_PATHS, SERVER_MOUNT, type LinkedFolder } from '@/lib/file-server/wire'
+import { PRODUCT_NAME } from '@/lib/brand'
+import { KEEP_PATHS, type LinkedFolder } from '@/lib/file-server/wire'
 import { formatMoment } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { useKeep, type Keeping } from '../hooks/use-keep'
-import { useLoaded } from '../hooks/use-loaded'
-import { useOfficeEvents } from '../hooks/use-office-events'
-import { useServerAddress, useServerFolder } from '../hooks/use-server-folder'
-import { filesHref, lastStep, placesAbove } from '../lib/address'
+import { useDownload } from '../hooks/use-download'
+import { useKeep } from '../hooks/use-keep'
+import { useLinkedFolders } from '../hooks/use-linked-folders'
+import { useServerAddress, type ServerSteps } from '../hooks/use-server-address'
+import { useServerFolder } from '../hooks/use-server-folder'
+import { askHref, filesHref, lastStep, placesAbove, stepsBelowMount } from '../lib/address'
+import { standingOf, type Keeping } from '../lib/keeping'
+import { readAhead } from '../lib/listings'
 import { isAway, linkOf, troubleOf, type ServerPlace } from '../lib/place'
-import { LinkedFolders } from './linked-folders'
+import { opensHere, stepsAround } from '../lib/shown'
 import { ServerEntries } from './server-entries'
+import { ServerFileViewer } from './server-file-viewer'
 
-const READ_EVERY_MS = 30_000
-const TYPING_MS = 300
 const ASK_AGAIN_MS = 15_000
 
 export interface ServerFolderPageProps {
   projectId: string
-  projectName: string
   place: ServerPlace
-  mayKeep: boolean
 }
 
 /** One folder of the office's server, as it is now. What lies in it stays there until somebody files it into the project. */
-export function ServerFolderPage({ projectId, projectName, place, mayKeep }: ServerFolderPageProps): JSX.Element {
-  const { path, open } = useServerAddress(projectId)
-  const { data, reload } = useLoaded(`linked:${projectId}`, async (signal) => (await listLinkedFolders(projectId, signal)).folders as readonly LinkedFolder[], {
-    initial: place.folders,
-    everyMs: READ_EVERY_MS,
-  })
-  useOfficeEvents(reload)
+export function ServerFolderPage({ projectId, place }: ServerFolderPageProps): JSX.Element {
+  const steps = useServerAddress(projectId)
+  const { folders } = useLinkedFolders(projectId, place)
   const keeping = useKeep(projectId)
-  const folders = data ?? place.folders
   return (
     <div className="relative flex h-full min-h-0 flex-col" data-testid="server-place">
-      <OpenPlace projectId={projectId} path={path} onOpen={open} />
-      {path === SERVER_MOUNT ? (
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-8 md:px-8">
-          <LinkedFolders projectId={projectId} projectName={projectName} place={{ ...place, folders }} alone />
-        </div>
-      ) : (
-        <OpenFolder key={path} projectId={projectId} path={path} link={linkOf(path, folders)} keeping={mayKeep ? keeping : null} onOpen={open} />
-      )}
+      <OpenFolder key={steps.folder} projectId={projectId} steps={steps} link={linkOf(steps.folder, folders)} keeping={place.mayKeep ? keeping : null} />
     </div>
   )
 }
 
-function OpenPlace({ projectId, path, onOpen }: { projectId: string; path: string; onOpen: (path: string) => void }): JSX.Element {
+interface OpenPlaceProps {
+  projectId: string
+  path: string
+  count: string | undefined
+  onOpen: (path: string) => void
+}
+
+function OpenPlace({ projectId, path, count, onOpen }: OpenPlaceProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const router = useRouter()
   const place = useMemo(() => {
     const above = [
       { id: 'files', label: t('place.files'), onSelect: () => router.push(filesHref(projectId)) },
-      ...placesAbove(path).map((one) => ({ id: one, label: one === SERVER_MOUNT ? t('place.title') : lastStep(one), onSelect: () => onOpen(one) })),
+      ...placesAbove(path).map((one) => ({ id: one, label: lastStep(one), onSelect: () => onOpen(one) })),
     ]
     const trail = (
       <span className="flex min-w-0 items-center gap-1.5">
         {above.map(({ id, label, onSelect }, at) => (
           <span key={id} className="flex min-w-0 items-center gap-1.5">
             {at > 0 && <ChevronRight className="size-3 shrink-0" aria-hidden />}
-            <button type="button" className={cn('hover:text-foreground rounded-inline block truncate', FOCUS_RING)} onClick={onSelect} data-attr="server-folder-leave">
+            <button
+              type="button"
+              className={cn('hover:text-foreground rounded-inline block truncate', FOCUS_RING)}
+              onClick={onSelect}
+              onPointerEnter={at > 0 ? () => readAhead(projectId, id) : undefined}
+              data-attr="server-folder-leave"
+            >
               {label}
             </button>
           </span>
@@ -90,35 +92,52 @@ function OpenPlace({ projectId, path, onOpen }: { projectId: string; path: strin
       </span>
     )
     const nearest = above[above.length - 1]
-    return { title: path === SERVER_MOUNT ? t('place.title') : lastStep(path), trail, levels: above.toReversed(), up: { label: t('place.backTo', { name: nearest.label }), onSelect: nearest.onSelect } }
+    return { title: lastStep(path), trail, levels: above.toReversed(), up: { label: t('place.backTo', { name: nearest.label }), onSelect: nearest.onSelect } }
   }, [t, router, projectId, path, onOpen])
-  return <ProjectSectionPlace {...place} />
+  return <ProjectSectionPlace {...place} count={count} />
+}
+
+/** The row of the file in the address, read on its own where the list on screen does not have it. */
+function useAddressed(projectId: string, file: string | null, entries: readonly ServerEntry[] | undefined): ServerEntry | null {
+  const listed = entries?.find(({ path }) => path === file) ?? null
+  const [found, setFound] = useState<ServerEntry | null>(null)
+  const missing = file !== null && entries !== undefined && listed === null
+  useEffect(() => {
+    if (!missing) return
+    const asked = new AbortController()
+    findServerFile(projectId, file, asked.signal).then(setFound, () => undefined)
+    return () => asked.abort()
+  }, [projectId, file, missing])
+  return listed ?? (found?.path === file ? found : null)
 }
 
 interface OpenFolderProps {
   projectId: string
-  path: string
+  steps: ServerSteps
   link: LinkedFolder | null
   keeping: Keeping | null
-  onOpen: (path: string) => void
 }
 
-function OpenFolder({ projectId, path, link, keeping, onOpen }: OpenFolderProps): JSX.Element {
+function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.Element {
+  const { folder: path, file, openFolder, openFile, closeFile } = steps
   const t = useTranslations(fileServerCopy)
   const { locale } = useLocale()
   const { count } = useNumberFormats(locale)
-  const [query, setQuery] = useState('')
-  const asked = useDebouncedValue(query, TYPING_MS)
+  // A file for another program cannot be shown: its address leads to its row.
+  const [query, setQuery] = useState(() => (file && !opensHere(file) ? lastStep(file) : ''))
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
+  const phone = usePhoneLayout()
+  const pointed = useSearchParams()
   const reachable = link !== null && !isAway(link)
-  const listing = useServerFolder(projectId, path, asked, reachable)
-  const { data, problem, more } = listing
-  const searching = asked.trim() !== ''
+  const listing = useServerFolder(projectId, path, query, reachable)
+  const { data, problem, more, words, searching, stale, reload } = listing
   const trouble = troubleOf(problem)
   const away = link !== null && (!reachable || trouble === 'away')
   const name = lastStep(path)
   const askAgain = reachable && trouble === 'away'
-  const { reload } = listing
+  const opened = file && opensHere(file) && link !== null ? file : null
+  const openedEntry = useAddressed(projectId, opened, data?.entries)
+  const download = useDownload(projectId)
   useEffect(() => {
     if (!askAgain) return
     const timer = setInterval(() => void reload(), ASK_AGAIN_MS)
@@ -128,45 +147,46 @@ function OpenFolder({ projectId, path, link, keeping, onOpen }: OpenFolderProps)
     setQuery(next)
     setSelected(new Set())
   }
-
-  const download = async (file: string): Promise<void> => {
-    const { saved } = await downloadFetched(serverFileHref(projectId, file), lastStep(file))
-    if (!saved) toast.error(t('place.downloadFailed', { name: lastStep(file) }))
-  }
   const keepSelected = async (): Promise<void> => {
-    await keeping?.keep([...selected])
+    await keeping?.keep((data?.entries ?? []).filter((entry) => selected.has(entry.path)))
     setSelected(new Set())
   }
+  const inFolder = stepsBelowMount(path).join('/')
+  const found = words === '' || away || trouble ? undefined : searching ? t('place.searching') : data ? t('place.found', { count: data.total, formatted: count(data.total) }) : undefined
 
-  const body = (): JSX.Element => {
+  const body = (): JSX.Element | null => {
     if (away) return <Away link={link} />
     if (link === null || trouble === 'gone') return <EmptyState variant="bare" icon={FolderX} title={t('place.goneTitle')} description={t('place.gone')} data-testid="server-folder-gone" />
     if (!data) return trouble ? <LoadError title={t('place.loadError')} onRetry={reload} /> : <LoadingRows />
     if (data.entries.length === 0 && (data.unopened?.length ?? 0) === 0) {
       return (
-        <p role="status" className="text-muted-foreground py-16 text-center text-sm [overflow-wrap:anywhere]" data-testid="server-folder-empty">
-          {searching ? t('place.emptySearch', { query: asked.trim() }) : t('place.emptyFolder')}
-        </p>
+        <div role="status" className="text-muted-foreground flex flex-col items-center gap-3 py-16 text-center text-sm" data-testid="server-folder-empty">
+          <p className="[overflow-wrap:anywhere]">{words ? t('place.emptySearch', { query: words }) : t('place.emptyFolder')}</p>
+          {words && !searching && (
+            <Button asChild variant="secondary" size="sm" data-attr="server-search-ask">
+              <Link href={askHref(projectId, t('place.askSearchQuestion', { folder: inFolder, query: words }))} data-testid="server-search-ask">
+                <MessageSquareText aria-hidden />
+                {t('place.askSearch', { productName: PRODUCT_NAME })}
+              </Link>
+            </Button>
+          )}
+        </div>
       )
     }
     return (
-      <>
-        {searching && (
-          <p role="status" className="text-muted-foreground mb-2 text-xs tabular-nums">
-            {t('place.found', { count: data.total, formatted: count(data.total) })}
-          </p>
-        )}
+      <div className={cn('duration-quick transition-opacity ease-out motion-reduce:transition-none', stale && 'opacity-50')} aria-busy={searching || undefined}>
         {data.entries.length > 0 && (
           <ServerEntries
             projectId={projectId}
-            foundIn={searching ? path : null}
+            foundIn={words && !stale ? path : null}
             label={name}
             entries={data.entries}
             keeping={keeping}
-            selected={selected}
-            onSelect={setSelected}
-            onOpenFolder={onOpen}
-            onDownload={(file) => void download(file)}
+            selection={keeping && { paths: selected, change: setSelected }}
+            onOpenFolder={openFolder}
+            onRestOnFolder={(folder) => readAhead(projectId, folder)}
+            onOpenFile={openFile}
+            onDownload={download}
           />
         )}
         {data.unopened && data.unopened.length > 0 && (
@@ -175,14 +195,25 @@ function OpenFolder({ projectId, path, link, keeping, onOpen }: OpenFolderProps)
           </p>
         )}
         <LoadMore hasMore={more.has} loading={more.loading} failed={more.failed} onLoadMore={more.load} loadMoreLabel={t('place.more')} loadingLabel={t('place.loadingMore')} failedLabel={t('place.moreError')} />
-      </>
+      </div>
     )
   }
 
   return (
     <>
+      <OpenPlace projectId={projectId} path={path} count={found} onOpen={openFolder} />
       <ProjectSectionActions>
-        <SearchField className={TOOL_ROW_SEARCH_CLASS} value={query} onChange={search} label={t('place.searchIn', { name })} placeholder={t('place.search')} clearLabel={t('place.clearSearch')} />
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <SearchField size={phone ? 'default' : 'sm'} className={TOOL_ROW_SEARCH_CLASS} value={query} onChange={search} label={t('place.searchIn', { name })} placeholder={t('place.search')} clearLabel={t('place.clearSearch')} />
+          {link !== null && !away && trouble === null && !phone && (
+            <Button asChild variant="secondary" size="sm" className="ml-auto shrink-0" data-attr="server-folder-ask">
+              <Link href={askHref(projectId, t('place.askQuestion', { folder: inFolder }))} data-testid="server-folder-ask">
+                <MessageSquareText aria-hidden />
+                {t('place.ask', { productName: PRODUCT_NAME })}
+              </Link>
+            </Button>
+          )}
+        </div>
       </ProjectSectionActions>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-8 md:px-8" aria-busy={!data && !trouble && !away}>
         {body()}
@@ -207,6 +238,24 @@ function OpenFolder({ projectId, path, link, keeping, onOpen }: OpenFolderProps)
           </div>
         )}
       </Arrival>
+      <WhileOpen value={opened}>
+        {(shown, open) => (
+          <ServerFileViewer
+            projectId={projectId}
+            path={shown}
+            open={open}
+            standing={openedEntry && standingOf(openedEntry, keeping)}
+            steps={stepsAround(shown, data?.entries ?? [], !more.has, openFile)}
+            mark={locusOfAddress(pointed)}
+            onDownload={() => download(shown)}
+            onClose={closeFile}
+            onFailed={() => {
+              closeFile()
+              toast.error(t('place.openFailed', { name: lastStep(shown) }))
+            }}
+          />
+        )}
+      </WhileOpen>
     </>
   )
 }
@@ -234,7 +283,7 @@ function Away({ link }: { link: LinkedFolder }): JSX.Element {
 function LoadingRows(): JSX.Element {
   const t = useTranslations(fileServerCopy)
   return (
-    <div role="status" aria-label={t('place.loading')} className="flex flex-col gap-2 pt-1">
+    <div role="status" aria-label={t('place.loading')} className="animate-in fade-in-0 flex flex-col gap-2 fill-mode-backwards pt-1 delay-300 motion-reduce:animate-none">
       {[0, 1, 2, 3, 4, 5].map((row) => (
         <Skeleton key={row} className="h-11 w-full" />
       ))}

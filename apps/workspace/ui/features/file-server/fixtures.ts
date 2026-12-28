@@ -8,9 +8,10 @@ const VERSION = '0.1.0.148'
 const installer = (system: FileServerPlatform, script: string): FileServerInstaller => ({
   system,
   version: VERSION,
-  href: `/api/file-server/installer/${system}`,
+  href: system === 'linux' ? null : `/api/file-server/installer/${system}`,
   script: { url: `https://downloads.example.com/file-server/${VERSION}/${script}`, sha256: '5c'.repeat(32) },
 })
+export const IMAGE = `ghcr.io/office/file-server:${VERSION}`
 export const INSTALLERS: FileServerInstaller[] = [
   installer('windows', `install-${VERSION}.ps1`),
   installer('macos', `install-${VERSION}.sh`),
@@ -34,7 +35,7 @@ export const serverFixture = (more: Partial<FileServerView> = {}): FileServerVie
   ...more,
 })
 
-export const serversFixture = (...servers: FileServerView[]): FileServersView => ({ servers, installers: INSTALLERS })
+export const serversFixture = (...servers: FileServerView[]): FileServersView => ({ servers, installers: INSTALLERS, containerImage: IMAGE })
 
 export const PROJECTS = [
   { id: 'lindengasse', name: 'Wohnhaus Lindengasse' },
@@ -73,6 +74,26 @@ export const PROJECT_FOLDERS: FolderToLink[] = [
 export const ARCHIVE_FOLDERS: FolderToLink[] = [
   folderToLink('Archiv/2014_006 Lindengasse Dachausbau', { files: 1_120, modified: ago(90_000), likely: [likely('lindengasse', 0.57)] }),
   folderToLink('Archiv/2009_013 Pfarrhof', { files: 410, modified: ago(120_000) }),
+]
+const YEARS_OF_WORK = [
+  '2016_005 Pfarrhof Sievering', '2016_011 Stiegenhaus Burggasse', '2017_002 EFH Kogler', '2017_008 Dachausbau Zieglergasse', '2017_014 Tischlerei Wurm',
+  '2018_003 Reihenhäuser Aspern', '2018_006 Ordination Dr. Leitner', '2018_010 Umbau Café Rathaus', '2019_001 Wohnbau Attemsgasse', '2019_004 Feuerwehr Haslau',
+  '2019_007 Loft Lindengasse 40', '2019_012 EFH Steiner', '2020_002 Volksschule Laaben', '2020_005 Weingut Prieler', '2020_009 Gartenhaus Mauer',
+  '2020_013 Bürohaus Handelskai', '2021_001 EFH Brandl', '2021_006 Gemeindeamt Pressbaum', '2021_009 Aufstockung Neubaugasse', '2021_015 Bootshaus Rust',
+  '2022_004 Wohnhaus Kaiserstraße', '2022_008 Werkstatt Lebenshilfe', '2022_012 Ferienhaus Altaussee', '2023_003 Pfarrsaal Grinzing', '2023_007 Wohnbau Seestadt J4B',
+  '2023_013 Umbau Hauptplatz 3', '2024_005 Hofhaus Margareten', '2024_011 Kindergarten Breitensee', '2024_020 Sanierung Zinshaus Wieden', '2025_006 Tierarztpraxis Hollabrunn',
+  '2025_009 Kapelle St. Anton', '2025_014 Wohnbau Nordwestbahnhof', '2026_002 Musikschule Baden', '2026_004 EFH Hofer', '2026_007 Bauhof Traiskirchen', '2026_009 Wettbewerb Campus Ost',
+]
+const AT_WORK = 9
+/** An office’s usual server: four dozen folders, and three projects in the workspace. */
+export const MANY_FOLDERS: FolderToLink[] = [
+  ...PROJECT_FOLDERS.slice(0, 3),
+  ...YEARS_OF_WORK.map((name, at) => {
+    const left = YEARS_OF_WORK.length - at
+    return folderToLink(`Projekte/${name}`, { files: 300 + ((at * 737) % 5_200), modified: ago(left <= AT_WORK ? 20 + left * 190 : 2_400 + left * 1_900) })
+  }),
+  folderToLink('Projekte/_Vorlagen', { files: 84, modified: ago(200) }),
+  folderToLink('Projekte/Buchhaltung', { files: 4_120, modified: ago(30) }),
 ]
 /** The start of the server: its two shared folders look like projects because projects lie in them. */
 export const SHARED_FOLDERS: FolderToLink[] = [
@@ -115,6 +136,10 @@ export const PLANS: ServerEntry[] = [
   file(`${AT}/02 Pläne/Lindengasse_Einreichung.dwg`, 18_400_000, ago(5)),
   file(`${AT}/02 Pläne/Scan_Bestandsplan_1961.tif`, 41_000_000, ago(60_000)),
 ]
+
+const filed = (at: number, newer: boolean): Pick<ServerEntry, 'in_project'> => ({ in_project: { document_id: `document-${at}`, newer } })
+/** The same plans where one is in the project, and another has moved on since it was filed. */
+export const PLANS_PARTLY_FILED: ServerEntry[] = PLANS.map((entry, at) => (at === 1 ? { ...entry, ...filed(1, false) } : at === 3 ? { ...entry, ...filed(3, true) } : entry))
 
 export const listing = (entries: ServerEntry[], more: Partial<ServerListing> = {}): ServerListing => ({
   entries,

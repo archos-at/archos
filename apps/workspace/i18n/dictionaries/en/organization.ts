@@ -11,7 +11,7 @@ export const organization = {
     cad: 'Archicad & computers',
     models: 'Artificial intelligence',
     connectors: 'Connectors',
-    fileServer: 'File server',
+    fileServer: 'Office server',
     budgets: 'Usage & budgets',
     storage: 'Storage',
     screening: 'Sensitive data',

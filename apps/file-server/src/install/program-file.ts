@@ -1,16 +1,29 @@
+import { execFile } from 'node:child_process'
 import { copyFileSync, chmodSync, existsSync, lstatSync, mkdirSync, readlinkSync, renameSync, rmSync, symlinkSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { isSea } from 'node:sea'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { promisify } from 'node:util'
 import { Problem } from '../config/problem.ts'
 import { PROGRAM_VERSION } from '../config/product.ts'
 import { laterThan } from '../update/release.ts'
 import { readVersions, versionsFolder } from '../update/versions.ts'
 import type { Places } from './places.ts'
-import { versionOf } from './status.ts'
 
 const LOCKED_TRIES = 40
 const LOCKED_WAIT_MS = 500
+const PATIENCE_MS = 60_000
+
+/** What a program file says it is, or null when it does not start. */
+async function versionOf(program: string): Promise<string | null> {
+  if (program === process.execPath) return PROGRAM_VERSION
+  try {
+    const { stdout } = await promisify(execFile)(program, ['--version'], { timeout: PATIENCE_MS, windowsHide: true, encoding: 'utf8' })
+    return /\d+(?:\.\d+){1,3}/.exec(stdout)?.[0] ?? null
+  } catch {
+    return null
+  }
+}
 
 /** Puts this program in its place. A later version that is there already stays. */
 export async function placeProgram({ program, dataFolder }: Places): Promise<void> {

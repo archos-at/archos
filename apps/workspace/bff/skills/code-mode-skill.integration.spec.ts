@@ -88,7 +88,7 @@ describe.skipIf(!url)('the skills an agent picks from, against live Postgres', (
       expect(text).toContain('It moves their view only with `zoom: true`')
     })
   })
-  it('work on the office’s server through calls the workspace takes as they stand, all in one script', async () => {
+  it('fill a project from the office’s server through calls the workspace takes as they stand', async () => {
     const { withPlatformAccess } = await import('@/lib/db/tenant-context')
     const { findPlatformSkillRowByName } = await import('./platform-repository')
     const { findDoorOperation } = await import('@/lib/agent-api/catalog')
@@ -97,34 +97,18 @@ describe.skipIf(!url)('the skills an agent picks from, against live Postgres', (
     const { findBackendOperation } = await import('@/lib/agent-api/backend-operations')
     const { toolArguments } = await import('@/lib/file-server/question')
     const body = await withPlatformAccess('office server skill integration spec', async () => (await findPlatformSkillRowByName('office-server-files'))!.body)
-    const script = `const tools = globalThis.officeServerTools\n${/```js\n([\s\S]*?)```/.exec(body)![1]!.replace('<project id>', PROJECT)}`
 
-    const files = [{ path: '/server/2019 Schulzubau/Protokoll 14.pdf' }]
-    const asked: Record<string, unknown>[] = []
-    vi.stubGlobal('officeServerTools', {
-      files_browse: async (input: Record<string, unknown>) => {
-        asked.push(input)
-        return input.how === 'list' ? { folders: [], total: 0, complete: true } : { files, total: 1, complete: true }
-      },
-    })
-    const answer = await (await import(/* @vite-ignore */ `data:text/javascript,${encodeURIComponent(script)}`)).default()
-    vi.unstubAllGlobals()
-
-    expect(Object.keys(answer)).toEqual(['folders', 'plans', 'wording', 'said'])
-    expect([...new Set(asked.map(({ how }) => how))]).toEqual(['list', 'glob', 'grep', 'read'])
-    const takes = Object.keys(findBackendOperation('files-browse')!.inputSchema.properties ?? {})
-    for (const { projectId, how, ...question } of asked) {
-      expect(projectId).toBe(PROJECT)
-      expect(Object.keys(question).filter((key) => !takes.includes(key))).toEqual([])
-      expect(() => toolArguments(how as 'list', question)).not.toThrow()
-    }
-
-    const [, keep] = /tools\.document_upload\(\{ (.*?) \}\)/.exec(body)!
-    expect(keep).toBe('as: "server", projectId, paths, idempotencyKey')
-    const kept: Record<string, unknown> = { as: 'server', projectId: PROJECT, paths: files.map(({ path }) => path), idempotencyKey: 'keep-1' }
-    const routed = routeCall(findDoorOperation('document-upload')!, kept)
+    const [, keep] = /`document-upload` `\{ (.*?) \}`/.exec(body)!
+    expect(keep).toBe('as: "server", projectId, paths, confirmed: true, idempotencyKey')
+    const list: Record<string, unknown> = { as: 'server', projectId: PROJECT, paths: ['/server/2019 Schulzubau/Protokoll 14.pdf'], confirmed: true, idempotencyKey: 'keep-1' }
+    const routed = routeCall(findDoorOperation('document-upload')!, list)
     expect(routed).not.toHaveProperty('refusal')
     if (!('refusal' in routed)) expect(() => validateOperationInput(routed.op, routed.input)).not.toThrow()
+
+    const [, since] = /`files-browse` `\{ (.*?) \}`/.exec(body)!
+    expect(since).toBe('how: "list", path: "/server/", changed_since: "<day>"')
+    expect(Object.keys(findBackendOperation('files-browse')!.inputSchema.properties ?? {})).toEqual(expect.arrayContaining(['how', 'path', 'changed_since']))
+    expect(() => toolArguments('list', { path: '/server/', changed_since: '2026-12-01' })).not.toThrow()
   })
   it('tell a project’s history and file its mails through calls the workspace takes as they stand', async () => {
     const { withPlatformAccess } = await import('@/lib/db/tenant-context')

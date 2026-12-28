@@ -3,7 +3,7 @@ import { win32 } from 'node:path'
 import { Problem } from '../config/problem.ts'
 import { PRODUCT_NAME, PROGRAM_VERSION } from '../config/product.ts'
 import { thisMachine } from '../config/data-folder.ts'
-import { type Managed, type Places, PUBLISHER, SERVICE_TITLE, type ServiceState, WEBSITE } from './places.ts'
+import { type Managed, type Places, PUBLISHER, SERVICE_TITLE, WEBSITE } from './places.ts'
 import { placeProgram } from './program-file.ts'
 import { ask, type Ran } from './system.ts'
 import { WINDOWS_SCRIPTS } from './windows-scripts.ts'
@@ -14,7 +14,6 @@ const NOT_ALLOWED = 223
 
 const escaped = (value: string): string => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-/** Starts with the computer, and is looked after every minute: a task that already runs is left alone. */
 export function task({ program, dataFolder }: Pick<Places, 'program' | 'dataFolder'>, account: string | null): string {
   const principal = account
     ? `<UserId>${escaped(account)}</UserId><LogonType>Password</LogonType><RunLevel>LeastPrivilege</RunLevel>`
@@ -111,19 +110,15 @@ export async function isClosedOnWindows(folder: string): Promise<boolean> {
   return (await run('whose', { FS_DATA: folder })).said === 'closed'
 }
 
-export async function windowsState(managed: Managed): Promise<ServiceState> {
-  const { said } = await run('state', values(managed))
-  return said === 'running' || said === 'stopped' ? said : 'absent'
-}
-
 export function showVersionInApps(version: string): void {
   if (process.platform !== 'win32') return
   const key = `HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${SERVICE_TITLE}`
   execFile('reg.exe', ['add', key, '/v', 'DisplayVersion', '/d', version, '/f'], { windowsHide: true }, () => {})
 }
 
-export async function elevated(args: readonly string[]): Promise<number> {
-  const { code } = await run('elevate', { FS_PROGRAM: process.execPath, FS_ARGUMENTS: args.map(quoted).join(' ') })
+/** Runs this program again with an administrator's rights; `startHidden` does not wait for its end and gives it no window. */
+export async function elevated(args: readonly string[], how: 'elevate' | 'startHidden' = 'elevate'): Promise<number> {
+  const { code } = await run(how, { FS_PROGRAM: process.execPath, FS_ARGUMENTS: args.map(quoted).join(' ') })
   if (code === NOT_ALLOWED) throw new Problem('no_rights', { path: process.execPath })
   return code
 }

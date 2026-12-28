@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
@@ -92,6 +92,7 @@ test('from the code to the answer: connect, run, look, send, save, share more, b
   const listed = await fake.ask('list', { folder: 'Projekte/Lindengasse' }).answer
   expect(listed).toMatchObject({ outcome: 'completed', result: { total: 2, complete: true } })
   await expect(fake.ask('grep', { folder: 'Projekte', pattern: 'stiegenhaus' }).answer).resolves.toMatchObject({ result: { files: [{ path: 'Lindengasse/Türliste.txt' }] } })
+  await expect(fake.ask('grep', { folder: 'Projekte', pattern: 'T30', output_mode: 'content' }).answer).resolves.toMatchObject({ result: { total: 1 } })
   await expect(fake.ask('read', { folder: 'Projekte', paths: ['Lindengasse/Türliste.txt'] }).answer).resolves.toMatchObject({ result: { files: [{ text: [{ text: 'Türen T30 im Stiegenhaus' }] }] } })
   await expect(fake.ask('list', { folder: 'Projekte/../data' }).answer).resolves.toMatchObject({ outcome: 'failed' })
 
@@ -111,11 +112,16 @@ test('from the code to the answer: connect, run, look, send, save, share more, b
   await expect(fake.ask('save', { folder: 'Archiv', path: 'neu.txt', ...told }).answer).resolves.toMatchObject({ outcome: 'failed', error: { code: 'refused' } })
   expect(existsSync(join(archive, 'neu.txt'))).toBe(false)
   expect(await program(data, 'folders', 'remove', 'Archiv')).toMatchObject({ code: 0 })
-  expect((await program(data, 'folders')).out).toMatch(/Projekte.*new files allowed/)
+  expect((await program(data, 'folders')).out).toMatch(/Projekte.*for new files too/)
 
   const status = JSON.parse((await program(data, 'status', '--json')).out) as Record<string, unknown>
   expect(status).toMatchObject({ running: true, organizationName: 'Berger Architekten', workspace: fake.url, folders: [{ name: 'Projekte', saves: true, problem: null }] })
   expect(JSON.stringify(status)).not.toContain(fake.token)
+
+  const left = (await program(data, 'log')).out
+  for (const line of [/searched +Projekte +“stiegenhaus” +1 found$/m, /quoted +Projekte\/Lindengasse\/Türliste\.txt$/m, /read +Projekte\/Lindengasse\/Türliste\.txt$/m, /sent +Projekte\/Lindengasse\/Foto\.jpg +300 kB$/m, /saved +Projekte\/Lindengasse\/Protokoll\.txt +28 B$/m]) expect(left).toMatch(line)
+  expect((await program(data, 'log', 'foto')).out.trim().split('\n')).toHaveLength(1)
+  expect((await program(data, 'log', '-n', '2')).out.trim().split('\n')).toHaveLength(2)
 
   fake.revoke()
   await vi.waitFor(async () => expect(await program(data, 'status')).toMatchObject({ code: 3, out: expect.stringContaining('disconnected in') }), { timeout: 15_000, interval: 500 })
@@ -139,10 +145,10 @@ test('folders that stay with the office: named before or after connecting, shown
   const { data, projects, fake } = await prepared()
   put(projects, { 'Lindengasse/99_Intern/Honorar.txt': 'Honorar Stiegenhaus', 'Lindengasse/Personal/Huber.txt': 'Huber Stiegenhaus' })
   expect(await program(data, 'folders', 'hide', '99_*')).toMatchObject({ code: 1, err: expect.stringContaining('not the name of a folder') })
-  expect(await program(data, 'folders', 'hide', '99_Intern')).toMatchObject({ code: 0, out: expect.stringContaining('Stays with the office: 99_Intern') })
+  expect(await program(data, 'folders', 'hide', '99_Intern')).toMatchObject({ code: 0, out: expect.stringContaining('Hidden: 99_Intern') })
   expect(await program(data, 'connect', '--code', GOOD_CODE, '--workspace', fake.url, '--folder', `Projekte=${projects}`, '--hide', 'Entwurf')).toMatchObject({ code: 0 })
   expect(JSON.parse((await program(data, 'status', '--json')).out)).toMatchObject({ hidden: ['99_Intern', 'Entwurf'] })
-  expect((await program(data, 'status')).out).toMatch(/Stay with the office.*\n {2}99_Intern\n {2}Entwurf/)
+  expect((await program(data, 'status')).out).toMatch(/^Hidden +99_Intern, Entwurf$/m)
 
   begin(data, ['run'])
   const found = async () => {
@@ -150,14 +156,37 @@ test('folders that stay with the office: named before or after connecting, shown
     return result?.files.map(({ path }) => path)
   }
   expect(await found()).toEqual(['Lindengasse/Personal/Huber.txt', 'Lindengasse/Türliste.txt'])
-  expect(await program(data, 'folders', 'hide', 'personal')).toMatchObject({ code: 0 })
+  expect(await program(data, 'folders', 'hide', 'personal')).toMatchObject({ code: 0, out: 'Hidden: personal. Found in Lindengasse.\n' })
+  expect(await program(data, 'folders', 'hide', 'Entwrf')).toMatchObject({ code: 0, out: expect.stringContaining('no folder in the top three levels is called that yet') })
   await vi.waitFor(async () => expect(await found()).toEqual(['Lindengasse/Türliste.txt']), { timeout: 15_000, interval: 500 })
 
-  expect(await program(data, 'folders', 'unhide', 'Other')).toMatchObject({ code: 1, err: expect.stringContaining('“Other” is not among') })
+  expect(await program(data, 'folders', 'unhide', 'Other')).toMatchObject({ code: 1, err: expect.stringContaining('“Other” is not hidden') })
   expect(await program(data, 'folders', 'unhide', 'PERSONAL')).toMatchObject({ code: 0 })
   expect(await program(data, 'folders', 'hide', 'Projekte')).toMatchObject({ code: 1, err: expect.stringContaining('itself a shared folder') })
-  expect((await program(data, 'folders')).out).toMatch(/99_Intern\n {2}Entwurf\n$/)
+  expect((await program(data, 'folders')).out).toMatch(/^Hidden +99_Intern, Entwurf, Entwrf\n$/m)
 }, 60_000)
+
+test('settings of its own never touch the service that is installed for others', async () => {
+  const { data, projects, fake } = await prepared()
+  const calls = join(data, 'calls')
+  put(data, { 'bin/systemctl': `#!/bin/sh\necho "$@" >> '${calls}'\n`, '.config/systemd/user/file-server.service': 'Environment="FILE_SERVER_DATA=/srv/other"\n' })
+  chmodSync(join(data, 'bin/systemctl'), 0o755)
+  const own = (...args: string[]) => begin(data, args, 'en', { PATH: `${join(data, 'bin')}:${process.env.PATH}` }).ended
+  expect(await own('connect', '--code', GOOD_CODE, '--workspace', fake.url, '--folder', `Projekte=${projects}`)).toMatchObject({ code: 0 })
+  expect(await own('folders', 'hide', 'Personal')).toMatchObject({ code: 0 })
+  expect(await own('folders', 'remove', 'Projekte')).toMatchObject({ code: 0 })
+  for (const command of [['install'], ['uninstall', '--yes']]) expect(await own(...command)).toMatchObject({ code: 1, err: expect.stringContaining('/srv/other') })
+  expect(existsSync(calls)).toBe(false)
+  expect(fake.left).toBe(false)
+})
+
+test('without rights to its settings, status names the command that has them', async () => {
+  const { data, projects, fake } = await prepared()
+  if (process.getuid?.() === 0) return
+  await program(data, 'connect', '--code', GOOD_CODE, '--workspace', fake.url, '--folder', `Projekte=${projects}`)
+  chmodSync(join(data, 'settings/config.json'), 0)
+  expect(await program(data, 'status', '--json')).toMatchObject({ code: 6, out: '', err: expect.stringContaining('sudo file-server status --json') })
+})
 
 test('to disconnect takes the key back on both sides', async () => {
   const { data, projects, fake } = await prepared()
@@ -171,12 +200,30 @@ test('to disconnect takes the key back on both sides', async () => {
 test('any MCP client can use the folders without a workspace', async () => {
   const { data, projects } = await prepared()
   put(projects, { 'Lindengasse/99_Intern/Türen.txt': 'Türen T30' })
+  const [lists, unused] = [join(data, 'settings/mcp'), join(data, 'settings/mcp/unused')]
+  mkdirSync(unused, { recursive: true })
+  utimesSync(unused, 0, 0)
   const client = new Client({ name: 'test', version: '1' })
   await client.connect(new StdioClientTransport({ command: COMMAND!, args: [...FIRST, 'mcp', '--folder', projects, '--hide', '99_intern'], env: environment(data) }))
   onTestFinished(() => client.close())
-  expect((await client.listTools()).tools.map(({ name }) => name)).toEqual(['list', 'glob', 'grep', 'read'])
+  const offered = (await client.listTools()).tools.map(({ name }) => name)
+  expect(offered).toEqual(['list', 'glob', 'grep', 'read'])
+  expect([...client.getInstructions()!.matchAll(/with `(\w+)`/g)].map(([, name]) => name)).toEqual(offered)
+  expect(readdirSync(lists)).toHaveLength(1)
   const found = await client.callTool({ name: 'glob', arguments: { folder: 'Projekte', pattern: '*tuer*' } })
   expect(found.structuredContent).toMatchObject({ files: [{ path: 'Lindengasse/Türliste.txt' }] })
+})
+
+test('it answers from a place it may not come back to, such as the home of another account', async () => {
+  const { data, projects } = await prepared()
+  const closed = join(data, 'closed')
+  mkdirSync(closed)
+  const client = new Client({ name: 'test', version: '1' })
+  await client.connect(new StdioClientTransport({ command: COMMAND!, args: [...FIRST, 'mcp', '--folder', projects], env: environment(data), cwd: closed }))
+  onTestFinished(() => client.close())
+  chmodSync(closed, 0)
+  onTestFinished(() => chmodSync(closed, 0o755))
+  expect(await client.callTool({ name: 'list', arguments: { folder: 'Projekte/Lindengasse' } })).toMatchObject({ structuredContent: { total: 2 } })
 })
 
 test.each(['', 'look', 'service'])('a process marked as a helper (“%s”) that nobody asked for ends at once', async (role) => {

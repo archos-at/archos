@@ -17,14 +17,16 @@ vi.mock('@/lib/file-server/service', () => ({
   linkedFolders: vi.fn(async () => []),
   stageServerFile: vi.fn(),
   keepServerFiles: vi.fn(),
+  manyInOneGo: vi.fn(async () => null),
 }))
 
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { browseServer, keepServerFiles } from '@/lib/file-server/service'
 import { callOperation } from './dispatch'
 import type { AgentPrincipal } from './principal'
+import { HOW_TO_ANSWER, WHAT_TO_KEEP } from './print'
 import { runScript } from './script-run'
-import { OFFICE_FOLDER, PROMISE, SCAN, officeAnswer } from './testing/office-server'
+import { OFFICE_FOLDER, PROMISE, SCAN, TEXT, officeAnswer } from './testing/office-server'
 import { scriptRunner } from './testing/script-runner'
 
 const PROJECT = '0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11'
@@ -48,7 +50,7 @@ const RESEARCH = `export default async ({ projectId, folder }) => {
   const found = await tools.files_browse({ projectId, how: 'grep', path: folder, pattern: 'floor' })
   const paths = [...found.files, ...found.without_text.paths.map((path) => ({ path }))].map(({ path }) => path)
   const read = await tools.files_browse({ projectId, how: 'read', paths })
-  const rests = read.files.filter(({ text }) => text)
+  const rests = read.files.filter(({ text }) => text.length > 0)
   const kept = await tools.document_upload({ as: 'server', id: projectId, paths: rests.map(({ path }) => path), idempotencyKey: 'keep-1' })
   return {
     folders: listed.entries.filter(({ kind }) => kind === 'folder').length,
@@ -105,6 +107,52 @@ describe('one script over the office’s server', () => {
 
     const result = await runScript({ principal: outside, mode: 'discovery' } as never, { source, input: { projectId: PROJECT } })
 
-    expect(result.structuredContent).toMatchObject({ status: 'ok', value: { refused: expect.stringContaining('each a path under /server/') } })
+    expect(result.structuredContent).toMatchObject({ status: 'ok', value: { refused: expect.stringContaining('each path under /server/') } })
+  })
+
+  const printed = async (source: string) => {
+    const result = await runScript({ principal: outside, mode: 'discovery' } as never, { source, input: { projectId: PROJECT, folder: OFFICE_FOLDER } })
+    return (result.content[0] as { text: string }).text
+  }
+
+  it('prints what it returns as the call itself would, once, and names what came back empty', async () => {
+    const text = await printed(`export default async ({ projectId, folder }) => {
+      const hits = await tools.files_browse({ projectId, how: 'grep', path: folder, pattern: 'floor', output_mode: 'content' })
+      return { hits: hits.files, minutes: [], reason: undefined, scans: [folder + '/Site/Report 1.pdf', folder + '/Site/Report 2.pdf'] }
+    }`)
+    expect(text).toContain(`scans:\n"${OFFICE_FOLDER}/Site/": "Report 1.pdf", "Report 2.pdf"`)
+    expect(text).toContain(`> p. 3: ${TEXT}`)
+    expect(text).toContain('Empty: minutes.')
+    expect(text.split(TEXT)).toHaveLength(2)
+    expect(text).toContain(WHAT_TO_KEEP)
+    expect(text).toContain(HOW_TO_ANSWER)
+  })
+
+  it('prints a whole answer once', async () => {
+    const text = await printed(`export default async ({ projectId, folder }) => ({ read: await tools.files_browse({ projectId, how: 'read', paths: ['${PROMISE}'] }) })`)
+    expect(text.split(TEXT)).toHaveLength(2)
+  })
+
+  it('prints a list of answers one after the other, each as its call prints it', async () => {
+    const text = await printed(`export default ({ projectId, folder }) => Promise.all(['grep', 'list'].map((how) => tools.files_browse({ projectId, how, path: folder, pattern: how === 'grep' ? 'floor' : undefined, output_mode: how === 'grep' ? 'content' : undefined })))`)
+    expect(text).toContain('\n1.result:\n> 1 file holds it. 41 files searched.')
+    expect(text).toContain('\n2.result:\n> 2 entries.')
+    expect(text.split(TEXT)).toHaveLength(2)
+  })
+
+  it('prints what settled, and what was refused, without the wrapping', async () => {
+    const text = await printed(`export default ({ projectId, folder }) => Promise.allSettled([
+      tools.files_browse({ projectId, how: 'grep', path: folder, pattern: 'floor', output_mode: 'content' }),
+      tools.files_browse({ projectId, how: 'read', paths: ['/project/Report.pdf'] }),
+    ])`)
+    expect(text).toContain('\n1.result:\n> 1 file holds it.')
+    expect(text).toContain('refused')
+    expect(text).not.toContain('fulfilled')
+  })
+
+  it('no longer says what to keep once something was kept', async () => {
+    const text = await printed(RESEARCH)
+    expect(text).not.toContain(WHAT_TO_KEEP)
+    expect(text).toContain(HOW_TO_ANSWER)
   })
 })

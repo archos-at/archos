@@ -7,9 +7,5 @@ export const parseFileServerChannelId = (id: string): { office: true } | null =>
 export const fileServerTopic = (organizationId: string): string => `rt:file-server:${organizationId}`
 
 /** Only that something changed: what it is, everybody asks with their own rights. */
-export const fileServerEventSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('file-server.servers') }),
-  z.object({ kind: z.literal('file-server.reading') }),
-  z.object({ kind: z.literal('file-server.links') }),
-])
+export const fileServerEventSchema = z.object({ kind: z.literal('file-server.changed') })
 export type FileServerEvent = z.infer<typeof fileServerEventSchema>

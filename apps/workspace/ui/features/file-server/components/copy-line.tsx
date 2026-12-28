@@ -12,17 +12,23 @@ import { cn } from '@/lib/utils'
 
 const SAID_MS = 2500
 
+const LOOKS = {
+  line: 'overflow-x-auto text-xs whitespace-nowrap',
+  code: 'text-sm font-medium tracking-wide',
+  lines: 'max-h-72 overflow-auto text-xs whitespace-pre',
+} as const
+
 export interface CopyLineProps {
   text: string
   label: string
   copied: string
-  /** Large, for something that is read out or typed at another machine. */
-  large?: boolean
+  /** `code` is read out or typed at another machine; `lines` is a file of its own. */
+  look?: 'line' | 'code' | 'lines'
   'data-attr': string
 }
 
 /** A line to take elsewhere: selectable as it stands, and copied with one press. */
-export function CopyLine({ text, label, copied, large = false, 'data-attr': attr }: CopyLineProps): JSX.Element {
+export function CopyLine({ text, label, copied, look = 'line', 'data-attr': attr }: CopyLineProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const [done, raise] = useTransientFlag(SAID_MS)
   const copy = async (): Promise<void> => {
@@ -34,8 +40,8 @@ export function CopyLine({ text, label, copied, large = false, 'data-attr': attr
     }
   }
   return (
-    <div className="bg-desk rounded-control flex min-w-0 items-center gap-2 py-1 pr-1 pl-3">
-      <code className={cn('min-w-0 flex-1 font-mono select-all [overflow-wrap:anywhere]', large ? 'py-1 text-base font-medium tracking-wide' : 'py-1 text-xs')}>{text}</code>
+    <div className={cn('bg-desk rounded-control flex min-w-0 gap-2 py-1 pr-1 pl-3', look === 'lines' ? 'items-start' : 'items-center')}>
+      <code className={cn('min-w-0 flex-1 py-1.5 font-mono select-all', LOOKS[look])}>{text}</code>
       <Button type="button" variant="ghost" size="icon-sm" className="shrink-0" onClick={() => void copy()} aria-label={label} title={label} data-attr={attr} data-testid={attr}>
         <ReceiptGlyph done={done} checkClassName="text-success size-4">
           <Copy aria-hidden />

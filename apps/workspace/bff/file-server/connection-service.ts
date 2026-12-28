@@ -4,7 +4,9 @@ import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { isOrgAdmin } from '@/lib/authz/organizations'
 import { requireProjectAccess } from '@/lib/authz/projects'
+import { PRODUCT_NAME } from '@/lib/brand'
 import type { FileServer } from '@/lib/db/schema/file-servers'
+import { contentDisposition } from '@/lib/documents/content-disposition'
 import { listProjects, projectsHolding } from '@/lib/projects/service'
 import { ask } from './ask'
 import { openCallsOf } from './call-repository'
@@ -16,7 +18,7 @@ import { deleteLink, insertLinks, linksOfOffice, linksOfProject, type OfficeLink
 import { callTopic, serverTopic, tellOffice, wake } from './live'
 import { folded, joined, lastNameOf, parentOf, spelled, stepsOf } from './mount'
 import { linkedFolderOf, mountedIn, requireFileServer, shareOf } from './reach'
-import { listInstallers } from './release'
+import { currentOffer, openInstaller } from './release'
 import { deleteServer, findServer, insertCode, isConnected, listServers } from './server-repository'
 import { FILE_SERVER_LIMITS, fileServerParams, type FileServerCode, type FileServersView, type FileServerView, type FoldersToLink, type FolderToLink, type LinkedFolder, type LinkRequest } from './wire'
 
@@ -63,8 +65,8 @@ function serverView(server: FileServer, links: readonly OfficeLink[], now: Date)
 
 export async function listFileServers(session: AuthorizedSession, now = new Date()): Promise<FileServersView> {
   requireAdministrator(session)
-  const [servers, links, installers] = await Promise.all([listServers(session.organizationId), linksInSight(session), listInstallers()])
-  return { servers: servers.map((server) => serverView(server, links, now)), installers }
+  const [servers, links, offer] = await Promise.all([listServers(session.organizationId), linksInSight(session), currentOffer()])
+  return { servers: servers.map((server) => serverView(server, links, now)), ...offer }
 }
 
 export async function createConnectCode(session: AuthorizedSession, now = new Date()): Promise<FileServerCode> {
@@ -73,6 +75,20 @@ export async function createConnectCode(session: AuthorizedSession, now = new Da
   const expiresAt = new Date(now.getTime() + CODE_LIFETIME_MS)
   await insertCode(session.organizationId, session.userId, codeHashOf(code)!, expiresAt)
   return { code, expiresAt: expiresAt.toISOString() }
+}
+
+export async function downloadInstaller(session: AuthorizedSession, system: string, signal: AbortSignal): Promise<Response> {
+  requireAdministrator(session)
+  const { body, bytes, extension } = await openInstaller(system, signal)
+  const { code } = await createConnectCode(session)
+  return new Response(body, {
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'Content-Length': String(bytes),
+      'Content-Disposition': contentDisposition('attachment', `${PRODUCT_NAME}-Server-${code}${extension}`),
+      'Cache-Control': 'private, no-store',
+    },
+  })
 }
 
 /** Without the feature check: an administrator can always cut a server off. */
@@ -84,8 +100,7 @@ export async function disconnectFileServer(session: AuthorizedSession, serverId:
   const server = await deleteServer(organizationId, serverId)
   if (!server) throw unknownServer()
   await Promise.all([serverTopic(serverId), ...waiting.map(callTopic)].map(wake))
-  await tellOffice(organizationId, { kind: 'file-server.servers' })
-  await tellOffice(organizationId, { kind: 'file-server.links' })
+  await tellOffice(organizationId)
   await recordAuditEvent({
     organizationId,
     actor: { userId: session.userId, email: session.email },
@@ -152,7 +167,7 @@ async function requireThere(session: AuthorizedSession, server: FileServer, fold
 async function changedLinks(session: AuthorizedSession, action: 'file_server.folder_linked' | 'file_server.folder_unlinked', serverId: string, changed: readonly FolderLink[], request?: Request): Promise<void> {
   if (changed.length === 0) return
   const { organizationId, userId, email } = session
-  await tellOffice(organizationId, { kind: 'file-server.links' })
+  await tellOffice(organizationId)
   for (const { projectId, folder } of changed) {
     await recordAuditEvent({
       organizationId,

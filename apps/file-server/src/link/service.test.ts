@@ -28,10 +28,11 @@ async function office() {
 }
 
 let stopped = 0
+let waiting = 2
 const answering = ({ folders }: ServerOptions): FileServer => ({
   callTool: async (name, args) => ({ name, args, sees: folders.map(({ name }) => name) }),
   folders: async () => folders.map(({ name, saves }) => ({ name, saves, problem: null })),
-  reading: () => ({ files: 3, read: 1, withoutText: 0, waiting: 2 }),
+  reading: () => ({ files: 3, read: 3 - waiting, withoutText: 0, waiting }),
   serveStdio: async () => {},
   stop: async () => void (stopped += 1),
 })
@@ -75,6 +76,16 @@ test('from the code to an answered call, with a status and a log that give nothi
   await vi.waitFor(() => expect(readFileSync(logPath(dataFolder), 'utf8')).toContain('call.answered'), PATIENCE)
   const log = readFileSync(logPath(dataFolder), 'utf8')
   for (const secret of ['Huber', workspace.token, GOOD_CODE]) expect(log).not.toContain(secret)
+})
+
+test('whoever watches the setup sees the reading go on, long before the next sign of life', async () => {
+  const { workspace, dataFolder, folders } = await office()
+  await connectServer({ dataFolder, workspace: workspace.url, code: GOOD_CODE, folders })
+  ends.push(() => (waiting = 2))
+  running(dataFolder)
+  await vi.waitFor(() => expect(readStatus(dataFolder)).toMatchObject({ state: 'connected', reading: { waiting: 2 } }), PATIENCE)
+  waiting = 0
+  await vi.waitFor(() => expect(readStatus(dataFolder)?.reading?.waiting).toBe(0), { timeout: 6_000, interval: 50 })
 })
 
 test('a folder shared later is there without a restart, and leaving stops the asking', async () => {

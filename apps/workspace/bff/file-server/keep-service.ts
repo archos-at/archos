@@ -20,7 +20,7 @@ import { inPool } from '@/lib/utils/in-pool'
 import { maxIfcBytesFrom } from '@/shared/config/request-body-limit'
 import { ask, forgetSent } from './ask'
 import { unknownPlace } from './errors'
-import { keptBefore, noteSeen, pathKeyOf, recordKept, releaseHold, renewHold, takeHold } from './kept-repository'
+import { isAsKept, keptBefore, noteSeen, pathKeyOf, recordKept, releaseHold, renewHold, takeHold } from './kept-repository'
 import { keepTopic, wake } from './live'
 import { joined, lastNameOf, mountPath, parentOf, spelled, type MountPlace } from './mount'
 import { asLogged, requireMounted, requireReachable, type Mounted } from './reach'
@@ -71,7 +71,7 @@ function listingOf({ session, request, listings }: Keeping, { mounted, below }: 
 async function isUnchanged(keeping: Keeping, place: MountPlace<Mounted>, kept: FileServerKeptFile): Promise<boolean> {
   const entries = await listingOf(keeping, place)
   const entry = entries.find(({ kind, path }) => kind === 'file' && spelled(path) === spelled(place.below))
-  return entry?.size === kept.size && entry.modified !== undefined && Date.parse(entry.modified) === kept.modifiedAt.getTime()
+  return entry !== undefined && isAsKept(kept, entry)
 }
 
 async function documentInProject({ session, projectId }: Keeping, documentId: string): Promise<Document | null> {

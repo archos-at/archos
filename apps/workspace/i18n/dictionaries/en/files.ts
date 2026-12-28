@@ -553,6 +553,7 @@ export const files = {
     searchPlaceholderOffice: 'Search the office library …',
     searchPlaceholderPersonal: 'Search my files …',
     searchLabel: 'Search files',
+    noMatchHere: 'Nothing in the project is called “{query}”.',
     noMatch: 'No files or folders match “{query}”',
     noMatchDescription:
       'Try a different name, tag or description, or clear the search to see every file.',

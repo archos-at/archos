@@ -13,7 +13,7 @@ export const organization: typeof en.organization = {
     cad: 'Archicad & Rechner',
     models: 'Künstliche Intelligenz',
     connectors: 'Konnektoren',
-    fileServer: 'Dateiserver',
+    fileServer: 'Büroserver',
     budgets: 'Nutzung & Budgets',
     storage: 'Speicher',
     screening: 'Sensible Daten',

@@ -8,13 +8,13 @@ import { Data, NtExecutable, NtExecutableResource, Resource } from 'resedit'
 const NAME = 'NODE_SEA_BLOB'
 const FUSE = 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2'
 const identity = JSON.parse(readFileSync(new URL('../src/config/identity.json', import.meta.url), 'utf8'))
-const TITLE = `${identity.name} File Server`
+export const TITLE = `${identity.name} File Server`
 
 export async function assemble({ system, node, blob, version, path }) {
   if (system === 'windows') return writeFileSync(path, windowsProgram(node, blob, version))
   writeFileSync(path, system === 'macos' ? withoutSignature(node) : node, { mode: 0o755 })
   await quietly(() => inject(path, NAME, blob, { sentinelFuse: FUSE, ...(system === 'macos' ? { machoSegmentName: 'NODE_SEA' } : {}) }))
-  if (system === 'macos') await sign(path)
+  if (system === 'macos') await signForMac(path)
 }
 
 /** postject warns about names of ELF notes it added itself. */
@@ -94,7 +94,7 @@ export function withoutSignature(original) {
 }
 
 /** A Mac starts nothing unsigned. Without an identity the signature only says that the file is whole. */
-async function sign(path) {
+export async function signForMac(path) {
   const entitlements = fileURLToPath(new URL('macos-entitlements.plist', import.meta.url))
   if (process.platform === 'darwin') {
     const identityName = process.env.MACOS_SIGNING_IDENTITY || '-'

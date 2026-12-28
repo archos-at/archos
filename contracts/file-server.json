@@ -82,7 +82,7 @@
         "total": 2,
         "complete": true
       },
-      "note": "`complete` is false when more rows follow (`next_offset`) or a folder could not be opened (`unopened` names it). With `name_contains`, `changed_since` or `sort: newest` only files are answered."
+      "note": "`complete` is false when more rows follow (`next_offset`) or a folder could not be opened (`unopened` names it). With `name_contains`, `changed_since` or `sort: newest` only files are answered. `name_contains`: every word has to be in the name, in any order. A folder has no `files` when counting would have held up the answer."
     },
     "glob": {
       "about": "Files by name, below `folder` or `path`.",

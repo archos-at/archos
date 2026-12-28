@@ -56,7 +56,15 @@ export function inDirectory<T>(directory: string, action: (at: (name: string) =>
     if (!isSameDirectory(process.cwd(), directory)) throw new DirectoryChanged(directory)
     return action((name) => (name === '.' ? '.' : `./${name}`))
   } finally {
-    process.chdir(previous)
+    goBack(previous)
+  }
+}
+
+function goBack(directory: string): void {
+  try {
+    process.chdir(directory)
+  } catch {
+    process.chdir('/')
   }
 }
 

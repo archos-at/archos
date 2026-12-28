@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 export interface Loaded<T> {
   data: T | null
-  /** Why the last reading failed. What was read before stays. */
   problem: unknown
   loading: boolean
   reload: () => Promise<void>
@@ -18,13 +17,18 @@ interface Held<T> {
   loading: boolean
 }
 
+interface Beforehand<T> {
+  /** What the server sent with the page: it needs no first reading. */
+  initial?: T | null
+  /** What was read under this key before: shown until the new reading is there. */
+  known?: T | null
+  everyMs?: number
+}
+
 /** Reads again for every new key, and every so often while the page is looked at. An answer that was overtaken is dropped. */
-export function useLoaded<T>(
-  key: string,
-  load: (signal: AbortSignal) => Promise<T>,
-  { initial = null, everyMs }: { initial?: T | null; everyMs?: number } = {}
-): Loaded<T> {
-  const [held, setHeld] = useState<Held<T>>({ key, data: initial, problem: null, loading: true })
+export function useLoaded<T>(key: string, load: (signal: AbortSignal) => Promise<T>, { initial = null, known = null, everyMs }: Beforehand<T> = {}): Loaded<T> {
+  const [held, setHeld] = useState<Held<T>>({ key, data: initial, problem: null, loading: initial === null })
+  const given = useRef(initial === null ? null : key)
   const loader = useRef(load)
   useEffect(() => {
     loader.current = load
@@ -50,12 +54,15 @@ export function useLoaded<T>(
   }, [key])
 
   useEffect(() => {
-    void reload()
+    if (given.current !== key) {
+      given.current = null
+      void reload()
+    }
     return () => {
       running.current?.abort()
       running.current = null
     }
-  }, [reload])
+  }, [key, reload])
 
   useEffect(() => {
     if (!everyMs) return
@@ -75,5 +82,5 @@ export function useLoaded<T>(
   )
 
   const current = held.key === key ? held : { data: null, problem: null, loading: true }
-  return { data: current.data, problem: current.problem, loading: current.loading, reload, replace }
+  return { data: current.data ?? known, problem: current.problem, loading: current.loading, reload, replace }
 }

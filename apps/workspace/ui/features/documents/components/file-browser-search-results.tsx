@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { cn } from '@/lib/utils'
 import { searchCopy } from '@/i18n/namespaces/search'
 import type { FolderItem } from '../file-types'
 import type { SearchHits } from '../hooks/use-search-hits'
@@ -28,13 +29,31 @@ interface NameSearchResultsProps {
   fileCard: FileCardRenderer
   folderTile: (folder: FolderItem, asRow: boolean) => ReactNode
   whereOf: (folderId: string | null | undefined) => string | undefined
+  /** What another place found for the same words. */
+  beside?: ReactNode
 }
 
-export function NameSearchResults({ hits, query, view, namesOnly, onClear, suggestion, onSuggestion, pending, footer, list, fileCard, folderTile, whereOf }: NameSearchResultsProps): ReactNode {
+export function NameSearchResults({ hits, query, view, namesOnly, onClear, suggestion, onSuggestion, pending, footer, list, fileCard, folderTile, whereOf, beside }: NameSearchResultsProps): ReactNode {
   const t = useTranslations(filesCopy)
   const tSearch = useTranslations(searchCopy)
   const { files, folders } = hits
+  const besideRoom = beside && <div className={cn(CONTENT_MAX, 'px-4 pt-6 pb-8')}>{beside}</div>
   if (files.length === 0 && folders.length === 0 && !pending) {
+    if (beside) {
+      return (
+        <>
+          <p role="status" className={cn(CONTENT_MAX, 'text-muted-foreground px-4 pt-6 text-sm [overflow-wrap:anywhere]')} data-testid="files-search-nothing-here">
+            {t('browser.noMatchHere', { query })}{' '}
+            {suggestion && (
+              <Button type="button" variant="inline" className="touch-target" onClick={() => onSuggestion(suggestion)} data-testid="files-search-suggestion">
+                {tSearch('suggestion.search', { text: suggestion })}
+              </Button>
+            )}
+          </p>
+          {besideRoom}
+        </>
+      )
+    }
     return (
       <div className="p-8">
         <EmptyState
@@ -67,6 +86,7 @@ export function NameSearchResults({ hits, query, view, namesOnly, onClear, sugge
           folderRows={folders.length > 0 ? folders.map((folder) => <Fragment key={folder.id}>{folderTile(folder, true)}</Fragment>) : undefined}
         />
         {footer}
+        {besideRoom}
       </div>
     )
   }
@@ -80,6 +100,7 @@ export function NameSearchResults({ hits, query, view, namesOnly, onClear, sugge
         foldersTestId="found-folders"
       />
       {footer}
+      {beside && <div className="pt-6 pb-4">{beside}</div>}
     </div>
   )
 }

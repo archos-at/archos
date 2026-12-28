@@ -12,6 +12,7 @@ import { isIfcFilename } from '@/lib/bim/types'
 import { askAboutFile } from '../lib/ask-about-file'
 import type { FileShelf } from '../lib/file-shelf'
 import { projectEndpoints } from '../lib/file-shelf'
+import type { FilesBeside } from '../lib/files-beside'
 import type { DocumentWireRow } from '../lib/file-item'
 import { useDocumentUpload, type StoredUpload } from '../hooks/use-document-upload'
 import type { FolderItem } from '../file-types'
@@ -46,6 +47,7 @@ interface ProjectFileWorkspaceProps {
   officeStandards?: boolean
   /** What of this project lies on the office's own server, above its files. */
   officeServer?: ReactNode
+  beside?: FilesBeside
 }
 
 export function ProjectFileWorkspace({
@@ -67,6 +69,7 @@ export function ProjectFileWorkspace({
   inboundMail,
   officeStandards = false,
   officeServer,
+  beside,
 }: ProjectFileWorkspaceProps) {
   const t = useTranslations(filesCopy)
   const router = useRouter()
@@ -134,6 +137,7 @@ export function ProjectFileWorkspace({
         initialNextCursor={initialNextCursor}
         initialFolderId={initialFolderId}
         initialPhone={initialPhone}
+        beside={beside}
         renderLevelNotice={({ folderId, files, revision }) => {
           const importing = mailOffered && mailImportOngoing(mailImports)
           const offersCad = cadOffered && files.some((file) => isIfcFilename(file.filename))

@@ -17,14 +17,25 @@ export const fileServerOperations = [
     domain: 'documents',
     summary: 'Keep files of the office’s server in the project',
     description:
-      'Keeps up to 50 files of the office’s own server in the project, by the `/server/…` paths files-browse printed, optionally into `folderId`. ' +
-      'Take what the answer rests on, not a whole folder. The office’s server keeps its files as they are. Answers per file `status`: `kept`, ' +
+      'Keeps files of the office’s own server in the project, by the `/server/…` paths files-browse printed, optionally into `folderId`. ' +
+      'For an answer: the one to three it rests on, unasked. More than ten: first show the person the list, each file with its reason, and send `confirmed: true` after their yes. ' +
+      'Offers, price lists, contracts, fees, wages and personnel files only when they ask for that very file. The server keeps its files as they are. Answers per file `status`: `kept`, ' +
       '`already_there` (unchanged since it was kept), `new_version` (it changed on the server) or `failed` with a `reason`; one failure ' +
       'never fails the others. Each has its `documentId`; follow the reading with document-get `view: status`. Needs project:documents:write.',
     method: 'POST',
     path: '/api/projects/[id]/server-files/keep',
     params: projectParams,
-    body: keepRequestSchema,
+    body: keepRequestSchema.extend({ confirmed: z.literal(true).optional().describe('The person has seen the list of these files and said yes. Only for more than ten.') }),
+    needsYes: async (session, { params, body }) => {
+      const { paths, confirmed } = body as { paths: string[]; confirmed?: true }
+      if (confirmed) return null
+      const { manyInOneGo } = await import('@/lib/file-server/service')
+      const files = await manyInOneGo(session, String(params?.id), paths)
+      return files === null
+        ? null
+        : `that would be ${files} files at once, and only the person says what their project holds. Show them the list first, grouped, each file with its reason, and what is missing, broken or doubtful. After their yes, send this again with "confirmed": true.`
+    },
+    links: 'document',
     feature: FEATURE_FLAGS.fileServer,
     examples: [{ params: { id: PROJECT }, body: { paths: [SECTION] } }],
     load: () => import('@/app/api/projects/[id]/server-files/keep/route'),

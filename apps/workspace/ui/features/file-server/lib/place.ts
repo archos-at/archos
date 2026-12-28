@@ -5,6 +5,8 @@ import type { LinkedFolder } from '@/lib/file-server/wire'
 export interface ServerPlace {
   folders: readonly LinkedFolder[]
   mayLink: boolean
+  /** Whether the person may file something into the project. */
+  mayKeep: boolean
   /** A server of the office somebody could link a folder of, for who may. */
   serverName: string | null
 }
@@ -23,6 +25,5 @@ export function troubleOf(problem: unknown): PlaceTrouble | null {
 
 export const isAway = ({ connected, problem }: LinkedFolder): boolean => !connected || problem !== null
 
-/** The linked folder a path lies in. */
 export const linkOf = (path: string, folders: readonly LinkedFolder[]): LinkedFolder | null =>
   folders.find((folder) => path === folder.path || path.startsWith(`${folder.path}/`)) ?? null

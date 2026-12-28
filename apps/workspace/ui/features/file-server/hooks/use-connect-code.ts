@@ -4,45 +4,42 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createServerCode } from '@/adapters/api/file-server-client'
 import type { FileServerCode } from '@/lib/file-server/wire'
 
+const RENEWED_BEFORE_MS = 10 * 60_000
+const SOONEST_MS = 60_000
+
 export interface ConnectCode {
-  code: FileServerCode | null
-  state: 'making' | 'ready' | 'expired' | 'failed'
-  renew: () => void
+  code: string | null
+  failed: boolean
+  retry: () => void
 }
 
-/** Makes one when first shown. An expired one stays gone until the person asks for another. */
+/** Renewed before it runs out: what stands here always holds a while longer. */
 export function useConnectCode(): ConnectCode {
-  const [code, setCode] = useState<FileServerCode | null>(null)
-  const [state, setState] = useState<ConnectCode['state']>('making')
+  const [made, setMade] = useState<FileServerCode | null>(null)
+  const [failed, setFailed] = useState(false)
   const asked = useRef(0)
 
-  const renew = useCallback((): void => {
+  const make = useCallback((): void => {
     const mine = ++asked.current
-    setState('making')
+    const settle = (next: () => void) => () => asked.current === mine && next()
+    setFailed(false)
     createServerCode().then(
-      (made) => {
-        if (asked.current !== mine) return
-        setCode(made)
-        setState('ready')
-      },
-      () => {
-        if (asked.current === mine) setState('failed')
-      }
+      (code) => settle(() => setMade(code))(),
+      settle(() => setFailed(true))
     )
   }, [])
 
   useEffect(() => {
-    renew()
-    return () => {
-      asked.current += 1
-    }
-  }, [renew])
-
-  useEffect(() => {
-    if (state !== 'ready' || !code) return
-    const timer = setTimeout(() => setState('expired'), Math.max(0, Date.parse(code.expiresAt) - Date.now()))
+    const timer = setTimeout(make, made ? Math.max(SOONEST_MS, Date.parse(made.expiresAt) - Date.now() - RENEWED_BEFORE_MS) : 0)
     return () => clearTimeout(timer)
-  }, [state, code])
+  }, [made, make])
 
-  return { code, state, renew }
+  useEffect(
+    () => () => {
+      asked.current += 1
+    },
+    []
+  )
+
+  return { code: made?.code ?? null, failed, retry: make }
 }

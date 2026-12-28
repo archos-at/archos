@@ -1,4 +1,4 @@
-/** Runs the image as `build/container/compose.yaml` does: no root, nothing writable but its data, folders read-only. */
+/** Runs the image as `build/container/compose.yaml` does: a user of the NAS the image knows nothing of, nothing writable but its data, folders read-only. */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
@@ -17,6 +17,9 @@ const [projects, minutes] = [join(base, 'Projekte'), Buffer.from('Die Tür T04 w
 mkdirSync(join(projects, '2024_017 Größenstraße'), { recursive: true })
 writeFileSync(join(projects, '2024_017 Größenstraße', 'Protokoll Übergabe.txt'), minutes)
 
+mkdirSync(join(projects, '99_Intern'))
+
+const USER = '1026:100'
 const workspace = await new FakeWorkspace().start()
 const name = `file-server-test-${process.pid}`
 const volume = `${name}-data`
@@ -30,9 +33,9 @@ async function answered(tool: string, args: Record<string, unknown>) {
 
 try {
   engine(
-    'run', '--detach', '--name', name, '--hostname', 'buero-nas', '--network', 'host',
+    'run', '--detach', '--name', name, '--hostname', 'buero-nas', '--network', 'host', '--user', USER,
     '--read-only', '--tmpfs', '/tmp', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--pids-limit', '256', '--memory', '2g',
-    '--env', `FILE_SERVER_WORKSPACE=${workspace.url}`, '--env', `FILE_SERVER_CODE=${GOOD_CODE}`,
+    '--env', `FILE_SERVER_WORKSPACE=${workspace.url}`, '--env', `FILE_SERVER_CODE=${GOOD_CODE}`, '--env', 'FILE_SERVER_HIDE=99_Intern',
     '--volume', `${volume}:/data`, '--mount', `type=bind,source=${projects},target=/folders/Projekte,readonly`, options.image,
   )
   const { seconds } = await until('the container to reach the workspace', 60, () => workspace.syncs.length > 0)
@@ -50,9 +53,10 @@ try {
   engine('restart', '--time', '20', name)
   const restarted = (Date.now() - stopping) / 1000
   await until('it is back with the connection it kept', 60, () => workspace.syncs.length > before)
-  await answered('list', { folder: 'Projekte' })
+  assert.equal((await answered('list', { folder: 'Projekte' })).result.total, 1, 'the hidden folder is not there')
+  assert.match(engine('exec', name, '/file-server', 'log'), /Protokoll Übergabe\.txt/)
   assert.equal(workspace.connects.length, 1, 'the code is used once')
-  assert.equal(engine('inspect', '--format', '{{.Config.User}}', name), '65532:65532')
+  assert.equal(engine('inspect', '--format', '{{.Config.User}}', name), USER)
   console.log(JSON.stringify({ connected: `${seconds.toFixed(1)} s`, restarted: `${restarted.toFixed(1)} s` }))
 } catch (error) {
   console.error(execFileSync(options.engine, ['logs', name], { encoding: 'utf8' }))

@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { Problem } from '../config/problem.ts'
 import { privateFolder } from '../config/private-file.ts'
-import { MAC_LABEL, type Managed, type Places, type Scope, type ServiceState } from './places.ts'
+import { MAC_LABEL, type Managed, type Places, type Scope } from './places.ts'
 import { placeProgram, placeShortcut, removeProgram } from './program-file.ts'
 import { ask, must } from './system.ts'
 
@@ -61,9 +61,3 @@ async function unload(scope: Scope): Promise<void> {
 }
 
 const isLoaded = async (scope: Scope): Promise<boolean> => (await ask('launchctl', ['print', `${domain(scope)}/${MAC_LABEL}`])).code === 0
-
-export async function macState({ scope, places }: Managed): Promise<ServiceState> {
-  if (!existsSync(places.service)) return 'absent'
-  const { code, said } = await ask('launchctl', ['print', `${domain(scope)}/${MAC_LABEL}`])
-  return code === 0 && /state = running/.test(said) ? 'running' : 'stopped'
-}

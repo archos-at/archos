@@ -1,12 +1,14 @@
----
 # area: documents
 # date: 2026-12-28
 features:
   - >
-    ARCHOS can now look things up on your office's own file server. Ask which
-    section is current or what the minutes say about a door, and it finds the
-    file there, reads it and answers with it.
+    ARCHOS now finds your documents where they already are: on your office
+    server. Ask which section is current, and one click on the source shows you
+    the sentence behind the answer.
   - >
-    An administrator installs a small program on the server and links folders
-    to projects. Everyone in a project sees its folders, nobody else does, and
-    only the files that matter are filed in the project.
+    The few files an answer rests on are filed in the project by themselves.
+    A plan in the project tells you when the office server has a newer revision.
+  - >
+    Connecting the office server takes a few minutes, and projects that are not
+    in ARCHOS yet can be created from their folders. Only the people in a
+    project see its folder.

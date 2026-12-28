@@ -3,9 +3,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { unit } from './linux.ts'
+import { renewedUnit, unit } from './linux.ts'
 import { daemon } from './macos.ts'
 import { placesOn } from './places.ts'
+import { refuseAnother, servedFolder } from './served.ts'
 import { quoted, task } from './windows.ts'
 import { WINDOWS_SCRIPTS } from './windows-scripts.ts'
 
@@ -67,6 +68,37 @@ describe('the unit', () => {
         const said = execFileSync('systemd-analyze', ['verify', ...(scope === 'person' ? ['--user'] : []), path], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
         expect(said).toBe('')
       }
+    } finally {
+      rmSync(folder, { recursive: true })
+    }
+  })
+})
+
+describe('an installed service', () => {
+  const content = { scope: 'machine', places, folders: [{ path: '/srv/Projekte', saves: false }] } as const
+
+  test('keeps its unit, and so keeps running, unless it may write somewhere else', () => {
+    const before = unit(content)
+    expect(renewedUnit(before, { ...content, folders: [...content.folders, { path: '/srv/Archiv', saves: false }] })).toBeNull()
+    expect(renewedUnit(before, { ...content, folders: [{ path: '/srv/Projekte', saves: true }] })).toContain('"-/srv/Projekte"')
+    expect(renewedUnit(unit({ ...content, scope: 'person' }), { ...content, scope: 'person', folders: [{ path: '/srv/Projekte', saves: true }] })).toBeNull()
+    expect(renewedUnit(null, content)).toBeNull()
+  })
+
+  test.each([
+    ['linux', (dataFolder: string) => unit({ ...content, places: { ...places, dataFolder } })],
+    ['darwin', (dataFolder: string) => daemon({ ...places, dataFolder })],
+  ] as const)('names its data folder on %s, and no command given another one touches it', (platform, written) => {
+    const folder = mkdtempSync(join(tmpdir(), 'served-'))
+    const service = join(folder, 'file-server.service')
+    try {
+      expect(servedFolder({ service }, platform)).toBeNull()
+      const dataFolder = '/srv/R&D 100% "neu"'
+      writeFileSync(service, written(dataFolder))
+      expect(servedFolder({ service }, platform)).toBe(dataFolder)
+      if (platform !== process.platform) return
+      expect(() => refuseAnother({ service, dataFolder })).not.toThrow()
+      expect(() => refuseAnother({ service, dataFolder: '/tmp/other' })).toThrow(expect.objectContaining({ kind: 'another_service' }))
     } finally {
       rmSync(folder, { recursive: true })
     }

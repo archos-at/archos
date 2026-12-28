@@ -98,7 +98,7 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
     loadShownRevisionLinks(session, [reconciled], reader),
     listIssuedRevisionStates(session.organizationId, reconciled.id),
     comparedRevision(session.organizationId, reconciled),
-    serverOriginOf(session.organizationId, reconciled.id),
+    serverOriginOf(session, reconciled),
   ])
   const revision = withComparedChange(links.get(reconciled.id) ?? null, reconciled.id, comparedChange(compared))
   const openRound = openVersion ? await latestRoundOf(openVersion.id, session.organizationId) : null

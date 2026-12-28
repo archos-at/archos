@@ -398,6 +398,10 @@
             "minItems": 1,
             "maxItems": 100,
             "description": "read, under /server/ only: several files in one call, instead of `path`."
+          },
+          "changed_since": {
+            "type": "string",
+            "description": "list, under /server/ only: every file changed since that day (YYYY-MM-DD), in all folders below."
           }
         },
         "required": [

@@ -7,7 +7,7 @@ import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { textOf, valueOf } from './discovery-results'
 import { callOperationTool } from './discovery-call'
 import { isRecord } from './json-record'
-import { KEEP_TO_CITE, printValue, quoted } from './print'
+import { HOW_TO_ANSWER, WHAT_TO_KEEP, printValue, quoted } from './print'
 import { type ServerUse, serverUseOf } from './server-files'
 import { LIMITED_PAGE_CHARS } from './print/page'
 import { problemFailure } from './door-problem'
@@ -176,7 +176,7 @@ function answerer(ctx: McpCallContext, declared: ReadonlyMap<string, string>, ca
     calls.push(call)
     const result = await callOperationTool({ ...ctx, codeRun: true }, scriptCall(operation, args)).finally(() => delete call.unfinished)
     call.ok = !result.isError
-    const onServer = call.ok && serverUseOf(operation, args)
+    const onServer = call.ok && serverUseOf(operation, args, result.structuredContent)
     if (onServer) call.onServer = onServer
     if (result.isError) {
       const error = refusalText(result)
@@ -328,7 +328,11 @@ function lostLines(calls: readonly ScriptCall[], stderr: string): string[] {
   return ['A refused call ended the run, so what the other calls answered is not returned. `.catch` it, or use `Promise.allSettled`, to keep the rest.']
 }
 
-const keepLines = (calls: readonly ScriptCall[]): string[] => (calls.some(({ onServer }) => onServer === 'read') && !calls.some(({ onServer }) => onServer === 'kept') ? [KEEP_TO_CITE] : [])
+const answerLines = (calls: readonly ScriptCall[]): string[] => {
+  const uses = calls.map(({ onServer }) => onServer)
+  if (!uses.includes('read')) return []
+  return uses.includes('kept') ? [HOW_TO_ANSWER] : [WHAT_TO_KEEP, HOW_TO_ANSWER]
+}
 
 const MOUNTED_ROOTS = [RUN_SKILLS_ROOT, RUN_DESIGN_ROOT]
 
@@ -362,7 +366,7 @@ export async function scriptResult(
     ...(body.stderr ? [`stderr:\n${quoted(body.stderr)}`] : []),
     ...(changing.length > 0 ? [notInAReadingScript(changing)] : undeclaredLines(body)),
     ...(body.status === 'ok' ? [] : lostLines(calls, body.stderr)),
-    ...keepLines(calls),
+    ...answerLines(calls),
     ...designLines(design),
     ...skillLines(mounted),
     ...(handed.length > 0 ? [`files: ${handed.map(fileLine).join('; ')}`] : []),

@@ -2,6 +2,7 @@ import 'server-only'
 
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { ApiError } from '@/lib/api/errors'
+import { configuredAppOrigin } from '@/lib/app-origin'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
 import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
@@ -10,6 +11,8 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import { withTenant } from '@/lib/db/tenant-context'
 import { type ServerQuestion, browseServer, linkedFolders, stageServerFile } from '@/lib/file-server/service'
 import { SERVER_MOUNT, isServerPath } from '@/lib/file-server/wire'
+import { quoteHref } from '@/lib/passage-check/quote-href'
+import { serverHref } from '@/shared/navigation/server-href'
 import type { BackendOperation } from './backend-operations'
 import { otherProjectRefusal, projectUseRefusal, refusal } from './backend-refusal'
 import { said, withRecords } from './discovery-results'
@@ -33,24 +36,34 @@ const pathsOf = ({ path, paths }: Given): string[] => [path, ...(Array.isArray(p
 
 const onServer = (path: unknown): path is string => typeof path === 'string' && isServerPath(path)
 
-export const asksServer = (input: Given): boolean => pathsOf(input).some(onServer) || Array.isArray(input.paths)
+export const asksServer = (input: Given): boolean => pathsOf(input).some(onServer) || Array.isArray(input.paths) || input.changed_since !== undefined
+
+export function withImpliedHow(input: Record<string, unknown>): Record<string, unknown> {
+  if (input.how !== undefined || input.pattern !== undefined || !asksServer(input)) return input
+  const isFile = Array.isArray(input.paths) || /\.[^./ ]{1,5}$/.test(String(input.path ?? ''))
+  return { ...input, how: isFile ? 'read' : 'list' }
+}
 
 export const looksOnServer = (input: Given): boolean => onServer(input.document)
 
 export const asksForMounts = ({ how, path }: Given): boolean => how === 'list' && typeof path === 'string' && path.trim() === '/'
 
+export const ON_SERVER_KEY = 'on_server'
+
 export type ServerUse = 'read' | 'kept'
 
-/** Whether a call read what a file on the server says, or kept one in the project. */
-export function serverUseOf(operation: string, given: unknown): ServerUse | null {
+const saysLines = (answered: unknown): boolean => isRecord(answered) && rowsOf(answered.files).some(({ lines }) => rowsOf(lines).length > 0)
+
+export function serverUseOf(operation: string, given: unknown, answered?: unknown): ServerUse | null {
   const input = isRecord(given) ? given : {}
   if (operation === 'document-upload') return input.as === 'server' ? 'kept' : null
   if (operation === 'document-look') return looksOnServer(input) ? 'read' : null
-  if (operation !== 'files-browse' || !asksServer(input)) return null
+  if (operation !== 'files-browse') return null
+  if (!asksServer(input)) return isRecord(answered) && saysLines(answered[ON_SERVER_KEY]) ? 'read' : null
   return input.how === 'read' || input.output_mode === 'content' ? 'read' : null
 }
 
-const NOT_ALL_ON_SERVER = `\`paths\` reads several files of the office’s server in one call, each a path under ${SERVER_MOUNT}. Read any other document by its own \`path\`.`
+const NOT_ALL_ON_SERVER = `\`paths\` and \`changed_since\` ask the office’s server, each path under ${SERVER_MOUNT}. Read any other document by its own \`path\`, and find newer ones with \`added_since\`.`
 
 const NEEDS_PROJECT = (name: string) => `${name} reaches ${SERVER_MOUNT} for one project, the one its folders are linked to: pass projectId (from project-list).`
 
@@ -89,16 +102,45 @@ const defaultOf = (op: OfServer['op'], key: string): unknown => {
   return isRecord(field) ? field.default : undefined
 }
 
+const LISTED_AT_ONCE = 1000
+
 function questionOf({ op }: OfServer, input: Given): ServerQuestion {
   const asked = Object.entries(input).filter(
     ([key, value]) => !DOOR_ONLY.has(key) && value !== null && value !== undefined && value !== defaultOf(op, key) && !(key === SHELF_WORD && value === 'project'),
   )
-  return { ...Object.fromEntries(asked), how: input.how as ServerQuestion['how'] }
+  const lists = input.how === 'list' || input.how === 'glob'
+  const paths = Array.isArray(input.paths) && input.path === SERVER_MOUNT ? { path: undefined } : {}
+  return { ...(lists ? { limit: LISTED_AT_ONCE } : {}), ...Object.fromEntries(asked), ...paths, how: input.how as ServerQuestion['how'] }
+}
+
+const addressOf = (projectId: string, { path, in_project: filed, text }: Given): string => {
+  const origin = configuredAppOrigin() ?? ''
+  const page = Number(rowsOf(text)[0]?.page ?? 1)
+  if (isRecord(filed) && filed.newer !== true) return origin + quoteHref({ id: String(filed.document_id), projectId }, { page })
+  return `${origin}${serverHref(projectId, String(path))}?page=${page}`
+}
+
+function evenly(input: Given, body: Given, projectId: string): Given {
+  if (!Array.isArray(body.files)) return body
+  const files = rowsOf(body.files)
+  if (input.how === 'read') return { ...body, files: files.map((row) => ({ ...row, text: row.text ?? [], ...(row.problem === 'not_found' ? {} : { url: addressOf(projectId, row) }) })) }
+  return input.output_mode === 'content' ? { ...body, files: files.map((row) => ({ ...row, lines: row.lines ?? [] })) } : body
+}
+
+const HAS_PATTERN_SIGNS = /[|*+?^$\\[\](){}]/
+
+/** Wording that stands nowhere and is written as a pattern is searched as one, unless the call says how it is meant. */
+async function browsed(session: AuthorizedSession, projectId: string, of: OfServer, input: Given): Promise<Given> {
+  const question = questionOf(of, input)
+  const found: Given = await browseServer(session, projectId, question, of.signal)
+  if (question.how !== 'grep' || typeof input.mode === 'string' || found.total !== 0 || !HAS_PATTERN_SIGNS.test(String(input.pattern))) return found
+  const matched: Given | null = await browseServer(session, projectId, { ...question, mode: 'regex' }, of.signal).catch(() => null)
+  return matched && matched.total !== 0 ? { ...matched, mode: 'regex' } : found
 }
 
 export async function askServer(of: OfServer, input: Given): Promise<OperationResult> {
   if (!pathsOf(input).every(onServer)) return refusal(400, 'invalid_input', NOT_ALL_ON_SERVER)
-  const answered = await inProject(of, (session, projectId) => browseServer(session, projectId, questionOf(of, input), of.signal))
+  const answered = await inProject(of, async (session, projectId) => evenly(input, await browsed(session, projectId, of, input), projectId))
   return 'refused' in answered ? answered.refused : { status: 200, ok: true, body: answered.value }
 }
 
@@ -146,7 +188,7 @@ function readOf(how: unknown, body: Given) {
   return { status: found ? 'ok' : 'empty', counts, ...(how === 'grep' && body.complete === false ? { incomplete: true } : {}) }
 }
 
-export function fromServerAnswer(body: Given, asked: Asked): CallToolResult {
-  const text = printServerAnswer(asked, body)
-  return withRecords(said(text, body), { [EVIDENCE_KEY]: text.slice(0, MAX_EVIDENCE_CHARS), read: readOf(asked.call.input.how, body) })
+export function fromServerAnswer(body: Given, asked: Asked, codeRun: boolean): CallToolResult {
+  const text = printServerAnswer(asked, body, !codeRun)
+  return withRecords(said(text, codeRun ? { ...body, result: text } : body), { [EVIDENCE_KEY]: text.slice(0, MAX_EVIDENCE_CHARS), read: readOf(asked.call.input.how, body) })
 }

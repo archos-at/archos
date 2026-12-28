@@ -1,6 +1,6 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
-import { and, desc, eq, lt } from 'drizzle-orm'
+import { and, desc, eq, inArray, lt } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { fileServerKeeps, fileServerKeptFiles, type FileServer, type FileServerKeptFile } from '@/lib/db/schema/file-servers'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -30,6 +30,21 @@ export const keptBefore = ({ organizationId, projectId, pathKey }: KeptPlace): P
       .limit(EARLIER_AT_MOST)
   )
 
+export type KeptNow = Pick<FileServerKeptFile, 'documentId' | 'pathKey' | 'size' | 'modifiedAt'>
+
+export const keptAmong = (organizationId: string, projectId: string, pathKeys: readonly string[]): Promise<KeptNow[]> =>
+  withTenant({ organizationId }, () =>
+    getDb()
+      .select({ documentId: fileServerKeptFiles.documentId, pathKey: fileServerKeptFiles.pathKey, size: fileServerKeptFiles.size, modifiedAt: fileServerKeptFiles.modifiedAt })
+      .from(fileServerKeptFiles)
+      .where(and(eq(fileServerKeptFiles.organizationId, organizationId), eq(fileServerKeptFiles.projectId, projectId), inArray(fileServerKeptFiles.pathKey, [...pathKeys])))
+      .orderBy(desc(fileServerKeptFiles.keptAt), desc(fileServerKeptFiles.id))
+  )
+
+/** As far as a listing tells: the bytes may differ behind the same size and date, and be the same behind another date. */
+export const isAsKept = ({ size, modifiedAt }: KeptNow, now: { size?: number; modified?: string }): boolean =>
+  now.size === size && now.modified !== undefined && Date.parse(now.modified) === modifiedAt.getTime()
+
 export async function recordKept(values: typeof fileServerKeptFiles.$inferInsert): Promise<void> {
   await withTenant({ organizationId: values.organizationId }, () => getDb().insert(fileServerKeptFiles).values(values))
 }
@@ -53,7 +68,6 @@ export async function originOf(organizationId: string, documentId: string): Prom
   return row ?? null
 }
 
-/** True when nobody else is filing this file into this project now. */
 export async function takeHold({ organizationId, projectId, pathKey }: KeptPlace, holder: string, heldUntil: Date, now: Date): Promise<boolean> {
   const rows = await withTenant({ organizationId }, () =>
     getDb()

@@ -13,6 +13,11 @@ describe('a question of files-browse as the server’s tool takes it', () => {
     expect(toolArguments('list', { sort: 'folder' })).toEqual({ sort: 'name' })
   })
 
+  it('gives as many lines around a hit as the server has, when more were asked for', () => {
+    expect(toolArguments('grep', { pattern: 'T04', context: 8 })).toEqual({ pattern: 'T04', context: 3 })
+    expect(toolArguments('grep', { pattern: 'T04', context: 2 })).toEqual({ pattern: 'T04', context: 2 })
+  })
+
   it('takes one page as a number', () => {
     expect(toolArguments('read', { pages: 3 })).toEqual({ pages: '3' })
   })

@@ -9,6 +9,8 @@ import { dataFolder } from '../config/data-folder.ts'
 import { PROGRAM_VERSION } from '../config/product.ts'
 import { type Answer, Network, readJson } from '../link/network.ts'
 import { type Log, noLog } from '../link/log.ts'
+import type { UpdateNews } from '../link/status.ts'
+import { Problem } from '../config/problem.ts'
 import { type Artifact, laterThan, offeredProgram, type Offer, offerSchema, PINNED_KEYS, type ReleaseKeys, Untrusted } from './release.ts'
 import { askForRestart, isSupervised } from './supervised.ts'
 import { folderFor, hasFailed, keepRelease, programOf, tryVersion } from './versions.ts'
@@ -36,19 +38,32 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 let working = false
 let tries = 0
 let notBefore = 0
+let news: UpdateNews | null | undefined
+
+export const updateNews = (): UpdateNews | null | undefined => news
 
 /** Fetched, its signature and hash checked, started once, and only then handed to the supervisor. Never throws: the office keeps what works. */
 export async function updateIfOffered(update: unknown, surroundings: UpdateSurroundings = {}): Promise<UpdateOutcome> {
   const { dataFolder: folder = dataFolder(), log = noLog, version = PROGRAM_VERSION, keys = PINNED_KEYS } = surroundings
   const offered = offerSchema.safeParse(update)
-  if (!offered.success) return 'none'
+  if (!offered.success || !laterThan(offered.data.version, version)) {
+    news = offered.success || update == null ? null : undefined
+    return offered.success ? 'not_later' : 'none'
+  }
   const offer = offered.data
-  if (!isSupervised()) return 'not_here'
-  if (!laterThan(offer.version, version)) return 'not_later'
-  if (hasFailed(folder, offer.version)) return 'failed_before'
+  const tell = (state: UpdateNews['state'], problem: UpdateNews['problem'] = null) => (news = { version: offer.version, state, problem })
+  if (!isSupervised()) {
+    tell('by_hand')
+    return 'not_here'
+  }
+  if (hasFailed(folder, offer.version)) {
+    tell('failed')
+    return 'failed_before'
+  }
   if (working) return 'busy'
   if (Date.now() < notBefore) return 'waiting'
   working = true
+  if (news?.version !== offer.version) tell('coming')
   try {
     await take(offer, { folder, keys })
     log('update.ready', { version: offer.version })
@@ -57,11 +72,20 @@ export async function updateIfOffered(update: unknown, surroundings: UpdateSurro
   } catch (error) {
     notBefore = Date.now() + Math.min(LONGEST_WAIT_MS, FIRST_WAIT_MS * 2 ** tries)
     tries = Math.min(tries + 1, 20)
-    log('update.refused', { version: offer.version, reason: error instanceof Untrusted ? error.message : String((error as NodeJS.ErrnoException).code ?? (error as Error).name) })
+    const { kind, details } = asProblem(error)
+    tell('stuck', { kind, details })
+    log('update.refused', { version: offer.version, problem: kind, ...details })
     return 'refused'
   } finally {
     working = false
   }
+}
+
+function asProblem(error: unknown): Pick<Problem, 'kind' | 'details'> {
+  if (error instanceof Problem) return error
+  if (error instanceof Untrusted) return { kind: 'update_untrusted', details: { reason: error.message } }
+  const { code, name, host } = error as NodeJS.ErrnoException & { host?: string }
+  return { kind: 'update_failed', details: { reason: String(code ?? name), ...(host ? { host } : {}) } }
 }
 
 async function take(offer: Offer, { folder, keys }: { folder: string; keys: ReleaseKeys }): Promise<void> {
@@ -96,7 +120,7 @@ async function get(network: Network, address: URL, redirects = MOST_REDIRECTS): 
   answer.body.resume()
   const { location } = answer.headers
   if (REDIRECTS.has(answer.status) && location && redirects > 0) return get(network, safeAddress(new URL(location, address).href), redirects - 1)
-  throw Object.assign(new Error('download'), { code: `HTTP_${answer.status}` })
+  throw Object.assign(new Error('download'), { code: `HTTP ${answer.status}`, host: address.host })
 }
 
 export async function fetchProgram(answer: Pick<Answer, 'body'>, program: Pick<Artifact, 'bytes' | 'sha256'>, path: string): Promise<void> {

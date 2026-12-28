@@ -5,17 +5,20 @@ import { isFileServerEnabled } from '@/lib/authz/feature-flags'
 import { withTenant } from '@/lib/db/tenant-context'
 import { listChatProjectsAmong } from '@/lib/projects/service'
 import { linkedFolders } from '@/lib/file-server/service'
-import type { LinkedFolder } from '@/lib/file-server/wire'
+import { SERVER_MOUNT, type LinkedFolder } from '@/lib/file-server/wire'
 import { isUuid } from '@/lib/ids'
+import { findBackendOperation } from './backend-operations'
+import type { OperationResult } from './dispatch'
 import { isRecord } from './json-record'
 import type { AgentPrincipal } from './principal'
-import { printServerMounts } from './print'
+import { printServerAnswer, printServerMounts } from './print'
 import { backendReadShape, readGateFor } from './read-gate'
+import { ON_SERVER_KEY, askServer } from './server-files'
+import { serverRecipe } from './server-recipe'
 import { SHELF_WORD } from './shelf-word'
+import type { McpCallContext } from './telemetry'
 
 type Given = Readonly<Record<string, unknown>>
-
-export const ON_SERVER_KEY = 'on_server'
 
 const words = (value: unknown): string | null => (typeof value === 'string' && value.trim() !== '' ? value.trim() : null)
 
@@ -43,28 +46,62 @@ async function mayReach(principal: AgentPrincipal, projectId: string): Promise<b
   return !(await readGateFor(principal).beforeRead(backendReadShape({ name: 'files-browse', domain: 'documents' }), { body: { projectId } }))
 }
 
-/** The folders of the office’s server linked to the project a question was about. Asked beside the question itself and never fails it. */
-export async function askedBeside(principal: AgentPrincipal, name: string, input: Given): Promise<LinkedFolder[]> {
+interface Beside {
+  readonly projectId: string
+  readonly folders: readonly LinkedFolder[]
+  readonly answered?: { readonly input: Given; readonly result: OperationResult }
+}
+
+const NOTHING: Beside = { projectId: '', folders: [] }
+
+const asksAlsoThere = (name: string, { how, stemmed }: Given): boolean => name === 'files-browse' && (how === 'grep' || how === 'glob') && stemmed !== true
+
+/** What the office’s server has for the question about a project’s documents. Asked beside the question itself and never fails it. */
+export async function askedBeside({ principal, signal }: Pick<McpCallContext, 'principal' | 'signal'>, name: string, input: Given): Promise<Beside> {
   const { session } = principal
   try {
-    if (!Object.hasOwn(ASKS_FOR_DOCUMENTS, name) || !isFileServerEnabled(session) || !ASKS_FOR_DOCUMENTS[name](input)) return []
+    if (!Object.hasOwn(ASKS_FOR_DOCUMENTS, name) || !isFileServerEnabled(session) || !ASKS_FOR_DOCUMENTS[name](input)) return NOTHING
     const projectId = projectNamed(name, input) ?? (principal.credential === 'turn' ? (principal.projectId ?? null) : null)
-    if (projectId === null || !isUuid(projectId) || !(await mayReach(principal, projectId))) return []
-    return await withTenant({ organizationId: session.organizationId, userId: session.userId }, async () =>
+    if (projectId === null || !isUuid(projectId) || !(await mayReach(principal, projectId))) return NOTHING
+    const folders = await withTenant({ organizationId: session.organizationId, userId: session.userId }, async () =>
       (await listChatProjectsAmong(session, [projectId])).length === 0 ? [] : linkedFolders(session, projectId)
     )
+    const op = asksAlsoThere(name, input) && folders.length > 0 ? findBackendOperation(name) : undefined
+    if (!op) return { projectId, folders }
+    const there = { ...input, projectId, path: SERVER_MOUNT }
+    const result = await askServer({ op, principal, named: projectId, signal }, there)
+    return result.status === 400 ? { projectId, folders } : { projectId, folders, answered: { input: there, result } }
   } catch (error) {
-    console.warn('[mcp] the office’s server was not named beside', name, error)
-    return []
+    console.warn('[mcp] the office’s server was not asked beside', name, error)
+    return NOTHING
   }
 }
 
-export async function withServerBeside(answer: CallToolResult, asking: Promise<LinkedFolder[]>): Promise<CallToolResult> {
-  const folders = await asking
-  if (folders.length === 0 || answer.isError) return answer
-  const text = printServerMounts(folders)
+const reasonIn = (body: unknown): string => (isRecord(body) && typeof body.error === 'string' ? body.error : 'It did not answer.')
+
+function besideText({ projectId, folders, answered }: Beside, principal: AgentPrincipal, codeRun: boolean): string {
+  if (!answered) return `Not searched here, and most of a project lies there. ${printServerMounts(folders)}\n${serverRecipe(principal, projectId)}`
+  const { input, result } = answered
+  if (!result.ok || !isRecord(result.body)) return `The office’s own server was not searched. ${reasonIn(result.body)}`
+  return `On the office’s own server, the same question:\n${printServerAnswer({ call: { name: 'files-browse', input } }, result.body, !codeRun)}`
+}
+
+const recordsBeside = ({ folders, answered }: Beside, text: string): unknown =>
+  answered?.result.ok ? answered.result.body : { folders: folders.map(({ path, connected, awaySince }) => ({ path, reachable: connected, ...(connected ? {} : { awaySince }) })), next: text }
+
+export async function withServerBeside(answer: CallToolResult, asking: Promise<Beside>, { principal, codeRun }: Pick<McpCallContext, 'principal' | 'codeRun'>): Promise<CallToolResult> {
+  const beside = await asking
+  if (beside.folders.length === 0 || answer.isError) return answer
+  const text = besideText(beside, principal, codeRun === true)
+  const together = (own: string) => `${beside.answered ? 'In the workspace itself:\n' : ''}${own}\n\n${text}`
   const [first, ...rest] = answer.content
-  const content = first?.type === 'text' ? [{ ...first, text: `${first.text}\n\n${text}` }, ...rest] : [...answer.content, { type: 'text' as const, text }]
+  const content = first?.type === 'text' ? [{ ...first, text: together(first.text) }, ...rest] : [...answer.content, { type: 'text' as const, text }]
   const { structuredContent } = answer
-  return { ...answer, content, ...(isRecord(structuredContent) ? { structuredContent: { ...structuredContent, [ON_SERVER_KEY]: folders } } : {}) }
+  if (!isRecord(structuredContent)) return { ...answer, content }
+  const { result } = structuredContent
+  return {
+    ...answer,
+    content,
+    structuredContent: { ...structuredContent, ...(beside.answered && typeof result === 'string' ? { result: together(result) } : {}), [ON_SERVER_KEY]: recordsBeside(beside, text) },
+  }
 }

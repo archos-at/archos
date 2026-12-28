@@ -1,31 +1,36 @@
-import { FILE_SERVER_PLATFORMS, type FileServerInstaller, type FileServerPlatform } from '@/lib/file-server/wire'
+import { FILE_SERVER_PLATFORMS, type FileServerInstaller, type FileServerOffer, type FileServerPlatform } from '@/lib/file-server/wire'
 
-/** What a person calls their server. A NAS runs the program for Linux. */
+/** What a person calls their server. A NAS runs the program in a container. */
 export const SERVER_KINDS = [...FILE_SERVER_PLATFORMS, 'nas'] as const
 export type ServerKind = (typeof SERVER_KINDS)[number]
 export const isServerKind = (value: string): value is ServerKind => SERVER_KINDS.some((kind) => kind === value)
 
-const systemOf = (kind: ServerKind): FileServerPlatform => (kind === 'nas' ? 'linux' : kind)
+export const kindsOffered = ({ installers, containerImage }: FileServerOffer): ServerKind[] =>
+  SERVER_KINDS.filter((kind) => (kind === 'nas' ? containerImage !== null : installers.some(({ system }) => system === kind)))
 
-export const installerFor = (kind: ServerKind, installers: readonly FileServerInstaller[]): FileServerInstaller | null =>
-  installers.find(({ system }) => system === systemOf(kind)) ?? null
+export interface Entrance {
+  code: string
+  workspace: string
+}
 
-const SHA256_CHECK: Readonly<Record<Exclude<ServerKind, 'windows'>, string>> = { macos: 'shasum -a 256 -c -', linux: 'sha256sum -c -', nas: 'sha256sum -c -' }
+const SHA256_CHECK: Readonly<Record<Exclude<FileServerPlatform, 'windows'>, string>> = { macos: 'shasum -a 256 -c -', linux: 'sha256sum -c -' }
 
-export function installLine(kind: ServerKind, { script }: FileServerInstaller): string | null {
-  if (!script) return null
+export function installLine(system: FileServerPlatform, script: NonNullable<FileServerInstaller['script']>, { code, workspace }: Entrance): string {
   const { url, sha256 } = script
   const file = new URL(url).pathname.split('/').at(-1)
-  if (kind === 'windows') {
-    return `iwr '${url}' -OutFile ${file}; if ((Get-FileHash ${file}).Hash -eq '${sha256}') { powershell -ExecutionPolicy Bypass -File .\\${file} }`
+  if (system === 'windows') {
+    return `iwr '${url}' -OutFile ${file}; if ((Get-FileHash ${file}).Hash -eq '${sha256}') { powershell -ExecutionPolicy Bypass -File .\\${file} -Code ${code} -Workspace ${workspace} }`
   }
-  return `curl -fsSLO '${url}' && echo '${sha256}  ${file}' | ${SHA256_CHECK[kind]} && sudo sh ${file}`
+  return `curl -fsSLO '${url}' && echo '${sha256}  ${file}' | ${SHA256_CHECK[system]} && sudo sh ${file} --code ${code} --workspace ${workspace}`
 }
 
-export const opensByDoubleClick = (kind: ServerKind): boolean => kind === 'windows' || kind === 'macos'
-
-/** The machine the person sits at is the best first guess: many small offices sit at their server. */
-export function kindOfThisMachine(userAgent: string): ServerKind {
-  if (/Mac OS X|Macintosh/.test(userAgent) && !/iPhone|iPad/.test(userAgent)) return 'macos'
-  return /Linux/.test(userAgent) && !/Android/.test(userAgent) ? 'linux' : 'windows'
+/** The machine the person sits at where it can open the program, otherwise Windows: that is what most offices' servers run. */
+export function likelyServer(userAgent: string, installers: readonly FileServerInstaller[]): FileServerInstaller | null {
+  const opens = installers.filter(({ href }) => href !== null)
+  const own = /Mac OS X|Macintosh/.test(userAgent) && !/iPhone|iPad/.test(userAgent) ? 'macos' : 'windows'
+  return opens.find(({ system }) => system === own) ?? opens[0] ?? null
 }
+
+export const hostsAsked = (workspace: string, installers: readonly FileServerInstaller[]): string[] => [
+  ...new Set([workspace, ...installers.flatMap(({ script }) => (script ? [script.url] : []))].map((address) => new URL(address).host)),
+]

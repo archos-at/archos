@@ -6,6 +6,7 @@ import { build } from 'esbuild'
 import { nodeHere, nodeLicense } from './node-binaries.mjs'
 
 export const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const FONT = 'fonts/GeneralSans-Variable.woff2'
 const CONTRACT = resolve(APP, '../../contracts/file-server-release.json')
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'))
 
@@ -72,7 +73,7 @@ export async function prepare({ script, licences, out }) {
   const output = join(out, 'file-server.blob')
   writeFileSync(
     config,
-    JSON.stringify({ main: basename(script), output, disableExperimentalSEAWarning: true, execArgvExtension: 'none', assets: { 'LICENSES.txt': licences } }),
+    JSON.stringify({ main: basename(script), output, disableExperimentalSEAWarning: true, execArgvExtension: 'none', assets: { 'LICENSES.txt': licences, [FONT]: join(APP, 'src/config', FONT) } }),
   )
   execFileSync(await nodeHere(), ['--experimental-sea-config', config], { cwd: out, stdio: ['ignore', 'ignore', 'pipe'] })
   rmSync(config)

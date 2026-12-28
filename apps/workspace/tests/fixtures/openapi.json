@@ -11085,7 +11085,7 @@
       "post": {
         "operationId": "server-files-keep",
         "summary": "Keep files of the office’s server in the project",
-        "description": "Keeps up to 50 files of the office’s own server in the project, by the `/server/…` paths files-browse printed, optionally into `folderId`. Take what the answer rests on, not a whole folder. The office’s server keeps its files as they are. Answers per file `status`: `kept`, `already_there` (unchanged since it was kept), `new_version` (it changed on the server) or `failed` with a `reason`; one failure never fails the others. Each has its `documentId`; follow the reading with document-get `view: status`. Needs project:documents:write.",
+        "description": "Keeps files of the office’s own server in the project, by the `/server/…` paths files-browse printed, optionally into `folderId`. For an answer: the one to three it rests on, unasked. More than ten: first show the person the list, each file with its reason, and send `confirmed: true` after their yes. Offers, price lists, contracts, fees, wages and personnel files only when they ask for that very file. The server keeps its files as they are. Answers per file `status`: `kept`, `already_there` (unchanged since it was kept), `new_version` (it changed on the server) or `failed` with a `reason`; one failure never fails the others. Each has its `documentId`; follow the reading with document-get `view: status`. Needs project:documents:write.",
         "tags": [
           "documents"
         ],
@@ -11128,6 +11128,10 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "confirmed": {
+                    "description": "The person has seen the list of these files and said yes. Only for more than ten.",
+                    "const": true
                   }
                 },
                 "required": [
@@ -12164,7 +12168,7 @@
       "post": {
         "operationId": "workspace-search",
         "summary": "Search everything the person may read, with filters",
-        "description": "Searches every shared shelf, or one `shelf` (a project id, `office_shelf` or `personal`), a project’s folder (`folderId`): documents by name, by what ingestion read (type, parties, facts, references, drawing number, revision, scale) and by content with passage and page; also annotations, folders, projects and conversations (`kinds`). `filters.uploaded` `{ from: \"-7d\" }` is what came lately, `uploadedBy: [\"me\"]` the person’s own; `days` answers the day it began. `sort` orders like a drawing register, `facets` counts per value, `cursor` pages one kind. Read the document before quoting a passage.",
+        "description": "Searches every shared shelf, or one `shelf` (a project id, `office_shelf` or `personal`), a project’s folder (`folderId`): documents by name, by what ingestion read (type, parties, facts, references, drawing number, revision, scale) and by content with passage and page; also annotations, folders, projects and conversations (`kinds`). `filters.uploaded` `{ from: \"-7d\" }` is what came lately, `uploadedBy: [\"me\"]` the person’s own; `days` answers the day it began. `sort` orders like a drawing register, `facets` counts per value, `cursor` pages one kind. Read the document before quoting a passage. It does not search the office’s own file server: files-browse `grep` under `/server/` does.",
         "tags": [
           "documents"
         ],
@@ -15680,7 +15684,6 @@
                   },
                   "folder": {
                     "type": "string",
-                    "minLength": 1,
                     "maxLength": 4000
                   }
                 },
@@ -15759,7 +15762,6 @@
                   },
                   "folder": {
                     "type": "string",
-                    "minLength": 1,
                     "maxLength": 4000
                   }
                 },

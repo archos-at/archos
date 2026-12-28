@@ -13,7 +13,8 @@ import { ApiError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { FakeProgram, type Send } from './testing/program'
 import { storedFiles } from './testing/stored-files'
-import type { KeptFile } from './wire'
+import type { ServerQuestion } from './service'
+import type { InProject, KeptFile } from './wire'
 
 const access = vi.hoisted(() => ({ closed: false, strangers: new Set<string>() }))
 vi.mock('next/server', async (original) => ({ ...(await original<object>()), connection: async () => undefined }))
@@ -42,6 +43,8 @@ vi.mock('@/lib/files/declaration', async (original) => ({ ...(await original<obj
 vi.mock('@/lib/authz/folder-access', async (original) => ({ ...(await original<object>()), clearanceOf: async () => ({ levels: {}, seesEverything: true }) }))
 const recordAuditEvent = vi.hoisted(() => vi.fn(async (_event: { action: string; metadata?: Record<string, unknown> }) => undefined))
 vi.mock('@/lib/audit/service', async (original) => ({ ...(await original<object>()), recordAuditEvent, recordAuditEventOrThrow: recordAuditEvent, recordAuditEventAfterCommit: () => undefined }))
+
+vi.mock('./release', async (original) => ({ ...(await original<object>()), openInstaller: async () => ({ body: new Response('program').body, bytes: 7, extension: '.exe' }) }))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_file_server_${Date.now()}`
@@ -213,6 +216,19 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       for (let guess = 0; guess < 8; guess += 1) tried.push((await new FakeProgram(send).connect('7K3QD-M9XTB-4RWHZ-P2VCE')).status)
       expect(tried.slice(0, 5)).toEqual([401, 401, 401, 401, 401])
       expect(tried.at(-1)).toBe(429)
+    })
+
+    it('puts a code of its own into the name of each downloaded program, and both connect', async () => {
+      const names = []
+      for (let download = 0; download < 2; download += 1) {
+        const answer = await connection.downloadInstaller(ADMIN, 'windows', new AbortController().signal)
+        expect([await answer.text(), answer.headers.get('content-length'), answer.headers.get('cache-control')]).toEqual(['program', '7', 'private, no-store'])
+        names.push(answer.headers.get('content-disposition')!)
+      }
+      const codes = names.map((name) => /filename="[A-Z]+-Server-([0-9A-Z]{5}(?:-[0-9A-Z]{5}){3})\.exe"/.exec(name)![1])
+      expect(new Set(codes).size).toBe(2)
+      for (const code of codes) expect((await new FakeProgram(send).connect(code)).status).toBe(200)
+      expect((await refusalOf(connection.downloadInstaller(ANNA, 'windows', new AbortController().signal))).status).toBe(403)
     })
 
     it('is only for administrators, and off without the flag', async () => {
@@ -607,7 +623,7 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
 
   describe('keeping', () => {
     it('files it once, answers the same document again, and files a change as its next version', async () => {
-      const { program } = await linked()
+      const { program, serverId } = await linked()
       const [first] = await keep(ANNA, SECTION)
       expect(first).toMatchObject({ path: SECTION, status: 'kept', name: 'S-101_D.pdf', documentId: expect.any(String) })
       const { documentId } = first
@@ -623,8 +639,40 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       const versions = await execute(sql`SELECT version_id, sha256 FROM file_server_kept_files WHERE document_id = ${documentId}`)
       expect(versions).toHaveLength(2)
       const { serverOriginOf } = await import('./server-origin')
-      expect(await serverOriginOf(ORG, documentId!)).toMatchObject({ serverName: 'SRV-BUERO', path: `${LINDENGASSE}/Pläne/S-101_D.pdf`, modified: '2026-12-02T08:00:00.000Z', keptBy: ANNA.userId, versionId: expect.any(String) })
+      const origin = () => withTenant({ organizationId: ORG, userId: ANNA.userId }, () => serverOriginOf(ANNA, { id: documentId!, projectId }))
+      expect(await origin()).toMatchObject({ serverName: 'SRV-BUERO', path: `${LINDENGASSE}/Pläne/S-101_D.pdf`, at: SECTION, modified: '2026-12-02T08:00:00.000Z', keptBy: ANNA.userId, versionId: expect.any(String) })
       expect(stored.staged()).toBe(0)
+      await connection.unlinkFolder(ADMIN, projectId, { serverId, folder: LINDENGASSE })
+      expect(await origin()).toMatchObject({ path: `${LINDENGASSE}/Pläne/S-101_D.pdf`, at: null })
+    })
+
+    it('is said on every row of the file, to everybody who sees the document, with a newer state on the server, until the document is gone', async () => {
+      const { program } = await linked()
+      const said = async (session: AuthorizedSession, question: ServerQuestion) => {
+        const answer = await service.browseServer(session, projectId, question)
+        const rows = (answer.entries ?? answer.files) as { path: string; in_project?: InProject }[]
+        return rows.flatMap(({ path, in_project }) => (in_project ? [{ path, in_project }] : []))
+      }
+      const looks: ServerQuestion[] = [
+        { how: 'list', path: '/server/2024_017 Lindengasse/Pläne' },
+        { how: 'glob', pattern: '**/*.pdf' },
+        { how: 'grep', pattern: 'Index D' },
+        { how: 'read', paths: [SECTION, '/server/2024_017 Lindengasse/weg.pdf'] },
+      ]
+      for (const look of looks) expect(await said(ANNA, look)).toEqual([])
+      const [{ documentId }] = await keep(ANNA, SECTION)
+      const checked = () => execute(sql`UPDATE documents SET screening_outcome = 'clean', screened_hash = content_hash WHERE id = ${documentId}`)
+      expect(await said(ANNA, looks[0])).toHaveLength(1)
+      expect(await said(BEN, looks[0])).toEqual([])
+      await checked()
+      for (const look of looks) expect(await said(BEN, look)).toEqual([{ path: SECTION, in_project: { document_id: documentId, newer: false } }])
+      program.write(`${LINDENGASSE}/Pläne/S-101_D.pdf`, 'Schnitt A-A, Index D, korrigiert', '2026-12-02T08:00:00.000Z')
+      expect(await said(BEN, looks[0])).toEqual([{ path: SECTION, in_project: { document_id: documentId, newer: true } }])
+      await keep(BEN, SECTION)
+      await checked()
+      expect(await said(ANNA, looks[0])).toEqual([{ path: SECTION, in_project: { document_id: documentId, newer: false } }])
+      await execute(sql`DELETE FROM documents WHERE id = ${documentId}`)
+      expect(await said(ANNA, looks[0])).toEqual([])
     })
 
     it('makes one document when two people keep the same file at once', async () => {

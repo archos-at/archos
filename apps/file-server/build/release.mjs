@@ -7,11 +7,12 @@ import { APP } from './bundle.mjs'
 const contract = JSON.parse(readFileSync(join(APP, '../../contracts/file-server-release.json'), 'utf8'))
 const { values: options } = parseArgs({
   options: {
-    /** The folder `build.mjs` wrote. */
     from: { type: 'string', default: join(APP, 'dist') },
     /** Where everything of this release will lie, release.json among it. */
     address: { type: 'string' },
     commit: { type: 'string' },
+    /** Where a NAS loads the container image of this version from, `ghcr.io/owner/file-server:1.2.3`. */
+    image: { type: 'string' },
     'key-id': { type: 'string', default: contract.keyId },
   },
 })
@@ -50,13 +51,13 @@ function script(system, file, text) {
 }
 const windows = programs.find(({ system }) => system === 'windows')
 if (windows) script('windows', `install-${version}.ps1`, filled(template('install.ps1'), { VERSION: version, ADDRESS: address, WINDOWS_FILE: windows.file, WINDOWS_SHA256: windows.sha256 }))
-const unixes = programs.filter(({ system }) => system !== 'windows')
+const unixes = programs.filter(({ kind, system }) => kind === 'program' && system !== 'windows')
 if (unixes.length > 0) {
   const cases = unixes.map(({ system, arch, file, sha256 }) => `    ${system}-${arch}) file='${file}' expected='${sha256}' ;;`).join('\n')
   script('linux', `install-${version}.sh`, filled(template('install.sh'), { VERSION: version, ADDRESS: address, PROGRAMS: cases }))
 }
 
-const manifest = { schema: contract.schema, version, commit: options.commit, publishedAt: new Date().toISOString().replace(/\.\d+Z$/, 'Z'), artifacts: [...programs, ...scripts] }
+const manifest = { schema: contract.schema, version, commit: options.commit, ...(options.image ? { image: options.image } : {}), publishedAt: new Date().toISOString().replace(/\.\d+Z$/, 'Z'), artifacts: [...programs, ...scripts] }
 const payload = Buffer.from(JSON.stringify(manifest, null, 2))
 const signature = sign('sha256', payload, { key: createPrivateKey(pem), dsaEncoding: 'ieee-p1363' }).toString('base64')
 writeFileSync(join(out, 'release.json'), `${JSON.stringify({ keyId: options['key-id'], payload: payload.toString('base64'), signature }, null, 2)}\n`)

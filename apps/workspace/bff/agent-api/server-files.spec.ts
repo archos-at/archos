@@ -18,6 +18,7 @@ vi.mock('@/lib/file-server/service', () => ({
   readServerFile: vi.fn(),
   stageServerFile: vi.fn(),
   keepServerFiles: vi.fn(),
+  manyInOneGo: vi.fn(async () => null),
   saveToServer: vi.fn(),
 }))
 vi.mock('./conversation-audience', async (importOriginal) => ({
@@ -33,7 +34,7 @@ import { AGENT_KIND } from '@/lib/agent-kind'
 import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
-import { browseServer, linkedFolders, stageServerFile } from '@/lib/file-server/service'
+import { browseServer, linkedFolders, manyInOneGo, stageServerFile } from '@/lib/file-server/service'
 import { BACKEND_OPERATIONS, type BackendOperation, callBackendOperation } from './backend-operations'
 import { type ConversationAudience, READ_REFUSALS, conversationAudienceOf } from './conversation-audience'
 import { runBackendOperation, runOperation } from './discovery'
@@ -42,12 +43,14 @@ import { NOT_ALLOWED } from './first-words'
 import { proposeOperation } from './operation-proposals'
 import type { AgentPrincipal } from './principal'
 import { sharedConversationReadRefusal } from './read-gate'
+import { HOW_TO_ANSWER, WHAT_TO_KEEP } from './print'
 import { recordOperationCalled } from './telemetry'
 import { doorCall } from './testing/door-call'
-import { OFFICE_FOLDER, PROMISE, SCAN, linkedFolder, nothingLinked, officeAnswer, serverAway } from './testing/office-server'
+import { OFFICE_FOLDER, PROMISE, SCAN, TEXT, linkedFolder, nothingLinked, officeAnswer, serverAway } from './testing/office-server'
 
 const PROJECT = '0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11'
 const OTHER_PROJECT = '3f2b8c1e-5d47-4a90-8b6e-2c1d9e7f0a34'
+const KEPT = '8a1f0c2d-6b3e-4f57-9c80-1d2e3f4a5b6c'
 const LISTED = '/project/  3 documents\n/office/  8 documents'
 
 const FILES_BROWSE = BACKEND_OPERATIONS.find(({ name }) => name === 'files-browse') as BackendOperation
@@ -134,22 +137,99 @@ describe('files-browse under /server/', () => {
     expect(shown).toContain(`Not searched, 1 file holds no text (scans, drawings), only document-look tells what they say: "${SCAN}".`)
   })
 
+  it('searches a pattern that stands nowhere as wording as the pattern it is, and says so', async () => {
+    const none = { files: [], total: 0, complete: true }
+    const answers = (question: { mode?: unknown; how: string }) => (question.mode === 'regex' ? officeAnswer('grep', []) : none) as never
+    vi.mocked(browseServer).mockImplementation(async (_session, _project, question) => answers(question))
+    const ask = (over: object) => browse(outside(), { projectId: PROJECT, how: 'grep', path: '/server/', pattern: 'floor|slab', ...over })
+
+    expect(text(await ask({}))).toContain('so it was searched as a pattern. 1 file holds it.')
+    expect(askedOf().map(({ question }) => question.mode)).toEqual([undefined, 'regex'])
+    expect(text(await ask({ mode: 'exact' }))).toContain('No file holds it.')
+    expect(text(await ask({ pattern: 'floor' }))).toContain('No file holds it.')
+    expect(browseServer).toHaveBeenCalledTimes(4)
+  })
+
   it('reads several files at once and says what to do with one that holds no text', async () => {
     const shown = text(await browse(outside(), { projectId: PROJECT, how: 'read', paths: [PROMISE, SCAN] }))
 
     expect(askedOf()[0].question).toEqual({ how: 'read', paths: [PROMISE, SCAN] })
     expect(shown).toContain('2 files.')
     expect(shown).toContain('look at it with document-look')
-    expect(shown).toContain('keep the few files the answer rests on with document-upload `as: server`')
+    expect(shown).toContain(WHAT_TO_KEEP)
+    expect(shown).toContain(HOW_TO_ANSWER)
   })
 
-  it('says which folder to ask alone, and which files were searched only at their beginning', async () => {
+  it('gives every file it read the address that opens it: the one kept in the project, or the server’s own', async () => {
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://office.example.test')
+    const newer = `${OFFICE_FOLDER}/Plans/S-101 é.pdf`
+    vi.mocked(browseServer).mockResolvedValue({
+      files: [
+        { path: PROMISE, text: [{ page: 3, text: TEXT }], in_project: { document_id: KEPT, newer: false } },
+        { path: newer, text: [{ page: 1, text: 'Index D' }], in_project: { document_id: KEPT, newer: true } },
+        { path: SCAN, problem: 'no_text' },
+        { path: `${OFFICE_FOLDER}/gone.pdf`, problem: 'not_found' },
+      ],
+    } as never)
+
+    const { structuredContent, content } = await browse(outside(), { projectId: PROJECT, how: 'read', paths: [PROMISE, newer, SCAN] })
+
+    const { files } = structuredContent as { files: { url?: string; text: unknown[] }[] }
+    expect(files.map(({ url }) => url?.replace(/^https?:\/\/[^/]+/, ''))).toEqual([
+      `/app/projects/${PROJECT}/files?doc=${KEPT}&page=3`,
+      `/app/projects/${PROJECT}/files/server/2019%20School/Plans/S-101%20%C3%A9.pdf?page=1`,
+      `/app/projects/${PROJECT}/files/server/2019%20School/Permits/Permit.pdf?page=1`,
+      undefined,
+    ])
+    expect(files.map(({ text }) => text.length)).toEqual([1, 1, 0, 0])
+    const shown = text({ content })
+    expect(shown).toContain(' | in the project | ')
+    expect(shown).toContain(' | in the project, this one is newer | ')
+  })
+
+  it('says which pages of a file it read are scans', async () => {
+    vi.mocked(browseServer).mockResolvedValue({ files: [{ path: PROMISE, pages: 4, text: [{ page: 3, text: TEXT }], without_text: [1, 2] }] } as never)
+    expect(text(await browse(outside(), { projectId: PROJECT, how: 'read', path: PROMISE }))).toContain('Pages 1, 2 hold no text here (scan or drawing): document-look shows them.')
+  })
+
+  it('takes a path without `how`: a file is read, a folder listed', async () => {
+    for (const input of [{ path: PROMISE }, { path: OFFICE_FOLDER }, { path: '/server/', paths: [PROMISE] }]) {
+      await runOperation({ principal: outside() }, 'files-browse', Object.assign({ projectId: PROJECT }, input) as object)
+    }
+    expect(askedOf().map(({ question }) => question)).toEqual([
+      { how: 'read', path: PROMISE },
+      { how: 'list', path: OFFICE_FOLDER, limit: 1000 },
+      { how: 'read', paths: [PROMISE] },
+    ])
+  })
+
+  it('asks the server what changed since a day', async () => {
+    await browse(outside(), { projectId: PROJECT, how: 'list', path: '/server/', changed_since: '2026-12-01' })
+    expect(askedOf()[0].question).toEqual({ how: 'list', path: '/server/', changed_since: '2026-12-01', limit: 1000 })
+  })
+
+  it('says a folder once above its files where that is shorter', async () => {
+    const files = ['S-101_C.pdf', 'S-101_D.pdf', 'S-102_A.pdf'].map((name) => ({ path: `${OFFICE_FOLDER}/Plans/${name}`, size: 1024, modified: '2024-03-12T08:00:00Z' }))
+    vi.mocked(browseServer).mockResolvedValue({ files, total: 3, complete: true } as never)
+    const shown = text(await browse(outside(), { projectId: PROJECT, how: 'glob', path: '/server/', pattern: '*.pdf' }))
+    expect(shown.split(`${OFFICE_FOLDER}/Plans/`)).toHaveLength(2)
+    expect(shown).toContain(`"${OFFICE_FOLDER}/Plans/"\n"S-101_C.pdf" | 1.0 KiB | 2024-03-12\n"S-101_D.pdf"`)
+  })
+
+  it('says which folder to ask alone, and which files were searched only in part', async () => {
     vi.mocked(browseServer).mockResolvedValue({ files: [], total: 40, complete: false, cut_short: ['/server/Archive'], partly_read: { count: 1, paths: ['/server/Plans/log.txt'] } })
 
     const shown = text(await browse(outside(), { projectId: PROJECT, how: 'grep', path: '/server/', pattern: 'door' }))
 
     expect(shown).toContain('"/server/Archive" has more than fits here')
-    expect(shown).toContain('1 very long file: "/server/Plans/log.txt"')
+    expect(shown).toContain('Searched only in part, 1 file has pages that are scans or could not be read; read it to see which: "/server/Plans/log.txt".')
+  })
+
+  it('names what holds no text by folder, so that a long list stays short', async () => {
+    const scans = [1, 2, 3].map((number) => `${OFFICE_FOLDER}/Site/Report ${number}.pdf`)
+    vi.mocked(browseServer).mockResolvedValue({ files: [], total: 0, complete: true, without_text: { count: 4, paths: [...scans, SCAN] } } as never)
+    const shown = text(await browse(outside(), { projectId: PROJECT, how: 'grep', path: '/server/', pattern: 'floor' }))
+    expect(shown).toContain(`"${OFFICE_FOLDER}/Site/": "Report 1.pdf", "Report 2.pdf", "Report 3.pdf"; "${SCAN}".`)
   })
 
   it('names the folder that did not answer, and why', async () => {
@@ -174,7 +254,8 @@ describe('files-browse under /server/', () => {
   it('resolves in a script to the answer itself', async () => {
     const result = await browse(outside(), { projectId: PROJECT, how: 'grep', path: OFFICE_FOLDER, pattern: 'floor' }, true)
 
-    expect(result.structuredContent).toEqual(officeAnswer('grep', []))
+    expect(result.structuredContent).toEqual({ ...officeAnswer('grep', []), result: text(result) })
+    expect(text(result)).not.toContain(HOW_TO_ANSWER)
   })
 
   it('says why it cannot, in the words of the server', async () => {
@@ -194,7 +275,7 @@ describe('files-browse under /server/', () => {
     const mixed = await browse(outside(), { projectId: PROJECT, how: 'read', paths: [PROMISE, '/project/Report.pdf'] })
 
     expect(text(noProject)).toContain('pass projectId')
-    expect(text(mixed)).toContain('each a path under /server/')
+    expect(text(mixed)).toContain('each path under /server/')
     expect(browseServer).not.toHaveBeenCalled()
   })
 
@@ -332,6 +413,21 @@ describe('keeping a file in the project', () => {
 
     expect(result.isError).toBeFalsy()
     expect(proposeOperation).not.toHaveBeenCalled()
+    expect(callOperation).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for the person’s yes before it fills a project, and runs with it', async () => {
+    vi.mocked(manyInOneGo).mockResolvedValue(14)
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: { files: [] } })
+
+    const asked = await runOperation({ principal: outside() }, ...keep)
+    expect(asked.isError).toBe(true)
+    expect(text(asked)).toContain('that would be 14 files at once')
+    expect(text(asked)).toContain('"confirmed": true')
+    expect(callOperation).not.toHaveBeenCalled()
+
+    const confirmed = await runOperation({ principal: outside() }, ...doorCall('server-files-keep', { params: { id: PROJECT }, body: { paths: [PROMISE], confirmed: true } }))
+    expect(confirmed.isError).toBeFalsy()
     expect(callOperation).toHaveBeenCalledTimes(1)
   })
 })

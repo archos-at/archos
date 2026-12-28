@@ -73,16 +73,16 @@ import { ONBOARDING_GUIDE_URI, offersOnboardingGuide, registerOnboardingGuide } 
 
 export const MCP_INSTRUCTIONS = [
   `${PRODUCT_NAME} is the workspace for architects: a planning office runs its projects and processes in it, and ${PRODUCT_NAME}, the agent, is a colleague in that office.`,
-  'Through this server you act for the signed-in person, with exactly the rights they have.',
-  `${GUIDE_URI} says how the workspace fits together and how ids flow, ${GLOSSARY_URI} what the office’s German words mean.`,
+  'Through this server you act for the signed-in person, with their rights.',
+  `${GUIDE_URI} says how the workspace fits together, ${GLOSSARY_URI} what the office’s German words mean.`,
   'project-list with `nameContains` finds a project, search-operations everything else.',
   'People write pages here. A Notion page moves over as a page, never a file: document-upload `as: page` with the text as it came.',
   "Skills (office procedures; PowerPoint, Word, Excel, PDF) are at skill://<name>/SKILL.md, or skill-get `view: search`: load the one for the work.",
-  'Ask the person before a destructive operation. If nothing fits what they asked for, say so and call report-missing-operation.',
-  IDEMPOTENCY_KEY_DESCRIPTION,
+  'Ask the person before a destructive operation. If nothing fits, say so and call report-missing-operation.',
+  'Every write takes a top-level `idempotencyKey`, a fresh UUID per intended write; the same call with the same key changes nothing.',
 ].join(' ') + `\n\n${CAPABILITY_LIST}`
 
-export const OFFICE_SERVER_INSTRUCTION = 'files-browse `/server/`: the office’s server. Keep what you cite: document-upload `as: server`.'
+export const OFFICE_SERVER_INSTRUCTION = 'Most of a project lies on the office’s own server: `tools.files_browse({ projectId, path: "/server/", how: "grep", pattern })`. The office wants the one to three files an answer rests on kept in the project, unasked: document-upload `as: server`. Its last line names them.'
 
 export const CODE_MODE_FIRST = `More than one call? Write one ${SCRIPT_READ} or ${SCRIPT_RUN} script.`
 

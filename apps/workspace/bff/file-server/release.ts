@@ -1,17 +1,22 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
-import { NotFoundError } from '@/lib/api/errors'
+import { NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
 import { artifactFields, manifestFields, signedReleases, type ReleaseSource, type SignedRelease } from '@/lib/signed-release/release'
 import { isLaterVersion } from '@/lib/signed-release/versions'
 import { FILE_SERVER_RELEASE_KEYS } from './release-keys'
-import { FILE_SERVER_PLATFORMS, type FileServerInstaller, type FileServerPlatform, type ProgramUpdate } from './wire'
+import { FILE_SERVER_PLATFORMS, type FileServerOffer, type FileServerPlatform, type ProgramUpdate } from './wire'
 
 const fileFields = { system: z.enum(FILE_SERVER_PLATFORMS), ...artifactFields }
+const builtFields = { arch: z.enum(['x64', 'arm64']), ...fileFields }
 const manifestSchema = z.object({
   ...manifestFields,
+  image: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9.:-]*(?:\/[a-z0-9][a-z0-9._-]*)+:[A-Za-z0-9._-]+$/)
+    .optional(),
   artifacts: z
-    .array(z.discriminatedUnion('kind', [z.object({ kind: z.literal('program'), arch: z.enum(['x64', 'arm64']), ...fileFields }), z.object({ kind: z.literal('script'), ...fileFields })]))
+    .array(z.discriminatedUnion('kind', [z.object({ kind: z.literal('program'), ...builtFields }), z.object({ kind: z.literal('app'), ...builtFields }), z.object({ kind: z.literal('script'), ...fileFields })]))
     .min(1)
     .max(20),
 })
@@ -31,11 +36,16 @@ export async function offeredUpdate(runs: string, source?: ReleaseSource): Promi
   return release && updateFor(release, runs)
 }
 
-const PREFERRED_ARCH: Readonly<Record<FileServerPlatform, 'x64' | 'arm64'>> = { windows: 'x64', macos: 'arm64', linux: 'x64' }
+/** What opens on a double-click: on Windows the program itself, on a Mac an app around it. */
+const OPENS: Partial<Record<FileServerPlatform, { kind: 'program' | 'app'; arch: 'x64' | 'arm64' }>> = {
+  windows: { kind: 'program', arch: 'x64' },
+  macos: { kind: 'app', arch: 'arm64' },
+}
 
-function programFor({ artifacts }: ReleaseManifest, system: FileServerPlatform): Artifact | undefined {
-  const programs = artifacts.filter((one) => one.kind === 'program' && one.system === system)
-  return programs.find((one) => one.kind === 'program' && one.arch === PREFERRED_ARCH[system]) ?? programs[0]
+function openedOn({ artifacts }: ReleaseManifest, system: FileServerPlatform): Artifact | undefined {
+  const wanted = OPENS[system]
+  const here = artifacts.flatMap((one) => (one.kind !== 'script' && one.system === system && one.kind === wanted?.kind ? [one] : []))
+  return here.find(({ arch }) => arch === wanted?.arch) ?? here[0]
 }
 
 /** The script for Linux serves macOS too. */
@@ -44,25 +54,54 @@ const scriptFor = ({ artifacts }: ReleaseManifest, system: FileServerPlatform): 
 
 const besides = (address: URL, { file }: Artifact): string => new URL(file, address).href
 
-export async function listInstallers(source?: ReleaseSource): Promise<FileServerInstaller[]> {
+export async function currentOffer(source?: ReleaseSource): Promise<FileServerOffer> {
   const release = await currentRelease(source)
-  if (!release) return []
+  if (!release) return { installers: [], containerImage: null }
   const { address, manifest } = release
-  return FILE_SERVER_PLATFORMS.filter((system) => programFor(manifest, system)).map((system) => {
+  const installers = FILE_SERVER_PLATFORMS.map((system) => {
     const script = scriptFor(manifest, system)
     return {
       system,
       version: manifest.version,
-      href: `/api/file-server/installer/${system}`,
+      href: openedOn(manifest, system) ? `/api/file-server/installer/${system}` : null,
       script: script ? { url: besides(address, script), sha256: script.sha256 } : null,
     }
+  }).filter(({ href, script }) => href ?? script)
+  return { installers, containerImage: manifest.image ?? null }
+}
+
+/** Passes on what arrives and hashes it. The last piece waits for the proof, so another file never ends up complete. */
+function proven({ sha256, bytes }: Artifact): TransformStream<Uint8Array, Uint8Array> {
+  const hash = createHash('sha256')
+  let seen = 0
+  let held: Uint8Array | null = null
+  return new TransformStream({
+    transform(piece, controller) {
+      hash.update(piece)
+      seen += piece.byteLength
+      if (held) controller.enqueue(held)
+      held = piece
+    },
+    flush(controller) {
+      if (seen !== bytes || hash.digest('hex') !== sha256) return controller.error(new Error('The downloaded program is not the one that was released.'))
+      if (held) controller.enqueue(held)
+    },
   })
 }
 
-export async function installerAddress(system: string, source?: ReleaseSource): Promise<string> {
+export interface OpenedInstaller {
+  body: ReadableStream<Uint8Array>
+  bytes: number
+  extension: string
+}
+
+export async function openInstaller(system: string, signal: AbortSignal, source: ReleaseSource = {}): Promise<OpenedInstaller> {
   const known = FILE_SERVER_PLATFORMS.find((one) => one === system)
   const release = known ? await currentRelease(source) : null
-  const program = known && release ? programFor(release.manifest, known) : undefined
-  if (!release || !program) throw new NotFoundError('There is no program for this system yet.')
-  return besides(release.address, program)
+  const file = known && release ? openedOn(release.manifest, known) : undefined
+  if (!release || !file) throw new NotFoundError('There is no program for this system yet.')
+  const { fetcher = fetch } = source
+  const answer = await fetcher(besides(release.address, file), { signal, cache: 'no-store' }).catch(() => null)
+  if (!answer?.ok || !answer.body) throw new ServiceUnavailableError('The program could not be fetched just now. Try again shortly.')
+  return { body: answer.body.pipeThrough(proven(file)), bytes: file.bytes, extension: file.file.slice(file.file.lastIndexOf('.')) }
 }

@@ -1,26 +1,29 @@
 /**
  * @vitest-environment node
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/db/tenant-context', () => ({ withTenant: vi.fn((_tenant: unknown, run: () => unknown) => run()) }))
 vi.mock('@/lib/projects/service', () => ({ listChatProjectsAmong: vi.fn() }))
-vi.mock('@/lib/file-server/service', () => ({ linkedFolders: vi.fn() }))
+vi.mock('@/lib/authz/projects', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/authz/projects')>()), requireProjectAccess: vi.fn() }))
+vi.mock('@/lib/file-server/service', () => ({ linkedFolders: vi.fn(), browseServer: vi.fn() }))
 const gate = vi.hoisted(() => ({ beforeRead: vi.fn(async (): Promise<string | null> => null) }))
 vi.mock('./read-gate', () => ({ readGateFor: () => gate, backendReadShape: (op: object) => op }))
 
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { linkedFolders } from '@/lib/file-server/service'
+import { BadRequestError } from '@/lib/api/errors'
+import { browseServer, linkedFolders } from '@/lib/file-server/service'
 import { listChatProjectsAmong } from '@/lib/projects/service'
 import type { AgentPrincipal } from './principal'
 import { askedBeside, withServerBeside } from './server-beside'
-import { linkedFolder } from './testing/office-server'
+import { serverRecipe } from './server-recipe'
+import { OFFICE_FOLDER, PROMISE, TEXT, linkedFolder, officeAnswer, serverAway } from './testing/office-server'
 
 const PROJECT = '0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11'
 const OTHER = '3f2b8c1e-5d47-4a90-8b6e-2c1d9e7f0a34'
 
 const person = (over: object = {}) =>
-  ({ credential: 'person', session: { userId: 'user_1', organizationId: 'org_1', featureFlags: ['file-server'] } as unknown as AuthorizedSession, ...over }) as unknown as AgentPrincipal
+  ({ credential: 'person', door: 'office', session: { userId: 'user_1', organizationId: 'org_1', featureFlags: ['file-server'] } as unknown as AuthorizedSession, ...over }) as unknown as AgentPrincipal
 
 const answer = { content: [{ type: 'text' as const, text: 'No hits.' }], structuredContent: { sections: {} } }
 const textOf = (result: { content: unknown[] }) => (result.content[0] as { text: string }).text
@@ -30,20 +33,29 @@ beforeEach(() => {
   gate.beforeRead.mockResolvedValue(null)
   vi.mocked(listChatProjectsAmong).mockImplementation(async (_session, ids) => ids.map((id) => ({ id })) as never)
   vi.mocked(linkedFolders).mockResolvedValue([linkedFolder()])
+  vi.mocked(browseServer).mockImplementation(async (_session, _project, { how }) => officeAnswer(how, []) as never)
 })
+
+const beside = (name: string, input: object, principal = person(), codeRun = false) => {
+  const ctx = { principal, ...(codeRun ? { codeRun: true as const } : {}) }
+  return withServerBeside(answer, askedBeside(ctx, name, { ...input }), ctx)
+}
+const foldersBeside = async (name: string, input: object, principal = person()) => (await askedBeside({ principal }, name, { ...input })).folders
 
 describe('the office’s server, named beside an answer about the workspace', () => {
   it.each([
     ['workspace-search', { query: 'floor load', shelf: PROJECT }],
     ['knowledge-search', { query: 'floor load', projectId: PROJECT }],
     ['document-list', { q: 'floor', shelf: PROJECT }],
-    ['files-browse', { how: 'grep', pattern: 'floor', projectId: PROJECT }],
+    ['files-browse', { how: 'list', projectId: PROJECT }],
     ['project-get', { id: PROJECT }],
-  ])('names the linked folders of the project after %s', async (name, input) => {
-    const shown = await withServerBeside(answer, askedBeside(person(), name, input))
+  ])('names the linked folders of the project after %s, with the script that looks there', async (name, input) => {
+    const shown = await beside(name, input)
     expect(textOf(shown)).toMatch(/^No hits\.\n\nNot searched here/)
-    expect(textOf(shown)).toContain(linkedFolder().path)
-    expect(shown.structuredContent).toEqual({ sections: {}, on_server: [linkedFolder()] })
+    expect(textOf(shown)).toContain(`"${OFFICE_FOLDER}" | "OFFICE-NAS" | reachable`)
+    expect(textOf(shown)).toContain(serverRecipe(person(), PROJECT))
+    expect(shown.structuredContent).toEqual({ sections: {}, on_server: { folders: [{ path: OFFICE_FOLDER, reachable: true }], next: expect.stringContaining('Not searched here') } })
+    expect(browseServer).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -55,29 +67,93 @@ describe('the office’s server, named beside an answer about the workspace', ()
     ['a question about the server itself', 'files-browse', { how: 'grep', pattern: 'floor', path: '/server/', projectId: PROJECT }],
     ['a folder of the project', 'files-browse', { how: 'grep', pattern: 'floor', path: '/project/Plans', projectId: PROJECT }],
   ])('leaves %s alone', async (_what, name, input) => {
-    expect(await askedBeside(person(), name, input)).toEqual([])
+    expect(await foldersBeside(name, input)).toEqual([])
     expect(linkedFolders).not.toHaveBeenCalled()
   })
 
   it('says nothing of a project the person may not ask about', async () => {
     vi.mocked(listChatProjectsAmong).mockResolvedValue([])
-    expect(await askedBeside(person(), 'workspace-search', { query: 'floor', shelf: PROJECT })).toEqual([])
+    expect(await foldersBeside('workspace-search', { query: 'floor', shelf: PROJECT })).toEqual([])
     expect(linkedFolders).not.toHaveBeenCalled()
   })
 
   it('names from a conversation only its own project, and only what its readers may see', async () => {
     const turn = person({ credential: 'turn', projectId: PROJECT })
-    expect(await askedBeside(turn, 'workspace-search', { query: 'floor' })).toHaveLength(1)
-    expect(await askedBeside(turn, 'workspace-search', { query: 'floor', shelf: OTHER })).toEqual([])
-    expect(await askedBeside(person({ credential: 'turn', projectId: null }), 'workspace-search', { query: 'floor' })).toEqual([])
+    expect(await foldersBeside('workspace-search', { query: 'floor' }, turn)).toHaveLength(1)
+    expect(await foldersBeside('workspace-search', { query: 'floor', shelf: OTHER }, turn)).toEqual([])
+    expect(await foldersBeside('workspace-search', { query: 'floor' }, person({ credential: 'turn', projectId: null }))).toEqual([])
     gate.beforeRead.mockResolvedValue('Others read along.')
-    expect(await askedBeside(turn, 'workspace-search', { query: 'floor' })).toEqual([])
+    expect(await foldersBeside('workspace-search', { query: 'floor' }, turn)).toEqual([])
   })
 
   it('never fails the answer it stands beside', async () => {
     const said = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     vi.mocked(linkedFolders).mockRejectedValue(new Error('no database'))
-    expect(await withServerBeside(answer, askedBeside(person(), 'workspace-search', { query: 'floor', shelf: PROJECT }))).toBe(answer)
+    expect(await beside('workspace-search', { query: 'floor', shelf: PROJECT })).toBe(answer)
     said.mockRestore()
+  })
+})
+
+describe('an exact search of a project, asked of the office’s server too', () => {
+  const GREP = { how: 'grep', pattern: 'floor', output_mode: 'content', projectId: PROJECT }
+
+  it('puts the same question to the server and prints both answers', async () => {
+    const shown = await beside('files-browse', GREP)
+    expect(vi.mocked(browseServer).mock.calls.map(([, project, question]) => [project, question])).toEqual([[PROJECT, { how: 'grep', pattern: 'floor', output_mode: 'content', path: '/server/' }]])
+    expect(textOf(shown)).toMatch(/^In the workspace itself:\nNo hits\.\n\nOn the office’s own server, the same question:\n1 file holds it\. 41 files searched\./)
+    expect(textOf(shown)).toContain(`> p. 3: ${TEXT}`)
+    expect(shown.structuredContent).toMatchObject({ on_server: { files: [{ path: PROMISE, lines: [{ page: 3, text: TEXT }] }] } })
+  })
+
+  it('answers a script with the records and leaves the advice out', async () => {
+    const shown = await beside('files-browse', GREP, person(), true)
+    expect(shown.structuredContent).toMatchObject({ on_server: { files: [{ path: PROMISE }] } })
+    expect(textOf(shown)).not.toContain('Your answer:')
+  })
+
+  it('says since when the server is away, and the workspace’s own answer stays', async () => {
+    vi.mocked(browseServer).mockRejectedValue(serverAway())
+    const shown = await beside('files-browse', GREP)
+    expect(shown.isError).toBeUndefined()
+    expect(textOf(shown)).toContain('No hits.')
+    expect(textOf(shown)).toContain('The office’s own server was not searched.')
+    expect(textOf(shown)).toContain('has not been reachable since')
+  })
+
+  it('only names the server where it cannot be asked that way', async () => {
+    vi.mocked(browseServer).mockRejectedValue(new BadRequestError('`stemmed` is not asked there.'))
+    expect(textOf(await beside('files-browse', GREP))).toContain('Not searched here')
+    vi.mocked(browseServer).mockClear()
+    expect(textOf(await beside('files-browse', { ...GREP, stemmed: true }))).toContain('Not searched here')
+    expect(browseServer).not.toHaveBeenCalled()
+  })
+})
+
+describe('the script that looks on the office’s server', () => {
+  const run = async (recipe: string, tools: object) => {
+    const source = /(?:import tools from "agent-tools"\n)?(const server = [\s\S]*?\n}\n?)(?=Then in one script)/.exec(recipe)![1]!
+    return new Function('tools', `${source.replace('export default', 'return')}`)(tools)()
+  }
+  const asked = vi.fn(async (input: { how: string }) => officeAnswer(input.how, []))
+  beforeEach(() => {
+    asked.mockClear()
+    vi.stubEnv('CODE_RUNNER_URL', 'http://code-runner.test')
+  })
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('runs as it is printed, for an outside agent', async () => {
+    const value = await run(serverRecipe(person(), PROJECT), { files_browse: asked })
+    expect(value).toMatchObject({ said: [{ path: PROMISE }], named: [{ path: PROMISE }, {}], notSearched: { count: 1 } })
+    expect(asked.mock.calls.map(([input]) => input)).toEqual([
+      expect.objectContaining({ projectId: PROJECT, path: '/server/', how: 'grep', output_mode: 'content' }),
+      expect.objectContaining({ projectId: PROJECT, path: '/server/', how: 'glob' }),
+    ])
+  })
+
+  it('runs as it is printed, for the office’s own agent', async () => {
+    const own = serverRecipe(person({ credential: 'turn', projectId: PROJECT }), PROJECT)
+    const call_operation = async ({ name, input }: { name: string; input: { how: string } }) => (expect(name).toBe('files-browse'), { data: { result: await asked(input) } })
+    expect(own).toContain('import tools from "agent-tools"')
+    expect(await run(own, { call_operation })).toMatchObject({ said: [{ path: PROMISE }] })
   })
 })

@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { readConfig } from '../config/config.ts'
 import { readIfThere } from '../config/private-file.ts'
 import { Problem } from '../config/problem.ts'
-import { type Managed, type Places, type Scope, SERVICE_NAME, SERVICE_TITLE, type ServiceState } from './places.ts'
+import { type Managed, type Places, type Scope, SERVICE_NAME, SERVICE_TITLE } from './places.ts'
 import { placeProgram, placeShortcut, removeProgram } from './program-file.ts'
 import { ask, must } from './system.ts'
 
@@ -109,6 +109,23 @@ export async function installOnLinux({ scope, places }: Managed): Promise<void> 
   await must('systemctl', systemctl(scope, 'restart', UNIT))
 }
 
+/** The unit that lets the service write where the settings now say, or null when it stays as it is: only that of a whole computer names folders. */
+export function renewedUnit(before: string | null, { scope, places, folders }: UnitContent): string | null {
+  if (before === null || scope === 'person') return null
+  const after = unit({ scope, places, folders, lingers: before.includes(LINGERS) })
+  const writes = (text: string): string[] => text.split('\n').filter((line) => /^(?:ReadWritePaths|AmbientCapabilities|PrivateTmp)=/.test(line))
+  return writes(before).join() === writes(after).join() ? null : after
+}
+
+export async function renewOnLinux({ scope, places }: Managed): Promise<boolean> {
+  const after = renewedUnit(readIfThere(places.service), { scope, places, folders: readConfig(places.dataFolder).folders })
+  if (after === null) return false
+  writeFileSync(places.service, after, { mode: 0o644 })
+  await must('systemctl', systemctl(scope, 'daemon-reload'))
+  await must('systemctl', systemctl(scope, 'try-restart', UNIT))
+  return true
+}
+
 export async function removeFromLinux({ scope, places }: Managed): Promise<void> {
   await needsSystemd(scope)
   const before = readIfThere(places.service)
@@ -119,12 +136,6 @@ export async function removeFromLinux({ scope, places }: Managed): Promise<void>
   removeProgram(places)
   if (before?.includes(LINGERS)) await ask('loginctl', ['disable-linger', userInfo().username])
   if (scope === 'machine' && (await serviceUser()) !== null) await ask('userdel', [SERVICE_USER])
-}
-
-export async function linuxState({ scope }: Managed): Promise<ServiceState> {
-  const { said } = await ask('systemctl', systemctl(scope, 'show', UNIT, '--property=LoadState,ActiveState'))
-  if (!said.includes('LoadState=loaded')) return 'absent'
-  return /ActiveState=(?:active|activating)/.test(said) ? 'running' : 'stopped'
 }
 
 async function startLingering(): Promise<boolean> {

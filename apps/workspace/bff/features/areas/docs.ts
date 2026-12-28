@@ -29,8 +29,8 @@ export const DOCS = {
     visits: ['/app/organization/file-server', '/app/projects/[id]/files/server/[[...place]]'],
     opens: '/app/projects/[id]/files',
     clicks: [
-      'file-server-connect-start', 'file-server-download', 'file-server-link-all', 'server-folder-link-take', 'server-folder-open',
-      'server-entry-folder-open', 'server-entry-file-open', 'server-file-download', 'server-file-keep', 'server-selection-keep',
+      'file-server-connect-start', 'file-server-download', 'file-server-offer', 'file-server-link-all', 'file-server-first-question', 'server-folder-link-take', 'server-folder-open',
+      'server-entry-folder-open', 'server-entry-file-open', 'server-file-download', 'server-file-keep', 'server-file-keep-newer', 'server-viewer-keep', 'server-origin-take', 'server-selection-keep',
     ],
     operations: [
       'server-files-keep', 'server-file-save', 'server-file-get', 'server-folders-get', 'server-folder-choices', 'server-folder-link', 'server-folder-unlink',

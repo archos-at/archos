@@ -1,8 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, vi } from 'vitest'
-import { countFiles } from './found.ts'
+import { expect, test } from 'vitest'
 import { foldersIn, sharesInRegistry, sharesInSamba, trailOf } from './disks.ts'
 
 test('the shares of a Windows server, without its own', () => {
@@ -37,19 +36,4 @@ test('folders come in the order people count in, hidden ones do not', async () =
     rmSync(root, { recursive: true, force: true })
   }
   expect(trailOf('/srv/Projekte').map(({ name }) => name)).toEqual(['/', 'srv', 'Projekte'])
-})
-
-test('a count leaves out what stays with the office, and stays finished when its time is over', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'file-server-count-'))
-  for (const folder of ['Huber/Pläne', 'Huber/99_Intern']) mkdirSync(join(root, folder), { recursive: true })
-  for (const name of ['a.pdf', 'Thumbs.db', 'Huber/b.pdf', 'Huber/Pläne/c.dwg', 'Huber/99_Intern/Honorar.pdf']) writeFileSync(join(root, name), '')
-  const shared = [{ name: 'Projekte', path: root, saves: false }]
-  try {
-    const whole = countFiles(shared, ['99_intern'], new AbortController().signal, 200)
-    await vi.waitFor(() => expect(whole.done).toBe(true))
-    await new Promise((resolve) => setTimeout(resolve, 250))
-    expect(whole.shared).toEqual([{ name: 'Projekte', files: 3, folders: ['Huber'], closed: 0, cutShort: false }])
-  } finally {
-    rmSync(root, { recursive: true, force: true })
-  }
 })

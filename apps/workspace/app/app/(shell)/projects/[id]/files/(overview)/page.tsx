@@ -24,7 +24,7 @@ import { resolveDocumentLifecyclePermissions } from '@/lib/documents/lifecycle-p
 import { toDocumentWireRows, toFolderWireRow } from '@/lib/documents/list-projection'
 import { getTranslations } from '@/i18n/server'
 import { navCopy } from '@/i18n/namespaces/nav'
-import { serverPlaceOf } from './_server-place'
+import { serverPlaceOf } from '../_server-place'
 import { ProjectFilesClient } from './project-files-client'
 import { isUuid } from '@/lib/ids'
 

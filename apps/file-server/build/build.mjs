@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { APP, baseVersion, bundle, prepare } from './bundle.mjs'
 import { assemble } from './inject.mjs'
+import { macApp } from './mac-app.mjs'
 import { HERE, nodeBinary, TARGETS } from './node-binaries.mjs'
 
 const { values: options } = parseArgs({
@@ -33,16 +34,25 @@ try {
   const { script, licences } = await bundle({ entry: options.entry && resolve(options.entry), version, releaseKeys, out: work })
   const blob = await prepare({ script, licences, out: work })
   const programs = []
+  const built = (kind, { system, arch }, file, began) => {
+    const path = join(out, file)
+    const bytes = statSync(path).size
+    programs.push({ kind, system, arch, file, sha256: createHash('sha256').update(readFileSync(path)).digest('hex'), bytes })
+    console.log(`${file}  ${(bytes / 1e6).toFixed(1)} MB  ${((Date.now() - began) / 1000).toFixed(1)} s`)
+  }
   for (const target of targets) {
-    const { system, arch } = TARGETS[target]
+    const { system } = TARGETS[target]
     const began = Date.now()
     const file = `file-server-${target}-${version}${system === 'windows' ? '.exe' : ''}`
     const draft = join(work, file)
     await assemble({ system, node: await nodeBinary(target), blob, version, path: draft })
     renameSync(draft, join(out, file))
-    const bytes = statSync(join(out, file)).size
-    programs.push({ kind: 'program', system, arch, file, sha256: createHash('sha256').update(readFileSync(join(out, file))).digest('hex'), bytes })
-    console.log(`${file}  ${(bytes / 1e6).toFixed(1)} MB  ${((Date.now() - began) / 1000).toFixed(1)} s`)
+    built('program', TARGETS[target], file, began)
+    if (system !== 'macos') continue
+    const zip = `${file}.app.zip`
+    await macApp({ program: join(out, file), version, work: join(work, target), path: join(work, zip) })
+    renameSync(join(work, zip), join(out, zip))
+    built('app', TARGETS[target], zip, began)
   }
   renameSync(licences, join(out, 'LICENSES.txt'))
   writeFileSync(join(out, 'programs.json'), `${JSON.stringify({ version, bundleBytes: statSync(script).size, programs }, null, 2)}\n`)

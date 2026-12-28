@@ -143,15 +143,15 @@ $owner = $list.GetOwner([Security.Principal.SecurityIdentifier]).Value
 if ($list.AreAccessRulesProtected -and $owner -in 'S-1-5-18', 'S-1-5-32-544') { 'closed' }
 `
 
-const STATE = String.raw`
-$task = Get-ScheduledTask -TaskName $env:FS_TITLE -ErrorAction SilentlyContinue
-if (-not $task) { 'absent' } elseif ($task.State -eq 'Running') { 'running' } else { 'stopped' }
-`
-
 const ELEVATE = String.raw`
 $ErrorActionPreference = 'Stop'
 try { $started = Start-Process -FilePath $env:FS_PROGRAM -ArgumentList $env:FS_ARGUMENTS -Verb RunAs -Wait -PassThru } catch { exit 223 }
 exit $started.ExitCode
 `
 
-export const WINDOWS_SCRIPTS = { stop: STOP, install: INSTALL, remove: REMOVE, removeProgram: REMOVE_PROGRAM, state: STATE, whose: WHOSE, elevate: ELEVATE } as const
+const START_HIDDEN = String.raw`
+$ErrorActionPreference = 'Stop'
+try { Start-Process -FilePath $env:FS_PROGRAM -ArgumentList $env:FS_ARGUMENTS -Verb RunAs -WindowStyle Hidden } catch { exit 223 }
+`
+
+export const WINDOWS_SCRIPTS = { stop: STOP, install: INSTALL, remove: REMOVE, removeProgram: REMOVE_PROGRAM, whose: WHOSE, elevate: ELEVATE, startHidden: START_HIDDEN } as const

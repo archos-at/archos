@@ -5,6 +5,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { recordServerFileAccess } from '@/lib/download-log/service'
 import { ask } from './ask'
 import { badQuestion, folderGone, shareAway, unknownPlace } from './errors'
+import { withInProject } from './in-project'
 import { mergedRows, type Part } from './merged-rows'
 import { mountPath, placeOf, type MountPlace } from './mount'
 import { browsingOf, pathsAsked, requireFewPaths, toolArguments } from './question'
@@ -148,8 +149,11 @@ export async function browseServer(session: AuthorizedSession, projectId: string
   if (how === 'read') {
     const answer = await readFiles(session, mounted, paths, asked, signal)
     await recordServerFileAccess(session, readIn(answer.files, mounted), 'text')
-    return answer
+    return { files: await withInProject(session, projectId, mounted, answer.files) }
   }
   if (paths.length > 1) throw badQuestion(`\`${how}\` takes one \`path\`; \`paths\` belongs to \`read\`.`)
-  return search(session, how, mounted, paths[0] ?? SERVER_MOUNT, asked, signal)
+  const answer = await search(session, how, mounted, paths[0] ?? SERVER_MOUNT, asked, signal)
+  const listed = how === 'list' ? 'entries' : 'files'
+  const rows = answer[listed]
+  return Array.isArray(rows) ? { ...answer, [listed]: await withInProject(session, projectId, mounted, rows as Row[]) } : answer
 }

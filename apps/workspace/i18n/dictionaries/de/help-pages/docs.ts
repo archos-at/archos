@@ -44,18 +44,18 @@ export const docs: typeof en.helpPages.features.docs = {
     ask: 'Haben wir in der Bürobibliothek eine Vorlage für das Baustellenprotokoll?',
   },
   office_server: {
-    summary: 'Unterlagen finden und lesen, die auf dem Server Ihres Büros liegen, ohne sie hochzuladen.',
+    summary: 'Unterlagen finden und lesen, die auf Ihrem Büroserver liegen, ohne sie hochzuladen.',
     when: [
       'Der Schriftverkehr zum Projekt liegt seit Jahren auf dem Server, und Sie suchen eine Zusage darin.',
       'Sie brauchen den Statikplan im Projekt, aber nicht den ganzen Ordner.',
       'Jemand fragt, was im Bescheid steht, der nur auf dem Server liegt.',
     ],
     steps: [
-      'Die Administration verbindet unter Organisation den Server und verknüpft den Ordner mit dem Projekt.',
-      'Öffnen Sie im Projekt [[nav.sections.files]]. Unter [[fileServer.place.heading]] stehen die verknüpften Ordner.',
+      'Die Administration verbindet unter Organisation den Büroserver und ordnet den Ordner dem Projekt zu.',
+      'Öffnen Sie im Projekt [[nav.sections.files]]. Unter [[fileServer.place.heading]] stehen die Ordner des Projekts.',
       'Mit [[fileServer.place.keep]] übernehmen Sie eine Datei, die Sie im Projekt brauchen.',
     ],
-    ask: 'Such auf dem Server des Büros, was zur Tragfähigkeit der Decken vereinbart wurde.',
+    ask: 'Such auf dem Büroserver, was zur Tragfähigkeit der Decken vereinbart wurde.',
   },
   personal_shelf: {
     summary: 'Eigene Unterlagen ablegen, die nur Sie sehen.',

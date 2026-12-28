@@ -2,49 +2,44 @@
 
 import { useState, type JSX } from 'react'
 import Link from 'next/link'
-import { ChevronRight, Ellipsis, Folder, Plus, Server, TriangleAlert, Unlink, X } from 'lucide-react'
-import { listLinkedFolders } from '@/adapters/api/file-server-client'
+import { Ellipsis, Folder, Plus, Server, TriangleAlert, Unlink, X } from 'lucide-react'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
-import { EmptyState } from '@/components/ui/empty-state'
 import { SectionLabel } from '@/components/ui/section-label'
 import { SuggestionPanel } from '@/components/ui/suggestion-panel'
 import { WhileOpen } from '@/components/ui/while-open'
-import { FileGrid, FOLDER_GRID, FolderName, readStored, writeStored } from '@/features/documents'
+import { FileGrid, FolderName, readStored, writeStored } from '@/features/documents'
 import { useMounted } from '@/hooks/use-mounted'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import type { LinkedFolder } from '@/lib/file-server/wire'
-import { formatMoment } from '@/lib/format'
-import { useLoaded } from '../hooks/use-loaded'
-import { useOfficeEvents } from '../hooks/use-office-events'
-import { folderHref } from '../lib/address'
+import { CLAUSE_JOIN, formatMoment } from '@/lib/format'
+import { serverHref } from '@/shared/navigation/server-href'
+import { useAhead } from '../hooks/use-ahead'
+import type { FoldersNow } from '../hooks/use-linked-folders'
+import { pathSteps } from '../lib/address'
+import { readAhead } from '../lib/listings'
 import { isAway, type ServerPlace } from '../lib/place'
 import { LinkFolderDialog } from './link-folder-dialog'
 import { UnlinkDialog } from './unlink-dialog'
 
-const READ_EVERY_MS = 60_000
+/** A project's folder is told by its number and its name together, so a tile holds both. */
+const WHOLE_NAMES = '[grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))] md:[grid-template-columns:repeat(auto-fill,minmax(320px,1fr))] phone:gap-y-0'
 
 export interface LinkedFoldersProps {
   projectId: string
   projectName: string
   place: ServerPlace
-  /** The page of their own says that nothing is linked; among the project's files only who may link hears of it. */
-  alone?: boolean
+  now: FoldersNow
 }
 
 /** The folders of the office's server that belong to this project, where its own files are. */
-export function LinkedFolders({ projectId, projectName, place, alone = false }: LinkedFoldersProps): JSX.Element | null {
+export function LinkedFolders({ projectId, projectName, place, now: { folders, replace } }: LinkedFoldersProps): JSX.Element | null {
   const t = useTranslations(fileServerCopy)
-  const { data, reload, replace } = useLoaded(`linked:${projectId}`, async (signal) => (await listLinkedFolders(projectId, signal)).folders as readonly LinkedFolder[], {
-    initial: place.folders,
-    everyMs: READ_EVERY_MS,
-  })
-  useOfficeEvents(reload)
   const [linking, setLinking] = useState(false)
   const [leaving, setLeaving] = useState<LinkedFolder | null>(null)
-  const folders = data ?? place.folders
   const mayLink = place.mayLink && place.serverName !== null
+  const severalServers = new Set(folders.map(({ serverId }) => serverId)).size > 1
   const link = (): void => setLinking(true)
 
   const shown = (): JSX.Element | null => {
@@ -61,30 +56,12 @@ export function LinkedFolders({ projectId, projectName, place, alone = false }: 
               </Button>
             )}
           </div>
-          <FileGrid className={FOLDER_GRID}>
+          <FileGrid className={WHOLE_NAMES}>
             {folders.map((folder) => (
-              <FolderTile key={folder.path} projectId={projectId} folder={folder} onUnlink={place.mayLink ? () => setLeaving(folder) : null} />
+              <FolderTile key={folder.path} projectId={projectId} folder={folder} namesServer={severalServers} onUnlink={place.mayLink ? () => setLeaving(folder) : null} />
             ))}
           </FileGrid>
         </section>
-      )
-    }
-    if (alone) {
-      return (
-        <EmptyState
-          variant="bare"
-          icon={Server}
-          title={t('place.empty.title')}
-          description={t(mayLink ? 'place.empty.admin' : 'place.empty.member')}
-          action={
-            mayLink ? (
-              <Button type="button" onClick={link} data-attr="server-folder-link" data-testid="server-folder-link">
-                {t('place.link')}
-              </Button>
-            ) : undefined
-          }
-          data-testid="server-folders-empty"
-        />
       )
     }
     return mayLink && place.serverName ? <LinkOffer projectId={projectId} serverName={place.serverName} onLink={link} /> : null
@@ -141,13 +118,28 @@ function LinkOffer({ projectId, serverName, onLink }: { projectId: string; serve
   )
 }
 
-function FolderTile({ projectId, folder, onUnlink }: { projectId: string; folder: LinkedFolder; onUnlink: (() => void) | null }): JSX.Element {
+interface FolderTileProps {
+  projectId: string
+  folder: LinkedFolder
+  /** The project has folders of more than one server. */
+  namesServer: boolean
+  onUnlink: (() => void) | null
+}
+
+function FolderTile({ projectId, folder, namesServer, onUnlink }: FolderTileProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { locale } = useLocale()
   const away = isAway(folder)
+  const ahead = useAhead(() => readAhead(projectId, folder.path))
+  const above = pathSteps(folder.folder).slice(0, -1).join(' / ')
+  const whereabouts = [namesServer ? folder.serverName : null, above].filter(Boolean).join(CLAUSE_JOIN)
   return (
     <div className="group min-w-0 p-1.5 phone:py-1" data-testid="server-folder" data-away={away || undefined}>
-      <div className="bg-sheet rounded-surface duration-quick group-hover:bg-sheet-hover relative flex min-h-14 items-center gap-3 px-3 py-2 shadow-sm transition-colors ease-out motion-reduce:transition-none">
+      <div
+        className="bg-sheet rounded-surface duration-quick group-hover:bg-sheet-hover relative flex min-h-14 items-center gap-3 py-2 pr-1.5 pl-3 shadow-sm transition-colors ease-out motion-reduce:transition-none"
+        onPointerEnter={away ? undefined : ahead.onPointerEnter}
+        onPointerLeave={ahead.onPointerLeave}
+      >
         <Folder className="text-muted-foreground size-[18px] shrink-0" strokeWidth={1.6} aria-hidden />
         <div className="min-w-0 flex-1">
           <FolderName text={folder.name} className="text-name text-foreground" />
@@ -157,25 +149,26 @@ function FolderTile({ projectId, folder, onUnlink }: { projectId: string; folder
               {folder.awaySince ? t('place.awayShort', { since: formatMoment(folder.awaySince, locale) }) : t(folder.problem === 'not_shared' ? 'place.notSharedShort' : 'server.folderUnreachable')}
             </p>
           ) : (
-            <p className="text-muted-foreground mt-0.5 truncate text-xs" title={t('place.location', { server: folder.serverName, folder: folder.folder })}>
-              {folder.serverName}
-            </p>
+            whereabouts && (
+              <p className="text-muted-foreground mt-0.5 truncate text-xs" title={t('place.location', { server: folder.serverName, folder: folder.folder })}>
+                {whereabouts}
+              </p>
+            )
           )}
         </div>
-        <Link href={folderHref(projectId, folder.path)} aria-label={t('place.openFolder', { name: folder.name })} className="rounded-surface focus-visible:ring-ring/50 absolute inset-0 focus-visible:ring-2" data-attr="server-folder-open" />
+        <Link href={serverHref(projectId, folder.path)} aria-label={t('place.openFolder', { name: folder.name })} className="rounded-surface focus-visible:ring-ring/50 absolute inset-0 focus-visible:ring-2" data-attr="server-folder-open" />
         {onUnlink && (
           <ActionMenu
             mode="dropdown"
             subject={folder.name}
             entries={[{ type: 'item', id: 'unlink', label: t('place.unlink'), icon: Unlink, onSelect: onUnlink, movesFocus: true, testId: 'server-folder-unlink', attr: 'server-folder-unlink' }]}
             trigger={
-              <Button variant="ghost" size="icon-sm" className="text-muted-foreground relative z-[1] -mr-1.5 shrink-0" aria-label={t('place.folderMenu', { name: folder.name })} data-attr="server-folder-menu" data-testid="server-folder-menu">
+              <Button variant="ghost" size="icon-sm" className="text-muted-foreground relative z-[1] shrink-0" aria-label={t('place.folderMenu', { name: folder.name })} data-attr="server-folder-menu" data-testid="server-folder-menu">
                 <Ellipsis aria-hidden />
               </Button>
             }
           />
         )}
-        <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
       </div>
     </div>
   )

@@ -1,20 +1,22 @@
 import type { FileServerView, FolderToLink } from '@/lib/file-server/wire'
 
 export interface ProjectChoice {
-  id: string
+  id: string | null
   name: string
 }
+export type ExistingProject = ProjectChoice & { id: string }
+export const isExisting = (choice: ProjectChoice): choice is ExistingProject => choice.id !== null
 
 /** What the admin said about a folder; `null` leaves it out. A folder nobody touched follows the suggestion. */
 export type Choices = ReadonlyMap<string, ProjectChoice | null>
 
-export const MATCH_VIEWS = ['open', 'unmatched', 'linked'] as const
+export const MATCH_VIEWS = ['open', 'linked'] as const
 export type MatchView = (typeof MATCH_VIEWS)[number]
 export const isMatchView = (view: string): view is MatchView => MATCH_VIEWS.some((one) => one === view)
 
 const SURE = 0.5
 
-export function suggestedProject({ likely }: FolderToLink): ProjectChoice | null {
+export function suggestedProject({ likely }: FolderToLink): ExistingProject | null {
   const [first, second] = [...likely].sort((a, b) => b.score - a.score)
   if (!first || first.score < SURE || first.score === second?.score) return null
   return { id: first.projectId, name: first.projectName }
@@ -28,9 +30,40 @@ export function chosenProject(folder: FolderToLink, choices: Choices): ProjectCh
   return said === undefined ? suggestedProject(folder) : said
 }
 
-/** A folder stays where it is while a project is picked for it: only the suggestion and the link decide. */
-export const isOpenIn = (folder: FolderToLink, view: Exclude<MatchView, 'linked'>): boolean =>
-  !isLinked(folder) && (view === 'open' || suggestedProject(folder) === null)
+const changedAt = ({ modified }: FolderToLink): number => (modified === null ? 0 : Date.parse(modified))
+
+export interface OpenFolders {
+  suggested: FolderToLink[]
+  others: FolderToLink[]
+  lately: FolderToLink[]
+}
+
+const RECENT_MS = 92 * 24 * 3_600_000
+const NUMBERED = /\d{2}/
+const NAMED = /^\p{L}/u
+
+/** Where most folders carry a number, one without is no project: templates, bookkeeping. */
+function shapeOfProjects(folders: readonly FolderToLink[]): RegExp {
+  return folders.filter(({ name }) => NUMBERED.test(name)).length * 2 >= folders.length ? NUMBERED : NAMED
+}
+
+export function openFolders(folders: readonly FolderToLink[], now: number): OpenFolders {
+  const shape = shapeOfProjects(folders)
+  const looksLikeOne = ({ name }: FolderToLink): boolean => shape.test(name)
+  const open = folders.filter((folder) => !isLinked(folder))
+  const others = open
+    .filter((folder) => !suggestedProject(folder))
+    .sort((one, other) => Number(looksLikeOne(other)) - Number(looksLikeOne(one)) || changedAt(other) - changedAt(one))
+  return {
+    suggested: open.filter(suggestedProject),
+    others,
+    lately: others.filter((folder) => looksLikeOne(folder) && changedAt(folder) > now - RECENT_MS),
+  }
+}
+
+export const latestOf = (folders: readonly FolderToLink[]): FolderToLink | undefined => folders.toSorted((one, other) => changedAt(other) - changedAt(one))[0]
+
+export const projectFrom = ({ name }: FolderToLink): ProjectChoice => ({ id: null, name: name.trim() })
 
 export const withLinks = (folders: readonly FolderToLink[], links: FileServerView['links']): FolderToLink[] =>
   folders.map((folder) => ({
@@ -55,6 +88,8 @@ export function linksToMake(folders: readonly FolderToLink[], choices: Choices):
   const elsewhere = [...choices].flatMap(([folder, project]): LinkToMake[] => (project && !listed.has(folder) ? [{ folder, project }] : []))
   return [...here, ...elsewhere]
 }
+
+export const projectsToMake = (links: readonly LinkToMake[]): string[] => [...new Set(links.flatMap(({ project }) => (isExisting(project) ? [] : [project.name])))]
 
 export function likelyFor(projectId: string, folders: readonly FolderToLink[]): FolderToLink[] {
   const scoreOf = ({ likely }: FolderToLink): number => likely.find((one) => one.projectId === projectId)?.score ?? 0

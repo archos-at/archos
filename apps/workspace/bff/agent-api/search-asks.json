@@ -1703,7 +1703,9 @@
         "read page 3 of a document by its path",
         "see the folder tree of a project with the current revisions",
         "list the revisions of a file by its path",
-        "browse the files of a folder by document type, newest first"
+        "browse the files of a folder by document type, newest first",
+        "read files on the office server",
+        "server files"
       ],
       "de": [
         "Welche Dokumente liegen im Projekt",

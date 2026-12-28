@@ -1,32 +1,20 @@
 'use client'
 
-import { useCallback, useState } from 'react'
-import { usePathname } from 'next/navigation'
+import { useState } from 'react'
 import { listServerFiles, type ServerEntry, type ServerListing } from '@/adapters/api/file-server-client'
-import { folderHref, folderOfAddress } from '../lib/address'
+import { useDebouncedValue } from '@/hooks/use-debounced-value'
+import { readListing, seenListing } from '../lib/listings'
+import { namedLike } from '../lib/named-like'
 import { useLoaded, type Loaded } from './use-loaded'
 
-/** The folder in the address. Opening one is a step in the history, so going back leads out of it again. */
-export function useServerAddress(projectId: string): { path: string; open: (path: string) => void } {
-  const linked = usePathname() ?? ''
-  const [seen, setSeen] = useState(linked)
-  const [address, setAddress] = useState(linked)
-  if (linked !== seen) {
-    setSeen(linked)
-    setAddress(linked)
-  }
-  const open = useCallback(
-    (path: string): void => {
-      const next = folderHref(projectId, path)
-      setAddress(next)
-      window.history.pushState(null, '', next)
-    },
-    [projectId]
-  )
-  return { path: folderOfAddress(projectId, address), open }
-}
+const TYPING_MS = 300
 
 export interface ServerFolder extends Loaded<ServerListing> {
+  /** The words the shown rows were found with; empty for the folder’s own list. */
+  words: string
+  /** The server has not answered these words yet: the rows are what is known of them, or `stale` ones from before. */
+  searching: boolean
+  stale: boolean
   more: { has: boolean; loading: boolean; failed: boolean; load: () => void }
 }
 
@@ -39,10 +27,14 @@ interface Rest {
 }
 
 export function useServerFolder(projectId: string, path: string, query: string, reachable: boolean): ServerFolder {
-  const nameContains = query.trim() || undefined
-  const first = useLoaded(JSON.stringify([projectId, path, nameContains ?? '', reachable]), (signal) => listServerFiles(projectId, { path, nameContains }, signal))
+  const words = query.trim()
+  const rested = useDebouncedValue(words, TYPING_MS)
+  const listed = { projectId, path, words: words && rested }
+  const first = useLoaded(JSON.stringify([projectId, path, listed.words, reachable]), (signal) => readListing(listed, signal), { known: seenListing(listed) })
   const [held, setRest] = useState<Rest | null>(null)
+  const [shown, setShown] = useState<ServerListing | null>(null)
   const { data } = first
+  if (data && data !== shown) setShown(data)
   const rest = held !== null && held.of === data ? held : null
   const next = rest ? rest.next : (data?.next_offset ?? null)
 
@@ -51,15 +43,21 @@ export function useServerFolder(projectId: string, path: string, query: string, 
     const before: Rest = rest ?? { of: data, entries: [], next, loading: false, failed: false }
     const settle = (change: Partial<Rest>): void => setRest((now) => (now?.of === data ? { ...now, loading: false, ...change } : now))
     setRest({ ...before, loading: true, failed: false })
-    listServerFiles(projectId, { path, nameContains, offset: next }).then(
+    listServerFiles(projectId, { path, nameContains: listed.words || undefined, offset: next }).then(
       (page) => settle({ entries: [...before.entries, ...page.entries], next: page.next_offset ?? null }),
       () => settle({ failed: true })
     )
   }
 
+  const searching = words !== '' && first.problem === null && (words !== listed.words || data === null)
+  const before = data ?? shown
+  const known = searching && before ? namedLike(before, words) : null
   return {
     ...first,
-    data: data && rest ? { ...data, entries: [...data.entries, ...rest.entries] } : data,
-    more: { has: next !== null, loading: rest?.loading ?? false, failed: rest?.failed ?? false, load },
+    data: searching ? (known ?? before) : data && rest ? { ...data, entries: [...data.entries, ...rest.entries] } : data,
+    words,
+    searching,
+    stale: searching && known === null,
+    more: { has: !searching && next !== null, loading: rest?.loading ?? false, failed: rest?.failed ?? false, load },
   }
 }

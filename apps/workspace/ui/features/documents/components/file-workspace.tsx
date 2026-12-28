@@ -11,6 +11,7 @@ import { pagesCopy } from '@/i18n/namespaces/pages'
 import type { FileItem, FolderItem } from '../file-types'
 import type { DocumentWireRow } from '../lib/file-item'
 import { mayChangeFile, mayWritePages, type FileShelf } from '../lib/file-shelf'
+import type { FilesBeside } from '../lib/files-beside'
 import { SearchWorkspace, ShelfSearchBack, useShelfSearchMode, type SearchSurface } from '@/features/search'
 import { activeFilterCount } from '../lib/file-filters'
 import { usePhoneLayout } from '../hooks/use-phone-layout'
@@ -87,6 +88,7 @@ export interface FileWorkspaceProps {
   initialFolderId?: string | null
   initialPhone?: boolean
   renderLevelNotice?: (level: { folderId: string | null; files: readonly FileItem[]; revision: string; reload: () => void }) => ReactNode
+  beside?: FilesBeside
 }
 
 const renderDocumentActions = (): ReactNode => <DocumentActionsTrigger />
@@ -133,6 +135,7 @@ function ShelfListing({
   initialFolderId = null,
   initialPhone = false,
   renderLevelNotice,
+  beside,
 }: FileWorkspaceProps) {
   const t = useTranslations(filesCopy)
   const tPages = useTranslations(pagesCopy)
@@ -523,6 +526,7 @@ function ShelfListing({
               rootToolsInMenu={rootToolsInMenu}
               onShowInFolder={tree.error ? undefined : showInFolder.open}
               searchFolderId={state.searchFolderId}
+              beside={beside}
               selection={{
                 active: selection.active,
                 selectedKeys: selection.selectedKeys,

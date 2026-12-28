@@ -11,7 +11,7 @@ const OFFERED = ['list', 'glob', 'grep', 'read'] as const
 export function mcpServer(callTool: FileServer['callTool'], folderNames: readonly string[]): McpServer {
   const server = new McpServer(
     { name: 'file-server', version: PROGRAM_VERSION },
-    { instructions: `The files of an office’s own file server, to look at and not to change. \`folder\` starts with one of the shared folders: ${folderNames.join(', ')}. Start with \`search\` for a question and \`list\` to look around, find files by name with \`glob\` and every place of a wording with \`grep\`, open them with \`read\`.` },
+    { instructions: `The files of an office’s own file server, to look at and not to change. \`folder\` starts with one of the shared folders: ${folderNames.join(', ')}. Look around with \`list\`, find files by name with \`glob\` and a wording inside them with \`grep\`, open them with \`read\`.` },
   )
   for (const name of OFFERED) {
     const { title, description, readOnly } = descriptions[name]

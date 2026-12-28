@@ -15,7 +15,6 @@ export const logPath = (dataFolder: string): string => join(dataFolder, 'log', '
 
 const safe = (value: LogValue): LogValue => (typeof value === 'string' ? value.replace(SECRET, '[hidden]').slice(0, LONGEST_VALUE) : value)
 
-/** What happened and the system's word for why. A message behind a colon or in quotes can name a file. */
 export function withoutNames(line: string): string {
   const [what = ''] = line.replace(/[“"'‘].*[”"'’]/gs, '…').split(':')
   const why = /\b(?:E[A-Z]{3,}|ERR_[A-Z_]+)\b/.exec(line.slice(line.indexOf(':') + 1))?.[0]
@@ -25,12 +24,11 @@ export function withoutNames(line: string): string {
 export const logLine = (event: string, details: Record<string, LogValue> = {}, now = new Date()): string =>
   `${JSON.stringify({ at: now.toISOString(), event, ...Object.fromEntries(Object.entries(details).map(([key, value]) => [key, safe(value)])) })}\n`
 
-/** One line of JSON per event. What a file is called, what is in it and what opens the connection never gets here. */
-export function openLog(path: string, { fileBytes = FILE_BYTES, kept = FILES_KEPT }: { fileBytes?: number; kept?: number } = {}): Log {
+/** Appends line by line, and never takes more room than `kept` files of `fileBytes`. */
+export function openLines(path: string, { fileBytes = FILE_BYTES, kept = FILES_KEPT }: { fileBytes?: number; kept?: number } = {}): (line: string) => void {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
   let size = sizeOf(path)
-  return (event, details) => {
-    const line = logLine(event, details)
+  return (line) => {
     try {
       if (size > 0 && size + Buffer.byteLength(line) > fileBytes) {
         turn(path, kept)
@@ -43,6 +41,14 @@ export function openLog(path: string, { fileBytes = FILE_BYTES, kept = FILES_KEP
     }
   }
 }
+
+/** One line of JSON per event. What a file is called, what is in it and what opens the connection never gets here. */
+export function openLog(path: string, room?: { fileBytes?: number; kept?: number }): Log {
+  const write = openLines(path, room)
+  return (event, details) => write(logLine(event, details))
+}
+
+export const filesOf = (path: string): string[] => [...Array.from({ length: FILES_KEPT - 1 }, (_, index) => `${path}.${FILES_KEPT - 1 - index}`), path]
 
 function turn(path: string, kept: number): void {
   rmSync(`${path}.${kept - 1}`, { force: true })

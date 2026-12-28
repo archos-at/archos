@@ -55,7 +55,7 @@ export const docs = {
       'Open [[nav.sections.files]] in the project. The linked folders stand under [[fileServer.place.heading]].',
       'Use [[fileServer.place.keep]] to take over a file you need in the project.',
     ],
-    ask: 'Search the office’s server for what was agreed about the load capacity of the floors.',
+    ask: 'Search the office server for what was agreed about the load capacity of the floors.',
   },
   personal_shelf: {
     summary: 'File your own documents that only you can see.',

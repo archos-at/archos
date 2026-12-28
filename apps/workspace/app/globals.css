@@ -1981,6 +1981,10 @@ body {
    There used to be @keyframes here, played on top of sonner's transitions:
    two animations on one transform, and a keyframe restarts from zero when it
    is interrupted. Under reduced motion sonner turns its own transitions off. */
+[data-sonner-toaster] {
+  font-family: inherit !important;
+}
+
 [data-sonner-toast] {
   transition-duration: var(--motion-base), var(--motion-base), var(--motion-base), var(--motion-quick) !important;
   transition-timing-function: var(--ease-entrance) !important;

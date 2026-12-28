@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import Image from 'next/image'
 import { ExternalLink, MoreHorizontal, Search, X } from 'lucide-react'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
@@ -59,10 +59,12 @@ export interface PdfViewerDialogProps {
   children?: ReactNode
   aside?: ReactNode | ((frame: { wide: boolean }) => ReactNode)
   returnFocusTo?: HTMLElement | null
+  onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
+  /** A picture the browser could not load. A PDF says so itself. */
+  onImageError?: () => void
 }
 
-/** A file read by name or address, in the frame, header and bar of the one document view (ADR-0218). */
-export function PdfViewerDialog({ open, onOpenChange, fileName, page, title, src: srcOverride, isImage, picture, highlight, highlightColor, regions, zoomToRegion, pageOverlay, quoteFormat, onFindSimilar, headerChip, headerActions, menu = [], description, toolbarLead, children, aside, returnFocusTo }: PdfViewerDialogProps) {
+export function PdfViewerDialog({ open, onOpenChange, fileName, page, title, src: srcOverride, isImage, picture, highlight, highlightColor, regions, zoomToRegion, pageOverlay, quoteFormat, onFindSimilar, headerChip, headerActions, menu = [], description, toolbarLead, children, aside, returnFocusTo, onKeyDown, onImageError }: PdfViewerDialogProps) {
   const t = useTranslations(knowledgeCopy)
   const tCommon = useTranslations(commonCopy)
   const root = useRef<HTMLDivElement | null>(null)
@@ -109,6 +111,7 @@ export function PdfViewerDialog({ open, onOpenChange, fileName, page, title, src
           returnFocusTo.focus()
         }}
         className={DOCUMENT_DIALOG_FRAME}
+        onKeyDown={onKeyDown}
       >
         <div ref={root} className={DOCUMENT_FRAME_ROOT}>
           <DocumentHeader testId="pdf-viewer-header">
@@ -167,6 +170,7 @@ export function PdfViewerDialog({ open, onOpenChange, fileName, page, title, src
                       height={0}
                       sizes="95vw"
                       unoptimized
+                      onError={onImageError}
                       className="block h-auto w-auto max-w-full"
                     />
                     {regions?.length ? <RegionMarks regions={regions} color={highlightColor} /> : null}

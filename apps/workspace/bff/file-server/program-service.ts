@@ -60,7 +60,7 @@ export async function connect(arriving: ConnectRequest, request: Request, now = 
   const server = await exchangeCode(organizationId, codeHash, minted, arriving, now)
   if (!server) throw codeUsedUp()
   await wake(serverTopic(server.id))
-  await tellOffice(organizationId, { kind: 'file-server.servers' })
+  await tellOffice(organizationId)
   await recordAuditEvent({
     organizationId,
     actor: { userId: createdBy, email: administrator.email },
@@ -77,7 +77,7 @@ export async function leave(server: FileServer, request: Request): Promise<void>
   if (!(await signOff(server))) throw notConnected()
   const waiting = await openCallsOf(server, server.id)
   await Promise.all([serverTopic(server.id), ...waiting.map(callTopic)].map(wake))
-  await tellOffice(server.organizationId, { kind: 'file-server.servers' })
+  await tellOffice(server.organizationId)
   await recordAuditEvent({
     organizationId: server.organizationId,
     actor: { userId: server.connectedBy },
@@ -92,8 +92,7 @@ export async function leave(server: FileServer, request: Request): Promise<void>
 const sameJson = (one: unknown, other: unknown): boolean => JSON.stringify(one) === JSON.stringify(other)
 
 async function tellWhatChanged(before: FileServer, after: FileServer, now: Date): Promise<void> {
-  if (!isConnected(before, now) || before.version !== after.version || !sameJson(before.folders, after.folders)) await tellOffice(after.organizationId, { kind: 'file-server.servers' })
-  else if (!sameJson(before.reading, after.reading)) await tellOffice(after.organizationId, { kind: 'file-server.reading' })
+  if (!isConnected(before, now) || before.version !== after.version || !sameJson(before.folders, after.folders)) await tellOffice(after.organizationId)
 }
 
 const wireCall = ({ id, tool, arguments: asked, deadlineAt }: FileServerCall): SyncResponse['calls'][number] => ({ id, name: tool, arguments: asked, deadlineAt: deadlineAt.toISOString() })

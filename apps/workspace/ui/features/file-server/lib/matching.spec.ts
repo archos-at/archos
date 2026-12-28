@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FolderToLink } from '@/lib/file-server/wire'
-import { chosenProject, holdsProjects, isOpenIn, linksToMake, suggestedProject, withLinks } from './matching'
+import { chosenProject, holdsProjects, linksToMake, openFolders, projectFrom, projectsToMake, suggestedProject, withLinks } from './matching'
 
 const folder = (name: string, more: Partial<FolderToLink> = {}): FolderToLink => ({
   folder: `Projekte/${name}`,
@@ -11,6 +11,8 @@ const folder = (name: string, more: Partial<FolderToLink> = {}): FolderToLink =>
   likely: [],
   ...more,
 })
+const NOW = Date.parse('2026-12-28T12:00:00Z')
+const daysAgo = (days: number): string => new Date(NOW - days * 24 * 3_600_000).toISOString()
 const likely = (projectId: string, score: number): FolderToLink['likely'][number] => ({ projectId, projectName: `Projekt ${projectId}`, score })
 
 describe('the suggestion', () => {
@@ -37,9 +39,20 @@ describe('the views', () => {
   const unknown = folder('U')
 
   it('leave the linked out, and part those without a suggestion from the rest', () => {
-    const all = [linked, suggested, unknown]
-    expect(all.filter((one) => isOpenIn(one, 'open'))).toEqual([suggested, unknown])
-    expect(all.filter((one) => isOpenIn(one, 'unmatched'))).toEqual([unknown])
+    expect(openFolders([linked, suggested, unknown], NOW)).toEqual({ suggested: [suggested], others: [unknown], lately: [] })
+  })
+
+  it('have what was worked on last on top, and what is no project below', () => {
+    const [old, recent, today] = [folder('2015_001 Alt', { modified: daysAgo(3_000) }), folder('2026_002 Neu', { modified: daysAgo(40) }), folder('2026_004 Heute', { modified: daysAgo(0) })]
+    const [books, never] = [folder('Buchhaltung', { modified: daysAgo(0) }), folder('2020_009 Leer')]
+    const { others, lately } = openFolders([books, old, never, recent, today], NOW)
+    expect(others).toEqual([today, recent, old, never, books])
+    expect(lately).toEqual([today, recent])
+  })
+
+  it('take names without numbers for projects where the office has no numbers', () => {
+    const [house, templates] = [folder('Haus Kogler', { modified: daysAgo(3) }), folder('_Vorlagen', { modified: daysAgo(1) })]
+    expect(openFolders([templates, house, folder('Zubau Steiner')], NOW).lately).toEqual([house])
   })
 
   it('follow the links as they are now, not as the listing came', () => {
@@ -66,5 +79,11 @@ describe('one press', () => {
       ['Projekte/S', 's'],
       ['Archiv/Alt', 'alt'],
     ])
+  })
+
+  it('makes one project from two folders of one name, and none where one is there already', () => {
+    const [here, there] = [folder('2026_002 Neu'), { ...folder('2026_002 Neu'), folder: 'Archiv/2026_002 Neu' }]
+    const existing = { folder: 'Projekte/S', project: { id: 's', name: 'S' } }
+    expect(projectsToMake([existing, ...[here, there].map((one) => ({ folder: one.folder, project: projectFrom(one) }))])).toEqual(['2026_002 Neu'])
   })
 })

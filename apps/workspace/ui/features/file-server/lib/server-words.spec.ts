@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import type { KeptFile } from '@/lib/file-server/wire'
-import { ago, INSTALLERS, linkedFolder, serverFixture } from '../fixtures'
-import { folderHref, folderOfAddress, placesAbove, wayTo } from './address'
-import { installerFor, installLine, kindOfThisMachine } from './installer'
-import { toldOf } from './keeping'
+import { serverHref } from '@/shared/navigation/server-href'
+import { ago, linkedFolder, listing, PLANS, serverFixture } from '../fixtures'
+import { placeOfAddress, placesAbove, wayTo } from './address'
+import { standingOf, toldOf, type Keeping } from './keeping'
 import { knownServers, newlyConnected } from './new-server'
+import { namedLike } from './named-like'
 import { isAway, linkOf, troubleOf } from './place'
 import { readingPercent, readingStage } from './reading'
 
@@ -13,52 +14,32 @@ const PROJECT = '11111111-1111-4111-8111-111111111111'
 
 describe('the address of a folder', () => {
   it.each(['/server/', '/server/2024_017 Lindengasse', '/server/Pläne & Skizzen/100 % fertig/a#b?c'])('leads back to %s', (path) => {
-    expect(folderOfAddress(PROJECT, folderHref(PROJECT, path))).toBe(path)
+    expect(placeOfAddress(PROJECT, serverHref(PROJECT, path))).toEqual({ folder: path, file: null })
   })
 
   it('shows a broken address as it stands instead of failing', () => {
-    expect(folderOfAddress(PROJECT, `/app/projects/${PROJECT}/files/server/100%`)).toBe('/server/100%')
+    expect(placeOfAddress(PROJECT, `/app/projects/${PROJECT}/files/server/100%`).folder).toBe('/server/100%')
   })
 
-  it('has the linked folders and every folder on the way above it', () => {
-    expect(placesAbove('/server/Lindengasse/Pläne/alt')).toEqual(['/server/', '/server/Lindengasse', '/server/Lindengasse/Pläne'])
-    expect(placesAbove('/server/')).toEqual([])
+  it.each([
+    ['/server/Lindengasse/Pläne/EG 1.100.pdf', '/server/Lindengasse/Pläne'],
+    ['/server/Lindengasse/Einreichung.DWG', '/server/Lindengasse'],
+  ])('leads to a file over its folder: %s', (file, folder) => {
+    expect(placeOfAddress(PROJECT, serverHref(PROJECT, file))).toEqual({ folder, file })
+  })
+
+  it.each(['/server/Lindengasse/1.OG', '/server/Stand 12.11.2026', '/server/Plan.pdf'])('takes no folder for a file: %s', (folder) => {
+    expect(placeOfAddress(PROJECT, serverHref(PROJECT, folder)).file).toBeNull()
+  })
+
+  it('has the linked folder and every folder on the way above it', () => {
+    expect(placesAbove('/server/Lindengasse/Pläne/alt')).toEqual(['/server/Lindengasse', '/server/Lindengasse/Pläne'])
+    expect(placesAbove('/server/Lindengasse')).toEqual([])
   })
 
   it('says where below the searched folder a file was found', () => {
     expect(wayTo('/server/L/Pläne/alt/S.pdf', '/server/L')).toBe('Pläne / alt')
     expect(wayTo('/server/L/S.pdf', '/server/L')).toBe('')
-  })
-})
-
-describe('the program to install', () => {
-  it('is the one for Linux on a NAS', () => {
-    expect(installerFor('nas', INSTALLERS)?.system).toBe('linux')
-    expect(installerFor('nas', INSTALLERS.slice(0, 1))).toBeNull()
-  })
-
-  it('runs in one line only when the script is the published one', () => {
-    const line = (kind: 'windows' | 'macos' | 'linux') => installLine(kind, installerFor(kind, INSTALLERS)!)!
-    for (const kind of ['windows', 'macos', 'linux'] as const) {
-      expect(line(kind)).not.toContain('\n')
-      expect(line(kind).indexOf('5c5c')).toBeLessThan(line(kind).lastIndexOf(kind === 'windows' ? 'powershell' : 'sh install'))
-    }
-    expect(line('macos')).toContain('shasum -a 256')
-    expect(line('linux')).toContain('sha256sum')
-  })
-
-  it('has no line where the release has no script', () => {
-    expect(installLine('linux', { ...INSTALLERS[2], script: null })).toBeNull()
-  })
-
-  it.each([
-    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'macos'],
-    ['Mozilla/5.0 (X11; Linux x86_64)', 'linux'],
-    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'windows'],
-    ['Mozilla/5.0 (Linux; Android 15)', 'windows'],
-    ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', 'windows'],
-  ])('starts with the system of this machine, or with Windows: %s', (agent, kind) => {
-    expect(kindOfThisMachine(agent)).toBe(kind)
   })
 })
 
@@ -96,6 +77,34 @@ describe('what is wrong with a folder', () => {
 
   it('is away when the server or its drive is', () => {
     expect([linkedFolder(), linkedFolder({ connected: false }), linkedFolder({ problem: 'unreachable' })].map(isAway)).toEqual([false, true, true])
+  })
+})
+
+describe('where a file stands in the project', () => {
+  const before = { path: '/server/L/S-101.pdf', kind: 'file' as const, size: 10, modified: '2026-12-01T08:00:00Z' }
+  const after = { ...before, size: 12, modified: '2026-12-20T08:00:00Z', in_project: { document_id: 'd1', newer: true } }
+  const filed: KeptFile = { path: before.path, name: 'S-101.pdf', status: 'kept', documentId: 'd1' }
+  const keeping = (file?: KeptFile): Keeping => ({ running: new Set(), results: new Map(file ? [[file.path, { file, size: before.size, modified: before.modified }]] : []), keep: () => Promise.resolve() })
+
+  it('is what this page filed, until the server has another state of the file', () => {
+    expect(standingOf(before, keeping(filed))).toMatchObject({ inProject: { document_id: 'd1', newer: false }, keep: null })
+    expect(standingOf(after, keeping(filed))).toMatchObject({ inProject: { newer: true }, keep: expect.any(Function) })
+  })
+
+  it('is what the server says for who may not file anything', () => {
+    expect(standingOf(after, null)).toEqual({ inProject: after.in_project, running: false, failed: false, keep: null })
+  })
+
+  it('is a failure only of the state that failed', () => {
+    const failed = keeping({ ...filed, status: 'failed', documentId: null })
+    expect([standingOf(before, failed).failed, standingOf(after, failed).failed]).toEqual([true, false])
+  })
+})
+
+describe('the rows shown while the server still searches', () => {
+  it('are the known files with every word in the name, in any order, the newest first', () => {
+    expect(namedLike(listing(PLANS), 'index schnitt')?.entries.map(({ path }) => path.slice(-11))).toEqual(['Index-D.pdf', 'Index-C.pdf'])
+    expect(namedLike(listing(PLANS), 'Fassade')).toBeNull()
   })
 })
 

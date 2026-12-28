@@ -163,7 +163,7 @@ def spent_text(tool: str, kind: ViewKind) -> str:
             f"[{tool}] Whole-page cap reached: at most {MAX_OVERVIEW_VIEWS_PER_TURN} whole pages {span}. "
             f"Look at a region instead (region=[x, y, w, h]); {budget.remaining_text()}"
         )
-    again = "" if period == "turn" else " You may look again once they have passed."
+    again = "" if period == "turn" else " Do not wait for them to pass: answer now and name what you did not look at."
     return (
         f"[{tool}] Look cap reached: at most {MAX_IMAGE_VIEWS_PER_TURN} looks {span}. "
         f"Answer from the text and the images already seen.{again}"

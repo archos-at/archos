@@ -38,6 +38,7 @@ import { listingActionEntries } from './listing-action-entries'
 import { NewFolderDialog } from './new-folder-dialog'
 import { NewPageButton } from './new-page-button'
 import type { FileShelf } from '../lib/file-shelf'
+import type { FilesBeside } from '../lib/files-beside'
 import { DEFAULT_FILE_SORT, sortFiles, sortFolders, type FileSort } from '../lib/file-sort'
 import type { KnowledgeTally } from '../lib/folder-knowledge'
 import { folderRollupsOf } from '../lib/folder-rollups'
@@ -98,6 +99,7 @@ interface FileBrowserPaneProps {
   rootToolsInMenu?: boolean
   onShowInFolder?: (file: FileItem) => void
   searchFolderId?: string | null
+  beside?: FilesBeside
 }
 
 export function FileBrowserPane({
@@ -141,6 +143,7 @@ export function FileBrowserPane({
   rootToolsInMenu = false,
   onShowInFolder,
   searchFolderId = null,
+  beside,
 }: FileBrowserPaneProps) {
   const t = useTranslations(filesCopy)
   const nav = useTranslations(navCopy)
@@ -343,7 +346,8 @@ export function FileBrowserPane({
   )
 
   const corpusEmpty = shelfEmpty ?? (searchFiles ?? files).length === 0
-  if (corpusEmpty && (folderNav?.folders ?? []).length === 0) {
+  if (corpusEmpty && (folderNav?.folders ?? []).length === 0 && !(beside && searching)) {
+    if (beside) return <p className={cn(CONTENT_MAX, 'text-muted-foreground px-4 pt-6 text-sm')} data-testid="files-beside-empty">{beside.whileEmpty}</p>
     return (
       <div className="flex h-full items-center justify-center p-8 phone:pb-32">
         <EmptyState variant="bare"
@@ -469,6 +473,7 @@ export function FileBrowserPane({
           fileCard={fileCard}
           folderTile={(folder, asRow) => folderTile(folder, asRow, true)}
           whereOf={(folderId) => place?.of(folderId)}
+          beside={searchFolderId === null ? beside?.search(query.trim()) : undefined}
         />
       ) : slice ? (
         <BriefSliceListing

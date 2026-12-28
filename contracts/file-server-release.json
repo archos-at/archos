@@ -5,7 +5,8 @@
   "keys": {},
   "kinds": [
     "program",
-    "script"
+    "script",
+    "app"
   ],
   "systems": [
     "windows",
@@ -19,8 +20,10 @@
   "accepted": "A verifier accepts a manifest only if its keyId is pinned, the signature verifies over the raw payload bytes, schema is 1, version is dotted numbers, and the artifact it uses has the sha256 and byte count the manifest names once downloaded. Nothing moves a computer to a version not later than the one it runs.",
   "artifacts": {
     "program": "One executable for one `system` and `arch`: the program, its installer and its updater in one file. On Windows a double-click starts the setup.",
-    "script": "The line an administrator pastes downloads it: `windows` is install.ps1, `linux` is install.sh, which also serves macOS. It names the address and the sha256 of the programs of its own release."
+    "script": "The line an administrator pastes downloads it: `windows` is install.ps1, `linux` is install.sh, which also serves macOS. It names the address and the sha256 of the programs of its own release.",
+    "app": "Optional, for `macos` and one `arch`: a zip with the program as an app that opens on a double-click. The workspace offers a download for a Mac only where the release has one."
   },
+  "image": "Optional, beside `artifacts`: the full address of the container image of this version, such as `ghcr.io/owner/file-server:0.1.0.148`. The workspace writes it into the compose text for a NAS (apps/file-server/build/container/compose.yaml). A container never updates itself.",
   "offer": {
     "about": "The `update` of a sync response in contracts/file-server.json, or null. The workspace offers it to a server whose `version` is earlier. `url` is the address of release.json over https, `version` is the manifest's, `sha256` is over the payload bytes and `signature` is the envelope's. The program fetches the envelope, checks all three against it and the signature against its own pinned keys, then takes the `program` of its own system and architecture from beside it.",
     "example": {
