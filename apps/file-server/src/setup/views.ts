@@ -67,7 +67,7 @@ function folderList({ words: { folders: words } }: Look, folders: readonly Offer
   return html`<ul class="list">${folders.map(
     ({ name, path, inside, chosen, saves }) => html`<li class="folder"><label class="main"><input class="box" type="checkbox" name="folder" value="${path}"${chosen && html` checked`}><span class="what"><span class="head"><span class="name">${name}</span><span class="note where" title="${path}">${path}</span></span>${inside && html`<span class="note">${words.inside(inside.folders, inside.latest)}</span>`}</span></label>
 <div class="saves"><label class="small"><input class="box" type="checkbox" name="saves" value="${path}"${saves && html` checked`}><span>${words.saves}</span></label></div></li>`,
-  )}<li class="add"><button class="text" name="do" value="browse">${PLUS}${words.another}</button></li></ul>${saved && html`<p class="note below" role="status">${saved}</p>`}`
+  )}<li class="add"><button class="text" name="do" value="browse">${PLUS}${words.another}</button></li></ul>${saved && html`<p class="note below" role="status" data-saved>${saved}</p>`}`
 }
 
 export function foldersPage(look: Look, { folders, problem }: { folders: readonly OfferedFolder[]; problem?: Problem | null }): string {
@@ -86,17 +86,19 @@ export interface BrowsePage {
   typed?: string
 }
 
+const WHOLE_SYSTEM = '/'
+
 export function browsePage(look: Look, { at, disks, windows, first, problem, typed = '' }: BrowsePage): string {
   const words = look.words.browse
   const row = ({ name, path }: Place): Markup => html`<li class="row"><a href="/browse?folder=${encodeURIComponent(path)}" aria-label="${words.open(name)}">${FOLDER}<span>${name}</span></a>
-<button class="text" name="path" value="${path}" aria-label="${words.chooseNamed(name)}">${words.choose}</button></li>`
+${path !== WHOLE_SYSTEM && html`<button class="text" name="path" value="${path}" aria-label="${words.chooseNamed(name)}">${words.choose}</button>`}</li>`
   const back = html`<a class="text" href="${at ? '/browse' : '/'}">${words.back}</a>`
   const body = at
     ? html`<nav aria-label="${words.trail}"><ol class="trail"><li><a href="/browse">${words.start}</a></li>${at.trail.map(({ name, path }, index) =>
         path === '/' && at.path !== '/' ? '' : index === at.trail.length - 1 ? html`<li aria-current="page">${name}</li>` : html`<li><a href="/browse?folder=${encodeURIComponent(path)}">${name}</a></li>`,
       )}</ol></nav>
 ${form('browse', html`<ul class="list">${at.folders.length > 0 ? at.folders.map(row) : html`<li class="empty">${words.none}</li>`}</ul>
-${at.more > 0 && html`<p class="hint">${words.more(at.more)}</p>`}<div class="bar">${back}<button class="button" name="path" value="${at.path}">${words.here(at.trail.at(-1)!.name)}</button></div>`)}`
+${at.more > 0 && html`<p class="hint">${words.more(at.more)}</p>`}<div class="bar">${back}${at.path !== WHOLE_SYSTEM && html`<button class="button" name="path" value="${at.path}">${words.here(at.trail.at(-1)!.name)}</button>`}</div>`)}`
     : html`<div class="stack">${form('browse', html`<ul class="list">${disks.map(row)}</ul>`)}</div>
 <details class="below"${(typed !== '' || problem) && html` open`}><summary>${words.typed}</summary>${form(
         'browse',
@@ -186,8 +188,8 @@ export function donePage(look: Look, { opens, ...now }: DonePage): string {
     const { title, lead } = words.notInstalled(connection.organizationName)
     return page(look, { title, lead, problem: service.problem, body: html`<div class="bar">${form('close', html`<button class="text">${words.finish}</button>`)}${form('service', html`<button class="button" data-busy="…">${words.retry}</button>`)}</div>` })
   }
-  const onward = opens ? form('onward', html`<button class="button">${words.onward}</button>`) : html`<a class="button" href="${matchingPage(connection)}" target="_blank" rel="noopener noreferrer">${words.onward}</a>`
-  return frame(look, words.title(connection.organizationName), html`<main class="arrival">${MARK}<div data-later="/doing">${doing(look, now)}</div><div class="onward">${onward}${form('close', html`<button class="text">${words.finish}</button>`)}</div></main>`, null)
+  const onward = opens ? form('onward', html`<button class="text">${words.onward}</button>`) : html`<a class="text" href="${matchingPage(connection)}" target="_blank" rel="noopener noreferrer">${words.onward}</a>`
+  return frame(look, words.title(connection.organizationName), html`<main class="arrival">${MARK}<div data-later="/doing">${doing(look, now)}</div><div class="onward">${form('close', html`<button class="button">${words.finish}</button>`)}${onward}</div></main>`, null)
 }
 
 export const matchingPage = ({ workspace }: Connection): string => `${workspace}/app/organization/file-server`

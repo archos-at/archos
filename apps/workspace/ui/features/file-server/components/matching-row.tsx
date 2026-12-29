@@ -105,15 +105,15 @@ export function LinkedRow({ link, told, onUnlink }: LinkedRowProps): JSX.Element
         <Button
           type="button"
           variant="ghost"
-          size="sm"
-          className={cn('text-muted-foreground -my-1.5 shrink-0 @max-xl:-mr-2 @max-xl:px-2 @xl:-mr-3.5', ROW_REVEAL)}
+          size="icon-sm"
+          className={cn('text-muted-foreground -my-1.5 shrink-0 max-sm:-mr-2', ROW_REVEAL)}
           onClick={onUnlink}
           aria-label={t('matching.unlink', { folder: name, project: link.projectName })}
+          title={t('place.unlinkConfirm')}
           data-attr="file-server-folder-unlink"
           data-testid="file-server-folder-unlink"
         >
-          <X className="@xl:hidden" aria-hidden />
-          <span className="@max-xl:hidden">{t('place.unlinkConfirm')}</span>
+          <X aria-hidden />
         </Button>
       </div>
     </li>

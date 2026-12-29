@@ -22,6 +22,7 @@ import { useLinking } from '../hooks/use-linking'
 import { useLoaded } from '../hooks/use-loaded'
 import { lastStep } from '../lib/address'
 import { isLinked, isMatchView, latestOf, linksToMake, MATCH_VIEWS, withLinks, type Choices, type ExistingProject, type MatchView, type ProjectChoice } from '../lib/matching'
+import { FoldersMissing } from './folders-missing'
 import { LinkBar, ReadyBar, type Ready } from './link-bar'
 import { LinkedList } from './linked-list'
 import { OpenFolders } from './open-folders'
@@ -77,6 +78,7 @@ function Matching({ server, onChanged }: { server: FileServerView; onChanged: ()
   const [query, setQuery] = useState('')
   const [choices, setChoices] = useState<Choices>(() => new Map())
   const [ready, setReady] = useState<Ready | null>(null)
+  const [made, setMade] = useState<ReadonlySet<string>>(() => new Set())
   const list = useRef<HTMLDivElement>(null)
   const router = useRouter()
   const view = server.links.length > 0 ? wanted : 'open'
@@ -106,19 +108,20 @@ function Matching({ server, onChanged }: { server: FileServerView; onChanged: ()
   }
 
   const linkThem = async (): Promise<void> => {
-    const { linked, failed, made } = await linking.link(links)
-    await Promise.all([onChanged(), made.size > 0 && projects.reload()])
-    if (made.size > 0) router.refresh()
-    setChoices((now) => new Map([...now].flatMap(([folder, project]) => (linked.has(folder) ? [] : [[folder, (project && made.get(project.name)) ?? project]]))))
+    const { linked, failed, made: projectsMade } = await linking.link(links)
+    await Promise.all([onChanged(), projectsMade.size > 0 && projects.reload()])
+    if (projectsMade.size > 0) router.refresh()
+    setChoices((now) => new Map([...now].flatMap(([folder, project]) => (linked.has(folder) ? [] : [[folder, (project && projectsMade.get(project.name)) ?? project]]))))
     const latest = latestOf(folders.filter(({ folder }) => linked.has(folder)))
     const project = latest && linked.get(latest.folder)
-    if (project && failed.size === 0) setView('linked')
+    setMade(new Set(linked.keys()))
+    if (project && failed.size === 0 && folders.every((folder) => isLinked(folder) || linked.has(folder.folder))) setView('linked')
     setReady(project ? { project, others: new Set([...linked.values()].map(({ id }) => id)).size - 1 } : null)
     if (failed.size > 0) toast.error(linked.size === 0 ? t('matching.allFailed') : t('matching.someFailed', { count: failed.size, formatted: count(failed.size) }))
   }
 
   const body = (): JSX.Element => {
-    if (view === 'linked') return <LinkedList server={server} query={query} onChanged={onChanged} />
+    if (view === 'linked') return <LinkedList server={server} first={made} query={query} onChanged={onChanged} />
     if (listed.data) {
       return (
         <>
@@ -133,7 +136,7 @@ function Matching({ server, onChanged }: { server: FileServerView; onChanged: ()
             onChoose={choose}
             onOpen={({ folder }) => goTo([...trail, folder])}
           />
-          {!listed.data.complete && <p className="text-meta text-muted-foreground pt-4">{t('matching.incomplete')}</p>}
+          <FoldersMissing listed={listed.data} className="pt-4" />
         </>
       )
     }

@@ -82,7 +82,7 @@ export const OBJECT_READERS: Record<string, Disposition> = {
     exempt: 'the check reads the export its own person asked for and keeps only the findings; the file is deleted afterwards.',
   },
   'lib/file-server/browse.ts::browseServer': { logged: ['text'] },
-  'lib/file-server/transfer.ts::readServerFile': { logged: ['download'] },
+  'lib/file-server/transfer.ts::readServerFile': { logged: ['download', 'pdf'] },
   'lib/file-server/transfer.ts::stageServerFile': { logged: ['preview'] },
   'lib/file-server/keep-service.ts::keepHeld': { logged: ['download'] },
   'lib/file-server/save-service.ts::saveToServer': { logged: ['download'] },

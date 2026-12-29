@@ -10548,12 +10548,19 @@
   "server-files-keep": [
     "{ files: KeptFile[] }",
     "KeptFile = {",
-    "  documentId: string | null; name: string; path: string; reason?: string;",
-    "  status: \"already_there\" | \"failed\" | \"kept\" | \"new_version\";",
+    "  conflict?: Conflict; documentId: string | null; name: string; path: string; reason?: string;",
+    "  status: \"already_there\" | \"failed\" | \"kept\" | \"name_taken\" | \"new_version\";",
+    "}",
+    "Conflict = {",
+    "  choices?: (\"keep_both\" | \"replace\" | \"skip\")[]; existingDocumentId: string; existingName: string;",
+    "  folderId: string | null; name: string; reason: \"name_conflict\"; suggestedName: string;",
     "}"
   ],
   "server-folder-choices": [
-    "{ complete: boolean; folders: FolderToLink[]; path: string; serverId: string; serverName: string }",
+    "{",
+    "  complete: boolean; folders: FolderToLink[]; missing: string[]; path: string; serverId: string;",
+    "  serverName: string;",
+    "}",
     "FolderToLink = {",
     "  files: number | null; folder: string; likely: LikelyProject[];",
     "  linkedTo: { projectId: string; projectName: string }[]; modified: string | null; name: string;",
@@ -10575,7 +10582,7 @@
     "}"
   ],
   "server-folders-get": [
-    "{ folders: LinkedFolder[] }",
+    "{ folders: LinkedFolder[]; mayKeep: boolean }",
     "LinkedFolder = {",
     "  awaySince: string | null; connected: boolean; folder: string; linkedAt: string; name: string; path: string;",
     "  problem: \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string; serverName: string;",

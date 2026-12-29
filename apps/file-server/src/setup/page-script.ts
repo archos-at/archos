@@ -12,6 +12,7 @@ document.addEventListener('submit', (event) => {
 })
 document.addEventListener('change', ({ target }) => {
   for (const bar of all('[data-changed]', target.form ?? document)) bar.hidden = false
+  for (const note of all('[data-saved]')) note.hidden = true
 })
 document.addEventListener('toggle', ({ target }) => {
   if (!target.open) return

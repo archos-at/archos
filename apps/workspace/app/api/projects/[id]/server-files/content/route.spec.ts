@@ -35,7 +35,13 @@ describe('GET /api/projects/[id]/server-files/content', () => {
       'x-content-type-options': 'nosniff',
       'cache-control': 'private, no-store',
     })
-    expect(readServerFile).toHaveBeenCalledExactlyOnceWith(session, PROJECT, PATH, expect.any(AbortSignal))
+    expect(readServerFile).toHaveBeenCalledExactlyOnceWith(session, PROJECT, PATH, expect.any(AbortSignal), 'download')
+  })
+
+  it('is recorded as opened where the viewer shows it, not as a download', async () => {
+    onServer('S-101_D.pdf', 'application/pdf')
+    await open({ path: PATH, viewer: '1' })
+    expect(readServerFile).toHaveBeenCalledExactlyOnceWith(session, PROJECT, PATH, expect.any(AbortSignal), 'pdf')
   })
 
   it.each([

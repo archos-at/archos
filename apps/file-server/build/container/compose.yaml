@@ -4,13 +4,15 @@ services:
     container_name: file-server
     hostname: buero-nas
     restart: unless-stopped
-    user: "1026:100" # `id NAME` on the NAS shows the numbers; the right to read has to belong to this user itself
-    # group_add: ["65536"] # or to this group: only one named here counts
+    # Who may read: the numbers `id NAME` shows on the NAS
+    user: "1026:100"
+    # group_add: ["65536"] # a group that may read
     environment:
       FILE_SERVER_CODE: XXXXX-XXXXX-XXXXX-XXXXX
       FILE_SERVER_WORKSPACE: https://app.example.com
-      FILE_SERVER_HIDE: "" # names of folders to leave out everywhere, such as "Personal, Honorar"
-    volumes: # on a QNAP the folders begin with /share, such as /share/Projekte
+      FILE_SERVER_HIDE: "" # folders nobody sees, such as "Personal, Honorar"
+    # Your folders. On a QNAP: /share/Projekte
+    volumes:
       - { type: bind, source: /volume1/Projekte, target: /folders/Projekte, read_only: true, bind: { create_host_path: false } }
       - { type: bind, source: /volume1/Archiv, target: /folders/Archiv, read_only: true, bind: { create_host_path: false } }
       - settings:/data

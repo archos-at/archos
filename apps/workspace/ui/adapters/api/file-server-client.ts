@@ -137,3 +137,5 @@ export const askServerOrigin = (documentId: string, signal?: AbortSignal): Promi
 
 export const serverFileHref = (projectId: string, path: string): string =>
   `${projectPath(projectId)}/server-files/content?${new URLSearchParams({ path }).toString()}`
+
+export const serverFileShownHref = (projectId: string, path: string): string => `${serverFileHref(projectId, path)}&viewer=1`

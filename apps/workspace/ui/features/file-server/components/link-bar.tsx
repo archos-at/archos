@@ -30,6 +30,7 @@ export function LinkBar({ links, linking, onLink }: { links: readonly LinkToMake
   const label = [...(fresh > 0 ? [t('matching.make', { count: fresh, formatted: count(fresh) })] : []), ...(known > 0 ? [t('matching.link', { count: known, formatted: count(known) })] : [])].join(', ')
   return (
     <Bar data-testid="file-server-link-bar">
+      {fresh > 0 && <p className="text-muted-foreground min-w-0 flex-1 text-sm text-pretty">{t('matching.whoSees', { count: fresh })}</p>}
       <BusyButton
         type="button"
         className="shrink-0"

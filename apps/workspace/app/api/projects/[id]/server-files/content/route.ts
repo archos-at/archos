@@ -9,7 +9,8 @@ const shownInBrowser = (mimeType: string): boolean => mimeType === 'application/
 
 export const GET = apiRoute<{ id: string }>(
   async ({ session, params, request }) => {
-    const file = await readServerFile(session, params.id, parseQuery(request, serverFileQuery).path, request.signal)
+    const { path, viewer } = parseQuery(request, serverFileQuery)
+    const file = await readServerFile(session, params.id, path, request.signal, viewer ? 'pdf' : 'download')
     return new Response(file.stream, {
       headers: {
         'Content-Type': file.mimeType,

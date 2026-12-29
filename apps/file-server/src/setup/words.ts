@@ -15,7 +15,7 @@ const german = {
   },
   hidden: {
     title: `Was soll ${PRODUCT_NAME} nie sehen?`,
-    lead: 'Angehakte Ordner bleiben in allen Projekten verborgen. Ändern können Sie das jederzeit hier am Server.',
+    lead: 'Ordner mit genau diesem Namen bleiben in allen Projekten verborgen. Ändern können Sie das jederzeit hier am Server.',
     looking: 'Die Ordner werden durchgesehen …',
     notFound: 'nicht gefunden',
     none: 'In diesen Ordnern wiederholt sich kein Name.',
@@ -58,7 +58,7 @@ const german = {
   },
   code: {
     title: 'Code eingeben',
-    lead: `Er steht in ${PRODUCT_NAME} unter Organisation, Büroserver.`,
+    lead: `Er steht auf der Seite, von der Sie das Programm geladen haben, und in ${PRODUCT_NAME} unter Organisation, Büroserver.`,
     label: 'Code',
     workspace: 'Adresse',
     workspaceHint: `Die Adresse, unter der Ihr Büro ${PRODUCT_NAME} öffnet.`,
@@ -103,7 +103,7 @@ const german = {
     noneHidden: 'Keinen Ordner. Alles in den ausgewählten Ordnern gehört dazu.',
     changeHidden: 'Ändern',
     save: 'Änderungen speichern',
-    saved: 'Gespeichert.',
+    saved: 'Ihre Änderungen sind gespeichert.',
     reconnect: 'Wieder verbinden',
     disconnect: 'Verbindung trennen',
     disconnectTitle: 'Verbindung trennen?',
@@ -145,7 +145,7 @@ const english: Words = {
   },
   hidden: {
     title: `What should ${PRODUCT_NAME} never see?`,
-    lead: 'Ticked folders stay hidden in all projects. You can change this at any time, here on the server.',
+    lead: 'Folders with exactly this name stay hidden in all projects. You can change this at any time, here on the server.',
     looking: 'Looking through the folders …',
     notFound: 'not found',
     none: 'No name repeats in these folders.',
@@ -188,7 +188,7 @@ const english: Words = {
   },
   code: {
     title: 'Enter the code',
-    lead: `It is shown in ${PRODUCT_NAME} under Organization, Office server.`,
+    lead: `It is on the page you downloaded the program from, and in ${PRODUCT_NAME} under Organization, Office server.`,
     label: 'Code',
     workspace: 'Address',
     workspaceHint: `The address at which your office opens ${PRODUCT_NAME}.`,
@@ -233,7 +233,7 @@ const english: Words = {
     noneHidden: 'No folder. Everything in the chosen folders is included.',
     changeHidden: 'Change',
     save: 'Save changes',
-    saved: 'Saved.',
+    saved: 'Your changes are saved.',
     reconnect: 'Connect again',
     disconnect: 'Disconnect',
     disconnectTitle: 'Disconnect this server?',

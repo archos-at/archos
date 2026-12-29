@@ -16,7 +16,7 @@ const api = vi.hoisted(() => ({
 }))
 const nav = vi.hoisted(() => ({ pathname: '', search: '', push: vi.fn() }))
 const downloadFetched = vi.hoisted(() => vi.fn())
-vi.mock('@/adapters/api/file-server-client', () => ({ ...api, serverFileHref: (project: string, path: string) => `/api/projects/${project}/server-files/content?path=${encodeURIComponent(path)}` }))
+vi.mock('@/adapters/api/file-server-client', () => ({ ...api, serverFileHref: (project: string, path: string) => `/api/projects/${project}/server-files/content?path=${encodeURIComponent(path)}`, serverFileShownHref: (project: string, path: string) => `/api/projects/${project}/server-files/content?path=${encodeURIComponent(path)}&viewer=1` }))
 vi.mock('../hooks/use-office-events', () => ({ useOfficeEvents: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => nav, usePathname: () => nav.pathname, useSearchParams: () => new URLSearchParams(nav.search) }))
 vi.mock('next/link', () => ({ default: ({ replace: _, ...props }: ComponentProps<'a'> & { replace?: boolean }) => <a {...props} /> }))
@@ -123,7 +123,7 @@ describe('among the project’s files', () => {
   it('links the likely folder first, and says who will see it', async () => {
     api.listFileServers.mockResolvedValue(serversFixture(serverFixture()))
     api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
-      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, complete: true, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? PROJECT_FOLDERS : ARCHIVE_FOLDERS })
+      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? PROJECT_FOLDERS : ARCHIVE_FOLDERS })
     )
     api.linkServerFolder.mockResolvedValue({ folders: [linkedFolder()] })
     files({ ...ADMIN, folders: [] })

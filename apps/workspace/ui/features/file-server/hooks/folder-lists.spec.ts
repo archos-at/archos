@@ -6,7 +6,7 @@ import type { FoldersToLink } from '@/lib/file-server/wire'
 import { ARCHIVE_FOLDERS, PROJECT_FOLDERS, SHARED_FOLDERS } from '../fixtures'
 import { listGroups } from './use-folders-to-link'
 
-const answer = (path: string, folders: FoldersToLink['folders'], complete = true): FoldersToLink => ({ serverId: 's', serverName: 'SRV', path, folders, complete })
+const answer = (path: string, folders: FoldersToLink['folders'], missing: string[] = []): FoldersToLink => ({ serverId: 's', serverName: 'SRV', path, folders, missing, complete: true })
 
 describe('the start of the list', () => {
   const ask = (failing?: string) => (path: string) =>
@@ -22,6 +22,11 @@ describe('the start of the list', () => {
     const { groups, complete } = await listGroups('', ask('Archiv'))
     expect(groups.map(({ within, folders }) => [within?.name ?? null, folders.map(({ name }) => name)[0]])).toEqual([[null, 'Archiv'], ['Projekte', PROJECT_FOLDERS[0].name]])
     expect(complete).toBe(false)
+  })
+
+  it('names what the program may not look into, wherever it lies', async () => {
+    const answers = (path: string) => Promise.resolve(answer(path, path === '' ? SHARED_FOLDERS : path === 'Projekte' ? PROJECT_FOLDERS : ARCHIVE_FOLDERS, path === 'Archiv' ? ['Personal'] : []))
+    expect(await listGroups('', answers)).toMatchObject({ missing: ['Personal'], complete: true })
   })
 
   it('shows an opened folder as it is', async () => {

@@ -510,6 +510,12 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
         { folder: LINDENGASSE, name: '2024_017 Lindengasse', files: 3, linkedTo: [{ projectId }], likely: [{ projectId, projectName: 'Lindengasse 12' }] },
         { folder: 'Projekte/2019_004 Seestadt', linkedTo: [], likely: [] },
       ])
+      const list = async (unopened: string[]) => {
+        program.before = async ({ name }) => (name === 'list' ? { outcome: 'completed', result: { entries: [{ path: '2024_017 Lindengasse', kind: 'folder' }], total: 1, complete: false, unopened } } : undefined)
+        return connection.browseForLinking(ADMIN, serverId, 'Projekte')
+      }
+      expect(await list(['2024_017 Lindengasse/Verknüpfung', '2024_017 Lindengasse'])).toMatchObject({ missing: [], complete: true })
+      expect(await list(['Personal'])).toMatchObject({ missing: ['Personal'], complete: true })
     })
 
     it('links a folder that is there, once, and only for administrators', async () => {
@@ -791,8 +797,9 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       await service.browseServer(ANNA, projectId, { how: 'read', paths: [SECTION, '/server/2024_017 Lindengasse/Protokoll 14.pdf', '/server/2024_017 Lindengasse/weg.pdf'] })
       await service.stageServerFile(ANNA, projectId, SECTION)
       await new Response((await service.readServerFile(ANNA, projectId, SECTION)).stream).text()
+      await new Response((await service.readServerFile(ANNA, projectId, SECTION, undefined, 'pdf')).stream).text()
       await keep(ANNA, SECTION)
-      expect(await logged()).toEqual([row('text', 'Pläne/S-101_D.pdf'), row('text', 'Protokoll 14.pdf'), row('preview', 'Pläne/S-101_D.pdf'), row('download', 'Pläne/S-101_D.pdf'), row('download', 'Pläne/S-101_D.pdf')])
+      expect(await logged()).toEqual([row('text', 'Pläne/S-101_D.pdf'), row('text', 'Protokoll 14.pdf'), row('preview', 'Pläne/S-101_D.pdf'), row('download', 'Pläne/S-101_D.pdf'), row('pdf', 'Pläne/S-101_D.pdf'), row('download', 'Pläne/S-101_D.pdf')])
       const { listAccessLog } = await import('@/lib/download-log/repository')
       expect(await listAccessLog({ organizationId: ORG, userId: ANNA.userId, documentName: 'Protokoll 14' }, null, 5)).toMatchObject([{ documentId: null, serverName: 'SRV-BUERO', serverPath: `${LINDENGASSE}/Protokoll 14.pdf`, projectName: 'Lindengasse 12' }])
     })

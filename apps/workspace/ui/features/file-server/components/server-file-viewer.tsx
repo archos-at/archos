@@ -2,7 +2,7 @@
 
 import type { JSX, KeyboardEvent } from 'react'
 import { Download } from 'lucide-react'
-import { serverFileHref } from '@/adapters/api/file-server-client'
+import { serverFileShownHref } from '@/adapters/api/file-server-client'
 import { Button } from '@/components/ui/button'
 import { DOCUMENT_HEADER_ICON } from '@/components/ui/document-frame'
 import { FileExtChip, FileSteps, pagesTakeKey, stepOfKey, type PreviewSteps } from '@/features/documents'
@@ -46,7 +46,7 @@ export function ServerFileViewer({ projectId, path, open, standing, steps, mark,
       open={open}
       onOpenChange={(next) => !next && onClose()}
       fileName={name}
-      src={serverFileHref(projectId, path)}
+      src={serverFileShownHref(projectId, path)}
       isImage={isPicture(path)}
       page={mark?.page}
       highlight={mark?.highlight}

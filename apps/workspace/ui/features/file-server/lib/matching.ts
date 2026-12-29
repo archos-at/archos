@@ -15,6 +15,7 @@ export type MatchView = (typeof MATCH_VIEWS)[number]
 export const isMatchView = (view: string): view is MatchView => MATCH_VIEWS.some((one) => one === view)
 
 const SURE = 0.5
+const SAME_NUMBER = 0.75
 
 export function suggestedProject({ likely }: FolderToLink): ExistingProject | null {
   const [first, second] = [...likely].sort((a, b) => b.score - a.score)
@@ -68,6 +69,7 @@ export const projectFrom = ({ name }: FolderToLink): ProjectChoice => ({ id: nul
 export const withLinks = (folders: readonly FolderToLink[], links: FileServerView['links']): FolderToLink[] =>
   folders.map((folder) => ({
     ...folder,
+    likely: folder.likely.filter(({ projectId, score }) => score >= SAME_NUMBER || !links.some((link) => link.projectId === projectId)),
     linkedTo: links.filter((link) => link.folder === folder.folder).map(({ projectId, projectName }) => ({ projectId, projectName })),
   }))
 

@@ -74,7 +74,7 @@ describe('a document and the file on the office’s server', () => {
     answers({ state: 'gone', modified: null, likely: { path: LATER, modified: '2026-12-20T08:00:00.000Z', newer: true } })
     render(<Details />)
     expect(await screen.findByTestId('server-origin-likely')).toHaveTextContent('“Einreichung”')
-    expect(screen.getByTestId('server-origin-likely').getAttribute('href')).toMatch(/Einreichung$/)
+    expect(screen.getByTestId('server-origin-likely').getAttribute('href')).toMatch(/Einreichung\/S-101_D\.pdf$/)
     expect(screen.queryByRole('link', { name: origin.path })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Take as new revision' }))
     expect(api.fileIntoProject).toHaveBeenCalledWith('p1', { paths: [LATER], documentId: 'd1' })

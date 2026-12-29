@@ -90,7 +90,7 @@ export const organization = {
       'This log exists for security and accountability. It is not an activity report and is not used to evaluate anyone.',
     retention: 'Entries are kept for {days} days and then deleted automatically.',
     ofServer: 'From your own server, every file whose text was shown or that was copied is listed here. What was only searched for is in the log on the server itself.',
-    serverText: 'Text shown',
+    serverText: 'Read for an answer',
     readRecorded: 'Every time this page is read, the audit log records who looked and which filters they used.',
     filters: {
       label: 'Filter the download log',

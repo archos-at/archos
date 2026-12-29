@@ -11085,7 +11085,7 @@
       "post": {
         "operationId": "server-files-keep",
         "summary": "Copy files of the office’s server into the project",
-        "description": "Copies files of the office’s own server into the project, by the `/server/…` paths files-browse printed, optionally into `folderId`. A file of the same name that lies elsewhere now becomes the next version of `documentId` (one path); a new index under another name is copied without it. Only when the person wants the file in the project; an answer needs no copy. More than ten: first show the person the list, each file with its reason, and send `confirmed: true` after their yes. Offers, price lists, contracts, fees, wages and personnel files only when they ask for that very file. The server keeps its files as they are. Answers per file `status`: `kept`, `already_there` (unchanged since it was copied), `new_version` (it changed on the server) or `failed` with a `reason`; one failure never fails the others. Each has its `documentId`; follow the reading with document-get `view: status`. Needs project:documents:write.",
+        "description": "Copies files of the office’s own server into the project, by the `/server/…` paths files-browse printed, optionally into `folderId`. A file of the same name that lies elsewhere now becomes the next version of `documentId` (one path); a new index under another name is copied without it. Only when the person wants the file in the project; an answer needs no copy. More than ten: first show the person the list, each file with its reason, and send `confirmed: true` after their yes. Offers, price lists, contracts, fees, wages and personnel files only when they ask for that very file. The server keeps its files as they are. Answers per file `status`: `kept`, `already_there` (unchanged since it was copied), `new_version` (it changed on the server), `name_taken` (only with `sameName: ask`) or `failed` with a `reason`; one failure never fails the others. Each has its `documentId`; follow the reading with document-get `view: status`. Needs project:documents:write.",
         "tags": [
           "documents"
         ],
@@ -11139,6 +11139,15 @@
                       {
                         "type": "null"
                       }
+                    ]
+                  },
+                  "sameName": {
+                    "description": "What to do where another file of that name is in the folder: `keep_both` files this one under a free name and is what happens unasked, `replace` makes it the next version of that document, `ask` files nothing and answers `name_taken` with the `conflict`.",
+                    "type": "string",
+                    "enum": [
+                      "keep_both",
+                      "replace",
+                      "ask"
                     ]
                   },
                   "confirmed": {

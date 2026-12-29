@@ -20,6 +20,13 @@ describe('the suggestion', () => {
     expect(suggestedProject(folder('A', { likely: [likely('b', 0.6), likely('a', 0.9)] }))?.id).toBe('a')
   })
 
+  it('is none for a project that has its folder, unless both carry the same number', () => {
+    const links = [{ folder: 'L', projectId: 'a', projectName: 'A' }] as never
+    const suggestion = (score: number) => suggestedProject(withLinks([folder('A', { likely: [likely('a', score)] })], links)[0])
+    expect(suggestion(0.7)).toBeNull()
+    expect(suggestion(0.9)?.id).toBe('a')
+  })
+
   it('is missing where two are equally likely or none is likely enough', () => {
     expect(suggestedProject(folder('A', { likely: [likely('a', 0.8), likely('b', 0.8)] }))).toBeNull()
     expect(suggestedProject(folder('A', { likely: [likely('a', 0.3)] }))).toBeNull()

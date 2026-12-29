@@ -107,11 +107,11 @@ function thenForget(source: ReadableStream<Uint8Array>, forget: () => Promise<un
   })
 }
 
-export async function readServerFile(session: AuthorizedSession, projectId: string, path: string, signal?: AbortSignal): Promise<ServerFile> {
+export async function readServerFile(session: AuthorizedSession, projectId: string, path: string, signal?: AbortSignal, as: 'download' | 'pdf' = 'download'): Promise<ServerFile> {
   const place = fileAt(path, await requireMounted(session, projectId))
   const { fileId, name, mimeType, size, modified } = await fetchFile(session, place, requestBodyLimitBytes(), signal)
   const bytes = await orForget(session, fileId, async () => {
-    await recordServerFileAccess(session, [asLogged(place)], 'download')
+    await (as === 'pdf' ? recordServerFileAccess(session, [asLogged(place)], 'pdf') : recordServerFileAccess(session, [asLogged(place)], 'download'))
     return answered(files.bytes(session.organizationId, fileId))
   })
   return { name, mimeType, size, modified, stream: thenForget(bytes.body ?? new Blob([]).stream(), () => forgetSent(session, fileId)) }

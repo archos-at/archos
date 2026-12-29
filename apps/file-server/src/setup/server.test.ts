@@ -161,6 +161,8 @@ describe('from the window to the office', () => {
 
     const last = (await get()).page
     expect(last).toContain('Verbunden mit Berger Architekten')
+    expect(last).toContain('<button class="button">Fenster schließen</button>')
+    expect(last).toContain('<button class="text">Weiter zu Ihren Projekten</button>')
     expect(last).not.toContain(workspace.token)
     expect((await post('onward')).page).toContain('Fertig.')
     expect(openAddress).toHaveBeenCalledExactlyOnceWith(`${workspace.url}/app/organization/file-server`)
@@ -323,6 +325,14 @@ describe('from the window to the office', () => {
     expect((await post('onward')).status).toBe(404)
   })
 
+  test('the whole system is looked through, never offered to be shared', async () => {
+    const { get, root } = await opened({ code: GOOD_CODE })
+    const page = async (folder: string) => (await get(`browse?folder=${encodeURIComponent(folder)}`)).page
+    expect(await page(root)).toContain(`name="path" value="${root}"`)
+    expect(await page('/')).not.toContain('name="path" value="/"')
+    expect((await get('browse')).page).not.toContain('name="path" value="/"')
+  })
+
   test('what stands in the way from the start is all the window shows', async () => {
     const { get, post, setup } = await opened({ problem: new Problem('no_folder'), dataFolder: '' })
     for (const place of ['', 'folders', 'browse']) expect((await get(place)).page).toContain('Es ist noch kein Ordner ausgewählt.')
@@ -462,7 +472,7 @@ test('afterwards the same page shows how it is doing, changes folders and discon
   await post('folders', { do: 'save', folder: projects, saves: projects })
   expect(readConfig(first.dataFolder).folders).toMatchObject([{ name: 'Projekte', saves: true }])
   expect(keeper.apply).toHaveBeenCalled()
-  expect((await get('?saved')).page).toContain('Gespeichert.')
+  expect((await get('?saved')).page).toContain('Ihre Änderungen sind gespeichert.')
   writeFileSync(join(first.dataFolder, 'status.json'), JSON.stringify({ ...status, at: new Date().toISOString() }))
   expect((await get()).page).toContain('Verbunden mit Berger Architekten.')
   expect((await get('disconnect')).page).toContain('Verbindung trennen?')

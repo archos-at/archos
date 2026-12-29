@@ -49,7 +49,7 @@ beforeEach(() => {
   api.disconnectFileServer.mockResolvedValue(undefined)
   api.withdrawInvitation.mockResolvedValue(undefined)
   api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
-    Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, complete: true, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? PROJECT_FOLDERS : path === 'Archiv' ? ARCHIVE_FOLDERS : [] })
+    Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? PROJECT_FOLDERS : path === 'Archiv' ? ARCHIVE_FOLDERS : [] })
   )
 })
 afterEach(() => vi.useRealTimers())
@@ -274,6 +274,7 @@ describe('matching folders and projects', () => {
     expect(server).toBe('server-1')
     expect(links).toHaveLength(5)
     expect(links).toContainEqual({ projectId: 'lindengasse', folder: 'Projekte/2024_017 Lindengasse' })
+    expect(rowOf('Projekte/2025_011 KIGA 1210'), 'what is still open stays on screen').toBeVisible()
   })
 
   it('leaves one out and takes another project for one, before anything is linked', async () => {
@@ -309,7 +310,7 @@ describe('matching folders and projects', () => {
   it('makes a project of the folder’s name when nobody has one for it, once, and links it', async () => {
     projects.listProjects.mockResolvedValue([])
     api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
-      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, complete: true, folders: path === '' ? SHARED_FOLDERS.slice(0, 1) : [folderToLink('Projekte/2026_002 Musikschule'), folderToLink('Projekte/2026_004 EFH Hofer')] })
+      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? SHARED_FOLDERS.slice(0, 1) : [folderToLink('Projekte/2026_002 Musikschule'), folderToLink('Projekte/2026_004 EFH Hofer')] })
     )
     api.linkServerFolders.mockRejectedValueOnce(new Error('down'))
     show(serversFixture(serverFixture()))
@@ -327,6 +328,14 @@ describe('matching folders and projects', () => {
     expect(projects.createProject.mock.calls).toEqual([['2026_002 Musikschule']])
     expect(router.refresh, 'the list of projects beside it').toHaveBeenCalled()
     expect(api.linkServerFolders).toHaveBeenLastCalledWith('server-1', [{ projectId: 'made-2026_002 Musikschule', folder: 'Projekte/2026_002 Musikschule' }])
+  })
+
+  it('names a folder the program may not look into', async () => {
+    api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
+      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: path === '' ? [] : ['Personal', 'Honorar'], complete: true, folders: path === '' ? SHARED_FOLDERS.slice(0, 1) : MANY_FOLDERS })
+    )
+    show(serversFixture(serverFixture()))
+    expect(await screen.findByText(/^“Personal” and 1 more folder are missing here/)).toBeVisible()
   })
 
   it('takes a project an earlier try made whose answer was lost, and says which could not be made', async () => {
@@ -347,12 +356,13 @@ describe('matching folders and projects', () => {
 
   it('offers projects for exactly the folders that were worked on lately, and takes that back', async () => {
     api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
-      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, complete: true, folders: path === '' ? SHARED_FOLDERS.slice(0, 1) : MANY_FOLDERS })
+      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? SHARED_FOLDERS.slice(0, 1) : MANY_FOLDERS })
     )
     show(serversFixture(serverFixture()))
     expect(await screen.findByTestId('file-server-lately')).toHaveTextContent('9 folders were worked on in the last three months.')
     await userEvent.click(screen.getByTestId('file-server-offer'))
     expect(screen.getByTestId('file-server-link-all')).toHaveTextContent('Create 9 projects, assign 3 folders')
+    expect(screen.getByTestId('file-server-link-bar')).toHaveTextContent('At first only you and the administrators can look into the new projects.')
     expect(within(rowOf('Projekte/Buchhaltung')).getByTestId('file-server-project-choose')).toHaveTextContent('Choose project')
     expect(projects.createProject).not.toHaveBeenCalled()
     await userEvent.click(screen.getByTestId('file-server-offer'))

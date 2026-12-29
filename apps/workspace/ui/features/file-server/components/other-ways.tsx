@@ -7,7 +7,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import type { FileServerInstaller, FileServerOffer } from '@/lib/file-server/wire'
-import { composeText } from '../lib/compose'
+import { composeText, type ComposeNotes } from '../lib/compose'
 import { installLine, isServerKind, kindsOffered, type Entrance, type ServerKind } from '../lib/installer'
 import { CopyLine } from './copy-line'
 import { DownloadButton } from './download-button'
@@ -28,6 +28,7 @@ export interface OtherWaysProps {
 export function OtherWays({ offer, kind, onKind, code, downloadsWithCode = false, shownAbove, onRetry, onTaken }: OtherWaysProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const installer = offer.installers.find(({ system }) => system === kind)
+  const notes: ComposeNotes = { user: t('connect.nasNotes.user'), group: t('connect.nasNotes.group'), hide: t('connect.nasNotes.hide'), folders: t('connect.nasNotes.folders') }
   return (
     <div className="flex flex-col gap-4 text-sm">
       <ToggleGroup type="single" segmented size="sm" className="w-full" value={kind} onValueChange={(next) => isServerKind(next) && onKind(next)} aria-label={t('connect.system')}>
@@ -41,7 +42,7 @@ export function OtherWays({ offer, kind, onKind, code, downloadsWithCode = false
         <DownloadButton key={kind} installer={installer} code={downloadsWithCode ? (code ?? undefined) : undefined} onTaken={() => onTaken('program')} />
       )}
       {code ? (
-        <Pasted kind={kind} text={textFor(offer.containerImage, installer, { code, workspace: window.location.origin })} code={installer?.href ? code : null} onCopied={() => onTaken('line')} />
+        <Pasted kind={kind} text={textFor(offer.containerImage, installer, { code, workspace: window.location.origin }, notes)} code={installer?.href ? code : null} onCopied={() => onTaken('line')} />
       ) : onRetry ? (
         <LoadError title={t('connect.codeError')} onRetry={onRetry} />
       ) : (
@@ -51,9 +52,9 @@ export function OtherWays({ offer, kind, onKind, code, downloadsWithCode = false
   )
 }
 
-function textFor(image: string | null, installer: FileServerInstaller | undefined, entrance: Entrance): string | null {
+function textFor(image: string | null, installer: FileServerInstaller | undefined, entrance: Entrance, notes: ComposeNotes): string | null {
   if (installer) return installer.script && installLine(installer.system, installer.script, entrance)
-  return image && composeText(image, entrance)
+  return image && composeText(image, entrance, notes)
 }
 
 /** The code by itself is for a program that was opened without its name. */

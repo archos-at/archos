@@ -34,7 +34,13 @@ export function ServerCard({ server, onGone }: { server: FileServerView; onGone:
               {connected ? t('server.live') : t('server.away', { since: formatMomentNamingToday(server.lastSeenAt, locale) })}
             </span>
           </p>
-          {connected ? <Facts server={server} /> : <p className="text-meta text-muted-foreground text-pretty">{t('server.awayHint')}</p>}
+          {connected ? (
+            <>
+              <Facts server={server} />
+              <p className="text-meta text-muted-foreground text-pretty">{t('server.whatIsShared')}</p>
+            </>
+          ) : ( <p className="text-meta text-muted-foreground text-pretty">{t('server.awayHint')}</p>
+          )}
           {folders.map(
             ({ name: folder, problem }) =>
               problem && (

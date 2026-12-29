@@ -169,7 +169,7 @@ export const browseRequestSchema = z.looseObject({
 
 export const fileServerParams = z.object({ serverId: z.uuid() })
 export const foldersToLinkQuery = z.object({ path: z.string().max(PATH_CHARACTERS).optional() })
-export const serverFileQuery = z.object({ path: serverPathSchema })
+export const serverFileQuery = z.object({ path: serverPathSchema, viewer: z.literal('1').optional() })
 
 export const KEEP_PATHS = 50
 const SAME_NAME = ['keep_both', 'replace', 'ask'] as const
@@ -339,5 +339,6 @@ export interface FoldersToLink {
   serverName: string
   path: string
   folders: FolderToLink[]
+  missing: string[]
   complete: boolean
 }

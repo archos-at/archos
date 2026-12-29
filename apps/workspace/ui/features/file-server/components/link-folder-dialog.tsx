@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils'
 import { useFoldersToLink } from '../hooks/use-folders-to-link'
 import { useLoaded } from '../hooks/use-loaded'
 import { lastStep } from '../lib/address'
+import { FoldersMissing } from './folders-missing'
 import { matchesEveryWord } from '@/shared/utils/every-word'
 import { likelyFor } from '../lib/matching'
 
@@ -141,7 +142,7 @@ function Folders({ server, projectId, linked, onLinked, onClose }: FoldersProps)
           <p className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{place}</p>
         </div>
       )}
-      <div ref={list} tabIndex={-1} className="-mx-1 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-1 outline-none!">
+      <div ref={list} tabIndex={-1} className="-mx-1 flex min-h-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto overscroll-contain px-1 outline-none!">
         {suggested.length > 0 && (
           <section aria-label={t('linking.likely')} data-testid="server-folder-likely">
             <SectionLabel as="h3" className="px-0">
@@ -165,7 +166,7 @@ function Folders({ server, projectId, linked, onLinked, onClose }: FoldersProps)
             {t(query.trim() ? 'linking.none' : 'matching.empty.folder')}
           </p>
         )}
-        {!data.complete && <p className="text-meta text-muted-foreground">{t('matching.incomplete')}</p>}
+        <FoldersMissing listed={data} />
       </div>
     </>
   )
@@ -189,7 +190,7 @@ function FolderRow({ folder, first, state, blocked, projectId, onOpen, onLink }:
   const facts = [
     folder.files !== null && t('place.items', { count: folder.files, formatted: count(folder.files) }),
     folder.modified && t('matching.changed', { when: formatRelativeTime(folder.modified, locale) }),
-    elsewhere.length > 0 && t('linking.linkedElsewhere', { projects: elsewhere.join(', ') }),
+    elsewhere.length > 0 && t(elsewhere.length > 1 ? 'linking.linkedElsewhereMore' : 'linking.linkedElsewhere', { project: elsewhere[0], count: elsewhere.length - 1 }),
   ].filter(Boolean)
   return (
     <li className={cn(ROW_HAIRLINE, 'group/row flex items-center gap-3 py-2.5 [--row-text:1.875rem]')} data-testid="server-folder-to-link">

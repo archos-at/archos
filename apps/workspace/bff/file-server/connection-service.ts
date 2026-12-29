@@ -167,11 +167,13 @@ export async function browseForLinking(session: AuthorizedSession, serverId: str
   const server = await requireServerOf(session, serverId)
   const sight: Sight = { links: await linksInSight(session), projects: await listProjects(session) }
   const about = { serverId, serverName: server.name }
-  if (path === '') return { ...about, path: '', folders: server.folders.map(({ name }) => folderToLink(serverId, name, {}, sight)), complete: true }
+  if (path === '') return { ...about, path: '', folders: server.folders.map(({ name }) => folderToLink(serverId, name, {}, sight)), missing: [], complete: true }
   const { folder } = placeOnServer(server, path)
   const { result } = await ask(session, server, { tool: 'list', arguments: { folder, limit: FILE_SERVER_LIMITS.rows }, timeoutMs: LISTING_MS }, signal)
   const folders = result.entries.filter(({ kind }) => kind === 'folder').map((entry) => folderToLink(serverId, joined(folder, entry.path), entry, sight))
-  return { ...about, path: folder, folders, complete: result.complete }
+  const listed = new Set(folders.map(({ name }) => name))
+  const missing = (result.unopened ?? []).filter((path) => stepsOf(path, server.platform)?.length === 1 && !listed.has(path))
+  return { ...about, path: folder, folders, missing, complete: result.next_offset == null }
 }
 
 async function requireLinking(session: AuthorizedSession, projectId: string): Promise<void> {

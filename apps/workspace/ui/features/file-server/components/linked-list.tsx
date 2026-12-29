@@ -12,10 +12,10 @@ import { UnlinkDialog } from './unlink-dialog'
 
 type Link = FileServerView['links'][number]
 
-export function LinkedList({ server, query, onChanged }: { server: FileServerView; query: string; onChanged: () => Promise<void> }): JSX.Element {
+export function LinkedList({ server, first, query, onChanged }: { server: FileServerView; first: ReadonlySet<string>; query: string; onChanged: () => Promise<void> }): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const [leaving, setLeaving] = useState<Link | null>(null)
-  const found = server.links.filter(({ folder, projectName }) => matchesEveryWord([folder, projectName], query))
+  const found = server.links.filter(({ folder, projectName }) => matchesEveryWord([folder, projectName], query)).toSorted((one, other) => Number(first.has(other.folder)) - Number(first.has(one.folder)))
   if (found.length === 0) {
     return (
       <p className="text-muted-foreground py-6 text-sm" role="status">

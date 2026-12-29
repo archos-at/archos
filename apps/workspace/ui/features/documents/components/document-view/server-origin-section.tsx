@@ -68,7 +68,7 @@ export function ServerOriginSection({ origin, standing, linked, taking, take, pr
                 </p>
               )}
               {likely && (
-                <Link href={serverHref(projectId, folderOf(likely.path))} title={t('origin.openFolder')} className={cn('hover:text-foreground rounded-inline mt-2 [overflow-wrap:anywhere] text-pretty tabular-nums underline-offset-2 hover:underline', FOCUS_RING)} data-attr="server-origin-likely" data-testid="server-origin-likely">
+                <Link href={serverHref(projectId, likely.path)} title={t('place.openFile', { name: nameOf(likely.path) })} className={cn('hover:text-foreground rounded-inline mt-2 [overflow-wrap:anywhere] text-pretty tabular-nums underline-offset-2 hover:underline', FOCUS_RING)} data-attr="server-origin-likely" data-testid="server-origin-likely">
                   {origin && nameOf(likely.path).toLowerCase() !== nameOf(origin.path).toLowerCase()
                     ? t('origin.nextIndex', { name: nameOf(likely.path), modified: day(likely.modified) })
                     : t('origin.likely', { folder: nameOf(folderOf(likely.path)), modified: day(likely.modified) })}

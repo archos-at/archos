@@ -113,7 +113,7 @@ function Offer({ folders, choices, onChoose }: Pick<OpenFoldersProps, 'choices' 
   })
   const some = left.length > 0 ? left : taken
   return (
-    <div className="flex flex-wrap items-end gap-x-6 gap-y-2 @xl:-mt-2.5" data-testid="file-server-lately">
+    <div className="flex flex-wrap items-start gap-x-6 gap-y-2" data-testid="file-server-lately">
       <div className="min-w-0 flex-1 basis-60">
         <Said>{t(left.length > 0 ? 'matching.lately' : 'matching.latelyTaken', { count: some.length, formatted: count(some.length) })}</Said>
       </div>
@@ -121,7 +121,7 @@ function Offer({ folders, choices, onChoose }: Pick<OpenFoldersProps, 'choices' 
         type="button"
         variant={left.length > 0 ? 'secondary' : 'ghost'}
         size="sm"
-        className={cn(left.length === 0 && 'max-sm:-ml-3.5 sm:-mr-3.5')}
+        className={cn('@xl:-mt-2', left.length === 0 && 'max-sm:-ml-3.5 sm:-mr-3.5')}
         onClick={() => (left.length > 0 ? onChoose(left, projectFrom) : onChoose(taken, () => undefined))}
         data-attr="file-server-offer"
         data-testid="file-server-offer"
