@@ -1,12 +1,12 @@
 -- 0420: the platform skill programme-rooms learns from a finished model how the office
 -- builds a kind of room, and draws every room of a room programme side by side with it.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
--- programme-rooms: 4 files, revision ab7e3b8610c5ad4c5452f9e34fa18f1d4cbf4453cfa02e95df0d3b15da697de4
+-- programme-rooms: 5 files, revision 3434ae1f4be3abab61a8dc25879d98a0b50a3e2e7bb62de222efb9daca76aa86
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'programme-rooms',
   $s_f2bbbd35$Drawing the rooms of a room programme (Raumprogramm) into the model open in Archicad, all at once and to their areas? Or learning from an old project how this office builds a kind of room, its walls, windows and doors.$s_f2bbbd35$,
-  $s_86891f09$# A room programme becomes rooms in Archicad
+  $s_fd12f1a9$# A room programme becomes rooms in Archicad
 
 Before a design starts, somebody draws every room of the programme to its area, one by one, with the walls and windows the office always uses. This draws them all in one step, side by side in rows by group, for the architect to take up and arrange. **It does not arrange a floor plan**, and never say it did. Read `open-model` too: it says how a change to the model is proposed.
 
@@ -32,6 +32,7 @@ export default async () => officeRecipes(read)
 
 - Each kind of room comes with its usual measures, walls, windows, door and zone, by name. `seen` is how many such rooms there are, `inRooms` in how many of them the component stands. One room is no habit: say so.
 - `kinds: { "Class 1a": "Classroom" }` puts names together that mean one kind.
+- `openings` without a window or a door means none was found in the walls of such rooms. Say so and ask, instead of drawing a room nobody can enter.
 - Show the kinds the person needs now in a short table and **have them confirm or correct it once**. Then offer to keep the recipes as a skill of the office, the JSON as a file in it. They hold names only, so they serve in the next project too.
 - Where the office draws with favorites, `{ favorite: "…" }` in place of the build-up is better: a favorite brings its layer, surfaces and settings.
 
@@ -41,31 +42,40 @@ export default async () => officeRecipes(read)
 
 ```js
 import { inThisModel } from "/workspace/skills/programme-rooms/scripts/components.js"
-import { programmeRooms, besideModel } from "/workspace/skills/programme-rooms/scripts/programme-rooms.js"
-import { readModel } from "/workspace/skills/model-lists/scripts/read-model.js"
+import { besideModel } from "/workspace/skills/programme-rooms/scripts/open-model.js"
+import { programmeRooms } from "/workspace/skills/programme-rooms/scripts/programme-rooms.js"
+const agreed = [] // `no`, or without one the name, of each room the person agreed to leave out
+const replaces = [] // `cards` of an earlier run that this one corrects
 export default async () => {
   const { recipes, missing } = await inThisModel(read, confirmed)
   if (missing.length) return { missing }
-  const { changes, ...plan } = programmeRooms({ rooms, recipes, fallback: "Classroom", story: 0, origin: besideModel(await readModel(read)) })
-  for (const { steps } of changes) await propose({ act: "preview", title: "{count} elements for the room programme", steps })
-  return plan
+  const { changes, ...plan } = programmeRooms({ rooms, recipes, fallback: "Classroom", story: 0, origin: await besideModel(read) })
+  if (plan.left.some(({ no, name }) => !agreed.includes(no ?? name))) return { proposed: false, ...plan }
+  const cards = []
+  for (const [index, { steps }] of changes.entries()) {
+    const title = `{count} … ${index + 1}/${changes.length}` // in the language of the person
+    cards.push((await propose({ act: "preview", title, steps, replaces: index ? [] : replaces })).id)
+  }
+  return { cards, ...plan }
 }
 ```
 
-- `missing` are components the open model does not have. Ask which of its own to take, or have the person bring them over. Never swap one for a name that only sounds alike.
-- Give a row `recipe` when it is not built like `fallback`: a store has no classroom windows. `width` sets the length of its window wall, `height` what the brief demands.
-- `left` are the rooms not drawn, with the reason: `noArea`, `noCount`, `noRecipe`, `noWalls` (the old project had none around such a room), or what does not fit. Name each to the person. Do not make up an area.
+- `missing` are components the open model does not have. Ask which of its own to take, or have the person bring them over. Never swap one for a name that only sounds alike. Whether its library holds a window or door shows only when Archicad rehearses the card.
+- A room takes the recipe of its own kind, otherwise `fallback`. Give a row `recipe` when it is not built like that: a store has no classroom windows. `recipe` in the answer says which one each room took; name the rooms on `fallback` to the person. `width` sets the length of its window wall, `height` what the brief demands.
+- `left` are the rooms not drawn, with the reason: `noArea`, `noCount`, `noRecipe`, `noWalls` (the old project had none around such a room), or what does not fit. While one is open nothing is proposed: give it what it lacks, or ask the person and put it into `agreed`. Do not make up an area.
 - `usualWindows` stands on a room that holds fewer windows than the recipe has for its width.
 
-Propose in the run, as above, and never copy the steps by hand. Up to 50 rooms are one card: the person sees them before they are drawn, and takes them back in one step. Look at `left` first: a room that only lacked a recipe belongs in the same card.
+Propose in the run, as above, and never copy the steps by hand. Up to 50 rooms are one card: the person sees them before they are drawn, and takes them back in one step. For more than 100 rooms give the run its longest time, through the door `timeoutSeconds: 180`.
+
+Whatever the person corrects, run it again with the `cards` of the last run in `replaces`. Without it both cards stay open, and accepting both draws the rooms on top of each other.
 
 ## What to say
 
 How many rooms with which area together, against the programme; the rooms left out; whose components they are made of. The areas are rounded up to the next centimetre of depth. Archicad may count the doorway into a room's area, so its stamp can show a little more.
 
-No rule was checked, neither daylight nor escape routes, and the proportions are the office's usual ones, not a design.$s_86891f09$,
+No rule was checked, neither daylight nor escape routes, and the proportions are the office's usual ones, not a design.$s_fd12f1a9$,
   $s_52e20761${"title":"A room programme becomes rooms in Archicad"}$s_52e20761$::jsonb,
-  true, 'always', 'ab7e3b8610c5ad4c5452f9e34fa18f1d4cbf4453cfa02e95df0d3b15da697de4', 'migration'
+  true, 'always', '3434ae1f4be3abab61a8dc25879d98a0b50a3e2e7bb62de222efb9daca76aa86', 'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
@@ -73,7 +83,7 @@ INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha2
 SELECT "platform_skills"."id", "file"."path", "file"."content", "file"."size", "file"."sha256", "file"."is_text"
 FROM "platform_skills"
 CROSS JOIN (VALUES
-  ('SKILL.md', convert_to($f_5a847a8f$---
+  ('SKILL.md', convert_to($f_db39efca$---
 name: programme-rooms
 description: Drawing the rooms of a room programme (Raumprogramm) into the model open in Archicad, all at once and to their areas? Or learning from an old project how this office builds a kind of room, its walls, windows and doors.
 metadata:
@@ -106,6 +116,7 @@ export default async () => officeRecipes(read)
 
 - Each kind of room comes with its usual measures, walls, windows, door and zone, by name. `seen` is how many such rooms there are, `inRooms` in how many of them the component stands. One room is no habit: say so.
 - `kinds: { "Class 1a": "Classroom" }` puts names together that mean one kind.
+- `openings` without a window or a door means none was found in the walls of such rooms. Say so and ask, instead of drawing a room nobody can enter.
 - Show the kinds the person needs now in a short table and **have them confirm or correct it once**. Then offer to keep the recipes as a skill of the office, the JSON as a file in it. They hold names only, so they serve in the next project too.
 - Where the office draws with favorites, `{ favorite: "…" }` in place of the build-up is better: a favorite brings its layer, surfaces and settings.
 
@@ -115,38 +126,49 @@ export default async () => officeRecipes(read)
 
 ```js
 import { inThisModel } from "/workspace/skills/programme-rooms/scripts/components.js"
-import { programmeRooms, besideModel } from "/workspace/skills/programme-rooms/scripts/programme-rooms.js"
-import { readModel } from "/workspace/skills/model-lists/scripts/read-model.js"
+import { besideModel } from "/workspace/skills/programme-rooms/scripts/open-model.js"
+import { programmeRooms } from "/workspace/skills/programme-rooms/scripts/programme-rooms.js"
+const agreed = [] // `no`, or without one the name, of each room the person agreed to leave out
+const replaces = [] // `cards` of an earlier run that this one corrects
 export default async () => {
   const { recipes, missing } = await inThisModel(read, confirmed)
   if (missing.length) return { missing }
-  const { changes, ...plan } = programmeRooms({ rooms, recipes, fallback: "Classroom", story: 0, origin: besideModel(await readModel(read)) })
-  for (const { steps } of changes) await propose({ act: "preview", title: "{count} elements for the room programme", steps })
-  return plan
+  const { changes, ...plan } = programmeRooms({ rooms, recipes, fallback: "Classroom", story: 0, origin: await besideModel(read) })
+  if (plan.left.some(({ no, name }) => !agreed.includes(no ?? name))) return { proposed: false, ...plan }
+  const cards = []
+  for (const [index, { steps }] of changes.entries()) {
+    const title = `{count} … ${index + 1}/${changes.length}` // in the language of the person
+    cards.push((await propose({ act: "preview", title, steps, replaces: index ? [] : replaces })).id)
+  }
+  return { cards, ...plan }
 }
 ```
 
-- `missing` are components the open model does not have. Ask which of its own to take, or have the person bring them over. Never swap one for a name that only sounds alike.
-- Give a row `recipe` when it is not built like `fallback`: a store has no classroom windows. `width` sets the length of its window wall, `height` what the brief demands.
-- `left` are the rooms not drawn, with the reason: `noArea`, `noCount`, `noRecipe`, `noWalls` (the old project had none around such a room), or what does not fit. Name each to the person. Do not make up an area.
+- `missing` are components the open model does not have. Ask which of its own to take, or have the person bring them over. Never swap one for a name that only sounds alike. Whether its library holds a window or door shows only when Archicad rehearses the card.
+- A room takes the recipe of its own kind, otherwise `fallback`. Give a row `recipe` when it is not built like that: a store has no classroom windows. `recipe` in the answer says which one each room took; name the rooms on `fallback` to the person. `width` sets the length of its window wall, `height` what the brief demands.
+- `left` are the rooms not drawn, with the reason: `noArea`, `noCount`, `noRecipe`, `noWalls` (the old project had none around such a room), or what does not fit. While one is open nothing is proposed: give it what it lacks, or ask the person and put it into `agreed`. Do not make up an area.
 - `usualWindows` stands on a room that holds fewer windows than the recipe has for its width.
 
-Propose in the run, as above, and never copy the steps by hand. Up to 50 rooms are one card: the person sees them before they are drawn, and takes them back in one step. Look at `left` first: a room that only lacked a recipe belongs in the same card.
+Propose in the run, as above, and never copy the steps by hand. Up to 50 rooms are one card: the person sees them before they are drawn, and takes them back in one step. For more than 100 rooms give the run its longest time, through the door `timeoutSeconds: 180`.
+
+Whatever the person corrects, run it again with the `cards` of the last run in `replaces`. Without it both cards stay open, and accepting both draws the rooms on top of each other.
 
 ## What to say
 
 How many rooms with which area together, against the programme; the rooms left out; whose components they are made of. The areas are rounded up to the next centimetre of depth. Archicad may count the doorway into a room's area, so its stamp can show a little more.
 
 No rule was checked, neither daylight nor escape routes, and the proportions are the office's usual ones, not a design.
-$f_5a847a8f$, 'UTF8'), 4633, '5a847a8fdcd9db4da7cdcf2919fc3f25e708ad08a0868c4daed0b7585501c07e', true),
-  ('scripts/components.js', convert_to($f_375e6037$import { sampleModel } from "/workspace/skills/model-lists/scripts/sample-model.js";
+$f_db39efca$, 'UTF8'), 5723, 'db39efca5db84b94fc6ba87686bcaf7371169b69cbb3b08b2acf9cc82e519705', true),
+  ('scripts/components.js', convert_to($f_cfbc0792$import { sampleModel } from "/workspace/skills/model-lists/scripts/sample-model.js";
 
-const BATCH = 500;
+const NUMBER_AT_THE_END = /[\s\-_.]*\d+([.\-_/]\d+)*[a-z]?$/i;
 const KIND_OF = { composite: "Composite", profile: "Profile", material: "BuildingMaterial", category: "ZoneCategory", layer: "Layer" };
 const FIELD_OF = { composite: "compositeId", profile: "profileId", material: "buildingMaterialId", category: "categoryAttributeId" };
 const STRUCTURE_OF = { composite: "Composite", profile: "Profile", material: "Basic" };
 const FAVORITES_FOR = { wall: "Wall", window: "Window", door: "Door", zone: "Zone" };
-const DRAWN = ["Wall", "Door", "Window", "Zone"];
+
+/** The kind of a room by its name: "Classroom 1.02" is a Classroom. */
+export const kindOf = (name) => name.replace(NUMBER_AT_THE_END, "") || name;
 
 async function attributes(read) {
   const found = {};
@@ -162,24 +184,17 @@ async function attributes(read) {
   return found;
 }
 
-/** What an element of the model is made of, by name: an index or GUID holds in one project only. */
-export async function componentsOf(read, { elements }) {
+/** What an element of `roomElements` is made of, by name: an index or GUID holds in one project only. */
+export async function componentsOf(read, elements) {
   const known = await attributes(read);
   const names = Object.fromEntries(Object.entries(known).map(([kind, some]) => [kind, new Map(some.map(({ attributeId, name }) => [attributeId.guid.toUpperCase(), name]))]));
   const layers = new Map(known.layer.map(({ index, name }) => [index, name]));
-  const drawn = elements.filter(({ kind, details }) => DRAWN.includes(kind) && details);
-  const layerOf = new Map();
-  for (let start = 0; start < drawn.length; start += BATCH) {
-    const part = drawn.slice(start, start + BATCH);
-    const { answer } = await read({ view: "call", name: "elements_get_details_of_elements", arguments: { elements: part.map(({ guid }) => ({ elementId: { guid } })), fields: ["layerIndex"] } });
-    part.forEach(({ guid }, index) => layerOf.set(guid, layers.get(answer.detailsOfElements[index]?.layerIndex)));
-  }
-  const byGuid = new Map(drawn.map((one) => [one.guid, one]));
+  const byGuid = new Map(elements.map((one) => [one.guid, one]));
   return (guid) => {
-    const { kind, details } = byGuid.get(guid);
+    const { kind, details, layerIndex } = byGuid.get(guid);
     if (kind === "Door" || kind === "Window") return { part: details.libPart?.name };
     const way = Object.keys(FIELD_OF).find((one) => names[one].has(details[FIELD_OF[one]]?.guid?.toUpperCase()));
-    const layer = layerOf.get(guid);
+    const layer = layers.get(layerIndex);
     return {
       ...(way ? { [way]: names[way].get(details[FIELD_OF[way]].guid.toUpperCase()) } : {}),
       ...(way === "material" ? { thickness: details.begThickness } : {}), ...(layer ? { layer } : {}),
@@ -227,15 +242,15 @@ export async function inThisModel(read, recipes) {
 export default async function () {
   return Object.keys(await attributes(sampleModel()));
 }
-$f_375e6037$, 'UTF8'), 4867, '375e60377352023c5a72eca6fc1accff5c49e3383fe0acef4c1386198952f2e4', true),
-  ('scripts/office-recipes.js', convert_to($f_3f9b320d$import { readModel } from "/workspace/skills/model-lists/scripts/read-model.js";
-import { sampleModel } from "/workspace/skills/model-lists/scripts/sample-model.js";
-import { componentsOf } from "/workspace/skills/programme-rooms/scripts/components.js";
+$f_cfbc0792$, 'UTF8'), 4486, 'cfbc0792a4785366b6d3325abe8c51ab0a487ba86aa84fe36befdf550ad3ae88', true),
+  ('scripts/office-recipes.js', convert_to($f_bf82b8eb$import { sampleModel } from "/workspace/skills/model-lists/scripts/sample-model.js";
+import { componentsOf, kindOf } from "/workspace/skills/programme-rooms/scripts/components.js";
+import { roomElements } from "/workspace/skills/programme-rooms/scripts/open-model.js";
 
 const SHORTEST_EDGE = 0.3;
 const PARALLEL = 0.05;
 const REACH = 1.2;
-const NUMBER_AT_THE_END = /[\s\-_.]*\d+[a-z]?$/i;
+const INSIDE = 0.1;
 const round = (value) => Math.round(value * 1000) / 1000;
 const median = (values) => [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) / 2)];
 
@@ -245,25 +260,27 @@ const median = (values) => [...values].sort((a, b) => a - b)[Math.floor((values.
  * kinds   { "<name of a room>": "<kind>" } where the office names one kind in several ways. Without it, rooms are one kind when they differ by a number at the end.
  */
 export async function officeRecipes(read, { kinds = {} } = {}) {
-  const model = await readModel(read);
-  const component = await componentsOf(read, model);
+  const model = await roomElements(read);
+  const component = await componentsOf(read, model.elements);
   const byKind = new Map();
   for (const room of roomsWithEdges(model)) {
-    const kind = kinds[room.name] ?? (room.name.replace(NUMBER_AT_THE_END, "") || room.name);
+    const kind = kinds[room.name] ?? kindOf(room.name);
     byKind.set(kind, [...(byKind.get(kind) ?? []), room]);
   }
   const recipes = Object.fromEntries([...byKind].map(([kind, rooms]) => [kind, recipeOf(rooms, component)]));
-  return { recipes, withoutName: model.lists.rooms.filter(({ values }) => !values.name).length };
+  return { recipes, withoutName: model.rooms.filter(({ name }) => !name).length };
 }
 
-function roomsWithEdges({ elements, lists }) {
-  const walls = elements.filter(({ kind, details }) => kind === "Wall" && details && !details.arcAngle && details.geometryType !== "Polygonal").map(lineOf).filter(({ length }) => length > 0);
-  const openings = elements.filter(({ kind, details }) => (kind === "Door" || kind === "Window") && details);
-  return lists.rooms.filter(({ values }) => values.name).map((room) => {
-    const others = lists.rooms.filter((one) => one !== room && one.story === room.story);
+function roomsWithEdges({ elements, rooms }) {
+  const walls = elements.filter(({ kind, details }) => kind === "Wall" && !details.arcAngle && details.geometryType !== "Polygonal").map(lineOf).filter(({ length }) => length > 0);
+  const openings = elements.filter(({ kind }) => kind === "Door" || kind === "Window");
+  return rooms.filter(({ name }) => name).map((room) => {
+    const outline = edgesOf(room.outline);
+    const within = outline.map(({ at, along, outward, length }) => [0, 1].map((axis) => at[axis] + (along[axis] * length) / 2 - outward[axis] * INSIDE));
+    const others = rooms.filter((one) => one !== room && one.story === room.story && !within.some((point) => isIn(point, one)));
     const near = walls.filter(({ story }) => story === room.story);
-    const edges = edgesOf(room.outline).map((edge) => edgeWith(edge, near, openings, others)).filter(Boolean);
-    return { name: room.values.name, area: room.values.area, height: room.values.height, zone: room.guid, box: room.box, edges };
+    const edges = outline.map((edge) => edgeWith(edge, near, openings, others)).filter(Boolean);
+    return { name: room.name, area: room.area, height: room.height, zone: room.guid, box: room.box, edges };
   });
 }
 
@@ -304,31 +321,40 @@ function edgeWith(edge, walls, openings, others) {
     const middle = owner && project([owner.at[0] + owner.along[0] * details.centerOffset, owner.at[1] + owner.along[1] * details.centerOffset], edge.along);
     return middle > 0 && middle < edge.length;
   });
-  return { wall: wall.guid, length: edge.length, openings: held, outside: !leadsToAnother(edge, others) };
+  return { wall: wall.guid, thickness: wall.thickness, length: edge.length, openings: held, outside: !leadsToAnother(edge, others) };
 }
 
 function leadsToAnother({ at, along, outward, length }, others) {
   for (const part of [0.25, 0.5, 0.75]) {
     for (let away = 0.1; away <= REACH; away += 0.1) {
       const [x, y] = [0, 1].map((axis) => at[axis] + along[axis] * length * part + outward[axis] * away);
-      if (others.some(({ outline }) => isIn([x, y], outline))) return true;
+      if (others.some((one) => isIn([x, y], one))) return true;
     }
   }
   return false;
 }
 
-function isIn([x, y], corners) {
-  return corners.reduce((within, [x1, y1], index) => {
+function isIn([x, y], { outline, holes }) {
+  const inside = (corners) => corners.reduce((within, [x1, y1], index) => {
     const [x2, y2] = corners[(index + 1) % corners.length];
     return y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1 ? !within : within;
   }, false);
+  return inside(outline) && !holes.some(inside);
 }
 
 const has = (type) => ({ openings }) => openings.some(({ kind }) => kind === type);
 
+/** The edges with the windows: those to the outside, or without one the thickest, as behind a terrace that is a room of its own. */
+function windowEdges(edges) {
+  const glazed = edges.filter(has("Window"));
+  const outside = glazed.filter((edge) => edge.outside);
+  const thickest = Math.max(...glazed.map(({ thickness }) => thickness));
+  return outside.length ? outside : glazed.filter(({ thickness }) => thickness === thickest);
+}
+
 function recipeOf(rooms, component) {
   const sides = rooms.map(({ edges }) => {
-    const window = edges.filter((edge) => edge.outside && has("Window")(edge));
+    const window = windowEdges(edges);
     const corridor = edges.filter((edge) => !window.includes(edge) && has("Door")(edge));
     const outer = window.length ? window : edges.filter((edge) => edge.outside && !corridor.includes(edge));
     return { window: outer, corridor, sides: edges.filter((edge) => !edge.outside && !corridor.includes(edge)) };
@@ -343,10 +369,11 @@ function recipeOf(rooms, component) {
     const used = mostUsed(each.map((some) => some.map(({ guid, details }) => [{ ...component(guid), width: round(details.width), height: round(details.height), sill: round(details.sillHeight ?? 0) }, 1])));
     return used && { type: type.toLowerCase(), wall, ...used, count: type === "Door" ? 1 : median(each.filter(({ length }) => length).map(({ length }) => length)) };
   };
+  const doorWall = sides.some(({ corridor }) => corridor.some(has("Door"))) ? "corridor" : "window";
   return {
     seen: rooms.length, areas: rooms.map(({ area }) => area && round(area)),
     width: round(median(sizes.map(({ width }) => width))), depth: round(median(sizes.map(({ depth }) => depth))), height: round(median(rooms.map(({ height }) => height))),
-    walls, openings: [opening("Window", "window"), opening("Door", "corridor")].filter(Boolean), zone: mostUsed(rooms.map(({ zone }) => [[component(zone), 1]])),
+    walls, openings: [opening("Window", "window"), opening("Door", doorWall)].filter(Boolean), zone: mostUsed(rooms.map(({ zone }) => [[component(zone), 1]])),
   };
 }
 
@@ -369,10 +396,75 @@ function mostUsed(perRoom) {
 export default async function () {
   return officeRecipes(sampleModel());
 }
-$f_3f9b320d$, 'UTF8'), 8084, '3f9b320d4c0c661f567f66e6f6fdc6dafb7ccf7c16b6725e9fd981a644745903', true),
-  ('scripts/programme-rooms.js', convert_to($f_7a39fff9$import { roomSteps } from "/workspace/skills/office-rooms/scripts/room.js";
+$f_bf82b8eb$, 'UTF8'), 8772, 'bf82b8ebcc1aae56a3f817c5cd79dcd8b37dc4263d1b6e063637c91b31ed8212', true),
+  ('scripts/open-model.js', convert_to($f_94f805bf$import { KINDS } from "/workspace/skills/model-lists/scripts/read-model.js";
+import { sampleModel } from "/workspace/skills/model-lists/scripts/sample-model.js";
+
+const DETAILS_A_CALL = 500;
+const BOXES_A_CALL = 2000;
+const ROWS_A_CALL = 5000;
+const FLOOR_PLAN = [{ databaseId: { guid: "d5d16dd4-093f-4674-895d-410d634d8c7e" } }];
+const millimetres = (value) => Math.round(value * 1000) / 1000;
+
+async function elementsOf(read, types) {
+  const found = [];
+  for (let total = 1; found.length < total; ) {
+    const { answer } = await read({ view: "call", name: "elements_get_element_table", arguments: { columns: [{ field: "ElementType" }], databases: FLOOR_PLAN, filter: { types }, offset: found.length, limit: ROWS_A_CALL } });
+    total = answer.rows.length ? answer.totalRowCount : 0;
+    found.push(...answer.rows);
+  }
+  return found.map(([guid, kind]) => ({ guid, kind }));
+}
+
+async function answersFor(read, elements, { name, list, size, more = {} }) {
+  const found = [];
+  for (let start = 0; start < elements.length; start += size) {
+    const part = elements.slice(start, start + size);
+    const { answer } = await read({ view: "call", name, arguments: { elements: part.map(({ guid }) => ({ elementId: { guid } })), ...more } });
+    if (answer[list].length !== part.length) throw new Error(`${name} answered for ${answer[list].length} of ${part.length} elements.`);
+    found.push(...answer[list]);
+  }
+  return found;
+}
+
+/** The walls, doors, windows and rooms of the open model and nothing else, so that a whole finished project fits into one run. */
+export async function roomElements(read) {
+  const elements = await elementsOf(read, ["Wall", "Door", "Window", "Zone"]);
+  const described = await answersFor(read, elements, { name: "elements_get_details_of_elements", list: "detailsOfElements", size: DETAILS_A_CALL, more: { fields: ["type", "floorIndex", "layerIndex", "details"] } });
+  const known = elements.map((one, index) => ({ ...one, story: described[index]?.floorIndex ?? null, layerIndex: described[index]?.layerIndex, details: described[index]?.details })).filter(({ details }) => details && !details.error);
+  const zones = known.filter(({ kind }) => kind === "Zone");
+  const quantities = await answersFor(read, zones, { name: "elements_get_quantities_of_elements", list: "quantitiesOfElements", size: DETAILS_A_CALL });
+  const points = (outline) => (outline ?? []).map(({ x, y }) => [x, y]);
+  const rooms = zones.map(({ guid, story, details }, index) => {
+    const outline = points(details.polygonOutline);
+    const [xs, ys] = [0, 1].map((axis) => outline.map((corner) => corner[axis]));
+    return { guid, story, name: details.name, height: details.height, area: quantities[index]?.quantities?.netArea ?? null, outline, holes: (details.holes ?? []).map(({ polygonOutline }) => points(polygonOutline)), box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
+  });
+  return { elements: known, rooms };
+}
+
+/** The first free place east of everything the model has, for `origin`. */
+export async function besideModel(read, distance = 10) {
+  const elements = await elementsOf(read, KINDS);
+  const solid = await answersFor(read, elements, { name: "elements_get3_d_bounding_boxes", list: "boundingBoxes3D", size: BOXES_A_CALL });
+  const onlyInPlan = elements.filter((_, index) => !solid[index]?.boundingBox3D);
+  const flat = await answersFor(read, onlyInPlan, { name: "elements_get2_d_bounding_boxes", list: "boundingBoxes2D", size: BOXES_A_CALL });
+  const boxes = [...solid.map((one) => one?.boundingBox3D), ...flat.map((one) => one?.boundingBox2D)].filter(Boolean);
+  if (!boxes.length) return [0, 0];
+  const [east, south] = boxes.reduce(([right, low], { xMax, yMin }) => [Math.max(right, xMax), Math.min(low, yMin)], [-Infinity, Infinity]);
+  return [millimetres(east + distance), millimetres(south)];
+}
+
+export default async function () {
+  const { elements, rooms } = await roomElements(sampleModel());
+  return { elements: elements.length, rooms: rooms.map(({ name, area }) => ({ name, area })) };
+}
+$f_94f805bf$, 'UTF8'), 4065, '94f805bf6ab8df54946ee15bb9c42b26919ffb342f7403475f7d0ac687c4a348', true),
+  ('scripts/programme-rooms.js', convert_to($f_15fa8ef2$import { roomSteps } from "/workspace/skills/office-rooms/scripts/room.js";
+import { kindOf } from "/workspace/skills/programme-rooms/scripts/components.js";
 
 const CLEARANCE = 0.1;
+const DOOR_FROM_CORNER = 0.3;
 const ROOMS_A_CHANGE = 50;
 const LISTS = ["wallsData", "windowsData", "doorsData", "zonesData"];
 const COMMANDS = ["elements_create_walls", "elements_create_windows", "elements_create_doors", "elements_create_zones"];
@@ -383,7 +475,7 @@ const named = ({ favorite, composite, profile, material, part, thickness, layer,
 /**
  * Every room of a room programme as a rectangle of its area, side by side in rows, a new row for each group: `changes` hold the steps for cad-change, 50 rooms each, because Archicad rehearses no more in the time it has.
  * rooms      rows of a checked room programme: { no, group, name, count, area }, and where wanted `recipe`, `width` (window wall) or `height`
- * recipes    from `inThisModel`; a room takes the one it names, the one with its name, or `fallback`
+ * recipes    from `inThisModel`; a room takes the one it names, the one of its kind by name, or `fallback`
  * origin     the inner south-west corner of the first room; rows run east and follow each other to the north
  * rowLength  where a row ends, in metres; gap the free space between two rooms
  */
@@ -419,7 +511,7 @@ const numberOf = ({ no, name, count }, index) => (count > 1 ? `${no ?? name}-${i
 function planned(room, recipes, fallback) {
   if (!(room.area > 0)) return { why: "noArea" };
   if (!Number.isInteger(room.count) || room.count < 1) return { why: "noCount" };
-  const recipe = room.recipe ?? (recipes[room.name] ? room.name : fallback);
+  const recipe = room.recipe ?? [room.name, kindOf(room.name)].find((name) => recipes[name]) ?? fallback;
   const taken = recipes[recipe];
   if (!taken) return { why: "noRecipe" };
   if (!Object.keys(taken.walls).length) return { why: "noWalls" };
@@ -432,12 +524,10 @@ function planned(room, recipes, fallback) {
     return key;
   };
   const wallOf = (role) => taken.walls[role] ?? taken.walls.sides ?? taken.walls.corridor ?? taken.walls.window;
-  const openings = taken.openings.map(({ type, wall, width: wide, height: high, sill, count, fromLeft, ...one }) => {
-    const many = type === "window" ? Math.min(Math.max(1, Math.round((count * width) / taken.width)), Math.floor((width - CLEARANCE) / (wide + CLEARANCE))) : 1;
-    return { type, wall, favorite: keyOf({ ...one, width: wide, height: high }), width: wide, height: high, sill, ...(type === "window" ? { count: many } : { fromLeft: fromLeft ?? 0.3 }) };
-  }).filter(({ type, count }) => type === "door" || count > 0);
+  const depth = upToCentimetre(room.area / width);
+  const { openings, windows, usualWindows } = openingsOf(taken, { width, depth }, keyOf);
   const shape = {
-    width, depth: upToCentimetre(room.area / width), height, openings,
+    width, depth, height, openings,
     walls: Object.fromEntries(["window", "corridor", "sides"].map((role) => [role, keyOf(wallOf(role))])), zone: { favorite: "zone", name: room.name },
   };
   components.set("zone", taken.zone.drawnAs);
@@ -446,8 +536,25 @@ function planned(room, recipes, fallback) {
   } catch (error) {
     return { why: error.message };
   }
-  const windowsIn = (some, scale) => some.filter(({ type }) => type === "window").reduce((sum, { count }) => sum + Math.round(count * scale), 0);
-  return { name: room.name, group: room.group, recipe, wanted: room.area, shape, components, windows: windowsIn(openings, 1), usualWindows: windowsIn(taken.openings, width / taken.width) };
+  return { name: room.name, group: room.group, recipe, wanted: room.area, shape, components, windows, usualWindows };
+}
+
+/** The doors of a recipe near a corner, and its windows spread over the rest of their wall: as many as usual for its length, or as many as fit. */
+function openingsOf(taken, size, keyOf) {
+  const drawn = ({ width, height, sill, count: _count, fromLeft: _fromLeft, drawnAs, ...one }, fromLeft) => ({ type: one.type, wall: one.wall, favorite: keyOf({ ...one, drawnAs, width, height }), width, height, sill, fromLeft });
+  const doors = taken.openings.filter(({ type }) => type === "door").map((one) => drawn(one, one.fromLeft ?? DOOR_FROM_CORNER));
+  let usualWindows = 0;
+  const windows = taken.openings.filter(({ type }) => type === "window").flatMap((one) => {
+    const along = one.wall === "left" || one.wall === "right" ? "depth" : "width";
+    const taker = doors.filter(({ wall }) => wall === one.wall).reduce((end, door) => Math.max(end, door.fromLeft + door.width), 0);
+    const free = size[along] - taker;
+    const usual = Math.max(1, Math.round(((one.count ?? 1) * size[along]) / taken[along]));
+    const count = Math.max(0, Math.min(usual, Math.floor((free - CLEARANCE) / (one.width + CLEARANCE))));
+    usualWindows += usual;
+    const between = (free - count * one.width) / (count + 1);
+    return Array.from({ length: count }, (_, index) => drawn(one, taker + between + index * (between + one.width)));
+  });
+  return { openings: [...windows, ...doors], windows: windows.length, usualWindows };
 }
 
 function inRows(rooms, { origin, rowLength, gap, sideways }) {
@@ -477,13 +584,6 @@ function append(merged, steps, components) {
   }
 }
 
-/** The first free place east of everything the model has, for `origin`. */
-export function besideModel({ elements }, distance = 10) {
-  const corners = elements.flatMap(({ details }) => [details?.begCoordinate, details?.endCoordinate, ...(details?.polygonOutline ?? [])]).filter(Boolean);
-  if (!corners.length) return [0, 0];
-  return [round(Math.max(...corners.map(({ x }) => x)) + distance), round(Math.min(...corners.map(({ y }) => y)))];
-}
-
 export default async function () {
   const drawnAs = (favoriteName) => ({ favorite: favoriteName, drawnAs: { favoriteName } });
   const classroom = {
@@ -492,14 +592,14 @@ export default async function () {
   };
   return programmeRooms({ story: 0, fallback: "Classroom", recipes: { Classroom: classroom }, rooms: [{ no: "1.1", group: "Teaching", name: "Classroom", count: 4, area: 63 }, { no: "2.1", group: "Staff", name: "Office", count: 1, area: 12 }, { no: "2.2", group: "Staff", name: "Lavatory", count: 1, area: null }] });
 }
-$f_7a39fff9$, 'UTF8'), 8137, '7a39fff9982481f9dc2f49eda70408f20dcc7eec77b0b9ea848cfba3756bcc67', true)
+$f_15fa8ef2$, 'UTF8'), 8610, '15fa8ef2610bb146c23a5cd5447720bf51c410d21f7a1e8153565044efba9558', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'programme-rooms'
-  AND "platform_skills"."revision" = 'ab7e3b8610c5ad4c5452f9e34fa18f1d4cbf4453cfa02e95df0d3b15da697de4'
+  AND "platform_skills"."revision" = '3434ae1f4be3abab61a8dc25879d98a0b50a3e2e7bb62de222efb9daca76aa86'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
-WHERE "name" = 'programme-rooms' AND "created_by" = 'migration' AND "revision" = 'ab7e3b8610c5ad4c5452f9e34fa18f1d4cbf4453cfa02e95df0d3b15da697de4'
+WHERE "name" = 'programme-rooms' AND "created_by" = 'migration' AND "revision" = '3434ae1f4be3abab61a8dc25879d98a0b50a3e2e7bb62de222efb9daca76aa86'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id");

@@ -1097,9 +1097,73 @@ export default async function () {
     for (const { steps: [walls, windows, doors] } of changes) {
       const ownerOf = ({ ownerWallId }) => walls.params.wallsData[Number(/\d+/.exec(ownerWallId.resultOf.path)[0])].favoriteName;
       assert.ok(windows.params.windowsData.every((one) => ownerOf(one) === "Outside") && doors.params.doorsData.every((one) => ownerOf(one) === "Inside"));
+      const roomOf = ({ ownerWallId }) => Math.floor(Number(/\d+/.exec(ownerWallId.resultOf.path)[0]) / 4);
+      const first = changes[0].steps[0] === walls ? 0 : 50;
+      assert.deepEqual(rooms.slice(first, first + doors.params.doorsData.length).map(({ windows: many }) => many), doors.params.doorsData.map((_, room) => windows.params.windowsData.filter((one) => roomOf(one) === room).length), "each room has its own windows");
       assert.equal(new Set(doors.params.doorsData.map(({ ownerWallId }) => ownerWallId.resultOf.path)).size, doors.params.doorsData.length, "each room has its own door");
     }
   }
+});
+
+test("another zone over a room, a terrace before it or a door beside its windows does not cost the recipe an opening", programme, async () => {
+  const source = `import { officeRecipes } from "${MOUNT}programme-rooms/scripts/office-recipes.js";
+import { sampleElements, sampleModel } from "${MOUNT}model-lists/scripts/sample-model.js";
+const zone = (number, name, [x1, y1, x2, y2]) => ({ guid: "E0000000-0000-4000-8000-00000000009" + number, type: "Zone", details: { name, height: 3, polygonOutline: [[x1, y1], [x2, y1], [x2, y2], [x1, y2]].map(([x, y]) => ({ x, y })), holes: [] }, quantities: { netArea: (x2 - x1) * (y2 - y1) } });
+const recipe = async (elements) => {
+  const { width, depth, walls, openings } = (await officeRecipes(sampleModel(elements))).recipes.Classroom;
+  return { size: [width, depth], outer: walls.window.thickness, openings: openings.map(({ type, wall, count }) => [type, wall, count]) };
+};
+export default async function () {
+  const doorOutside = sampleElements().map((one) => (one.type === "Door" ? { ...one, details: { ...one.details, centerOffset: 10.5, ownerElementId: { guid: sampleElements()[0].guid } } } : one));
+  const numbered = sampleElements().map((one) => (one.type === "Zone" ? { ...one, details: { ...one.details, name: one.details.name === "Corridor" ? "Office 2.01" : "Office 1.01" } } : one));
+  return {
+    plain: await recipe(sampleElements()), whole: await recipe([...sampleElements(), zone(1, "Gross floor", [0, 0, 12, 8])]),
+    terrace: await recipe([...sampleElements(), zone(2, "Terrace", [0, -4, 12, 0])]), doorOutside: await recipe(doorOutside), kinds: Object.keys((await officeRecipes(sampleModel(numbered))).recipes),
+  };
+}`;
+  const body = await run("recipes beside other zones", source, mountOf("programme-rooms"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { plain, whole, terrace, doorOutside, kinds } = body.value;
+  assert.deepEqual(plain, { size: [11.2, 5.5], outer: 0.4, openings: [["window", "window", 3], ["door", "corridor", 1]] });
+  assert.deepEqual([whole, terrace], [plain, plain]);
+  assert.deepEqual(doorOutside.openings, [["window", "window", 3], ["door", "window", 1]]);
+  assert.deepEqual(kinds, ["Office"]);
+});
+
+test("a room that loses its window says so, a window without a number is one, and a door leaves the windows their place", programme, async () => {
+  const source = `import { programmeRooms } from "${MOUNT}programme-rooms/scripts/programme-rooms.js";
+const as = (favorite) => ({ favorite, drawnAs: { favoriteName: favorite } });
+const base = { width: 9, depth: 7, height: 3, walls: { sides: as("Wall") }, zone: as("Zone") };
+const window = (width, more = {}) => ({ type: "window", wall: "window", width, height: 1.8, sill: 0.9, ...as("Window"), ...more });
+const drawn = (name, area, recipe) => programmeRooms({ rooms: [{ no: "1", name, count: 1, area }], recipes: { Office: { ...base, ...recipe } }, story: 0 });
+export default async function () {
+  const shop = drawn("Office", 63, { openings: [window(2.2, { count: 3 }), { type: "door", wall: "window", width: 1, height: 2.1, ...as("Door") }] });
+  const [, windows, doors] = shop.changes[0].steps;
+  return {
+    narrow: drawn("Office 1.02", 4.6, { width: 5, depth: 4, openings: [window(2.5, { count: 1 })] }).rooms, one: drawn("Office", 63, { openings: [window(2.2)] }).rooms,
+    left: shop.left, spans: [...windows.params.windowsData, ...doors.params.doorsData].map(({ centerOffset, width }) => [centerOffset - width / 2, centerOffset + width / 2]).sort((a, b) => a[0] - b[0]),
+  };
+}`;
+  const body = await run("programme windows", source, mountOf("programme-rooms"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { narrow, one, left, spans } = body.value;
+  assert.deepEqual([narrow[0].recipe, narrow[0].windows, narrow[0].usualWindows], ["Office", 0, 1]);
+  assert.deepEqual([one[0].windows, "usualWindows" in one[0]], [1, false]);
+  assert.deepEqual([left, spans.length], [[], 4], "three windows and the door");
+  assert.ok(spans.every(([from], index) => from >= (index ? spans[index - 1][1] : 0) + 0.1 - 1e-6));
+});
+
+test("the free place lies east of everything, also of what stands in plan only", programme, async () => {
+  const source = `import { besideModel } from "${MOUNT}programme-rooms/scripts/open-model.js";
+const model = (boxes) => async ({ name, arguments: { elements } }) => ({ answer: {
+  elements_get_element_table: () => ({ rows: boxes.map((_, index) => [String(index), "Mesh"]), totalRowCount: boxes.length }),
+  elements_get3_d_bounding_boxes: () => ({ boundingBoxes3D: elements.map(({ elementId }) => (boxes[elementId.guid].solid ? { boundingBox3D: boxes[elementId.guid].solid } : { error: {} })) }),
+  elements_get2_d_bounding_boxes: () => ({ boundingBoxes2D: elements.map(({ elementId }) => ({ boundingBox2D: boxes[elementId.guid].flat })) }),
+}[name]() });
+export default async () => [await besideModel(model([])), await besideModel(model([{ solid: { xMax: 30, yMin: -5 } }, { flat: { xMax: 42, yMin: 1 } }]))];`;
+  const body = await run("free place", source, mountOf("programme-rooms"));
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value, [[0, 0], [52, -5]]);
 });
 
 test("two walls of one build-up on two layers each keep their layer", programme, async () => {
