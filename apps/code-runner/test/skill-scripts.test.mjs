@@ -1042,6 +1042,65 @@ export default async function () {
   assert.match(body.value.refused, /does not fit/);
 });
 
+const programme = { skip: folders.has("programme-rooms") ? false : "SKILLS_DIR holds no programme-rooms skill" };
+
+test("the way an office builds a kind of room is read from its model, and what another model lacks is named", programme, async () => {
+  const source = `import { officeRecipes } from "${MOUNT}programme-rooms/scripts/office-recipes.js";
+import { inThisModel } from "${MOUNT}programme-rooms/scripts/components.js";
+import { sampleElements, sampleModel } from "${MOUNT}model-lists/scripts/sample-model.js";
+const favoritesToo = (read) => async (input) => (input.name === "favorites_get_favorites_by_type" ? { answer: { favorites: [] } } : read(input));
+export default async function () {
+  const rooms = sampleElements();
+  const [classroom, corridor] = rooms.filter(({ type }) => type === "Zone");
+  classroom.details.name = "Classroom 1";
+  const { recipes } = await officeRecipes(sampleModel(rooms), { kinds: { Corridor: "Way" } });
+  const other = { Classroom: { ...recipes.Classroom, walls: { ...recipes.Classroom.walls, sides: { composite: "Timber frame" } } } };
+  return { recipes, ready: (await inThisModel(favoritesToo(sampleModel()), recipes)), missing: (await inThisModel(favoritesToo(sampleModel()), other)).missing };
+}`;
+  const body = await run("office recipes", source, mountOf("programme-rooms"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { recipes, ready, missing } = body.value;
+  assert.deepEqual(Object.keys(recipes), ["Classroom", "Way"], "a number at the end is no kind, and a name the office gives counts");
+  const { width, depth, walls, openings } = recipes.Classroom;
+  assert.deepEqual([width, depth], [11.2, 5.5]);
+  assert.deepEqual([walls.window.thickness, walls.corridor.thickness], [0.4, 0.2], "the windows stand in the outer wall, the doors in the inner one");
+  assert.deepEqual(openings.map(({ type, wall, part, count }) => [type, wall, part, count]), [["window", "window", "Window 2", 3], ["door", "corridor", "Door 1", 1]]);
+  assert.deepEqual(ready.missing, []);
+  assert.equal(ready.recipes.Classroom.walls.window.drawnAs.structureType, "Basic");
+  assert.deepEqual(missing, [{ recipe: "Classroom", kind: "composite", name: "Timber frame" }]);
+});
+
+test("every room of a programme is drawn to its area, apart from the others and with its openings in its own walls", programme, async () => {
+  const source = `import { programmeRooms } from "${MOUNT}programme-rooms/scripts/programme-rooms.js";
+const as = (favorite) => ({ favorite, drawnAs: { favoriteName: favorite } });
+const recipe = {
+  width: 9, depth: 7, height: 3, walls: { window: as("Outside"), corridor: as("Inside"), sides: as("Partition") }, zone: as("Teaching"),
+  openings: [{ type: "window", wall: "window", width: 2.2, height: 1.8, sill: 0.9, count: 3, ...as("Window") }, { type: "door", wall: "corridor", width: 1, height: 2.1, ...as("Door") }],
+};
+const rooms = [
+  { no: "1", group: "A", name: "Class", count: 60, area: 63 }, { no: "2", group: "B", name: "Office", count: 1, area: 10 }, { no: "3", group: "B", name: "Hall", count: 1, area: 250 },
+  { no: "4", group: "B", name: "Lavatory", count: 1, area: null }, { no: "5", group: "B", name: "Store", count: null, area: 8 }, { no: "6", group: "B", name: "Den", count: 1, area: 20, recipe: "Den" }, { no: "7", group: "B", name: "Low", count: 1, area: 20, height: 2 },
+];
+export default async function () {
+  return ["south", "east"].map((windowSide) => programmeRooms({ rooms, recipes: { Class: recipe }, fallback: "Class", story: 0, origin: [5, 5], windowSide }));
+}`;
+  const body = await run("programme rooms", source, mountOf("programme-rooms"));
+  assert.equal(body.status, "ok", body.stderr);
+  for (const { changes, rooms, left, box } of body.value) {
+    assert.deepEqual(changes.map(({ steps }) => steps[3].params.zonesData.length), [50, 12], "Archicad has too little time to rehearse more at once");
+    assert.deepEqual(left.map(({ no, why }) => [no, /ends 2.7 m/.test(why) ? "tooLow" : why]), [["4", "noArea"], ["5", "noCount"], ["6", "noRecipe"], ["7", "tooLow"]]);
+    assert.ok(rooms.every(({ area, wanted }) => area >= wanted - 1e-6 && area < wanted * 1.02), "never smaller than the programme asks");
+    const boxes = changes.flatMap(({ steps }) => steps[3].params.zonesData).map(({ geometry }) => geometry.polygonCoordinates).map(([from, , to]) => [from.x, from.y, to.x, to.y]);
+    boxes.forEach((a, index) => boxes.slice(index + 1).forEach((b) => assert.ok(a[2] + 1.9 < b[0] || b[2] + 1.9 < a[0] || a[3] + 1.9 < b[1] || b[3] + 1.9 < a[1], "two rooms meet")));
+    assert.deepEqual([Math.max(...boxes.map((one) => one[2])), Math.max(...boxes.map((one) => one[3]))], box.slice(2));
+    for (const { steps: [walls, windows, doors] } of changes) {
+      const ownerOf = ({ ownerWallId }) => walls.params.wallsData[Number(/\d+/.exec(ownerWallId.resultOf.path)[0])].favoriteName;
+      assert.ok(windows.params.windowsData.every((one) => ownerOf(one) === "Outside") && doors.params.doorsData.every((one) => ownerOf(one) === "Inside"));
+      assert.equal(new Set(doors.params.doorsData.map(({ ownerWallId }) => ownerWallId.resultOf.path)).size, doors.params.doorsData.length, "each room has its own door");
+    }
+  }
+});
+
 const noPlans = folders.has("plan-revision") ? false : "SKILLS_DIR holds no plan-revision skill";
 const PLANS = `import { readFile, writeFile } from "node:fs/promises";
 import { planRevision } from "${MOUNT}plan-revision/scripts/plan-revision.js";
