@@ -36,6 +36,7 @@ export class FakeProgram {
   sentAs: (bytes: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer> = (bytes) => bytes
   private readonly stopped = new AbortController()
   private readonly working = new Map<string, Promise<void>>()
+  private line: Promise<void> = Promise.resolve()
 
   constructor(
     private readonly send: Send,
@@ -75,7 +76,7 @@ export class FakeProgram {
 
   /** Works until `stop`, side by side as the real one does. */
   start(): this {
-    void (async () => {
+    this.line = (async () => {
       while (!this.stopped.signal.aborted) {
         const response = await this.syncing({ waitSeconds: 5 })
         if (!response.ok) return
@@ -90,7 +91,7 @@ export class FakeProgram {
 
   async stop(): Promise<void> {
     this.stopped.abort()
-    await Promise.allSettled(this.working.values())
+    await Promise.allSettled([this.line, ...this.working.values()])
   }
 
   async answer(call: FileServerCallRequest): Promise<void> {
