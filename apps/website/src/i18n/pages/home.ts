@@ -6,7 +6,7 @@ const de = {
   },
   hero: {
     title: 'Der Workspace für Architekturbüros.',
-    text: '{name} durchsucht Ihre Projekte,\nvergleicht Planstände und prüft Modelle.\nMit Quelle zu jeder Antwort.',
+    text: 'Damit Sie entwerfen können,\nerledigt {name} den Rest.',
     alt: '{name}: Planänderungen seit Rev. C – drei Änderungen und ihre Quellen, daneben der Grundriss mit markierten Stellen',
   },
   offices: 'Unsere Pilotbüros',
@@ -170,7 +170,7 @@ const en: typeof de = {
   },
   hero: {
     title: 'The workspace for architecture firms.',
-    text: '{name} searches your projects,\ncompares plan revisions and checks models.\nWith a source for every answer.',
+    text: 'So that you can design,\n{name} does the rest.',
     alt: '{name}: changes to the plan since Rev. C, three changes with their sources, beside the floor plan with the changes marked',
   },
   offices: 'Our pilot firms',

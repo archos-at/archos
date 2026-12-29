@@ -61,9 +61,8 @@ const founders = c.founders.people.map((person, i) => ({ ...person, portrait: fo
 ---
 
 <BaseLayout locale={locale} title={c.meta.title} brandFirst description={c.meta.description} graph={[product]}>
-  <Hero title={c.hero.title} text={c.hero.text}>
+  <Hero title={c.hero.title} text={c.hero.text} class="home-hero">
     <RevisionPicture slot="media" locale={locale} alt={c.hero.alt} />
-    <Button slot="action" href={nav.demo.href} variant="primary" size="lg" cta="hero" ctaLabel="demo">{nav.demo.label}</Button>
   </Hero>
 
   <section class="ui-container home-offices">

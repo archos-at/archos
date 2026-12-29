@@ -30,7 +30,7 @@ const de = {
     subject: 'Kontaktanfrage über die Website: {office}',
     delivered: {
       title: 'Danke, Ihre Nachricht ist bei uns angekommen.',
-      text: 'Wir antworten Ihnen in der Regel innerhalb eines Werktags an die angegebene E-Mail-Adresse.',
+      text: 'Wir antworten Ihnen an die angegebene E-Mail-Adresse.',
     },
     sent: {
       title: 'Ihre Nachricht liegt in Ihrem E-Mail-Programm bereit.',
@@ -73,7 +73,7 @@ const en: typeof de = {
     subject: 'Enquiry via the website: {office}',
     delivered: {
       title: 'Thank you, your message has reached us.',
-      text: 'We usually reply within one working day, to the email address you gave.',
+      text: 'We will reply to the email address you gave.',
     },
     sent: {
       title: 'Your message is ready in your email program.',
