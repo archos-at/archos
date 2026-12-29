@@ -956,6 +956,15 @@ export const chat = {
         visibility: 'Visibility',
         permissions: 'Permissions',
         sortOrder: 'Order',
+        path: 'Place',
+        paths: 'Files',
+        sameName: 'If the name is taken',
+        confirmed: 'List confirmed',
+      },
+      sameName: {
+        keep_both: 'Keep both',
+        replace: 'File as the next version',
+        ask: 'Ask',
       },
       targetType: {
         project: 'Project',
