@@ -324,6 +324,24 @@ button.ui-nav-link {
   margin-top: 0;
 }
 
+/* The hero's lead is a cell of the hero's grid; with a call to action under it, both share that cell. */
+.site-hero-side { display: contents; }
+.site-hero-side.has-action {
+  display: grid;
+  grid-column: 9 / span 4;
+  justify-self: end;
+  justify-items: end;
+  gap: var(--space-6);
+}
+.site-hero-side.has-action > .ui-hero-text { grid-column: auto; }
+@media (max-width: 1199px) {
+  .site-hero-side.has-action { grid-column: 1 / -1; justify-self: start; justify-items: start; }
+  .site-hero-side.has-action > .ui-hero-text { justify-self: start; text-align: left; }
+}
+@media (min-width: 1024px) {
+  .ui-hero:has(.has-action) { padding-block: var(--space-16) var(--space-12); }
+}
+
 /* The hero lead set as deliberate lines: each line keeps its length on a desktop, as on
    the reference, instead of wrapping inside the design system's 400px column. */
 @media (min-width: 1024px) {

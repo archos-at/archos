@@ -194,6 +194,9 @@ button.app-pin::before { content: ""; position: absolute; inset: -11px; }
 .app-rail-person { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 0 8px; color: var(--app-ink); font-size: 12px; line-height: 15px; }
 .app-rail-person > span:nth-child(2) { flex: 1; font-weight: 500; }
 .app-rail-person small { display: block; color: var(--app-muted); font-size: 11px; font-weight: 440; }
+.app-rail-label { margin-top: 18px; padding: 0 8px 4px; font-size: 11.5px; }
+.app-rail-chat { overflow: hidden; height: 30px; padding: 0 8px; border-radius: 6px; font-size: 12.5px; line-height: 30px; text-overflow: ellipsis; white-space: nowrap; }
+.app-rail-chat.is-on { background: var(--app-paper); color: var(--app-ink); }
 
 .app-bubble { padding: 9px 13px; border-radius: 12px 12px 2px 12px; background: var(--app-paper); box-shadow: 0 0 0 1px var(--app-control); }
 .app-status { display: flex; align-items: center; gap: 8px; color: var(--app-muted); }
@@ -213,7 +216,7 @@ button.app-pin::before { content: ""; position: absolute; inset: -11px; }
 /* In a gallery card the picture stands on the card's floor, under the headline; in a hero it keeps its own shape. */
 .gallery-picture { position: absolute; left: 0; right: 0; bottom: 0; }
 .ui-gallery-card:has(> .gallery-picture) { aspect-ratio: 1216 / 532; background: oklch(0.958 0.002 67.8); }
-.ui-hero-media > .picture { aspect-ratio: var(--wide); background: none; }
+.ui-hero-media > .picture { aspect-ratio: var(--wide); max-width: 1440px; margin-inline: auto; background: none; }
 @media (max-width: 1279px) {
   .ui-hero-media > .picture { aspect-ratio: var(--middle); }
   .ui-gallery-card:has(> .gallery-picture) { display: flex; flex-direction: column-reverse; justify-content: space-between; gap: var(--space-6); aspect-ratio: auto; min-height: 0; }

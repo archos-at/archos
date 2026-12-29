@@ -2,11 +2,11 @@ import { toggle, type Player, type Scene } from '../player'
 import { cameraOf, type View } from './camera'
 import { asksAgain, chatOf } from './chat'
 
-const ALL: View = { at: [660, 669], zoom: 0.35 }
+const ALL: View = { at: [660, 669], zoom: 0.31 }
 const CLOSE: readonly View[] = [
-  { at: [570, 530], zoom: 0.7 },
-  { at: [618, 798], zoom: 0.7 },
-  { at: [765, 900], zoom: 0.7 },
+  { at: [570, 530], zoom: 0.56 },
+  { at: [618, 798], zoom: 0.56 },
+  { at: [765, 900], zoom: 0.56 },
 ]
 const GLIDE_MS = 1000
 const READ_MS = 2200

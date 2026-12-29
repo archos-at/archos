@@ -37,13 +37,13 @@ const [wide] = sources;
 const ratios = Object.fromEntries(crops.map((crop) => [`--${crop}`, PICTURES[name][crop].join(' / ')]));
 ---
 
-<div class:list={['picture', className]} data-picture={name} style={ratios}>
+<div class:list={['picture', className]} data-picture={name} data-ph-capture-attribute-picture={name} style={ratios}>
   {wide && <picture>
     {sources.slice(1).map(({ crop, image, width, height }) => <source media={CROPS[crop]} srcset={image.srcSet.attribute} sizes="100vw" width={width} height={height} />)}
     <img
       src={wide.image.src}
       srcset={wide.image.srcSet.attribute}
-      sizes="(min-width: 1280px) 1216px, 100vw"
+      sizes={first ? '(min-width: 1568px) 1440px, calc(100vw - 128px)' : '(min-width: 1280px) 1216px, 100vw'}
       width={wide.width}
       height={wide.height}
       alt={alt}

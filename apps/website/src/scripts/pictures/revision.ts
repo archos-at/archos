@@ -4,7 +4,7 @@ import { say, toggle, type Player, type Scene } from './player'
 
 const PLAN = [1376, 1656] as const
 const MIDDLE_OF_MODULE = [700, 800] as const
-const CLOSE = 1.6
+const CLOSE = 1.35
 const TYPED_MS = 16
 const PEEK_WIDTH = 268
 const DOT = 12
