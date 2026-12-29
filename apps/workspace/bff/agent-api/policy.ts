@@ -59,6 +59,10 @@ function holdsFeature(principal: AgentPrincipal, op: Gated): boolean {
   return !op.feature || isFeatureEnabled(principal.session, op.feature)
 }
 
+export function isLeftToThePerson(principal: AgentPrincipal, op: Gated): boolean {
+  return op.sensitivity !== undefined && isOnDoor(op.name, doorOfPrincipal(principal)) && holdsFeature(principal, op) && !canSee(principal, op)
+}
+
 export function withheldFeature(principal: AgentPrincipal, name: string): KnownFeatureFlag | undefined {
   const op = findOperation(name) ?? findBackendOperation(name)
   if (!op?.feature || !offeredWithoutFeature(principal, op) || holdsFeature(principal, op)) return undefined

@@ -7,6 +7,7 @@ vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordCapability
 
 import { REGISTRY_FLAG_SLUGS } from '@/lib/authz/feature-flags'
 import { describeOperation } from './discovery'
+import { searchOperations } from './discovery-search'
 import { guideText } from './door'
 import { isMerged } from './operation'
 import { visibleBackendOperations, visibleOperations, visibleVariants } from './policy'
@@ -46,3 +47,13 @@ it('an agent in an office that cannot link its server reads nothing about one', 
 it('an agent in an office that can link its server reads where to look and how to copy', () => {
   expect(speaking(person([...REGISTRY_FLAG_SLUGS]))).toEqual(expect.arrayContaining(['guide', 'files-browse', 'document-look', 'document-upload server']))
 })
+
+it.each(['look into the office’s own file server folder', 'link a server folder to a project', 'disconnect the file server', 'invite IT to connect the server'])(
+  'a search for “%s” tells an office of it only where it is switched on',
+  (query) => {
+    const found = (flags: readonly string[]) => JSON.stringify(searchOperations({ principal: person([...flags]) }, { query }))
+    const HINT = /server/i
+    expect(found(REGISTRY_FLAG_SLUGS.filter((flag) => flag !== FLAG))).not.toMatch(HINT)
+    expect(found(REGISTRY_FLAG_SLUGS)).toMatch(HINT)
+  }
+)
