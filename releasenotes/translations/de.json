@@ -256,6 +256,10 @@
     "de": "Ein Gebäudemodell zeigt jetzt an, ab wann es gültig ist, wer es eingereicht hat und ob es die aktuelle Version ist. Es bleibt sichtbar, während die nächste Version geladen wird."
   },
   {
+    "en": "A building model opens in the floor plan straight away, and the plan keeps its place when you open the properties.",
+    "de": "Ein Gebäudemodell öffnet sich direkt im Grundriss, und der Plan behält seine Position, wenn Sie die Eigenschaften öffnen."
+  },
+  {
     "en": "A building opens on its floor plan straight away, without showing the 3D view first, and says the height of the cut in one place only.",
     "de": "Ein Gebäude öffnet sich direkt im Grundriss, ohne zuerst die 3D-Ansicht anzuzeigen, und gibt die Schnitthöhe nur an einer Stelle an."
   },
@@ -798,6 +802,10 @@
   {
     "en": "A document opens the same way everywhere, as a page beside the rail or beside the chat, with its name, „{productName} fragen“, „Details“ and ⋯ in one row; „Details“ stays closed until you open it, beside the document when there is room and from the bottom when there is not.",
     "de": "Ein Dokument öffnet sich überall gleich, als Seite neben der Leiste oder neben dem Chat, mit seinem Namen, „{productName} fragen“, „Details“ und ⋯ in einer Zeile; „Details“ bleibt zu, bis Sie es öffnen, neben dem Dokument, wenn Platz ist, sonst von unten."
+  },
+  {
+    "en": "A document or page you close fades back into the list it came from, and changing pages, folders and tabs no longer blinks through an empty screen.",
+    "de": "Beim Schließen kehrt ein Dokument oder eine Seite in die jeweilige Ausgangsliste zurück. Beim Wechsel zwischen Seiten, Ordnern und Tabs flackert kein leerer Bildschirm mehr auf."
   },
   {
     "en": "A document returned with a long comment is now revised like any other. If its text cannot be read, you are told that, and nothing is written in its place.",
@@ -1450,6 +1458,10 @@
   {
     "en": "A link to a folded part of the office's Archicad page now brings that part to the top once it has opened, and „Für das ganze Büro einrichten“ shows the arrow of something that opens in place, not of a link.",
     "de": "Ein Link zu einem eingeklappten Bereich auf der Archicad-Seite des Büros bringt diesen nach dem Öffnen nun an den oberen Rand, und bei „Für das ganze Büro einrichten“ wird der Aufklapp-Pfeil statt des Link-Pfeils angezeigt."
+  },
+  {
+    "en": "A link to a folder, document or chat that no longer exists says so. The file page used to stop with an error.",
+    "de": "Ein Link zu einem Ordner, Dokument oder Chat, den es nicht mehr gibt, weist jetzt darauf hin. Bisher brach die Dateiseite mit einer Fehlermeldung ab."
   },
   {
     "en": "A link to a project you cannot open, because it was deleted or is not shared with you, now shows the \"page not found\" page instead of an error.",
@@ -2250,6 +2262,10 @@
   {
     "en": "A question your connected assistant asks Piloti now always ends with an answer or a reason, and one Piloti could not take leaves no empty conversation behind. Stopping a question takes effect at once.",
     "de": "Eine Frage, die Ihr verbundener Assistent jetzt an Piloti stellt, endet immer mit einer Antwort oder einer Begründung. Kann Piloti eine Frage nicht bearbeiten, bleibt kein leerer Gesprächsverlauf zurück. Das Abbrechen einer Frage wird sofort wirksam."
+  },
+  {
+    "en": "A quick double press no longer closes a menu or window you have just opened, and the keyboard returns to where you were when a window closes.",
+    "de": "Ein schnelles zweimaliges Drücken schließt ein gerade geöffnetes Menü oder Fenster nicht mehr. Beim Schließen eines Fensters kehrt der Tastaturfokus zur vorherigen Position zurück."
   },
   {
     "en": "A quotation that drops a „nicht\", „kein\" or „un-\" from the source, or a paragraph number that is not in the cited passage, is now flagged.",
@@ -5120,6 +5136,10 @@
     "de": "Details zeigt eine Zeile mit der Anzahl der Änderungen. In der Liste ist jede Änderung nach dem jeweiligen Raum benannt."
   },
   {
+    "en": "Details, sources and feedback under an answer open in full view instead of behind the message field.",
+    "de": "Details, Quellen und Feedback unter einer Antwort öffnen sich in der Vollansicht statt hinter dem Nachrichtenfeld."
+  },
+  {
     "en": "Detect rooms now names each room from the plan's legend, leaves out wall fills and door pockets, and lists a room whose walls do not close without an area. Count takes one kind of symbol in an area, pointed at or named in words, keeps the unsure places apart and also works on scanned plans.",
     "de": "Detect rooms benennt jetzt jeden Raum anhand der Planlegende, lässt Wandfüllungen und Türnischen aus und führt Räume mit nicht geschlossenen Wänden ohne Flächenangabe auf. Count zählt eine Symbolart in einem Bereich, den Sie markieren oder in Worten benennen, weist unsichere Stellen separat aus und funktioniert auch mit gescannten Plänen."
   },
@@ -5414,6 +5434,10 @@
   {
     "en": "Enter in the search window opened a page of the app ahead of matching files, „Büro“ for example. Files now come first unless you type the page's name.",
     "de": "Bei der Suche nach „Büro“ wurde bisher eine App-Seite vor passenden Dateien angezeigt. Jetzt erscheinen Dateien zuerst, außer Sie geben den Namen der Seite ein."
+  },
+  {
+    "en": "Enter saves in every form of the organization and project settings.",
+    "de": "Mit Enter speichern Sie in allen Formularen der Organisations- und Projekteinstellungen."
   },
   {
     "en": "Escape in the empty chat beside a plan no longer throws away an Anmerkung you have started writing. Opening an older Fassung with „Fragen“ in hand now puts it down, so a frame drawn there no longer starts a question that would be refused.",
@@ -5766,6 +5790,10 @@
   {
     "en": "Folders no longer disappear from the folder list after you create or rename one, or after a brief connection drop.",
     "de": "Ordner verschwinden nicht mehr aus der Ordnerliste, wenn Sie einen Ordner erstellen oder umbenennen oder die Verbindung kurz unterbrochen wird."
+  },
+  {
+    "en": "Folders open in one step, without grey placeholders flashing in between when the content is there quickly. The message field stays where it is when you send the first message, and the inbox and the project briefing no longer show two different placeholders one after the other.",
+    "de": "Ordner öffnen sich in einem Schritt, ohne dass dazwischen graue Platzhalter aufblitzen, wenn die Inhalte schnell verfügbar sind. Das Nachrichtenfeld bleibt beim Senden der ersten Nachricht an seiner Stelle, und Posteingang und Projektbriefing zeigen nicht mehr nacheinander zwei verschiedene Platzhalter an."
   },
   {
     "en": "Folders, the preview's side panel and the email reader use the same white sheets, and list rows are separated by one even line. Dark mode keeps the email list visible against the page.",
@@ -7088,6 +7116,10 @@
     "de": "Hinweise zu Antworten, die ohne Klick abgelegt werden, verwenden jetzt dieselben Begriffe wie der Tab „E-Mails“ der Unterhaltung statt „folgen“."
   },
   {
+    "en": "Notices stand at the top of the window and no longer cover the buttons of the page. They wait while your pointer rests on them, and they say what you can do next.",
+    "de": "Hinweise werden oben im Fenster angezeigt und verdecken nicht mehr die Schaltflächen der Seite. Sie bleiben sichtbar, solange Sie mit dem Mauszeiger darauf zeigen, und zeigen Ihnen, was Sie als Nächstes tun können."
+  },
+  {
     "en": "Notifications in the inbox are now removed once they are older than the longest keeping period of any notification type. This clean-up was planned from the start but had never run.",
     "de": "Benachrichtigungen im Posteingang werden jetzt entfernt, sobald sie älter sind als die längste Aufbewahrungsfrist aller Benachrichtigungstypen. Diese Bereinigung war von Anfang an geplant, wurde aber bisher nie ausgeführt."
   },
@@ -7500,8 +7532,20 @@
     "de": "Auf dem Smartphone befindet sich die Leiste für Überschriften, Listen und Links oberhalb der Tastatur und ist groß genug, um sie mit dem Finger zu bedienen."
   },
   {
+    "en": "On the phone, menus, sheets and the side menu glide in and out instead of jumping most of the way. Search opened from the menu comes up over it, and Cancel or going back returns you to the menu.",
+    "de": "Auf dem Smartphone gleiten Menüs, Sheets und das Seitenmenü beim Öffnen und Schließen, statt den größten Teil des Weges zu springen. Die über das Menü geöffnete Suche erscheint darüber; mit „Abbrechen“ oder „Zurück“ gelangen Sie wieder zum Menü."
+  },
+  {
     "en": "On the phone, the highlight under the bottom tabs glides to the tab you tap in the same calm way.",
     "de": "Auf dem Handy gleitet die Hervorhebung unter den unteren Tabs ebenso ruhig zu dem Tab, den Sie antippen."
+  },
+  {
+    "en": "On the phone, the project overview now slides up smoothly over the menu when you tap Project before you have opened one. Closing it, or going back, returns you to the menu where you tapped.",
+    "de": "Auf dem Smartphone gleitet die Projektübersicht jetzt flüssig über das Menü, wenn Sie auf „Projekt“ tippen, bevor Sie ein Projekt geöffnet haben. Wenn Sie die Übersicht schließen oder zurückgehen, kehren Sie zu dem Menü zurück, in dem Sie auf „Projekt“ getippt haben."
+  },
+  {
+    "en": "On the phone, titles and labels are no longer cut off on the automation page and in the figures on the knowledge page, the inbox has one way back instead of two, and dates and buttons in the project overview line up.",
+    "de": "Auf dem Smartphone werden Titel und Beschriftungen auf der Automatisierungsseite und in den Abbildungen auf der Wissensseite nicht mehr abgeschnitten, in der Inbox gibt es nur noch einen Zurück-Button statt zwei und Datumsangaben und Buttons in der Projektübersicht sind bündig ausgerichtet."
   },
   {
     "en": "On the search page, ticking a municipality narrows the results and the browser's back button returns to the search before. The filters above the results show a colleague's name instead of an internal id.",
@@ -8876,6 +8920,10 @@
     "de": "Wenn Sie eine Antwort stoppen, bleibt genau der Text erhalten, den Sie in diesem Moment gesehen haben, mit der Markierung „Gestoppt“ und den bisherigen Quellenangaben."
   },
   {
+    "en": "Storage without a quota no longer shows a full bar, and the empty bin says that it holds files as well as folders.",
+    "de": "Speicher ohne Kontingent zeigt keinen vollen Balken mehr an, und beim Leeren des Papierkorbs wird darauf hingewiesen, dass er Dateien und Ordner enthält."
+  },
+  {
     "en": "Subscripts and superscripts in formulas are small again, in answers and in documents.",
     "de": "Tief- und Hochstellungen in Formeln werden in Antworten und Dokumenten wieder klein dargestellt."
   },
@@ -9554,6 +9602,10 @@
   {
     "en": "The app keeps still wherever you have asked your device for reduced motion, also when it scrolls to a place for you.",
     "de": "Die App bleibt überall ruhig, wenn Sie auf Ihrem Gerät „Bewegungen reduzieren“ aktiviert haben – auch beim Scrollen zu einer Stelle."
+  },
+  {
+    "en": "The app moves less on its own. Titles, numbers and search results are simply there; something moves only as the answer to what you pressed.",
+    "de": "Die App bewegt sich weniger von allein. Titel, Zahlen und Suchergebnisse sind einfach da; Bewegung gibt es nur als Reaktion auf Ihre Eingaben."
   },
   {
     "en": "The app's header, the answer card in the document review and the project setup now show the product's current name everywhere.",
@@ -10728,6 +10780,10 @@
     "de": "Das Projektbriefing beginnt nahe am oberen Rand mit seiner ersten Frage. Zuvor stehen zwei Überschriften darüber."
   },
   {
+    "en": "The project briefing starts with the name and the address the project was created with, so nobody types them twice.",
+    "de": "Das Projektbriefing beginnt mit dem Namen und der Adresse, die bei der Projekterstellung angegeben wurden, damit niemand beides zweimal eingeben muss."
+  },
+  {
     "en": "The project details stay open to changes on any day: contradictions stand first, at most three, and what is not known yet is a short list below.",
     "de": "Die Projektdetails können jederzeit geändert werden: Widersprüche werden zuerst angezeigt, höchstens drei, und noch Unbekanntes darunter kurz aufgelistet."
   },
@@ -11726,6 +11782,10 @@
   {
     "en": "What you typed right before you close the tab arrives. In Chrome and Edge the last words of a page could be lost that way.",
     "de": "Was Sie unmittelbar vor dem Schließen des Tabs eingeben, wird übernommen. In Chrome und Edge gehen dabei möglicherweise die letzten Wörter einer Seite verloren."
+  },
+  {
+    "en": "What's new names the product where some entries showed a raw placeholder instead.",
+    "de": "What's new zeigt jetzt den Produktnamen an, statt bei einigen Einträgen einen unverarbeiteten Platzhalter anzuzeigen."
   },
   {
     "en": "When ARCHOS asks you something in the chat, the Herleitung now goes on under your answer instead of standing still. If you reload the page in the meantime, the work carries on and is no longer shown as interrupted.",
