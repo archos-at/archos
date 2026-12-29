@@ -17,7 +17,7 @@
         "@hatchet-dev/typescript-sdk": "1.52.0",
         "@ifc-lite/data": "^7.3.1",
         "@ifc-lite/drawing-2d": "^6.1.1",
-        "@ifc-lite/geometry": "^10.1.0",
+        "@ifc-lite/geometry": "^11.2.0",
         "@ifc-lite/parser": "^11.5.1",
         "@ifc-lite/renderer": "^9.0.0",
         "@langfuse/client": "5.14.0",
@@ -389,11 +389,11 @@
 
     "@ifc-lite/geo": ["@ifc-lite/geo@0.4.1", "", { "dependencies": { "@ifc-lite/data": "^7.5.0", "geotiff": "^3.0.5", "proj4": "^2.23.0", "wkt-parser": "^1.9.0" } }, "sha512-4KZj/xgH31LflQ4jRwsAAqKRQXYCWadcEYNcX3xqJHLfc7tV080IayoQN45Xc3CpiFT8jqdFxOc3BubTXNeMcA=="],
 
-    "@ifc-lite/geometry": ["@ifc-lite/geometry@10.1.0", "", { "dependencies": { "@ifc-lite/data": "^7.2.0", "@ifc-lite/load-trace": "^0.4.0", "@ifc-lite/wasm": "^16.0.0", "@ifc-lite/wasm-lifecycle": "^0.3.0" }, "optionalDependencies": { "@tauri-apps/api": "^2.12.4" } }, "sha512-IoHib1tR6T8/LP05fegpS6TAq6AWEJkHyCaXG4+KKX9vyXVilHoHjHuq1Y782YMyfKVJnP5pmvJTsNVnT0GayA=="],
+    "@ifc-lite/geometry": ["@ifc-lite/geometry@11.2.0", "", { "dependencies": { "@ifc-lite/data": "^7.3.1", "@ifc-lite/load-trace": "^0.4.1", "@ifc-lite/wasm": "^17.1.0", "@ifc-lite/wasm-lifecycle": "^0.3.1", "fflate": "^0.8.3" }, "optionalDependencies": { "@tauri-apps/api": "^2.12.4" } }, "sha512-4Uw3kb1fcXbeOBrV7seYs+I8e4ZJsx5qMtMqtaWkYJIg3jC+xriQlfJ61L5ohRdG4frHk0cRPbmK2ir/nwkDrw=="],
 
     "@ifc-lite/ifcx": ["@ifc-lite/ifcx@5.0.0", "", { "dependencies": { "@ifc-lite/data": "^7.3.1", "@ifc-lite/encoding": "^2.5.1", "@ifc-lite/mutations": "^5.1.0", "@ifc-lite/pointcloud": "^0.16.1", "@noble/hashes": "^2.4.0" } }, "sha512-lsIiCNigEloC7bGjUcFSZ5PtLocU+DiUX+qr0VnD/4W5aO9u5i6g1UmWg6TQHcFUqIXdjNYAT5nGQ8pEQnyCow=="],
 
-    "@ifc-lite/load-trace": ["@ifc-lite/load-trace@0.4.0", "", {}, "sha512-Y5THw7nMWTzpb/VwDgtYqg4VaR78fvd5qr6UurAEh+PkFgtH4C/KLHyMlRZ5lyrTMLC7X7VYyDhOeva6CO+K/A=="],
+    "@ifc-lite/load-trace": ["@ifc-lite/load-trace@0.4.1", "", {}, "sha512-kKeHlBozRvCBF0AgxGYd+M6kaYcLHFMDzMZRYZxobpSV+mnImEMlsWE2qd/NT7L/e+hbBi3EhP2bbLLjCKMgKA=="],
 
     "@ifc-lite/mutations": ["@ifc-lite/mutations@5.4.0", "", { "dependencies": { "@ifc-lite/data": "^7.4.2", "@ifc-lite/regex-guard": "^0.3.1", "@noble/hashes": "^2.4.0" } }, "sha512-xfTeYqn0y97TjvM+EbpKXRz1PqSMuViheWAE7AeMfRYzZngwOJnBfy+Jtp8FqBgxWrg1Vz9xsClbGG2T7pWz5Q=="],
 
@@ -407,9 +407,9 @@
 
     "@ifc-lite/spatial": ["@ifc-lite/spatial@1.16.2", "", { "dependencies": { "@ifc-lite/data": "^7.2.0", "@ifc-lite/geometry": "^10.0.0" } }, "sha512-TTyyusGlKPcTTkS08EXSKPQRVsz+vj8dq/4x4oEfI6T96aGM7wIvLsCmZOi0S5xqywyXMh1Gmgc6RGCmWi10yg=="],
 
-    "@ifc-lite/wasm": ["@ifc-lite/wasm@16.0.0", "", {}, "sha512-jDqsKL8vVYgHxlnlOey7nkrPJA5vvhoP14X3hGPMgMguD4csGubYMkOL8ld7OTtiT2HQcw5XUpvpZHPhU/3wfg=="],
+    "@ifc-lite/wasm": ["@ifc-lite/wasm@17.1.0", "", {}, "sha512-917gcWHWwS07ZF9cj6HGv5VF53/vRAtHfy/kQ19qIKaw3tBCkK/tUiMh1hIM5wLz5iHlUtsyxMp78M3viaWpiA=="],
 
-    "@ifc-lite/wasm-lifecycle": ["@ifc-lite/wasm-lifecycle@0.3.0", "", {}, "sha512-+ct/FwFMwdDqB/AU5xZ3xxqkpApBEcpzrltqF6PgNvUgf1mdNHqdhhByJ5/5lj73HaO9Tug/fUMeAFNp6XHu+g=="],
+    "@ifc-lite/wasm-lifecycle": ["@ifc-lite/wasm-lifecycle@0.3.1", "", {}, "sha512-uhEzyLuQRp4CqZQRHfmaekUi76IG1uzwvpVWqLPizjN3skqoX1u1WGn/IyhnJ9EwsR+sIWnrPDr5bb3YXxE/+w=="],
 
     "@img/colour": ["@img/colour@1.1.0", "", {}, "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ=="],
 
@@ -2919,7 +2919,7 @@
 
     "@ifc-lite/geo/@ifc-lite/data": ["@ifc-lite/data@7.5.1", "", { "dependencies": { "@ifc-lite/encoding": "^2.6.0" } }, "sha512-+RwkF8y1qf3622D1O+Zrce9ZLaqrLXVqAVnWpIf3S4f7juHIrqeu5N4kRQ2yqsU4QRN0xj0WCKSufMev+T10Cw=="],
 
-    "@ifc-lite/geometry/@ifc-lite/data": ["@ifc-lite/data@7.4.2", "", { "dependencies": { "@ifc-lite/encoding": "^2.6.0" } }, "sha512-XTCi3Jb9asE/xxdJK0cWIbnV6iAAZrS5UnDivBeZz2ufq/6r/6nqGvMRN8zdB8+6kky21qRgvYSmtluID9yhDw=="],
+    "@ifc-lite/geometry/@ifc-lite/data": ["@ifc-lite/data@7.5.1", "", { "dependencies": { "@ifc-lite/encoding": "^2.6.0" } }, "sha512-+RwkF8y1qf3622D1O+Zrce9ZLaqrLXVqAVnWpIf3S4f7juHIrqeu5N4kRQ2yqsU4QRN0xj0WCKSufMev+T10Cw=="],
 
     "@ifc-lite/ifcx/@ifc-lite/data": ["@ifc-lite/data@7.4.2", "", { "dependencies": { "@ifc-lite/encoding": "^2.6.0" } }, "sha512-XTCi3Jb9asE/xxdJK0cWIbnV6iAAZrS5UnDivBeZz2ufq/6r/6nqGvMRN8zdB8+6kky21qRgvYSmtluID9yhDw=="],
 
@@ -2927,17 +2927,15 @@
 
     "@ifc-lite/parser/@ifc-lite/data": ["@ifc-lite/data@7.4.2", "", { "dependencies": { "@ifc-lite/encoding": "^2.6.0" } }, "sha512-XTCi3Jb9asE/xxdJK0cWIbnV6iAAZrS5UnDivBeZz2ufq/6r/6nqGvMRN8zdB8+6kky21qRgvYSmtluID9yhDw=="],
 
-    "@ifc-lite/parser/@ifc-lite/load-trace": ["@ifc-lite/load-trace@0.4.1", "", {}, "sha512-kKeHlBozRvCBF0AgxGYd+M6kaYcLHFMDzMZRYZxobpSV+mnImEMlsWE2qd/NT7L/e+hbBi3EhP2bbLLjCKMgKA=="],
-
-    "@ifc-lite/parser/@ifc-lite/wasm": ["@ifc-lite/wasm@17.1.0", "", {}, "sha512-917gcWHWwS07ZF9cj6HGv5VF53/vRAtHfy/kQ19qIKaw3tBCkK/tUiMh1hIM5wLz5iHlUtsyxMp78M3viaWpiA=="],
-
-    "@ifc-lite/parser/@ifc-lite/wasm-lifecycle": ["@ifc-lite/wasm-lifecycle@0.3.1", "", {}, "sha512-uhEzyLuQRp4CqZQRHfmaekUi76IG1uzwvpVWqLPizjN3skqoX1u1WGn/IyhnJ9EwsR+sIWnrPDr5bb3YXxE/+w=="],
-
-    "@ifc-lite/pointcloud/@ifc-lite/wasm-lifecycle": ["@ifc-lite/wasm-lifecycle@0.3.1", "", {}, "sha512-uhEzyLuQRp4CqZQRHfmaekUi76IG1uzwvpVWqLPizjN3skqoX1u1WGn/IyhnJ9EwsR+sIWnrPDr5bb3YXxE/+w=="],
-
     "@ifc-lite/renderer/@ifc-lite/data": ["@ifc-lite/data@7.4.2", "", { "dependencies": { "@ifc-lite/encoding": "^2.6.0" } }, "sha512-XTCi3Jb9asE/xxdJK0cWIbnV6iAAZrS5UnDivBeZz2ufq/6r/6nqGvMRN8zdB8+6kky21qRgvYSmtluID9yhDw=="],
 
+    "@ifc-lite/renderer/@ifc-lite/geometry": ["@ifc-lite/geometry@10.1.0", "", { "dependencies": { "@ifc-lite/data": "^7.2.0", "@ifc-lite/load-trace": "^0.4.0", "@ifc-lite/wasm": "^16.0.0", "@ifc-lite/wasm-lifecycle": "^0.3.0" }, "optionalDependencies": { "@tauri-apps/api": "^2.12.4" } }, "sha512-IoHib1tR6T8/LP05fegpS6TAq6AWEJkHyCaXG4+KKX9vyXVilHoHjHuq1Y782YMyfKVJnP5pmvJTsNVnT0GayA=="],
+
+    "@ifc-lite/renderer/@ifc-lite/load-trace": ["@ifc-lite/load-trace@0.4.0", "", {}, "sha512-Y5THw7nMWTzpb/VwDgtYqg4VaR78fvd5qr6UurAEh+PkFgtH4C/KLHyMlRZ5lyrTMLC7X7VYyDhOeva6CO+K/A=="],
+
     "@ifc-lite/spatial/@ifc-lite/data": ["@ifc-lite/data@7.4.2", "", { "dependencies": { "@ifc-lite/encoding": "^2.6.0" } }, "sha512-XTCi3Jb9asE/xxdJK0cWIbnV6iAAZrS5UnDivBeZz2ufq/6r/6nqGvMRN8zdB8+6kky21qRgvYSmtluID9yhDw=="],
+
+    "@ifc-lite/spatial/@ifc-lite/geometry": ["@ifc-lite/geometry@10.1.0", "", { "dependencies": { "@ifc-lite/data": "^7.2.0", "@ifc-lite/load-trace": "^0.4.0", "@ifc-lite/wasm": "^16.0.0", "@ifc-lite/wasm-lifecycle": "^0.3.0" }, "optionalDependencies": { "@tauri-apps/api": "^2.12.4" } }, "sha512-IoHib1tR6T8/LP05fegpS6TAq6AWEJkHyCaXG4+KKX9vyXVilHoHjHuq1Y782YMyfKVJnP5pmvJTsNVnT0GayA=="],
 
     "@modelcontextprotocol/client/@opentelemetry/api": ["@opentelemetry/api@1.9.1", "", {}, "sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q=="],
 
@@ -3593,11 +3591,17 @@
 
     "@grpc/proto-loader/yargs/yargs-parser": ["yargs-parser@21.1.1", "", {}, "sha512-tVpsJW7DdjecAiFpbIB1e3qxIQsE6NoPc5/eTdrbbIC4h0LVsWhnoa3g+m2HclBIujHzsxZ4VJVA+GUuc2/LBw=="],
 
-    "@ifc-lite/drawing-2d/@ifc-lite/geometry/@ifc-lite/load-trace": ["@ifc-lite/load-trace@0.4.1", "", {}, "sha512-kKeHlBozRvCBF0AgxGYd+M6kaYcLHFMDzMZRYZxobpSV+mnImEMlsWE2qd/NT7L/e+hbBi3EhP2bbLLjCKMgKA=="],
-
     "@ifc-lite/drawing-2d/@ifc-lite/geometry/@ifc-lite/wasm": ["@ifc-lite/wasm@18.0.0", "", {}, "sha512-jx1LEYOgdwziby2S6egt+7RvnvF8o7hx3/cSayoCRzB9tgV+oxWFGAdMHepFikkUmdGrm9GlPMxrduJo+3lxkg=="],
 
-    "@ifc-lite/drawing-2d/@ifc-lite/geometry/@ifc-lite/wasm-lifecycle": ["@ifc-lite/wasm-lifecycle@0.3.1", "", {}, "sha512-uhEzyLuQRp4CqZQRHfmaekUi76IG1uzwvpVWqLPizjN3skqoX1u1WGn/IyhnJ9EwsR+sIWnrPDr5bb3YXxE/+w=="],
+    "@ifc-lite/renderer/@ifc-lite/geometry/@ifc-lite/wasm": ["@ifc-lite/wasm@16.0.0", "", {}, "sha512-jDqsKL8vVYgHxlnlOey7nkrPJA5vvhoP14X3hGPMgMguD4csGubYMkOL8ld7OTtiT2HQcw5XUpvpZHPhU/3wfg=="],
+
+    "@ifc-lite/renderer/@ifc-lite/geometry/@ifc-lite/wasm-lifecycle": ["@ifc-lite/wasm-lifecycle@0.3.0", "", {}, "sha512-+ct/FwFMwdDqB/AU5xZ3xxqkpApBEcpzrltqF6PgNvUgf1mdNHqdhhByJ5/5lj73HaO9Tug/fUMeAFNp6XHu+g=="],
+
+    "@ifc-lite/spatial/@ifc-lite/geometry/@ifc-lite/load-trace": ["@ifc-lite/load-trace@0.4.0", "", {}, "sha512-Y5THw7nMWTzpb/VwDgtYqg4VaR78fvd5qr6UurAEh+PkFgtH4C/KLHyMlRZ5lyrTMLC7X7VYyDhOeva6CO+K/A=="],
+
+    "@ifc-lite/spatial/@ifc-lite/geometry/@ifc-lite/wasm": ["@ifc-lite/wasm@16.0.0", "", {}, "sha512-jDqsKL8vVYgHxlnlOey7nkrPJA5vvhoP14X3hGPMgMguD4csGubYMkOL8ld7OTtiT2HQcw5XUpvpZHPhU/3wfg=="],
+
+    "@ifc-lite/spatial/@ifc-lite/geometry/@ifc-lite/wasm-lifecycle": ["@ifc-lite/wasm-lifecycle@0.3.0", "", {}, "sha512-+ct/FwFMwdDqB/AU5xZ3xxqkpApBEcpzrltqF6PgNvUgf1mdNHqdhhByJ5/5lj73HaO9Tug/fUMeAFNp6XHu+g=="],
 
     "@opentelemetry/exporter-logs-otlp-http/@opentelemetry/sdk-logs/@opentelemetry/resources": ["@opentelemetry/resources@3.2.0", "", { "dependencies": { "@opentelemetry/core": "3.2.0", "@opentelemetry/semantic-conventions": "^1.29.0" }, "peerDependencies": { "@opentelemetry/api": ">=1.10.0 <1.11.0" } }, "sha512-eMWIdtAd3Yu41Tk+a4dUJT8lq9jkfNZcvDPyml2cuwKDUUNUdlHeuGwX/TnEH7dxpfagHgideFrLK2D0ly+rEg=="],
 
