@@ -1,9 +1,10 @@
 'use client'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import type { JSX } from 'react'
 import { Box, SquareDashed, TextQuote, X } from 'lucide-react'
 import { Chip } from '@/components/ui/chip'
-import { dropAskFrame, useAskFrame } from '@/features/chat/ask-frame'
+import { dropAskFrame, useAskFrame, type AskFrame } from '@/features/chat/ask-frame'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { isFilePeekVisible, useFilePreviewStore } from './stores/file-preview-store'
@@ -19,11 +20,14 @@ const quoted = (text: string): string => {
   return flat.length > QUOTED ? `${flat.slice(0, QUOTED).trimEnd()}…` : flat
 }
 
-export function ComposerFrameChip(): JSX.Element | null {
-  const t = useTranslations(filesCopy)
+export function ComposerFrameChip(): JSX.Element {
   const frame = useAskFrame((state) => state.frame)
   const beside = useFilePreviewStore((state) => isFilePeekVisible(state) && state.file?.id === frame?.documentId)
-  if (!frame || !beside) return null
+  return <Arrival>{frame && beside && <FrameChip frame={frame} />}</Arrival>
+}
+
+function FrameChip({ frame }: { frame: AskFrame }): JSX.Element {
+  const t = useTranslations(filesCopy)
   const [Icon, label, clear] =
     'element' in frame
       ? [

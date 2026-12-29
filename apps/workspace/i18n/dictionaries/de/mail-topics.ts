@@ -11,7 +11,7 @@ export const mailTopics: typeof en.mailTopics = {
   nameTaken: 'Ein Thema dieses Namens gibt es schon.',
   name: 'Name',
   definition: 'Definition (ein Satz)',
-  tags: 'Plannummern oder Bauteile, durch Komma getrennt',
+  tags: 'Plannummern oder Bauteile, mit Komma',
   create: 'Thema anlegen',
   save: 'Speichern',
   cancel: 'Abbrechen',

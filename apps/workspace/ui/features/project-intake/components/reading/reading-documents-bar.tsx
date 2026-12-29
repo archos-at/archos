@@ -110,6 +110,7 @@ export function ReadingDocumentsBar({
         total={total}
         of={total === null ? undefined : t('documents.total', { total })}
         label={total === null ? t('documents.read', { count: read }) : t('documents.aria', { read, total })}
+        countLands
       />
       {showUnread && unread > 0 && (
         <p className="text-muted-foreground mt-3 text-[13px]" data-testid="reading-unread">

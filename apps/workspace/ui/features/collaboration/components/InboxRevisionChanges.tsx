@@ -27,8 +27,7 @@ export function InboxRevisionChanges({ documentId, load = readRevisionChanges }:
       live = false
     }
   }, [documentId, load])
-  if (changes.length === 0) return null
-  return (
+  return changes.length > 0 ? (
     <ul className="flex flex-col gap-1.5 text-sm" aria-label={t('inbox.page.changes')} data-testid="inbox-revision-changes">
       {changes.slice(0, SHOWN).map((change) => (
         <li key={change.id} className="text-foreground flex gap-2.5 leading-snug">
@@ -41,5 +40,5 @@ export function InboxRevisionChanges({ documentId, load = readRevisionChanges }:
       ))}
       {changes.length > SHOWN && <li className="text-muted-foreground pl-3.5 text-xs">{t('inbox.page.moreChanges', { count: changes.length - SHOWN })}</li>}
     </ul>
-  )
+  ) : null
 }

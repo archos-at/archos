@@ -1,6 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
+import { PresentRows } from '@/components/motion/presence-list'
 import { AgentGlyph } from '@/components/ui/agent-glyph'
 import { PersonAvatar } from '@/components/ui/avatar-stack'
 import { namespaceRoot, useLocale, useTranslations } from '@/i18n'
@@ -27,27 +28,31 @@ export function InboxAskers({ askers, viewerId, openId, onPick }: InboxAskersPro
   const { locale } = useLocale()
   return (
     <ul className="flex flex-col gap-6" data-testid="inbox-askers">
-      {askers.map((asker) => {
-        const name = asker.userId === null ? t('mentions.picker.agentName') : asker.userId === viewerId ? t('inbox.askers.yourself') : (asker.name ?? t('inbox.unknownActor'))
-        return (
-          <li key={asker.key} className="flex flex-col gap-1" data-testid="inbox-asker">
-            <div className="flex min-h-8 items-center gap-3">
-              {asker.userId === null ? <AgentGlyph size="lg" tone="outline" /> : <PersonAvatar person={{ userId: asker.userId, name }} />}
-              <h2 className="min-w-0 flex-1 truncate font-medium">{name}</h2>
-              <time dateTime={asker.since} className={cn('shrink-0 text-sm tabular-nums', asker.late ? 'text-error' : 'text-muted-foreground')}>
-                {formatRelativeTime(asker.since, locale)}
-              </time>
-            </div>
-            <ul className="-me-3 flex flex-col ps-8">
-              {asker.matters.map((matter) => (
-                <li key={matter.key}>
-                  <AskedRow matter={matter} openId={openId} onPick={onPick} />
-                </li>
-              ))}
-            </ul>
-          </li>
-        )
-      })}
+      <PresentRows>
+        {askers.map((asker) => {
+          const name = asker.userId === null ? t('mentions.picker.agentName') : asker.userId === viewerId ? t('inbox.askers.yourself') : (asker.name ?? t('inbox.unknownActor'))
+          return (
+            <li key={asker.key} className="flex flex-col gap-1" data-testid="inbox-asker">
+              <div className="flex min-h-8 items-center gap-3">
+                {asker.userId === null ? <AgentGlyph size="lg" tone="outline" /> : <PersonAvatar person={{ userId: asker.userId, name }} />}
+                <h2 className="min-w-0 flex-1 truncate font-medium">{name}</h2>
+                <time dateTime={asker.since} className={cn('shrink-0 text-sm tabular-nums', asker.late ? 'text-error' : 'text-muted-foreground')}>
+                  {formatRelativeTime(asker.since, locale)}
+                </time>
+              </div>
+              <ul className="-me-3 flex flex-col ps-8">
+                <PresentRows>
+                  {asker.matters.map((matter) => (
+                    <li key={matter.key}>
+                      <AskedRow matter={matter} openId={openId} onPick={onPick} />
+                    </li>
+                  ))}
+                </PresentRows>
+              </ul>
+            </li>
+          )
+        })}
+      </PresentRows>
     </ul>
   )
 }

@@ -63,7 +63,7 @@ export const knowledge: typeof en.knowledge = {
     openInTab: 'In neuem Tab öffnen',
     actions: 'Aktionen für „{name}“',
     actionsMenu: 'Aktionen',
-    loading: 'Dokument wird geladen…',
+    loading: 'Dokument wird geladen …',
     pageCount: '{count, plural, one {# Seite} other {# Seiten}}',
     pagePosition: 'Seite {page} von {count}',
     toPassage: 'Zur Fundstelle',
@@ -90,7 +90,7 @@ export const knowledge: typeof en.knowledge = {
     search: 'Im Dokument suchen',
     searchField: 'Suchbegriff',
     searchPlaceholder: 'Im Dokument suchen',
-    searching: 'Suche läuft…',
+    searching: 'Suche läuft …',
     searchNone: 'Keine Treffer',
     searchCount: '{index} von {count}',
     searchNext: 'Nächster Treffer',
@@ -120,7 +120,7 @@ export const knowledge: typeof en.knowledge = {
     foundWithOwnShelf:
       '{count, plural, one {In Meine Ablage und an # weiteren Ort gefunden} other {In Meine Ablage und an # weiteren Orten gefunden}}',
     foundOnlyOwnShelf: 'In Meine Ablage gefunden',
-    loading: '{productName} sieht in Ihren Projekten nach…',
+    loading: '{productName} sieht in Ihren Projekten nach …',
     emptyTitle: 'Im Büro noch nicht behandelt',
     emptyBody:
       'Durchgesehen: dieses Projekt, {count, plural, one {# weiteres Projekt} other {# weitere Projekte}} und die Bürobibliothek.',
@@ -142,9 +142,9 @@ export const knowledge: typeof en.knowledge = {
   risViewer: {
     description: 'Lesefassung aus dem RIS.',
     openAtRis: 'Im RIS öffnen',
-    loading: 'Rechtsquelle wird geladen…',
+    loading: 'Rechtsquelle wird geladen …',
     failed:
-      'Diese Rechtsquelle lässt sich gerade nicht in {productName} anzeigen. Über „Im RIS öffnen" erreichen Sie das Dokument weiterhin.',
+      'Diese Rechtsquelle lässt sich gerade nicht in {productName} anzeigen. Über „Im RIS öffnen“ erreichen Sie das Dokument weiterhin.',
     busy: 'Zu viele Anfragen kurz hintereinander. Bitte einen Moment warten und die Quelle erneut öffnen.',
     truncated: 'Gekürzt — der vollständige Text steht im RIS.',
   },
@@ -153,5 +153,5 @@ export const knowledge: typeof en.knowledge = {
     description: 'Der Wissensstatus konnte nicht geladen werden.',
     retry: 'Erneut versuchen',
   },
-  loading: 'Wissensbasis wird geladen…',
+  loading: 'Wissensbasis wird geladen …',
 }

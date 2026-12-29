@@ -2,8 +2,10 @@
 
 import type { JSX, Ref } from 'react'
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { Library, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { WhileOpen } from '@/components/ui/while-open'
 import { PresentRows } from '@/components/motion/presence-list'
 import { useHeightGlide } from '@/components/motion/height-glide'
 import { useSwapFade } from '@/hooks/use-swap-fade'
@@ -34,7 +36,11 @@ import { capturePosthog } from '@/lib/analytics/posthog'
 import type { SkillsInReach } from '../lib/skills-in-reach'
 import { SkillCategoryManager } from './skill-category-manager'
 import { SkillDetail } from './skill-detail'
-import { SkillEditorDialog } from './skill-editor-dialog'
+
+const loadSkillEditor = () => import('./skill-editor-dialog')
+
+// A chunk the page has to wait for while hydrating lets the shell's first updates swap the page for its placeholder.
+const LazySkillEditorDialog = dynamic(() => loadSkillEditor().then((module) => module.SkillEditorDialog), { ssr: false })
 
 export interface SkillsSectionProps {
   holder: SkillScope
@@ -77,6 +83,10 @@ export function SkillsSection({ holder, projectId, canWrite, initial }: SkillsSe
     if (!known) load()
   }, [known, load])
 
+  useEffect(() => {
+    if (canWrite) void loadSkillEditor().catch(() => undefined)
+  }, [canWrite])
+
   const own = useMemo(() => (skills ?? []).filter((skill) => skill.scope === holder), [skills, holder])
   const offers = useMemo(
     () => (holder === 'organization' ? (skills ?? []).filter((skill) => skill.scope === 'platform') : []),
@@ -95,13 +105,7 @@ export function SkillsSection({ holder, projectId, canWrite, initial }: SkillsSe
 
   const contentRef = useRef<HTMLDivElement>(null)
   const stateKey = error ? 'error' : skills === null ? 'loading' : 'ready'
-  const rowsKey =
-    stateKey === 'ready'
-      ? [own, offers, alsoInReach].map((list) => list.map(rowKey).join('|')).join('!')
-      : ''
-  const contentKey = `${stateKey}:${rowsKey}`
-  useSwapFade(contentRef, contentKey)
-  useHeightGlide(contentRef, contentKey)
+  useSwapFade(contentRef, stateKey)
 
   const toggle = async (skill: SkillListItem, enabled: boolean) => {
     const key = rowKey(skill)
@@ -156,7 +160,7 @@ export function SkillsSection({ holder, projectId, canWrite, initial }: SkillsSe
   return (
     <Card data-testid={`skills-section-${holder}`}>
       <CardHeader>
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start justify-between gap-3 phone:flex-col">
           <div className="min-w-0 space-y-1.5">
             <CardTitle className="flex items-center gap-2">
               {t(`section.${holder}.title`)}
@@ -191,13 +195,13 @@ export function SkillsSection({ holder, projectId, canWrite, initial }: SkillsSe
           {skills !== null && !error && (
             <div className="flex flex-col gap-6">
               {own.length > 0 ? (
-                <ul className="divide-y" aria-label={t(`section.${holder}.title`)}>
+                <ul className="arrives divide-y" aria-label={t(`section.${holder}.title`)}>
                   <PresentRows>
                     {own.map((skill) => row(skill, skill.canEdit))}
                   </PresentRows>
                 </ul>
               ) : (
-                <p className="text-muted-foreground text-sm" data-testid="skills-empty">
+                <p className="arrives text-muted-foreground text-sm" data-testid="skills-empty">
                   {t(`section.${holder}.empty`)}
                 </p>
               )}
@@ -237,30 +241,36 @@ export function SkillsSection({ holder, projectId, canWrite, initial }: SkillsSe
         onClose={() => setSelected(null)}
       />
 
-      <SkillEditorDialog
-        key={editor.key}
-        open={editor.open}
-        onOpenChange={(open) => setEditor((current) => ({ ...current, open }))}
-        skill={editor.skill}
-        holder={editor.skill ? undefined : { scope: holder, ...(projectId ? { projectId } : {}) }}
-        categories={categories}
-        onSaved={() => {
-          setEditor((current) => ({ ...current, open: false }))
-          load()
-        }}
-      />
+      {editor.key > 0 && (
+        <LazySkillEditorDialog
+          key={editor.key}
+          open={editor.open}
+          onOpenChange={(open) => setEditor((current) => ({ ...current, open }))}
+          skill={editor.skill}
+          holder={editor.skill ? undefined : { scope: holder, ...(projectId ? { projectId } : {}) }}
+          categories={categories}
+          onSaved={() => {
+            setEditor((current) => ({ ...current, open: false }))
+            load()
+          }}
+        />
+      )}
 
-      <ConfirmDialog
-        open={confirm !== null}
-        onOpenChange={(open) => !open && setConfirm(null)}
-        tone="destructive"
-        title={t('editor.deleteTitle')}
-        description={t('editor.deleteDescription', { name: confirm?.name ?? '' })}
-        confirmLabel={t('editor.deleteConfirm')}
-        cancelLabel={t('editor.cancel')}
-        pending={confirm !== null && busy.includes(rowKey(confirm))}
-        onConfirm={remove}
-      />
+      <WhileOpen value={confirm}>
+        {(doomed, open) => (
+          <ConfirmDialog
+            open={open}
+            onOpenChange={(next) => !next && setConfirm(null)}
+            tone="destructive"
+            title={t('editor.deleteTitle')}
+            description={t('editor.deleteDescription', { name: doomed.name })}
+            confirmLabel={t('editor.deleteConfirm')}
+            cancelLabel={t('editor.cancel')}
+            pending={busy.includes(rowKey(doomed))}
+            onConfirm={remove}
+          />
+        )}
+      </WhileOpen>
 
       {holder === 'organization' && canWrite && (
         <SkillCategoryManager
@@ -323,7 +333,7 @@ function SkillRow({
   ]
   return (
     <li ref={rowRef} className="flex items-center gap-3 py-3" data-testid="skill-row">
-      <div className={cn('min-w-0 flex-1', !skill.enabled && 'opacity-60')}>
+      <div className={cn('min-w-0 flex-1 transition-opacity duration-quick ease-out', !skill.enabled && 'opacity-60')}>
         <button
           type="button"
           onClick={onOpen}
@@ -338,7 +348,7 @@ function SkillRow({
         </button>
         <p className="text-muted-foreground line-clamp-1 text-sm">{skill.description}</p>
         {(note || showHolder) && (
-          <p className="text-muted-foreground mt-0.5 text-xs" data-testid="skill-note">
+          <p className="arrives text-muted-foreground mt-0.5 text-xs" data-testid="skill-note">
             {[showHolder ? t(`toolbox.holder.${skill.scope}`) : null, note]
               .filter(Boolean)
               .join(' · ')}

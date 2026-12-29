@@ -19,11 +19,14 @@ import { readLastProjectId } from './recent-projects'
 import { PERSONAL_CHAT_PATH, type RailMode } from './rail-mode'
 import { RailKeyHint } from './rail-key-hint'
 import { moveTo, useRailSide } from './rail-side'
+import { PROJECT_OVERVIEW_PATH } from './landing'
+import { openOverviewFor } from './project-overview-entry'
 import { PERSONAL_JUMP_KEY } from './shortcuts'
+import type { PaletteSummon } from './shell-overlays'
 import { RAIL_THUMB, RAIL_TRACK, RAIL_TRACK_TILE, RAIL_TRACK_TOP } from './rail-track'
 
 export function projectModeHref(projectId: string | null): string {
-  return projectId ? `/app/projects/${encodeURIComponent(projectId)}/chat` : '/app/projects'
+  return projectId ? `/app/projects/${encodeURIComponent(projectId)}/chat` : PROJECT_OVERVIEW_PATH
 }
 
 export function RailModeSwitch({
@@ -56,16 +59,19 @@ export function RailModeSwitch({
   const callingThere = railChats?.callingOnOtherSide ?? 0
   const lastName = projects.find((project) => project.id === lastId)?.name
 
-  const go = (next: RailMode): void => {
+  const go = (next: RailMode, summon: PaletteSummon): void => {
     if (next === mode) return
     const projectId = next === 'personal' ? null : readLast()
     const href = next === 'personal' ? PERSONAL_CHAT_PATH : projectModeHref(projectId)
-    if (next === 'personal' || projectId) begin(moveTo({ mode: next, projectId }, href))
+    if (openOverviewFor(href, summon)) return
+    begin(moveTo({ mode: next, projectId }, href))
     ;(navigate ?? router.push)(href)
   }
   const warmOther = (): void => {
     railChats?.onWarmOtherSide?.()
-    router.prefetch(other === 'personal' ? PERSONAL_CHAT_PATH : projectModeHref(readLast()))
+    const projectId = readLast()
+    if (other === 'personal') router.prefetch(PERSONAL_CHAT_PATH)
+    else if (projectId) router.prefetch(projectModeHref(projectId))
   }
   const warmOnceShown = useEffectEvent(warmOther)
   useEffect(() => {
@@ -81,7 +87,7 @@ export function RailModeSwitch({
     onClick: (event: MouseEvent<HTMLAnchorElement>) => {
       if (!isPlainClick(event)) return
       event.preventDefault()
-      go(value)
+      go(value, event.detail === 0 ? 'keyboard' : 'pointer')
     },
   })
   const frame = {

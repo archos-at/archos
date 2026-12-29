@@ -103,7 +103,7 @@ describe('PersonalTopicActions', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove topic and all its notes' }))
     const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByText('3 notes in "Brandschutz" are removed for good.')).toBeInTheDocument()
+    expect(within(dialog).getByText('3 notes in “Brandschutz” are removed for good.')).toBeInTheDocument()
     expect(removeMock).not.toHaveBeenCalled()
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove topic and all its notes' }))

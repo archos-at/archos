@@ -168,6 +168,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     setZoom,
     maxZoom,
     targetWidth,
+    frameWidth: frame.width,
   })
 
   const candidatePages =

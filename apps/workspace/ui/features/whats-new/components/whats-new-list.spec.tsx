@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { render, screen, within } from '@/test-utils'
+import { fireEvent, render, screen, within } from '@/test-utils'
 import { WHATS_NEW_FIXTURE } from './fixtures'
 import { WhatsNewList, groupByArea, weekTitle, whatsNewHref } from './whats-new-list'
 
@@ -39,5 +39,18 @@ describe('WhatsNewList', () => {
     expect(weekTitle(week, 'de')).toBe('26. Oktober – 1. November 2026')
     expect(whatsNewHref('/app/whats-new', null)).toBe('/app/whats-new')
     expect(whatsNewHref('/dev/whats-new', 'search', null, { data: 'real' })).toBe('/dev/whats-new?data=real&area=search')
+  })
+
+  it('marks a fold the pointer opened, so its content fades in, and leaves a keyboard-opened one alone', () => {
+    const { container } = render(<WhatsNewList list={WHATS_NEW_FIXTURE} />)
+    const folds = [...container.querySelectorAll('details')]
+    expect(folds.length).toBeGreaterThan(1)
+    expect(folds.some((fold) => fold.hasAttribute('data-opened'))).toBe(false)
+    fireEvent.click(folds[0].querySelector('summary')!, { detail: 0 })
+    expect(folds[0]).not.toHaveAttribute('data-opened')
+    fireEvent.click(folds[1].querySelector('summary')!, { detail: 1 })
+    expect(folds[1]).toHaveAttribute('data-opened')
+    fireEvent.click(folds[1].querySelector('summary')!, { detail: 0 })
+    expect(folds[1]).not.toHaveAttribute('data-opened')
   })
 })

@@ -1,5 +1,5 @@
 import { capturePosthogException } from '@/lib/analytics/posthog'
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { cameraMoveDuration } from '../lib/reduced-motion'
 import { boundsCentre, framedBounds, keptBySection, rendererPreset } from '../lib/viewer-camera'
 import { captureFrameOptions } from '../lib/viewer-performance'
@@ -10,14 +10,54 @@ import {
   fitInFreeSpan,
   freeSpanOf,
   presetScreenRight,
+  RENDERER_ZOOM_EXTENT_PADDING,
   screenRightOf,
   snugForDrawing,
   type Cover,
 } from '../lib/free-span'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
-import { standoffAsLargeAsParallel } from '../lib/camera-flight'
+import { standoffAsLargeAsParallel, steppedForLens } from '../lib/camera-flight'
 import type { StageGlide } from './use-stage-glide'
+import type { Vec3 } from '../lib/viewpoint'
+import type { WorldBox } from '@/lib/annotations/view-frame'
+
+type Preset = NonNullable<ReturnType<typeof rendererPreset>>
+
+const PRESET_STANCE: Record<Preset, { from: Vec3; up: Vec3 }> = {
+  top: { from: { x: 0, y: 1, z: 0 }, up: { x: 0, y: 0, z: -1 } },
+  front: { from: { x: 0, y: 0, z: 1 }, up: { x: 0, y: 1, z: 0 } },
+  back: { from: { x: 0, y: 0, z: -1 }, up: { x: 0, y: 1, z: 0 } },
+  left: { from: { x: -1, y: 0, z: 0 }, up: { x: 0, y: 1, z: 0 } },
+  right: { from: { x: 1, y: 0, z: 0 }, up: { x: 0, y: 1, z: 0 } },
+}
+
+/** The renderer only tweens to its presets; this stands in the same pose at once. */
+export function standOnPreset(camera: Pick<CameraLike, 'animateToWithUp' | 'frameBounds'>, preset: Preset, box: WorldBox): void {
+  const centre = boundsCentre(box)
+  const { from, up } = PRESET_STANCE[preset]
+  void camera.animateToWithUp({ x: centre.x + from.x, y: centre.y + from.y, z: centre.z + from.z }, centre, up, 0)
+  void camera.frameBounds(box.min, box.max, 0, RENDERER_ZOOM_EXTENT_PADDING)
+}
+
+function stepOutOfTheLens(camera: CameraLike): void {
+  const { x: lensShiftX } = camera.getLensShift()
+  if (!lensShiftX) return
+  const pose = { position: camera.getPosition(), target: camera.getTarget(), up: camera.getUp() }
+  const { position, target } = steppedForLens(pose, camera.getOrthoSize() * camera.getAspect(), lensShiftX)
+  camera.setTarget(target.x, target.y, target.z)
+  camera.setPosition(position.x, position.y, position.z)
+  camera.setLensShift(0, 0)
+}
+
+const poseOf = (camera: CameraLike): string => JSON.stringify([camera.getPosition(), camera.getTarget(), camera.getOrthoSize()])
+
+/** Where a fit left a parallel view, and on how large a stage. */
+interface HeldFit {
+  pose: string
+  width: number
+  height: number
+}
 
 export function freeSpanAround(canvas: HTMLCanvasElement | null) {
   const stage = canvas?.getBoundingClientRect()
@@ -57,6 +97,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcView
     afterLead,
     canvasRef,
     captureNonce,
+    drawFrame,
     drawnVersion,
     endFlight,
     fitNonce,
@@ -77,16 +118,24 @@ export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcView
     sectionRef,
     shiftLens,
     selectedExpressId,
+    veiled,
     view,
     viewNonce,
     zoomToSelection,
   } = viewer
   const glidesRef = useRef(glides)
   glidesRef.current = glides
-  const fitModel = useCallback(() => {
+  const heldRef = useRef<HeldFit | null>(null)
+  const holdFit = useCallback(() => {
+    const camera = rendererRef.current?.getCamera()
+    const canvas = canvasRef.current
+    if (camera && canvas) heldRef.current = { pose: poseOf(camera), width: canvas.clientWidth, height: canvas.clientHeight }
+  }, [canvasRef, rendererRef])
+  const fitModel = useCallback((atOnce = false) => {
     const renderer = rendererRef.current
     if (!renderer) return
     endFlight()
+    heldRef.current = null
     const scene = renderer.getScene()
     const whole = keptBySection(
       framedBounds(renderer.getModelBounds(), framedRef.current ?? buildingOnStage(renderer), (id) => scene.getEntityBoundingBox(id)),
@@ -101,26 +150,53 @@ export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcView
         )
       : null
     const bounds = fit?.box ?? whole
+    if (atOnce) renderer.getCamera().setLensShift(fit?.lensShiftX ?? 0, 0)
     shiftLens(renderer, fit?.lensShiftX ?? 0)
     if (preset !== null) {
-      renderer.getCamera().resetPresetTracking()
-      renderer.getCamera().setPresetView(preset, bounds ?? undefined)
+      const camera = renderer.getCamera()
+      camera.resetPresetTracking()
+      if (atOnce && bounds) {
+        standOnPreset(camera, preset, bounds)
+        holdFit()
+      } else camera.setPresetView(preset, bounds ?? undefined)
     } else if (bounds) {
       const camera = renderer.getCamera()
-      if (isAlignment(bounds)) inFreeAspect(camera, fit?.aspectShare ?? 1, () => camera.fitBoundsAdaptive(bounds, { animate: true }))
+      if (isAlignment(bounds)) inFreeAspect(camera, fit?.aspectShare ?? 1, () => camera.fitBoundsAdaptive(bounds, { animate: !atOnce }))
       else {
         const pose = overviewOnto(bounds, camera.getFOV(), camera.getAspect() * (fit?.aspectShare ?? 1))
-        if (glidesRef.current) {
+        if (glidesRef.current && !atOnce) {
           flyTo(renderer, { ...pose, up: { x: 0, y: 1, z: 0 } })
           return
         }
-        void camera.animateToWithUp(pose.position, pose.target, { x: 0, y: 1, z: 0 }, cameraMoveDuration())
+        void camera.animateToWithUp(pose.position, pose.target, { x: 0, y: 1, z: 0 }, atOnce ? 0 : cameraMoveDuration())
       }
     } else {
       renderer.fitToView()
     }
-    runCameraLoop()
-  }, [runCameraLoop, view, canvasRef, shiftLens, flyTo, endFlight])
+    runCameraLoop(preset === null ? null : holdFit)
+  }, [runCameraLoop, view, canvasRef, shiftLens, flyTo, endFlight, holdFit])
+
+  const fitModelRef = useRef(fitModel)
+  fitModelRef.current = fitModel
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const refitUntouched = (): void => {
+      const held = heldRef.current
+      const camera = rendererRef.current?.getCamera()
+      const { clientWidth: width, clientHeight: height } = canvas
+      if (!held || !camera || glidesRef.current || !width || !height) return
+      if ((width === held.width && height === held.height) || poseOf(camera) !== held.pose) return
+      camera.setAspect(width / height)
+      fitModelRef.current(true)
+    }
+    const observer = new ResizeObserver(() => {
+      refitUntouched()
+      drawFrame(false)
+    })
+    observer.observe(canvas)
+    return () => observer.disconnect()
+  }, [drawFrame, canvasRef, rendererRef])
 
   const fittedRef = useRef(fitNonce)
   useEffect(() => {
@@ -237,24 +313,31 @@ export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcView
     )
   }, [drawnVersion, ready])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!ready) return
     const camera = rendererRef.current?.getCamera()
-    if (camera && glidesRef.current && !orthographic && camera.getProjectionMode() === 'orthographic') {
+    const was = camera?.getProjectionMode()
+    if (camera && glidesRef.current && !orthographic && was === 'orthographic') {
       const { x, y, z } = standoffAsLargeAsParallel({ position: camera.getPosition(), target: camera.getTarget() }, camera.getOrthoSize(), camera.getFOV())
       camera.setPosition(x, y, z)
       camera.setLensShift(0, 0)
     }
     camera?.setProjectionMode(orthographic ? 'orthographic' : 'perspective')
+    if (camera && orthographic && was === 'perspective') stepOutOfTheLens(camera)
     requestFrame()
   }, [orthographic, ready, requestFrame])
 
+  const seenRef = useRef(false)
   useEffect(() => {
     if (!ready) return
     const keepLoadFit = rendererPreset(view) === null && fittedOnLoadRef.current && !framedRef.current && !buildingOnStage(rendererRef.current)
     fittedOnLoadRef.current = false
-    if (!keepLoadFit) afterLead(fitModel)
+    const atOnce = !seenRef.current
+    if (!keepLoadFit) afterLead(() => fitModel(atOnce))
   }, [view, viewNonce, ready, fitModel, afterLead])
+  useEffect(() => {
+    seenRef.current = ready && !veiled
+  }, [ready, veiled, view, viewNonce])
 
   useEffect(() => {
     if (ready) requestFrame()

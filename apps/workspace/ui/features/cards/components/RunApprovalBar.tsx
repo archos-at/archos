@@ -65,7 +65,9 @@ export function RunApprovalBar({ run }: { run: RunWithApproval }): JSX.Element {
       <div className="flex min-w-0 flex-1 basis-60 items-start gap-2" role="status">
         <span aria-hidden className={cn('mt-1.5 size-2 shrink-0 rounded-full', DOT[state])} />
         <div className="min-w-0 text-sm">
-          <p className="break-words">{t(`approval.${state}`, { folder })}</p>
+          <p className="break-words">
+            {t(`approval.${state}`, { folder })}
+          </p>
           {state === 'open' && (
             <p className="text-muted-foreground card-caption break-words">
               {folderGone ? t('approval.folderGone', { folder }) : mine ? t('approval.then', { folder }) : t('approval.byOther', { name: approverName ?? t('approval.someone'), folder })}

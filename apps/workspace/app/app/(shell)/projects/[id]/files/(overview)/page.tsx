@@ -79,26 +79,28 @@ export default async function FilesPage({ params, searchParams }: FilesPageProps
     ])
 
     return (
-      <ProjectFilesClient
-        lifecyclePermissions={lifecyclePermissions}
-        projectId={id}
-        initialFolders={initialFolders.map(toFolderWireRow)}
-        canManageFolderAccess={canManageFolderAccess}
-        initialRootAccess={initialRootAccess}
-        initialFiles={seedLevel ? initialFiles : undefined}
-        initialNextCursor={nextCursor}
-        initialFolderId={initialFolderId}
-        initialPhone={asksFromPhone(await headers())}
-        projectName={project.name}
-        collectionName={project.collectionName}
-        showModels={showModels}
-        canCollaborate={isCollaborationEnabled(session)}
-        currentUserId={session.userId}
-        mailImportEnabled={isMailImportEnabled(session)}
-        officeStandards={isOfficeStandardsEnabled(session)}
-        inboundMailEnabled={inboundMailEnabled}
-        serverPlace={serverPlace}
-      />
+      <div className="contents" data-after-placeholder="">
+        <ProjectFilesClient
+          lifecyclePermissions={lifecyclePermissions}
+          projectId={id}
+          initialFolders={initialFolders.map(toFolderWireRow)}
+          canManageFolderAccess={canManageFolderAccess}
+          initialRootAccess={initialRootAccess}
+          initialFiles={seedLevel ? initialFiles : undefined}
+          initialNextCursor={nextCursor}
+          initialFolderId={initialFolderId}
+          initialPhone={asksFromPhone(await headers())}
+          projectName={project.name}
+          collectionName={project.collectionName}
+          showModels={showModels}
+          canCollaborate={isCollaborationEnabled(session)}
+          currentUserId={session.userId}
+          mailImportEnabled={isMailImportEnabled(session)}
+          officeStandards={isOfficeStandardsEnabled(session)}
+          inboundMailEnabled={inboundMailEnabled}
+          serverPlace={serverPlace}
+        />
+      </div>
     )
   })
 }

@@ -28,6 +28,18 @@ export interface SearchHitsInput {
   showOlderRevisions: boolean
 }
 
+export function useNothingLoadedMatches({ query, files, searchFiles, folders, searchFolderId }: Omit<SearchHitsInput, 'sort' | 'showOlderRevisions'>): boolean {
+  const t = useTranslations(filesCopy)
+  const q = query.trim().toLowerCase()
+  return useMemo(
+    () =>
+      q !== '' &&
+      !(searchFiles ?? files).some((file) => fileMatchesQuery(file, q, (tag) => tagLabel(tag, t))) &&
+      foldersMatching(folders ?? [], q, searchFolderId).length === 0,
+    [q, files, searchFiles, folders, searchFolderId, t]
+  )
+}
+
 export function useSearchHits({ query, files, searchFiles, folders, searchFolderId, sort, showOlderRevisions }: SearchHitsInput): SearchHits {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()

@@ -16,6 +16,7 @@ import { MoreHorizontal } from 'lucide-react'
 import { Slot } from '@radix-ui/react-slot'
 import { Button } from '@/components/ui/button'
 import { isRovingItem, rovingKey, useRovingStop } from '../../hooks/use-roving-focus'
+import { itemKeyAction } from '../../lib/item-keys'
 import { documentKey } from '../../lib/selection-key'
 import { useSelectionMenuOf } from './selection-menu'
 
@@ -32,7 +33,10 @@ export interface DocumentObjectMenuProps extends Omit<DocumentActionMenuProps, '
 }
 
 const OPENING_KEYS = new Set(['Enter', ' ', 'ArrowDown'])
-const DIALOG_KEYS: Record<string, 'rename' | 'delete'> = { F2: 'rename', Delete: 'delete' }
+
+/** The menu is mounted by the key that opens it, too late to know of it, so its first entry takes the focus here. */
+const enterMenuAtFirst = (): number =>
+  requestAnimationFrame(() => document.querySelector<HTMLElement>('[role="menu"][data-state="open"] [role^="menuitem"]:not([data-disabled])')?.focus())
 
 export function DocumentObjectMenu({
   children,
@@ -47,8 +51,8 @@ export function DocumentObjectMenu({
   const rovingStop = useRovingStop(rovingKey('file', props.document.id))
   const selectionMenu = useSelectionMenuOf(documentKey(props.document.id))
   const onObjectKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    const kind = DIALOG_KEYS[event.key]
-    if (!kind || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const kind = itemKeyAction(event)
+    if (!kind || event.defaultPrevented) return
     if (!isRovingItem(event.target) || selectionMenu.isManySelected()) return
     if (!openByKey(kind)) return
     event.preventDefault()
@@ -103,6 +107,7 @@ export function DocumentObjectMenu({
         if (!OPENING_KEYS.has(event.key)) return
         event.preventDefault()
         openDropdown()
+        enterMenuAtFirst()
       }}
     >
       {icon}

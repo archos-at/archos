@@ -10,6 +10,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { AnimatePresence, motion, motionBase } from '@/components/motion'
+import { Lingers } from '@/components/motion/lingers'
 import { paperInk } from '@/components/ui/avatar-identity'
 import { COMMENT_PIN_ON_POINT, CommentPin } from '@/components/ui/comment-pin'
 import { AgentGlyph } from '@/components/ui/agent-glyph'
@@ -26,6 +27,7 @@ import { useElementSize } from '../../hooks/use-element-size'
 import { usePeerSelections } from '../../hooks/use-peer-selections'
 import { at, box, placeCard, pointIn, tagFitsAbove, type CardAnchor } from '../../lib/review-overlay-geometry'
 import { PageCompany } from './review-page-layer/page-company'
+import { useCardReach } from './review-stage'
 import { MeasureLayer } from './measure/measure-layer'
 import { boxOfPoints, type PagePoint } from '@/lib/annotations/measure-shapes'
 import { KeyboardAim, MIN_REGION } from './review-page-layer/keyboard-aim'
@@ -239,13 +241,16 @@ export function ReviewPageLayer({
       !ask.replyInThread && ask.region?.page === page
   )
   const openAsk = focused ? (asksHere.find((ask) => ask.id === agent.openId) ?? null) : null
+  const threadPlace = draftHere ?? selected
+  const cardAt = threadPlace ?? openAsk?.region
+  const reach = useCardReach(layerRef, size.width, cardAt && `${cardAt.x}:${cardAt.y}`)
   const anchorOf = (place: { x: number; y: number; w: number | null; h?: number | null; points?: PagePoint[] | null }) => {
-    if (!place.points?.length) return placeCard(place, size)
+    const layer = { ...size, reach }
+    if (!place.points?.length) return placeCard(place, layer)
     const [x0, y0, x1, y1] = boxOfPoints(place.points)
     const [padX, padY] = size.width > 0 && size.height > 0 ? [LABEL_CLEARANCE_PX / size.width, LABEL_CLEARANCE_PX / 3 / size.height] : [0, 0]
-    return placeCard({ x: x0 - padX, y: y0 - padY, w: x1 - x0 + 2 * padX, h: y1 - y0 + 2 * padY }, size)
+    return placeCard({ x: x0 - padX, y: y0 - padY, w: x1 - x0 + 2 * padX, h: y1 - y0 + 2 * padY }, layer)
   }
-  const threadPlace = draftHere ?? selected
   const threadAnchor = threadPlace ? anchorOf(threadPlace) : null
   const askAnchor = openAsk ? anchorOf(openAsk.region) : null
 
@@ -436,13 +441,14 @@ export function ReviewPageLayer({
       )}
 
       {!openAsk && focused && renderThread && threadAnchor && (
-        <div
+        <Lingers
+          key={draftHere ? 'draft' : selectedId}
           className="pointer-events-auto absolute z-40"
           style={at(threadAnchor.x, threadAnchor.y)}
           data-placement={threadAnchor.placement}
         >
           {renderThread(threadAnchor)}
-        </div>
+        </Lingers>
       )}
     </div>
   )

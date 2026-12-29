@@ -1,10 +1,15 @@
 
 
-import { type BimViewerElement, type ViewerVisibility } from '../lib/model-index'
+import { hasNothingToDraw, type BimViewerElement, type ViewerVisibility } from '../lib/model-index'
 import { type BimModelView } from '../lib/model-link'
 import type { JudgedGroup } from '../lib/judgement'
 
 import { useModelViewport } from '../hooks/use-model-viewport'
+import type { ModelViewController } from './use-model-view-controller'
+
+/** Without a picture there is nothing to steer: the tools would lie over the words that say why. */
+export const hasNoPicture = ({ source, viewport }: ModelViewController): boolean =>
+  !viewport.webGpu || source.error !== null || viewport.status.phase === 'error' || hasNothingToDraw(viewport.status)
 
 export const NO_ELEMENTS: readonly BimViewerElement[] = []
 

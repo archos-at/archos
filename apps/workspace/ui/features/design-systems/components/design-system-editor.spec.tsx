@@ -93,6 +93,44 @@ describe('DesignSystemEditor', () => {
     expect(screen.queryByTestId('design-system-save-bar')).toBeNull()
   })
 
+  it('says under its title what the section is for, as the other office sections do', async () => {
+    office('organization')
+    renderEditor({ canManage: true })
+    await screen.findByDisplayValue('Büro Berger')
+    expect(screen.getByText(/in denen die Dateien Ihres Büros entstehen/)).toBeInTheDocument()
+  })
+
+  it('holds its fields in a form that the save button submits, so Enter saves a change and only a change', async () => {
+    const calls = office('organization')
+    renderEditor({ canManage: true })
+    await screen.findByDisplayValue('Büro Berger')
+    const form = textRow().closest('form') as HTMLFormElement
+    const patches = () => calls.filter((call) => call.method === 'PATCH')
+
+    fireEvent.submit(form)
+    expect(patches()).toHaveLength(0)
+
+    await userEvent.clear(textRow())
+    await userEvent.type(textRow(), '#111111')
+    const save = screen.getByRole('button', { name: 'Speichern' }) as HTMLButtonElement
+    expect(save.type).toBe('submit')
+    expect(save.getAttribute('form')).toBe(form.id)
+
+    fireEvent.submit(form)
+    await waitFor(() => expect(patches()).toHaveLength(1))
+  })
+
+  it('has no button among its fields that would submit them by accident', async () => {
+    office('organization')
+    renderEditor({ canManage: true })
+    await screen.findByDisplayValue('Büro Berger')
+
+    const form = textRow().closest('form') as HTMLFormElement
+    expect(within(form).getByTestId('design-system-file-logo')).toBeInTheDocument()
+    expect(form.querySelectorAll('button').length).toBeGreaterThan(3)
+    expect([...form.querySelectorAll('button:not([type])')].map((button) => button.textContent)).toEqual([])
+  })
+
   it('lets the office choose its design language and add its own words, drawn at once and saved together', async () => {
     const calls = office('organization')
     renderEditor({ canManage: true })

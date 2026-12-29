@@ -27,6 +27,24 @@ describe('ChatThinking', () => {
       expect(container.querySelector('[data-slot="spinner"]')).not.toBeNull()
     })
 
+    test('a new status takes its place at once: nothing beside it slides or is wiped open', () => {
+      const animated = vi.fn(() => ({ cancel: vi.fn(), playState: 'finished' }))
+      const own = Element.prototype.animate
+      Element.prototype.animate = animated as unknown as Element['animate']
+      const width = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        return { width: (this.textContent ?? '').length * 7, height: 20 } as DOMRect
+      })
+      try {
+        const { rerender } = render(<ChatThinking steps={[createStep()]} isThinking />)
+        rerender(<ChatThinking steps={[createStep()]} isThinking={false} />)
+        const moved = (animated.mock.calls as unknown as [Keyframe[]][]).filter(([frames]) => /clipPath|translate/.test(JSON.stringify(frames)))
+        expect(moved).toEqual([])
+      } finally {
+        width.mockRestore()
+        Element.prototype.animate = own
+      }
+    })
+
     test('a stopped turn shows „Stopped", never the green check', () => {
       render(<ChatThinking steps={[createStep()]} isThinking={false} isStopped />)
 

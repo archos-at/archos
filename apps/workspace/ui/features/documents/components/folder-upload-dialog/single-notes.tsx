@@ -1,7 +1,6 @@
 import type { JSX } from 'react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { PlannedFile } from '../../lib/folder-upload-plan'
@@ -47,8 +46,7 @@ export function SingleFooter({
       >
         {t('nameConflicts.keepBoth')}
       </Button>
-      <Button onClick={() => onAnswer('replace')} disabled={busy} data-testid="folder-upload-confirm">
-        {busy && <Spinner size="sm" />}
+      <Button onClick={() => onAnswer('replace')} disabled={busy} loading={busy} data-testid="folder-upload-confirm">
         {t('folderUpload.single.confirmRevision')}
       </Button>
     </>

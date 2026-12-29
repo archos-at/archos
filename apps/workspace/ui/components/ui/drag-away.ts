@@ -16,13 +16,18 @@ function scrolledAway(target: Element, panel: HTMLElement): boolean {
   return false
 }
 
-/** Lets a finger push an overlay off the screen the way it came; short of that, the panel returns to its place. */
-export function dragAway(event: ReactTouchEvent<HTMLElement>, direction: DragAwayDirection, dismiss: () => void): void {
-  const panel = event.currentTarget
+/** Lets a finger push an overlay off the screen the way it came; short of that, the panel returns to its place. The finger may be on the scrim beside it. */
+export function dragAway(
+  event: ReactTouchEvent<HTMLElement>,
+  direction: DragAwayDirection,
+  dismiss: () => void,
+  panel: HTMLElement | null = event.currentTarget
+): void {
+  const surface = event.currentTarget
   const target = event.target
-  if (event.touches.length !== 1 || !(target instanceof Element) || !panel.contains(target)) return
+  if (!panel || event.touches.length !== 1 || !(target instanceof Element) || !surface.contains(target)) return
   if (target.closest(OWNS_ITS_DRAG)) return
-  if (direction === 'down' && scrolledAway(target, panel)) return
+  if (direction === 'down' && scrolledAway(target, surface)) return
 
   const start = event.touches[0]
   const along = (touch: { clientX: number; clientY: number }): number =>
@@ -36,9 +41,9 @@ export function dragAway(event: ReactTouchEvent<HTMLElement>, direction: DragAwa
   let velocity = 0
 
   const stop = (): void => {
-    panel.removeEventListener('touchmove', move)
-    panel.removeEventListener('touchend', end)
-    panel.removeEventListener('touchcancel', cancel)
+    surface.removeEventListener('touchmove', move)
+    surface.removeEventListener('touchend', end)
+    surface.removeEventListener('touchcancel', cancel)
   }
   const settle = (): void => {
     const from = panel.style.transform
@@ -77,7 +82,7 @@ export function dragAway(event: ReactTouchEvent<HTMLElement>, direction: DragAwa
     stop()
     if (dragging) settle()
   }
-  panel.addEventListener('touchmove', move, { passive: false })
-  panel.addEventListener('touchend', end)
-  panel.addEventListener('touchcancel', cancel)
+  surface.addEventListener('touchmove', move, { passive: false })
+  surface.addEventListener('touchend', end)
+  surface.addEventListener('touchcancel', cancel)
 }

@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
 import { EmptyState } from '@/components/ui/empty-state'
 import { LoadMore } from '@/components/ui/load-more'
+import { PresentChips } from '@/components/motion/presence-list'
 import { ProjectSectionActions } from '@/components/shell/project-section-frame'
 import { Spinner } from '@/components/ui/spinner'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -33,6 +34,7 @@ import { ProjectProtocolMenu } from './project-protocol-menu'
 import { FileSearchField, TOOL_ROW_SEARCH_CLASS } from '../file-search-bar'
 import { ISSUE_PARAM } from '@/lib/project-issues/wire'
 import { matchesEveryWord } from '@/shared/utils/every-word'
+import { afterLayerSteps } from '@/shared/navigation/layer-steps'
 import { IssueDialog } from './issue-dialog'
 import { IssueRow } from './issue-row'
 import { matchesOpenPoint, OPEN_POINTS_QUERY_PARAM } from './open-point-query'
@@ -98,6 +100,10 @@ export interface OpenPointsPanelProps {
   alsoOpen?: ReactNode
 }
 
+const ChosenTick = ({ on }: { on: boolean }) => (
+  <PresentChips>{on ? <Check key="tick" className="size-3.5" aria-hidden /> : null}</PresentChips>
+)
+
 export function OpenPointsPanel({ projectId, currentUserId, initial, filing = null, alsoOpen }: OpenPointsPanelProps): JSX.Element {
   const t = useTranslations(filesCopy)
   const pathname = usePathname() ?? `/app/projects/${projectId}/open-points`
@@ -135,10 +141,18 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
     if (issueId) params.set(ISSUE_PARAM, issueId)
     else params.delete(ISSUE_PARAM)
     const rest = params.toString()
-    window.history.replaceState(null, '', rest ? `${pathname}?${rest}` : pathname)
+    const write = (): void => window.history.replaceState(null, '', rest ? `${pathname}?${rest}` : pathname)
+    if (issueId) write()
+    else afterLayerSteps(write)
   }
   const listRef = useRef<HTMLDivElement>(null)
-  useSwapFade(listRef, list.load)
+  const loading = list.load === 'loading'
+  const [read, setRead] = useState({ load: list.load, afterFailure: false, answers: 0 })
+  if (read.load !== list.load) {
+    setRead({ load: list.load, afterFailure: read.load === 'error', answers: read.answers + (loading ? 0 : 1) })
+  }
+  useSwapFade(listRef, read.answers)
+  const waiting = loading && (read.afterFailure || list.marks.length + list.issues.length === 0)
   const phone = useMediaQuery(PHONE_QUERY)
   const protocol = (
     <ProjectProtocolMenu
@@ -151,7 +165,7 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
   )
   const loadMore = (
     <LoadMore
-      hasMore={list.hasMore}
+      hasMore={list.hasMore && !loading}
       loading={list.more === 'loading'}
       failed={list.more === 'error'}
       onLoadMore={list.loadMore}
@@ -202,26 +216,30 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
           data-testid="open-points-filters"
         >
           <ToggleGroupItem value={ALL_CHIP} data-testid="open-points-all">
-            <Check className="hidden size-3.5 in-data-[state=on]:block" aria-hidden />
+            <ChosenTick on={!filtered} />
             {t('openPoints.filters.all')}
           </ToggleGroupItem>
           <ToggleGroupItem value="me" data-testid="open-points-assignee-me">
-            <Check className="hidden size-3.5 in-data-[state=on]:block" aria-hidden />
+            <ChosenTick on={assignee === 'me'} />
             {t('openPoints.filters.me')}
           </ToggleGroupItem>
           <ToggleGroupItem value="overdue" data-testid="open-points-due-overdue">
-            <Check className="hidden size-3.5 in-data-[state=on]:block" aria-hidden />
+            <ChosenTick on={due === 'overdue'} />
             {t('openPoints.filters.overdue')}
           </ToggleGroupItem>
           <ToggleGroupItem value="soon" title={t('openPoints.filters.soonHint')} data-testid="open-points-due-soon">
-            <Check className="hidden size-3.5 in-data-[state=on]:block" aria-hidden />
+            <ChosenTick on={due === 'soon'} />
             {t('openPoints.filters.soon')}
           </ToggleGroupItem>
         </ToggleGroup>
 
         {!onlyDecisions && alsoOpen}
-        <div ref={listRef} className="flex flex-col gap-6 md:gap-8">
-          {list.load === 'loading' ? (
+        <div
+          ref={listRef}
+          aria-busy={loading || undefined}
+          className="flex flex-col gap-6 transition-opacity duration-deliberate ease-move aria-busy:opacity-60 md:gap-8"
+        >
+          {waiting ? (
             <div className="flex justify-center py-12" role="status" aria-label={t('openPoints.loading')}>
               <Spinner size="sm" />
             </div>
@@ -267,7 +285,7 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
             </>
           ) : (
             <>
-              {issues.length > 0 && (
+              {issues.length > 0 ? (
                 <section aria-label={t('openPoints.fromChats')} className="flex flex-col" data-testid="open-points-from-chats">
                   <div className="flex min-h-8 items-center gap-3 pointer-coarse:min-h-11">
                     <span className="flex w-6 shrink-0 justify-start">
@@ -283,7 +301,7 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
                     ))}
                   </ul>
                 </section>
-              )}
+              ) : null}
               {byDocument(shown).map((group) => (
                 <section key={group.documentId} aria-label={group.documentName} className="flex flex-col" data-testid="open-points-document">
                   {/* As tall as its tonal press (32px, 44px under touch), so the press never reaches the first point. */}

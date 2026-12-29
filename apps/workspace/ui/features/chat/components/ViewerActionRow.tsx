@@ -121,8 +121,8 @@ export const ViewerActionRow: FC<{ messageId: string }> = ({ messageId }) => {
   const t = useTranslations(chatCopy)
   const entries = useViewerActionStore(useShallow((state) => viewerActionsOf(state, messageId)))
   const carriesSwitch = useViewerActionStore((state) => state.latestAnswer === messageId)
-  if (entries.length === 0) return null
   return (
+    entries.length > 0 && (
     <section
       aria-label={t('viewerActions.region')}
       className="flex flex-col gap-1.5 rounded-control bg-info-subtle px-2.5 py-2"
@@ -135,5 +135,6 @@ export const ViewerActionRow: FC<{ messageId: string }> = ({ messageId }) => {
       </ul>
       {carriesSwitch && <ViewerActionsSwitch />}
     </section>
+  )
   )
 }

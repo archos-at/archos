@@ -12,6 +12,8 @@ interface Layer {
 const STORED_KEYS = 'layer-steps'
 
 let layers: Layer[] = []
+let returning = false
+const waiting = new Set<() => void>()
 
 function historySteps(): Navigation | null {
   return typeof window !== 'undefined' && 'navigation' in window && window.navigation.currentEntry ? window.navigation : null
@@ -62,7 +64,25 @@ function takeBackClosed(steps: Navigation): void {
   if (!top || top.open) return
   const stillHere = keyHere(steps) === top.key && !isLeavingPage()
   const closed = dropClosed()
-  if (stillHere) window.history.go(-stepsInARow(steps, closed))
+  if (!stillHere) return settle()
+  returning = true
+  window.history.go(-stepsInARow(steps, closed))
+}
+
+function settle(): void {
+  if (returning || layers.length > 0) return
+  const due = [...waiting]
+  waiting.clear()
+  for (const run of due) run()
+}
+
+export function afterLayerSteps(run: () => void): () => void {
+  if (!returning && layers.length === 0) {
+    run()
+    return () => {}
+  }
+  waiting.add(run)
+  return () => void waiting.delete(run)
 }
 
 /** Gives a layer a step in the history, so that Back closes it. What it returns waits for the click that closed the layer, which may follow a link. */
@@ -106,7 +126,10 @@ export function watchLayerSteps(): () => void {
   if (!steps) return () => {}
   skipStepWithoutLayer(steps, false)
   const changed = (event: NavigationCurrentEntryChangeEvent): void => {
-    if (event.navigationType === 'traverse') onStep(steps, event.from)
+    returning = false
+    if (event.navigationType !== 'traverse') return
+    onStep(steps, event.from)
+    window.setTimeout(settle, 0)
   }
   steps.addEventListener('currententrychange', changed)
   return () => steps.removeEventListener('currententrychange', changed)

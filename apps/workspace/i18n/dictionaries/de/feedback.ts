@@ -185,7 +185,7 @@ export const feedback: typeof en.feedback = {
     claimError: 'Das Ticket konnte Ihnen nicht zugewiesen werden. Ist Ihre {productName}-E-Mail auch Ihr PostHog-Login?',
     statusLabel: 'Status',
     triaged: 'Auf „{status}“ gesetzt.',
-    triageError: 'Der Status konnte nicht geändert werden.',
+    triageError: 'Der Status konnte nicht geändert werden. Bitte versuchen Sie es erneut.',
     details: 'Browserdetails',
     listTitle: 'Meldungen',
     linked: 'Aus dem Postfach',

@@ -321,3 +321,14 @@ describe('giving a connector that is there another way to sign in', () => {
     expect(api.removeConnector).not.toHaveBeenCalled()
   })
 })
+
+describe('leaving the directory for the form', () => {
+  test('keeps the window the size it was', async () => {
+    api.searchDirectory.mockReturnValue(new Promise(() => {}))
+    open({ adding: { isOpen: true, start: 'store', again: null, attempt: 1, open: vi.fn(), close: vi.fn() } })
+    const size = screen.getByTestId('connector-store').className
+    await userEvent.click(screen.getByTestId('connector-store-own'))
+
+    expect(screen.getByTestId('add-connector').className).toBe(size)
+  })
+})

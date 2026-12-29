@@ -25,6 +25,7 @@ const EXTRA_PROJECT_SEGMENTS: Record<string, PathLabel> = {
   members: { namespace: 'nav', key: 'projectTeam', back: 'returnTargets.members' },
   model: { namespace: 'nav', key: 'sections.model', back: 'returnTargets.model' },
   referenzen: { namespace: 'nav', key: 'sections.referenzen' },
+  topics: { namespace: 'nav', key: 'sections.topics' },
 }
 
 const APP_SECTIONS: Record<string, PathLabel> = {

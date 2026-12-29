@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { invitationRefusalOf } from '@/adapters/api/invitation-refusal'
 import { listInvitations, sendInvitation } from '@/adapters/api/invitations-client'
 import { Arrival } from '@/components/motion/height-arrival'
+import { PresentRows } from '@/components/motion/presence-list'
 import { useAppForm } from '@/components/form'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FieldError } from '@/components/ui/field'
@@ -119,26 +120,32 @@ export function InviteColleagues({ defaultEmail = '' }: { defaultEmail?: string 
           </div>
         </form>
 
-        {failed && <LoadError title={t('invite.errors.loadFailed')} onRetry={load} />}
-        {invitations.length > 0 && (
-          <section className="flex flex-col gap-2" aria-labelledby="open-invitations">
-            <SectionLabel as="h3" id="open-invitations">
-              {t('invite.open')}
-            </SectionLabel>
-            <ItemList as="ul">
-              {invitations.map(({ id, email, roleSlug, expiresAt }) => (
-                <Item as="li" key={id} data-testid="open-invitation">
-                  <ItemContent>
-                    <ItemTitle className="truncate">{email}</ItemTitle>
-                    <ItemDescription>
-                      {t('invite.openLine', { role: officeRoleName(roleSlug, t, roles.find(({ slug }) => slug === roleSlug)?.name), date: formatDate(expiresAt, locale) })}
-                    </ItemDescription>
-                  </ItemContent>
-                </Item>
-              ))}
-            </ItemList>
-          </section>
-        )}
+        <Arrival>
+          {failed && <LoadError title={t('invite.errors.loadFailed')} onRetry={load} />}
+        </Arrival>
+        <Arrival>
+          {invitations.length > 0 && (
+            <section className="flex flex-col gap-2" aria-labelledby="open-invitations">
+              <SectionLabel as="h3" id="open-invitations">
+                {t('invite.open')}
+              </SectionLabel>
+              <ItemList as="ul">
+                <PresentRows>
+                  {invitations.map(({ id, email, roleSlug, expiresAt }) => (
+                    <Item as="li" key={id} data-testid="open-invitation">
+                      <ItemContent>
+                        <ItemTitle className="truncate">{email}</ItemTitle>
+                        <ItemDescription>
+                          {t('invite.openLine', { role: officeRoleName(roleSlug, t, roles.find(({ slug }) => slug === roleSlug)?.name), date: formatDate(expiresAt, locale) })}
+                        </ItemDescription>
+                      </ItemContent>
+                    </Item>
+                  ))}
+                </PresentRows>
+              </ItemList>
+            </section>
+          )}
+        </Arrival>
       </CardContent>
     </Card>
   )

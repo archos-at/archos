@@ -50,8 +50,10 @@ export function SelectionPreview({ mails }: { mails: readonly InboundMailSummary
     )
   }
   return (
-    <div className="flex max-w-[720px] flex-col gap-6 p-4 sm:px-8 sm:py-6" data-testid="selection-preview">
-      <h2 className="text-title font-medium">{held.length === 0 ? t('bulk.preview.title', { count: ready }) : t('bulk.preview.titleSome', { count: ready, total: mails.length })}</h2>
+    <div className="arrives flex max-w-[720px] flex-col gap-6 p-4 sm:px-8 sm:py-6" data-testid="selection-preview">
+      <h2 className="text-title font-medium tabular-nums">
+        {held.length === 0 ? t('bulk.preview.title', { count: ready }) : t('bulk.preview.titleSome', { count: ready, total: mails.length })}
+      </h2>
       {groups.length > 0 && (
         <section className="flex flex-col gap-2" aria-label={t('bulk.preview.where')}>
           <SectionLabel as="h3">{t('bulk.preview.where')}</SectionLabel>

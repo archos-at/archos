@@ -162,10 +162,10 @@ export const ProfileControls: FC<ProfileControlsProps> = ({
         <CardContent className="flex flex-col gap-4">
           {authRequired ? (
             <>
-              <div className="flex items-center justify-between rounded-lg border border-border bg-surface-sunken px-4 py-3">
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface-sunken px-4 py-3">
                 <div className="min-w-0">
                   <p className="text-sm font-medium">{t('security.currentSession')}</p>
-                  <p className="truncate text-sm text-muted-foreground">
+                  <p className="text-sm break-words text-muted-foreground">
                     {email ? t('security.signedInAs', { email }) : t('security.thisDevice')}
                   </p>
                 </div>

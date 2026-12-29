@@ -1,5 +1,6 @@
 'use client'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { undoable } from '@/components/ui/undo-toast'
 import type { JSX, MutableRefObject, ReactNode } from 'react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -387,18 +388,18 @@ export function InboundMailDetail({
   const direct = offersFiling && questions === 0 && !!summary && summary.blockers.length === 0 && impersonation === null
 
   return (
-    <article ref={article} className="flex min-h-full flex-col" data-testid="inbound-mail-detail" data-mail-id={view.id}>
+    <article ref={article} className="arrives flex min-h-full flex-col" data-testid="inbound-mail-detail" data-mail-id={view.id}>
       {/* The section head's 32px, one right edge with it and the bar; on a phone the way back sits 4px under the title. */}
       {/* It grows at every width: the decision bar stands at the sheet's foot, not mid-sheet under a short mail. */}
       <div className="flex flex-1 flex-col gap-6 p-4 pt-1 sm:px-8 sm:pb-6 sm:pt-3">
         {back}
-        <DetailNotices notices={notices} />
+        {notices.length > 0 && <DetailNotices notices={notices} />}
         {anyFiling && (
           <FactLine icon={Loader2} tone="default" className="[&>svg]:motion-safe:animate-spin" testId="detail-filing">
             {t('state.filing')}
           </FactLine>
         )}
-        {waitingParts.length === 0 && <RestorablePanel parts={view.parts} restoring={restoring} onRestore={() => void restore()} />}
+        <RestorablePanel parts={waitingParts.length === 0 ? view.parts : []} restoring={restoring} onRestore={() => void restore()} />
 
         {/* Above the header, before anything can be checked: the owner's rule for a mail posing as someone. */}
         {impersonation && (
@@ -449,21 +450,23 @@ export function InboundMailDetail({
               {t('impersonationWarning.more')}
               <ChevronDown className={cn('size-3.5 transition-transform duration-quick motion-reduce:transition-none', (moreOpen || filingOpen) && 'rotate-180')} aria-hidden />
             </Button>
-            {(moreOpen || filingOpen) && (
-              <div id={moreId} className="flex flex-col items-start gap-1">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  aria-expanded={filingOpen}
-                  onClick={() => setFilingOpen((open) => !open)}
-                  data-testid="impersonation-file-anyway"
-                >
-                  {t(filingOpen ? 'impersonationWarning.fileAnywayClose' : 'impersonationWarning.fileAnyway')}
-                </Button>
-                <p className="text-muted-foreground text-xs">{t(claim === 'own' ? 'impersonationWarning.fileAnywayHintOwn' : 'impersonationWarning.fileAnywayHint')}</p>
-              </div>
-            )}
+            <Arrival>
+              {(moreOpen || filingOpen) && (
+                <div id={moreId} className="flex flex-col items-start gap-1">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    aria-expanded={filingOpen}
+                    onClick={() => setFilingOpen((open) => !open)}
+                    data-testid="impersonation-file-anyway"
+                  >
+                    {t(filingOpen ? 'impersonationWarning.fileAnywayClose' : 'impersonationWarning.fileAnyway')}
+                  </Button>
+                  <p className="text-muted-foreground text-xs">{t(claim === 'own' ? 'impersonationWarning.fileAnywayHintOwn' : 'impersonationWarning.fileAnywayHint')}</p>
+                </div>
+              )}
+            </Arrival>
           </div>
         )}
 

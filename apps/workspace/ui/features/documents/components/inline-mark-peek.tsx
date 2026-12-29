@@ -7,6 +7,7 @@ import { useMediaQuery } from '@/hooks/use-media-query'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { DocumentReview } from '../hooks/use-document-review'
+import type { AnnotationView } from '@/lib/annotations/types'
 import { markWordKey } from '../lib/mark-word'
 import { MarkBody } from './review/mark-body'
 import { markInk } from './review/review-page-layer'
@@ -39,18 +40,21 @@ export function InlineMarkPeek({ page, review }: { page: number; review: Documen
     return () => window.clearTimeout(timer)
   }, [hovered, canHover])
 
-  const mark = review.annotations.find(
-    (annotation) =>
-      annotation.id === shownId && annotation.id !== review.selectedId && annotation.page === page && annotation.onCurrentRevision
-  )
+  const peekable = (annotation: AnnotationView) =>
+    annotation.id !== review.selectedId && annotation.page === page && annotation.onCurrentRevision
+  const shown = review.annotations.find((annotation) => annotation.id === shownId && peekable(annotation))
+  const [last, setLast] = useState(shown)
+  if (shown && shown !== last) setLast(shown)
+  const leaving = shownId === null && last && review.annotations.some((annotation) => annotation.id === last.id && peekable(annotation))
+  const mark = shown ?? (leaving ? last : undefined)
   if (!canHover || !mark) return null
   const author = isAgentKind(mark.authorKind) ? PRODUCT_NAME : mark.createdByName
   return (
-    <Popover open onOpenChange={(open) => !open && setShownId(null)}>
+    <Popover open={Boolean(shown)} onOpenChange={(open) => !open && setShownId(null)}>
       <PopoverAnchor asChild>
         <span
           aria-hidden
-          className={`absolute size-6 ${COMMENT_PIN_ON_POINT}`}
+          className={`pointer-events-none absolute size-6 ${COMMENT_PIN_ON_POINT}`}
           style={{ left: `${mark.x * 100}%`, top: `${mark.y * 100}%` }}
         />
       </PopoverAnchor>

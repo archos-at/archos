@@ -19,6 +19,9 @@ export const SaveButton = React.forwardRef<HTMLButtonElement, SaveButtonProps>(
   ({ busy, saved, children, busyLabel, savedLabel, disabled, className, onClick, ...props }, ref) => {
     const showBusy = useDelayedFlag(busy)
     const state = showBusy ? 'busy' : saved && !busy ? 'saved' : 'idle'
+    const [firstState] = React.useState(state)
+    const [answered, setAnswered] = React.useState(false)
+    if (state !== firstState && !answered) setAnswered(true)
     const inert = busy || saved
     const faces: Array<[typeof state, React.ReactNode, string]> = [
       ['idle', null, children],
@@ -50,7 +53,7 @@ export const SaveButton = React.forwardRef<HTMLButtonElement, SaveButtonProps>(
                 aria-hidden={state !== face}
                 className={cn(
                   'col-start-1 row-start-1 inline-flex items-center justify-center gap-2',
-                  state !== face && 'invisible'
+                  state !== face ? 'invisible' : answered && 'animate-text-lands'
                 )}
               >
                 {glyph}

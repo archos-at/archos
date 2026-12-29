@@ -3,6 +3,7 @@
 import { type FC, useEffect } from 'react'
 import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { GlyphSwap } from '@/components/motion/swap'
 
 export interface BranchOptionsProps {
   options: string[]
@@ -66,7 +67,7 @@ export const BranchOptions: FC<BranchOptionsProps> = ({
           >
             <span
               className={cn(
-                'mt-0.5 inline-flex size-[18px] shrink-0 items-center justify-center rounded-full',
+                'relative mt-0.5 inline-flex size-[18px] shrink-0 items-center justify-center rounded-full',
                 'transition-colors duration-quick ease-out motion-reduce:transition-none',
                 isSelected
                   ? 'bg-primary text-primary-foreground'
@@ -74,7 +75,9 @@ export const BranchOptions: FC<BranchOptionsProps> = ({
               )}
               aria-hidden="true"
             >
-              {isSelected ? <Check className="size-2.5" /> : String.fromCharCode(65 + i)}
+              <GlyphSwap name={isSelected ? 'picked' : 'letter'}>
+                {isSelected ? <Check className="size-2.5" /> : String.fromCharCode(65 + i)}
+              </GlyphSwap>
             </span>
             {/* One weight in every state: a pick that turned its label bold
                 re-wrapped it, and the card grew a line in the moment the

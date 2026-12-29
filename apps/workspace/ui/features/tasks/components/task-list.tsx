@@ -3,7 +3,6 @@
 import { useRef, type JSX } from 'react'
 import { CircleDashed, Inbox } from 'lucide-react'
 
-import { useHeightGlide } from '@/components/motion/height-glide'
 import { LayoutGroup, motion, springGlide, useMotionToken } from '@/components/motion'
 import { Button } from '@/components/ui/button'
 import { CountPill } from '@/components/ui/count-pill'
@@ -54,7 +53,6 @@ export function TaskList({
   const stateRef = useRef<HTMLDivElement>(null)
   const stateKey = loading ? 'loading' : failed ? 'failed' : 'ready'
   useSwapFade(stateRef, stateKey)
-  useHeightGlide(stateRef, stateKey)
   const glide = useMotionToken(springGlide)
 
   if (loading) {

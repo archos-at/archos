@@ -30,7 +30,7 @@ export const bim: typeof en.bim = {
   },
   status: {
     pending: 'In Warteschlange',
-    extracting: 'Modell wird gelesen…',
+    extracting: 'Modell wird gelesen …',
     ready: 'Bereit',
     failed: 'Nicht lesbar',
   },
@@ -105,7 +105,7 @@ export const bim: typeof en.bim = {
   },
   elements: {
     title: 'Bauteile',
-    search: 'Nach Name, Kennzeichen oder GlobalId suchen…',
+    search: 'Nach Name, Kennzeichen oder GlobalId suchen …',
     allTypes: 'Alle Typen',
     columns: {
       type: 'Typ',
@@ -142,7 +142,7 @@ export const bim: typeof en.bim = {
     sameRevision: 'Beide Namen bezeichnen dieselbe Fassung — es gibt nichts zu vergleichen.',
     none: 'Laden Sie eine zweite Fassung hoch, um zu vergleichen.',
     run: 'Vergleichen',
-    running: 'Wird verglichen…',
+    running: 'Wird verglichen …',
     failed: 'Der Bauteilvergleich konnte nicht durchgeführt werden.',
     added: 'Neu',
     removed: 'Entfallen',
@@ -322,7 +322,7 @@ export const bim: typeof en.bim = {
   link: {
     copy: 'Link für Personen im Projekt kopieren',
     copied: 'Link kopiert',
-    failed: 'Der Link konnte nicht kopiert werden',
+    failed: 'Der Link konnte nicht kopiert werden. Bitte versuchen Sie es erneut.',
   },
   stage: {
     isolatedClass: 'Nur {class} ({count})',
@@ -344,8 +344,8 @@ export const bim: typeof en.bim = {
       'Die Bauteilliste konnte nicht geladen werden — im Modell lässt sich daher nichts auswählen oder filtern. Am Gebäude selbst liegt es nicht.',
     readFailed:
       'Diese Datei konnte nicht eingelesen werden. Bitte exportieren Sie sie erneut aus Ihrem CAD und laden Sie sie noch einmal hoch.',
-    loading: 'Modell wird geladen…',
-    building: 'Gebäude wird aufgebaut…',
+    loading: 'Modell wird geladen …',
+    building: 'Gebäude wird aufgebaut …',
     ready: 'Modell geladen',
     sheet: {
       expand: 'Details einblenden',
@@ -367,7 +367,7 @@ export const bim: typeof en.bim = {
     },
     selection: {
       close: 'Schließen',
-      loading: 'Wird geladen…',
+      loading: 'Wird geladen …',
       about: 'Bauteil',
       hide: 'Ausblenden',
       isolate: 'Isolieren',
@@ -417,7 +417,7 @@ export const bim: typeof en.bim = {
     },
     capture: {
       action: 'Bild speichern',
-      failed: 'Das Bild konnte nicht erstellt werden',
+      failed: 'Das Bild konnte nicht erstellt werden. Bitte versuchen Sie es erneut.',
     },
     section: {
       toggle: 'Schnitt',
@@ -465,6 +465,10 @@ export const bim: typeof en.bim = {
         unknown: 'Beim Aufbau des Modells ist ein Fehler aufgetreten.',
       },
     },
+    noGeometry: {
+      title: 'Dieses Modell enthält keine Geometrie',
+      description: 'Die Datei beschreibt keine Körper, die sich zeichnen lassen. Räume und Bauteile sehen Sie trotzdem.',
+    },
     noGraphics: {
       title: 'Hier lässt sich kein 3D-Bild zeichnen',
       description:
@@ -484,7 +488,7 @@ export const bim: typeof en.bim = {
       'Aus der Modelldatei gezählt. Fehlt eine Angabe, steht sie nicht in der Datei.',
   },
   preview: {
-    loading: 'Modell wird geladen…',
+    loading: 'Modell wird geladen …',
     extracting:
       '{productName} liest dieses Modell gerade ein. Sobald das abgeschlossen ist, erscheint das Gebäude hier.',
     extractionFailed:
@@ -517,7 +521,7 @@ export const bim: typeof en.bim = {
   },
   search: {
     open: 'Suchen',
-    placeholder: 'Bauteil, Raum, Geschoß oder Kennzeichen suchen…',
+    placeholder: 'Bauteil, Raum, Geschoß oder Kennzeichen suchen …',
     empty: 'Nichts gefunden.',
     isolateAll: 'Alle {count} isolieren',
     more: '{count} weitere – genauer suchen',
@@ -617,7 +621,7 @@ export const bim: typeof en.bim = {
       download30: 'BCF 3.0',
       import: 'BCF-Datei importieren …',
       importing: 'BCF-Datei wird gelesen …',
-      exportFailed: 'Die BCF-Datei konnte nicht erstellt werden.',
+      exportFailed: 'Die BCF-Datei konnte nicht erstellt werden. Bitte versuchen Sie es erneut.',
       importFailed: 'Die BCF-Datei konnte nicht gelesen werden.',
       importRefused: 'Diese Datei ist keine BCF-Datei, die sicher gelesen werden kann.',
       notReady: 'Das Modell wird noch gelesen. Importieren Sie die Datei, sobald es bereit ist.',

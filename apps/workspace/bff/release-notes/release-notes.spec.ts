@@ -56,6 +56,10 @@ describe('release notes for members (ADR-0156)', () => {
     expect(list.weeks[0].notes[0].text).toBe('A (de)')
   })
 
+  it('names the product, never the placeholder a note is written with', () => {
+    expect(JSON.stringify(releaseNoteArtifact())).not.toContain('{productName}')
+  })
+
   it('the committed artifact speaks the wire’s vocabulary, and every area and section has a label', () => {
     const artifact = releaseNoteArtifact()
     expect(artifact.areas).toEqual(RELEASE_NOTE_AREAS)

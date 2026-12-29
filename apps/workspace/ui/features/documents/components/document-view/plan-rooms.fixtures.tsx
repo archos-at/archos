@@ -13,6 +13,7 @@ import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
 import { useReviewCalibration } from '../../hooks/use-review-calibration'
 import { IDLE_TAPE } from '../../hooks/use-sheet-tape'
 import type { ReviewTool } from '../../lib/review-types'
+import { ReviewStageContext, type StageBounds } from '../review/review-stage'
 import { PlanRoomSheet, PlanRoomsLayer } from './plan-rooms'
 import { RoomsScaleLine, scaleCheck } from './rooms-scale'
 import { RoomsDetails } from './rooms-table'
@@ -292,8 +293,13 @@ function RoomsOnPlan({
 export async function planWithRooms({
   narrow = false,
   measureOffered = true,
+  stage = null as StageBounds | null,
 } = {}): Promise<HTMLElement> {
-  render(<RoomsOnPlan narrow={narrow} measureOffered={measureOffered} />)
+  render(
+    <ReviewStageContext.Provider value={stage}>
+      <RoomsOnPlan narrow={narrow} measureOffered={measureOffered} />
+    </ReviewStageContext.Provider>
+  )
   const layer = await screen.findByTestId('plan-rooms-1')
   vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue({
     left: 0,

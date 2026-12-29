@@ -58,6 +58,26 @@ const readIngestAllowance = (raw: string, locale: string): LimitDraft => {
   return inRange ? { ok: true, value: parsed.value } : { ok: false, message: 'invalid' }
 }
 
+const BudgetSkeleton = ({ editable }: { editable: boolean }): JSX.Element => (
+  <div className="flex flex-col gap-5" aria-hidden>
+    <div className="grid grid-cols-2 gap-4">
+      <Skeleton className="h-10 w-full" />
+      <Skeleton className="h-10 w-full" />
+    </div>
+    <div className="flex flex-col gap-4">
+      <Skeleton className="h-16 w-full" />
+      <Skeleton className="h-16 w-full" />
+      <Skeleton className="h-10 w-full" />
+    </div>
+    <div className="flex flex-col gap-3 border-t pt-4">
+      <Skeleton className="h-5 w-40" />
+      <Skeleton className="h-10 w-full" />
+      <Skeleton className="h-24 w-full" />
+    </div>
+    <Skeleton className={editable ? 'h-16 w-full' : 'h-5 w-2/3'} />
+  </div>
+)
+
 export function PlatformOrgBudgetDialog({
   open: stands = true,
   organization,
@@ -263,7 +283,7 @@ export function PlatformOrgBudgetDialog({
               aria-describedby={message ? `${id}-error ${id}-hint` : `${id}-hint`}
             />
             {canManage && ingest.trim() !== '' ? (
-              <Button type="button" variant="ghost" onClick={() => setIngest('')} disabled={saving}>
+              <Button type="button" size="field" variant="ghost" onClick={() => setIngest('')} disabled={saving}>
                 {t('orgBudgets.ingestUseDefault')}
               </Button>
             ) : null}
@@ -286,17 +306,9 @@ export function PlatformOrgBudgetDialog({
         />
       )
     }
-    if (!budget) {
-      return (
-        <div className="flex flex-col gap-4" aria-hidden>
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-        </div>
-      )
-    }
+    if (!budget) return <BudgetSkeleton editable={mayManage} />
     return (
-      <div className="flex flex-col gap-5">
+      <div className="arrives flex flex-col gap-5">
         <dl className="grid grid-cols-2 gap-4">
           <div className="min-w-0">
             <dt className="text-muted-foreground text-xs">{t('orgBudgets.usedToday')}</dt>
@@ -358,24 +370,33 @@ export function PlatformOrgBudgetDialog({
             <div className="flex flex-wrap items-center gap-2">
               <DialogTitle>{t('orgBudgets.title', { name: organization.name })}</DialogTitle>
               {budget ? (
-                <Badge variant={budget.explicit ? 'secondary' : 'outline'}>
+                <Badge variant={budget.explicit ? 'secondary' : 'outline'} className="arrives">
                   {t(budget.explicit ? 'orgBudgets.explicit' : 'orgBudgets.default')}
                 </Badge>
               ) : null}
             </div>
             <DialogDescription>{t('orgBudgets.description')}</DialogDescription>
           </DialogHeader>
-          {body()}
-          <DialogFooter>
-            <Button variant="secondary" onClick={() => guard.onOpenChange(false)} disabled={saving}>
-              {canManage ? tc('actions.cancel') : tc('actions.close')}
-            </Button>
-            {canManage && !error ? (
-              <Button onClick={() => void save()} disabled={saving || !valid || !dirty}>
-                {tc(saving ? 'states.saving' : 'actions.save')}
+          <form
+            className="contents"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (!saving && valid && dirty) void save()
+            }}
+          >
+            {body()}
+            <DialogFooter>
+              <Button type="button" variant="secondary" onClick={() => guard.onOpenChange(false)} disabled={saving}>
+                {canManage ? tc('actions.cancel') : tc('actions.close')}
               </Button>
-            ) : null}
-          </DialogFooter>
+              {canManage && !error ? (
+                <Button type="submit" disabled={saving || !valid || !dirty}>
+                  {tc(saving ? 'states.saving' : 'actions.save')}
+                </Button>
+              ) : null}
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
       {guard.question}

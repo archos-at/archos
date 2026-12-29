@@ -102,7 +102,7 @@ describe('a document hit’s ⋯', () => {
     writeText.mockRejectedValueOnce(new Error('denied'))
     await userEvent.click(screen.getByTestId(`search-hit-actions-${CONCEPT}`))
     await userEvent.click(screen.getByTestId('search-hit-action-copyLink'))
-    await waitFor(() => expect(toastError).toHaveBeenCalledWith('Der Link konnte nicht kopiert werden.'))
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('Der Link konnte nicht kopiert werden. Bitte versuchen Sie es erneut.'))
   })
 
   it('opens the open points in the document, returning to this search', async () => {

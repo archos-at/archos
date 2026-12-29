@@ -47,27 +47,36 @@ function FormShell({ title, children, problems, onCancel, busy, submit, onSubmit
   const t = useTranslations(lawMapCopy)
   return (
     <Unfold>
-      <p className="text-base font-medium">{title}</p>
-      <div className="grid gap-3 sm:grid-cols-2">{children}</div>
-      <Arrival>
-        {problems.length > 0 ? (
-          <FieldError>
-            {problems.map((problem, index) => (
-              <span key={`${problem.key}-${index}`} className="block">
-                {problem.text}
-              </span>
-            ))}
-          </FieldError>
-        ) : null}
-      </Arrival>
-      <div className="flex flex-wrap items-center gap-3">
-        <BusyButton size="sm" busy={busy} busyLabel={t('adding')} disabled={disabled} onClick={onSubmit}>
-          {submit}
-        </BusyButton>
-        <Button size="sm" variant="link" disabled={busy} onClick={onCancel}>
-          {t('cancel')}
-        </Button>
-      </div>
+      <form
+        className="contents"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!busy && !disabled) onSubmit()
+        }}
+      >
+        <p className="text-base font-medium">{title}</p>
+        <div className="grid gap-3 sm:grid-cols-2">{children}</div>
+        <Arrival>
+          {problems.length > 0 ? (
+            <FieldError>
+              {problems.map((problem, index) => (
+                <span key={`${problem.key}-${index}`} className="block">
+                  {problem.text}
+                </span>
+              ))}
+            </FieldError>
+          ) : null}
+        </Arrival>
+        <div className="flex flex-wrap items-center gap-3">
+          <BusyButton type="submit" size="sm" busy={busy} busyLabel={t('adding')} disabled={disabled}>
+            {submit}
+          </BusyButton>
+          <Button type="button" size="sm" variant="link" disabled={busy} onClick={onCancel}>
+            {t('cancel')}
+          </Button>
+        </div>
+      </form>
     </Unfold>
   )
 }

@@ -135,7 +135,7 @@ function RenameForm({ topic, topics, officeKeepsTopic, pending, onCancel, onSubm
             aria-describedby={typed.tooLong ? errorId : undefined}
           />
           {typed.tooLong && (
-            <p id={errorId} className="text-destructive mt-1 text-xs">
+            <p id={errorId} className="text-destructive text-xs">
               {t('topicTooLong')}
             </p>
           )}

@@ -9,11 +9,11 @@ import { toast } from 'sonner'
 import { ArrowLeft, Lock, MailPlus, MailSearch, X } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ProjectSectionActions, ProjectSectionBack, useSectionBackSlot } from '@/components/shell/project-section-frame'
 import { PHONE_QUERY } from '@/hooks/use-is-mobile'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useMounted } from '@/hooks/use-mounted'
+import { useEscapeEndsSelection } from '@/hooks/use-escape-ends-selection'
 import { useTranslations } from '@/i18n'
 import {
   INBOUND_MAIL_DECISION_MAX_MAILS,
@@ -28,7 +28,6 @@ import {
   type InboundMailView,
   type IncompleteReason,
 } from '@/lib/inbound-mail/inbound-mail-wire'
-import { INBOUND_MAIL_RESTORE_DAYS } from '@/lib/inbound-mail/inbound-mail-vocabulary'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { cn } from '@/lib/utils'
@@ -42,7 +41,7 @@ import { useStartHint } from '../lib/inbox-start'
 import { useInboxLive } from '../lib/inbox-live'
 import { matchesQuery, nextOpenAfter, wasDecided } from '../lib/inbox-triage'
 import { inboundMailAddressClient, inboundMailClient, type InboundMailAddressClient, type InboundMailClient } from '../lib/client'
-import { asSuggested, fileableReason, type BulkDestination, type BulkPlan } from '../lib/completeness'
+import { asSuggested, fileableReason, type BulkPlan } from '../lib/completeness'
 import type { FolderOption } from '../lib/draft'
 import { readMailPages } from '../lib/mail-pages'
 import { recallList, rememberList } from '../lib/list-memory'
@@ -53,6 +52,7 @@ import { primeInboundMailWaiting, refreshInboundMailWaiting, useInboundMailWaiti
 import { useInboundMailAddress } from '../hooks/use-inbound-mail-address'
 import { useOpenFirstMail } from '../hooks/use-open-first-mail'
 import { useDraftCopy } from '../hooks/use-draft-copy'
+import { BulkDismissConfirmation, BulkFileConfirmation, useDestinationLine } from './bulk-confirmations'
 import { InboundMailAddressBlock, InboundMailAddressDialog, InboundMailStartHint } from './inbound-mail-address'
 import { InboundMailHeaderActions } from './inbound-mail-header-actions'
 import { InboundMailDetail, type DetailActions } from './inbound-mail-detail'
@@ -262,10 +262,7 @@ export function InboundMailWorkspace({
   const readyIds = selectedIds.filter((id) => summaryReason(id) === null)
   const selectionBlock = readyIds.length > 0 ? null : blockFor(selectedIds, summaryReason)
 
-  const destinationLine = (destination: BulkDestination): string =>
-    destination.kind === 'folder' && destination.label === ''
-      ? t('bulk.destination.root', { count: destination.count })
-      : t(`bulk.destination.${destination.kind}`, { label: destination.label, count: destination.count })
+  const destinationLine = useDestinationLine()
 
   const prepare = async (ids: string[]): Promise<Extract<ReturnType<typeof asSuggested>, { ok: true }> | null> => {
     const refuse = (block: BulkBlock): boolean => {
@@ -427,10 +424,12 @@ export function InboundMailWorkspace({
     selecting,
   }
   useInboxKeys(shortcutsOn, firstMail.ref, keyTarget)
+  useEscapeEndsSelection(selecting ? endSelection : undefined)
 
   useEffect(() => {
     if (!focusTarget || mailId !== focusTarget) return
-    const link = firstMail.ref.current?.querySelector<HTMLElement>(`[data-mail-id="${CSS.escape(focusTarget)}"] [data-testid="inbound-mail-row-link"]`)
+    const links = firstMail.ref.current?.querySelectorAll<HTMLElement>(`[data-mail-id="${CSS.escape(focusTarget)}"] [data-testid="inbound-mail-row-link"]`)
+    const link = Array.from(links ?? []).find((candidate) => !candidate.closest('[inert]'))
     if (!link) return
     link.focus({ preventScroll: true })
     link.scrollIntoView({ block: 'nearest' })
@@ -605,7 +604,7 @@ export function InboundMailWorkspace({
             />
             </div>
           ) : selecting || list.kind === 'loading' || firstMail.pending ? null : (
-            <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-3 p-8 text-center" data-testid="inbound-mail-no-selection">
+            <div className="arrives text-muted-foreground flex h-full flex-col items-center justify-center gap-3 p-8 text-center" data-testid="inbound-mail-no-selection">
               <MailSearch className="size-5" aria-hidden />
               <p className="max-w-xs text-sm text-balance">{t('noSelection')}</p>
             </div>
@@ -623,39 +622,11 @@ export function InboundMailWorkspace({
         }}
         client={addressClient}
       />
-      <ConfirmDialog
-        open={confirmFile !== null}
-        onOpenChange={(open) => !open && setConfirmFile(null)}
-        title={confirmFile ? t('bulk.confirmTitle', { count: confirmFile.plan.mails }) : ''}
-        description={
-          confirmFile ? (
-            <div className="flex flex-col gap-2">
-              <p>{t('bulk.confirmSummary', { files: confirmFile.plan.files, texts: confirmFile.plan.texts })}</p>
-              <ul className="flex flex-col gap-1" data-testid="bulk-destinations">
-                {confirmFile.plan.destinations.map((destination) => (
-                  <li key={`${destination.kind}:${destination.label}`} className="[overflow-wrap:anywhere]">
-                    {destinationLine(destination)}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : undefined
-        }
-        confirmLabel={t('bulk.confirm')}
-        cancelLabel={t('bulk.cancel')}
-        onConfirm={fileConfirmed}
-        confirmTestId="bulk-file-confirm"
-      />
-      <ConfirmDialog
-        open={confirmDismiss}
+      <BulkFileConfirmation plan={confirmFile?.plan ?? null} onClose={() => setConfirmFile(null)} onConfirm={fileConfirmed} />
+      <BulkDismissConfirmation
+        count={confirmDismiss && selectedIds.length > 0 ? selectedIds.length : null}
         onOpenChange={setConfirmDismiss}
-        title={t('bulk.dismissTitle', { count: selectedIds.length })}
-        description={t('bulk.dismissText', { days: INBOUND_MAIL_RESTORE_DAYS })}
-        confirmLabel={t('bulk.dismissConfirm')}
-        cancelLabel={t('bulk.cancel')}
-        tone="warning"
         onConfirm={dismissConfirmed}
-        confirmTestId="bulk-dismiss-confirm"
       />
     </div>
   )

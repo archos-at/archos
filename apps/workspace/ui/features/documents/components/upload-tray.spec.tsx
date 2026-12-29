@@ -43,6 +43,17 @@ describe('UploadTray', () => {
       expect(within(screen.getByTestId('upload-row')).getByText('25%')).toBeDefined()
     })
 
+    it('moves the status word when the status changes, never with the percentage', () => {
+      const sending = (bytesUploaded: number) => tracked({ uploadStartedAt: 1, bytesUploaded })
+      const view = renderTray([sending(1_000_000)])
+
+      view.rerender(<UploadTray files={[sending(2_000_000)]} onRetry={vi.fn()} />)
+      expect(within(screen.getByTestId('upload-row')).getByText('50%').closest('.animate-text-lands')).toBeNull()
+
+      view.rerender(<UploadTray files={[tracked({ status: 'ingesting' })]} onRetry={vi.fn()} />)
+      expect(within(screen.getByTestId('upload-row')).getByText('Reading').closest('.animate-text-lands')).not.toBeNull()
+    })
+
     it('omits aria-valuenow entirely while the backend reads — the ARIA form of "no position exists"', () => {
       renderTray([tracked({ status: 'ingesting' })])
 

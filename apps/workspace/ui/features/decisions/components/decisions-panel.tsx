@@ -179,7 +179,7 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
   }
   const record = (): void => setShowing({ window: 'record', recording: { kind: 'new', folder: linked ? null : (folder?.name ?? null) } })
   const recording = log.mayRecord && (
-    <Button variant={phone ? 'default' : 'secondary'} size="default" onClick={record} aria-label={phone ? t('record.title') : undefined} data-attr="decision-new" data-testid="decision-new">
+    <Button variant={phone ? 'default' : 'secondary'} size={phone ? 'default' : 'sm'} onClick={record} aria-label={phone ? t('record.title') : undefined} data-attr="decision-new" data-testid="decision-new">
       <Plus className="size-4" aria-hidden />
       {!phone && t('record.start')}
     </Button>
@@ -225,7 +225,8 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
           {log.load === 'ready' && !linked && (
             <>
               {log.rest === 'error' && <LoadError title={t('partial')} onRetry={log.refresh} />}
-              {waiting.length > 0 && !across && !folder && (
+              {!across && !folder && (
+                waiting.length > 0 && (
                 <button
                   type="button"
                   className={LINE}
@@ -236,17 +237,20 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
                   {t('waiting', { count: waiting.length })}
                   <ChevronRight className="size-4" aria-hidden />
                 </button>
+              )
               )}
-              {sentBack.length > 0 && !across && !folder && (
+              {!across && !folder && (
+                sentBack.length > 0 && (
                 <button type="button" className={LINE} onClick={() => show(sentBack[0], null)} data-attr="decisions-sent-back" data-testid="decisions-sent-back">
                   {t('sentBack', { count: sentBack.length })}
                   <ChevronRight className="size-4" aria-hidden />
                 </button>
+              )
               )}
               {!folder && !across && folders.length > 0 && <DecisionFolders phone={phone} folders={folders} onOpen={openFolder} onRename={log.leads ? (one) => setShowing({ window: 'rename', folder: one }) : null} />}
-              {link !== null && !across && log.rest === 'complete' && (
+              {(link !== null || (lies !== null && !folder)) && !across && log.rest === 'complete' && (
                 <p role="status" className="text-muted-foreground text-sm">
-                  {t('refused.gone')}
+                  {t(link !== null ? 'refused.gone' : 'folders.unknown')}
                 </p>
               )}
               {read.length === 0 && (across || folders.length === 0) && (

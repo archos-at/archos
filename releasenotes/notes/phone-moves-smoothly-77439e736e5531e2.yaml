@@ -1,0 +1,13 @@
+---
+# area: general
+# date: 2026-12-28
+improvements:
+  - >
+    On the phone, menus, sheets and the side menu glide in and out instead of
+    jumping most of the way. Search opened from the menu comes up over it, and
+    Cancel or going back returns you to the menu.
+  - >
+    Folders open in one step, without grey placeholders flashing in between
+    when the content is there quickly. The message field stays where it is when
+    you send the first message, and the inbox and the project briefing no longer
+    show two different placeholders one after the other.

@@ -108,7 +108,7 @@ export function FeedbackThreadsDialog({
       >
         <div className="flex min-h-0 flex-1 flex-col md:grid md:grid-cols-[20rem_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] lg:grid-cols-[24rem_minmax(0,1fr)]">
           <section
-            className={cn('flex min-h-0 min-w-0 flex-1 flex-col md:border-r', detailOpen && 'max-md:hidden')}
+            className={cn('max-md:animate-arrive flex min-h-0 min-w-0 flex-1 flex-col md:border-r', detailOpen && 'max-md:hidden')}
             data-testid="feedback-list-pane"
           >
             <PaneHeader
@@ -163,44 +163,49 @@ export function FeedbackThreadsDialog({
             className={cn('flex min-h-0 min-w-0 flex-1 flex-col', !detailOpen && 'max-md:hidden')}
             data-testid="feedback-detail-pane"
           >
-            {pane.view === 'thread' && (
-              <ThreadView
-                key={pane.reportId}
-                reportId={pane.reportId}
-                justSent={pane.justSent}
-                api={api}
-                onBack={back}
-                onNewFeedback={compose}
-              />
-            )}
-            {pane.view === 'compose' && (
-              <>
-                <PaneHeader
+            <div
+              key={pane.view === 'thread' ? pane.reportId : pane.view === 'compose' ? pane.draft : pane.view}
+              className="animate-arrive flex min-h-0 flex-1 flex-col"
+            >
+              {pane.view === 'thread' && (
+                <ThreadView
+                  key={pane.reportId}
+                  reportId={pane.reportId}
+                  justSent={pane.justSent}
+                  api={api}
                   onBack={back}
-                  heading={<h2 className="text-base leading-tight font-medium">{t('threads.new')}</h2>}
-                  description={<p className="text-muted-foreground text-xs text-pretty">{t('dialog.description')}</p>}
+                  onNewFeedback={compose}
                 />
-                <FeedbackForm
-                  key={pane.draft}
-                  defaultKind={pane.kind}
-                  userEmail={userEmail}
-                  submit={api.submit}
-                  onSent={sent}
-                  onCancel={back}
-                  onSendingChange={setSending}
-                />
-              </>
-            )}
-            {pane.view === 'none' && (
-              <div className="flex flex-1 items-center justify-center p-6">
-                <EmptyState
-                  icon={MessagesSquare}
-                  title={t('threads.pick.title')}
-                  description={t('threads.pick.description')}
-                  action={<Button onClick={compose}>{t('threads.new')}</Button>}
-                />
-              </div>
-            )}
+              )}
+              {pane.view === 'compose' && (
+                <>
+                  <PaneHeader
+                    onBack={back}
+                    heading={<h2 className="text-base leading-tight font-medium">{t('threads.new')}</h2>}
+                    description={<p className="text-muted-foreground text-xs text-pretty">{t('dialog.description')}</p>}
+                  />
+                  <FeedbackForm
+                    key={pane.draft}
+                    defaultKind={pane.kind}
+                    userEmail={userEmail}
+                    submit={api.submit}
+                    onSent={sent}
+                    onCancel={back}
+                    onSendingChange={setSending}
+                  />
+                </>
+              )}
+              {pane.view === 'none' && (
+                <div className="flex flex-1 items-center justify-center p-6">
+                  <EmptyState
+                    icon={MessagesSquare}
+                    title={t('threads.pick.title')}
+                    description={t('threads.pick.description')}
+                    action={<Button onClick={compose}>{t('threads.new')}</Button>}
+                  />
+                </div>
+              )}
+            </div>
           </section>
         </div>
       </DialogContent>

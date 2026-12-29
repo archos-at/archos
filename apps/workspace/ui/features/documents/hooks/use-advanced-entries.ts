@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { FolderInput, ListTodo } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -26,13 +27,14 @@ export function useAdvancedEntries(shelf: FileShelf, mayRootSort: boolean, topLe
       type: 'item',
       id: 'open-points',
       label: t('rootSort.openPoints'),
+      icon: ListTodo,
       onSelect: () => router.push(openPointsHref),
       testId: 'files-open-points',
       attr: 'files-open-points',
     })
   }
   if (mayRootSort && topLevelOccupied) {
-    advanced.push({ type: 'item', id: 'root-sort', label: t('rootSort.menuItem'), onSelect: openRootSort, testId: 'root-sort-trigger' })
+    advanced.push({ type: 'item', id: 'root-sort', label: t('rootSort.menuItem'), icon: FolderInput, onSelect: openRootSort, testId: 'root-sort-trigger' })
   }
   const advancedEntries: ActionMenuEntry[] = advanced.length > 0 ? [{ type: 'label', label: t('rootSort.advanced') }, ...advanced] : []
   return { mayRootSort, rootSortShelf, rootSortOpen, setRootSortOpen, advancedEntries }

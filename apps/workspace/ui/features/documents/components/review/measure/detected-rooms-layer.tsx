@@ -65,7 +65,7 @@ export function DetectedRoomsLayer({
               measureLabelClass('paper', !room.measurement),
               'pointer-events-auto absolute z-30 -translate-x-1/2 cursor-pointer text-center leading-tight',
               printed ? 'inline-flex items-center gap-1' : '-translate-y-1/2',
-              selected === index && 'ring-foreground ring-2'
+              selected === index && 'ring-paper-ink ring-2'
             )}
             style={{ left: x * size.width, top: y * size.height }}
             onClick={() => onSelect(index)}

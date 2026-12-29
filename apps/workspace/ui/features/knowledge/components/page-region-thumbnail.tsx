@@ -157,7 +157,7 @@ export const PageRegionThumbnail: FC<PageRegionThumbnailProps> = ({
       >
         {drawn?.image && (
           // oxlint-disable-next-line nextjs/no-img-element -- a signed object-store URL the optimizer cannot fetch
-          <img src={drawn.image.url} alt={name} style={imageStyle(drawn.image)} />
+          <img src={drawn.image.url} alt={name} className="arrives" style={imageStyle(drawn.image)} />
         )}
         {/* Always mounted, so a redraw has its canvas; hidden while nothing is on it or the picture is an image. */}
         <canvas
@@ -165,7 +165,7 @@ export const PageRegionThumbnail: FC<PageRegionThumbnailProps> = ({
           role={drawn && !drawn.image ? 'img' : undefined}
           aria-label={drawn && !drawn.image ? name : undefined}
           aria-hidden={drawn && !drawn.image ? undefined : true}
-          className={cn('block h-full w-full', (!drawn || drawn.image) && 'invisible absolute inset-0')}
+          className={cn('block h-full w-full', !drawn || drawn.image ? 'invisible absolute inset-0' : 'animate-arrive motion-reduce:animate-none')}
         />
         {!drawn && (
           <Skeleton role="status" className="absolute inset-0 rounded-none" aria-label={t('placeThumbnail.loading')} />

@@ -7,7 +7,7 @@ import { findProjectInOrg } from '@/lib/projects/repository'
 import { FIRST_PLACE, LAST_PLACE_COOKIE, landingPath } from '@/components/shell/landing'
 import { projectIdFromPathname } from '@/components/shell/org-sections'
 
-export default async function AppIndexPage(): Promise<never> {
+export async function GET(): Promise<never> {
   const target = landingPath((await cookies()).get(LAST_PLACE_COOKIE)?.value)
   const projectId = projectIdFromPathname(target)
   if (projectId === null) redirect(target)

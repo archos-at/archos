@@ -182,7 +182,7 @@ export const feedback = {
     claimError: 'The ticket could not be assigned to you. Is your {productName} email also your PostHog login?',
     statusLabel: 'Status',
     triaged: 'Moved to “{status}”.',
-    triageError: 'The status could not be changed.',
+    triageError: 'The status could not be changed. Please try again.',
     details: 'Browser details',
     listTitle: 'Reports',
     linked: 'From your inbox',

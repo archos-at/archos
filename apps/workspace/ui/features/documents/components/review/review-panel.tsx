@@ -1,8 +1,10 @@
 'use client'
 
-import { memo, useEffect, useRef, useState, type JSX, type ReactNode } from 'react'
+import { memo, useEffect, useRef, useState, type ComponentProps, type JSX, type ReactNode, type Ref } from 'react'
 import { Arrival } from '@/components/motion/height-arrival'
 import { useHeightGlide } from '@/components/motion/height-glide'
+import { PresentRows } from '@/components/motion/presence-list'
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { ArrowDown, CheckCheck, ChevronRight, Clock, CornerUpLeft, MousePointerClick, TriangleAlert } from 'lucide-react'
 import { PersonAvatar } from '@/components/ui/avatar-stack'
@@ -66,7 +68,7 @@ const Row = memo(function Row({
 }): JSX.Element {
   const [hovered, setHovered] = useState(false)
   return (
-    <li className={rowClassName}>
+    <>
       <button data-attr="review-row"
         type="button"
         data-testid="review-row"
@@ -85,9 +87,17 @@ const Row = memo(function Row({
         <BallRowContent annotation={annotation} viewerId={viewerId} canDecide={canDecide} unread={unread} decided={decided} carried={carried} />
       </button>
       {onRemind && <RemindAction annotation={annotation} armed={hovered || selected} onRemind={onRemind} />}
-    </li>
+    </>
   )
 })
+
+function ListedRow({ ref, ...row }: ComponentProps<typeof Row> & { ref?: Ref<HTMLLIElement> }): JSX.Element {
+  return (
+    <li ref={ref} className={rowClassName}>
+      <Row {...row} />
+    </li>
+  )
+}
 
 function RemindAction({
   annotation,
@@ -125,10 +135,11 @@ function RemindAction({
       {state === 'sent' ? t('review.row.reminded', { name: holder ?? t('review.someone') }) : t('review.row.remindFailed')}
     </p>
   )
-  if (state === 'sent') return <>{status}</>
+  const receipt = <Arrival>{status || null}</Arrival>
+  if (state === 'sent') return receipt
   return (
     <>
-      {status}
+      {receipt}
       <button
         type="button"
         data-attr="review-row-remind"
@@ -168,23 +179,25 @@ function Pages({
             </h3>
           )}
           <ul>
-            {marks
-              .filter((annotation) => annotation.page === page)
-              .map((annotation) => (
-                <Row
-                  key={annotation.id}
-                  annotation={annotation}
-                  viewerId={review.me}
-                  canDecide={review.canAnnotate}
-                  selected={annotation.id === review.selectedId}
-                  unread={review.unread.has(annotation.id) && annotation.id !== review.selectedId}
-                  onHover={review.hover}
-                  onOpen={onOpen}
-                  onRemind={onRemind}
-                  decided={review.meeting.lineOf(annotation)}
-                  carried={carriedOf(review, annotation)}
-                />
-              ))}
+            <PresentRows>
+              {marks
+                .filter((annotation) => annotation.page === page)
+                .map((annotation) => (
+                  <ListedRow
+                    key={annotation.id}
+                    annotation={annotation}
+                    viewerId={review.me}
+                    canDecide={review.canAnnotate}
+                    selected={annotation.id === review.selectedId}
+                    unread={review.unread.has(annotation.id) && annotation.id !== review.selectedId}
+                    onHover={review.hover}
+                    onOpen={onOpen}
+                    onRemind={onRemind}
+                    decided={review.meeting.lineOf(annotation)}
+                    carried={carriedOf(review, annotation)}
+                  />
+                ))}
+            </PresentRows>
           </ul>
         </section>
       ))}
@@ -215,6 +228,8 @@ export function ReviewPanel({
   const toggle = (key: BallKey) => setFocus(focus === key ? null : key)
   const empty = balls.groups.length === 0
   const [by, setBy] = useState<BulkBy>('area')
+  const scroller = useRef<HTMLDivElement>(null)
+  useSwapFade(scroller, load)
 
   return (
     <aside
@@ -234,7 +249,7 @@ export function ReviewPanel({
         <FindingFilterBar review={review} />
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         {load === 'loading' ? (
           <div className="flex justify-center py-10">
             <Spinner size="sm" />
@@ -300,7 +315,7 @@ export function ReviewPanel({
             {measurements.length > 0 && (
               <MeasurementsGroup count={measurements.length} totals={measurementTotals(measurements)}>
                 {measurements.map((annotation) => (
-                  <Row
+                  <ListedRow
                     key={annotation.id}
                     annotation={annotation}
                     viewerId={review.me}
@@ -468,7 +483,9 @@ function BallSection({
                 <PersonAvatar person={who} size="xs" />
               </span>
             )}
-            <span className="min-w-0 flex-1 truncate">{title}</span>
+            <span className="min-w-0 flex-1 truncate">
+              <span className="inline-block max-w-full truncate align-bottom">{title}</span>
+            </span>
             <ChevronRight className={cn('size-3.5 shrink-0 transition-transform duration-quick ease-out motion-reduce:transition-none', open && 'rotate-90')} aria-hidden />
           </button>
           {open && action}
@@ -482,7 +499,7 @@ function BallSection({
           {note && listed.length >= GROUP_CHANGES_FROM ? (
             <ChangeGroups review={review} changes={listed} by={by} renderItems={(items) => <Pages marks={items} review={review} onOpen={onOpen} />} />
           ) : (
-            <Pages marks={shown} review={review} onOpen={onOpen} onRemind={onRemind} />
+            <Pages key={`${review.findingFilter}:${all}`} marks={shown} review={review} onOpen={onOpen} onRemind={onRemind} />
           )}
           {shown.length < listed.length && !(note && listed.length >= GROUP_CHANGES_FROM) && (
             <button

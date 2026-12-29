@@ -150,7 +150,7 @@ export function BaseKnowledge(): JSX.Element {
 
       <SectionCard
         testId="platform-base-knowledge"
-        loading={!status && !hasError}
+        loading={!hasError && (!status || !placement.settled)}
         refreshing={isRefreshing && status !== null}
         skeletonRows={6}
         error={hasError}

@@ -1,7 +1,8 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
+import type { JSX } from 'react'
 import { Check } from 'lucide-react'
+import { GlyphSwap } from '@/components/motion/swap'
 import { Item, ItemList } from '@/components/ui/item'
 import { useTranslations } from '@/i18n'
 import type { Translator } from '@/i18n/translate'
@@ -32,7 +33,7 @@ function StateMark({ state }: { state: MilestoneState }): JSX.Element {
 
 interface RowWords {
   label: string
-  value: ReactNode
+  value: string | number
   quiet: boolean
 }
 
@@ -91,7 +92,9 @@ export function ReadingMilestoneCard({ milestones }: { milestones: readonly Read
             data-testid={`reading-milestone-${milestone.id}`}
             data-state={milestone.state}
           >
-            <StateMark state={milestone.state} />
+            <GlyphSwap name={milestone.state}>
+              <StateMark state={milestone.state} />
+            </GlyphSwap>
             <span className={cn('min-w-0 flex-1', milestone.state === 'pending' && 'text-muted-foreground')}>
               {words.label}
               <span className="sr-only"> ({t(`milestones.states.${milestone.state}`)})</span>

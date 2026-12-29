@@ -85,7 +85,7 @@ export function folderHitHref(hit: Pick<FolderHit, 'id' | 'shelf' | 'projectId'>
 }
 
 export function projectHitHref(hit: Pick<ProjectHit, 'id'>): string {
-  return `/app/projects/${encodeURIComponent(hit.id)}`
+  return `/app/projects/${encodeURIComponent(hit.id)}/chat`
 }
 
 export function conversationHitHref(hit: Pick<ConversationHit, 'id' | 'projectId'>): string {

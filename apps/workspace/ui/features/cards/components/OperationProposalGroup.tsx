@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
+import { StackedLabel } from '@/components/ui/stacked-label'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { useProposalTransport } from '../hooks/proposal-transport'
@@ -35,6 +36,8 @@ export function OperationProposalGroup({ count, children }: { count: number; chi
   const group = useMemo<ProposalGroup>(() => ({ report, applied }), [report, applied])
   const ids = [...readiness].filter(([, state]) => state === 'ready').map(([id]) => id)
   const waiting = [...readiness.values()].includes('waiting')
+  const [anyWasOpen, setAnyWasOpen] = useState(false)
+  if (!anyWasOpen && (waiting || ids.length > 0)) setAnyWasOpen(true)
 
   const applyAll = async () => {
     if (busy || ids.length === 0 || !transport.applyMany) return
@@ -58,15 +61,17 @@ export function OperationProposalGroup({ count, children }: { count: number; chi
         <SectionLabel>{t('cards.operationProposal.group.title', { count })}</SectionLabel>
         {transport.applyMany && (
           <Button size="sm" onClick={() => void applyAll()} disabled={busy || ids.length === 0} data-testid="operation-proposal-apply-all">
-            {busy ? t('cards.operationProposal.group.applying') : t('cards.operationProposal.group.acceptAll')}
+            <StackedLabel busy={busy} idle={t('cards.operationProposal.group.acceptAll')} working={t('cards.operationProposal.group.applying')} />
           </Button>
         )}
       </div>
       <p className="card-caption text-muted-foreground">{t('cards.operationProposal.group.note')}</p>
-      {ids.length === 0 && waiting && (
+      {anyWasOpen && (
+        ids.length === 0 && waiting && (
         <p className="card-caption text-muted-foreground" data-testid="operation-proposal-group-waiting">
           {t('cards.operationProposal.group.nothingReady')}
         </p>
+      )
       )}
       <Arrival>
         {refusals.length > 0 && (

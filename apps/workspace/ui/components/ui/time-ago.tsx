@@ -1,7 +1,6 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useEffect, useState } from 'react'
 import { OFFICE_TIME_ZONE, formatAbsoluteTime, formatRelativeTime } from '@/lib/format'
 
 export function TimeAgo({
@@ -15,11 +14,10 @@ export function TimeAgo({
   className?: string
   short?: boolean
 }): JSX.Element {
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => setMounted(true), [])
   return (
-    <time dateTime={date} title={formatAbsoluteTime(date, locale, OFFICE_TIME_ZONE)} className={className}>
-      {mounted ? formatRelativeTime(date, locale, Date.now(), short ? 'short' : 'long') : formatAbsoluteTime(date, locale, OFFICE_TIME_ZONE)}
+    // Server and browser read the clock moments apart: hydration keeps the server's words instead of rewriting them.
+    <time dateTime={date} title={formatAbsoluteTime(date, locale, OFFICE_TIME_ZONE)} className={className} suppressHydrationWarning>
+      {formatRelativeTime(date, locale, undefined, short ? 'short' : 'long')}
     </time>
   )
 }

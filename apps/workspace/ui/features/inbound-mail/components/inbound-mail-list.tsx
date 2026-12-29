@@ -1,6 +1,8 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
+import { PresentRows } from '@/components/motion/presence-list'
+import { Arrival } from '@/components/motion/height-arrival'
+import { Fragment, type JSX, type ReactNode } from 'react'
 import { CheckCircle2, ChevronDown, History, Inbox as InboxGlyph, MailOpen, Mails, SearchX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { BusyButton } from '@/components/ui/busy-button'
@@ -71,7 +73,7 @@ export interface InboundMailListProps {
 // A thread's press stays quiet text, so it never competes with the section's button above it.
 const GROUP_LINK = 'text-muted-foreground hover:text-foreground touch-target h-auto shrink-0 p-0 text-xs'
 
-const ENTRIES = 'flex flex-col [&>*:last-child_li:last-child]:after:hidden'
+const ENTRIES = 'flex flex-col [&>li:last-child]:after:hidden [&>li:last-child_li:last-child]:after:hidden [&>li:not([data-thread])]:mx-1'
 
 type Block = { key: string; head: Extract<ListSection, { kind: 'readiness' | 'quiet' }> | null; entries: Array<Extract<ListSection, { kind: 'mail' | 'thread' }>> }
 
@@ -160,9 +162,11 @@ export function InboundMailList(props: InboundMailListProps): JSX.Element {
         <ListBody {...props} />
       </div>
       {/* While mails are picked, a white bar floats 16px off the list's foot: elevation 2, the overlay radius (paper on a desk). */}
-      {props.selectionBar && (
-        <div className="mx-3 mb-[max(1rem,env(safe-area-inset-bottom))] rounded-overlay bg-sheet p-3 shadow-md md:mx-0">{props.selectionBar}</div>
-      )}
+      <Arrival>
+        {props.selectionBar && (
+          <div className="mx-3 mb-[max(1rem,env(safe-area-inset-bottom))] rounded-overlay bg-sheet p-3 shadow-md md:mx-0">{props.selectionBar}</div>
+        )}
+      </Arrival>
     </div>
   )
 }
@@ -194,7 +198,7 @@ function ListBody({
   const t = useTranslations(inboundMailCopy)
   if (state.kind === 'loading') {
     return (
-      <div aria-busy="true" data-testid="inbound-mail-list-loading">
+      <div className="arrives" aria-busy="true" data-testid="inbound-mail-list-loading">
         <div className="flex min-h-7 items-center px-4 pt-4 pb-1">
           <Skeleton className="h-3 w-16" />
         </div>
@@ -254,7 +258,7 @@ function ListBody({
       )
     }
     return (
-      <div className="p-4">
+      <div className="arrives p-4">
         <EmptyState
           variant="bare"
           icon={CheckCircle2}
@@ -317,92 +321,86 @@ function ListBody({
     />
   )
 
-  const entries = (list: Block['entries']): JSX.Element[] => {
-    const out: JSX.Element[] = []
-    let run: InboundMailSummaryView[] = []
-    const flush = () => {
-      if (run.length === 0) return
-      out.push(
-        <ul key={`run-${run[0].id}`} className="flex flex-col px-1" /* rows touch: two picked rows are one region, not two boxes */>
-          {run.map((mail) => row(mail))}
-        </ul>
-      )
-      run = []
-    }
-    for (const entry of list) {
-      if (entry.kind === 'mail') {
-        run.push(entry.mail)
-        continue
-      }
-      flush()
-      out.push(threadGroup(entry))
-    }
-    flush()
-    return out
-  }
+  const Rows = query === '' ? PresentRows : Fragment
+
+  const entries = (list: Block['entries']): JSX.Element[] => list.map((entry) => (entry.kind === 'mail' ? row(entry.mail) : threadGroup(entry)))
 
   const threadGroup = (section: Extract<ListSection, { kind: 'thread' }>): JSX.Element => (
-    <section key={`${section.threadId}:${section.mails[0]?.id ?? ''}`} className="[&:not(:first-child)]:pt-4 [&:not(:last-child)]:pb-4" aria-label={t('group.thread', { name: section.name, count: section.mails.length })} data-testid={`thread-group-${section.threadId}`}>
-      <div className="flex min-w-0 items-baseline gap-2 px-4 pb-1" title={t('group.thread', { name: section.name, count: section.mails.length })}>
-        <Mails className="text-muted-foreground size-3.5 shrink-0 self-center" aria-hidden />
-        <h4 className="min-w-0 truncate text-sm font-medium">{section.name}</h4>
-        <span className="text-muted-foreground shrink-0 text-xs">{t('group.threadMeta', { count: section.mails.length })}</span>
-      </div>
-      <ul className="flex flex-col px-1" data-testid="thread-group-rows">{section.mails.map((mail) => row(mail, section.name))}</ul>
-    </section>
+    <li key={section.threadId} data-thread="" className="[&:not(:first-child)]:pt-4 [&:not(:last-child)]:pb-4">
+      <section aria-label={t('group.thread', { name: section.name, count: section.mails.length })} data-testid={`thread-group-${section.threadId}`}>
+        <div className="flex min-w-0 items-baseline gap-2 px-4 pb-1" title={t('group.thread', { name: section.name, count: section.mails.length })}>
+          <Mails className="text-muted-foreground size-3.5 shrink-0 self-center" aria-hidden />
+          <h4 className="min-w-0 truncate text-sm font-medium">{section.name}</h4>
+          <span className="text-muted-foreground shrink-0 text-xs">
+            {t('group.threadMeta', { count: section.mails.length })}
+          </span>
+        </div>
+        <ul className="flex flex-col px-1" data-testid="thread-group-rows">
+          <Rows>{section.mails.map((mail) => row(mail, section.name))}</Rows>
+        </ul>
+      </section>
+    </li>
   )
 
   return (
     /* One rhythm: the gaps between sections, headings, threads and runs of rows are set here, never as a block's own padding. */
-    <div className="flex flex-col gap-8 pt-1 pb-3" data-testid="inbound-mail-sections">
-      {blocksOf(sections).map((block) => {
-        const head = block.head
-        if (head?.kind === 'quiet') {
+    <div key={status} className="arrives flex flex-col gap-8 pt-1 pb-3" data-testid="inbound-mail-sections">
+      <Rows>
+        {blocksOf(sections).map((block) => {
+          const head = block.head
+          if (head?.kind === 'quiet') {
+            return (
+              <Collapsible key={block.key} open={quietOpen} onOpenChange={onQuietOpenChange} asChild>
+                <section data-testid="quiet-group" className="flex flex-col gap-1">
+                  <CollapsibleTrigger
+                    className="text-muted-foreground hover:bg-hover flex w-full items-center gap-2 rounded-control px-4 py-2 text-left text-xs font-medium transition-colors duration-snap ease-out focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 motion-reduce:transition-none pointer-coarse:min-h-11"
+                    data-testid="quiet-group-toggle"
+                  >
+                    <ChevronDown className={cn('size-3.5 transition-transform duration-quick ease-out motion-reduce:transition-none', !quietOpen && '-rotate-90')} aria-hidden />
+                    {t('group.quiet')}
+                    <CountPill count={head.mails.length} tone="muted" />
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="flex flex-col gap-1">
+                    <p className="text-muted-foreground px-4 text-xs">{t('group.quietHint')}</p>
+                    <ul className="flex flex-col px-1">
+                      <Rows>{head.mails.map((mail) => row(mail))}</Rows>
+                    </ul>
+                  </CollapsibleContent>
+                </section>
+              </Collapsible>
+            )
+          }
+          if (!head)
+            return (
+              <ul key={block.key} className={ENTRIES}>
+                <Rows>{entries(block.entries)}</Rows>
+              </ul>
+            )
+          const ready = head.readiness === 'ready'
           return (
-            <Collapsible key={block.key} open={quietOpen} onOpenChange={onQuietOpenChange} asChild>
-              <section data-testid="quiet-group" className="flex flex-col gap-1">
-                <CollapsibleTrigger
-                  className="text-muted-foreground hover:bg-hover flex w-full items-center gap-2 rounded-control px-4 py-2 text-left text-xs font-medium transition-colors duration-snap ease-out focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 motion-reduce:transition-none pointer-coarse:min-h-11"
-                  data-testid="quiet-group-toggle"
-                >
-                  <ChevronDown className={cn('size-3.5 transition-transform duration-quick ease-out motion-reduce:transition-none', !quietOpen && '-rotate-90')} aria-hidden />
-                  {t('group.quiet')}
-                  {/* The count is the sections' muted pill: one way to write a count in the list. */}
-                  <CountPill count={head.mails.length} tone="muted" />
-                </CollapsibleTrigger>
-                <CollapsibleContent className="flex flex-col gap-1">
-                  <p className="text-muted-foreground px-4 text-xs">{t('group.quietHint')}</p>
-                  <ul className="flex flex-col px-1">{head.mails.map((mail) => row(mail))}</ul>
-                </CollapsibleContent>
-              </section>
-            </Collapsible>
-          )
-        }
-        if (!head) return <div key={block.key} className={ENTRIES}>{entries(block.entries)}</div>
-        const ready = head.readiness === 'ready'
-        return (
-          <div key={block.key} className="flex flex-col gap-3">
-            <div
-              id={ready ? INBOUND_MAIL_READY_ANCHOR : undefined}
-              data-readiness={head.readiness}
-              className="flex scroll-mt-2 flex-col gap-1 px-4"
-              data-testid={`readiness-${head.readiness}`}
-            >
-              <div className="flex min-h-8 items-center justify-between gap-2" /* one height with its press or without */>
-                {/* What „Ablagebereit“ means is the label's hover, not a second line over every list. */}
-                {/* The count is the tabs' muted pill, not brackets: one way to write a count on the page. */}
-                {/* A section outranks a thread: 13px in ink here, the thread's line 12px muted. */}
-                <SectionLabel as="h3" title={ready ? t('readiness.readyHint') : undefined} className="text-foreground flex items-center gap-1.5 !text-[length:var(--text-section)] !leading-6 !font-semibold">
-                  {t(`readiness.${head.readiness}`)}
-                  <CountPill count={head.mails.length} tone="muted" />
-                </SectionLabel>
+            <div key={block.key} className="flex flex-col gap-3">
+              <div
+                id={ready ? INBOUND_MAIL_READY_ANCHOR : undefined}
+                data-readiness={head.readiness}
+                className="flex scroll-mt-2 flex-col gap-1 px-4"
+                data-testid={`readiness-${head.readiness}`}
+              >
+                <div className="flex min-h-8 items-center justify-between gap-2" /* one height with its press or without */>
+                  {/* What „Ablagebereit“ means is the label's hover, not a second line over every list. */}
+                  <SectionLabel as="h3" title={ready ? t('readiness.readyHint') : undefined} className="text-foreground flex items-center gap-1.5 !text-[length:var(--text-section)] !leading-6 !font-semibold">
+                    {t(`readiness.${head.readiness}`)}
+                    <CountPill count={head.mails.length} tone="muted" />
+                  </SectionLabel>
+                </div>
+                {head.readiness === 'others' && <p className="text-muted-foreground text-xs">{t('readiness.othersHint')}</p>}
               </div>
-              {head.readiness === 'others' && <p className="text-muted-foreground text-xs">{t('readiness.othersHint')}</p>}
+              <ul className={ENTRIES}>
+                <Rows>{entries(block.entries)}</Rows>
+              </ul>
             </div>
-            <div className={ENTRIES}>{entries(block.entries)}</div>
-          </div>
-        )
-      })}
+          )
+        })}
+      </Rows>
       {loadMore && <div className="flex justify-center px-3">{loadMore}</div>}
     </div>
   )

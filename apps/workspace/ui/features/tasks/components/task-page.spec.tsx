@@ -286,3 +286,42 @@ test('a run started elsewhere reaches the open page', async () => {
   })
   expect(screen.getAllByTestId('run-ledger-row')).toHaveLength(2)
 })
+
+describe('the run list holds its place', () => {
+  const listed = () =>
+    render(
+      <TaskPage
+        projectId="p1"
+        task={task}
+        lastRun={null}
+        lastGroundedRun={null}
+        canManage
+        canPin
+        onChanged={() => {}}
+        onDelete={() => {}}
+        onChangeInChat={() => {}}
+        onEdit={() => {}}
+        onRan={() => {}}
+        onBack={back}
+      />,
+    )
+
+  test('a task that never ran waits in the room of its one line, not in rows', () => {
+    listJobRuns.mockReturnValue(new Promise(() => {}))
+    listed()
+    const region = screen.getByRole('region', { name: 'Runs' })
+    expect(within(region).getByText(/not run yet/i)).toHaveClass('invisible')
+    expect(region.querySelector('[data-slot="skeleton"]')).toBeNull()
+  })
+
+  test('a run started here reloads the list without taking its rows away', async () => {
+    runJob.mockResolvedValue({ status: 'queued' })
+    await renderPage([run()])
+    listJobRuns.mockReturnValue(new Promise(() => {}))
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('task-page-run'))
+    })
+    expect(listJobRuns).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId('run-ledger-row')).toBeInTheDocument()
+  })
+})

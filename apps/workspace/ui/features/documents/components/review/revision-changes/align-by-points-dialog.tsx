@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { AlignByPointsRequest } from '@/lib/drawing-reviews/changes-wire'
 import { openPageSource } from '../../revision-compare/lib/page-source'
@@ -50,7 +51,7 @@ function PickPane({
         <span className="font-medium">{label}</span>
         <span className="text-muted-foreground">{t('review.revisionChanges.align.picked', { count: points.length })}</span>
       </figcaption>
-      <div className="bg-desk border-border relative overflow-hidden rounded-[6px] border" style={{ width: PANE_WIDTH, maxWidth: '100%' }}>
+      <div className="bg-desk ring-border relative overflow-hidden rounded-[6px] ring-1" style={{ width: PANE_WIDTH, maxWidth: '100%' }}>
         {state.status === 'failed' || state.status === 'not-comparable' ? (
           <p className="text-muted-foreground p-4 text-xs">{t('review.revisionChanges.align.loadFailed')}</p>
         ) : source && size ? (
@@ -67,7 +68,7 @@ function PickPane({
               <span
                 key={index}
                 aria-hidden
-                className="bg-foreground text-background pointer-events-none absolute flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-[11px] font-medium ring-2 ring-white"
+                className="bg-paper-ink text-paper-ink-foreground ring-paper-ink-foreground pointer-events-none absolute flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-[11px] font-medium ring-2"
                 style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
               >
                 {index + 1}
@@ -124,14 +125,15 @@ export function AlignByPointsDialog({
       setState('failed')
     }
   }
+  useBackCloses(open, () => onOpenChange(false))
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl" data-testid="align-by-points-dialog">
+      <DialogContent className="sm:max-w-3xl" data-testid="align-by-points-dialog">
         <DialogHeader>
           <DialogTitle>{t('review.revisionChanges.align.title')}</DialogTitle>
           <DialogDescription>{t('review.revisionChanges.align.step')}</DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-4 sm:flex-row">
+        <div className="flex flex-col gap-4 md:flex-row">
           <PickPane
             file={older}
             page={page}

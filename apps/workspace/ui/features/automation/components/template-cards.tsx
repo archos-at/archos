@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { LoadError } from '@/components/ui/load-error'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useHeightGlide } from '@/components/motion/height-glide'
+import { MovingRows } from '@/components/motion/moving-rows'
 import { useSwapFade } from '@/hooks/use-swap-fade'
 import { useTranslations } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
@@ -54,18 +55,13 @@ export function TemplateCards({
   const builtin = shown.filter((template) => template.source === 'builtin')
   const office = shown.filter((template) => template.source === 'office')
   const contentRef = useRef<HTMLDivElement>(null)
-  const filterRef = useRef<HTMLDivElement>(null)
   const stateKey = failed ? 'failed' : templates === null ? 'loading' : 'ready'
-  const swapKey = `${stateKey}:${filter}:${shown.length}`
-  useSwapFade(contentRef, swapKey)
-  useHeightGlide(contentRef, swapKey)
-  const filterKey = `${stateKey}:${present.join('|')}`
-  useSwapFade(filterRef, filterKey)
-  useHeightGlide(filterRef, filterKey)
+  useSwapFade(contentRef, `${stateKey}:${filter}`)
+  useHeightGlide(contentRef, `${stateKey}:${filter}:${shown.length}`)
 
   return (
     <div className="listing-container @container/templates flex flex-col gap-8 px-4 pb-8 pt-6 md:px-8">
-      <div ref={filterRef} className="-mx-4 flex gap-2 overflow-x-auto px-4 *:shrink-0 md:mx-0 md:flex-wrap md:px-0" role="group" aria-label={t('recommended.filterLabel')}>
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 *:arrives *:shrink-0 md:mx-0 md:flex-wrap md:px-0" role="group" aria-label={t('recommended.filterLabel')}>
         <FilterChip
           label={t('recommended.all')}
           active={filter === 'all'}
@@ -91,6 +87,8 @@ export function TemplateCards({
         ) : (
           <>
             <TemplateSection
+              key={`builtin:${filter}`}
+              order={builtin.map((template) => template.id).join('|')}
               heading={t('recommended.builtinHeading')}
               hint={t('recommended.builtinHint')}
               testId="recommended-builtin"
@@ -110,6 +108,8 @@ export function TemplateCards({
             </TemplateSection>
 
             <TemplateSection
+              key={`office:${filter}`}
+              order={office.map((template) => template.id).join('|')}
               heading={t('recommended.officeHeading')}
               hint={t('recommended.officeHint')}
               testId="recommended-office"
@@ -149,20 +149,25 @@ function TemplateSection({
   heading,
   hint,
   testId,
+  order,
   children,
 }: {
+  order: string
   heading: string
   hint: string
   testId: string
   children: React.ReactNode
 }): JSX.Element {
+  const cardsRef = useRef<HTMLDivElement>(null)
   return (
     <section className="flex flex-col gap-3" aria-label={heading} data-testid={testId}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="text-section">{heading}</h2>
         <span className="text-meta text-muted-foreground">{hint}</span>
       </div>
-      <div className={TEMPLATE_GRID}>{children}</div>
+      <MovingRows listRef={cardsRef} order={order}>
+        <div ref={cardsRef} className={TEMPLATE_GRID}>{children}</div>
+      </MovingRows>
     </section>
   )
 }
@@ -229,14 +234,19 @@ function TemplateCard({
 
 function TemplateCardsSkeleton(): JSX.Element {
   return (
-    <div className={TEMPLATE_GRID} aria-hidden="true">
-      {[0, 1, 2].map((key) => (
-        <div key={key} className="bg-sheet rounded-lg p-4 shadow-sm">
-          <Skeleton className="h-4 w-2/5" />
-          <Skeleton className="mt-3 h-3.5 w-4/5" />
-          <Skeleton className="mt-6 h-3.5 w-3/5" />
-        </div>
-      ))}
+    <div className="flex flex-col gap-3" aria-hidden="true">
+      <div className="flex h-6 items-center">
+        <Skeleton className="h-4 w-40" />
+      </div>
+      <div className={TEMPLATE_GRID}>
+        {[0, 1, 2].map((key) => (
+          <div key={key} className="bg-sheet min-h-35 rounded-lg p-4 shadow-sm">
+            <Skeleton className="h-4 w-2/5" />
+            <Skeleton className="mt-3 h-3.5 w-4/5" />
+            <Skeleton className="mt-6 h-3.5 w-3/5" />
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

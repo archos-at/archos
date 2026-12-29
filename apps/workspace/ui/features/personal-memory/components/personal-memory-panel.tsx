@@ -207,22 +207,24 @@ export function PersonalMemoryPanel(): JSX.Element {
       <MemoryNoteItem data-testid="personal-memory-note">
         <ItemContent>
           {isEditing ? (
-            <MemoryNoteEditor
-              id={`personal-memory-edit-${note.id}`}
-              label={t('editLabel')}
-              value={editDraft}
-              onChange={(value) => {
-                setEditDraft(value)
-                setEditError(null)
-              }}
-              onSave={() => void submitEdit(note)}
-              onCancel={() => setEditingId(null)}
-              busy={busy}
-              saveLabel={t('save')}
-              cancelLabel={t('cancel')}
-              error={editError}
-              maxLength={PERSONAL_MEMORY_MAX_CONTENT_CHARS}
-            />
+            <div className="animate-arrive">
+              <MemoryNoteEditor
+                id={`personal-memory-edit-${note.id}`}
+                label={t('editLabel')}
+                value={editDraft}
+                onChange={(value) => {
+                  setEditDraft(value)
+                  setEditError(null)
+                }}
+                onSave={() => void submitEdit(note)}
+                onCancel={() => setEditingId(null)}
+                busy={busy}
+                saveLabel={t('save')}
+                cancelLabel={t('cancel')}
+                error={editError}
+                maxLength={PERSONAL_MEMORY_MAX_CONTENT_CHARS}
+              />
+            </div>
           ) : (
             <>
               <MemoryNoteText pinned={note.pinned} pinnedLabel={t('pinned')}>
@@ -372,11 +374,13 @@ export function PersonalMemoryPanel(): JSX.Element {
       {!loadFailed && notes === null && <MemoryListSkeleton />}
 
       {!loadFailed && notes !== null && notes.length === 0 && (
-        <EmptyState icon={Brain} title={t('emptyTitle')} description={t('emptyDescription')} />
+        <EmptyState icon={Brain} title={t('emptyTitle')} description={t('emptyDescription')} className="animate-arrive" />
       )}
 
       {!loadFailed && notes !== null && notes.length > 0 && (
-        <TopicFolders items={notes} topics={topics} renderItem={renderNote} renderTopicActions={renderTopicActions} />
+        <div className="animate-arrive">
+          <TopicFolders items={notes} topics={topics} renderItem={renderNote} renderTopicActions={renderTopicActions} />
+        </div>
       )}
 
       {/* Under the list it empties, and quiet: tonal like „Notiz hinzufügen“, its

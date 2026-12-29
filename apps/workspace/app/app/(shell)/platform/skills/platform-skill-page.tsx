@@ -208,7 +208,7 @@ export function PlatformSkillPage({ skillId }: { skillId: string }): JSX.Element
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
       {dirty ? (
-        <span className="text-meta text-muted-foreground" data-testid="skill-unsaved">
+        <span className="arrives text-meta text-muted-foreground" data-testid="skill-unsaved">
           {t('skills.page.unsaved')}
         </span>
       ) : null}
@@ -320,7 +320,9 @@ export function PlatformSkillPage({ skillId }: { skillId: string }): JSX.Element
               aria-label={t('skills.publishAria', { name: meta.name })}
               onCheckedChange={(next) => (next ? setConfirmPublish(true) : void patchMeta({ published: false }))}
             />
-            <span className="text-name">{meta.published ? t('skills.publishLabel') : t('skills.draft')}</span>
+            <span className="text-name">
+              {meta.published ? t('skills.publishLabel') : t('skills.draft')}
+            </span>
           </div>
         </div>
       </section>
@@ -348,10 +350,14 @@ export function PlatformSkillPage({ skillId }: { skillId: string }): JSX.Element
           </p>
         ) : null}
       </Arrival>
-      <SkillFileProblems
-        problems={folderWide.map(({ path, message }) => (path ? `${path}: ${message}` : message))}
-        testId="skill-folder-problems"
-      />
+      <Arrival>
+        {folderWide.length > 0 ? (
+          <SkillFileProblems
+            problems={folderWide.map(({ path, message }) => (path ? `${path}: ${message}` : message))}
+            testId="skill-folder-problems"
+          />
+        ) : null}
+      </Arrival>
 
       <div className="flex flex-col gap-6 md:flex-row md:items-start">
         <aside className="bg-sheet shadow-sm flex flex-col gap-2 rounded-lg p-2 md:w-64 md:shrink-0">

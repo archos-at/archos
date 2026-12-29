@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Check, ChevronDown, LayoutGrid, Plus, Settings } from 'lucide-react'
 
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
 import { Command, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
@@ -54,6 +55,9 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed, besideOf
   const [recentIds, setRecentIds] = React.useState<string[]>([])
   const inputRef = React.useRef<HTMLInputElement>(null)
   const commandRef = React.useRef<HTMLDivElement>(null)
+  const [listElement, setListElement] = React.useState<HTMLDivElement | null>(null)
+  const listRef = React.useMemo(() => ({ current: listElement }), [listElement])
+  useHeightGlide(listRef, expanded)
   const sections = switcherSections(projects, activeProjectId, recentIds, query)
   const listed =
     sections.kind === 'search' ? sections.matches : expanded ? sections.all : sections.shortlist
@@ -200,7 +204,7 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed, besideOf
         ) : (
           <>
             <span data-rail-wide="" className="flex min-w-0">
-              <MiddleTruncate text={name} tail={10} />
+              <SwitcherName name={name} />
             </span>
             <ChevronDown data-rail-wide="" className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
           </>
@@ -261,7 +265,7 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed, besideOf
             {listHeading}
           </p>
           <CommandList asChild className="max-h-[min(24rem,60dvh)] p-0">
-            <ProjectGrid aria-label={listHeading}>
+            <ProjectGrid ref={setListElement} aria-label={listHeading}>
               <div className="flex flex-col px-1.5 pb-1.5" role="presentation">
                 {listed.map(item)}
                 {listed.length === 0 && sections.kind === 'search' && (
@@ -315,6 +319,16 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed, besideOf
         )}
       </PopoverContent>
     </Popover>
+  )
+}
+
+function SwitcherName({ name }: { name: string }): React.JSX.Element {
+  const [shown, setShown] = React.useState({ name, swapped: false })
+  if (shown.name !== name) setShown({ name, swapped: true })
+  return (
+    <span key={name} className={cn('flex min-w-0', shown.swapped && 'animate-text-lands')}>
+      <MiddleTruncate text={name} tail={10} />
+    </span>
   )
 }
 

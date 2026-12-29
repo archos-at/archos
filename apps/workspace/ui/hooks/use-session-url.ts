@@ -3,6 +3,9 @@
 import { useEffect, useCallback, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useSearchParams, usePathname } from 'next/navigation'
+import { toast } from 'sonner'
+import { useTranslations } from '@/i18n'
+import { chatCopy } from '@/i18n/namespaces/chat'
 import { useChatStore } from '@/features/chat/store'
 import { chatToReopen } from '@/features/chat/lib/resume-session'
 import { linkedSession } from '@/features/chat/stores/server-sides'
@@ -32,6 +35,7 @@ function toReopenOnThisSide(state: Parameters<typeof chatToReopen>[0] & { projec
 }
 
 export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSessionUrlReturn {
+  const t = useTranslations(chatCopy)
   const pathname = usePathname() ?? '/'
   const searchParams = useSearchParams()
 
@@ -104,6 +108,18 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
     scopeIsThePage,
     newChatRequested,
   ])
+
+  const openedHere = useRef<string | null>(null)
+  useEffect(() => {
+    if (linkedId && (currentConversationId === linkedId || getUserConversations().some((c) => c.id === linkedId))) openedHere.current = linkedId
+    else if (openedHere.current !== linkedId) openedHere.current = null
+    if (!isAuthenticated || !currentUserId || !searchParams || !linkedId || linked !== 'gone') return
+    if (newChatRequested || !scopeIsThePage || openedHere.current === linkedId) return
+    toast.error(t('connection.linkedChatGone'), { id: 'chat-link-gone' })
+    const params = new URLSearchParams(searchParams.toString())
+    params.delete('session')
+    replaceUrlWithoutServerRender(pathname, params)
+  }, [isAuthenticated, currentUserId, linkedId, linked, newChatRequested, scopeIsThePage, currentConversationId, searchParams, pathname, conversationIds, getUserConversations, t])
 
   useEffect(() => {
     if (!isAuthenticated || !currentUserId || !searchParams || !pathname || !initialSyncDone)

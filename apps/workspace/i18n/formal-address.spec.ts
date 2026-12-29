@@ -39,11 +39,19 @@ function leaves(node: unknown, path: string, found: Array<[string, string]> = []
   return found
 }
 
+/** What the person says to the agent, which they call du. */
+const SAID_TO_THE_AGENT = /\.ask$|^chat\.thinking\.continuePrompt$/
+
 const officeWords = OFFICE_NAMESPACES.flatMap((namespace) => leaves(de[namespace], namespace))
 
 describe('the office is addressed formally', () => {
   it('never says du or ihr to the reader', () => {
     expect(officeWords.filter(([, text]) => INFORMAL.test(text)).map(([path]) => path)).toEqual([])
+  })
+
+  it('never says du to the reader anywhere else either', () => {
+    const informal = leaves(de, '').filter(([path, text]) => !SAID_TO_THE_AGENT.test(path) && INFORMAL.test(text))
+    expect(informal.map(([path]) => path)).toEqual([])
   })
 
   it('writes ihr in small letters only for a person or thing named before it', () => {

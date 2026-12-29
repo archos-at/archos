@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
 import Link from 'next/link'
 import { Plug, Plus, RotateCw, Settings2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -88,6 +88,7 @@ function UnusableConnector({ connector }: { connector: ConnectorView }): JSX.Ele
 
 function ConnectorEntries({ conversationId, read, load }: { conversationId: ConversationId } & ReturnType<typeof useChatConnectors>): JSX.Element {
   const t = useTranslations(connectorChatCopy)
+  const [waited] = useState(read.status === 'loading')
   if (read.status === 'loading') {
     return (
       <p role="status" className="text-muted-foreground px-2.5 py-1.5 text-sm">
@@ -117,7 +118,7 @@ function ConnectorEntries({ conversationId, read, load }: { conversationId: Conv
   const none = connectors.length === 0 && mayAddOwn
   const PageIcon = none ? Plus : Settings2
   return (
-    <>
+    <div className={cn(waited && 'animate-arrive motion-reduce:animate-none')}>
       {connectors.map((connector) =>
         connector.status === 'signed_in' && !connector.paused ? (
           <ConnectorSwitch key={connector.id} connector={connector} conversationId={conversationId} />
@@ -132,7 +133,7 @@ function ConnectorEntries({ conversationId, read, load }: { conversationId: Conv
           {t(none ? 'menu.add' : 'menu.manage')}
         </Link>
       </DropdownMenuItem>
-    </>
+    </div>
   )
 }
 

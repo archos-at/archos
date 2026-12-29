@@ -135,7 +135,9 @@ export function HtmlViewDialog({
               disabled={mode !== 'view'}
               onClick={() => setZoom(1)}
             >
-              {percent} %
+              <span>
+                {percent} %
+              </span>
             </Button>
             <Button
               variant="ghost"
@@ -191,7 +193,7 @@ export function HtmlViewDialog({
               )}
             </div>
           ) : (
-            <div className="h-full overflow-auto" tabIndex={0} data-testid="html-view-source">
+            <div className="animate-arrive h-full overflow-auto" tabIndex={0} data-testid="html-view-source">
               {shownSource !== null ? (
                 <CodeBlock value={shownSource} language="html" />
               ) : (

@@ -130,6 +130,7 @@ export function TaskPage({
           onRepeat={repeat}
           onLoaded={onLedgerLoaded}
           latestKnown={lastProjectRun}
+          neverRan={task.lastRunAt === null && lastProjectRun === null}
         />
       </section>
 

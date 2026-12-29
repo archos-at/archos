@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type JSX } from 'react'
+import { useState, type JSX, type Ref } from 'react'
 import Link from 'next/link'
 import { AlertTriangle, Laptop, MonitorOff } from 'lucide-react'
 import { CAD_PLACES } from '@/components/shell/cad-places'
@@ -30,6 +30,7 @@ import { LinkedModelRow } from './linked-model-row'
 import { HostPairing } from './pairing'
 import { PlaceLink, usePlaceName } from './place-link'
 import { Arrival } from '@/components/motion/height-arrival'
+import { PresentRows } from '@/components/motion/presence-list'
 
 /** The machines whose CAD program may answer for this person: connect one, cut one off. */
 export function CadConnectionCard({ managesOffice = false }: { managesOffice?: boolean }): JSX.Element {
@@ -72,7 +73,9 @@ export function CadConnectionCard({ managesOffice = false }: { managesOffice?: b
           {nameOf('ownComputers')}
         </CardTitle>
         <CardDescription>
-          {devices.length === 0 ? t('connect.description') : t('connect.onlyYours')}
+          <span key={devices.length === 0 ? 'none' : 'some'} className={cn(data !== null && 'arrives')}>
+            {devices.length === 0 ? t('connect.description') : t('connect.onlyYours')}
+          </span>
           {managesOffice && (
             <>
               {' '}
@@ -82,55 +85,62 @@ export function CadConnectionCard({ managesOffice = false }: { managesOffice?: b
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
-        {(devices.length > 0 || data === null || refusal !== null) && (
-        <section className="flex flex-col gap-2">
-          <SectionLabel as="h3">{t('connect.devices')}</SectionLabel>
-          <Arrival>
-            {refusal && (
-              <p role="alert" className="text-destructive text-sm">
-                {t(`problems.${refusal}`)}
-              </p>
+        <Arrival>
+          {(devices.length > 0 || (data === null && problem) || refusal !== null) && (
+          <section className="flex flex-col gap-2">
+            <SectionLabel as="h3">{t('connect.devices')}</SectionLabel>
+            <Arrival>
+              {refusal && (
+                <p role="alert" className="text-destructive text-sm">
+                  {t(`problems.${refusal}`)}
+                </p>
+              )}
+            </Arrival>
+            {data === null && problem ? (
+              <LoadError
+                title={t('station.failedTitle')}
+                description={t(`problems.${problem}`)}
+                onRetry={reload}
+              />
+            ) : (
+              <ul className="arrives flex flex-col">
+                <PresentRows>
+                  {devices.map((device) => (
+                    <DeviceRow
+                      key={device.id}
+                      device={device}
+                      onDisconnect={() => setLeaving({ id: device.id, computer: said(device).title, person: null })}
+                    />
+                  ))}
+                </PresentRows>
+              </ul>
             )}
-          </Arrival>
-          {data === null && problem ? (
-            <LoadError
-              title={t('station.failedTitle')}
-              description={t(`problems.${problem}`)}
-              onRetry={reload}
-            />
-          ) : data === null ? (
-            <Skeleton className="h-14 w-full" />
-          ) : (
-            <ul className="flex flex-col">
-              {devices.map((device) => (
-                <DeviceRow
-                  key={device.id}
-                  device={device}
-                  onDisconnect={() => setLeaving({ id: device.id, computer: said(device).title, person: null })}
-                />
-              ))}
-            </ul>
-          )}
-        </section>
-        )}
-        {linked.length > 0 && (
-          <section ref={copyingArrival} id={OWN_COPYING_ANCHOR} className="flex scroll-mt-6 flex-col gap-2">
-            <SectionLabel as="h3">{nameOf('ownCopying')}</SectionLabel>
-            <ul className="flex flex-col">
-              {linked.map((model) => (
-                <LinkedModelRow
-                  key={model.projectKey}
-                  model={model}
-                  sharesModels={data?.sharesModels ?? false}
-                  onChanged={reload}
-                  onUnlink={() => unlink(model)}
-                />
-              ))}
-            </ul>
           </section>
-        )}
+          )}
+        </Arrival>
+        <Arrival>
+          {linked.length > 0 && (
+            <section ref={copyingArrival} id={OWN_COPYING_ANCHOR} className="arrives flex scroll-mt-6 flex-col gap-2">
+              <SectionLabel as="h3">{nameOf('ownCopying')}</SectionLabel>
+              <ul className="flex flex-col">
+                <PresentRows>
+                  {linked.map((model) => (
+                    <LinkedModelRow
+                      key={model.projectKey}
+                      model={model}
+                      sharesModels={data?.sharesModels ?? false}
+                      onChanged={reload}
+                      onUnlink={() => unlink(model)}
+                    />
+                  ))}
+                </PresentRows>
+              </ul>
+            </section>
+          )}
+        </Arrival>
+        {data === null && !problem && !offersHost && <Skeleton className="rounded-control h-9 w-44 self-start pointer-coarse:h-11" />}
         {(offersHost || (data !== null && !(host.inside && devices.length > 0))) && (
-        <section className="flex flex-col gap-3">
+        <section className="arrives flex flex-col gap-3">
           {offersHost ? (
             <HostPairing />
           ) : (
@@ -147,9 +157,11 @@ export function CadConnectionCard({ managesOffice = false }: { managesOffice?: b
           )}
         </section>
         )}
-        {(devices.length > 0 || host.inside) && (
-          <OnThisComputer systems={installedOn} versions={devices.flatMap((device) => (device.version ? [{ computer: said(device).title, version: device.version }] : []))} />
-        )}
+        <Arrival>
+          {(devices.length > 0 || host.inside) && (
+            <OnThisComputer systems={installedOn} versions={devices.flatMap((device) => (device.version ? [{ computer: said(device).title, version: device.version }] : []))} />
+          )}
+        </Arrival>
       </CardContent>
       <EndConnectionDialog leaving={leaving} onClose={() => setLeaving(null)} onEnd={disconnect} />
     </Card>
@@ -173,7 +185,7 @@ function OnThisComputer({ systems, versions }: { systems: ReadonlySet<string | n
     <section
       ref={useArrival<HTMLElement>(OWN_INSTALLATION_ANCHOR)}
       id={OWN_INSTALLATION_ANCHOR}
-      className="flex scroll-mt-6 flex-col gap-2"
+      className="arrives flex scroll-mt-6 flex-col gap-2"
       data-testid="cad-about"
     >
       <SectionLabel as="h3">{nameOf('ownInstallation')}</SectionLabel>
@@ -190,9 +202,11 @@ function OnThisComputer({ systems, versions }: { systems: ReadonlySet<string | n
 }
 
 function DeviceRow({
+  ref,
   device,
   onDisconnect,
 }: {
+  ref?: Ref<HTMLLIElement>
   device: CadDeviceView
   onDisconnect: () => void
 }): JSX.Element {
@@ -201,7 +215,7 @@ function DeviceRow({
   const { title, beside } = useComputerSaid()(device)
   const state = !device.live ? 'away' : device.problems.length > 0 ? 'trouble' : 'live'
   return (
-    <li className={cn(ROW_HAIRLINE, 'flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-2')} data-state={state}>
+    <li ref={ref} className={cn(ROW_HAIRLINE, 'flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-2')} data-state={state}>
       <div className="min-w-48 flex-1">
         <p className="text-name [overflow-wrap:anywhere]">{title}</p>
         {beside && <p className="text-meta text-muted-foreground [overflow-wrap:anywhere]">{beside}</p>}

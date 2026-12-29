@@ -1,15 +1,17 @@
 'use client'
 
 import { type FC, useId, useState } from 'react'
-import { ChevronDown, ChevronUp, AlertTriangle, XCircle, X, RotateCw } from 'lucide-react'
+import { ChevronDown, AlertTriangle, XCircle, X, RotateCw } from 'lucide-react'
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { AnimatePresence } from '@/components/motion'
 import { HeightArrival } from '@/components/motion/height-arrival'
+import { TextSwap } from '@/components/motion/text-swap'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { formatTime } from '@/shared/utils/format-time'
+import { cn } from '@/lib/utils'
 import type { ErrorCode } from '../types'
 import { getErrorMeta } from '../lib/error-registry'
 
@@ -46,7 +48,7 @@ export const ErrorBanner: FC<ErrorBannerProps> = ({
   const StatusIcon = errorMeta.status === 'error' ? XCircle : AlertTriangle
 
   return (
-    <div className="flex w-full flex-col gap-1">
+    <div data-opens-in-view className="flex w-full flex-col gap-1">
       <Alert variant={variant} className="relative">
         <StatusIcon />
         <AlertTitle>{displayTitle}</AlertTitle>
@@ -63,12 +65,11 @@ export const ErrorBanner: FC<ErrorBannerProps> = ({
                   aria-controls={detailsId}
                   className="inline-flex cursor-pointer items-center gap-1 rounded-control border-none bg-transparent p-0 text-xs font-medium no-underline focus-visible:ring-2 focus-visible:ring-ring/60"
                 >
-                  {isExpanded ? t('error.hideDetails') : t('error.showDetails')}
-                  {isExpanded ? (
-                    <ChevronUp className="size-3" aria-hidden="true" />
-                  ) : (
-                    <ChevronDown className="size-3" aria-hidden="true" />
-                  )}
+                  <TextSwap>{isExpanded ? t('error.hideDetails') : t('error.showDetails')}</TextSwap>
+                  <ChevronDown
+                    className={cn('duration-quick size-3 transition-transform ease-out motion-reduce:transition-none', isExpanded && 'rotate-180')}
+                    aria-hidden="true"
+                  />
                 </button>
               </>
             )}

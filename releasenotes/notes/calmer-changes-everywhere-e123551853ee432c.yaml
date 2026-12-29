@@ -1,0 +1,29 @@
+---
+# area: general
+# date: 2026-12-29
+improvements:
+  - >
+    A document or page you close fades back into the list it came from, and
+    changing pages, folders and tabs no longer blinks through an empty screen.
+  - >
+    The app moves less on its own. Titles, numbers and search results are
+    simply there; something moves only as the answer to what you pressed.
+  - >
+    Notices stand at the top of the window and no longer cover the buttons of
+    the page. They wait while your pointer rests on them, and they say what you
+    can do next.
+  - >
+    Enter saves in every form of the organization and project settings.
+  - >
+    Details, sources and feedback under an answer open in full view instead of
+    behind the message field.
+fixes:
+  - >
+    A link to a folder, document or chat that no longer exists says so. The
+    file page used to stop with an error.
+  - >
+    A quick double press no longer closes a menu or window you have just
+    opened, and the keyboard returns to where you were when a window closes.
+  - >
+    A building model opens in the floor plan straight away, and the plan keeps
+    its place when you open the properties.

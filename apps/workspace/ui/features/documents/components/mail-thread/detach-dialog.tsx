@@ -173,28 +173,30 @@ export function DetachDialog({ open, onOpenChange, projectId, thread, entry, fol
                     {t('detach.toExisting')}
                   </Label>
                 </div>
-                {mode === 'existing' && (
-                  <div className="pb-1 pl-6">
-                    {targets.kind === 'loading' ? (
-                      <p className="text-muted-foreground text-xs" role="status">
-                        {t('detach.loadingTargets')}
-                      </p>
-                    ) : (
-                      <Select value={threadId} onValueChange={setThreadId}>
-                        <SelectTrigger aria-label={t('detach.existing')} className="w-full pointer-coarse:text-base" data-testid="mail-thread-detach-target">
-                          <SelectValue placeholder={t('detach.choose')} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {threads.map((candidate) => (
-                            <SelectItem key={candidate.id} value={candidate.id} className="[overflow-wrap:anywhere]">
-                              {candidate.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  </div>
-                )}
+                <Arrival>
+                  {mode === 'existing' && (
+                    <div className="flex min-h-10 flex-col justify-center pb-1 pl-6 pointer-coarse:min-h-12">
+                      {targets.kind === 'loading' ? (
+                        <p className="text-muted-foreground text-xs" role="status">
+                          {t('detach.loadingTargets')}
+                        </p>
+                      ) : (
+                        <Select value={threadId} onValueChange={setThreadId}>
+                          <SelectTrigger aria-label={t('detach.existing')} className="w-full pointer-coarse:text-base" data-testid="mail-thread-detach-target">
+                            <SelectValue placeholder={t('detach.choose')} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {threads.map((candidate) => (
+                              <SelectItem key={candidate.id} value={candidate.id} className="[overflow-wrap:anywhere]">
+                                {candidate.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </div>
+                  )}
+                </Arrival>
                 {noOther && targets.kind === 'ready' && <p className="text-muted-foreground pl-6 text-xs">{t('detach.noOther')}</p>}
                 <div className="flex min-h-8 items-center gap-2 pointer-coarse:min-h-11">
                   <RadioGroupItem id={`${id}-new`} value="new" />
@@ -202,25 +204,27 @@ export function DetachDialog({ open, onOpenChange, projectId, thread, entry, fol
                     {t('detach.toNew')}
                   </Label>
                 </div>
-                {mode === 'new' && (
-                  <Field className="pl-6">
-                    <FieldLabel htmlFor={`${id}-name`}>{t('detach.name')}</FieldLabel>
-                    <Input
-                      id={`${id}-name`}
-                      value={name}
-                      maxLength={NEW_THREAD_NAME_MAX}
-                      onChange={(event) => setName(event.target.value)}
-                      autoComplete="off"
-                      enterKeyHint="done"
-                      className="pointer-coarse:text-base"
-                      aria-describedby={`${id}-name-hint`}
-                      data-testid="mail-thread-detach-name"
-                    />
-                    <p id={`${id}-name-hint`} className="text-muted-foreground text-xs">
-                      {t('detach.nameHint')}
-                    </p>
-                  </Field>
-                )}
+                <Arrival>
+                  {mode === 'new' && (
+                    <Field className="pl-6">
+                      <FieldLabel htmlFor={`${id}-name`}>{t('detach.name')}</FieldLabel>
+                      <Input
+                        id={`${id}-name`}
+                        value={name}
+                        maxLength={NEW_THREAD_NAME_MAX}
+                        onChange={(event) => setName(event.target.value)}
+                        autoComplete="off"
+                        enterKeyHint="done"
+                        className="pointer-coarse:text-base"
+                        aria-describedby={`${id}-name-hint`}
+                        data-testid="mail-thread-detach-name"
+                      />
+                      <p id={`${id}-name-hint`} className="text-muted-foreground text-xs">
+                        {t('detach.nameHint')}
+                      </p>
+                    </Field>
+                  )}
+                </Arrival>
               </RadioGroup>
             </fieldset>
 

@@ -11,8 +11,8 @@ export default async function OrganizationStoragePage(): Promise<JSX.Element> {
     const t = await getTranslations(organizationCopy)
 
     return (
-      <div className="flex flex-col gap-6">
-        <PageHeader title={t('sections.storage.title')} subtitle={t('sections.storage.subtitle')} />
+      <div className="flex flex-col gap-6" data-after-placeholder="">
+        <PageHeader titleClassName="transition-none!" title={t('sections.storage.title')} subtitle={t('sections.storage.subtitle')} />
 
         <Card>
           <CardContent>

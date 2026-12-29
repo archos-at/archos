@@ -4,7 +4,6 @@ import type { JSX } from 'react'
 import { ArrowRight, Boxes } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import { ModelOpenLink } from '../model-open-link'
@@ -67,7 +66,7 @@ export function IfcElementCard({
       {!model ? (
         <NoModel isLoading={modelsLoading} error={modelsError} ambiguous={ambiguous} notReady={notReady} />
       ) : isLoading ? (
-        <Spinner size="sm" />
+        <NoModel isLoading />
       ) : error ? (
         <p className="text-sm text-destructive">{t('properties.loadFailed')}</p>
       ) : !element ? (

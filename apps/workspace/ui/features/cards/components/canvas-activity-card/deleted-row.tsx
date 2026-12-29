@@ -1,6 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { CommentPin } from '@/components/ui/comment-pin'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -43,10 +44,14 @@ export function DeletedRow({
           {item.body}
         </ClampedText>
         <UndoMessages notice={serverUndo.notice} error={serverUndo.error} />
-        {change?.canUndo && !undone && (
-          <div className="pt-1">
-            <UndoButton number={item.number} busy={serverUndo.busy} onClick={() => void serverUndo.undo()} />
-          </div>
+        {change && (
+          <Arrival>
+            {change.canUndo && !undone && (
+              <div className="pt-1">
+                <UndoButton number={item.number} busy={serverUndo.busy} onClick={() => void serverUndo.undo()} />
+              </div>
+            )}
+          </Arrival>
         )}
       </div>
     </li>

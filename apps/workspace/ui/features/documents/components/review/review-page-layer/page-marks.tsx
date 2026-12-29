@@ -2,6 +2,7 @@
 
 import { memo, useLayoutEffect, useRef, useState, type JSX } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { paperInk } from '@/components/ui/avatar-identity'
 import { COMMENT_PIN_ON_POINT, CommentPin } from '@/components/ui/comment-pin'
 import { useTranslations } from '@/i18n'
@@ -131,7 +132,7 @@ export const PageMarks = memo(function PageMarks({
                 data-testid="review-finding-tag"
                 aria-hidden
                 className={cn(
-                  'absolute z-10 flex size-4 items-center justify-center rounded-full border bg-sheet text-foreground',
+                  'absolute z-10 flex size-4 items-center justify-center rounded-full border bg-paper-ink-foreground text-paper-ink',
                   annotation.shape === 'region' ? '-translate-x-1/2 -translate-y-1/2' : 'translate-x-2.5 -translate-y-[200%]',
                   done && 'opacity-60',
                   hush && 'opacity-40'
@@ -201,7 +202,7 @@ export const PageMarks = memo(function PageMarks({
   )
 })
 
-function PinStack({
+export function PinStack({
   marks,
   spot,
   quiet,
@@ -221,8 +222,10 @@ function PinStack({
   const [lead] = marks
   const ink = inks.size === 1 ? markInk(lead) : 'var(--paper-ink)'
   const led = ledSpot(spot)
+  const [open, setOpen] = useState(false)
+  useBackCloses(open, () => setOpen(false))
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       {led && <TagLeader x={lead.x} y={lead.y} end={led.end} ink={ink} className={cn('z-10', quiet && 'opacity-40')} />}
       <span
         className={cn('pointer-events-auto absolute z-10 origin-bottom-left', COMMENT_PIN_ON_POINT, quiet && 'opacity-40')}

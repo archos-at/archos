@@ -10,6 +10,7 @@ import { DateInput, everyFieldReads } from '@/components/ui/date-input'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { useTranslations } from '@/i18n'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { REVIEW_ROLES, type ReviewRole } from '@/lib/drawing-reviews/roles'
 import type { ReviewPersonInput, ReviewView } from '@/lib/drawing-reviews/wire'
@@ -119,6 +120,7 @@ export function StartReviewDialog({
     }
   }
 
+  useBackCloses(open, () => onOpenChange(false))
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl" data-testid="start-review-dialog">

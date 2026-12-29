@@ -50,7 +50,7 @@ export function HistoryDialog({ open, projectId, decision, onClose }: { open: bo
           </div>
         )}
         {history === null && refused !== null && (
-          <div className="flex flex-col items-start gap-3">
+          <div className="arrives flex flex-col items-start gap-3">
             <p className="text-sm">{t(refused === 'gone' ? 'refused.gone' : 'history.failed')}</p>
             {refused !== 'gone' && (
               <Button
@@ -68,7 +68,7 @@ export function HistoryDialog({ open, projectId, decision, onClose }: { open: bo
           </div>
         )}
         {history && (
-          <ol className="flex flex-col gap-4">
+          <ol className="arrives flex flex-col gap-4">
             {history.map((event) => (
               <li key={`${event.at}-${event.act}`} className="flex flex-col text-sm leading-5">
                 <span className="text-foreground">{t(event.source === 'elicitation' ? 'acts.elsewhere' : event.byAgent ? 'acts.byAgent' : 'acts.by', { act: t(`acts.${event.act}`), name: event.byName ?? t('told.someone') })}</span>

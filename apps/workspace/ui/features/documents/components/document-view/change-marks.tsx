@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useMemo, useRef, useState, type JSX, type PointerEvent } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslations } from '@/i18n'
 import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
@@ -257,6 +258,7 @@ function MarkFold({
   const t = useTranslations(documentChangesCopy)
   const wordsOf = useMarkWords()
   const [open, setOpen] = useState(false)
+  useBackCloses(open, () => setOpen(false))
   const fire = changes.some((change) => change.guard === 'fire_rating')
   const all = changes.map((change) => ({ id: change.id, words: wordsOf(change) }))
   return (

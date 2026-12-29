@@ -1,5 +1,6 @@
 'use client'
 
+import { PresentChips } from '@/components/motion/presence-list'
 import type { JSX } from 'react'
 import { CalendarClock, UserRoundPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -59,19 +60,23 @@ export function ResponsibilityRow({
           }
         />
       )}
-      {dueOn && (
-        <MetaChip
-          icon={CalendarClock}
-          data-testid="thread-due"
-          set
-          tone={overdue ? 'urgent' : undefined}
-          disabled
-          onClear={editable ? () => onDueOn(null) : undefined}
-          clearLabel={t('review.clearDue')}
-        >
-          {`${t('review.due')} ${formatShortDay(dueOn, locale)}${overdue ? ` · ${t('review.overdue')}` : ''}`}
-        </MetaChip>
-      )}
+      <PresentChips>
+        {dueOn && (
+          <span key="due" className="inline-flex max-w-full min-w-0">
+            <MetaChip
+              icon={CalendarClock}
+              data-testid="thread-due"
+              set
+              tone={overdue ? 'urgent' : undefined}
+              disabled
+              onClear={editable ? () => onDueOn(null) : undefined}
+              clearLabel={t('review.clearDue')}
+            >
+              <span className="inline-block max-w-full truncate align-bottom">{`${t('review.due')} ${formatShortDay(dueOn, locale)}${overdue ? ` · ${t('review.overdue')}` : ''}`}</span>
+            </MetaChip>
+          </span>
+        )}
+      </PresentChips>
     </div>
   )
 }

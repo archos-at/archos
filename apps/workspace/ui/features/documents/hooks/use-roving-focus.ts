@@ -99,6 +99,16 @@ export function rovingTarget(
   return null
 }
 
+/** Where the tab stop goes when the item that had it leaves the list: to the one that takes its place. In another list it starts at the top. */
+export function stopAfterRemoval(before: readonly (string | null)[], keys: readonly (string | null)[], active: string | null): number {
+  const sameList = keys.some((key) => before.includes(key))
+  return sameList ? Math.max(0, Math.min(before.indexOf(active), keys.length - 1)) : 0
+}
+
+function focusIfLost(item: HTMLElement | undefined): void {
+  if (item && (document.activeElement === null || document.activeElement === document.body)) item.focus({ preventScroll: true })
+}
+
 export function useRovingArea<T extends HTMLElement>(
   layout: RovingLayout,
   onMoved?: (from: HTMLElement, to: HTMLElement) => void
@@ -107,10 +117,18 @@ export function useRovingArea<T extends HTMLElement>(
   const typed = useRef({ text: '', at: 0 })
   const [store] = useState(createRovingStore)
 
+  const listed = useRef<readonly (string | null)[]>([])
+
   useLayoutEffect(() => {
-    const keys = rovingItems(ref.current).map((item) => item.getAttribute(ROVING_ITEM))
+    const items = rovingItems(ref.current)
+    const keys = items.map((item) => item.getAttribute(ROVING_ITEM))
+    const before = listed.current
+    listed.current = keys
     const active = store.get()
-    if (active === null || !keys.includes(active)) store.set(keys[0] ?? null)
+    if (active !== null && keys.includes(active)) return
+    const next = stopAfterRemoval(before, keys, active)
+    store.set(keys[next] ?? null)
+    if (active !== null && before.includes(active) && keys.some((key) => before.includes(key))) focusIfLost(items[next])
   })
 
   const onKeyDown = useCallback(

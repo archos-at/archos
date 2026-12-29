@@ -258,7 +258,7 @@ describe('InputArea', () => {
     render(<InputArea isAuthenticated={true} connectionMode="sse" />)
 
     expect(screen.getByRole('textbox')).toBeDisabled()
-    expect(screen.getByPlaceholderText('Please wait...')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Please wait…')).toBeInTheDocument()
   })
 
   test('enables input when isBusy returns to false', () => {
@@ -283,7 +283,7 @@ describe('InputArea', () => {
     render(<InputArea isAuthenticated={true} connectionMode="websocket" />)
 
     expect(screen.getByRole('textbox')).not.toBeDisabled()
-    expect(screen.getByPlaceholderText(`Type your response to ${PRODUCT_NAME}...`)).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(`Type your response to ${PRODUCT_NAME}…`)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /send response/i })).toBeInTheDocument()
   })
 
@@ -345,7 +345,7 @@ describe('InputArea', () => {
     render(<InputArea isAuthenticated={true} connectionMode="websocket" />)
 
     expect(screen.getByRole('textbox')).not.toBeDisabled()
-    expect(screen.getByPlaceholderText(`Type your response to ${PRODUCT_NAME}...`)).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(`Type your response to ${PRODUCT_NAME}…`)).toBeInTheDocument()
     const sendButton = screen.getByRole('button', { name: /send response/i })
     expect(sendButton).toBeInTheDocument()
 

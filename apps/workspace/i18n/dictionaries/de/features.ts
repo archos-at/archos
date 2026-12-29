@@ -135,7 +135,7 @@ export const features: typeof en.features = {
       profile: 'Profil und Einstellungen',
       connectors: 'Konnektoren',
       help: 'Hilfe',
-      whats_new: 'Neuigkeiten',
+      whats_new: 'Neuerungen',
       onboarding: 'Einführung',
       product_feedback: 'Fehler und Ideen melden',
     },

@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { GlyphSwap } from '@/components/motion/swap'
 import { Button, type ButtonProps } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { StackedLabel } from '@/components/ui/stacked-label'
@@ -36,7 +37,11 @@ export const BusyButton = React.forwardRef<HTMLButtonElement, BusyButtonProps>(
           onClick?.(event)
         }}
       >
-        {showBusy ? <Spinner size="sm" aria-hidden="true" className={icon ? undefined : 'hidden'} /> : icon}
+        {icon ? (
+          <GlyphSwap name={showBusy ? 'busy' : 'idle'}>{showBusy ? <Spinner size="sm" aria-hidden="true" /> : icon}</GlyphSwap>
+        ) : (
+          showBusy && <Spinner size="sm" aria-hidden="true" className="hidden" />
+        )}
         <StackedLabel busy={showBusy} idle={children} working={busyLabel} className={icon ? 'text-start' : undefined} />
       </Button>
     )

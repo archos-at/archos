@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { noteNavigationStart } from '@/shared/utils/settle-address'
-import { openLayer, watchLayerSteps } from './layer-steps'
+import { afterLayerSteps, openLayer, watchLayerSteps } from './layer-steps'
 
 type Listener = (event: { navigationType: string; from: { index: number } }) => void
 
@@ -159,6 +159,31 @@ describe('Back on a phone with layers over the page', () => {
     menu.closeByHand()
     await settled()
     expect(shown.at()).toBe('other-side')
+  })
+
+  it('writes an address once the layer’s step is gone, so it lands on the page’s own', async () => {
+    const card = layer()
+    const writtenOn = vi.fn(() => void written.push(shown.at()))
+    const written: (string | undefined)[] = []
+    card.closeByHand()
+    afterLayerSteps(writtenOn)
+    expect(writtenOn).not.toHaveBeenCalled()
+    await settled()
+    expect(written).toEqual(['chat'])
+  })
+
+  it('holds an address back while the layer stands, and drops one that was called off', async () => {
+    const card = layer()
+    const dropped = vi.fn()
+    const kept = vi.fn()
+    afterLayerSteps(dropped)()
+    afterLayerSteps(kept)
+    await settled()
+    expect(kept).not.toHaveBeenCalled()
+    shown.press()
+    await settled()
+    expect(card.close).toHaveBeenCalledTimes(1)
+    expect([dropped.mock.calls.length, kept.mock.calls.length]).toEqual([0, 1])
   })
 
   it('keeps the step while a layer asks about unsent text, however often Back is pressed', async () => {

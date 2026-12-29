@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -80,7 +81,7 @@ function BrowserAppliedProfileCard({
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        throw new Error(body.error || `${t('profilePatchCard.applyFailed')} (${res.status})`)
+        throw new Error(body.error || t('profilePatchCard.applyFailed'))
       }
       setIsSubmitting(false)
       invalidateProjectFacts(projectId)
@@ -120,7 +121,7 @@ function BrowserAppliedProfileCard({
 
       <ProfilePatchTable rows={rows} showBefore={profile !== null} />
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <Arrival>{error && <p className="text-sm text-destructive">{error}</p>}</Arrival>
 
       {/* Nothing to press where the answer could not be kept. */}
       {canDecide && (

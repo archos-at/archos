@@ -108,6 +108,7 @@ function FileCardBlock({ node, selected, editor }: ReactNodeViewProps): JSX.Elem
   const open = useOpen(href)
   const { value: picture } = useLoaded(id !== '' && !gone ? id : null, (signal) => cardPicture(id, signal))
   const [missing, setMissing] = useState<string | null>(null)
+  const [loaded, setLoaded] = useState<string | null>(null)
   return (
     <NodeViewWrapper
       className={cn('my-2', BLOCK_SHEET, SELECTED_BLOCK, 'overflow-hidden shadow-xs')}
@@ -119,7 +120,7 @@ function FileCardBlock({ node, selected, editor }: ReactNodeViewProps): JSX.Elem
         <span className="bg-desk border-base flex h-24 w-32 shrink-0 items-center justify-center overflow-hidden border-r">
           {picture && picture !== missing ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={picture} alt="" className="size-full object-cover object-top" onError={() => setMissing(picture)} />
+            <img src={picture} alt="" className={cn('size-full object-cover object-top', loaded === picture ? 'animate-arrive' : 'opacity-0')} onLoad={() => setLoaded(picture)} onError={() => setMissing(picture)} />
           ) : (
             <FileText className="text-muted-foreground size-6" aria-hidden />
           )}

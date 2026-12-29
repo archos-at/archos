@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
+import { type JSX, type ReactNode } from 'react'
 import { MessageSquareText, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CommentPin } from '@/components/ui/comment-pin'
@@ -37,34 +37,41 @@ export function AnnotationsSummary({
       label={t('annotations.section')}
       icon={MessageSquareText}
       action={
-        ready && hasLiveMarks(review.counts) ? <CountPill>{openMarksShortLabel(t, review.counts)}</CountPill> : undefined
+        ready && hasLiveMarks(review.counts) ? (
+          <CountPill>
+            {openMarksShortLabel(t, review.counts)}
+          </CountPill>
+        ) : undefined
       }
       className={className}
       data-testid="annotations-summary"
     >
-      <InspectorGroup>
-        {review.load === 'loading' && (
-          <div role="status" aria-label={t('annotations.loading')} className="flex items-center gap-2.5 px-3 py-2.5" data-testid="annotations-summary-loading">
-            <Skeleton className="size-6 shrink-0 rounded-full" />
-            <Skeleton className="h-3 flex-1" />
-          </div>
-        )}
-        {review.load === 'error' && (
-          <div className="space-y-2 p-3" data-testid="annotations-summary-error">
-            <p className="text-muted-foreground text-xs leading-5">{t('annotations.loadError')}</p>
-            <Button type="button" variant="secondary" size="sm" className="h-8 gap-1.5" onClick={review.retry}>
-              <RotateCcw className="size-3.5" aria-hidden />
-              {t('annotations.retry')}
-            </Button>
-          </div>
-        )}
-        {ready && live.length === 0 && (
-          <p className="text-muted-foreground px-3 pt-3 text-xs leading-5" data-testid="annotations-summary-empty">
-            {t('annotations.empty')}
-          </p>
-        )}
-        {ready &&
-          live.map((annotation) => (
+      <div>
+        <InspectorGroup>
+          {review.load === 'loading' && (
+            <div role="status" aria-label={t('annotations.loading')} className="flex items-center gap-2.5 px-3 py-2.5" data-testid="annotations-summary-loading">
+              <Skeleton className="size-6 shrink-0 rounded-full" />
+              <Skeleton className="h-3 flex-1" />
+            </div>
+          )}
+          {review.load === 'error' && (
+            <div className="space-y-2 p-3" data-testid="annotations-summary-error">
+              <p className="text-muted-foreground text-xs leading-5">{t('annotations.loadError')}</p>
+              <Button type="button" variant="secondary" size="sm" className="h-8 gap-1.5" onClick={review.retry}>
+                <RotateCcw className="size-3.5" aria-hidden />
+                {t('annotations.retry')}
+              </Button>
+            </div>
+          )}
+          {ready && (
+            live.length === 0 ? (
+            <p className="text-muted-foreground px-3 pt-3 text-xs leading-5" data-testid="annotations-summary-empty">
+              {t('annotations.empty')}
+            </p>
+          ) : null
+          )}
+          {ready && (
+            live.map((annotation) => (
             <button data-attr="annotations-summary-row"
               key={annotation.id}
               type="button"
@@ -99,8 +106,10 @@ export function AnnotationsSummary({
                 )}
               </span>
             </button>
-          ))}
-      </InspectorGroup>
+          ))
+          )}
+        </InspectorGroup>
+      </div>
       {ready && earlier}
       {ready && protocol && <div className="mt-2 flex justify-end">{protocol}</div>}
     </InspectorSection>

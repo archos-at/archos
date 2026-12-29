@@ -2,7 +2,6 @@
 
 import type { JSX, ReactElement } from 'react'
 import { useState } from 'react'
-import { CalendarDays } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DateInput } from '@/components/ui/date-input'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -43,7 +42,6 @@ export function InboxLaterMenu({ onLater, children, open, onOpenChange, align = 
           ))}
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setOnADay(true)} data-testid="inbox-later-day">
-            <CalendarDays aria-hidden />
             {t('inbox.later.day')}
           </DropdownMenuItem>
         </DropdownMenuContent>

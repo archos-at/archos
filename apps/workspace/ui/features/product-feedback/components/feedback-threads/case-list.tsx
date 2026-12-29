@@ -97,7 +97,7 @@ export function CaseList({
   }
   if (load.value.reports.length === 0) {
     return (
-      <div className="p-4">
+      <div className="animate-arrive p-4">
         <EmptyState
           icon={MessagesSquare}
           title={office ? t('threads.officeEmpty.title') : t('threads.empty.title')}
@@ -114,7 +114,7 @@ export function CaseList({
   )
   return (
     <ScrollArea className={cn('min-h-0 flex-1', FIT_VIEWPORT)}>
-      <div className="flex flex-col gap-5 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="animate-arrive flex flex-col gap-5 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {active.length > 0 && group(t('threads.groups.active'), active, 'active')}
         {done.length > 0 && group(t('threads.groups.done'), done, 'done')}
         <LoadMore

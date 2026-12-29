@@ -36,6 +36,20 @@ describe('the project selector is one press', () => {
     expect(selector()).toHaveAccessibleName(/Wohnbau Seestadt Baufeld D12/)
   })
 
+  test('the name it opens with is simply there, and the next project’s rises into its place', () => {
+    const at = (activeProjectId: string) => (
+      <I18nProvider initialLocale="en">
+        <TooltipProvider>
+          <ProjectSwitcher projects={PROJECTS} activeProjectId={activeProjectId} />
+        </TooltipProvider>
+      </I18nProvider>
+    )
+    const { rerender } = render(at('p-1'))
+    expect(selector().querySelector('.animate-text-lands')).toBeNull()
+    rerender(at('p-2'))
+    expect(selector().querySelector('.animate-text-lands')).toHaveTextContent('Sanierung Amtshaus Favoriten')
+  })
+
   test('ends under a rule in two equal buttons: the overview of every project, and a new one', async () => {
     const user = userEvent.setup()
     show()

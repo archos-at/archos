@@ -1,4 +1,4 @@
-import { type FC, type ReactNode, useEffect, useState } from 'react'
+import { type FC, type ReactNode, type Ref, useEffect, useState } from 'react'
 import { Check, FileText, RotateCw, ShieldAlert, X, XCircle } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
@@ -42,7 +42,8 @@ export const FileChip: FC<{
   onRemove: (id: string) => void
   onRetry: (id: string) => void
   readOnly?: boolean
-}> = ({ file, onOpen, onRemove, onRetry, readOnly = false }) => {
+  ref?: Ref<HTMLSpanElement>
+}> = ({ file, onOpen, onRemove, onRetry, readOnly = false, ref }) => {
   const t = useTranslations(researchCopy)
   const isPending = file.status === 'uploading' || file.status === 'ingesting'
   const isFailed = file.status === 'failed'
@@ -105,6 +106,7 @@ export const FileChip: FC<{
 
   return (
     <span
+      ref={ref}
       className={cn(
         'bg-card inline-flex h-7 max-w-[200px] shrink-0 items-center gap-1.5 rounded-md border px-2 text-xs',
         'pointer-coarse:h-11 pointer-coarse:max-w-[260px]',

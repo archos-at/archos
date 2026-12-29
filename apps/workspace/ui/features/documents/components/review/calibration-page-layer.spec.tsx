@@ -42,6 +42,28 @@ describe('the calibration page layer', () => {
     await waitFor(() => expect(captureSurface().className).toContain('touch-none'), { timeout: 15_000 })
   })
 
+  it('gives the keys to the pages on a press, though it keeps the browser from focusing them itself', async () => {
+    render(
+      <div data-page-keys="" data-testid="pages" tabIndex={0}>
+        <CalibrationSheet client={recordingClient().client} />
+      </div>
+    )
+    await waitFor(() => expect(screen.getByTestId('scale-button')).toBeEnabled())
+    await userEvent.click(screen.getByTestId('scale-button'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Set scale' }))
+
+    expect(fireEvent.pointerDown(captureSurface(), { button: 0, clientX: 100, clientY: 100, pointerId: 1 })).toBe(false)
+    expect(screen.getByTestId('pages')).toHaveFocus()
+  })
+
+  it('writes the length on the drawing in the paper’s own ink, in either theme', async () => {
+    await setting()
+    clickAt(0.25, 0.5)
+    clickAt(0.75, 0.5)
+    await enterLength()
+    expect(await screen.findByTestId('calibration-span-length')).toHaveClass('bg-paper-ink-foreground', 'text-paper-ink')
+  })
+
   it('lets a placed point be dragged by a hit area wider than its marker, ringed while it moves', async () => {
     await setting()
     clickAt(0.25, 0.5)

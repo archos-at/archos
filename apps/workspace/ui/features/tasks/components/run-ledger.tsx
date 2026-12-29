@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, Ref } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ChevronDown, ChevronRight, RotateCcw } from 'lucide-react'
@@ -36,9 +36,10 @@ interface RunLedgerProps {
   onRepeat: (run: TaskRunView) => void
   onLoaded?: (runs: TaskRunView[]) => void
   latestKnown: TaskRunView | null
+  neverRan?: boolean
 }
 
-export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat, onRepeat, onLoaded, latestKnown }: RunLedgerProps): JSX.Element {
+export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat, onRepeat, onLoaded, latestKnown, neverRan = false }: RunLedgerProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const [runs, setRuns] = useState<TaskRunView[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -63,12 +64,13 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
     [projectId, taskId, onLoaded],
   )
 
-  useEffect(() => load(false), [load, refreshToken])
+  const runsRef = useRef(runs)
+  runsRef.current = runs
+  useEffect(() => load(runsRef.current !== null), [load, refreshToken])
 
   const frameRef = useRef<HTMLDivElement>(null)
   const stateKey = failed ? 'failed' : runs === null ? 'loading' : runs.length === 0 ? 'empty' : 'ready'
   useSwapFade(frameRef, stateKey)
-  useHeightGlide(frameRef, stateKey)
 
   const anyActive = runs?.some((run) => isActiveTaskRunStatus(run.status)) ?? false
   useEffect(() => {
@@ -77,14 +79,15 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
     return () => clearTimeout(timer)
   }, [anyActive, runs, missedPolls, load])
 
-  const runsRef = useRef(runs)
-  runsRef.current = runs
   useEffect(() => {
     const known = runsRef.current
     if (latestKnown && known && !known.some((run) => run.id === latestKnown.id)) load(true)
   }, [latestKnown, load])
 
   if (failed) return <div ref={frameRef}><LoadError title={t('runs.loadError')} onRetry={() => load(false)} /></div>
+  if (runs === null && neverRan) {
+    return <div ref={frameRef}><p className="text-meta invisible" aria-hidden="true">{t('runs.empty')}</p></div>
+  }
   if (runs === null) {
     return (
       <div ref={frameRef}>
@@ -128,6 +131,7 @@ function changeSince(runs: readonly TaskRunView[], index: number): GroundingChan
 }
 
 function RunRow({
+  ref,
   projectId,
   run,
   change,
@@ -135,6 +139,7 @@ function RunRow({
   canRepeat,
   onRepeat,
 }: {
+  ref?: Ref<HTMLLIElement>
   projectId: string
   run: TaskRunView
   change: GroundingChange | null
@@ -155,11 +160,12 @@ function RunRow({
   const pinned = grounding?.pinnedFrom != null
   const filesRef = useRef<HTMLDivElement>(null)
   const filesKey = grounding ? (open ? 'open' : 'closed') : 'none'
-  useHeightGlide(filesRef, filesKey)
+  useHeightGlide(filesRef, open)
   useSwapFade(filesRef, filesKey)
 
   return (
     <li
+      ref={ref}
       className={cn(
         'border-hairline group relative border-b transition-colors duration-snap ease-out last:border-b-0 motion-reduce:transition-none',
         chatHref && 'hover:bg-hover',

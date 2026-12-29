@@ -12,6 +12,8 @@ import { uploadRefusal } from '@/features/documents/validation'
 import { useTranslations } from '@/i18n'
 import { intakeFilingStepCopy } from '@/i18n/namespaces/intake-filing-step'
 import { useAppConfig } from '@/shared/context'
+import { cn } from '@/lib/utils'
+import { useArrivesOnChange } from '../../hooks/use-arrives-on-change'
 import type { Arrival } from '../../lib/arrived-files'
 import { FilingSection } from '../filing-section'
 import { ASIDE_ACTION_CLASS, PRIMARY_ACTION_CLASS, StepFooter } from '../setup-frame'
@@ -95,6 +97,8 @@ export function FilingStep({
     return documents > 0 || !taking ? 'project' : 'empty'
   }
   const mode: Mode = choice ? 'chosen' : withoutChoice()
+  const arrives = useArrivesOnChange(mode)
+  const adjustArrives = useArrivesOnChange(String(adjusting))
   const { discard } = setup
   // The upload may still be asked about and cancelled, so the choice stays until it runs.
   useEffect(() => {
@@ -181,7 +185,7 @@ export function FilingStep({
       </div>
 
       {mode === 'empty' && (
-        <div className="space-y-6">
+        <div className={cn('space-y-6', arrives)}>
           <FilingHead title={t('head.title')}>{t('head.choose')}</FilingHead>
           <FolderDropArea
             onFiles={choose}
@@ -202,10 +206,10 @@ export function FilingStep({
       )}
 
       {mode === 'chosen' && choice && outcome && (
-        <div className="space-y-6">
+        <div className={cn('space-y-6', arrives)}>
           <FilingHead title={t('head.readyTitle')}>{t('head.ready')}</FilingHead>
           {adjusting ? (
-            <div className="space-y-4" data-testid="filing-adjust">
+            <div className="animate-arrive space-y-4 motion-reduce:animate-none" data-testid="filing-adjust">
               <div className="bg-muted/50 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-[12px] px-5 py-3 text-sm" role="status">
                 <span data-testid="filing-summary">
                   {t(outcome.staying === 0 ? 'choice.lineAll' : 'choice.line', { count: outcome.uploading, staying: outcome.staying })}
@@ -227,10 +231,10 @@ export function FilingStep({
               </div>
             </div>
           ) : (
-            <>
+            <div className={cn('space-y-6', adjustArrives)}>
               <ChoiceCard choice={choice} outcome={outcome} onAdjust={() => setAdjusting(true)} onOther={setup.discard} />
               {(setup.screeningFailed || setup.screening?.office.enabled === false) && screeningCard}
-            </>
+            </div>
           )}
           <MailReleaseQuestion count={outcome.unread.mails} released={mailsReleased} onChange={setMailsReleased} />
           <UnreadNote outcome={outcome} />
@@ -255,7 +259,7 @@ export function FilingStep({
       )}
 
       {mode === 'uploading' && (
-        <div className="space-y-6" data-testid="filing-uploading">
+        <div className={cn('space-y-6', arrives)} data-testid="filing-uploading">
           <FilingHead title={t('head.uploadingTitle')}>{t('head.uploading')}</FilingHead>
           <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:gap-8">
             <div className="space-y-6">
@@ -294,13 +298,13 @@ export function FilingStep({
       )}
 
       {mode === 'arrived' && (
-        <div data-testid="filing-arrived">
+        <div className={arrives} data-testid="filing-arrived">
           <FilingHead title={t('head.arrivedTitle')}>{t('head.arrived')}</FilingHead>
         </div>
       )}
 
       {mode === 'project' && (
-        <div className="space-y-6">
+        <div className={cn('space-y-6', arrives)}>
           <FilingHead title={t('head.inProjectTitle')}>
             {taking ? t('head.inProject', { count: documents }) : t('head.closed')}
           </FilingHead>
@@ -308,6 +312,7 @@ export function FilingStep({
             <ProjectFoldersCard
               rows={rows}
               documents={documents}
+              loading={setup.foldersLoading}
               onAddMore={taking ? () => pickFolder.current?.() : undefined}
               onFiles={choose}
             />

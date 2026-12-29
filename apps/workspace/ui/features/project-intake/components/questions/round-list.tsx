@@ -2,6 +2,7 @@
 
 import type { JSX, ReactNode } from 'react'
 import { Check } from 'lucide-react'
+import { GlyphSwap } from '@/components/motion/swap'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { intakeQuestionsStepCopy } from '@/i18n/namespaces/intake-questions-step'
@@ -65,7 +66,9 @@ export function RoundList({
                 const current = row.id === currentId
                 const body = (
                   <>
-                    <Marker row={row} current={current} />
+                    <GlyphSwap name={row.done ? 'done' : 'open'}>
+                      <Marker row={row} current={current} />
+                    </GlyphSwap>
                     <span className={cn('min-w-0 flex-1 truncate', row.done && 'text-muted-foreground')}>{row.label}</span>
                     {row.value && (
                       <span className="text-muted-foreground max-w-[45%] shrink-0 truncate text-[13px]">{row.value}</span>

@@ -150,7 +150,7 @@ describe('platform organization allowance editor', () => {
     await userEvent.type(monthly, '20000')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith('Could not save the organization allowance.')
+      expect(toast.error).toHaveBeenCalledWith('Could not save the organization allowance. Please try again.')
     )
     expect(onClose).not.toHaveBeenCalled()
     expect(monthly).toHaveValue('20000')
@@ -302,7 +302,7 @@ describe('platform organization allowance editor', () => {
       await userEvent.type(ingest, '5')
       await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       await waitFor(() =>
-        expect(toast.error).toHaveBeenCalledWith('Could not save the ingest allowance.')
+        expect(toast.error).toHaveBeenCalledWith('Could not save the ingest allowance. Please try again.')
       )
       expect(onClose).not.toHaveBeenCalled()
     })
@@ -385,5 +385,17 @@ describe('platform organization allowance editor', () => {
       expect(await screen.findByLabelText(INGEST_LABEL)).toHaveAttribute('readonly')
       expect(screen.queryByRole('button', { name: 'Use default' })).toBeNull()
     })
+  })
+
+  it('saves on Enter in a limit field', async () => {
+    fetchMock
+      .mockResolvedValueOnce(response(budget))
+      .mockResolvedValueOnce(response({ ...budget, dailyLimit: 7 }))
+    render(<PlatformOrgBudgetDialog organization={organization} onClose={onClose} />)
+    const daily = await screen.findByLabelText('Daily limit (credits)')
+    await userEvent.clear(daily)
+    await userEvent.type(daily, '7{Enter}')
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({ dailyLimit: 7 })
   })
 })

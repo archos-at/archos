@@ -24,7 +24,9 @@ export function ScreeningSection({
   return (
     <Alert variant="warning" data-testid="folder-upload-excluded">
       <ShieldAlert aria-hidden />
-      <AlertTitle>{t('folderUpload.excluded', { count: excludedCount })}</AlertTitle>
+      <AlertTitle>
+        {t('folderUpload.excluded', { count: excludedCount })}
+      </AlertTitle>
       <AlertDescription className="space-y-2">
         <span className="block">{t('folderUpload.excludedExplain')}</span>
         <CopyPathsButton paths={screened.map((file) => file.originPath)} testId="folder-upload-excluded-copy" />

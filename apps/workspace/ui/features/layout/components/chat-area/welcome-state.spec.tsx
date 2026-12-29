@@ -83,8 +83,10 @@ describe('WelcomeState', () => {
     expect(screen.getByTestId('new-chat-temporary')).toHaveTextContent('keeps nothing from it')
     expect(screen.getByTestId('new-chat-greeting')).toHaveAttribute('aria-hidden', 'true')
     for (const face of ['new-chat-greeting', 'new-chat-temporary']) {
-      expect(screen.getByTestId(face)).toHaveClass('col-start-1', 'row-start-1', 'transition-opacity', 'duration-quick', 'motion-reduce:transition-none')
+      expect(screen.getByTestId(face)).toHaveClass('col-start-1', 'row-start-1')
     }
+    expect(screen.getByTestId('new-chat-temporary')).toHaveClass('transition-opacity', 'motion-reduce:transition-none')
+    expect(screen.getByTestId('new-chat-greeting')).not.toHaveClass('transition-opacity')
   })
 })
 

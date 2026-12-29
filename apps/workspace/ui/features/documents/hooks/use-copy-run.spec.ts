@@ -4,7 +4,7 @@ import type { DocumentCopyRunView } from '@/lib/projects/document-copy-runs/type
 import type { FileItem, FolderItem } from '../file-types'
 import type { AskNameConflicts } from './use-name-conflict-prompt'
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), loading: vi.fn(() => 'toast'), dismiss: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), loading: vi.fn(() => 'toast'), dismiss: vi.fn(), getToasts: () => [] } }))
 vi.mock('@/lib/projects/document-copy-runs/client', () => ({
   startDocumentCopyRun: vi.fn(),
   fetchDocumentCopyRun: vi.fn(),

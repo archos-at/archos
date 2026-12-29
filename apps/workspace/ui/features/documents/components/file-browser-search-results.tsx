@@ -56,7 +56,7 @@ export function NameSearchResults({ hits, query, view, namesOnly, onClear, sugge
       )
     }
     return (
-      <div className="p-8">
+      <div key="no-match" className="arrives p-8">
         <EmptyState
           variant="bare"
           icon={Search}

@@ -6,7 +6,6 @@ import { UserCheck } from 'lucide-react'
 import { Arrival } from '@/components/motion/height-arrival'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
@@ -137,9 +136,8 @@ export function Confirmation({
                   size="sm"
                   variant="destructive"
                   onClick={() => void withdraw()}
-                  disabled={busy}
+                  loading={busy}
                 >
-                  {busy ? <Spinner className="size-3" /> : null}
                   {t('compliance.confirmed.withdraw')}
                 </Button>
                 <Button
@@ -193,9 +191,8 @@ export function Confirmation({
               size="sm"
               data-testid="bim-confirm-save"
               onClick={() => void submit()}
-              disabled={busy}
+              loading={busy}
             >
-              {busy ? <Spinner className="size-3" /> : null}
               {t('compliance.confirmed.save')}
             </Button>
             <Button

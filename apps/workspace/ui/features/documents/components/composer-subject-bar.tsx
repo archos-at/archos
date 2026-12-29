@@ -92,7 +92,7 @@ export function ComposerSubjectBar({
   const hint = t('assignment.subjectHint')
 
   return (
-    <AnimatePresence initial={false}>
+    <AnimatePresence initial={false} mode="popLayout">
       {subject && (
         <motion.div
           key={subject.resourceId}

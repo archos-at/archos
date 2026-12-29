@@ -48,9 +48,13 @@ export function StageCanvas({
 }): JSX.Element {
   const t = useTranslations(bimCopy)
 
-  if (isLoading && !hasModels) {
-    return <ModelViewportProgress phase="downloading" percent={null} />
-  }
+  const fetching = (
+    <>
+      {null}
+      <ModelViewportProgress phase="downloading" percent={null} />
+    </>
+  )
+  if (isLoading && !hasModels) return fetching
   if (error) {
     return (
       <ViewerNotice
@@ -100,15 +104,14 @@ export function StageCanvas({
       />
     )
   }
-  if (!viewport.canvasProps) {
-    return <ModelViewportProgress phase="downloading" percent={null} />
-  }
+  if (!viewport.canvasProps) return fetching
   return (
     <>
       <IfcViewerCanvasLazy
         {...viewport.canvasProps}
         {...canvasOverride}
         bridge={bridge}
+        veiled={isVeiled}
         className={cn('duration-base ease-entrance size-full transition-opacity motion-reduce:transition-none', isVeiled && 'opacity-0')}
       />
       <ModelViewportProgress

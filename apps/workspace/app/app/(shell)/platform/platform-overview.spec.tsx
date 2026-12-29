@@ -12,6 +12,7 @@ vi.mock('sonner', () => ({
 vi.mock('@workos-inc/widgets', () => ({
   WorkOsWidgets: ({ children }: { children: React.ReactNode }) => children,
   UsersManagement: () => <div data-testid="users-management" />,
+  internal_IntlContext: { Provider: ({ children }: { children: React.ReactNode }) => children },
 }))
 vi.mock('@/components/charts/spend-trend-chart', () => ({
   SpendTrendChart: () => <div data-testid="spend-trend-chart" />,

@@ -83,7 +83,7 @@ export function RootSortProgress({
         <div className="flex items-center justify-between gap-3">
           <p className="flex min-w-0 items-center gap-2 font-medium">
             <Spinner className="size-4 shrink-0" aria-hidden />
-            <span>{t(`rootSort.progress.${status}`)}</span>
+            {t(`rootSort.progress.${status}`)}
           </p>
           {counted && (
             <p className="text-muted-foreground shrink-0 tabular-nums" data-testid="root-sort-count">

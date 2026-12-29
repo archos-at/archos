@@ -183,6 +183,13 @@ describe('PlatformStorageTable', () => {
     }
   )
 
+  test('the edit button keeps its room while its row is being edited', async () => {
+    render(<PlatformStorageTable />)
+    await openEditor()
+
+    expect(screen.getByLabelText('Edit limits for Acme Architektur')).toHaveClass('invisible')
+  })
+
   test('saving with nothing changed sends nothing and closes the editor', async () => {
     render(<PlatformStorageTable />)
     const input = await openEditor()
@@ -202,7 +209,7 @@ describe('PlatformStorageTable', () => {
     await userEvent.type(uploadLimitInput(), '200{Enter}')
 
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith('Could not update the max. file size.', {
+      expect(toast.error).toHaveBeenCalledWith('Could not update the max. file size. Please try again.', {
         description: 'above the ceiling',
       })
     )

@@ -2,6 +2,8 @@
 
 import { Fragment, useMemo, useRef, useState, type DragEvent } from 'react'
 import { ArrowDown, Check, ChevronRight, Folder, FolderOpen } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { Spinner } from '@/components/ui/spinner'
@@ -79,7 +81,9 @@ function DropZone({ app, projectId, root }: { app: ViewProps['app']; projectId: 
       event.preventDefault()
       setOver(node.id ?? PROJECT)
     },
-    onDragLeave: () => setOver(null),
+    onDragLeave: (event: DragEvent) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(null)
+    },
     onDrop: (event: DragEvent) => {
       event.preventDefault()
       event.stopPropagation()
@@ -89,10 +93,13 @@ function DropZone({ app, projectId, root }: { app: ViewProps['app']; projectId: 
   })
   const isOver = (node: FolderNode) => over === (node.id ?? PROJECT)
   const steps = [...place.above, place]
+  const zone = useRef<HTMLDivElement>(null)
+  useHeightGlide(zone, place.id)
 
   return (
     <div className="flex flex-col gap-4">
       <div
+        ref={zone}
         data-testid="file-drop-zone"
         data-over={isOver(place) || undefined}
         {...dropOnto(place)}
@@ -198,22 +205,24 @@ function DroppedFile({ file, onAnswer }: { file: Dropped; onAnswer: (answer: Nam
           {file.name}
         </span>
         <span className="text-muted-foreground text-xs">
-          <span className={cn(outcome.state === 'filed' && 'text-foreground')}>{t(`fileDrop.state.${outcome.state}`)}</span>
+          <span className={cn('inline-block max-w-full', outcome.state === 'filed' && 'text-foreground')}>{t(`fileDrop.state.${outcome.state}`)}</span>
           {` · ${file.folder} · ${formatBytes(file.size, locale)}`}
         </span>
-        {outcome.state === 'refused' && <p className="text-destructive text-xs break-words">{outcome.words ?? t('fileDrop.failed')}</p>}
-        {outcome.state === 'conflict' && (
-          <div className="flex flex-col gap-2 pt-1">
-            <span>{t('fileDrop.conflict', { name: outcome.conflict.existingName })}</span>
-            <span className="flex flex-wrap gap-1">
-              {(outcome.conflict.choices ?? (['keep_both', 'replace', 'skip'] as const)).map((answer) => (
-                <Button key={answer} data-testid={`file-drop-${answer}`} size="sm" variant={answer === 'skip' ? 'ghost' : 'secondary'} onClick={() => onAnswer(answer)}>
-                  {t(`fileDrop.answer.${answer}`)}
-                </Button>
-              ))}
-            </span>
-          </div>
-        )}
+        <Arrival>{outcome.state === 'refused' && <p className="text-destructive text-xs break-words">{outcome.words ?? t('fileDrop.failed')}</p>}</Arrival>
+        <Arrival>
+          {outcome.state === 'conflict' && (
+            <div className="flex flex-col gap-2 pt-1">
+              <span>{t('fileDrop.conflict', { name: outcome.conflict.existingName })}</span>
+              <span className="flex flex-wrap gap-1">
+                {(outcome.conflict.choices ?? (['keep_both', 'replace', 'skip'] as const)).map((answer) => (
+                  <Button key={answer} data-testid={`file-drop-${answer}`} size="sm" variant={answer === 'skip' ? 'ghost' : 'secondary'} onClick={() => onAnswer(answer)}>
+                    {t(`fileDrop.answer.${answer}`)}
+                  </Button>
+                ))}
+              </span>
+            </div>
+          )}
+        </Arrival>
       </div>
     </li>
   )

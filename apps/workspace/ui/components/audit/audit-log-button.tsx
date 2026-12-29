@@ -2,6 +2,7 @@
 
 import { type FC, useState } from 'react'
 import { ExternalLink, ScrollText } from 'lucide-react'
+import { GlyphSwap } from '@/components/motion/swap'
 import { Spinner } from '@/components/ui/spinner'
 import { useDelayedFlag } from '@/hooks/use-transient-flag'
 import { toast } from 'sonner'
@@ -48,11 +49,9 @@ export const AuditLogButton: FC<AuditLogButtonProps> = ({ endpoint, label, error
       aria-busy={loading || undefined}
       className="aria-disabled:cursor-default"
     >
-      {showBusy ? (
-        <Spinner size="xs" className="mr-1.5" />
-      ) : (
-        <ScrollText className="mr-1.5 size-3.5" aria-hidden />
-      )}
+      <GlyphSwap name={showBusy ? 'busy' : 'idle'} className="mr-1.5">
+        {showBusy ? <Spinner size="xs" /> : <ScrollText className="size-3.5" aria-hidden />}
+      </GlyphSwap>
       {label}
       <ExternalLink className="ml-1.5 size-3 text-muted-foreground" aria-hidden />
     </Button>

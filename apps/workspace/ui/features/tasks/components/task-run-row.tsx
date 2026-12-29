@@ -1,13 +1,12 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, Ref } from 'react'
 import Link from 'next/link'
 import { CalendarPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { OFFICE_TIME_ZONE, formatAbsoluteTime, formatRelativeTime } from '@/lib/format'
-import { useHydrated } from '@/hooks/use-hydrated'
 import { cn } from '@/lib/utils'
 import { chatlessRunProblem } from '../lib/run-problem'
 import { taskThreadHref, type TaskRunView } from '../lib/task-view'
@@ -27,17 +26,17 @@ export interface TaskRunRowProps {
   onSaveAsTask?: (task: TaskRunView) => void
 }
 
-export function TaskRunRow({ projectId, task, onSaveAsTask }: TaskRunRowProps): JSX.Element {
+export function TaskRunRow({ ref, projectId, task, onSaveAsTask }: TaskRunRowProps & { ref?: Ref<HTMLLIElement> }): JSX.Element {
   const t = useTranslations(tasksCopy)
   const { locale } = useLocale()
-  const hydrated = useHydrated()
-  const when = hydrated ? cardTimeLabel(task.createdAt, locale) : formatAbsoluteTime(task.createdAt, locale, OFFICE_TIME_ZONE)
+  const when = cardTimeLabel(task.createdAt, locale)
   const meta = task.requesterName ? t('meta.byOn', { name: task.requesterName, when }) : t('meta.on', { when })
   const chatHref = taskThreadHref(projectId, task)
   const problem = chatlessRunProblem(task)
 
   return (
     <li
+      ref={ref}
       className={cn(
         'border-hairline group relative flex min-h-14 items-center gap-4 border-b px-3 py-2 transition-colors duration-snap ease-out last:border-b-0 motion-reduce:transition-none',
         chatHref && 'hover:bg-hover',
@@ -57,7 +56,8 @@ export function TaskRunRow({ projectId, task, onSaveAsTask }: TaskRunRowProps): 
         ) : (
           <span className="text-name truncate">{task.title}</span>
         )}
-        <span className="text-meta text-muted-foreground truncate">{meta}</span>
+        {/* Server and browser read the clock moments apart: hydration keeps the server's words instead of rewriting them. */}
+        <span className="text-meta text-muted-foreground truncate" suppressHydrationWarning>{meta}</span>
         {problem && (
           <span className="text-meta text-muted-foreground" data-testid="task-row-problem">{t(problem.copyKey)}</span>
         )}

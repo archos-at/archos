@@ -1,6 +1,6 @@
 'use client'
 
-import type { FC } from 'react'
+import { type FC } from 'react'
 import { CountPill } from '@/components/ui/count-pill'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
@@ -82,7 +82,11 @@ const Group: FC<{ group: SubagentGroup; t: Translate }> = ({ group, t }) => {
       statusLabel={t(`thinking.subagents.status.${group.status}`)}
       note={group.description}
       aside={
-        group.steps.length > 0 && <CountPill>{t('thinking.subagents.steps', { count: group.steps.length })}</CountPill>
+        group.steps.length > 0 && (
+          <CountPill>
+            {t('thinking.subagents.steps', { count: group.steps.length })}
+          </CountPill>
+        )
       }
     >
       {group.children.length > 0 && (

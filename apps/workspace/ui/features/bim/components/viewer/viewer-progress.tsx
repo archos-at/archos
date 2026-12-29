@@ -24,7 +24,9 @@ export function ViewerProgress({
     <div
       className="animate-in fade-in-0 duration-base pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 ease-out motion-reduce:animate-none"
     >
-      <p className="text-sm font-medium text-foreground">{label}</p>
+      <p className="text-sm font-medium text-foreground">
+        {label}
+      </p>
       <div
         role="progressbar"
         aria-label={label}

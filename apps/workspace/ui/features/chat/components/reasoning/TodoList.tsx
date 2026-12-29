@@ -1,7 +1,8 @@
 'use client'
 
-import type { FC } from 'react'
+import { type FC } from 'react'
 import { Check, Circle, CircleDot } from 'lucide-react'
+import { GlyphSwap } from '@/components/motion/swap'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -39,16 +40,20 @@ export const TodoList: FC<{ todos: readonly StoredTodo[]; live: boolean; classNa
               data-status={status}
               className="grid grid-cols-[16px_minmax(0,1fr)] gap-x-2.5 text-[13px] leading-[19px]"
             >
-              <Icon
-                aria-hidden
-                strokeWidth={1.8}
-                className={cn(
-                  'mt-0.5 size-4',
-                  status === 'in_progress'
-                    ? 'text-foreground animate-caret-breathe motion-reduce:animate-none'
-                    : 'text-muted-foreground'
-                )}
-              />
+              <span className="relative mt-0.5 flex size-4">
+                <GlyphSwap name={status}>
+                  <Icon
+                    aria-hidden
+                    strokeWidth={1.8}
+                    className={cn(
+                      'size-4',
+                      status === 'in_progress'
+                        ? 'text-foreground animate-caret-breathe motion-reduce:animate-none'
+                        : 'text-muted-foreground'
+                    )}
+                  />
+                </GlyphSwap>
+              </span>
               <span
                 className={cn(
                   '[overflow-wrap:anywhere]',

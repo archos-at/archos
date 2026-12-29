@@ -10,6 +10,16 @@ const push = vi.fn()
 const back = vi.fn()
 let currentSearch = ''
 
+const steps = vi.hoisted(() => ({ held: null as (() => void)[] | null }))
+vi.mock('@/shared/navigation/layer-steps', () => ({
+  openLayer: () => () => {},
+  afterLayerSteps: (run: () => void) => {
+    if (steps.held) steps.held.push(run)
+    else run()
+    return () => {}
+  },
+}))
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push, replace, back, refresh: vi.fn() }),
   usePathname: () => '/app/projects/p1/files',
@@ -31,6 +41,7 @@ function closeAfterLink(search: string): void {
 
 afterEach(() => {
   vi.clearAllMocks()
+  steps.held = null
 })
 
 describe('closing a linked preview', () => {
@@ -41,6 +52,14 @@ describe('closing a linked preview', () => {
 
   it('stays on the shelf without back, dropping the place', () => {
     closeAfterLink('doc=d1&page=3&highlight=REI+90&folder=f1')
+    expect(replace).toHaveBeenCalledWith('/app/projects/p1/files?folder=f1', { scroll: false })
+  })
+
+  it('waits for a sheet’s Back step, which would otherwise bring the document’s address back', () => {
+    steps.held = []
+    closeAfterLink('doc=d1&folder=f1')
+    expect(replace).not.toHaveBeenCalled()
+    for (const run of steps.held) run()
     expect(replace).toHaveBeenCalledWith('/app/projects/p1/files?folder=f1', { scroll: false })
   })
 

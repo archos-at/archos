@@ -134,7 +134,7 @@ function TopicField({
         aria-describedby={tooLong ? errorId : undefined}
       />
       {tooLong && (
-        <p id={errorId} className="text-destructive mt-1 text-xs">
+        <p id={errorId} className="text-destructive pt-1 text-xs">
           {t('topicTooLong')}
         </p>
       )}

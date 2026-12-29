@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useSt
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { ArrowRight, Check, ChevronDown, ChevronLeft, Clock, X } from 'lucide-react'
+import { GlyphSwap } from '@/components/motion/swap'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -197,7 +198,7 @@ export function SetupHeader({
   const total = SETUP_STEP_IDS.length
   return (
     <header className="bg-background/95 border-border shrink-0 border-b lg:hidden" data-testid="intake-setup-head">
-      <div className="px-4 pb-3 pt-3">
+      <div className="relative px-4 pb-3 pt-3">
         <div className="flex items-center justify-between">
           <LeaveControl projectId={projectId} onLeave={onLeave} className="-ml-2 flex size-11 items-center justify-center">
             <ChevronLeft className="size-5" aria-hidden />
@@ -211,7 +212,9 @@ export function SetupHeader({
                 step: tShell(`steps.${step}`),
               })}
             >
-              <SectionLabel>{tShell('steps.progress', { current: index + 1, total })}</SectionLabel>
+              <SectionLabel className="tabular-nums">
+                {tShell('steps.progress', { current: index + 1, total })}
+              </SectionLabel>
               <span className="flex items-center gap-1 text-[15px] font-medium">
                 {tShell(`steps.${step}`)}
                 <ChevronDown className="text-muted-foreground size-3.5" aria-hidden />
@@ -235,10 +238,10 @@ export function SetupHeader({
             </DropdownMenuContent>
           </DropdownMenu>
           <span className="text-muted-foreground w-11 text-right text-[13px] tabular-nums">
-            {progress ? `${progress.done}/${progress.total}` : ''}
+            {progress && `${progress.done}/${progress.total}`}
           </span>
         </div>
-        {progress && <ProgressLine progress={progress} className="mt-2.5" />}
+        {progress && <ProgressLine progress={progress} className="absolute inset-x-4 bottom-1 w-auto" />}
       </div>
     </header>
   )
@@ -269,7 +272,7 @@ function StepRail({
               {!last && (
                 <span
                   aria-hidden
-                  className={cn('absolute bottom-1.5 left-[13.5px] top-[34px] w-px', i < current ? 'bg-primary' : 'bg-border')}
+                  className={cn('duration-base absolute bottom-1.5 left-[13.5px] top-[34px] w-px transition-colors ease-out', i < current ? 'bg-primary' : 'bg-border')}
                 />
               )}
               <button data-attr="intake-go-to"
@@ -287,19 +290,19 @@ function StepRail({
                 <span
                   aria-hidden
                   className={cn(
-                    'flex size-7 shrink-0 items-center justify-center rounded-full border text-[13px] font-semibold tabular-nums',
+                    'duration-base flex size-7 shrink-0 items-center justify-center rounded-full border text-[13px] font-semibold tabular-nums transition-colors ease-out',
                     active && 'border-primary bg-primary text-primary-foreground',
                     done && 'border-primary text-foreground',
                     !active && !done && 'border-border text-muted-foreground',
                   )}
                 >
-                  {done ? <Check className="size-3.5" strokeWidth={2.5} /> : i + 1}
+                  <GlyphSwap name={done ? 'done' : 'open'}>{done ? <Check className="size-3.5" strokeWidth={2.5} /> : i + 1}</GlyphSwap>
                 </span>
                 <span className="min-w-0 pt-[3px]">
                   <span className="block truncate leading-[22px]">{label}</span>
                   {summary.note && (
                     <span className={cn('block truncate text-[13px] font-normal', summary.open && !over ? 'text-warning' : 'text-muted-foreground')}>
-                      {summary.note}
+                      <span className="block truncate">{summary.note}</span>
                     </span>
                   )}
                 </span>

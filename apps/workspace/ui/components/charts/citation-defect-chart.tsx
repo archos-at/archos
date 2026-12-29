@@ -64,7 +64,7 @@ export const CitationDefectChart: FC<CitationDefectChartProps> = ({
       {/* The selected day. Turns observed, then how many of them carried a
           finding: the stack counts findings, and without both lines a
           3-segment column reads as three bad turns. */}
-      <div className="min-h-[3.25rem] text-sm leading-5" aria-live="polite" data-testid="defect-readout">
+      <div className="min-h-[3.625rem] text-sm leading-5" aria-live="polite" data-testid="defect-readout">
         <p className="font-medium">{dateLabel(current.day)}</p>
         <p className="text-muted-foreground tabular-nums">
           {turnsLabel(current.turns)} · {flaggedLabel(current.defectTurns)}

@@ -10,6 +10,7 @@ import { toOverviewProject } from '@/lib/projects/overview-project'
 import { AppShellChrome, type AppShellChromeProps } from './app-shell-chrome'
 import { FIRST_PLACE } from './landing'
 import { openProjectOverview, overviewLinkClick, useProjectOverview } from './project-overview-entry'
+import { useShellOverlays } from './shell-overlays'
 
 let pathname = '/app/projects/p1/files'
 let search = ''
@@ -135,6 +136,22 @@ describe('the project overview is a window of the shell, as search is', () => {
     const current = within(sheet).getAllByTestId('project-overview-card')[0]!
     fireEvent.click(within(current).getAllByRole('link')[0]!)
     await waitFor(() => expect(overview()).toBeNull())
+  })
+
+  test('over the phone’s drawer, closing it gives the drawer back and following a project closes both', async () => {
+    render(shell())
+    act(() => useShellOverlays.getState().setMenuOpen(true))
+    act(() => openProjectOverview())
+    expect(await screen.findByTestId('project-overview-window')).not.toHaveAttribute('data-instant')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(overview()).toBeNull())
+    expect(useShellOverlays.getState().menuOpen).toBe(true)
+
+    act(() => openProjectOverview())
+    const sheet = await screen.findByTestId('project-overview')
+    fireEvent.click(within(within(sheet).getAllByTestId('project-overview-card')[0]!).getAllByRole('link')[0]!)
+    await waitFor(() => expect(overview()).toBeNull())
+    expect(useShellOverlays.getState().menuOpen).toBe(false)
   })
 
   test('/app/projects loaded directly (a bookmark, a feedback link) shows it at once over its own page', async () => {

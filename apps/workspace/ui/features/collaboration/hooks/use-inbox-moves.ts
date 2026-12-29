@@ -42,7 +42,7 @@ export function useInboxMoves(list: UseInboxListResult, markClient: InboxMarkCli
   )
   const putAway = useUndoableArchive(
     useCallback((itemId: string) => orSay(archive(itemId)), [orSay, archive]),
-    { takeBack: useCallback((itemId: string) => orSay(unarchive(itemId)), [orSay, unarchive]) }
+    { delayMs: 0, takeBack: useCallback((itemId: string) => orSay(unarchive(itemId)), [orSay, unarchive]) }
   )
   const resolving = useRef(new Map<string, InboxItemView>())
   const [postponing, setPostponing] = useState<ReadonlySet<string>>(new Set())
@@ -61,7 +61,7 @@ export function useInboxMoves(list: UseInboxListResult, markClient: InboxMarkCli
         return false
       }
       if (!written) toast.error(t('inbox.mark.failed'))
-      refresh()
+      void refresh()
       return written
     },
     [archive, markClient, orSay, refresh, t]

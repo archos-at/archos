@@ -1,5 +1,6 @@
 export const designSystems = {
   title: 'Erscheinungsbild',
+  subtitle: 'Logo, Farben und Schrift, in denen die Dateien Ihres Büros entstehen.',
   ask: {
     create: {
       office: 'Gib unserem Büro ein eigenes Erscheinungsbild.',
@@ -209,7 +210,7 @@ export const designSystems = {
   save: 'Speichern',
   discard: 'Änderungen verwerfen',
   saved: 'Erscheinungsbild gespeichert',
-  saveError: 'Das Erscheinungsbild konnte nicht gespeichert werden. Ihre Änderungen sind noch da.',
+  saveError: 'Das Erscheinungsbild konnte nicht gespeichert werden. Ihre Änderungen sind noch da. Bitte versuchen Sie es erneut.',
   overtaken: {
     title: 'Nicht gespeichert: Inzwischen hat jemand anderes das Erscheinungsbild geändert',
     body: 'Ihre Änderungen sind noch da.',

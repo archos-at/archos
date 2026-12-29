@@ -72,7 +72,9 @@ export function AccessOverview({
             <AccessChip visibility={state.visibility} sharedWith={namedOthers} size="md" />
             {/* Under a wider visibility more people read along than are listed, so no number stands beside the rule. */}
             {state.visibility === 'private' && (
-              <span className="text-xs tabular-nums text-muted-foreground">{countLabel}</span>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {countLabel}
+              </span>
             )}
           </div>
           <p className="text-sm leading-relaxed text-muted-foreground">
@@ -85,7 +87,9 @@ export function AccessOverview({
         {count > 0 && !showVisibility && (
           <div className="flex items-baseline justify-between gap-3">
             <SectionLabel as="h3">{t('sharing.overview.namedHeading')}</SectionLabel>
-            <span className="text-xs tabular-nums text-muted-foreground">{countLabel}</span>
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {countLabel}
+            </span>
           </div>
         )}
 

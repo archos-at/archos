@@ -15,7 +15,7 @@ import { getConversationsClient, isRightsLost } from '../lib/conversations-clien
 import { isConversationOnServer, markConversationOnServer, wasMintedHere, wasOnServerBefore } from '../conversation-on-server'
 import { runningTurnIn } from '../lib/turn-selectors'
 import { forgetUnsaved, isOnlyInThisBrowser } from '../lib/unsaved-chats'
-import { isConversationErased } from '../lib/erased-conversations'
+import { isConversationErased } from '../erased-conversations'
 import { CONVERSATION_LIST_PAGE } from '../lib/conversation-list-page'
 import { keepsProvisionalTitle, named } from '../lib/conversation-title'
 

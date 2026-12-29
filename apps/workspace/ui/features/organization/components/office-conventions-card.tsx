@@ -12,6 +12,7 @@ import { useTranslations } from '@/i18n'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { tagLabel } from '@/lib/documents/tag-vocabulary'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { cn } from '@/lib/utils'
 import type {
   ConventionLine,
   ConventionLineView,
@@ -62,8 +63,8 @@ const LineRow: FC<LineRowProps> = ({ view, busy, onDecide }) => {
         </p>
       </div>
       <div className="flex items-center gap-2">
-        {decision === 'confirmed' && <Badge variant="success">{t('officeConventions.confirmed')}</Badge>}
-        {decision === 'declined' && <Badge variant="secondary">{t('officeConventions.declined')}</Badge>}
+        {decision === 'confirmed' && <Badge variant="success" className="arrives">{t('officeConventions.confirmed')}</Badge>}
+        {decision === 'declined' && <Badge variant="secondary" className="arrives">{t('officeConventions.declined')}</Badge>}
         {decision === null ? (
           <>
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => onDecide(line.key, 'confirmed')} data-attr="office-convention-confirm">
@@ -130,7 +131,7 @@ export const OfficeConventionsCard: FC<{ initial?: OfficeConventionsView }> = ({
     )
   }
   return (
-    <ul className="divide-y divide-border">
+    <ul className={cn('divide-y divide-border', !known && 'arrives')}>
       {view.lines.map((entry) => (
         <LineRow key={entry.line.key} view={entry} busy={busy} onDecide={(key, d) => void decide(key, d)} />
       ))}

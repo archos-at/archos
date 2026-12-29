@@ -76,7 +76,7 @@ export function RailSection({
   if (fixed) {
     return (
       <section ref={ref} className="arrives flex min-w-0 flex-col border-b border-border/60 py-2 last:border-b-0" data-testid={testId}>
-        <div className="flex h-7 items-center px-1">
+        <div className="flex h-7 items-center px-1 pointer-coarse:h-11">
           <SectionLabel as="h3">{title}</SectionLabel>
         </div>
         <div className="flex min-w-0 flex-col pt-0.5">{children}</div>
@@ -87,7 +87,7 @@ export function RailSection({
     <Collapsible open={open} onOpenChange={setOpen} asChild>
       <section ref={ref} className="arrives flex min-w-0 flex-col border-b border-border/60 py-2 last:border-b-0" data-testid={testId}>
         <CollapsibleTrigger
-          className={cn('group flex h-7 w-full items-center gap-1 rounded-sm px-1 text-left', FOCUS_RING_INSET)}
+          className={cn('group flex h-7 pointer-coarse:h-11 w-full items-center gap-1 rounded-sm px-1 text-left', FOCUS_RING_INSET)}
           data-testid={testId ? `${testId}-toggle` : undefined}
         >
           <ChevronRight
@@ -146,7 +146,7 @@ export function FacetOption({
       <span className="line-clamp-2 min-w-0 flex-1 break-words" title={label.length > 48 ? label : undefined}>
         {label}
       </span>
-      <span className="shrink-0 text-xs leading-5 tabular-nums text-muted-foreground">{count}</span>
+      <span className="shrink-0 text-xs leading-5 tabular-nums text-muted-foreground">{count === null ? null : count}</span>
     </button>
   )
 }

@@ -7,7 +7,7 @@ import { PlanTools } from './plan-tools'
 const WAITS: ReadonlyArray<[ArmedWait, string, string]> = [
   ['point', 'Click the place', 'Tap the place'],
   ['measure', 'Click the first point', 'Tap the first point'],
-  ['chain', 'Keep clicking · ↵ ends', 'Keep tapping · "Done" ends'],
+  ['chain', 'Keep clicking · ↵ ends', 'Keep tapping · “Done” ends'],
   ['sheet', 'Click the first point · in mm', 'Tap the first point · in mm'],
   ['room', 'Click inside a room', 'Tap inside a room'],
   ['ask', 'Drag a frame', 'Drag a frame'],

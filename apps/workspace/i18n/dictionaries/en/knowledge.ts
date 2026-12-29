@@ -12,7 +12,7 @@ export const knowledge = {
   corpus: {
     title: 'Shared OIB guidelines',
     description:
-      'The Austrian OIB guidelines every project shares. Documents marked "Indexed" are fully searchable by the assistant.',
+      'The Austrian OIB guidelines every project shares. Documents marked “Indexed” are fully searchable by the assistant.',
     empty: 'No OIB guidelines were found. The initial processing may still be running.',
     notSynced: 'The knowledge base has not been built yet. Documents appear here once the first processing run finishes.',
     columns: {

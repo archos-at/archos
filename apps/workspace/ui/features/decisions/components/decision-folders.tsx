@@ -59,7 +59,9 @@ export function DecisionFolders({ phone, folders, onOpen, onRename }: FoldersPro
             </span>
             <span className="min-w-0 flex-1">
               <FolderName text={folder.name} className="text-foreground text-[13px] font-medium" />
-              <span className="text-meta text-muted-foreground block truncate tabular-nums">{counted(folder)}</span>
+              <span className="text-meta text-muted-foreground block truncate tabular-nums">
+                <span className="block truncate">{counted(folder)}</span>
+              </span>
             </span>
             <button type="button" className="focus-visible:ring-ring absolute inset-0 rounded-control focus-visible:ring-2" aria-label={t('folders.openOne', { name: folder.name })} onClick={() => onOpen(folder.name)} data-attr="decision-folder-open" />
             {menu(folder)}
@@ -83,7 +85,9 @@ export function DecisionFolders({ phone, folders, onOpen, onRename }: FoldersPro
                   </span>
                   <div className="min-w-0 flex-1">
                     <FolderName text={folder.name} className="text-name text-foreground" />
-                    <p className="text-muted-foreground mt-0.5 truncate text-xs tabular-nums">{counted(folder)}</p>
+                    <p className="text-muted-foreground mt-0.5 truncate text-xs tabular-nums">
+                      <span className="block truncate">{counted(folder)}</span>
+                    </p>
                   </div>
                   <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
                 </FileTileBody>
