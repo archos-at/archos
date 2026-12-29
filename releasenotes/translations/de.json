@@ -5276,6 +5276,10 @@
     "de": "E und Entf zeigen in der Prüfansicht jetzt an, was sie bewirkt haben: „Anmerkung 4 verworfen“ mit „Rückgängig“, sodass Sie die Aktion zurücknehmen können, bevor sie jemand anderes sieht."
   },
   {
+    "en": "E-mail sent to a project's address appears in the E-Mail-Eingang within a minute again. Since the update of 25 December it could arrive hours late, without its text and its attachments.",
+    "de": "E-Mails an die Adresse eines Projekts erscheinen wieder innerhalb einer Minute im E-Mail-Eingang. Seit dem Update vom 25. Dezember konnten sie erst Stunden später und ohne Text und Anhänge eintreffen."
+  },
+  {
     "en": "Each PDF or picture attached to a mail has a \"Vorschau\" that opens it large, every page of a PDF included, and steps from one attachment to the next.",
     "de": "Jeder PDF- oder Bildanhang einer Mail lässt sich in der „Vorschau“ vergrößert öffnen; bei PDFs werden alle Seiten angezeigt, und Sie können zwischen den Anhängen wechseln."
   },
