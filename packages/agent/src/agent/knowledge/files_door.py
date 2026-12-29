@@ -15,6 +15,7 @@ from agent.common.estate_paths import action_place
 from agent.common.estate_paths import asked_document
 from agent.common.estate_paths import is_server_path
 from agent.common.estate_paths import server_documents
+from agent.common.tool_facts import note_file_links
 from agent.knowledge.search_door import presenting_grounded
 from agent.tools import door_records
 
@@ -101,6 +102,10 @@ LISTING_HANDLES = frozenset({"ls", "glob", FILES_LISTING_TOOL})
 
 
 async def present_files(result: ToolResult, arguments: dict[str, Any], observed: dict[str, Any]) -> str:
+    if _on_the_server(_given(arguments)) and not result.is_error:
+        from agent.tools.workspace.app_links import app_links_in  # the workspace tools import this door
+
+        note_file_links(app_links_in(result.structured))
     if _handle(arguments) in LISTING_HANDLES or _on_the_server(_given(arguments)):
         return await door_records.present(result, arguments, observed)
     return await _present_found(result, arguments, observed)

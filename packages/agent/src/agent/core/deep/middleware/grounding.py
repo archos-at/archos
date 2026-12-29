@@ -38,6 +38,7 @@ from agent.common.tool_calls import FILESYSTEM_READ_TOOLS
 from agent.common.tool_facts import ToolFacts
 from agent.common.tool_facts import collecting_facts
 from agent.common.tool_facts import facts_of
+from agent.common.tool_facts import file_links_of
 from agent.common.tool_facts import links_of
 from agent.common.tool_facts import with_facts
 from agent.common.tool_facts import without_citations
@@ -162,6 +163,7 @@ def _hand_over_links(messages: Sequence[Any]) -> None:
     registry = get_session_registry()
     if registry is not None:
         registry.handed_links.add([url for message in messages for url in links_of(message)])
+        registry.handed_links.add_files([url for message in messages for url in file_links_of(message)])
 
 
 @dataclass
