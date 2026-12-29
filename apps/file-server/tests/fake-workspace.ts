@@ -9,6 +9,7 @@ export const GOOD_CODE = '7K3QD-M9XTB-4RWHZ-P2VCE'
 
 interface Question extends Call {
   answered: (outcome: Outcome) => void
+  givenAgain?: boolean
 }
 
 export interface FakeWorkspaceOptions {
@@ -150,6 +151,7 @@ export class FakeWorkspace {
   private async sync(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const asked = syncRequestSchema.parse(await jsonOf(request))
     this.syncs.push(asked)
+    this.giveLostOnceMore(asked.workingOn)
     const until = Date.now() + asked.waitSeconds * 1000
     let gone = false
     response.on('close', () => (gone = true))
@@ -162,7 +164,16 @@ export class FakeWorkspace {
     if (!this.connected) return this.reply(response, 401, UNKNOWN_SERVER)
     const handed = this.waiting.splice(0, asked.free)
     for (const question of handed) this.working.set(question.id, question)
-    this.reply(response, 200, { calls: handed.map(({ answered: _, ...call }) => call), abandoned: abandoned(), update: this.update })
+    this.reply(response, 200, { calls: handed.map(({ answered: _, givenAgain: __, ...call }) => call), abandoned: abandoned(), update: this.update })
+  }
+
+  private giveLostOnceMore(workingOn: readonly string[]): void {
+    for (const [id, question] of this.working) {
+      if (workingOn.includes(id)) continue
+      this.working.delete(id)
+      if (question.name === 'save' || question.givenAgain) question.answered({ outcome: 'failed', error: { code: 'internal', message: 'The question was lost.' } })
+      else this.waiting.unshift({ ...question, givenAgain: true })
+    }
   }
 
   private async take(callId: string, request: IncomingMessage, response: ServerResponse): Promise<void> {

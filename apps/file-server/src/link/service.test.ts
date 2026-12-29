@@ -37,9 +37,9 @@ const answering = ({ folders }: ServerOptions): FileServer => ({
   stop: async () => void (stopped += 1),
 })
 
-function running(dataFolder: string, endedWaitMs?: number) {
+function running(dataFolder: string, endedWaitMs?: number, startServer = answering) {
   const stop = new AbortController()
-  const ended = runService({ dataFolder, startServer: answering, signal: stop.signal, endedWaitMs })
+  const ended = runService({ dataFolder, startServer, signal: stop.signal, endedWaitMs })
   ends.push(async () => {
     stop.abort()
     await ended
@@ -99,6 +99,24 @@ test('a folder shared later is there without a restart, and leaving stops the as
   expect(workspace.left).toBe(true)
   expect(readFileSync(configPath(dataFolder), 'utf8')).not.toContain(workspace.token)
   await vi.waitFor(() => expect(readStatus(dataFolder)?.state).toBe('not_connected'), PATIENCE)
+})
+
+test('a question under way while a folder is hidden is answered as the office wants it now', async () => {
+  const { workspace, dataFolder, folders } = await office()
+  await connectServer({ dataFolder, workspace: workspace.url, code: GOOD_CODE, folders })
+  let underWay = false
+  running(dataFolder, undefined, (options) => ({
+    ...answering(options),
+    callTool: async () => {
+      if (options.hidden.length > 0) return { hidden: options.hidden }
+      underWay = true
+      return new Promise(() => {})
+    },
+  }))
+  const { answer } = workspace.ask('grep', { folder: 'Projekte', pattern: 'Huber' })
+  await vi.waitFor(() => expect(underWay).toBe(true), PATIENCE)
+  writeConfig(dataFolder, { ...readConfig(dataFolder), hidden: ['Personal'] })
+  await expect(answer).resolves.toMatchObject({ outcome: 'completed', result: { hidden: ['Personal'] } })
 })
 
 test('a server disconnected in the workspace says so, and a new code brings it back', async () => {
