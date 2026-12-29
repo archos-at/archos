@@ -68,6 +68,7 @@ import { personalMemory } from './personal-memory'
 import { memoryNotes } from './memory-notes'
 import { memoryTopics } from './memory-topics'
 import { connectors } from './connectors'
+import { fileServer } from './file-server'
 import type { Dictionary } from '../index'
 
 export const de: Dictionary = {
@@ -141,4 +142,5 @@ export const de: Dictionary = {
   memoryNotes,
   memoryTopics,
   connectors,
+  fileServer,
 }

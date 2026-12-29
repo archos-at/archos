@@ -68,6 +68,7 @@ import { personalMemory } from './personal-memory'
 import { memoryNotes } from './memory-notes'
 import { memoryTopics } from './memory-topics'
 import { connectors } from './connectors'
+import { fileServer } from './file-server'
 
 export const en = {
   common,
@@ -140,4 +141,5 @@ export const en = {
   memoryNotes,
   memoryTopics,
   connectors,
+  fileServer,
 } as const

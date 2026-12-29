@@ -4336,6 +4336,10 @@
     "de": "Auf oberster Ebene der Projektdateien zeigt eine neue Liste alle Planblätter in den Projekt-PDFs – unabhängig von den Dateinamen: Zeichnungsnummer, Ansicht, Geschoss, Revisionsbuchstabe und Maßstab, aus dem Schriftfeld jedes Blatts ausgelesen. {productName} kann diese Liste auch im Chat anzeigen."
   },
   {
+    "en": "Attachments in project mail are still checked for viruses when the publisher of the virus signatures skips a day. Before, one skipped day stopped the check until new signatures arrived.",
+    "de": "Anhänge in Projektmails werden weiterhin auf Viren geprüft, auch wenn der Anbieter der Virensignaturen einen Tag aussetzt. Bisher wurde die Prüfung bei einem ausgelassenen Tag unterbrochen, bis neue Signaturen verfügbar waren."
+  },
+  {
     "en": "Aufgaben has a new Empfohlen tab with ready-made tasks to set up, such as comparing two versions of a list or checking plans against a guideline. Every task now has a basis: the files and the guideline it works on.",
     "de": "Aufgaben hat einen neuen Bereich „Empfohlen“ mit fertigen Aufgaben zum Einrichten, etwa zwei Fassungen einer Liste abgleichen oder Pläne gegen eine Richtlinie prüfen. Jede Aufgabe hat jetzt eine Grundlage: die Dateien und die Richtlinie, mit denen sie arbeitet."
   },
@@ -12490,6 +12494,10 @@
   {
     "en": "When the drafts of a deleted chat cannot be deleted at once, the deletion is tried again until they are gone.",
     "de": "Wenn sich die Entwürfe eines gelöschten Chats nicht auf einmal löschen lassen, wird das Löschen wiederholt, bis sie entfernt sind."
+  },
+  {
+    "en": "When the drawing measurement cannot read a page for a moment, the workspace waits a few seconds before it asks for that page again. Before, every movement of the pointer asked again.",
+    "de": "Wenn die Zeichnungsmessung eine Seite kurzzeitig nicht auslesen kann, wartet der Workspace einige Sekunden, bevor er diese Seite erneut anfordert. Bisher wurde sie bei jeder Bewegung des Mauszeigers erneut angefordert."
   },
   {
     "en": "When the edition before an OIB guideline is in the library, a changed point now also says how its wording differs from that edition: a limit that changed (garages 50 → 250 m² in 3.9.12), a condition that moved under another item, or a dropped sentence. It is marked as our own comparison, because the publisher's colours mark some of these changes as editorial or cannot show them at all.",

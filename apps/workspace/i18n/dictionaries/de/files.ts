@@ -561,6 +561,7 @@ export const files: typeof en.files = {
     searchPlaceholderOffice: 'In der Bürobibliothek suchen …',
     searchPlaceholderPersonal: 'In meiner Ablage suchen …',
     searchLabel: 'Dateien durchsuchen',
+    noMatchHere: 'Im Projekt heißt nichts „{query}“.',
     noMatch: 'Keine Dateien oder Ordner entsprechen „{query}“',
     noMatchDescription:
       'Versuchen Sie einen anderen Namen, ein Schlagwort oder eine Beschreibung – oder löschen Sie die Suche, um alle Dateien zu sehen.',
@@ -3225,7 +3226,7 @@ export const files: typeof en.files = {
     revisionHint: '„{name}“ bekommt eine neue Fassung im Projekt; die bisherige bleibt lesbar.',
     changeNote: 'Änderungsvermerk',
     changeNoteHint: 'Was sich gegenüber der bisherigen Fassung geändert hat, in einem Satz.',
-    title: 'Ins Projekt ablegen',
+    title: 'Im Projekt ablegen',
     description: 'Wählen Sie den Ordner und den Namen, unter dem die Datei im Projekt liegt.',
     personalTitle: 'In Meine Ablage legen',
     personalDescription: 'Wählen Sie den Ordner und den Namen, unter dem die Datei in Meine Ablage liegt.',

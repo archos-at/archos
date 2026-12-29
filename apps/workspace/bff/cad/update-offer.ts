@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
+import { DOTTED_VERSION, isLaterVersion } from '@/lib/signed-release/versions'
 import type { CadRelease } from './release'
 import { fileOf } from './release'
 import type { CadReleaseRules } from './release-rules'
-import { CAD_UPDATE_ACCEPTED, DOTTED_VERSION, isLaterVersion, officeSaidYesTo, type CadMachineUpdates, type CadOfficeUpdates, type CadUpdateAnswer } from './update-wire'
+import { CAD_UPDATE_ACCEPTED, officeSaidYesTo, type CadMachineUpdates, type CadOfficeUpdates, type CadUpdateAnswer } from './update-wire'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const BUCKETS = 100

@@ -34,6 +34,7 @@ describe('the scheduling tasks', () => {
       'page-settling': '* * * * *',
       'upload-link-sweep': '*/10 * * * *',
       'cad-call-sweep': '* * * * *',
+      'file-server-sweep': '* * * * *',
       'cad-state-sweep': '29 * * * *',
       'cad-device-sweep': '47 * * * *',
       'folder-placement-sweep': '* * * * *',

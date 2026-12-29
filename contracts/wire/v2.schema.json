@@ -269,6 +269,7 @@
                 "chat",
                 "law",
                 "decisions",
+                "server",
                 "estate"
               ],
               "type": "string"
@@ -3590,6 +3591,7 @@
                 "chat",
                 "law",
                 "decisions",
+                "server",
                 "estate",
                 "results",
                 "history"

@@ -97,6 +97,8 @@ backend:
   - 'apps/archicad-addon/addon.json'
   - 'apps/cad-connector/pyproject.toml'
   - 'apps/code-runner/README.md'
+  - 'apps/file-server/package.json'
+  - 'apps/file-server/src/config/identity.json'
   - 'apps/files/openapi.json'
   - 'apps/files/passages/src/lib.rs'
   - 'apps/files/service/src/config.rs'
@@ -297,6 +299,8 @@ workspace:
   - 'contracts/cad-connector.json'
   - 'contracts/cad-install-outcome.json'
   - 'contracts/cad-release.json'
+  - 'contracts/file-server.json'
+  - 'contracts/file-server-release.json'
   # Data the UI specs read from ci/ and .github/: the German stems
   # (english-names.spec.ts, english-only.spec.ts), the browser work loops
   # (browser-work-loops.spec.ts) and the image build action

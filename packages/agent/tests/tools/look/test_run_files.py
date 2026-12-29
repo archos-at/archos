@@ -139,6 +139,21 @@ class TestRunFile:
         assert result == said.format(run_file=RUN_FILE, path=RUN_FILE)
         assert budget.used == 0
 
+    async def test_a_file_of_the_office_s_server_is_called_by_its_path(self, monkeypatch) -> None:
+        fake_bff(monkeypatch, _pages(_png(), "image/png"), token="t")
+
+        result = await run_look(run_file=RUN_FILE, run_file_name="/server/School/Permit.pdf")
+
+        assert isinstance(result, list), result
+        assert result[0]["text"].startswith("/server/School/Permit.pdf (400x300px)")
+
+    async def test_a_file_of_the_office_s_server_that_is_too_large_is_to_be_kept_first(self, monkeypatch) -> None:
+        fake_bff(monkeypatch, _refused(413), token="t")
+
+        result = await run_look(run_file=RUN_FILE, run_file_name="/server/School/Permit.pdf")
+
+        assert result == draft.SERVER_FILE_TOO_LARGE.format(path="/server/School/Permit.pdf")
+
     async def test_what_is_no_staged_id_asks_the_door_nothing(self, monkeypatch) -> None:
         bff = fake_bff(monkeypatch, _pages(_pdf(1), "application/pdf"), token="t")
 

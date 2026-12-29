@@ -1486,6 +1486,34 @@
     "personal-shelf-folder-bin-list"
    ]
   },
+  "folder-list#server-linked": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-folders-get"
+   ]
+  },
+  "folder-list#server-choices": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-folder-choices"
+   ]
+  },
   "folder-change#create": {
    "kind": "variant",
    "domain": "folders",
@@ -1580,6 +1608,34 @@
     "project-folder-bin-purge",
     "office-shelf-folder-bin-purge",
     "personal-shelf-folder-bin-purge"
+   ]
+  },
+  "folder-change#server-link": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
+   "routes": [
+    "server-folder-link"
+   ]
+  },
+  "folder-change#server-unlink": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
+   "routes": [
+    "server-folder-unlink"
    ]
   },
   "document-list#documents": {
@@ -1836,6 +1892,20 @@
    "reason": null,
    "routes": [
     "run-file-rendition-get"
+   ]
+  },
+  "document-get#server-file": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-file-get"
    ]
   },
   "document-read#text": {
@@ -2230,6 +2300,34 @@
    "reason": "a URL the caller PUTs a file to from its own disk, too large for base64: a turn has no disk to PUT from, and the URL is a credential a shared conversation must not carry",
    "routes": [
     "document-upload-link"
+   ]
+  },
+  "document-upload#server": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-files-keep"
+   ]
+  },
+  "document-upload#to-server": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-file-save"
    ]
   },
   "document-upload-batch#open": {
@@ -7423,6 +7521,20 @@
     "organization-budget-get"
    ]
   },
+  "organization-get#file-servers": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "file-servers-get"
+   ]
+  },
   "organization-settings-get#settings": {
    "kind": "variant",
    "domain": "organization",
@@ -7797,6 +7909,34 @@
    "reason": null,
    "routes": [
     "organization-cad-reports-set"
+   ]
+  },
+  "organization-change#file-server-end": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
+   "routes": [
+    "file-server-disconnect"
+   ]
+  },
+  "organization-change#file-server-link-end": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
+   "routes": [
+    "file-server-invitation-withdraw"
    ]
   },
   "design-system-get#resolved": {

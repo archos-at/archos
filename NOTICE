@@ -37,3 +37,12 @@ licence and vendored here as the rulebook behind the skill-review endpoint.
 
 The file keeps its own frontmatter, which carries that attribution and the
 licence declaration; see apps/agent-host/src/agent_host/routes/prompts/README.md.
+
+apps/file-server is a fork of "Filesystem MCP Server"
+(@modelcontextprotocol/server-filesystem) 2.6.0, Copyright (c) Anthropic, PBC
+and the Model Context Protocol contributors.
+
+    https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem
+
+Its licence is in apps/file-server/LICENSE; apps/file-server/NOTICE says which
+files derive from it.

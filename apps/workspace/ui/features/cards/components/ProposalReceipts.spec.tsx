@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@/test-utils'
+import { cleanup, render, screen, waitFor, within } from '@/test-utils'
 import { I18nProvider } from '@/i18n/context'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -622,6 +622,21 @@ describe('operation proposal with a proposal_id', () => {
     const apply = await screen.findByRole('button', { name: 'Apply' })
     expect(apply).not.toHaveAttribute('aria-disabled')
     expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull()
+  })
+
+  it('says in words which files are copied and what happens to a name that is taken', async () => {
+    const paths = ['/server/Lindengasse/Plans/S-101 D.pdf', '/server/Lindengasse/Plans/S-102 B.pdf']
+    serve(operationProposal({ payload: { operation: 'document-upload', input: { body: { paths, sameName: 'ask' } }, summary: 'Copy' } }))
+    render(operationCard)
+
+    const input = await screen.findByTestId('operation-input')
+    await userEvent.click(within(input).getByRole('button', { name: /^Show all/ }))
+    const [files, name] = within(input).getAllByTestId('operation-input-value')
+    expect(files!.textContent).toContain(paths.join('\n'))
+    expect(input).toHaveTextContent('Files')
+    expect(input).toHaveTextContent('If the name is taken')
+    expect(name).toHaveTextContent('Ask')
+    expect(input.textContent).not.toMatch(/[[\]"]|sameName|Paths/)
   })
 
   const inGerman = (operation: string, summary: string) => {

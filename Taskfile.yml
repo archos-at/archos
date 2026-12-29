@@ -57,6 +57,10 @@ includes:
     taskfile: taskfiles/files.yml
     flatten: true
     dir: .
+  file-server:
+    taskfile: taskfiles/file-server.yml
+    flatten: true
+    dir: .
 
 tasks:
   default:

@@ -9,7 +9,7 @@ import {
   variantOfRoute,
 } from './catalog'
 import { isRecord } from './json-record'
-import { type AgentDoor, agentWritesOf, isOnDoor, isRouteOfferedOnDoor } from './exposure'
+import { type AgentDoor, agentWritesOf, doorOfPrincipal, isOnDoor, isRouteOfferedOnDoor } from './exposure'
 import {
   AGENT_DOMAINS,
   CODE_MODE_LINE,
@@ -27,7 +27,7 @@ import {
   variantRoutesOf,
 } from './operation'
 import type { AgentPrincipal } from './principal'
-import { type KnownFeatureFlag, isFeatureEnabled } from '@/lib/authz/feature-flags'
+import { type KnownFeatureFlag, isFeatureEnabled, isFileServerEnabled } from '@/lib/authz/feature-flags'
 import { WORKSPACE_PROVIDER } from '@/lib/brand'
 import type { OperationInput } from './dispatch'
 import { type CallRefusal, type RoutedCall, routeCall } from './variants'
@@ -57,6 +57,10 @@ function offeredWithoutFeature(principal: AgentPrincipal, op: Gated): boolean {
 
 function holdsFeature(principal: AgentPrincipal, op: Gated): boolean {
   return !op.feature || isFeatureEnabled(principal.session, op.feature)
+}
+
+export function isLeftToThePerson(principal: AgentPrincipal, op: Gated): boolean {
+  return op.sensitivity !== undefined && isOnDoor(op.name, doorOfPrincipal(principal)) && holdsFeature(principal, op) && !canSee(principal, op)
 }
 
 export function withheldFeature(principal: AgentPrincipal, name: string): KnownFeatureFlag | undefined {
@@ -192,8 +196,18 @@ export function visibleRoute(
   }
 }
 
+export const offersOfficeServer = (principal: AgentPrincipal): boolean => doorOfPrincipal(principal) === 'office' && isFileServerEnabled(principal.session)
+
+function withServerWords(principal: AgentPrincipal, op: BackendOperation): BackendOperation {
+  if (!op.onOfficeServer) return op
+  const { says, takes = [], inputShown = op.inputShown } = op.onOfficeServer
+  if (offersOfficeServer(principal)) return { ...op, description: `${op.description} ${says}`, inputShown }
+  const properties = Object.fromEntries(Object.entries(op.inputSchema.properties ?? {}).filter(([name]) => !takes.includes(name)))
+  return { ...op, inputSchema: { ...op.inputSchema, properties } }
+}
+
 export function visibleBackendOperations(principal: AgentPrincipal): readonly BackendOperation[] {
-  return BACKEND_OPERATIONS.filter((op) => canSee(principal, op))
+  return BACKEND_OPERATIONS.filter((op) => canSee(principal, op)).map((op) => withServerWords(principal, op))
 }
 
 const INPUT_PARTS = ['params', 'query', 'body'] as const
@@ -206,7 +220,7 @@ export function backendInputOf(given: Record<string, unknown>): Record<string, u
 
 export function findVisibleBackendOperation(principal: AgentPrincipal, name: string): BackendOperation | undefined {
   const op = findBackendOperation(name)
-  return op && canSee(principal, op) ? op : undefined
+  return op && canSee(principal, op) ? withServerWords(principal, op) : undefined
 }
 
 export function callDecision(principal: AgentPrincipal, op: AgentOperation): CallDecision {

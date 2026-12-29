@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import type { ReleaseEnvelope } from '@/lib/signed-release/release'
+import { DOTTED_VERSION, isLaterVersion } from '@/lib/signed-release/versions'
 
 export const CAD_UPDATE_PARTS = ['connector', 'installer'] as const
 export type CadUpdatePart = (typeof CAD_UPDATE_PARTS)[number]
@@ -10,7 +12,6 @@ export const CAD_MACHINE_UPDATES = ['automatic', 'notify', 'off'] as const
 export type CadMachineUpdates = (typeof CAD_MACHINE_UPDATES)[number]
 
 export const CAD_UPDATE_REASON = /^[a-z][a-z0-9_]{0,39}$/
-export const DOTTED_VERSION = /^\d{1,9}(?:\.\d{1,9}){1,3}$/
 export const CAD_OUTCOMES_A_SYNC = 20
 
 export const CAD_UPDATE_ACCEPTED = 'update'
@@ -30,14 +31,8 @@ export const cadSyncUpdateFields = {
   addonVersion: z.string().trim().min(1).max(40).nullish(),
 }
 
-export interface CadReleaseEnvelope {
-  keyId: string
-  payload: string
-  signature: string
-}
-
 export interface CadUpdateAnswer {
-  release: CadReleaseEnvelope | null
+  release: ReleaseEnvelope | null
   connector: string | null
   installer: string | null
   withdrawn: string[]
@@ -81,16 +76,7 @@ export const cadOfficeUpdatesSchema = z.discriminatedUnion('mode', [
 export type CadOfficeUpdates = z.infer<typeof cadOfficeUpdatesSchema>
 
 export function versionRun(connector: string, addon: string | null | undefined): string {
-  return addon && DOTTED_VERSION.test(addon) && DOTTED_VERSION.test(connector) && isLaterVersion(connector, addon) ? addon : connector
-}
-
-export function isLaterVersion(version: string, than: string): boolean {
-  const [first, second] = [version, than].map((one) => one.split('.').map(Number))
-  for (let index = 0; index < Math.max(first.length, second.length); index++) {
-    const difference = (first[index] ?? 0) - (second[index] ?? 0)
-    if (difference !== 0) return difference > 0
-  }
-  return false
+  return addon && isLaterVersion(connector, addon) ? addon : connector
 }
 
 export const triesFirst = (choice: CadOfficeUpdates, computerId: string): boolean => choice.mode !== 'automatic' && (choice.first?.includes(computerId) ?? false)

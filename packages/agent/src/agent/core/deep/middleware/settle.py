@@ -187,7 +187,10 @@ async def settle_answer(
     )
     measured = [measurement.value_text for measurement in get_measurement_captures()]
     captures = get_turn_captures()
-    found_nothing = _lookup_found_nothing([*captures, *(source.entry for source in cited)], turn, tools)
+    opens_a_file = registry.handed_links.opens_a_file(content)
+    found_nothing = not opens_a_file and _lookup_found_nothing(
+        [*captures, *(source.entry for source in cited)], turn, tools
+    )
     seen = [*captures, *sources]
     answered = Answered(messages, content, cited, seen, stamps, grounding.unverified_quotes, turn, measured, readings)
     final = FinalAnswer(
@@ -204,7 +207,7 @@ async def settle_answer(
         quote_stamps=tuple(stamps),
         dialect_repairs=tuple(dialect.repairs),
         lookup_found_nothing=found_nothing,
-        rests_on_records=_rests_on_records(sources, turn),
+        rests_on_records=opens_a_file or _rests_on_records(sources, turn),
     )
     kept = read.header + with_card_fences(content, read.cards)
     evidence = asdict(evidence_for(answered, context))

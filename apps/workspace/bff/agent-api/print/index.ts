@@ -11,12 +11,14 @@ import { countLine, nounOfRoute, orderOf, shapeOf, sharedLine } from './shape'
 import { type Receipt, receiptAnswer } from './receipt'
 import { recordSections } from './record'
 import { rowLinks } from './row-links'
+import { mountsSection, serverAnswer } from './server-files'
 import { type Table, table } from './table'
 
 export { ANSWER_PAGE, type DoorCall, callOfRoute } from './call'
 export { oneLine, quoted } from './cell'
 export { describedText, foundText } from './operations'
 export { type Receipt, recordHolding } from './receipt'
+export { HOW_TO_ANSWER } from './server-files'
 
 export interface Asked {
   readonly call: DoorCall
@@ -92,10 +94,21 @@ export function printOutsideAnswer(asked: Asked, { from, text, failed, cut }: Ou
   )
 }
 
+/** What the office’s own server answered, wide enough for the text of files. */
+export function printServerAnswer(asked: Asked, body: Row, advises: boolean): string {
+  return layOut(serverAnswer(asked.call, body, advises), pagingOf(asked, true))
+}
+
+export function printServerMounts(folders: readonly object[]): string {
+  const { lead, blocks } = mountsSection(folders as readonly Row[])
+  return ['Folders of the office’s own server, linked to this project:', lead, ...blocks].join('\n')
+}
+
 const VALUE_REST = 'The rest of the value is not shown. Return less, or write it to a file under /workspace.'
 
 export function printValue(value: unknown): string {
-  if (isEmpty(value)) return 'It returned nothing.'
+  if (isEmpty(value)) return isRecord(value) && Object.keys(value).length > 0 ? `It returned nothing. Empty: ${Object.keys(value).join(', ')}.` : 'It returned nothing.'
   const { head, shared, sections, links } = shapeOf(value, 'returned value')
-  return layOut({ head: [head, ...(shared ? [shared] : [])], sections, notes: links }, { limit: LIMITED_PAGE_CHARS, page: 1, again: () => null, rest: VALUE_REST })
+  const empty = isRecord(value) ? Object.keys(value).filter((key) => isEmpty(value[key])) : []
+  return layOut({ head: [head, ...(shared ? [shared] : [])], sections, notes: [...(empty.length > 0 ? [`Empty: ${empty.join(', ')}.`] : []), ...links] }, { limit: LIMITED_PAGE_CHARS, page: 1, again: () => null, rest: VALUE_REST })
 }

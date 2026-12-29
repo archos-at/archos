@@ -66,6 +66,13 @@ describe('DownloadLogView', () => {
     expect(screen.queryByText('Lände 3 · closed')).not.toBeInTheDocument()
   })
 
+  it('says of a file on the office’s server which server and which way', async () => {
+    stubApi(() => page([entry(1, { documentId: null, folderId: null, folderPath: null, serverName: 'SRV-BUERO', serverPath: 'Projekte/2024_017/Plan 1.pdf' })]))
+    render(<DownloadLogView people={PEOPLE} />)
+
+    expect(await screen.findByText('Wohnbau Nord · SRV-BUERO: Projekte/2024_017/Plan 1.pdf')).toBeInTheDocument()
+  })
+
   it('lists who, what, which document and where, and flags a folder with its own list', async () => {
     stubApi(() =>
       page([

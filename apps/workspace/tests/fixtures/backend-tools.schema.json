@@ -729,6 +729,12 @@
             "description": "Instead of `document`: the `stagedFileId` a run returned.",
             "title": "Run File",
             "type": "string"
+          },
+          "run_file_name": {
+            "default": "",
+            "description": "Set by the workspace: what `run_file` is called.",
+            "title": "Run File Name",
+            "type": "string"
           }
         },
         "title": "InputArgsSchema",
