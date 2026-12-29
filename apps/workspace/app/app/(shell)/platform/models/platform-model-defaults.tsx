@@ -389,7 +389,7 @@ export const PlatformModelDefaults: FC = () => {
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-medium">{group.label}</p>
                   {changed ? (
-                    <Badge variant="warning" className="font-normal">
+                    <Badge variant="warning" className="arrives font-normal">
                       {t('models.changedBadge')}
                     </Badge>
                   ) : null}
@@ -397,7 +397,7 @@ export const PlatformModelDefaults: FC = () => {
                 <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
                   {group.description}
                 </p>
-                {showsSaved && zdrSafe === false && (
+                {showsSaved && zdrSafe === false ? (
                   <p
                     className="text-warning mt-1.5 flex items-start gap-1.5 text-xs"
                     data-testid={`zdr-warning-${group.id}`}
@@ -405,13 +405,13 @@ export const PlatformModelDefaults: FC = () => {
                     <ShieldAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                     {t('models.zdrWarning')}
                   </p>
-                )}
-                {showsSaved && zdrSafe === null && Boolean(pinned ?? fallback) && (
+                ) : null}
+                {showsSaved && zdrSafe === null && Boolean(pinned ?? fallback) ? (
                   <p className="text-muted-foreground mt-1.5 flex items-start gap-1.5 text-xs">
                     <ShieldAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                     {t('models.zdrUnknown')}
                   </p>
-                )}
+                ) : null}
               </div>
 
               <div className="flex min-w-0 flex-col gap-1.5">
@@ -434,7 +434,7 @@ export const PlatformModelDefaults: FC = () => {
                         })}
                         title={shownModel}
                       >
-                        <span className="min-w-0 truncate">{shownModel}</span>
+                        <span className="inline-block max-w-full min-w-0 truncate">{shownModel}</span>
                         <ChevronDown className="text-muted-foreground size-3.5" aria-hidden />
                       </Button>
                     </PopoverTrigger>
@@ -468,7 +468,7 @@ export const PlatformModelDefaults: FC = () => {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="ml-auto h-6 px-2 text-xs"
+                      className="arrives ml-auto h-6 px-2 text-xs"
                       aria-label={`${t('models.clear')}: ${group.label}`}
                       title={t('models.clear')}
                       onClick={() =>
@@ -533,38 +533,46 @@ export const PlatformModelDefaults: FC = () => {
         })}
       </ul>
 
-      {canManage && (dirty || effortDirty) ? (
-        <div
-          className="mt-2 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-end"
-          data-testid="model-save-bar"
-        >
-          <Field className="min-w-0 flex-1">
-            <FieldLabel htmlFor="platform-model-defaults-note">{t('models.note')}</FieldLabel>
-            <Input
-              id="platform-model-defaults-note"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder={t('models.notePlaceholder')}
-              maxLength={500}
-            />
-          </Field>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row">
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setDraft(saved)
-                setEffortDraft(savedEfforts)
-              }}
-              disabled={saving}
-            >
-              {t('models.discard')}
-            </Button>
-            <Button onClick={() => setConfirmOpen(true)} loading={saving}>
-              {t('models.save')}
-            </Button>
-          </div>
-        </div>
-      ) : null}
+      <Arrival>
+        {canManage && (dirty || effortDirty) ? (
+          <form
+            className="mt-2 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-end"
+            data-testid="model-save-bar"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (!saving) setConfirmOpen(true)
+            }}
+          >
+            <Field className="min-w-0 flex-1">
+              <FieldLabel htmlFor="platform-model-defaults-note">{t('models.note')}</FieldLabel>
+              <Input
+                id="platform-model-defaults-note"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={t('models.notePlaceholder')}
+                maxLength={500}
+              />
+            </Field>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              <Button
+                type="button"
+                size="field"
+                variant="ghost"
+                onClick={() => {
+                  setDraft(saved)
+                  setEffortDraft(savedEfforts)
+                }}
+                disabled={saving}
+              >
+                {t('models.discard')}
+              </Button>
+              <Button type="submit" size="field" loading={saving}>
+                {t('models.save')}
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </Arrival>
     </SectionCard>
   )
 }

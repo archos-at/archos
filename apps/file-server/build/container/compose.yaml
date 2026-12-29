@@ -1,0 +1,26 @@
+services:
+  file-server:
+    image: file-server:latest
+    container_name: file-server
+    hostname: buero-nas
+    restart: unless-stopped
+    # Who may read: the numbers `id NAME` shows on the NAS
+    user: "1026:100"
+    # group_add: ["65536"] # a group that may read
+    environment:
+      FILE_SERVER_CODE: XXXXX-XXXXX-XXXXX-XXXXX
+      FILE_SERVER_WORKSPACE: https://app.example.com
+      FILE_SERVER_HIDE: "" # folders nobody sees, such as "Personal, Honorar"
+    # Your folders. On a QNAP: /share/Projekte
+    volumes:
+      - { type: bind, source: /volume1/Projekte, target: /folders/Projekte, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: /volume1/Archiv, target: /folders/Archiv, read_only: true, bind: { create_host_path: false } }
+      - settings:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 4g
+volumes:
+  settings:

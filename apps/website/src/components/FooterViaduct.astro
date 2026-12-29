@@ -1,7 +1,7 @@
 ---
 import BrandSymbol from './BrandSymbol.astro';
-import { Image } from 'astro:assets';
 import drawing from '../data/footer-viaduct.json';
+import { VIADUCT_WIDTHS, viaductPath } from '../lib/footer-viaduct';
 import { footerViaduct } from '../lib/media';
 
 interface Props {
@@ -19,13 +19,15 @@ const COAT =
 ---
 
 <div class="viaduct" role="img" aria-label={label}>
-  <Image
-    src={footerViaduct}
-    alt=""
-    widths={[960, 1440, 1920, 2880, 3840]}
+  <img
+    src={viaductPath(footerViaduct.width)}
+    srcset={VIADUCT_WIDTHS.map((width) => `${viaductPath(width)} ${width}w`).join(', ')}
     sizes="(max-width: 767px) 800px, 100vw"
-    quality={70}
+    width={footerViaduct.width}
+    height={footerViaduct.height}
+    alt=""
     loading="lazy"
+    decoding="async"
   />
   <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMin slice" aria-hidden="true">
     <g class="viaduct-drawn">
@@ -44,7 +46,7 @@ const COAT =
 
 <style>
   .viaduct { position: relative; height: clamp(440px, 55.56vw, 1200px); overflow: clip; mask-image: linear-gradient(transparent, black 96px); }
-  .viaduct > :global(img), .viaduct > svg:not(.viaduct-signature) { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+  .viaduct > img, .viaduct > svg:not(.viaduct-signature) { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
   .viaduct::after { content: ''; position: absolute; right: 0; bottom: 0; width: 300px; height: 210px; background: radial-gradient(100% 100% at 100% 100%, var(--surface) 42%, transparent); }
   .viaduct > :global(.viaduct-signature) { position: absolute; z-index: 1; right: var(--gutter-wide); bottom: var(--space-12); width: 30px; height: auto; color: var(--ink); }
   .viaduct svg:where(:not(.viaduct-signature)) path { fill: none; }

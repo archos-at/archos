@@ -414,6 +414,7 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
         registerRef(pageNumber, node)
       }}
       data-page={pageNumber}
+      data-page-painted={isPainted || undefined}
       data-page-width-pt={base?.width}
       data-page-height-pt={base?.height}
       role="group"

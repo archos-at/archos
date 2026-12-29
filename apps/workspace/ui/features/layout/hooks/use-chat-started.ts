@@ -2,6 +2,7 @@
 
 import { usePathname, useSearchParams } from 'next/navigation'
 import { linkedSession, useChatStore, type ChatStoreWithHydration } from '@/features/chat/store'
+import { isConversationErased } from '@/features/chat/erased-conversations'
 import { chatSideOf } from '@/components/shell/rail-mode'
 import { selectThreadPhase } from '../lib/thread-phase'
 import { useChatArrival } from './use-thread-phase'
@@ -14,6 +15,7 @@ interface Link {
 const linkedChatPending = (state: ChatStoreWithHydration, link: Link): boolean =>
   link.id !== null &&
   state.currentConversation?.id !== link.id &&
+  !isConversationErased(link.id) &&
   !(linkedSession(state, link.side, link.id) === 'gone' && !state.conversations.some((conversation) => conversation.id === link.id))
 
 const useLink = (): Link => ({

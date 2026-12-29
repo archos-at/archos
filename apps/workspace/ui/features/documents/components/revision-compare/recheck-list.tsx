@@ -58,7 +58,7 @@ export function RecheckList({ recheck, shown, onShow }: RecheckListProps): JSX.E
   const { result } = state
   if (result.marks.length === 0) return null
   return (
-    <section className="space-y-2" aria-labelledby="recheck-heading" data-testid="recheck-list">
+    <section className="arrives space-y-2" aria-labelledby="recheck-heading" data-testid="recheck-list">
       <SectionLabel as="h2" id="recheck-heading">
         {t('compare.recheck.heading', { name: result.olderName })}
       </SectionLabel>

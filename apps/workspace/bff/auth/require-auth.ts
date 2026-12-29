@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
 import { NoOrganizationError, NotFoundError } from '@/lib/api/errors'
+import { isInvalidUuidQueryError } from '@/lib/db/errors'
 import { runWithTenantSlot } from '@/lib/db/tenant-context'
 import { requireUserSession } from './session'
 import type { AuthorizedSession } from './types'
@@ -31,7 +32,7 @@ export function withPageSession<T>(fn: (session: AuthorizedSession) => Promise<T
     try {
       return await fn(session)
     } catch (error) {
-      if (error instanceof NotFoundError) notFound()
+      if (error instanceof NotFoundError || isInvalidUuidQueryError(error)) notFound()
       throw error
     }
   })

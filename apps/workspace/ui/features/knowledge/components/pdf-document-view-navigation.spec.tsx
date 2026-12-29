@@ -107,6 +107,36 @@ describe('PdfDocumentView', () => {
       await waitFor(() => expect(pageField().value).toBe('1'))
     })
 
+    it('takes the keys once the pages are up, from the panel that opened around it', async () => {
+      threePages()
+      const view = (shown: boolean) => (
+        <div tabIndex={-1} data-testid="host">
+          {shown && <PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />}
+        </div>
+      )
+      const { rerender } = render(view(false))
+      screen.getByTestId('host').focus()
+      rerender(view(true))
+      await laidOut()
+
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('pdf-scroll')))
+      fireEvent.keyDown(document.activeElement!, { key: '+' })
+      expect(await screen.findByText('125%')).toBeTruthy()
+    })
+
+    it('leaves the focus in a field someone is writing in while the pages come up', async () => {
+      threePages()
+      render(
+        <>
+          <input aria-label="a field" autoFocus />
+          <PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />
+        </>,
+      )
+      await laidOut()
+
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'a field' }))
+    })
+
     it('leaves the keys alone outside the viewer', async () => {
       threePages()
       render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)

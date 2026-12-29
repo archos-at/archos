@@ -13,8 +13,11 @@ const REACHED_FROM_ANYWHERE: ReadonlySet<string> = new Set(['organization', 'pla
 
 const appSegment = (pathname: string): string => pathname.split('/')[2] ?? ''
 
+/** Places that stand as a tab of another page keep that page's title. */
+const TAB_OF: Readonly<Record<string, string>> = { 'base-knowledge': 'sections.officeShelf' }
+
 export function phonePageTitle(pathname: string): PathLabel | null {
-  const own = PAGES_OF_THE_PERSON[appSegment(pathname)]
+  const own = PAGES_OF_THE_PERSON[appSegment(pathname)] ?? TAB_OF[appSegment(pathname)]
   return own ? { namespace: 'nav', key: own } : describeAppPath(pathname)
 }
 

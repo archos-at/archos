@@ -212,7 +212,7 @@ export function AgentProfiler({
         ) : (
           <div
             className={cn(
-              'scroll-fade-bottom duration-base max-h-80 overflow-y-auto rounded-lg transition-opacity motion-reduce:transition-none lg:max-h-[32rem]',
+              'arrives scroll-fade-bottom duration-base max-h-80 overflow-y-auto rounded-lg transition-opacity motion-reduce:transition-none lg:max-h-[32rem]',
               loading && 'opacity-60'
             )}
           >
@@ -362,7 +362,9 @@ export function AgentProfiler({
       <Card ref={timelineCardRef} className="scroll-mt-4" data-testid="agent-profiler-timeline">
         <CardHeader>
           <CardTitle className="truncate leading-normal">
-            {selected?.title || (selectedId ? shortId(selectedId) : t('profiler.timelineTitle'))}
+            <span className="inline-block max-w-full truncate align-bottom">
+              {selected?.title || (selectedId ? shortId(selectedId) : t('profiler.timelineTitle'))}
+            </span>
           </CardTitle>
           <CardDescription className="tabular-nums">
             {selected ? summaryLine(selected) : t('profiler.description')}

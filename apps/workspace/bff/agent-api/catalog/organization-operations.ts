@@ -3,6 +3,7 @@ import { baseKnowledgeOperations } from './base-knowledge'
 import { collaborationOperations } from './collaboration'
 import { connectorOperations } from './connectors'
 import { designSystemOperations } from './design-systems'
+import { fileServerOperations } from './file-servers'
 import { foldersOperations } from './folders'
 import { knowledgeOperations } from './knowledge'
 import { MERGED_ROUTES } from './merged-routes'
@@ -17,6 +18,7 @@ const ROUTES = [
   ...organizationOperations,
   ...baseKnowledgeOperations,
   ...foldersOperations,
+  ...fileServerOperations,
   ...projectsOperations,
   ...knowledgeOperations,
   ...designSystemOperations,
@@ -45,6 +47,9 @@ export const organizationGet = mergeOperations({
     'Archicad connection, as the office chose, and the newest version there is; `cad-reports` what those computers report on ' +
     'how the connection is used, as the office chose. Confirm a convention or place a ' +
     'hold with organization-change.',
+  valueText: {
+    'file-servers': '`file-servers` the office’s own file servers, what they share, which project each folder is linked to, and the open links to connect one.',
+  },
   discriminator: 'view',
   variants: routesNamed(ROUTES, MERGED_ROUTES['organization-get']),
 })
@@ -86,6 +91,10 @@ export const organizationChange = mergeOperations({
     'is dead at once, but its person stays signed in to their browser until they end that in their profile; needs org:members:manage. ' +
     '`cad-updates` chooses when the office’s computers take a new version of the Archicad connection, or says yes to one; needs org:settings:manage. ' +
     '`cad-reports` chooses what those computers report on how the connection is used (`level` on, errors or off); needs org:settings:manage.',
+  valueText: {
+    'file-server-end': '`file-server-end` disconnects a file server (`serverId` from organization-get `view: file-servers`); every project loses its folders on it.',
+    'file-server-link-end': '`file-server-link-end` withdraws a link that could still connect a file server (`invitationId` from the same view).',
+  },
   discriminator: 'act',
   variants: routesNamed(ROUTES, MERGED_ROUTES['organization-change']),
 })

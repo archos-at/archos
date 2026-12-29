@@ -284,7 +284,7 @@ describe('control primitives carry a coarse-pointer touch size', () => {
     const heights = Object.values(CONTROL_HEIGHT)
       .flatMap((classes) => classes.split(' '))
       .filter((token) => token === 'pointer-coarse:h-11')
-    expect(heights).toHaveLength(2)
+    expect(heights).toHaveLength(3)
 
     const mounted = (size: 'default' | 'sm' | 'icon'): string[] => {
       const { container } = render(createElement(Button, { size }, 'Go'))

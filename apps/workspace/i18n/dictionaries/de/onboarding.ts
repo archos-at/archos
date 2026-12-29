@@ -19,7 +19,7 @@ export const onboarding: typeof en.onboarding = {
     signedIn: 'Sie sind angemeldet.',
   },
   errors: {
-    createFailed: 'Organisation konnte nicht erstellt werden.',
+    createFailed: 'Organisation konnte nicht erstellt werden. Bitte versuchen Sie es erneut.',
     selfServeDisabled: 'Das Erstellen neuer Organisationen ist auf dieser Plattform deaktiviert. Bitten Sie Ihren Administrator um eine Einladung.',
     generic: 'Etwas ist schiefgelaufen.',
     title: 'Organisationseinrichtung fehlgeschlagen',
@@ -71,7 +71,7 @@ export const onboarding: typeof en.onboarding = {
   success: {
     title: 'Organisation erstellt',
     description: '{name} ist bereit, und Sie sind ihr Administrator.',
-    redirecting: 'Ihr Arbeitsbereich wird geöffnet…',
+    redirecting: 'Ihr Arbeitsbereich wird geöffnet …',
   },
   tour: {
     progress: '{current} von {total}',

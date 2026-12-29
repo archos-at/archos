@@ -45,6 +45,30 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'other',
     reason: 'a program the person downloads and starts on their own machine; an agent has no machine to install it on',
   },
+  'POST /api/organization/file-servers': {
+    category: 'other',
+    reason: 'makes the one-time code or link that connects the office’s file server: a credential an administrator hands on themselves',
+  },
+  'POST /api/organization/file-servers/[serverId]/links': {
+    category: 'ui-state',
+    reason: 'the one press that links every matched folder; an agent links the same folders with folder-change `act: server-link`, many in one script-run',
+  },
+  'GET /api/file-server/installer/[system]': {
+    category: 'other',
+    reason: 'a program an administrator downloads and starts on the office’s file server; an agent has no machine to install it on',
+  },
+  'POST /api/projects/[id]/server-files/browse': {
+    category: 'ui-state',
+    reason: 'the person’s own look into the office’s server; an agent asks the same service with files-browse and a path under /server/',
+  },
+  'POST /api/projects/[id]/server-files/newer': {
+    category: 'ui-state',
+    reason: 'the mark on the documents of an open list whose file on the office’s server is newer; an agent sees the same on each row of files-browse there, and in document-get `view: status`',
+  },
+  'POST /api/documents/[id]/server-origin': {
+    category: 'ui-state',
+    reason: 'the details comparing a document with the office’s server by content while they are open. An agent gets less in one answer: document-get `view: status` says where the copy came from, a files-browse row there whether its file is newer or may differ; that it is gone, or lies elsewhere now, it finds by looking',
+  },
   'DELETE /api/cad/devices/[deviceId]': {
     category: 'other',
     reason: 'cuts one of the person’s own machines off, in their settings; an agent ends any of the office’s through organization-change `act: computer-end`',
@@ -256,6 +280,10 @@ const PROXIED_BACKEND_PATHS: Record<string, Exemption> = {
 
 const SENSITIVE: Record<string, Sensitivity> = {
   'PUT /api/projects/[id]/folders/[folderId]/access': 'access',
+  'PUT /api/projects/[id]/server-folders': 'access',
+  'DELETE /api/projects/[id]/server-folders': 'access',
+  'DELETE /api/organization/file-servers/[serverId]': 'access',
+  'DELETE /api/organization/file-servers/invitations/[invitationId]': 'access',
   'PATCH /api/sharing/[resourceType]/[resourceId]': 'access',
   'POST /api/sharing/[resourceType]/[resourceId]/grants': 'access',
   'PATCH /api/sharing/[resourceType]/[resourceId]/grants': 'access',

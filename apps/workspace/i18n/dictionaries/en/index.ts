@@ -23,6 +23,7 @@ import { jobs } from './jobs'
 import { tasks } from './tasks'
 import { runs } from './runs'
 import { members } from './members'
+import { membersWidget } from './members-widget'
 import { onboarding } from './onboarding'
 import { organization } from './organization'
 import { platform } from './platform'
@@ -68,6 +69,7 @@ import { personalMemory } from './personal-memory'
 import { memoryNotes } from './memory-notes'
 import { memoryTopics } from './memory-topics'
 import { connectors } from './connectors'
+import { fileServer } from './file-server'
 
 export const en = {
   common,
@@ -99,6 +101,7 @@ export const en = {
   tasks,
   runs,
   members,
+  membersWidget,
   onboarding,
   organization,
   platform,
@@ -140,4 +143,5 @@ export const en = {
   memoryNotes,
   memoryTopics,
   connectors,
+  fileServer,
 } as const

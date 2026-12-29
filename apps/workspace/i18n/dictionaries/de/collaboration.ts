@@ -30,12 +30,12 @@ export const collaboration: typeof en.collaboration = {
       share: 'Link teilen',
       copy: 'Link kopieren',
       copied: 'Link kopiert',
-      failed: 'Der Link konnte nicht kopiert werden.',
+      failed: 'Der Link konnte nicht kopiert werden. Bitte versuchen Sie es erneut.',
       hint: 'Der Link öffnet den Chat nur für Personen, die Zugriff haben. Alle anderen müssen zuerst eingeladen werden.',
       shareTitle: 'Chat in {productName}',
     },
     visibilityHeading: 'Wer diesen Chat sehen kann',
-    loading: 'Einstellungen zum Teilen werden geladen…',
+    loading: 'Einstellungen zum Teilen werden geladen …',
     audienceHeading: 'Wer mitliest',
     visibility: {
       private: 'Nur Sie',
@@ -77,7 +77,7 @@ export const collaboration: typeof en.collaboration = {
     },
     invite: {
       label: 'Person einladen',
-      placeholder: 'Nach Name oder E-Mail suchen…',
+      placeholder: 'Nach Name oder E-Mail suchen …',
       empty: 'Es gibt niemanden mehr, den Sie einladen könnten.',
       noResults: 'Keine Treffer für „{query}“',
       submit: 'Einladen',
@@ -145,7 +145,7 @@ export const collaboration: typeof en.collaboration = {
       crossProjectContentProject:
         'Dieser Chat stützt sich auf Inhalte aus anderen Projekten und kann deshalb nicht für das ganze Projekt sichtbar gemacht werden. Teilen Sie ihn mit einzelnen Personen, die diese Projekte öffnen dürfen.',
       loadFailed: 'Die Einstellungen zum Teilen konnten nicht geladen werden.',
-      saveFailed: 'Die Änderung konnte nicht gespeichert werden.',
+      saveFailed: 'Die Änderung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
       tryAgain: 'Erneut versuchen',
       dismiss: 'Diese Meldung ausblenden',
     },
@@ -173,10 +173,10 @@ export const collaboration: typeof en.collaboration = {
   mentions: {
     picker: {
       label: 'Person erwähnen',
-      placeholder: 'Kollegin oder Kollegen erwähnen…',
+      placeholder: 'Kollegin oder Kollegen erwähnen …',
       empty: 'Hier gibt es niemanden zu erwähnen.',
       noResults: 'Keine Treffer für „{query}“',
-      loading: 'Personen werden geladen…',
+      loading: 'Personen werden geladen …',
       participantsHeading: 'In diesem Chat',
       othersHeading: 'Weitere im Projekt',
       agentName: '{productName}',
@@ -213,7 +213,7 @@ export const collaboration: typeof en.collaboration = {
       switchToAsk: '{productName} immer antworten lassen',
       offerHint: 'Hier schreiben mehrere Personen. Soll {productName} auf eine Erwähnung warten?',
       switchToMention: 'Nur bei Erwähnung antworten',
-      failed: 'Die Änderung konnte nicht gespeichert werden.',
+      failed: 'Die Änderung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
     },
     awaiting: {
       one: 'Warten auf {name}',
@@ -290,7 +290,6 @@ export const collaboration: typeof en.collaboration = {
     waitingOn: {
       title: 'Sie warten auf',
       empty: 'Wenn Sie jemanden um eine Antwort, eine Aufgabe oder eine Freigabe bitten, sehen Sie hier, was noch offen ist.',
-      failed: 'Das konnte nicht geladen werden.',
       for: {
         answer: 'Antwort',
         task: 'Aufgabe',
@@ -303,7 +302,7 @@ export const collaboration: typeof en.collaboration = {
       remindLabel: '{who} erinnern',
       reminded: '{who} erinnert.',
       remindedToday: 'Heute erinnert',
-      remindFailed: 'Die Erinnerung ist nicht angekommen.',
+      remindFailed: 'Die Erinnerung ist nicht angekommen. Bitte versuchen Sie es erneut.',
       guest: 'Gast',
     },
     proposal: {
@@ -445,7 +444,7 @@ export const collaboration: typeof en.collaboration = {
       cancel: 'Abbrechen',
       sent: 'Antwort gesendet.',
       sentAgentNotAsked: 'Antwort gesendet. {productName} liest sie erst, wenn Sie es im Dokument mit @{productName} fragen.',
-      failed: 'Das hat nicht geklappt. Es hat sich nichts geändert.',
+      failed: 'Das hat nicht geklappt. Es hat sich nichts geändert. Bitte versuchen Sie es erneut.',
     },
     inert: 'Nicht mehr verfügbar',
     bodyUnavailable: 'Das ist für Sie nicht mehr verfügbar.',
@@ -462,7 +461,7 @@ export const collaboration: typeof en.collaboration = {
     },
     errors: {
       loadFailed: 'Ihr Postfach konnte nicht geladen werden.',
-      actionFailed: 'Die Aktion konnte nicht ausgeführt werden. Ihr Postfach ist unverändert.',
+      actionFailed: 'Die Aktion konnte nicht ausgeführt werden. Ihr Postfach ist unverändert. Bitte versuchen Sie es erneut.',
     },
     types: {
       drawingReviewRequested: {
@@ -536,6 +535,10 @@ export const collaboration: typeof en.collaboration = {
       cadComputerOutdated: {
         title: 'Ein Rechner hat noch die alte Version von {productName} in Archicad: {subject}',
         body: 'Dort läuft eine ältere Version. Neu ist Version {related}. Was zu tun ist, steht in der Liste beim Rechner. Wartet die Version auf die Freigabe des Büros, gibt sie frei, wer die Einstellungen des Büros verwaltet. Installiert Ihre IT sie, schicken Sie ihr den fertigen Text noch einmal: Er hat immer den Link zur neuesten Datei. Diese Nachricht kommt einmal je Rechner und Version.',
+      },
+      fileServerConnectedByLink: {
+        title: '{subject} wurde über Ihren Link verbunden',
+        body: 'Jetzt können Sie seine Ordner Projekten zuordnen. Kennen Sie diesen Server nicht, trennen Sie ihn.',
       },
       storageQuotaWarning: {
         title: 'Der Speicherplatz Ihrer Organisation wird knapp',
@@ -1241,11 +1244,11 @@ export const collaboration: typeof en.collaboration = {
     mentionedYouAria: 'Sie wurden erwähnt',
     groupedAria: 'Fortsetzung von {name}',
     turnInFlight: '{productName} beantwortet die Frage von {name}…',
-    turnInFlightYou: '{productName} antwortet…',
-    typing: '{names} schreibt…',
-    typingPair: '{names} schreiben…',
-    typingMany: '{names} und {count} weitere Personen schreiben…',
-    typingManyOne: '{names} und eine weitere Person schreiben…',
+    turnInFlightYou: '{productName} antwortet …',
+    typing: '{names} schreibt …',
+    typingPair: '{names} schreiben …',
+    typingMany: '{names} und {count} weitere Personen schreiben …',
+    typingManyOne: '{names} und eine weitere Person schreiben …',
     typingNameSeparator: ', ',
     typingNamePair: '{first} und {second}',
     spectatorPrompt: '{productName} hat eine Rückfrage gestellt und wartet auf eine Antwort: „{question}“',

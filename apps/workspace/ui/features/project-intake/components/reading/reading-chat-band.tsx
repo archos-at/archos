@@ -29,7 +29,9 @@ export function ReadingChatBand({
     >
       <div className="flex min-w-0 flex-1 items-start gap-3">
         {notify && <BellRing aria-hidden className="mt-0.5 size-[18px] shrink-0" />}
-        <p className="min-w-0 text-pretty text-sm">{message}</p>
+        <p className="min-w-0 text-pretty text-sm">
+          {message}
+        </p>
       </div>
       <Button asChild variant="secondary" className="bg-card h-11 shrink-0 text-[13px] md:h-[34px] md:px-3">
         <Link href={projectChatHref(projectId)} aria-label={t('chat.aria')} data-testid="reading-ask-chat">

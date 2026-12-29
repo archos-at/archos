@@ -81,3 +81,15 @@ describe('ProjectFileWorkspace — uploading an empty file', () => {
     expect(uploads).toEqual([])
   })
 })
+
+describe('ProjectFileWorkspace — the notice strip over a level', () => {
+  it('takes no room over the listing while its notices have nothing to say', () => {
+    server.use(http.get('*', () => HttpResponse.json({ documents: [], folders: [] })))
+    const { container } = renderWorkspace(
+      <ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" initialFiles={[]} initialFolders={[]} officeStandards />
+    )
+    const strips = [...container.querySelectorAll('.listing-container.pt-3')]
+    expect(strips.length).toBeGreaterThan(0)
+    for (const strip of strips) expect(strip).toHaveClass('empty:hidden')
+  })
+})

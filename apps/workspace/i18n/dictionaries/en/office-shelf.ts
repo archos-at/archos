@@ -75,7 +75,7 @@ export const officeShelf = {
     restore: 'Restore original name',
     success: 'Now called “{name}”',
     restored: 'Back to “{name}”',
-    error: 'The document could not be renamed',
+    error: 'The document could not be renamed. Please try again.',
     errors: {
       empty: 'Please enter a name.',
       tooLong: 'That name is too long.',
@@ -92,7 +92,7 @@ export const officeShelf = {
     cancel: 'Cancel',
     deleting: 'Deleting…',
     success: '“{name}” was removed from Office library',
-    error: 'The document could not be deleted',
+    error: 'The document could not be deleted. Please try again.',
     legalHold: 'The document is under a legal hold and cannot be deleted',
   },
 }

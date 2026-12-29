@@ -180,7 +180,7 @@ export const mcpApps: typeof en = {
     no: 'Nein',
     type: { Wall: 'Wand', Door: 'Tür', Window: 'Fenster', Slab: 'Decke', Space: 'Raum', Roof: 'Dach', Column: 'Stütze', Beam: 'Träger', Stair: 'Treppe', StairFlight: 'Treppenlauf', Railing: 'Geländer', CurtainWall: 'Vorhangfassade', Covering: 'Belag', Plate: 'Platte', Member: 'Stab', Footing: 'Fundament', FurnishingElement: 'Möbel', BuildingElementProxy: 'Bauteil' },
     fact: { Material: 'Material', Height: 'Höhe', Width: 'Breite', Length: 'Länge', Depth: 'Tiefe', Thickness: 'Dicke', Perimeter: 'Umfang', Area: 'Fläche', NetArea: 'Nettofläche', GrossArea: 'Bruttofläche', NetSideArea: 'Netto-Seitenfläche', GrossSideArea: 'Brutto-Seitenfläche', NetFloorArea: 'Netto-Grundfläche', GrossFloorArea: 'Brutto-Grundfläche', NetVolume: 'Netto-Rauminhalt', GrossVolume: 'Brutto-Rauminhalt', GrossPerimeter: 'Brutto-Umfang', IsExternal: 'Außenbauteil', LoadBearing: 'Tragend', FireRating: 'Feuerwiderstand', AcousticRating: 'Schallschutz', ThermalTransmittance: 'U-Wert' },
-    building: 'Das Gebäude wird gezeichnet…',
+    building: 'Das Gebäude wird gezeichnet …',
     undrawn: 'Das Gebäude ließ sich hier nicht zeichnen. Das Ergebnis steht unten als Liste.',
     leftOut: '{count, plural, one {# kleines Teil ist} other {# kleine Teile sind}} nicht gezeichnet.',
     cutShort: 'Nur ein Teil des Gebäudes ließ sich laden. Was hier fehlt, kann im Modell trotzdem vorhanden sein.',
@@ -225,7 +225,7 @@ export const mcpApps: typeof en = {
     cancel: 'Abbrechen',
     refused: {
       changed: 'Jemand hat diesen Punkt inzwischen geändert. Fragen Sie die Liste neu ab.',
-      failed: 'Die Änderung konnte nicht gespeichert werden.',
+      failed: 'Die Änderung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
     },
   },
   fileDrop: {
@@ -239,6 +239,6 @@ export const mcpApps: typeof en = {
     state: { sending: 'Wird gesendet …', filed: 'Abgelegt', conflict: 'Name vergeben', refused: 'Nicht abgelegt', skipped: 'Übersprungen' },
     conflict: '„{name}“ liegt schon in diesem Ordner.',
     answer: { replace: 'Ersetzen', keep_both: 'Beide behalten', skip: 'Überspringen' },
-    failed: 'Die Datei konnte nicht gesendet werden.',
+    failed: 'Die Datei konnte nicht gesendet werden. Bitte versuchen Sie es erneut.',
   },
 }

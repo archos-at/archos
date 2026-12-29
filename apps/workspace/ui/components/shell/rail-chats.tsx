@@ -1,7 +1,7 @@
 'use client'
 
 import type { FocusEvent, JSX, PointerEvent, ReactNode } from 'react'
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ChevronDown, MessageCircleDashed, MoreHorizontal, PencilLine, Trash2, Users } from 'lucide-react'
 
@@ -10,7 +10,7 @@ import { motion, motionSnap, springGlide, useMotionToken } from '@/components/mo
 import { ChatStateMark, YourTurnDot } from '@/components/ui/chat-state-mark'
 import { FIELD_FOCUS_RING } from '@/components/ui/focus-ring'
 import { Skeleton } from '@/components/ui/skeleton'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useLocale, useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
@@ -39,6 +39,7 @@ export interface RailChat {
 export interface RailChats {
   items: RailChat[]
   chatOpen?: boolean
+  openingPath?: string
   allHref: string
   onAllHref?: boolean
   onOpen?: (id: string) => void
@@ -60,13 +61,13 @@ export function useRailChats(): RailChats | null {
 
 const ROW = 'relative flex h-7 min-w-0 items-center gap-2.5 rounded-control px-3 text-[13px] transition-colors duration-quick ease-out hover:duration-0 motion-reduce:transition-none pointer-coarse:h-11'
 
-const QUIET = 'text-muted-foreground hover:text-foreground text-meta flex items-center gap-1.5 rounded-control px-3 font-medium transition-colors duration-quick ease-out motion-reduce:transition-none'
+const QUIET = 'text-muted-foreground hover:text-foreground active:text-foreground/70 text-meta flex items-center gap-1.5 rounded-control px-3 font-medium transition-colors duration-quick ease-out motion-reduce:transition-none'
 
 export const RECENT_CHATS_COLLAPSED_STORAGE_KEY = 'sidebar.recent-chats.collapsed'
 
 function useRecentChatsCollapsed(): [boolean, () => void] {
   const [collapsed, setCollapsed] = useState(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     try {
       setCollapsed(window.localStorage.getItem(RECENT_CHATS_COLLAPSED_STORAGE_KEY) === '1')
     } catch {
@@ -94,13 +95,29 @@ const GIVES_WAY_TO_THE_MENU =
 
 export const CHAT_STATE_LABEL = { working: 'chatWorking', waiting: 'chatWaiting', answered: 'chatAnswered', failed: 'chatFailed' } as const
 
-function RailChatMenu({ chat, chats, onRename }: { chat: RailChat; chats: RailChats; onRename: () => void }): JSX.Element | null {
+function useRailChatActions(chat: RailChat, chats: RailChats, onRename: () => void): readonly ActionMenuEntry[] {
   const t = useTranslations(navCopy)
-  if (!chats.onRename && !chats.onDelete) return null
-  const busy = chat.activity === 'working'
+  const disabled = chat.activity === 'working'
+  const entries: ActionMenuEntry[] = []
+  if (chats.onRename && !chat.locked) {
+    entries.push({ type: 'item', id: 'rename', label: t('chatRename'), icon: PencilLine, disabled, movesFocus: true, onSelect: onRename, testId: 'rail-chat-rename' })
+  }
+  if (chats.onDelete) {
+    entries.push({ type: 'item', id: 'delete', label: t('chatDelete'), icon: Trash2, variant: 'destructive', disabled, onSelect: () => chats.onDelete?.(chat.id), testId: 'rail-chat-delete' })
+  }
+  return entries
+}
+
+function RailChatMenu({ chat, entries }: { chat: RailChat; entries: readonly ActionMenuEntry[] }): JSX.Element {
+  const t = useTranslations(navCopy)
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <ActionMenu
+      mode="dropdown"
+      align="start"
+      contentClassName="w-48"
+      subject={chat.title}
+      entries={entries}
+      trigger={
         <button
           type="button"
           aria-label={t('chatActions', { title: chat.title })}
@@ -109,22 +126,8 @@ function RailChatMenu({ chat, chats, onRename }: { chat: RailChat; chats: RailCh
         >
           <MoreHorizontal className="size-4" aria-hidden />
         </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-48">
-        {chats.onRename && !chat.locked && (
-          <DropdownMenuItem disabled={busy} onSelect={onRename} data-testid="rail-chat-rename">
-            <PencilLine className="size-4" aria-hidden />
-            {t('chatRename')}
-          </DropdownMenuItem>
-        )}
-        {chats.onDelete && (
-          <DropdownMenuItem variant="destructive" disabled={busy} onSelect={() => chats.onDelete?.(chat.id)} data-testid="rail-chat-delete">
-            <Trash2 className="size-4" aria-hidden />
-            {t('chatDelete')}
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      }
+    />
   )
 }
 
@@ -205,17 +208,21 @@ function RailChatPeek({ chat, children }: { chat: RailChat; children: ReactNode 
   )
 }
 
-function RailChatEntry({ chat, chats, pillId, onRename }: { chat: RailChat; chats: RailChats; pillId: string; onRename: () => void }): JSX.Element {
+function RailChatEntry({ chat, chats, onRename }: { chat: RailChat; chats: RailChats; onRename: () => void }): JSX.Element {
   const t = useTranslations(navCopy)
-  const hasMenu = Boolean(chats.onRename || chats.onDelete)
+  const entries = useRailChatActions(chat, chats, onRename)
+  const hasMenu = entries.length > 0
   const marked = Boolean(chat.shared || chat.temporary || chat.activity === 'working' || isYourTurn(chat.activity))
   return (
-    <>
+    <ActionMenu mode="context" contentClassName="w-48" subject={chat.title} entries={entries} asChild>
+      <div className="contents">
       <RailChatPeek chat={chat}>
         <Link
           href={chat.href}
           aria-current={chat.current ? 'page' : undefined}
-          onClick={() => chats.onOpen?.(chat.id)}
+          onClick={(event) => {
+            if (!event.metaKey && !event.ctrlKey && !event.shiftKey) chats.onOpen?.(chat.id)
+          }}
           data-focus-inset
           className={cn(
             ROW,
@@ -225,7 +232,7 @@ function RailChatEntry({ chat, chats, pillId, onRename }: { chat: RailChat; chat
               : 'text-muted-foreground group-hover/chat:bg-selected group-hover/chat:text-foreground group-has-[[data-state=open]]/chat:bg-selected active:bg-pressed'
           )}
         >
-          {chat.current && <RailActivePill pillId={pillId} at={chat.id} />}
+          {chat.current && <RailActivePill />}
           <span className={cn('relative min-w-0 flex-1', hasMenu && !marked && UNDER_THE_MENU)}>
             <RailChatTitle chat={chat} />
           </span>
@@ -249,8 +256,9 @@ function RailChatEntry({ chat, chats, pillId, onRename }: { chat: RailChat; chat
           )}
         </Link>
       </RailChatPeek>
-      <RailChatMenu chat={chat} chats={chats} onRename={onRename} />
-    </>
+      <RailChatMenu chat={chat} entries={entries} />
+      </div>
+    </ActionMenu>
   )
 }
 
@@ -283,7 +291,6 @@ function useSteadyRows(now: readonly RailChat[]): {
 export function RailChatList({ chats }: { chats: RailChats }): JSX.Element | null {
   const t = useTranslations(navCopy)
   const listId = useId()
-  const pillId = useId()
   const [collapsed, toggle] = useRecentChatsCollapsed()
   const [renaming, setRenaming] = useState<string | null>(null)
   const glide = useMotionToken(springGlide)
@@ -347,7 +354,7 @@ export function RailChatList({ chats }: { chats: RailChats }): JSX.Element | nul
               {renaming === chat.id ? (
                 <RailChatRename chat={chat} onDone={(title, by) => finishRename(chat, title, by)} />
               ) : (
-                <RailChatEntry chat={chat} chats={chats} pillId={pillId} onRename={() => setRenaming(chat.id)} />
+                <RailChatEntry chat={chat} chats={chats} onRename={() => setRenaming(chat.id)} />
               )}
             </motion.li>
           ))}
@@ -359,7 +366,7 @@ export function RailChatList({ chats }: { chats: RailChats }): JSX.Element | nul
             ))}
         </motion.ul>
         {/* Always right below the last chat and never scrolled away, so the way to an older one has one place. */}
-        <motion.div layout="position" transition={glide} className="mt-1 shrink-0">
+        <motion.div layout={chats.loading ? undefined : 'position'} transition={glide} className="mt-1 shrink-0">
           <Link
             href={chats.allHref}
             onClick={chats.onOpenAll}

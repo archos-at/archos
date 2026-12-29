@@ -242,7 +242,12 @@ export function DocumentRevisions({
   )
 
   if (viewer !== undefined && loading && listing === null) {
-    return <Skeleton className={cn('h-16 w-full rounded-surface', className)} />
+    return (
+      <div className={cn('flex flex-col gap-2', className)} aria-hidden="true" data-testid="document-revisions-loading">
+        <Skeleton className="mx-3 h-5 w-32" />
+        <Skeleton className="h-16 w-full rounded-surface" />
+      </div>
+    )
   }
 
   const newestRead = isModelRead(file.inFlight) ? 'readable' : documentReadFamily(file.status)
@@ -515,7 +520,7 @@ export function DocumentRevisions({
     <Collapsible
       open={open}
       onOpenChange={setOpen}
-      className={cn('flex flex-col gap-2', className)}
+      className={cn('arrives flex flex-col gap-2', className)}
       data-testid="document-revisions"
       data-attention={attention || undefined}
       asChild

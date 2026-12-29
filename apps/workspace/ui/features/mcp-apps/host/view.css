@@ -9,6 +9,7 @@
 
 @source '../host';
 @source '../../../components/ui';
+@source '../../../components/motion';
 
 /* No page background, no page margin: the host draws (or omits) the border
    (`prefersBorder` on the resource). The frame is as tall as its content, not

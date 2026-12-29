@@ -5,6 +5,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useDeferredValue,
   useLayoutEffect,
   useState,
   type ReactNode,
@@ -20,6 +21,7 @@ import { navCopy } from '@/i18n/namespaces/nav'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { useInboundMailWaitingShown } from '@/hooks/use-inbound-mail-waiting'
 import { PHONE_QUERY } from '@/hooks/use-is-mobile'
+import { useUpdateThatKeepsServerPage } from '@/hooks/use-hydrated'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useInsideProgram } from './inside-program'
 import { PhoneBarActions } from './phone-bar-actions'
@@ -42,6 +44,7 @@ const PROJECT_SECTION_KEYS = [
   'members',
   'model',
   'research',
+  'topics',
 ] as const
 
 type ProjectChromeSection = (typeof PROJECT_SECTION_KEYS)[number]
@@ -63,13 +66,15 @@ const SUBTITLE_SECTIONS: ReadonlySet<ProjectChromeSection> = new Set(['knowledge
 
 const BARE_SECTIONS: ReadonlySet<string> = new Set(['setup', 'checks'])
 
+const SECTIONS_WHOSE_RECORDS_HEAD_THEMSELVES: ReadonlySet<string> = new Set(['topics'])
+
 /** Sections whose title is not a project section's own: the team and the model are named as the menu names them. */
 const TITLED_APART: ReadonlyMap<ProjectChromeSection, string> = new Map([
   ['members', 'projectTeam'],
   ['model', 'sections.model'],
 ])
 
-const SUBPAGES = ['files/mail', 'files/decisions'] as const
+const SUBPAGES = ['files/mail', 'files/decisions', 'files/server'] as const
 type Subpage = (typeof SUBPAGES)[number]
 const SUBPAGE_SET: ReadonlySet<string> = new Set(SUBPAGES)
 
@@ -109,6 +114,11 @@ function isProjectChromeSection(segment: string): segment is ProjectChromeSectio
 function isProjectChatPath(pathname: string, projectId: string): boolean {
   const parts = pathname.split('/').filter(Boolean)
   return parts[0] === 'app' && parts[1] === 'projects' && parts[2] === projectId && parts[3] === 'chat'
+}
+
+function headsItself(pathname: string): boolean {
+  const parts = pathname.split('/').filter(Boolean)
+  return BARE_SECTIONS.has(parts[3] ?? '') || (SECTIONS_WHOSE_RECORDS_HEAD_THEMSELVES.has(parts[3] ?? '') && parts.length > 4)
 }
 
 function projectSectionSegment(pathname: string): string {
@@ -212,8 +222,10 @@ export function ProjectSectionFrame({
   const setActions = useCallback((node: ReactNode, onTitleLine = false) => setActionsState({ node, onTitleLine }), [])
   const [pageBack, setPageBack] = useState<SectionBack | null>(null)
   const [tabsSlot, setTabsSlot] = useState<HTMLElement | null>(null)
+  const update = useUpdateThatKeepsServerPage()
+  const takeTabsSlot = useCallback((element: HTMLElement | null) => update(() => setTabsSlot(element)), [update])
   const [placeState, setPlace] = useState<SectionPlace | null>(null)
-  const phone = useMediaQuery(PHONE_QUERY)
+  const phone = useDeferredValue(useMediaQuery(PHONE_QUERY))
   const inside = useInsideProgram()
 
   if (isProjectChatPath(pathname, projectId)) {
@@ -221,7 +233,7 @@ export function ProjectSectionFrame({
   }
 
   const segment = projectSectionSegment(pathname)
-  if (BARE_SECTIONS.has(segment)) {
+  if (headsItself(pathname)) {
     return <div className="page-slot h-full min-h-0">{children}</div>
   }
   const known = isProjectChromeSection(segment)
@@ -234,7 +246,8 @@ export function ProjectSectionFrame({
   const fill = known && FILL_SECTIONS.has(segment)
   const subpage = subpageOf(pathname)
   const allFiles = files && (subpage ?? 'files/all') === 'files/all'
-  const hasFolders = allFiles || subpage === 'files/decisions'
+  const onOfficeServer = subpage === 'files/server'
+  const hasFolders = allFiles || onOfficeServer || subpage === 'files/decisions'
   const opened = files && pathname.split('/').filter(Boolean).length > 5
   const projectStep = <span className="max-w-[16rem] shrink-0 truncate" title={projectName}>{projectName}</span>
   const backLink = pageBack && (
@@ -263,9 +276,9 @@ export function ProjectSectionFrame({
             place={hasFolders ? placeState : null}
             phone={phone}
             tools={actions}
-            toolsPending={allFiles}
+            toolsPending={hasFolders && !opened}
             toolsAtEnd={actionsOnTitle}
-            places={files && !inside && (inboundMail || decisions) ? <FilesTabs projectId={projectId} inboundMail={inboundMail} decisions={decisions} pathname={pathname} /> : undefined}
+            places={files && !inside && (inboundMail || decisions) ? <FilesTabs projectId={projectId} inboundMail={inboundMail} decisions={decisions} pathname={onOfficeServer ? `/app/projects/${projectId}/files` : pathname} /> : undefined}
             placesOnPhone={!opened}
             titleStart={backLink}
           />
@@ -282,7 +295,7 @@ export function ProjectSectionFrame({
           />
           {phone && actions && <PhoneBarActions>{actions}</PhoneBarActions>}
           {/* Another section's own places (`ProjectSectionTabs`), where Dateien's stand; nothing where it has none. */}
-          <div ref={setTabsSlot} className={cn('-mb-2 mt-6 min-w-0 max-md:mt-0', TABBED_SECTIONS.get(segment) ?? 'empty:hidden')} data-testid="section-tabs-slot" />
+          <div ref={takeTabsSlot} className={cn('-mb-2 mt-6 min-w-0 max-md:mt-0', TABBED_SECTIONS.get(segment) ?? 'empty:hidden')} data-testid="section-tabs-slot" />
         </div>
         )}
         <div className={cn('page-slot min-h-0 flex-1', fill ? 'overflow-hidden pt-px' : 'overflow-y-auto')}>{children}</div>

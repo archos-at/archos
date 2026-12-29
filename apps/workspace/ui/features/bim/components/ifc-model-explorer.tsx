@@ -411,7 +411,7 @@ export function IfcElementTable({
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody key={isLoading ? 'loading' : 'read'} className="arrives">
             {shown.length === 0 && (
               <tr>
                 <td colSpan={3} className="px-2 py-6 text-center text-muted-foreground">

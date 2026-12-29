@@ -93,7 +93,7 @@ describe('PlatformSkillCatalog', () => {
 
     reject(new Error('500'))
     await waitFor(() =>
-      expect(toastError).toHaveBeenCalledWith('Could not delete the curated skill.')
+      expect(toastError).toHaveBeenCalledWith('Could not delete the curated skill. Please try again.')
     )
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(screen.getByTestId('platform-skill-oib-fire-check')).toBeInTheDocument()

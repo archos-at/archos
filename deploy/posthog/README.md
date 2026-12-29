@@ -37,6 +37,22 @@ the whole query once in the SQL editor before saving it; after saving, read the
 alert back (`alert-get`) and check `enabled: true` and that its last check has
 no `error`.
 
+**Replay a rule before you change it.** A metric's history stays 30 days:
+`python3 deploy/posthog/weekly-report/compact.py deploy/posthog/alerts/<file>.sql '2026-12-14 15:15:00'`
+prints the query as it would have run at that UTC time. Run it with
+`execute-sql` at a time the rule must fire and at a calm one, and once without
+a time. Three properties of the data decide whether a metric rule is right:
+
+- A series ends when any resource attribute changes. `container.id` is one, so a
+  restarted container continues in a new series: compare per pod, not per series.
+- A scraped series whose pod went away ends with one stored 0, Prometheus'
+  staleness marker. It is no reading: ask for several samples, or per pod.
+- A counter's series can start at its first increment. `max - min` loses that
+  one and counts the closing 0 as the counter's whole life: use `counters`.
+
+An insight does not follow its file: paste the changed query into it. A snoozed
+alert runs no checks at all, so everything else it watches is unwatched too.
+
 ## Weekly report: `weekly-report/`
 
 To change a tile, edit its file, run `python3 deploy/posthog/weekly-report/compact.py <file>`

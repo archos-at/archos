@@ -28,7 +28,7 @@ export const errors: typeof en.errors = {
     action: 'Zurück zur Startseite',
     tryAgain: 'Erneut versuchen',
     goHome: 'Zur Startseite',
-    redirecting: 'Weiterleitung…',
+    redirecting: 'Weiterleitung …',
     loading: 'Wird geladen',
     messages: {
       Configuration: 'Es liegt ein Problem mit der Serverkonfiguration vor.',

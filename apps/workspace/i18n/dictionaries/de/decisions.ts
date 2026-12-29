@@ -33,6 +33,7 @@ export const decisions: typeof en = {
     none: 'Dazu ist nichts festgehalten',
   },
   folders: {
+    unknown: 'Diesen Ordner gibt es bei den Entscheidungen nicht.',
     heading: 'Ordner',
     count: '{count, plural, one {# Entscheidung} other {# Entscheidungen}}',
     holds: '{count, plural, one {# gilt} other {# gelten}}',

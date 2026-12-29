@@ -14,8 +14,8 @@ export default async function OrganizationBudgetsPage(): Promise<JSX.Element> {
     const isAdmin = canManageBudgets(session)
 
     return (
-      <div className="flex flex-col gap-6">
-        <PageHeader title={t('sections.budgets.title')} subtitle={isAdmin ? t('sections.budgets.subtitle') : t('budgets.memberDescription')} />
+      <div className="flex flex-col gap-6" data-after-placeholder="">
+        <PageHeader titleClassName="transition-none!" title={t('sections.budgets.title')} subtitle={isAdmin ? t('sections.budgets.subtitle') : t('budgets.memberDescription')} />
 
         <Card>
           <CardContent>

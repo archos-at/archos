@@ -2,6 +2,7 @@
 
 import { useState, type JSX } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { DateInput } from '@/components/ui/date-input'
@@ -151,15 +152,17 @@ export function EntryForm({ values, onChange, disabled, showLicence, territories
           <FieldDescription>{t('field.editionLabelHint')}</FieldDescription>
         </Field>
       </div>
-      {placed && <TerritoryField values={values} onTerritories={setTerritories} disabled={disabled} territories={territories} optional={false} />}
-      {directive && (
-        <AuthoritiesField
-          addressees={values.addressees}
-          onAddressees={(addressees) => set('addressees', addressees)}
-          territoryId={authorityTerritory}
-          disabled={disabled}
-        />
-      )}
+      <Arrival>{placed && <TerritoryField values={values} onTerritories={setTerritories} disabled={disabled} territories={territories} optional={false} />}</Arrival>
+      <Arrival>
+        {directive && (
+          <AuthoritiesField
+            addressees={values.addressees}
+            onAddressees={(addressees) => set('addressees', addressees)}
+            territoryId={authorityTerritory}
+            disabled={disabled}
+          />
+        )}
+      </Arrival>
       {showLicence && (
         <Field>
           <FieldLabel id="bk-licence">{t('field.purchased')}</FieldLabel>

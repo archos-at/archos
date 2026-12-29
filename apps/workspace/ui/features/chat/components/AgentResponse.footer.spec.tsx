@@ -47,6 +47,12 @@ describe('AgentResponse', () => {
 
   describe('merged provenance footer (default card)', () => {
 
+    test('the thumbs and the panel they open share the box the thread keeps in view', () => {
+      render(<AgentResponse content="Answer" messageId="m1" />)
+
+      expect(screen.getByTestId('answer-footer')).toHaveAttribute('data-opens-in-view')
+    })
+
     test('renders no meta row at all while the answer is still streaming', () => {
       const { container } = render(<AgentResponse content="Answer" isStreaming />)
 

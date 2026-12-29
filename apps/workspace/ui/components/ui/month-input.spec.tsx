@@ -25,4 +25,11 @@ describe('MonthInput', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Leeren' }))
     expect(onChange).toHaveBeenCalledWith('')
   })
+
+  test('keeps room for the clear button, so choosing a month moves nothing', () => {
+    const { rerender } = render(<MonthInput value="" onChange={vi.fn()} locale="de" {...labels} />)
+    expect(screen.getByLabelText('Leeren')).toHaveClass('invisible')
+    rerender(<MonthInput value="2024-06" onChange={vi.fn()} locale="de" {...labels} />)
+    expect(screen.getByLabelText('Leeren')).not.toHaveClass('invisible')
+  })
 })

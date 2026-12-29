@@ -1,6 +1,7 @@
 'use client'
 
 import { typing } from '@/components/ui/typing-target'
+import { useEscapeEndsSelection } from '@/hooks/use-escape-ends-selection'
 import {
   useCallback,
   useEffect,
@@ -70,6 +71,17 @@ function union(base: ReadonlySet<SelectionKey>, more: readonly SelectionKey[]): 
   return [...new Set([...base, ...more])]
 }
 
+/** One Shift run, by mouse or keys: every step is taken from the same start over the same earlier picks. */
+interface ShiftRun {
+  start: SelectionKey
+  base: ReadonlySet<SelectionKey>
+  made: ReadonlySet<SelectionKey>
+}
+
+function sameKeys(a: ReadonlySet<SelectionKey>, b: ReadonlySet<SelectionKey>): boolean {
+  return a.size === b.size && [...a].every((key) => b.has(key))
+}
+
 function clipboardAction(key: string, selection: GestureSelection): ((keys: readonly SelectionKey[]) => void) | null {
   const letter = key.toLowerCase()
   if (letter === 'x') return selection.onCut ?? null
@@ -80,7 +92,7 @@ function clipboardAction(key: string, selection: GestureSelection): ((keys: read
 export function useSelectionGestures(selection: GestureSelection | undefined, openId: string | null) {
   const ref = useRef<HTMLDivElement>(null)
   const anchor = useRef<SelectionKey | null>(null)
-  const keyRange = useRef<{ start: SelectionKey; base: ReadonlySet<SelectionKey> } | null>(null)
+  const shiftRun = useRef<ShiftRun | null>(null)
   const swallowClick = useRef(false)
   const stopDrag = useRef<(() => void) | null>(null)
   const [box, setBox] = useState<Box | null>(null)
@@ -89,9 +101,23 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
   useEffect(() => {
     if (selection && !selection.active) {
       anchor.current = null
-      keyRange.current = null
+      shiftRun.current = null
     }
   }, [selection])
+  useEscapeEndsSelection(selection?.active ? selection.onClear : undefined)
+
+  const extend = useCallback(
+    (start: SelectionKey, base: ReadonlySet<SelectionKey>, to: SelectionKey, ordered: readonly SelectionKey[]) => {
+      if (!selection) return start
+      const going = shiftRun.current
+      const run = going && sameKeys(going.made, selection.selectedKeys) ? going : { start, base }
+      const next = union(run.base, rangeBetween(ordered, run.start, to))
+      shiftRun.current = { start: run.start, base: run.base, made: new Set(next) }
+      selection.onReplace(next)
+      return run.start
+    },
+    [selection]
+  )
 
   const onMouseDownCapture = useCallback(
     (event: MouseEvent<HTMLDivElement>) => {
@@ -102,7 +128,7 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
 
   const onClickCapture = useCallback(
     (event: MouseEvent<HTMLDivElement>) => {
-      keyRange.current = null
+      if (!event.shiftKey) shiftRun.current = null
       if (swallowClick.current) {
         swallowClick.current = false
         event.preventDefault()
@@ -123,17 +149,15 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
       const opened = openId ? documentKey(openId) : null
       const base = selection.active ? selection.selectedKeys : new Set<SelectionKey>(opened && opened !== id ? [opened] : [])
       if (event.shiftKey) {
-        const from = anchor.current ?? opened
-        const ordered = keysIn(itemsIn(root))
-        selection.onReplace(union(base, from ? rangeBetween(ordered, from, id) : [id]))
-      } else {
-        const next = new Set(base)
-        if (!next.delete(id)) next.add(id)
-        selection.onReplace([...next])
+        anchor.current = extend(anchor.current ?? opened ?? id, base, id, keysIn(itemsIn(root)))
+        return
       }
+      const next = new Set(base)
+      if (!next.delete(id)) next.add(id)
+      selection.onReplace([...next])
       anchor.current = id
     },
-    [selection, openId]
+    [selection, openId, extend]
   )
 
   const onPointerDown = useCallback(
@@ -224,24 +248,15 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
       const root = ref.current
       if (!selection || !root || typing(event.target)) return
       if (!(event.target instanceof Node) || !root.contains(event.target)) return
-      if (!event.shiftKey) keyRange.current = null
+      if (!event.shiftKey) shiftRun.current = null
       if (event.shiftKey && event.key.startsWith('Arrow') && !event.ctrlKey && !event.metaKey && !event.altKey) {
         const from = keyOf(event.target instanceof Element ? event.target.closest(ITEM) : null)
         const to = keyOf(document.activeElement?.closest(ITEM))
         if (!from || !to || from === to) return
-        if (!keyRange.current) {
-          keyRange.current = { start: from, base: new Set(selection.active ? selection.selectedKeys : []) }
-        }
-        const { start, base } = keyRange.current
-        selection.onReplace(union(base, rangeBetween(keysIn(itemsIn(root)), start, to)))
+        anchor.current = extend(from, new Set(selection.active ? selection.selectedKeys : []), to, keysIn(itemsIn(root)))
         return
       }
       if (event.defaultPrevented) return
-      if (event.key === 'Escape' && selection.active && selection.onClear) {
-        event.preventDefault()
-        selection.onClear()
-        return
-      }
       const deleting = event.key === 'Delete' || (event.metaKey && event.key === 'Backspace')
       if (deleting && selection.active && selection.selectedKeys.size > 1 && selection.onDelete) {
         event.preventDefault()
@@ -267,7 +282,7 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
         else selection.onReplace(all)
       }
     },
-    [selection]
+    [selection, extend]
   )
 
   const overlay: ReactNode = box ? (

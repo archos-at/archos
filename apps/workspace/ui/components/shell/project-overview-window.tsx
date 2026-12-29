@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { ProjectOverview } from '@/components/projects/project-overview'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { PageSheetClose } from '@/components/ui/page-sheet'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { projectsCopy } from '@/i18n/namespaces/projects'
@@ -14,6 +15,7 @@ import type { OverviewProject } from '@/lib/projects/overview-project'
 import { isOverviewPath, landingPath } from './landing'
 import { lastPlace } from './last-place'
 import { useProjectOverview } from './project-overview-entry'
+import { useShellOverlays } from './shell-overlays'
 import { isPlainClick } from '@/shared/utils/plain-click'
 
 export interface ProjectOverviewWindowProps {
@@ -41,7 +43,9 @@ export function ProjectOverviewWindow({
   const askedCreate = useProjectOverview((state) => state.create)
   const summon = useProjectOverview((state) => state.summon)
   const setAsked = useProjectOverview((state) => state.setOpen)
+  const setDrawerOpen = useShellOverlays((state) => state.setMenuOpen)
   const [leaving, setLeaving] = useState(false)
+  useBackCloses(asked, () => setAsked(false))
 
   const shownOn = useRef(pathname)
   useEffect(() => {
@@ -68,9 +72,11 @@ export function ProjectOverviewWindow({
 
   const closeOnLink = useCallback(
     (event: MouseEvent) => {
-      if (isPlainClick(event) && (event.target as Element).closest('a[href]')) setAsked(false)
+      if (!isPlainClick(event) || !(event.target as Element).closest('a[href]')) return
+      setAsked(false)
+      setDrawerOpen(false)
     },
-    [setAsked]
+    [setAsked, setDrawerOpen]
   )
 
   const handleCloseAutoFocus = useCallback((event: Event) => {

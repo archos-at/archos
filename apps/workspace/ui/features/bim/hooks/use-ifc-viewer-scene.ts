@@ -7,10 +7,8 @@ import { withReceded } from '../lib/plan-cut'
 
 export function useIfcViewerScene(viewer: IfcViewerState & StageGlide & IfcViewerFrame & IfcViewerCut) {
   const {
-    canvasRef,
     colorOverrides,
     drawnVersion,
-    drawFrame,
     glassy,
     boxedExpressId,
     hiddenExpressIds,
@@ -41,12 +39,4 @@ export function useIfcViewerScene(viewer: IfcViewerState & StageGlide & IfcViewe
   useEffect(() => {
     if (ready) requestFrame()
   }, [isolatedExpressIds, hiddenExpressIds, boxedExpressId, selectedExpressId, xrayKeepIds, pickedExpressIds, ready, requestFrame])
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const observer = new ResizeObserver(() => drawFrame(false))
-    observer.observe(canvas)
-    return () => observer.disconnect()
-  }, [drawFrame])
 }

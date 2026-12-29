@@ -123,7 +123,7 @@ export function ConnectorsWindow(): JSX.Element {
       )}
       {all.length > 0 && (
         <div className="grid min-w-0 items-start gap-10 lg:grid-cols-[16rem_minmax(0,1fr)] xl:gap-14">
-          <div className={cn('flex min-w-0 flex-col gap-8 lg:sticky lg:top-9', reading && 'hidden')}>
+          <div className={cn('flex min-w-0 flex-col gap-8 lg:sticky lg:top-9', onePane && 'animate-arrive', reading && 'hidden')}>
             <ConnectorListNav connectors={all} shownId={shown?.id ?? null} hrefOf={hrefOf} replace={!onePane} />
           </div>
           {(!onePane || reading) && (
@@ -186,10 +186,13 @@ export function ConnectorsWindow(): JSX.Element {
 function LoadingWindow({ label }: { label: string }): JSX.Element {
   return (
     <div role="status" aria-label={label} className="grid gap-10 lg:grid-cols-[16rem_minmax(0,1fr)] xl:gap-14">
-      <div className="flex flex-col gap-3">
-        {[0, 1, 2].map((row) => (
-          <Skeleton key={row} className="h-12 w-full" />
-        ))}
+      <div className="flex flex-col gap-1.5">
+        <Skeleton className="h-4 w-24" />
+        <div className="flex flex-col gap-0.5">
+          {[0, 1, 2].map((row) => (
+            <Skeleton key={row} className="h-13 w-full" />
+          ))}
+        </div>
       </div>
       <div className="flex flex-col gap-4 max-lg:hidden">
         <Skeleton className="h-10 w-64" />

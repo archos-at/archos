@@ -12,6 +12,15 @@ export interface OperationWording {
 }
 
 export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
+  'file-server-disconnect': { step: 'office', phrase: 'fileServerEnd', card: 'operation_proposal', destructive: true },
+  'file-servers-get': { step: 'office', phrase: 'fileServersRead', card: null },
+  'server-file-get': { step: 'documents', phrase: 'serverFileRead', card: null },
+  'server-file-save': { step: 'documents', phrase: 'serverFileSave', card: 'operation_proposal' },
+  'server-files-keep': { step: 'documents', phrase: 'serverFilesKeep', card: 'operation_proposal' },
+  'server-folder-choices': { step: 'documents', phrase: 'serverFoldersRead', card: null },
+  'server-folder-link': { step: 'documents', phrase: 'serverFolderLink', card: 'operation_proposal', destructive: true },
+  'server-folders-get': { step: 'documents', phrase: 'serverFoldersRead', card: null },
+  'server-folder-unlink': { step: 'documents', phrase: 'serverFolderUnlink', card: 'operation_proposal', destructive: true },
   'annotation-batch-create': { step: 'annotations', phrase: 'annotationsSet', card: 'canvas_activity' },
   'annotation-create': { step: 'annotations', phrase: 'annotationsSet', card: 'canvas_activity' },
   'annotation-delete': { step: 'annotations', phrase: 'annotationsDelete', card: 'canvas_activity', destructive: true },

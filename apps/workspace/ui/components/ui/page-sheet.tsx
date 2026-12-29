@@ -11,17 +11,21 @@ import {
   AnimatePresence,
   motion,
   motionEntrance,
-  motionSheetEnter,
+  motionPanelEnter,
+  motionPanelExit,
   motionSheetExit,
   springGlide,
 } from '@/components/motion'
 import { useDragControls, type PanInfo } from 'motion/react'
+import { useReturnedFocus } from '@/components/ui/overlay-focus'
+import { useOverlayLayer } from '@/components/ui/overlay-layer'
+import { LETS_PRESSES_THROUGH } from '@/components/ui/overlay-motion'
 import { pullDismisses } from '@/components/ui/sheet-pull'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 
 export const PAGE_SHEET_OVERLAY_CLASS = 'bg-overlay fixed inset-0 z-50 backdrop-blur-sm'
 export const PAGE_SHEET_PANEL_CLASS =
-  'bg-background fixed inset-x-0 bottom-0 top-[max(0.75rem,env(safe-area-inset-top))] z-50 flex flex-col overflow-hidden rounded-surface pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] shadow-xl md:inset-x-5 md:top-5 md:mx-auto [--shell-inset-bottom:env(safe-area-inset-bottom)]'
+  'bg-background fixed inset-x-0 bottom-[calc(100dvh-var(--visual-viewport-bottom,100dvh))] transition-[bottom] duration-base ease-travel top-[max(0.75rem,env(safe-area-inset-top))] z-50 flex flex-col overflow-hidden rounded-surface pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] shadow-xl md:inset-x-5 md:top-5 md:mx-auto [--shell-inset-bottom:env(safe-area-inset-bottom)]'
 
 const PANEL_WIDTH = 'md:max-w-[1400px]'
 const WINDOW_CLASS =
@@ -29,8 +33,8 @@ const WINDOW_CLASS =
 
 const SLIDE_MOTION = {
   initial: { y: '100%' },
-  animate: { y: 0, transition: motionSheetEnter },
-  exit: { y: '100%', transition: motionSheetExit },
+  animate: { y: 0, transition: motionPanelEnter },
+  exit: { y: '100%', transition: motionPanelExit },
 }
 
 const WINDOW_MOTION = {
@@ -66,6 +70,8 @@ export function PageSheet({
   children,
 }: PageSheetProps): JSX.Element {
   const dragControls = useDragControls()
+  const returned = useReturnedFocus()
+  const layer = useOverlayLayer<HTMLDivElement>(null)
   const pulledRef = React.useRef(false)
   const phone = useIsMobile()
   const asWindow = presentation === 'window'
@@ -94,9 +100,9 @@ export function PageSheet({
       <AnimatePresence>
         {open && (
           <DialogPrimitive.Portal forceMount>
-            <DialogPrimitive.Overlay asChild forceMount>
+            <DialogPrimitive.Overlay ref={returned.noteOpener} asChild forceMount>
               <motion.div
-                className={cn(PAGE_SHEET_OVERLAY_CLASS, floats && 'backdrop-blur-none')}
+                className={cn(PAGE_SHEET_OVERLAY_CLASS, LETS_PRESSES_THROUGH, floats && 'backdrop-blur-none')}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1, transition: motionEntrance }}
                 exit={{ opacity: 0, transition: motionSheetExit }}
@@ -105,14 +111,17 @@ export function PageSheet({
             <DialogPrimitive.Content
               asChild
               forceMount
+              {...layer}
+              onCloseAutoFocus={returned.onCloseAutoFocus}
               onOpenAutoFocus={(event) => {
+                returned.onOpenAutoFocus()
                 event.preventDefault()
                 if (initialFocusRef) initialFocusRef.current?.focus()
                 else (event.currentTarget as HTMLElement | null)?.focus()
               }}
             >
               <motion.div
-                className={cn(PAGE_SHEET_PANEL_CLASS, asWindow ? WINDOW_CLASS : PANEL_WIDTH)}
+                className={cn(PAGE_SHEET_PANEL_CLASS, LETS_PRESSES_THROUGH, asWindow ? WINDOW_CLASS : PANEL_WIDTH)}
                 {...(floats ? WINDOW_MOTION : SLIDE_MOTION)}
                 drag={floats ? false : 'y'}
                 dragListener={false}

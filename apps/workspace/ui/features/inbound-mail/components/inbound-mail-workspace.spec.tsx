@@ -287,6 +287,10 @@ describe('InboundMailWorkspace', () => {
     await userEvent.click(screen.getByTestId('selection-clear'))
     expect(screen.queryByTestId('inbound-mail-selection-bar')).toBeNull()
     expect(within(screen.getByTestId(`inbound-mail-row-${id}`)).queryByTestId('inbound-mail-row-checkbox')).toBeNull()
+
+    await userEvent.click(toggle)
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByTestId('inbound-mail-selection-bar')).toBeNull()
   })
 
   it('ignores the keys while the person types', () => {

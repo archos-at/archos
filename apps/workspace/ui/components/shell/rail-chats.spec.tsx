@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
-import { railActivePillId } from './app-sidebar'
 import { RailChatList, RECENT_CHATS_COLLAPSED_STORAGE_KEY, type RailChat, type RailChats } from './rail-chats'
 
 const chats = (over: Partial<RailChats> = {}): RailChats => ({
@@ -29,6 +28,16 @@ describe('RailChatList — the menu at each chat', () => {
     await user.type(await screen.findByTestId('rail-chat-rename-input'), 'x{Escape}')
 
     expect(onRename).toHaveBeenCalledTimes(1)
+  })
+
+  test('a right click on the chat offers the same as its button', async () => {
+    const onRename = vi.fn()
+    const user = userEvent.setup()
+    render(<RailChatList chats={chats({ onRename, onDelete: vi.fn() })} />)
+    await user.pointer({ keys: '[MouseRight]', target: document.querySelector('[data-chat-id="c1"] a')! })
+    expect(await screen.findAllByRole('menuitem')).toHaveLength(2)
+    await user.click(screen.getByTestId('rail-chat-rename'))
+    expect(await screen.findByTestId('rail-chat-rename-input')).toHaveFocus()
   })
 
   test('renaming by keyboard ends on the chat, and leaving the field by pointer keeps the new place', async () => {
@@ -120,16 +129,6 @@ describe('RailChatList — a chat on its way to a name, and a list on its way fr
   test('nothing to list and nothing loading: no section at all', () => {
     const { container } = render(<RailChatList chats={chats({ items: [] })} />)
     expect(container).toBeEmptyDOMElement()
-  })
-})
-
-describe('RailChatList — the open chat’s sheet', () => {
-  test('is the list’s own, so it never slides in from the sections across the scroll box that clips it', () => {
-    render(<RailChatList chats={chats({ items: [{ ...chats().items[0]!, current: true }] })} />)
-    const pill = screen.getByRole('link', { name: 'Stellplatznachweis' }).querySelector('[data-slot="rail-active-pill"]')!
-    const sections = [railActivePillId(false, 'personal'), railActivePillId(false, 'project'), railActivePillId(true, 'personal'), railActivePillId(true, 'project')]
-    expect(pill.getAttribute('data-pill-id')).toBeTruthy()
-    expect(sections).not.toContain(pill.getAttribute('data-pill-id'))
   })
 })
 

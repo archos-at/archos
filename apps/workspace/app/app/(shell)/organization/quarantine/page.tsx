@@ -10,8 +10,8 @@ export default async function OrganizationQuarantinePage(): Promise<JSX.Element>
     const t = await getTranslations(organizationCopy)
 
     return (
-      <div className="flex flex-col gap-6">
-        <PageHeader title={t('sections.quarantine.title')} subtitle={t('sections.quarantine.subtitle')} />
+      <div className="flex flex-col gap-6" data-after-placeholder="">
+        <PageHeader titleClassName="transition-none!" title={t('sections.quarantine.title')} subtitle={t('sections.quarantine.subtitle')} />
         <QuarantineQueue />
       </div>
     )

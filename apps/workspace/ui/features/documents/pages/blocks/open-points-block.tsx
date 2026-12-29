@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import { type JSX } from 'react'
 import { NodeViewWrapper, type ReactNodeViewProps } from '@tiptap/react'
 import { CircleDot } from 'lucide-react'
 import { useLocale, useTranslations } from '@/i18n'
@@ -51,21 +51,27 @@ export function OpenPointsBlock({ node, editor, selected }: ReactNodeViewProps):
           {t('openPoints.all')}
         </a>
       </div>
-      {state === 'loading' && <div className="bg-muted mx-4 mb-4 h-4 w-1/2 rounded-sm" aria-busy />}
-      {state === 'failed' && <p className="text-muted-foreground px-4 pb-3 text-sm">{t('openPoints.failed')}</p>}
-      {points?.length === 0 && <p className="text-muted-foreground px-4 pb-3 text-sm">{t('openPoints.none')}</p>}
-      {points && points.length > 0 && (
-        <ul className="list-none! pb-1.5 pl-0!">
-          {points.slice(0, SHOWN).map(({ id, text, who, due }) => (
-            <li key={id} className="flex min-h-9 items-center gap-2.5 px-4 py-1 text-sm">
-              <CircleDot className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{text}</span>
-              {who && <span className="text-muted-foreground shrink-0 text-xs">{who}</span>}
-              {due && <span className={cn('shrink-0 text-xs tabular-nums', due < today ? 'text-warning font-medium' : 'text-muted-foreground')}>{t('openPoints.due', { date: formatCalendarDay(due, locale) })}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
+      <div>
+        {state === 'loading' && (
+          <div className="flex min-h-9 items-center px-4 pt-1 pb-2.5" aria-busy>
+            <div className="bg-muted h-4 w-1/2 rounded-sm" />
+          </div>
+        )}
+        {state === 'failed' && <p className="text-muted-foreground px-4 pb-3 text-sm">{t('openPoints.failed')}</p>}
+        {points?.length === 0 && <p className="text-muted-foreground px-4 pb-3 text-sm">{t('openPoints.none')}</p>}
+        {points && points.length > 0 && (
+          <ul className="arrives list-none! pb-1.5 pl-0!">
+            {points.slice(0, SHOWN).map(({ id, text, who, due }) => (
+              <li key={id} className="flex min-h-9 items-center gap-2.5 px-4 py-1 text-sm">
+                <CircleDot className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+                <span className="min-w-0 flex-1 truncate">{text}</span>
+                {who && <span className="text-muted-foreground shrink-0 text-xs">{who}</span>}
+                {due && <span className={cn('shrink-0 text-xs tabular-nums', due < today ? 'text-warning font-medium' : 'text-muted-foreground')}>{t('openPoints.due', { date: formatCalendarDay(due, locale) })}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </NodeViewWrapper>
   )
 }

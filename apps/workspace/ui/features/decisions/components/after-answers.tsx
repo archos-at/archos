@@ -53,7 +53,7 @@ export function AfterAnswers({
         <Spinner size="sm" />
       ) : (
         folders.map(({ folder, holding }) => (
-          <section key={folder ?? ''} className="flex flex-col" data-testid="decision-after-folder">
+          <section key={folder ?? ''} className="arrives flex flex-col" data-testid="decision-after-folder">
             <h3 className="text-muted-foreground pb-1 text-sm">{folder ?? t('noFolder')}</h3>
             <ul className="flex flex-col">
               {holding.map((one) => (

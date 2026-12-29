@@ -490,6 +490,16 @@ describe('FilePreviewHost', () => {
       fireEvent.keyDown(inside, { key: 'Escape' })
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
+
+    it('closes the page on Escape after the focus fell to the body', () => {
+      useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' })
+      render(<FilePreviewHost />)
+      ;(document.activeElement as HTMLElement).blur()
+
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+
+      expect(useFilePreviewStore.getState().file).toBeNull()
+    })
   })
 
   describe('dismissing the peek', () => {

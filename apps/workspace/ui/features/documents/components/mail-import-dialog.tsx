@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import Link from 'next/link'
 import { AlertTriangle, CheckCircle2, FolderOpen, Loader2, Mail, Upload, XCircle } from 'lucide-react'
 import { Arrival } from '@/components/motion/height-arrival'
+import { GlyphSwap } from '@/components/motion/swap'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -147,7 +148,7 @@ export function MailImportDialogView({
         </Alert>
 
         {state.sending ? (
-          <div ref={sendingRef} tabIndex={-1} className="space-y-2" data-testid="mail-import-sending">
+          <div key="sending" ref={sendingRef} tabIndex={-1} className="animate-arrive space-y-2" data-testid="mail-import-sending">
             <div className="flex items-baseline justify-between gap-3">
               <p className="min-w-0 text-sm font-medium">
                 <MiddleTruncate text={state.sending.filename} />
@@ -176,7 +177,7 @@ export function MailImportDialogView({
             </p>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-3">
+          <div key="choose" className="animate-arrive flex flex-wrap items-center gap-3">
             <Button type="button" onClick={() => choose(null)} className="gap-2" data-testid="mail-import-choose">
               <Upload className="size-4" aria-hidden />
               {t('mailImport.choose')}
@@ -316,14 +317,18 @@ function ImportRow({
   const reimportable = row.errorCode === 'archive_missing' && row.ownedByViewer && !sending
   const total = row.totalItems
   return (
-    <Item as="li" className="flex-wrap items-start sm:flex-nowrap sm:items-center" data-testid="mail-import-row" data-status={row.status}>
+    <Item as="li" className="arrives flex-wrap items-start sm:flex-nowrap sm:items-center" data-testid="mail-import-row" data-status={row.status}>
       <ItemMedia className="mt-0.5 sm:mt-0">
-        <StatusIcon status={row.status} />
+        <GlyphSwap name={row.status}>
+          <StatusIcon status={row.status} />
+        </GlyphSwap>
       </ItemMedia>
       <ItemContent>
         <ItemTitle className="flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-normal">
           <span className="min-w-0 max-w-full break-all">{row.filename}</span>
-          <Badge variant={STATUS_BADGE[row.status]}>{t(`mailImport.status.${row.status}`)}</Badge>
+          <Badge variant={STATUS_BADGE[row.status]}>
+            {t(`mailImport.status.${row.status}`)}
+          </Badge>
         </ItemTitle>
         <ItemDescription className="whitespace-normal">
           {formatBytes(row.sizeBytes, locale)}

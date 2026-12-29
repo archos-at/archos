@@ -145,7 +145,7 @@ describe('PlanCompareView', () => {
     expect(screen.queryByTestId('plan-compare-point')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: /New wall/ }))
     await userEvent.click(screen.getByTestId('ask-about'))
-    expect(asked[0]).toContain('"New wall"')
+    expect(asked[0]).toContain('“New wall”')
     await userEvent.click(screen.getByTestId('plan-compare-point'))
     await userEvent.type(screen.getByTestId('plan-compare-point-body'), ': who ordered it?')
     await userEvent.click(screen.getByTestId('plan-compare-point-save'))

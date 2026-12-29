@@ -1,13 +1,14 @@
 'use client'
 
-import type { JSX } from 'react'
-import { useState } from 'react'
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { PresentRows } from '@/components/motion/presence-list'
+import type { JSX, ReactNode, Ref } from 'react'
+import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { PageHeader } from '@/components/ui/page-header'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { WhileOpen } from '@/components/ui/while-open'
 import {
@@ -59,6 +60,21 @@ export function TopicTags({ tags }: { tags: readonly string[] }): JSX.Element | 
   )
 }
 
+/** A row whose words give way to the form that edits them, in a height that follows. */
+function TopicRow({ ref, isEditing, children }: { ref?: Ref<HTMLLIElement>; isEditing: boolean; children: ReactNode }): JSX.Element {
+  const frame = useRef<HTMLDivElement>(null)
+  useHeightGlide(frame, isEditing)
+  return (
+    <li ref={ref} data-testid="topics-row">
+      <div ref={frame}>
+        <div key={String(isEditing)} className="arrives flex flex-col gap-1.5 py-3">
+          {children}
+        </div>
+      </div>
+    </li>
+  )
+}
+
 export function TopicsOverview({ projectId, initial, client = topicsOverviewClient }: TopicsOverviewProps): JSX.Element {
   const t = useTranslations(mailTopicsCopy)
   const [view, setView] = useState(initial)
@@ -93,7 +109,7 @@ export function TopicsOverview({ projectId, initial, client = topicsOverviewClie
   return (
     <div className="h-full overflow-y-auto">
       <div className="listing-container flex flex-col gap-6 px-4 pb-4 pt-2 md:gap-8 md:px-8" data-testid="topics-overview">
-        <PageHeader title={t('title')} subtitle={t('intro')} />
+        <p className="text-muted-foreground max-w-3xl text-sm">{t('intro')}</p>
         {view.canEdit && (
           <section className="max-w-xl">
             <TopicForm
@@ -110,62 +126,64 @@ export function TopicsOverview({ projectId, initial, client = topicsOverviewClie
           </section>
         )}
         {view.topics.length === 0 ? (
-          <p className="text-muted-foreground text-sm" data-testid="topics-none">
+          <p className="arrives text-muted-foreground text-sm" data-testid="topics-none">
             {t('none')}
           </p>
         ) : (
           <ul className="divide-border flex flex-col divide-y" data-testid="topics-list">
-            {view.topics.map((topic) => (
-              <li key={topic.id} className="flex flex-col gap-1.5 py-3" data-testid="topics-row">
-                {editing === topic.id ? (
-                  <TopicForm
-                    testId="topic-edit"
-                    initial={topic}
-                    submitLabel={t('save')}
-                    busy={busy}
-                    onCancel={() => setEditing(null)}
-                    onSubmit={(values) =>
-                      void run(async () => {
-                        await client.update(projectId, topic.id, values)
-                      }).then((done) => done && setEditing(null))
-                    }
-                  />
-                ) : (
-                  <>
-                    <Link href={topicPageHref(projectId, topic.id)} className="text-sm font-medium hover:underline [overflow-wrap:anywhere]" data-attr="topics-row-open">
-                      {topic.name}
-                    </Link>
-                    {topic.definition && <p className="text-muted-foreground text-sm [overflow-wrap:anywhere]">{topic.definition}</p>}
-                    <TopicTags tags={topic.tags} />
-                    {view.canEdit && (
-                      <div className="flex flex-wrap gap-2">
-                        <Button type="button" size="sm" variant="secondary" onClick={() => setEditing(topic.id)} data-testid="topics-row-edit" data-attr="topics-row-edit">
-                          {t('edit')}
-                        </Button>
-                        {view.topics.length > 1 && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => {
-                              setMergeInto('')
-                              setMerging(topic)
-                            }}
-                            data-testid="topics-row-merge"
-                            data-attr="topics-row-merge"
-                          >
-                            {t('merge')}
+            <PresentRows>
+              {view.topics.map((topic) => (
+                <TopicRow key={topic.id} isEditing={editing === topic.id}>
+                  {editing === topic.id ? (
+                    <TopicForm
+                      testId="topic-edit"
+                      initial={topic}
+                      submitLabel={t('save')}
+                      busy={busy}
+                      onCancel={() => setEditing(null)}
+                      onSubmit={(values) =>
+                        void run(async () => {
+                          await client.update(projectId, topic.id, values)
+                        }).then((done) => done && setEditing(null))
+                      }
+                    />
+                  ) : (
+                    <>
+                      <Link href={topicPageHref(projectId, topic.id)} className="text-sm font-medium hover:underline [overflow-wrap:anywhere]" data-attr="topics-row-open">
+                        {topic.name}
+                      </Link>
+                      {topic.definition && <p className="text-muted-foreground text-sm [overflow-wrap:anywhere]">{topic.definition}</p>}
+                      <TopicTags tags={topic.tags} />
+                      {view.canEdit && (
+                        <div className="flex flex-wrap gap-2">
+                          <Button type="button" size="sm" variant="secondary" onClick={() => setEditing(topic.id)} data-testid="topics-row-edit" data-attr="topics-row-edit">
+                            {t('edit')}
                           </Button>
-                        )}
-                        <Button type="button" size="sm" variant="secondary" onClick={() => setDeleting(topic)} data-testid="topics-row-delete" data-attr="topics-row-delete">
-                          {t('delete')}
-                        </Button>
-                      </div>
-                    )}
-                  </>
-                )}
-              </li>
-            ))}
+                          {view.topics.length > 1 && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => {
+                                setMergeInto('')
+                                setMerging(topic)
+                              }}
+                              data-testid="topics-row-merge"
+                              data-attr="topics-row-merge"
+                            >
+                              {t('merge')}
+                            </Button>
+                          )}
+                          <Button type="button" size="sm" variant="secondary" onClick={() => setDeleting(topic)} data-testid="topics-row-delete" data-attr="topics-row-delete">
+                            {t('delete')}
+                          </Button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </TopicRow>
+              ))}
+            </PresentRows>
           </ul>
         )}
       </div>

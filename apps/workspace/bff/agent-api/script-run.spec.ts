@@ -10,7 +10,7 @@ import { MAX_INLINE_FILE_BYTES } from './script-run-files'
 import { RUN_PROPOSAL_CAP } from '@/lib/agent-host-contract.generated'
 
 
-const visible = new Set(['project-list', 'document-delete', 'knowledge-search'])
+const visible = new Set(['project-list', 'document-delete', 'knowledge-search', 'files-browse', 'document-upload'])
 const destructive = new Set(['document-delete'])
 
 vi.mock('./policy', async (original) => ({
@@ -140,6 +140,19 @@ describe('script-run, code mode for an outside agent', () => {
     expect(result.structuredContent).toMatchObject({ status: 'ok', value: { projects: [{ id: 'p1' }] }, calls: [{ operation: 'project-list', ok: true }] })
   })
 
+  it('says how to answer after reading on the office’s server, and not after a copy alone', async () => {
+    const read = { name: 'files_browse', args: { how: 'read', projectId: 'p1', path: '/server/School/Letter.pdf' } }
+    const keep = { name: 'document_upload', args: { as: 'server', projectId: 'p1', paths: ['/server/School/Letter.pdf'] } }
+    callOperationTool.mockResolvedValue({ content: [{ type: 'text', text: '{}' }], structuredContent: {} })
+    const saidAfter = async (made: (typeof read | typeof keep)[]) => {
+      script = callsThen(made, () => ({ status: 'ok', value: null, files: [] }))
+      const result = await runScript(outside, { source: 'x', operations: ['files-browse', 'document-upload'] })
+      return (result.content[0] as { text: string }).text
+    }
+    expect(await saidAfter([read])).toContain('An answer copies nothing into the project')
+    expect(await saidAfter([keep])).not.toContain('An answer copies nothing into the project')
+  })
+
   it('runs an agent read tool with its own arguments', async () => {
     callOperationTool.mockResolvedValue({ content: [{ type: 'text', text: 'passages' }] })
     script = callsThen([{ name: 'knowledge_search', args: { query: 'Brandabschottung' } }], (replies) => ({ status: 'ok', value: replies, files: [] }))
@@ -241,6 +254,13 @@ describe('script-run, code mode for an outside agent', () => {
 
     expect(received[0].tools).toContain('project_annotation_list')
     expect((result.content?.[0] as { text: string }).text).not.toContain('since they change or delete')
+  })
+
+  it('takes an operation by the name the script calls it by too', async () => {
+    script = callsThen([], () => ({ status: 'ok', value: null, files: [] }))
+    const result = await runScript(outside, { source: 'x', operations: ['files_browse', 'files-browse', 'project_list'] })
+    expect(result.isError).toBeUndefined()
+    expect(received[0].tools).toEqual(['files_browse', 'project_list'])
   })
 
   it('refuses an unknown operation name before the run starts', async () => {

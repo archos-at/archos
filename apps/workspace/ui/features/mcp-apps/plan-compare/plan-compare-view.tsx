@@ -94,7 +94,9 @@ function Comparison({ app, first, pair, hostContext }: Pick<ViewProps, 'app' | '
   return (
     <div className="flex flex-col gap-4" onKeyDown={letGo}>
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h1 className="text-page-title min-w-0 flex-1 font-medium text-balance">{compared.changes.length === 0 ? t('planCompare.unchanged') : t('planCompare.title', { count: compared.changes.length + compared.unmarked })}</h1>
+        <h1 className="text-page-title min-w-0 flex-1 font-medium text-balance">
+          {compared.changes.length === 0 ? t('planCompare.unchanged') : t('planCompare.title', { count: compared.changes.length + compared.unmarked })}
+        </h1>
         <div className="flex items-center">
           <Button variant="ghost" size="icon" data-testid="plan-compare-previous" disabled={turning || page === 1} onClick={() => void turnTo(page - 1)} aria-label={t('planCompare.previousPage')}>
             <ChevronLeft aria-hidden />

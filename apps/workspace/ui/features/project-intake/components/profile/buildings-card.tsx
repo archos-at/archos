@@ -326,10 +326,10 @@ function NameForm({
         onFocus={(event) => event.target.select()}
       />
       <span className="flex items-center gap-2">
-        <BusyButton type="submit" size="sm" busy={saving} blocked={busy || trimmed.length === 0} busyLabel={t('buildings.saveBusy')}>
+        <BusyButton type="submit" size="field" busy={saving} blocked={busy || trimmed.length === 0} busyLabel={t('buildings.saveBusy')}>
           {t('buildings.save')}
         </BusyButton>
-        <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+        <Button type="button" variant="ghost" size="field" onClick={onClose}>
           {t('buildings.cancel')}
         </Button>
       </span>

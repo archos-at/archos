@@ -18,7 +18,7 @@ export function useChatDeleteFeedback(): ChatDeleteFeedback {
         if (error.reason === 'legal_hold') return t('deleteFeedback.legalHold')
         if (error.status === 502) return t('deleteFeedback.attachments')
         if (error.status === 429) return t('deleteFeedback.tooMany')
-        return t('deleteFeedback.server', { status: error.status })
+        return t('deleteFeedback.server')
       }
       return t('deleteFeedback.offline')
     }

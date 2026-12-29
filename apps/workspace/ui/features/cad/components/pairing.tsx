@@ -49,37 +49,39 @@ export function HostPairing({
           </p>
         )}
       </Arrival>
-      {problem && (
-        <form
-          className="flex w-full flex-col gap-2"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (code.trim() && !waiting) void connect(code.trim())
-          }}
-        >
-          <label htmlFor="cad-code" className="text-name">
-            {t('connect.pasteLabel')}
-          </label>
-          <Input
-            id="cad-code"
-            autoComplete="off"
-            spellCheck={false}
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-            className="font-mono"
-          />
-          <Button
-            type="submit"
-            variant="secondary"
-            size="sm"
-            className="self-start"
-            disabled={!code.trim() || waiting}
-            data-attr="cad-code-connect"
+      <Arrival className="w-full">
+        {problem && (
+          <form
+            className="flex w-full flex-col gap-2"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (code.trim() && !waiting) void connect(code.trim())
+            }}
           >
-            {t('connect.pasteAction')}
-          </Button>
-        </form>
-      )}
+            <label htmlFor="cad-code" className="text-name">
+              {t('connect.pasteLabel')}
+            </label>
+            <Input
+              id="cad-code"
+              autoComplete="off"
+              spellCheck={false}
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              className="font-mono"
+            />
+            <Button
+              type="submit"
+              variant="secondary"
+              size="sm"
+              className="self-start"
+              disabled={!code.trim() || waiting}
+              data-attr="cad-code-connect"
+            >
+              {t('connect.pasteAction')}
+            </Button>
+          </form>
+        )}
+      </Arrival>
     </div>
   )
 }
@@ -95,11 +97,11 @@ export function OneTimeCode(): JSX.Element {
       <p className="text-muted-foreground text-sm text-pretty">{t('connect.codeWhen')}</p>
       {usable && (
         <div
-          className="bg-desk rounded-surface flex w-full flex-col gap-2 p-4"
+          className="arrives bg-desk rounded-surface flex w-full flex-col gap-2 p-4"
           data-testid="cad-code"
         >
           <SectionLabel>{t('connect.codeLabel')}</SectionLabel>
-          <CopyableValue value={code.code} className="text-left font-mono text-sm" />
+          <CopyableValue value={code.code} className="ph-no-capture text-left font-mono text-sm" />
           <p className="text-meta text-muted-foreground">
             {t('connect.codeValid', { time: formatTimeOfDay(code.expiresAt, locale) })}
           </p>

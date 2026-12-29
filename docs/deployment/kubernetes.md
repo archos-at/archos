@@ -12,6 +12,44 @@
 
 ## 2b. Managed provider (k0s) specifics — how this config accounts for them
 
+### Worker groups
+
+IPAX creates, sizes and deletes the groups in its console. The program only pins
+pods to one by its label (`grid-oib:nodeGroupApp`, `nodeGroupData`,
+`nodeGroupBatch`), and a pod pinned to a group without nodes stays Pending.
+
+| Group | Prod | Holds |
+|---|---|---|
+| `Node` (4 vCPU / 16 GB) | 4 to 6 | the app, its workers, Gotenberg, the bulk file readers, ClamAV, Hatchet, RabbitMQ |
+| `data` (8 vCPU / 32 GB) | 4, and 3 are enough | Postgres, the pooler, Qdrant, SeaweedFS, ClickHouse, Dragonfly |
+
+`deploy/pulumi/index-node-fit.spec.ts` packs prod's requests onto 4 `Node` and 3 `data` nodes:
+with a node lost, during a deploy, and with every autoscaler at its ceiling.
+Change a count there together with the console.
+
+- **`Node` does not go below 4.** With 3, the autoscalers' ceilings no longer fit,
+  and losing one node leaves too little memory for what is running. The console's
+  minimum is what keeps it: the provider's autoscaler removes nodes whose
+  requests are low.
+- **`data` does not go below 3.** Qdrant and Postgres keep three instances on
+  three different nodes. With a node lost, one of each waits for its return and
+  the other two serve.
+- **A group of its own for bulk work** is `grid-oib:nodeGroupBatch`: create the
+  group in the console, then name it there. Do it when bulk imports slow the app.
+- **A group of its own for the CI runners** (dev) is `grid-oib:ciRunnersNodeGroup`.
+  A full CI run wants about 25 runners at once, and one run's jobs waited 3 minutes
+  each (median, 2026-11-30) when 6 to 12 runners shared staging's nodes. Only with
+  the group may `ciRunnersScratchOnNodeDisk` put a job's files on the node's own
+  disk. IPAX cannot taint a group, so name staging's group in `nodeGroupApp`,
+  `nodeGroupData` and `nodeGroupBatch` first, or its pods move onto the runners' nodes.
+
+Before a group or node goes, check that no pod of ours is left on it
+(`kubectl get pods -A -o wide --field-selector spec.nodeName=<node>`). From `data`
+take a node without SeaweedFS and ClickHouse: each runs once and stops while it
+moves. The console only takes a count and does not say which node goes, so ask
+IPAX support to remove the node you name. It is done when `kubectl -n grid get pods -l app.kubernetes.io/name=qdrant`
+and `kubectl get clusters.postgresql.cnpg.io -A` show every instance ready.
+
 ### Cluster backups (IPAX Velero)
 
 Check the last run, and that every volume made it:

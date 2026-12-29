@@ -28,7 +28,7 @@ export const collaboration = {
       share: 'Share link',
       copy: 'Copy link',
       copied: 'Link copied',
-      failed: 'The link could not be copied.',
+      failed: 'The link could not be copied. Please try again.',
       hint: 'The link opens the chat only for people who have access. Everyone else has to be invited first.',
       shareTitle: 'Chat in {productName}',
     },
@@ -139,7 +139,7 @@ export const collaboration = {
       crossProjectContentProject:
         'This conversation draws on content from other projects, so it cannot be made visible to the whole project. Share it with individual people who may open those projects instead.',
       loadFailed: 'Sharing settings could not be loaded.',
-      saveFailed: 'That change could not be saved.',
+      saveFailed: 'That change could not be saved. Please try again.',
       tryAgain: 'Try again',
       dismiss: 'Dismiss this message',
     },
@@ -206,7 +206,7 @@ export const collaboration = {
       switchToAsk: 'Let {productName} answer everything',
       offerHint: 'Several of you are talking here. Should {productName} wait to be mentioned?',
       switchToMention: 'Answer only when mentioned',
-      failed: 'That could not be changed.',
+      failed: 'That could not be changed. Please try again.',
     },
     awaiting: {
       one: 'Waiting for {name}',
@@ -283,7 +283,6 @@ export const collaboration = {
     waitingOn: {
       title: 'You are waiting on',
       empty: 'When you ask someone for an answer, a task or an approval, what is still open shows here.',
-      failed: 'This could not be loaded.',
       for: {
         answer: 'Answer',
         task: 'Task',
@@ -296,7 +295,7 @@ export const collaboration = {
       remindLabel: 'Remind {who}',
       reminded: '{who} reminded.',
       remindedToday: 'Reminded today',
-      remindFailed: 'The reminder did not get through.',
+      remindFailed: 'The reminder did not get through. Please try again.',
       guest: 'Guest',
     },
     proposal: {
@@ -438,7 +437,7 @@ export const collaboration = {
       cancel: 'Cancel',
       sent: 'Reply sent.',
       sentAgentNotAsked: 'Reply sent. {productName} reads it only once you ask it with @{productName} in the document.',
-      failed: 'That did not work. Nothing has changed.',
+      failed: 'That did not work. Nothing has changed. Please try again.',
     },
     inert: 'No longer available',
     bodyUnavailable: 'This is no longer available to you.',
@@ -455,7 +454,7 @@ export const collaboration = {
     },
     errors: {
       loadFailed: 'Your inbox could not be loaded.',
-      actionFailed: 'That action could not be completed. Your inbox is unchanged.',
+      actionFailed: 'That action could not be completed. Your inbox is unchanged. Please try again.',
     },
     types: {
       drawingReviewRequested: {
@@ -529,6 +528,10 @@ export const collaboration = {
       cadComputerOutdated: {
         title: 'A computer still has the old version of {productName} in Archicad: {subject}',
         body: 'It runs an older version. The new one is version {related}. What to do is in the list beside the computer. If the version waits for the office’s approval, whoever manages the office’s settings approves it. If your IT installs it, send them the ready text again: it always has the link to the newest file. This message comes once per computer and version.',
+      },
+      fileServerConnectedByLink: {
+        title: '{subject} was connected with your link',
+        body: 'You can now assign its folders to projects. If you do not know this server, disconnect it.',
       },
       storageQuotaWarning: {
         title: 'Your organization is running out of storage',

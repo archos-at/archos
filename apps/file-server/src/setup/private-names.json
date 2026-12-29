@@ -1,0 +1,16 @@
+{
+  "about": "What folders are called that a workspace has no business with: fees, wages, staff, the office's own notes. The setup ticks a folder of such a name beforehand. A name is one of these when nothing but numbers and signs is left around it.",
+  "de": [
+    "intern", "interne", "internes", "interner", "interne notizen", "nur intern", "vertraulich", "vertrauliches", "privat", "privates",
+    "honorar", "honorare", "honorarnote", "honorarnoten", "honorarangebot", "honorarangebote", "honorarberechnung", "honorarermittlung", "honorarabrechnung", "honorarrechnung", "honorarrechnungen", "honorarvertrag",
+    "gehalt", "gehälter", "gehaltszettel", "lohn", "löhne", "lohnzettel", "lohnverrechnung", "lohnbuchhaltung", "lohnabrechnung", "lohn und gehalt", "lohn gehalt",
+    "personal", "personalakt", "personalakten", "bewerbungen", "krankenstand", "krankmeldungen", "mitarbeiter", "mitarbeiterinnen", "dienstverträge", "arbeitsverträge",
+    "stunden", "stundenlisten", "stundenaufzeichnung", "stundenaufzeichnungen", "zeiterfassung", "buchhaltung", "geschäftsführung", "steuer", "steuern"
+  ],
+  "en": [
+    "internal", "internal notes", "confidential", "private",
+    "fee", "fees", "fee proposal", "fee proposals", "salary", "salaries", "wages", "payroll", "payslips",
+    "personnel", "staff", "human resources", "hr", "applicants", "employment contracts",
+    "hours", "timesheets", "time sheets", "accounting", "accounts", "bookkeeping", "management accounts", "tax"
+  ]
+}

@@ -195,7 +195,7 @@ describe('InboxOpened — an entry about a mark', () => {
 
     test('nothing when it did not go, and the words stay in the box', async () => {
       const box = await answerWith({ reply: vi.fn(async () => Promise.reject(new Error('500'))), update: vi.fn() }, 'Ist bestellt.{Enter}')
-      expect(await screen.findByText('Das hat nicht geklappt. Es hat sich nichts geändert.')).toBeInTheDocument()
+      expect(await screen.findByText('Das hat nicht geklappt. Es hat sich nichts geändert. Bitte versuchen Sie es erneut.')).toBeInTheDocument()
       expect(box).toHaveValue('Ist bestellt.')
       expect(toast).not.toHaveBeenCalled()
     })

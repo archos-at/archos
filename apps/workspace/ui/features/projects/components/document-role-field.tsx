@@ -6,6 +6,8 @@ import { Camera, CheckCircle2, FileText, Loader2, Paperclip, Upload, X } from 'l
 import { toast } from 'sonner'
 import { v4 as uuidv4 } from 'uuid'
 import { Button } from '@/components/ui/button'
+import { PresentRows } from '@/components/motion/presence-list'
+import { GlyphSwap } from '@/components/motion/swap'
 import {
   Select,
   SelectContent,
@@ -295,57 +297,61 @@ export function DocumentRoleField({
       {label && <span className="text-sm font-medium">{label}</span>}
       {definition.why && <p className="text-muted-foreground text-xs">{definition.why}</p>}
 
-      {bindings === null ? (
-        <div className="text-muted-foreground flex items-center gap-2 text-sm">
-          <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
-          {tRole('loading')}
-        </div>
-      ) : (
-        <ul className="flex flex-col gap-1.5" aria-label={tRole('boundAria', { role: definition.label })}>
-          {mine.map((binding) => (
-            <li
-              key={binding.id}
-              className="bg-muted/20 flex items-center gap-2 rounded-control border px-3 py-2 text-sm"
-            >
-              <CheckCircle2 className="text-primary size-4 shrink-0" aria-hidden />
-              <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{documentTitle(binding)}</span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-7 shrink-0"
-                disabled={busy}
-                onClick={() => run(unbind(binding.id))}
-                aria-label={tRole('unbindAria', { name: documentTitle(binding), role: definition.label })}
-              >
-                <X className="size-3.5" aria-hidden />
-              </Button>
-            </li>
-          ))}
-          {held.map((bind) => (
-            <li
-              key={`held-${bind.documentId}`}
-              className="bg-muted/20 flex items-center gap-2 rounded-control border border-dashed px-3 py-2 text-sm"
-            >
-              <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{bind.filename}</span>
-              <span className="text-muted-foreground shrink-0 text-xs">{tRole('heldUntilSave')}</span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-7 shrink-0"
-                disabled={busy}
-                onClick={() => deferred?.onDiscard(bind)}
-                aria-label={tRole('discardAria', { name: bind.filename, role: definition.label })}
-              >
-                <X className="size-3.5" aria-hidden />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div>
+        {bindings === null ? (
+          <div className="text-muted-foreground flex items-center gap-2 text-sm">
+            <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+            {tRole('loading')}
+          </div>
+        ) : (
+          <ul className="flex flex-col gap-1.5" aria-label={tRole('boundAria', { role: definition.label })}>
+            <PresentRows>
+              {mine.map((binding) => (
+                <li
+                  key={binding.id}
+                  className="bg-muted/20 flex items-center gap-2 rounded-control border px-3 py-2 text-sm"
+                >
+                  <CheckCircle2 className="text-primary size-4 shrink-0" aria-hidden />
+                  <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
+                  <span className="min-w-0 flex-1 truncate">{documentTitle(binding)}</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-7 shrink-0"
+                    disabled={busy}
+                    onClick={() => run(unbind(binding.id))}
+                    aria-label={tRole('unbindAria', { name: documentTitle(binding), role: definition.label })}
+                  >
+                    <X className="size-3.5" aria-hidden />
+                  </Button>
+                </li>
+              ))}
+              {held.map((bind) => (
+                <li
+                  key={`held-${bind.documentId}`}
+                  className="bg-muted/20 flex items-center gap-2 rounded-control border border-dashed px-3 py-2 text-sm"
+                >
+                  <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
+                  <span className="min-w-0 flex-1 truncate">{bind.filename}</span>
+                  <span className="text-muted-foreground shrink-0 text-xs">{tRole('heldUntilSave')}</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-7 shrink-0"
+                    disabled={busy}
+                    onClick={() => deferred?.onDiscard(bind)}
+                    aria-label={tRole('discardAria', { name: bind.filename, role: definition.label })}
+                  >
+                    <X className="size-3.5" aria-hidden />
+                  </Button>
+                </li>
+              ))}
+            </PresentRows>
+          </ul>
+        )}
+      </div>
 
       <div className="flex flex-wrap items-center gap-2">
         {selectable.length > 0 && (
@@ -385,11 +391,13 @@ export function DocumentRoleField({
           disabled={busy}
           onClick={() => inputRef.current?.click()}
         >
-          {busy ? (
-            <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
-          ) : (
-            <Paperclip className="size-4" aria-hidden />
-          )}
+          <GlyphSwap name={busy ? 'busy' : 'idle'}>
+            {busy ? (
+              <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+            ) : (
+              <Paperclip className="size-4" aria-hidden />
+            )}
+          </GlyphSwap>
           {tRole('upload')}
         </Button>
 

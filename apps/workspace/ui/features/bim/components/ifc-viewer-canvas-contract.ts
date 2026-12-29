@@ -47,8 +47,9 @@ export interface IfcViewerCanvasProps {
   viewNonce?: number
   fitNonce?: number
   zoomToSelection?: boolean
-  /** Cuts, glass and framing move into place together instead of switching. */
   glides?: boolean
+  /** The stage hides the picture for now: the camera lands on each view instead of travelling there. */
+  veiled?: boolean
   focusNonce?: number
   compact?: boolean
   measuring?: boolean

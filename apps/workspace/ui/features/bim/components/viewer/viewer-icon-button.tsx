@@ -39,7 +39,7 @@ export const ViewerIconButtonBase = forwardRef<HTMLButtonElement, ViewerIconButt
         size="icon"
         className={cn(
           'text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground size-9 rounded-control',
-          adornment && 'w-auto gap-1 px-2',
+          adornment && 'w-auto gap-1 px-2 pointer-coarse:w-auto',
           className
         )}
         {...rest}

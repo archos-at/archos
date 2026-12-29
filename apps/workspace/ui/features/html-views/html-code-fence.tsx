@@ -14,7 +14,7 @@ export function HtmlCodeFence({ source, isStreaming }: { source: string; isStrea
   if (isStreaming) {
     return (
       <figure
-        className="rounded-surface bg-muted/40 text-muted-foreground my-4 flex min-h-20 items-center justify-center border text-sm"
+        className="rounded-surface bg-muted/40 text-muted-foreground my-4 flex min-h-40 items-center justify-center border text-sm"
         data-testid="html-code-fence"
         data-mode="pending"
       >
@@ -25,7 +25,7 @@ export function HtmlCodeFence({ source, isStreaming }: { source: string; isStrea
 
   if (showSource) {
     return (
-      <figure className="my-4 flex flex-col gap-1" data-testid="html-code-fence" data-mode="source">
+      <figure className="animate-arrive my-4 flex flex-col gap-1" data-testid="html-code-fence" data-mode="source">
         <Button
           variant="ghost"
           size="sm"

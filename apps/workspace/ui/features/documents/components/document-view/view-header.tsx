@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { ArrowLeft, ChevronLeft, ChevronRight, Info, Maximize2, MessageSquareText, X } from 'lucide-react'
+import { ArrowLeft, Info, Maximize2, MessageSquareText, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DOCUMENT_HEADER_ICON,
@@ -18,6 +18,7 @@ import { isPlainClick } from '@/shared/utils/plain-click'
 import { DocumentActionsDropdown, type DocumentActionMenu } from '../document-actions'
 import { ProjectClosedChip } from '@/components/projects/project-status'
 import { Presence } from '../review/document-review'
+import { FileSteps } from '../file-steps'
 import type { PreviewSteps } from '../preview-steps'
 import type { StepDirection } from '../../lib/step-key'
 import type { CameFrom } from '../../hooks/use-page-trail'
@@ -182,39 +183,5 @@ function ParentPageLink({ title, href, openLinked }: { title: string; href: stri
     >
       {title}
     </a>
-  )
-}
-
-function FileSteps({ steps, onStep }: { steps: PreviewSteps; onStep: (direction: StepDirection) => void }): JSX.Element | null {
-  const t = useTranslations(filesCopy)
-  if (!steps.previous && !steps.next) return null
-  const press = (direction: StepDirection, label: string, keys: string, icon: ReactNode) => (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon"
-      className={DOCUMENT_HEADER_ICON}
-      disabled={!steps[direction]}
-      onClick={() => onStep(direction)}
-      aria-label={label}
-      aria-keyshortcuts={keys}
-      title={label}
-      data-step={direction}
-      data-testid={`document-view-${direction}`}
-      data-attr={`document-view-${direction}`}
-    >
-      {icon}
-    </Button>
-  )
-  return (
-    <div className="flex shrink-0 items-center @max-md:hidden pointer-coarse:@max-2xl:hidden" data-testid="document-view-steps">
-      {press('previous', t('preview.previousFile'), 'ArrowLeft', <ChevronLeft className="size-4" aria-hidden />)}
-      {steps.total !== null && (
-        <span aria-hidden className="text-muted-foreground px-1 text-xs tabular-nums">
-          {steps.position} / {steps.total}
-        </span>
-      )}
-      {press('next', t('preview.nextFile'), 'ArrowRight', <ChevronRight className="size-4" aria-hidden />)}
-    </div>
   )
 }

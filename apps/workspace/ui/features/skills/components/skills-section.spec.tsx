@@ -113,6 +113,20 @@ describe('skills live on the page of who holds them (ADR-0203)', () => {
     await waitFor(() => expect(screen.queryByTestId('skill-detail')).not.toBeInTheDocument())
   })
 
+  test('the editor, loaded on demand, opens for a new skill and again for an existing one', async () => {
+    render(<SkillsSection holder="user" canWrite initial={{ skills: [PERSONAL], categories: [] }} />)
+    fireEvent.click(screen.getByTestId('new-skill'))
+    const editor = await screen.findByRole('dialog')
+    expect(within(editor).getByTestId('skill-step-what')).toBeInTheDocument()
+
+    fireEvent.click(within(editor).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    fireEvent.click(screen.getByText('my-protocol'))
+    fireEvent.click(within(await screen.findByTestId('skill-detail')).getByRole('button', { name: 'Edit' }))
+    expect(await screen.findByDisplayValue('my-protocol')).toBeInTheDocument()
+  })
+
   test('says so when a holder has no skills yet', async () => {
     listSkillsMock.mockResolvedValue({ skills: [], categories: [] })
     render(<SkillsSection holder="project" projectId="proj-1" canWrite={false} />)

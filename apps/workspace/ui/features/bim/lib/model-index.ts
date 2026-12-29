@@ -187,3 +187,6 @@ export function formatElevation(storey: Pick<BimStorey, 'elevation'>, locale: st
 export function shortIfcType(ifcType: string): string {
   return ifcType.startsWith('Ifc') ? ifcType.slice(3) : ifcType
 }
+
+/** The file was read and holds no shape: there is no picture to steer, and it has to be said. */
+export const hasNothingToDraw = (status: { phase: string; meshCount: number }): boolean => status.phase === 'ready' && status.meshCount === 0

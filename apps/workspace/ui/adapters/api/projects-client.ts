@@ -15,6 +15,15 @@ export const listProjects = async (options: { signal?: AbortSignal } = {}): Prom
   return (await response.json()) as ProjectListItem[]
 }
 
+/** An empty project of that name: nobody is asked anything, and no assistant sets it up. */
+export const createProject = async (name: string): Promise<ProjectListItem> => {
+  const response = await fetch(PROJECTS_PATH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, setup: 'self' }) })
+  if (!response.ok) {
+    throw new ApiRequestError(`Failed to create project: ${response.status}`, response.status)
+  }
+  return (await response.json()) as ProjectListItem
+}
+
 export interface ProjectCollection {
   collectionName?: string
 }

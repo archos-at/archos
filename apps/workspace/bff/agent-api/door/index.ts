@@ -11,6 +11,7 @@ import {
   findVisibleBackendOperation,
   findVisibleOperation,
   findVisibleRouteOperation,
+  offersOfficeServer,
   visibleBackendOperations,
   visibleOperations,
   visibleVariants,
@@ -63,7 +64,8 @@ export function guideText(principal?: AgentPrincipal): string {
   const runnable = CORE_WORKFLOWS.filter((workflow) => !principal || workflow.steps.every((step) => runsStep(principal, step)))
   const lines = runnable.map((workflow) => `- ${workflow.goal} ${workflow.steps.map(stepText).join(' → ')}`)
   const workflows = `## Common workflows\n\nThe fewest operations that do each, in order:\n\n${lines.join('\n')}`
-  return `${DOOR_DOCS['guide.md'].trimEnd()}\n\n${workflows}\n`
+  const server = principal && offersOfficeServer(principal) ? `\n\n${DOOR_DOCS['office-server.md'].trimEnd()}` : ''
+  return `${DOOR_DOCS['guide.md'].trimEnd()}${server}\n\n${workflows}\n`
 }
 
 export function catalogText(ctx: McpCallContext): string {

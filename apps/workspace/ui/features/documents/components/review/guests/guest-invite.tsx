@@ -107,7 +107,7 @@ export function GuestLinkReveal({ made, onDone }: { made: InviteGuestResponse; o
       <span className="text-sm font-medium">{t('review.guestInvite.linkFor', { name: made.person.name })}</span>
       <div className="flex items-center gap-2">
         <Input readOnly value={made.url} onFocus={(event) => event.currentTarget.select()} className="font-mono text-xs" aria-label={t('review.guestInvite.linkFor', { name: made.person.name })} />
-        <Button type="button" size="sm" variant="secondary" onClick={() => void copy()} className="pointer-coarse:min-h-11" data-attr="review-guest-link-copy">
+        <Button type="button" size="field" variant="secondary" onClick={() => void copy()} data-attr="review-guest-link-copy">
           <ReceiptGlyph done={copied} checkClassName="size-3.5">
             <Copy className="size-3.5" aria-hidden />
           </ReceiptGlyph>

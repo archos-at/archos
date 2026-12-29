@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { Inbox } from 'lucide-react'
-import { PresentRows } from '@/components/motion/presence-list'
 import { WhileOpen } from '@/components/ui/while-open'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -163,24 +162,22 @@ export function MailThreadTab({
             </SectionLabel>
           )}
           <ItemList as="ol" className="bg-card" aria-label={t('tab.timeline')} data-testid="mail-thread-entries">
-            <PresentRows>
-              {entries.map((entry) => (
-                <MailThreadEntryItem
-                  key={entry.id}
-                  projectId={projectId}
-                  documentId={documentId}
-                  threadId={view.id}
-                  entry={entry}
-                  versions={versions}
-                  focused={entry.id === focused}
-                  showTrust={sayingTrust.has(entry.id)}
-                  onDetach={writable && view.entries.length > 1 ? setDetaching : undefined}
-                  canEditTopics={view.canEditTopics}
-                  onTopicsChanged={() => void read()}
-                  client={client}
-                />
-              ))}
-            </PresentRows>
+            {entries.map((entry) => (
+              <MailThreadEntryItem
+                key={entry.id}
+                projectId={projectId}
+                documentId={documentId}
+                threadId={view.id}
+                entry={entry}
+                versions={versions}
+                focused={entry.id === focused}
+                showTrust={sayingTrust.has(entry.id)}
+                onDetach={writable && view.entries.length > 1 ? setDetaching : undefined}
+                canEditTopics={view.canEditTopics}
+                onTopicsChanged={() => void read()}
+                client={client}
+              />
+            ))}
           </ItemList>
         </div>
       )}

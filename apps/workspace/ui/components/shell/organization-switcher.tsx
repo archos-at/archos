@@ -84,7 +84,7 @@ export function OrganizationSwitcherMenu({
             <span className="flex-1 truncate">{organization.name}</span>
             {organization.current && <Check className="size-4" aria-label={t('userMenu.currentOrganization')} />}
             {pending === organization.id && (
-              <span className="text-xs text-muted-foreground">{t('userMenu.switchingOrganization')}</span>
+              <span className="animate-arrive text-xs text-muted-foreground">{t('userMenu.switchingOrganization')}</span>
             )}
           </DropdownMenuItem>
         ))}

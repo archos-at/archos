@@ -89,7 +89,7 @@ export function PageExcerpt({
               ref={canvasRef}
               role="img"
               aria-label={label}
-              className={cn('block h-full w-full', !drawn && 'invisible')}
+              className={cn('block h-full w-full', drawn ? 'animate-arrive motion-reduce:animate-none' : 'invisible')}
             />
             {!drawn && (
               <Skeleton role="status" className="absolute inset-0 rounded-none" aria-label={t('excerpt.loading')} />

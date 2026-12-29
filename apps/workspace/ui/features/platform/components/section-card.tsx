@@ -59,7 +59,15 @@ export function SectionCard({
   const t = useTranslations(platformCopy)
   const busy = refreshing && !loading && !error
   const showAction = Boolean(action) && !loading && !error
-  const hasHeader = Boolean(title || description || showAction || busy)
+  const hasHeader = Boolean(title || description || showAction)
+  const spinner = busy ? (
+    <Spinner
+      size="xs"
+      label={t('refreshing')}
+      className={cn('arrives text-muted-foreground', !title && 'absolute top-2 right-2')}
+      data-testid="section-refreshing"
+    />
+  ) : null
 
   const body = (): ReactNode => {
     if (error) {
@@ -98,31 +106,30 @@ export function SectionCard({
   const resolved = !error && !loading && !empty
 
   return (
-    <Card data-testid={testId}>
+    <Card data-testid={testId} className="relative">
+      {title ? null : spinner}
       {hasHeader ? (
         <CardHeader>
-          {title || busy ? (
+          {title ? (
             <CardTitle className="flex min-w-0 items-center gap-2">
-              {title ? <span className="min-w-0 truncate">{title}</span> : null}
-              {busy ? (
-                <Spinner
-                  size="xs"
-                  label={t('refreshing')}
-                  className="text-muted-foreground"
-                  data-testid="section-refreshing"
-                />
-              ) : null}
+              <span className="inline-block max-w-full min-w-0 truncate">{title}</span>
+              {spinner}
             </CardTitle>
           ) : null}
-          {description ? <CardDescription>{description}</CardDescription> : null}
+          {description ? (
+            <CardDescription>
+              {description}
+            </CardDescription>
+          ) : null}
           {showAction ? <CardAction>{action}</CardAction> : null}
         </CardHeader>
       ) : null}
       <CardContent
         aria-busy={busy || loading || undefined}
         className={cn(
-          resolved && 'animate-in fade-in-0 duration-base ease-out motion-reduce:animate-none',
-          busy && 'duration-base opacity-70 transition-opacity'
+          resolved &&
+            'animate-in fade-in-0 duration-base ease-out transition-opacity motion-reduce:animate-none motion-reduce:transition-none',
+          busy && 'opacity-70'
         )}
       >
         {body()}

@@ -77,11 +77,10 @@ export function ProjectMemoryPanel({
 
   const failureText = useCallback(
     (err: unknown, fallback: string): string => {
-      if (!(err instanceof ApiRequestError)) return err instanceof Error ? err.message : fallback
-      const kind = err.status === 400 ? noteRefusalKind(err.details) : null
-      return kind ? tNote(`refused.${kind}`) : t('memory.errors.requestFailed', { status: err.status })
+      const kind = err instanceof ApiRequestError && err.status === 400 ? noteRefusalKind(err.details) : null
+      return kind ? tNote(`refused.${kind}`) : fallback
     },
-    [t, tNote]
+    [tNote]
   )
 
   const load = useCallback(

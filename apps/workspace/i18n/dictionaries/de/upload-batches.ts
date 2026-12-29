@@ -3,7 +3,7 @@ import type { en } from '../en'
 export const uploadBatches: typeof en.uploadBatches = {
   summary: {
     title: 'Was angekommen ist',
-    loading: 'Übersicht wird geladen…',
+    loading: 'Übersicht wird geladen …',
     place: {
       project: 'Projekt',
       office_shelf: 'Bürobibliothek',

@@ -7,6 +7,7 @@ import { THEME_BOOT_SCRIPT, THEME_COLOR } from './theme-boot'
 import { PageBehind } from '@/components/ui/page-behind'
 import { SIDEBAR_BOOT_SCRIPT } from '@/components/ui/sidebar-memory'
 import { Providers } from './providers'
+import { readInitialAuth } from './initial-auth'
 import { NavigationTrail } from '@/components/shell/navigation-trail'
 import type { AppConfig } from '@/shared/context'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
@@ -150,7 +151,7 @@ interface RootLayoutProps {
 const RootLayout = async ({ children }: RootLayoutProps): Promise<ReactNode> => {
   await connection()
   const locale = await getLocale()
-  const config = await getAppConfig(locale)
+  const [config, initialAuth] = await Promise.all([getAppConfig(locale), readInitialAuth()])
   const t = commonCopy.messages[locale]
 
   return (
@@ -182,7 +183,7 @@ const RootLayout = async ({ children }: RootLayoutProps): Promise<ReactNode> => 
         >
           {t.actions.skipToContent}
         </a>
-        <Providers config={config} locale={locale}>
+        <Providers config={config} locale={locale} initialAuth={initialAuth}>
           {/* Records where the reader has been, so the pages outside the project
               shell can offer a back control that actually goes back. */}
           <NavigationTrail />

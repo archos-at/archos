@@ -106,6 +106,13 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
   const shownSaving = saving === 'saved' ? name.saving : saving
   const isLost = saving === 'refused' && !isInReview
   const showsAgentEdit = saving === 'saved' && !!view.agentEdit?.beforeVersionId
+  const savingWords = (): string | null => {
+    if (inBin) return null
+    if (!mayEdit && shownSaving === 'saved') return t(isInReview ? 'readOnly.review' : 'readOnly.rights')
+    if (saving === 'refused' && isInReview) return t('readOnly.reviewUnsaved')
+    return showsAgentEdit ? null : t(`saving.${shownSaving}`)
+  }
+  const said = savingWords()
   const lastEditor = view.agentEdit ? PRODUCT_NAME : view.editedBy
   const [icon, setIcon] = useState(page.icon)
   const [fresh] = useState(() => page.mayEdit && isUntitled(page.title) && page.markdown.trim() === '')
@@ -171,7 +178,7 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
         <div className="flex flex-wrap items-center justify-end gap-x-2 text-right">
           {showsAgentEdit && <AgentEditMenu writing={writing} />}
           <span aria-live="polite" data-testid="page-saving" data-state={shownSaving} className={cn('empty:hidden', isLost && 'text-destructive', (shownSaving === 'offline' || (saving === 'refused' && isInReview)) && 'text-warning')}>
-            {inBin ? null : !mayEdit && shownSaving === 'saved' ? t(isInReview ? 'readOnly.review' : 'readOnly.rights') : saving === 'refused' && isInReview ? t('readOnly.reviewUnsaved') : !showsAgentEdit && t(`saving.${shownSaving}`)}
+            {said !== null && said}
           </span>
         </div>
       </div>

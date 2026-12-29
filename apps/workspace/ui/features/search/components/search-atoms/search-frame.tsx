@@ -49,7 +49,7 @@ export function KeysHint({ children }: { children: ReactNode }): JSX.Element {
 
 export function ChoiceStrip({ label, children }: { label: string; children: ReactNode }): JSX.Element {
   return (
-    <HorizontalScroll cue aria-label={label} className="-mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <HorizontalScroll cue aria-label={label} className="arrives -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {children}
     </HorizontalScroll>
   )

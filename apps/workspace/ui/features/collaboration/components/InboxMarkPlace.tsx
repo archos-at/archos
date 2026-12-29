@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import Link from 'next/link'
 import { ArrowUpRight } from 'lucide-react'
+import { PresentRows } from '@/components/motion/presence-list'
 import { useLocale, useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { formatAbsoluteTime, formatRelativeTime } from '@/lib/format'
@@ -69,22 +70,24 @@ export function InboxMarkThread({ mark, viewerId }: { mark: AnnotationView; view
   if (mark.replies.length === 0) return null
   return (
     <ol className="flex flex-col gap-3" aria-label={t('inbox.page.thread')} data-testid="inbox-mark-thread">
-      {mark.replies.map((reply) => (
-        <li key={reply.id} className="flex flex-col gap-0.5" data-testid="inbox-mark-reply-entry">
-          <p className="text-muted-foreground text-xs">
-            <span className="text-foreground font-medium">
-              {reply.authorKind === 'person' ? (reply.createdByName ?? t('inbox.unknownActor')) : t('mentions.picker.agentName')}
-            </span>
-            {', '}
-            <time dateTime={reply.createdAt} title={formatAbsoluteTime(reply.createdAt, locale)}>
-              {formatRelativeTime(reply.createdAt, locale)}
-            </time>
-          </p>
-          <p className="text-foreground whitespace-pre-line text-sm leading-relaxed">
-            <MarkBody text={reply.body} mentions={reply.mentions} viewerId={viewerId} />
-          </p>
-        </li>
-      ))}
+      <PresentRows>
+        {mark.replies.map((reply) => (
+          <li key={reply.id} className="flex flex-col gap-0.5" data-testid="inbox-mark-reply-entry">
+            <p className="text-muted-foreground text-xs">
+              <span className="text-foreground font-medium">
+                {reply.authorKind === 'person' ? (reply.createdByName ?? t('inbox.unknownActor')) : t('mentions.picker.agentName')}
+              </span>
+              {', '}
+              <time dateTime={reply.createdAt} title={formatAbsoluteTime(reply.createdAt, locale)}>
+                {formatRelativeTime(reply.createdAt, locale)}
+              </time>
+            </p>
+            <p className="text-foreground whitespace-pre-line text-sm leading-relaxed">
+              <MarkBody text={reply.body} mentions={reply.mentions} viewerId={viewerId} />
+            </p>
+          </li>
+        ))}
+      </PresentRows>
     </ol>
   )
 }

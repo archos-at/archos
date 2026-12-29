@@ -200,6 +200,18 @@ describe('PlatformPricingCard', () => {
       'needs the platform settings permission'
     )
   })
+
+  test('asks for confirmation on Enter once a price changed', async () => {
+    render(<PlatformPricingCard />)
+    const margin = await screen.findByLabelText('Margin multiplier')
+    await userEvent.type(margin, '{Enter}')
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+
+    await retype('Margin multiplier', '3{Enter}')
+
+    expect(await screen.findByRole('button', { name: 'Save for every organization' })).toBeInTheDocument()
+    expect(puts()).toHaveLength(0)
+  })
 })
 
 describe('readPricingDraft', () => {

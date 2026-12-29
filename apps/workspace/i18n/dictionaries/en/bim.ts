@@ -318,7 +318,7 @@ export const bim = {
   link: {
     copy: 'Copy link for people in the project',
     copied: 'Copied',
-    failed: 'The link could not be copied',
+    failed: 'The link could not be copied. Please try again.',
   },
   stage: {
     isolatedClass: 'Only {class} ({count})',
@@ -413,7 +413,7 @@ export const bim = {
     },
     capture: {
       action: 'Save image',
-      failed: 'The image could not be captured',
+      failed: 'The image could not be captured. Please try again.',
     },
     section: {
       toggle: 'Section',
@@ -460,6 +460,10 @@ export const bim = {
           'The graphics card stopped drawing, for example because the tab was in the background.',
         unknown: 'Something went wrong while building the model.',
       },
+    },
+    noGeometry: {
+      title: 'This model holds no geometry',
+      description: 'The file describes no shapes to draw. You can still see its rooms and elements.',
     },
     noGraphics: {
       title: 'No 3D picture can be drawn here',
@@ -613,7 +617,7 @@ export const bim = {
       download30: 'BCF 3.0',
       import: 'Import a BCF file …',
       importing: 'Reading the BCF file …',
-      exportFailed: 'The BCF file could not be made.',
+      exportFailed: 'The BCF file could not be made. Please try again.',
       importFailed: 'The BCF file could not be read.',
       importRefused: 'This is not a BCF file that can be read safely.',
       notReady: 'The model is still being read. Import the file once it is ready.',

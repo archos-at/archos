@@ -68,7 +68,7 @@ export function VisibilityPicker({
   const chip = (
     <span className="inline-flex min-w-0 items-center gap-1.5 text-xs" data-testid="thread-visibility">
       <Icon className="size-3.5 shrink-0" aria-hidden />
-      <span className="truncate">{text}</span>
+      <span className="inline-block max-w-full truncate">{text}</span>
     </span>
   )
   if (!editable) return <span className="text-muted-foreground flex min-w-0 px-1.5">{chip}</span>

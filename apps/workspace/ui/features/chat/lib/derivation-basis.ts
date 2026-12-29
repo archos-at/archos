@@ -253,7 +253,7 @@ const callNoun = (t: Translator, action: StoredAction): string => {
     return action.title
       ? t('thinking.node.basis.callConnector', { connector: action.title })
       : t('thinking.node.basis.call.connector')
-  const place = actionPlace(action)
+  const place = action.verb === 'read' || action.verb === 'look' ? null : actionPlace(action)
   if (place) {
     const kind = sentenceKind(action)
     const where = placeIn(t, place)

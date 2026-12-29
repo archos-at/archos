@@ -57,8 +57,8 @@ export function MenuSubTrigger({ className, children, ...props }: Omit<Styled<Co
 
 export function MenuRadioItem({ className, children, ...props }: Omit<Styled<ComponentProps<typeof Parts.MenuRadioItem>>, 'children'> & { children: React.ReactNode }): JSX.Element {
   return (
-    <Parts.MenuRadioItem className={cn(POPUP_ITEM, 'pl-8', className)} {...props}>
-      <Parts.MenuItemIndicator className="absolute left-2 flex size-4 items-center justify-center">
+    <Parts.MenuRadioItem className={cn(POPUP_ITEM, 'pl-8.5', className)} {...props}>
+      <Parts.MenuItemIndicator className="absolute left-2.5 flex size-4 items-center justify-center">
         <Circle className="text-foreground size-2 fill-current" aria-hidden />
       </Parts.MenuItemIndicator>
       {children}

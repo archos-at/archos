@@ -36,4 +36,12 @@ describe('LoadMore', () => {
     fireEvent.click(screen.getByTestId('load-more-button'))
     expect(onLoadMore).toHaveBeenCalledTimes(1)
   })
+
+  it('keeps the height of its button while a page is read', () => {
+    restore = installLayoutObservers({ intersecting: false })
+    const { rerender } = render(<LoadMore hasMore loading={false} onLoadMore={vi.fn()} {...LABELS} />)
+    expect(screen.getByTestId('load-more-button')).toHaveClass('h-8', 'pointer-coarse:h-11')
+    rerender(<LoadMore hasMore loading onLoadMore={vi.fn()} {...LABELS} />)
+    expect(screen.getByRole('status')).toHaveClass('min-h-8', 'pointer-coarse:min-h-11')
+  })
 })

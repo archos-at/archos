@@ -49,7 +49,14 @@ export function MembersRow({ projectId, href }: { projectId: string; href: strin
     ) : (
       <NameGlance names={roster.members.map((member) => member.name)} />
     )
-  return <SettingsRow label={t('project.nav.members')} value={value} href={href} data-testid="overview-members" />
+  return (
+    <SettingsRow
+      label={t('project.nav.members')}
+      value={roster.state === 'loading' ? value : <span className="arrives block min-w-0 truncate">{value}</span>}
+      href={href}
+      data-testid="overview-members"
+    />
+  )
 }
 
 /** `memory` is null where the notes could not be read. */
@@ -102,7 +109,13 @@ export function SimilarProjectsRow({ page, href }: { page: SimilarProjectsPage |
   return (
     <SettingsRow
       label={t('project.nav.references')}
-      value={page === null ? <ValueSkeleton /> : alike.length === 0 ? t('project.overview.similar.none') : `${alike.length}${cut ? '+' : ''}`}
+      value={
+        page === null ? (
+          <ValueSkeleton />
+        ) : (
+          <span className="arrives block truncate">{alike.length === 0 ? t('project.overview.similar.none') : `${alike.length}${cut ? '+' : ''}`}</span>
+        )
+      }
       href={href}
       data-testid="overview-similar"
     />

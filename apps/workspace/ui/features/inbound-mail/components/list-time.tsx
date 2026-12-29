@@ -15,7 +15,7 @@ const dayBefore = (key: string): string => {
 /** A list's time, short as a mail program's: „10:48“ today, „gestern“, then „13.11.“. The full time is its title. */
 export function ListTime({ date, locale }: { date: string; locale: string }): JSX.Element {
   const t = useTranslations(inboundMailCopy)
-  const [now, setNow] = useState<number | null>(null)
+  const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     setNow(Date.now())
     const timer = window.setInterval(() => setNow(Date.now()), 5 * 60_000)
@@ -24,10 +24,11 @@ export function ListTime({ date, locale }: { date: string; locale: string }): JS
   const at = new Date(date)
   const full = formatAbsoluteTime(date, locale, OFFICE_TIME_ZONE)
   let text = new Intl.DateTimeFormat(locale, { timeZone: OFFICE_TIME_ZONE, day: '2-digit', month: '2-digit' }).format(at)
-  if (now !== null && dayKey(at) === dayKey(new Date(now))) text = new Intl.DateTimeFormat(locale, { timeZone: OFFICE_TIME_ZONE, hour: '2-digit', minute: '2-digit' }).format(at)
-  else if (now !== null && dayKey(at) === dayBefore(dayKey(new Date(now)))) text = t('row.yesterday')
+  if (dayKey(at) === dayKey(new Date(now))) text = new Intl.DateTimeFormat(locale, { timeZone: OFFICE_TIME_ZONE, hour: '2-digit', minute: '2-digit' }).format(at)
+  else if (dayKey(at) === dayBefore(dayKey(new Date(now)))) text = t('row.yesterday')
   return (
-    <time dateTime={date} title={full} className="text-muted-foreground shrink-0 text-xs tabular-nums" data-testid="inbound-mail-row-time">
+    // Server and browser read the clock moments apart: hydration keeps the server's words instead of rewriting them.
+    <time dateTime={date} title={full} className="text-muted-foreground shrink-0 text-xs tabular-nums" data-testid="inbound-mail-row-time" suppressHydrationWarning>
       {text}
     </time>
   )

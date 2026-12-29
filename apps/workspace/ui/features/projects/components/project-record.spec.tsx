@@ -1,4 +1,4 @@
-import { render, screen, within } from '@/test-utils'
+import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { ProjectPersonView, ProjectRecordView } from '@/lib/projects/project-record-types'
@@ -162,6 +162,7 @@ describe('ProjectRecordRows', () => {
     expect(fetchMock).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Remove for good' }))
     expect(fetchMock).toHaveBeenCalledWith('/api/projects/p1/people/person-1', expect.objectContaining({ method: 'DELETE' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove for good' })).not.toBeInTheDocument())
   })
 
   test('a running project edits its start alone, saved when chosen; the closing is the closing\'s (ADR-0098)', async () => {

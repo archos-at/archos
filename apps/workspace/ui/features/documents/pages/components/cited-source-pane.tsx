@@ -37,7 +37,7 @@ export function CitedSourcePane({
       tabIndex={-1}
       aria-label={t('citations.beside', { title })}
       style={{ height }}
-      className={cn(DOCUMENT_FRAME_ROOT, 'rounded-surface sticky top-4 h-auto w-[45%] max-w-[640px] min-w-[400px] shrink-0 self-start overflow-hidden shadow-md outline-none!')}
+      className={cn(DOCUMENT_FRAME_ROOT, 'animate-arrive rounded-surface sticky top-4 h-auto w-[45%] max-w-[640px] min-w-[400px] shrink-0 self-start overflow-hidden shadow-md outline-none!')}
       data-testid="cited-source-pane"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.defaultPrevented) return

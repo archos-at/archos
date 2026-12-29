@@ -89,7 +89,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
   useCatchUpOnReturn(currentConversationId, previewHidden ? null : (peekedFile?.id ?? null))
 
   const keyboardUp = useKeyboardUp()
-  const { composerRef, columnVars, composerStyle, composerMotion } =
+  const { composerRef, columnVars, composerStyle } =
     useComposerMetrics(isThreadEmpty, keyboardUp, { predicted: useArrivalPredicted(), phone: useIsMobileOnceKnown() })
 
   const [toolbarHeight, setToolbarHeight] = useState<number | null>(null)
@@ -224,7 +224,6 @@ export const MainLayout: FC<MainLayoutProps> = ({
                 ref={composerRef}
                 className="absolute inset-x-0 z-10 flex flex-col"
                 style={composerStyle}
-                {...composerMotion}
               >
                 <OpenModelNotice />
 

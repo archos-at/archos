@@ -17,7 +17,7 @@ export const onboarding = {
     signedIn: 'You are signed in.',
   },
   errors: {
-    createFailed: 'Failed to create organization.',
+    createFailed: 'Failed to create organization. Please try again.',
     selfServeDisabled: 'Creating new organizations is disabled on this platform. Ask your administrator for an invitation.',
     generic: 'Something went wrong.',
     title: 'Organization setup failed',

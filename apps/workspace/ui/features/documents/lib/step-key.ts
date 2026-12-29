@@ -4,6 +4,12 @@ import { typing } from '@/components/ui/typing-target'
 export type StepDirection = 'previous' | 'next'
 
 const PAGES = '[data-page-keys]'
+const NO_RING: FocusOptions & { readonly focusVisible?: boolean } = { focusVisible: false }
+
+/** Gives the keys to the document's pages after a press the browser was kept from focusing them with. */
+export function focusPages(pressed: Element): void {
+  pressed.closest<HTMLElement>(PAGES)?.focus({ preventScroll: true, ...NO_RING })
+}
 
 function scrollsSideways(target: Element, panel: Element): boolean {
   for (let node: Element | null = target; node && node !== panel; node = node.parentElement) {

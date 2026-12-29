@@ -146,7 +146,7 @@ export function AddDocumentDialog(props: {
           <DialogDescription>{a('description')}</DialogDescription>
         </DialogHeader>
         {done ? (
-          <div className="flex flex-col gap-4" data-testid="add-document-done">
+          <div className="arrives flex flex-col gap-4" data-testid="add-document-done">
             <p className="text-sm">
               {t(done.opened ? 'countryPages.addDocument.doneOpened' : 'countryPages.addDocument.doneAdded', { title: done.changeRequestTitle })}
             </p>
@@ -158,75 +158,83 @@ export function AddDocumentDialog(props: {
             </DialogFooter>
           </div>
         ) : (
-          <FieldGroup>
-            <Field>
-              <FieldLabel>{a('from')}</FieldLabel>
-              <ToggleGroup type="single" size="sm" segmented value={draft.from} onValueChange={(from) => (from ? set({ from }) : null)}>
-                <ToggleGroupItem value="url">{a('fromUrl')}</ToggleGroupItem>
-                <ToggleGroupItem value="upload">{a('fromUpload')}</ToggleGroupItem>
-              </ToggleGroup>
-            </Field>
-            {draft.from === 'url' ? (
-              field('url', 'url', 'urlWhy')
-            ) : (
-              <>
-                <Field>
-                  <FieldLabel htmlFor="add-document-file">{a('file')}</FieldLabel>
-                  <Input id="add-document-file" type="file" accept="application/pdf,.pdf" onChange={(event) => pickFile(event.target.files?.[0] ?? null)} />
-                </Field>
-                {field('publishedAt', 'url')}
-                {field('titleText', 'text', 'titleTextWhy')}
-              </>
-            )}
-            {works.load.state === 'error' ? (
-              <LoadError title={a('worksError')} onRetry={works.reload} />
-            ) : (
-              <Picker
-                label={a('work')}
-                value={draft.workKey}
-                placeholder={a('pickWork')}
-                testId="add-document-work"
-                disabled={known === null}
-                options={[
-                  ...(known ?? []).map((work): [string, string] => [work.workKey, work.designation ? `${work.designation} – ${work.title}` : work.title]),
-                  [NEW, a('newWork')],
-                ]}
-                onChange={(workKey) => set({ workKey })}
-              />
-            )}
-            {draft.workKey === NEW ? (
-              <>
-                {field('title')}
-                {field('designation')}
+          <form
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (!busy && complete(draft)) void submit()
+            }}
+          >
+            <FieldGroup>
+              <Field>
+                <FieldLabel>{a('from')}</FieldLabel>
+                <ToggleGroup type="single" size="sm" segmented value={draft.from} onValueChange={(from) => (from ? set({ from }) : null)}>
+                  <ToggleGroupItem value="url">{a('fromUrl')}</ToggleGroupItem>
+                  <ToggleGroupItem value="upload">{a('fromUpload')}</ToggleGroupItem>
+                </ToggleGroup>
+              </Field>
+              {draft.from === 'url' ? (
+                field('url', 'url', 'urlWhy')
+              ) : (
+                <>
+                  <Field>
+                    <FieldLabel htmlFor="add-document-file">{a('file')}</FieldLabel>
+                    <Input id="add-document-file" type="file" accept="application/pdf,.pdf" onChange={(event) => pickFile(event.target.files?.[0] ?? null)} />
+                  </Field>
+                  {field('publishedAt', 'url')}
+                  {field('titleText', 'text', 'titleTextWhy')}
+                </>
+              )}
+              {works.load.state === 'error' ? (
+                <LoadError title={a('worksError')} onRetry={works.reload} />
+              ) : (
                 <Picker
-                  label={a('kind')}
-                  why={a('kindWhy')}
-                  value={draft.kind}
-                  options={KNOWLEDGE_WORK_KINDS.map((kind) => [kind, a(`kinds.${kind}`)])}
-                  onChange={(kind) => set({ kind })}
+                  label={a('work')}
+                  value={draft.workKey}
+                  placeholder={a('pickWork')}
+                  testId="add-document-work"
+                  disabled={known === null}
+                  options={[
+                    ...(known ?? []).map((work): [string, string] => [work.workKey, work.designation ? `${work.designation} – ${work.title}` : work.title]),
+                    [NEW, a('newWork')],
+                  ]}
+                  onChange={(workKey) => set({ workKey })}
                 />
-              </>
-            ) : null}
-            <div className="grid gap-4 sm:grid-cols-2">
-              {field('label')}
-              {field('inForceFrom', 'date')}
-            </div>
-            <Arrival>
-              {error ? <FieldError data-testid="add-document-error">{error}</FieldError> : null}
-            </Arrival>
-            <DialogFooter>
-              <BusyButton
-                busy={busy}
-                busyLabel={a('adding')}
-                icon={<FilePlus2 className="size-3.5" aria-hidden />}
-                disabled={!complete(draft)}
-                onClick={() => void submit()}
-                data-testid="add-document-submit"
-              >
-                {a('confirm')}
-              </BusyButton>
-            </DialogFooter>
-          </FieldGroup>
+              )}
+              {draft.workKey === NEW ? (
+                <>
+                  {field('title')}
+                  {field('designation')}
+                  <Picker
+                    label={a('kind')}
+                    why={a('kindWhy')}
+                    value={draft.kind}
+                    options={KNOWLEDGE_WORK_KINDS.map((kind) => [kind, a(`kinds.${kind}`)])}
+                    onChange={(kind) => set({ kind })}
+                  />
+                </>
+              ) : null}
+              <div className="grid gap-4 sm:grid-cols-2">
+                {field('label')}
+                {field('inForceFrom', 'date')}
+              </div>
+              <Arrival>
+                {error ? <FieldError data-testid="add-document-error">{error}</FieldError> : null}
+              </Arrival>
+              <DialogFooter>
+                <BusyButton
+                  type="submit"
+                  busy={busy}
+                  busyLabel={a('adding')}
+                  icon={<FilePlus2 className="size-3.5" aria-hidden />}
+                  disabled={!complete(draft)}
+                  data-testid="add-document-submit"
+                >
+                  {a('confirm')}
+                </BusyButton>
+              </DialogFooter>
+            </FieldGroup>
+          </form>
         )}
       </DialogContent>
     </Dialog>

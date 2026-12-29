@@ -70,7 +70,7 @@ export function ProjectOverview({
           data-testid="project-overview-header"
         >
           <h1 className={cn('grow text-balance', PAGE_TITLE_CLASS)}>{t('portfolio.title')}</h1>
-          <div className="shrink-0">
+          <div className="shrink-0 max-[24rem]:order-last max-[24rem]:basis-full">
             <CreateProjectDialog defaultOpen={autoOpenCreate} initial={{ country: officeCountry }} />
           </div>
           {closeAction}
@@ -254,9 +254,9 @@ function ProjectOverviewList({
             <ProjectActivity
               project={project}
               activityAt={viewerActivity[project.id]}
-              className="relative z-10 w-24 shrink-0 sm:w-28 max-sm:[&>svg]:hidden"
+              className="relative z-10 w-24 shrink-0 justify-end sm:w-28 max-sm:[&>svg]:hidden"
             />
-            <ProjectSettingsLink project={project} className="shrink-0" />
+            <ProjectSettingsLink project={project} className="shrink-0 pointer-coarse:-mr-2" />
           </Item>
         )
       })}

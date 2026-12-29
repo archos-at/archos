@@ -241,10 +241,12 @@ export function useLevelListing({
     [nextCursor, rowsUrl, url]
   )
 
+  const rowsAreOfAnotherLevel = url !== null && rowsUrl !== url && !error && !differsInOrderOnly(rowsUrl, url)
+
   return {
     files,
     setFiles,
-    isLoading,
+    isLoading: isLoading || rowsAreOfAnotherLevel,
     isLoadingMore,
     orderWhileSorting,
     hasMore: nextCursor !== null,

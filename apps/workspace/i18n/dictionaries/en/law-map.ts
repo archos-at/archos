@@ -2,7 +2,7 @@ export const lawMap = {
   title: 'Law map',
   open: 'Open the law map',
   lead: 'What binds where, from the country down. Each region names its edition once, and only the exceptions. Open a row to see what it holds.',
-  request: 'From the change request "{title}"',
+  request: 'From the change request “{title}”',
   noRequest: 'No change request is open for this country, and the law map shows a request’s records. Released records follow in a later step.',
   empty: 'This request holds no regions or adoption acts yet.',
   buildingLaw: 'Building law',

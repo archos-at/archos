@@ -1,8 +1,8 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { Fragment } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { PresentRows } from '@/components/motion/presence-list'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { CountPill } from '@/components/ui/count-pill'
 import { ItemList } from '@/components/ui/item'
@@ -48,6 +48,16 @@ function groupByTopic<T extends { topic: string | null }>(
   return unfiled.length > 0 ? [...groups, { topic: null, count: unfiled.length, items: unfiled }] : groups
 }
 
+function NoteRows<T extends { id: string }>({ items, renderItem }: { items: T[]; renderItem: (item: T) => ReactNode }): JSX.Element {
+  return (
+    <PresentRows>
+      {items.map((item) => (
+        <div key={item.id}>{renderItem(item)}</div>
+      ))}
+    </PresentRows>
+  )
+}
+
 export function TopicFolders<T extends { id: string; topic: string | null }>({
   items,
   topics,
@@ -58,38 +68,38 @@ export function TopicFolders<T extends { id: string; topic: string | null }>({
   if (items.every((item) => item.topic === null)) {
     return (
       <ItemList data-testid="topic-folders">
-        {items.map((item) => (
-          <Fragment key={item.id}>{renderItem(item)}</Fragment>
-        ))}
+        <NoteRows items={items} renderItem={renderItem} />
       </ItemList>
     )
   }
   return (
     <div className="space-y-4" data-testid="topic-folders">
-      {groupByTopic(items, topics).map((group) => (
-        <Collapsible key={group.topic ?? ''} defaultOpen data-testid="topic-folder">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="min-w-0">
-              <CollapsibleTrigger className="group/folder hover:bg-hover focus-visible:ring-ring flex min-w-0 items-center gap-2 rounded-md py-1 pr-2 text-left text-sm font-medium focus-visible:ring-2">
-                <ChevronDown
-                  className="text-muted-foreground size-4 shrink-0 transition-transform group-data-[state=closed]/folder:-rotate-90 motion-reduce:transition-none"
-                  aria-hidden
-                />
-                <span className="[overflow-wrap:anywhere]">{group.topic ?? t('noTopic')}</span>
-                <CountPill tone="muted">{t('topicCount', { count: group.count })}</CountPill>
-              </CollapsibleTrigger>
-            </h3>
-            {renderTopicActions?.(group.topic)}
-          </div>
-          <CollapsibleContent>
-            <ItemList className="mt-2">
-              {group.items.map((item) => (
-                <Fragment key={item.id}>{renderItem(item)}</Fragment>
-              ))}
-            </ItemList>
-          </CollapsibleContent>
-        </Collapsible>
-      ))}
+      <PresentRows>
+        {groupByTopic(items, topics).map((group) => (
+          <Collapsible key={group.topic ?? ''} defaultOpen data-testid="topic-folder">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="min-w-0">
+                <CollapsibleTrigger className="group/folder hover:bg-hover focus-visible:ring-ring flex min-w-0 items-center gap-2 rounded-md py-1 pr-2 text-left text-sm font-medium focus-visible:ring-2">
+                  <ChevronDown
+                    className="text-muted-foreground size-4 shrink-0 transition-transform duration-quick ease-out group-data-[state=closed]/folder:-rotate-90 motion-reduce:transition-none"
+                    aria-hidden
+                  />
+                  <span className="[overflow-wrap:anywhere]">{group.topic ?? t('noTopic')}</span>
+                  <CountPill tone="muted">
+                    {t('topicCount', { count: group.count })}
+                  </CountPill>
+                </CollapsibleTrigger>
+              </h3>
+              {renderTopicActions?.(group.topic)}
+            </div>
+            <CollapsibleContent>
+              <ItemList className="mt-2">
+                <NoteRows items={group.items} renderItem={renderItem} />
+              </ItemList>
+            </CollapsibleContent>
+          </Collapsible>
+        ))}
+      </PresentRows>
     </div>
   )
 }

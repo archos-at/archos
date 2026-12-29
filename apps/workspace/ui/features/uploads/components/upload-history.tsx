@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import Link from 'next/link'
-import { ArrowUpRight, History, Loader2 } from 'lucide-react'
+import { ArrowUpRight, History } from 'lucide-react'
 
 import type { UploadHistoryEntry } from '@/adapters/api/upload-batches-client'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -122,7 +122,7 @@ export function UploadHistory({
   }
   if (state.status === 'error') {
     return (
-      <Alert variant="destructive" data-testid="upload-history-error">
+      <Alert variant="destructive" className="arrives" data-testid="upload-history-error">
         <AlertDescription className="flex flex-col items-start gap-3">
           {t('history.error')}
           <Button variant="secondary" size="sm" onClick={retry}>
@@ -134,7 +134,7 @@ export function UploadHistory({
   }
   const hasMore = state.nextCursor !== null
   return (
-    <div className="space-y-3">
+    <div className="arrives space-y-3">
       {/* A first page whose uploads all went where the reader cannot look is not „no uploads yet". */}
       {(state.uploads.length > 0 || !hasMore) && (
         <UploadHistoryList uploads={state.uploads} currentUserId={currentUserId} />
@@ -150,11 +150,9 @@ export function UploadHistory({
             variant="secondary"
             size="sm"
             onClick={loadMore}
-            disabled={state.more === 'loading'}
-            aria-busy={state.more === 'loading'}
+            loading={state.more === 'loading'}
             data-testid="upload-history-more"
           >
-            {state.more === 'loading' && <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />}
             {t('history.more')}
           </Button>
         </div>

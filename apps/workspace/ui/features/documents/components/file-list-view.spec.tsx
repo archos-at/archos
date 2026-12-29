@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { FileListView } from './file-list-view'
+import { NewerOnServerProvider } from './newer-on-server'
 import { FolderRow } from './folder-table-row'
 import type { FolderItem } from '../file-types'
 import type { FileItem } from './project-file-workspace'
@@ -278,6 +279,17 @@ describe('FileListView — the plan’s Index and who has it', () => {
     const line = screen.getByTestId('file-list-meta')
     expect(line).toHaveTextContent(/^Index C · In review · /)
     expect(within(line.parentElement!).getByText('Anna Erste')).toBeInTheDocument()
+  })
+
+  it('says on that line too that the office’s server has something newer', () => {
+    const newer = new Map([['S-101_D.pdf', { documentId: 'S-101_D.pdf', path: '/server/Lindengasse/S-101_E.pdf', modified: '2026-12-21T08:00:00.000Z' }]])
+    render(
+      <NewerOnServerProvider newer={newer}>
+        <FileListView files={[doc('S-101_D.pdf'), doc('S-102_A.pdf')]} selectedFileId={null} onSelectFile={vi.fn()} />
+      </NewerOnServerProvider>
+    )
+    const lines = screen.getAllByTestId('file-list-meta').map((line) => line.textContent?.includes('Newer on the office server'))
+    expect(lines).toEqual([true, false])
   })
 
   it('names one time for a model that is copied by itself: when its current version came', () => {

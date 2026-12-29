@@ -107,6 +107,16 @@ describe('InboxGlance', () => {
     expect(router.push).not.toHaveBeenCalled()
   })
 
+  test('claims neither a list nor an empty inbox while it is still reading', async () => {
+    vi.mocked(useInboxList).mockReturnValue(hook([], { loading: true }))
+    render(<Row />)
+    await userEvent.click(screen.getByTestId('inbox-row'))
+    const glance = await screen.findByTestId('inbox-glance')
+    expect(within(glance).queryByRole('list')).toBeNull()
+    expect(glance).not.toHaveTextContent('Nobody is waiting for you')
+    expect(screen.getByTestId('inbox-glance-head')).toHaveTextContent('Inbox')
+  })
+
   test('says nothing of news once all of it was read', async () => {
     vi.mocked(useInboxList).mockReturnValue(hook(waiting, { counts: { requests: 6, news: 9, unread: 0, later: 0 } }))
     render(<Row />)
@@ -115,13 +125,16 @@ describe('InboxGlance', () => {
     expect(screen.queryByTestId('inbox-glance-news')).toBeNull()
   })
 
-  test('does not call an inbox empty that could not be loaded', async () => {
-    vi.mocked(useInboxList).mockReturnValue(hook([], { error: true }))
+  test('does not call an inbox empty that could not be loaded, and reads it again on a press', async () => {
+    const refresh = vi.fn()
+    vi.mocked(useInboxList).mockReturnValue(hook([], { error: true, refresh }))
     render(<Row />)
     await userEvent.click(screen.getByTestId('inbox-row'))
     const glance = await screen.findByTestId('inbox-glance')
     expect(glance).toHaveTextContent('Your inbox could not be loaded.')
     expect(glance).not.toHaveTextContent('Nobody is waiting for you')
+    await userEvent.click(within(glance).getByTestId('load-error-retry'))
+    expect(refresh).toHaveBeenCalledOnce()
   })
 
   test.each(['inbox-glance-open', 'inbox-glance-news'])('leaves a modifier click on a link of the glance to the browser (%s)', async (link) => {

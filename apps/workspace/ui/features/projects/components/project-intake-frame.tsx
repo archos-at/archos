@@ -1,3 +1,5 @@
+'use client'
+
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Check } from 'lucide-react'
 
@@ -13,9 +15,17 @@ import { projectsCopy } from '@/i18n/namespaces/projects'
 import { cn } from '@/lib/utils'
 
 /** At least as tall as the scroll area it stands in, so `IntakeBar` ends at the bottom of it however short the step is. */
-export function IntakeFrame({ notice, rail, children }: { notice?: ReactNode; rail: ReactNode; children: ReactNode }) {
+interface IntakeFrameProps {
+  notice?: ReactNode
+  rail: ReactNode
+  children: ReactNode
+  waiting?: boolean
+  afterPlaceholder?: boolean
+}
+
+export function IntakeFrame({ notice, rail, children, waiting = false, afterPlaceholder = false }: IntakeFrameProps) {
   return (
-    <div className="listing-container flex min-h-full shrink-0 flex-col px-4 pt-6 md:px-8">
+    <div {...(waiting && { 'aria-busy': true, 'data-testid': 'intake-skeleton' })} data-after-placeholder={afterPlaceholder || undefined} className="listing-container flex min-h-full shrink-0 flex-col px-4 pt-6 md:px-8">
       {notice}
       <div className="flex flex-1 flex-col lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-10">
         {rail}
@@ -167,9 +177,11 @@ function AdvanceButton({
   )
 }
 
-export function IntakeSkeleton(bar: Pick<IntakeBarProps, 'isEdit' | 'checksBeforeSaving'>) {
+export function IntakeSkeleton({ afterPlaceholder, ...bar }: Pick<IntakeBarProps, 'isEdit' | 'checksBeforeSaving'> & Pick<IntakeFrameProps, 'afterPlaceholder'>) {
   return (
     <IntakeFrame
+      waiting
+      afterPlaceholder={afterPlaceholder}
       rail={
         <div className="hidden space-y-3 lg:block">
           <Skeleton className="h-3 w-20" />
@@ -179,7 +191,7 @@ export function IntakeSkeleton(bar: Pick<IntakeBarProps, 'isEdit' | 'checksBefor
         </div>
       }
     >
-      <div className="flex-1" aria-busy="true">
+      <div className="flex-1">
         <Skeleton className="mb-3 h-11 w-full lg:hidden" />
         <Skeleton className="mt-3 h-2 w-full" />
         <Skeleton className="mt-8 h-6 w-56" />

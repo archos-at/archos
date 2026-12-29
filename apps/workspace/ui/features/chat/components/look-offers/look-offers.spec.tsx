@@ -101,6 +101,18 @@ describe('the offer of a look of its own', () => {
     expect(screen.queryByTestId('look-offer-arrival')).toBeNull()
   })
 
+  it('hides without giving up its room once the chat turns temporary, and comes back with it', async () => {
+    serve('platform')
+    renderOffers()
+    const offer = await screen.findByTestId('look-offer-arrival')
+    act(() => useChatStore.setState({ composerTemporary: true }))
+    expect(screen.getByTestId('look-offer-arrival')).toBe(offer)
+    expect(offer).toHaveAttribute('inert')
+    expect(offer).toHaveAttribute('aria-hidden', 'true')
+    act(() => useChatStore.setState({ composerTemporary: false }))
+    expect(offer).not.toHaveAttribute('inert')
+  })
+
   it('leads to the settings where the agent cannot design', async () => {
     serve('platform')
     renderOffers({ ...RIGHTS, designsInChat: false })

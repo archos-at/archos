@@ -30,10 +30,8 @@ export const members: typeof en.members = {
     emailInvalid: 'Geben Sie eine gültige E-Mail-Adresse ein',
   },
   errors: {
-    loadFailed: 'Mitglieder konnten nicht geladen werden',
-    updateFailed: 'Rolle konnte nicht aktualisiert werden',
+    updateFailed: 'Die Rolle wurde nicht geändert. Bitte versuchen Sie es erneut.',
     loadTitle: 'Mitglieder konnten nicht geladen werden',
-    actionTitle: 'Zugriffsaktualisierung fehlgeschlagen',
     lastAdmin:
       'Dieses Projekt muss mindestens einen Administrator behalten. Machen Sie jemand anderen zum Administrator, bevor Sie diesen entfernen oder ändern.',
   },
@@ -96,7 +94,7 @@ export const members: typeof en.members = {
     selfRemoveConfirm: 'Meinen Zugriff entfernen',
     roleChangeTitle: 'Stattdessen Rolle ändern?',
     roleChangeDescription:
-      '{name} hat bereits {from}-Zugriff auf dieses Projekt. „Mitglied hinzufügen" würde die Rolle auf {to} ändern, anstatt jemand Neuen hinzuzufügen.',
+      '{name} hat bereits {from}-Zugriff auf dieses Projekt. „Mitglied hinzufügen“ würde die Rolle auf {to} ändern, anstatt jemand Neuen hinzuzufügen.',
     roleChangeConfirm: 'Rolle zu {role} ändern',
   },
 }

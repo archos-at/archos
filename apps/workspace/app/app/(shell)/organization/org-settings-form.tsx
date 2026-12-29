@@ -94,84 +94,91 @@ export const OrgSettingsForm: FC<OrgSettingsFormProps> = ({
   }, [displayName, defaultLocaleValue, webSearchEnabled, chatEffort, baseline.webSearchEnabled, t])
 
   return (
-    <FieldGroup>
-      <Field className="sm:max-w-md">
-        <FieldLabel htmlFor="org-display-name">{t('settings.displayName')}</FieldLabel>
-        <Input
-          id="org-display-name"
-          value={displayName}
-          onChange={(e) => setDisplayName(e.target.value)}
-          placeholder={t('settings.displayNamePlaceholder')}
-        />
-        <FieldDescription>{t('settings.displayNameHint')}</FieldDescription>
-      </Field>
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (isDirty && !saving) void handleSave()
+      }}
+    >
+      <FieldGroup>
+        <Field className="sm:max-w-md">
+          <FieldLabel htmlFor="org-display-name">{t('settings.displayName')}</FieldLabel>
+          <Input
+            id="org-display-name"
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            placeholder={t('settings.displayNamePlaceholder')}
+          />
+          <FieldDescription>{t('settings.displayNameHint')}</FieldDescription>
+        </Field>
 
-      <Field className="sm:max-w-md">
-        <FieldLabel>{t('settings.defaultLocale')}</FieldLabel>
-        {/* „Nicht festgelegt" is a value of its own, not a preselected
-            language: a preselected English was saved with every other field
-            and switched German offices to English (migration 0156). */}
-        <Select
-          value={defaultLocaleValue ?? BROWSER_LANGUAGE}
-          onValueChange={(v) => setDefaultLocaleValue(v === BROWSER_LANGUAGE ? null : (v as Locale))}
-        >
-          <SelectTrigger className="w-full" aria-label={t('settings.defaultLocale')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={BROWSER_LANGUAGE}>{t('settings.defaultLocaleUnset')}</SelectItem>
-            {locales.map((code) => (
-              <SelectItem key={code} value={code}>
-                {localeNames[code]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <FieldDescription>{t('settings.defaultLocaleHint')}</FieldDescription>
-      </Field>
+        <Field className="sm:max-w-md">
+          <FieldLabel>{t('settings.defaultLocale')}</FieldLabel>
+          {/* „Nicht festgelegt" is a value of its own, not a preselected
+              language: a preselected English was saved with every other field
+              and switched German offices to English (migration 0156). */}
+          <Select
+            value={defaultLocaleValue ?? BROWSER_LANGUAGE}
+            onValueChange={(v) => setDefaultLocaleValue(v === BROWSER_LANGUAGE ? null : (v as Locale))}
+          >
+            <SelectTrigger className="w-full" aria-label={t('settings.defaultLocale')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={BROWSER_LANGUAGE}>{t('settings.defaultLocaleUnset')}</SelectItem>
+              {locales.map((code) => (
+                <SelectItem key={code} value={code}>
+                  {localeNames[code]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <FieldDescription>{t('settings.defaultLocaleHint')}</FieldDescription>
+        </Field>
 
-      <Field className="sm:max-w-md">
-        <FieldLabel>{t('settings.chatEffort')}</FieldLabel>
-        <Select value={chatEffort} onValueChange={(v) => setChatEffort(v as ChatEffort)}>
-          <SelectTrigger className="w-full" aria-label={t('settings.chatEffort')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {CHAT_EFFORTS.map((level) => (
-              <SelectItem key={level} value={level}>
-                {tChat(`effortDial.levels.${level}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <FieldDescription>{t('settings.chatEffortHint')}</FieldDescription>
-      </Field>
+        <Field className="sm:max-w-md">
+          <FieldLabel>{t('settings.chatEffort')}</FieldLabel>
+          <Select value={chatEffort} onValueChange={(v) => setChatEffort(v as ChatEffort)}>
+            <SelectTrigger className="w-full" aria-label={t('settings.chatEffort')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {CHAT_EFFORTS.map((level) => (
+                <SelectItem key={level} value={level}>
+                  {tChat(`effortDial.levels.${level}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <FieldDescription>{t('settings.chatEffortHint')}</FieldDescription>
+        </Field>
 
-      <Field orientation="horizontal" className="sm:max-w-md">
-        <div className="flex flex-col gap-1">
-          <FieldLabel htmlFor="org-web-search">{t('settings.webSearch')}</FieldLabel>
-          <FieldDescription>{t('settings.webSearchHint')}</FieldDescription>
+        <Field orientation="horizontal" className="sm:max-w-md">
+          <div className="flex flex-col gap-1">
+            <FieldLabel htmlFor="org-web-search">{t('settings.webSearch')}</FieldLabel>
+            <FieldDescription>{t('settings.webSearchHint')}</FieldDescription>
+          </div>
+          <Switch
+            id="org-web-search"
+            checked={webSearchEnabled}
+            onCheckedChange={setWebSearchEnabled}
+            aria-label={t('settings.webSearch')}
+          />
+        </Field>
+
+        <div>
+          <SaveButton
+            type="submit"
+            busy={saving}
+            saved={savedHere && !isDirty}
+            disabled={!isDirty}
+            busyLabel={t('settings.saving')}
+            savedLabel={tCommon('states.saved')}
+          >
+            {t('settings.save')}
+          </SaveButton>
         </div>
-        <Switch
-          id="org-web-search"
-          checked={webSearchEnabled}
-          onCheckedChange={setWebSearchEnabled}
-          aria-label={t('settings.webSearch')}
-        />
-      </Field>
-
-      <div>
-        <SaveButton
-          onClick={() => void handleSave()}
-          busy={saving}
-          saved={savedHere && !isDirty}
-          disabled={!isDirty}
-          busyLabel={t('settings.saving')}
-          savedLabel={tCommon('states.saved')}
-        >
-          {t('settings.save')}
-        </SaveButton>
-      </div>
-    </FieldGroup>
+      </FieldGroup>
+    </form>
   )
 }

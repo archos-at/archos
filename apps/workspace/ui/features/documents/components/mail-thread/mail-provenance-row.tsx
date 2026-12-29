@@ -42,10 +42,9 @@ export function MailProvenanceRow({ projectId, documentId, client = mailThreadCl
     }
   }, [client, documentId])
 
-  if (origins.length === 0) return null
-  return (
+  return origins.length > 0 ? (
     <div className={cn('border-b px-3.5 py-2 @md:px-5', className)} data-testid="mail-provenance-row">
       <MailOriginLine origins={origins} onOpen={open} variant="row" />
     </div>
-  )
+  ) : null
 }

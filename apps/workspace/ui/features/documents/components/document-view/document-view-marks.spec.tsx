@@ -28,6 +28,16 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => nav.params,
 }))
 
+const phoneLayer = vi.hoisted(() => ({ on: false, close: null as (() => boolean) | null }))
+vi.mock('@/hooks/use-is-mobile', async (original) => ({ ...(await original<object>()), useIsMobile: () => phoneLayer.on }))
+vi.mock('@/shared/navigation/layer-steps', async (original) => ({
+  ...(await original<object>()),
+  openLayer: (close: () => boolean) => {
+    phoneLayer.close = close
+    return () => void (phoneLayer.close = null)
+  },
+}))
+
 const realMatchMedia = window.matchMedia
 
 let restoreLayout = () => {}
@@ -39,6 +49,7 @@ beforeEach(() => {
   nav.push.mockReset()
   nav.replace.mockReset()
   nav.back.mockReset()
+  phoneLayer.on = false
 })
 afterEach(() => {
   restoreLayout()
@@ -393,6 +404,22 @@ describe('the phone reader', () => {
     const sheet = await screen.findByTestId('review-card-sheet')
     expect(within(sheet).getByTestId('review-thread')).toHaveTextContent('Tür ohne Feuerwiderstandsklasse')
     expect(screen.getByTestId('document-view')).toContainElement(sheet)
+  })
+})
+
+describe('Back on a phone', () => {
+  it('closes the note’s sheet, and leaves the document open', async () => {
+    media(phone)
+    phoneLayer.on = true
+    serve([mark()])
+    const onClose = vi.fn()
+    render(view({ onClose }))
+    fireEvent.click(await screen.findByTestId('review-pin'))
+    await screen.findByTestId('review-card-sheet')
+
+    act(() => void phoneLayer.close?.())
+    await waitFor(() => expect(screen.queryByTestId('review-card-sheet')).toBeNull())
+    expect(onClose).not.toHaveBeenCalled()
   })
 })
 

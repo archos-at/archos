@@ -17,7 +17,9 @@ ui_env() {
     NEXT_PUBLIC_WORKOS_REDIRECT_URI="$UI_URL/api/auth/callback" WORKOS_REDIRECT_URI="$UI_URL/api/auth/callback"
     WORKOS_API_HOSTNAME=127.0.0.1 WORKOS_API_HTTPS=false WORKOS_API_PORT="$LOCAL_STACK_WORKOS_PORT"
     LOCAL_STACK_WORKOS_ORIGIN="$WORKOS_URL" NODE_OPTIONS="${NODE_OPTIONS:-} --require $STACK_SCRIPTS/workos-redirect.cjs" "${provider[@]}"
-    CAD_RELEASE_URL="${CAD_RELEASE_URL:-}")
+    LOCAL_STACK_AUTHKIT_DOMAIN="$LOCAL_STACK_AUTHKIT_DOMAIN" WORKOS_AUTHKIT_DOMAIN="${WORKOS_AUTHKIT_DOMAIN:-$LOCAL_STACK_AUTHKIT_DOMAIN}"
+    CODE_RUNNER_URL="${RUNNER_URL:-}" CAD_RELEASE_URL="${CAD_RELEASE_URL:-}"
+    FILE_SERVER_RELEASE_URL="${FILE_SERVER_RELEASE_URL:-}")
 }
 
 # Every page imports the release notes, and git holds only their sources.
@@ -124,7 +126,7 @@ ui_build() {
 
 # ui_up HASH: the gateway on the build of that code, or before `next dev`.
 ui_up() {
-  local heap_mb=384 # one person's use; without it the server keeps 1 GB after a hundred pages
+  local heap_mb="${LOCAL_STACK_UI_HEAP_MB:-384}" # one person's use; without it the server keeps 1 GB after a hundred pages
   echo "$LOCAL_STACK_UI_MODE" >"$RUN_DIR/ui-mode"
   if [ "$LOCAL_STACK_UI_MODE" = production ]; then
     stop next

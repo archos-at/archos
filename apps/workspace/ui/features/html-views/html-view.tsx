@@ -85,7 +85,7 @@ export function HtmlView({
       data-status={status}
     >
       {status === 'failed' ? (
-        <div className="flex flex-col items-center gap-3 px-4 py-8">
+        <div className="arrives flex flex-col items-center gap-3 px-4 py-8">
           <p
             className="text-muted-foreground text-center text-sm"
             role="alert"
@@ -152,7 +152,7 @@ export function HtmlView({
       )}
       {scriptError && status === 'ready' && trust !== 'foreign' && (
         <p
-          className="bg-signal-error-tint text-destructive rounded-control absolute bottom-2 left-2 inline-flex max-w-[calc(100%-1rem)] items-center gap-1 px-2 py-0.5 text-xs"
+          className="animate-arrive bg-signal-error-tint text-destructive rounded-control absolute bottom-2 left-2 inline-flex max-w-[calc(100%-1rem)] items-center gap-1 px-2 py-0.5 text-xs"
           title={scriptError}
           data-testid="html-view-error"
         >

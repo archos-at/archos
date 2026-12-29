@@ -65,6 +65,16 @@ describe('PdfDocumentView', () => {
       expect(screen.queryAllByTestId('search-mark')).toHaveLength(0)
     })
 
+    it('puts the search field under whatever stands in the corner of the stage, never behind it', async () => {
+      const { rerender } = render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Find in document' }))
+      expect(screen.getByTestId('pdf-stage-head')).toHaveClass('top-3')
+
+      rerender(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" stageCorner={<p>Index C</p>} />)
+      expect(screen.getByTestId('pdf-stage-head')).toHaveClass('top-14')
+      expect(screen.getByTestId('pdf-stage-head')).not.toHaveClass('top-3')
+    })
+
     it('keeps the hits of the other pages when one page cannot be read', async () => {
       Object.defineProperty(state.pages[1], 'items', {
         get: () => {

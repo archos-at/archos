@@ -1,11 +1,12 @@
 'use client'
 
-import { type FC, type ReactNode } from 'react'
+import { type FC, type ReactNode, useState } from 'react'
 import { Gauge } from 'lucide-react'
 import { Chip } from '@/components/ui/chip'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import { cn } from '@/lib/utils'
 import {
   checksCitationsOnly,
   findingKind,
@@ -47,70 +48,78 @@ export const ConfidenceChip: FC<ConfidenceChipProps> = ({
   pending,
 }) => {
   const t = useTranslations(chatCopy)
+  const waiting = Boolean(pending && !check)
+  const [waited, setWaited] = useState(waiting)
+  if (waiting && !waited) setWaited(true)
 
-  if (pending && !check) {
-    return (
-      <GaugeChip label={t('confidence.checked.pending')} testId="confidence-check-pending" busy>
-        {t('confidence.checked.pendingTooltip')}
-      </GaugeChip>
-    )
-  }
-  if (check?.status === 'unavailable') {
-    return (
-      <GaugeChip label={t('confidence.checked.unavailable')} testId="confidence-check-unavailable" attr="confidence-check-unavailable">
-        {t('confidence.checked.unavailableTooltip')}
-      </GaugeChip>
-    )
-  }
-  if (!levelStands(check, cappedReason)) {
-    return (
-      <GaugeChip label={t('confidence.againstRead.notChecked')} testId="confidence-not-checked" attr="confidence-not-checked">
-        {t('confidence.againstRead.notCheckedTooltip')}
-      </GaugeChip>
-    )
-  }
-  if (confidence !== 'low' && confidence !== 'medium' && confidence !== 'high') {
-    return null
-  }
-  if (check?.status === 'judged' && checksCitationsOnly(check)) {
-    return <AgainstReadChip confidence={confidence} check={check} cappedReason={cappedReason} />
-  }
-  if (check?.status === 'judged') {
-    return <CheckedChip confidence={confidence} cappedReason={cappedReason} />
-  }
-
-  const byClaim = version === 2
-  const cappedReasonText = cappedReason
-    ? t(
-        `${byClaim ? 'confidence.byClaim.cappedReasons' : 'confidence.cappedReasons'}.${CAPPED_REASON_KEYS[cappedReason]}`
+  const chip = ((): ReactNode => {
+    if (waiting) {
+      return (
+        <GaugeChip label={t('confidence.checked.pending')} testId="confidence-check-pending" busy>
+          {t('confidence.checked.pendingTooltip')}
+        </GaugeChip>
       )
-    : undefined
-  const displayReason = reason?.trim() ? reason : undefined
+    }
+    if (check?.status === 'unavailable') {
+      return (
+        <GaugeChip label={t('confidence.checked.unavailable')} testId="confidence-check-unavailable" attr="confidence-check-unavailable">
+          {t('confidence.checked.unavailableTooltip')}
+        </GaugeChip>
+      )
+    }
+    if (!levelStands(check, cappedReason)) {
+      return (
+        <GaugeChip label={t('confidence.againstRead.notChecked')} testId="confidence-not-checked" attr="confidence-not-checked">
+          {t('confidence.againstRead.notCheckedTooltip')}
+        </GaugeChip>
+      )
+    }
+    if (confidence !== 'low' && confidence !== 'medium' && confidence !== 'high') {
+      return null
+    }
+    if (check?.status === 'judged' && checksCitationsOnly(check)) {
+      return <AgainstReadChip confidence={confidence} check={check} cappedReason={cappedReason} />
+    }
+    if (check?.status === 'judged') {
+      return <CheckedChip confidence={confidence} cappedReason={cappedReason} />
+    }
 
-  return (
-    <LevelChip
-      confidence={confidence}
-      ariaLabel={t('confidence.ariaLabel', { level: t(`confidence.levels.${confidence}`) })}
-    >
-      <span className="block">
-        {t(
-          `${byClaim ? 'confidence.byClaim.levelMeanings' : 'confidence.levelMeanings'}.${confidence}`
-        )}
-      </span>
-      {displayReason ? (
-        <span className="mt-1 block">
-          <span className="font-medium">
-            {t(cappedReason ? 'confidence.reasonLabelBeforeCap' : 'confidence.reasonLabel')}:
-          </span>{' '}
-          {displayReason}
+    const byClaim = version === 2
+    const cappedReasonText = cappedReason
+      ? t(
+          `${byClaim ? 'confidence.byClaim.cappedReasons' : 'confidence.cappedReasons'}.${CAPPED_REASON_KEYS[cappedReason]}`
+        )
+      : undefined
+    const displayReason = reason?.trim() ? reason : undefined
+
+    return (
+      <LevelChip
+        confidence={confidence}
+        ariaLabel={t('confidence.ariaLabel', { level: t(`confidence.levels.${confidence}`) })}
+      >
+        <span className="block">
+          {t(
+            `${byClaim ? 'confidence.byClaim.levelMeanings' : 'confidence.levelMeanings'}.${confidence}`
+          )}
         </span>
-      ) : null}
-      <span className="mt-1 block">
-        {t(byClaim ? 'confidence.byClaim.tooltip' : 'confidence.tooltip')}
-      </span>
-      {cappedReasonText ? <span className="mt-1 block">{cappedReasonText}</span> : null}
-    </LevelChip>
-  )
+        {displayReason ? (
+          <span className="mt-1 block">
+            <span className="font-medium">
+              {t(cappedReason ? 'confidence.reasonLabelBeforeCap' : 'confidence.reasonLabel')}:
+            </span>{' '}
+            {displayReason}
+          </span>
+        ) : null}
+        <span className="mt-1 block">
+          {t(byClaim ? 'confidence.byClaim.tooltip' : 'confidence.tooltip')}
+        </span>
+        {cappedReasonText ? <span className="mt-1 block">{cappedReasonText}</span> : null}
+      </LevelChip>
+    )
+  })()
+
+  if (!waited || chip === null) return chip
+  return <span className={cn('inline-flex', !waiting && 'animate-text-lands')}>{chip}</span>
 }
 
 const CappedNote: FC<{ cappedReason: AnswerConfidenceCappedReason | null | undefined }> = ({

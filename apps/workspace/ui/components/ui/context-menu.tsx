@@ -5,6 +5,7 @@ import * as ContextMenuPrimitive from '@radix-ui/react-context-menu'
 import { CircleIcon } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
+import { useOverlayLayer } from '@/components/ui/overlay-layer'
 import { OVERLAY_MOTION } from '@/components/ui/overlay-motion'
 import { phoneSheet } from '@/components/ui/phone-sheet'
 
@@ -34,14 +35,16 @@ const ContextMenuRadioGroup = ContextMenuPrimitive.RadioGroup
 const ContextMenuContent = React.forwardRef<
   React.ElementRef<typeof ContextMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Content>
->(({ className, onTouchStart, ...props }, ref) => (
+>(({ className, onTouchStart, onInteractOutside, ...props }, ref) => {
+  const layer = useOverlayLayer(ref, onInteractOutside)
+  return (
   <ContextMenuPrimitive.Portal>
     <ContextMenuPrimitive.Content
-      ref={ref}
+      {...layer}
       data-slot="context-menu-content"
       {...phoneSheet(onTouchStart)}
       className={cn(
-        'bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 max-h-(--radix-context-menu-content-available-height) max-w-(--radix-context-menu-content-available-width) min-w-32 origin-(--radix-context-menu-content-transform-origin) overflow-x-hidden overflow-y-auto overscroll-contain rounded-surface p-1 shadow-md '
+        'bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 z-50 max-h-(--radix-context-menu-content-available-height) max-w-(--radix-context-menu-content-available-width) min-w-32 origin-(--radix-context-menu-content-transform-origin) overflow-x-hidden overflow-y-auto overscroll-contain rounded-surface p-1 shadow-md '
           + OVERLAY_MOTION,
         className,
       )}
@@ -49,7 +52,8 @@ const ContextMenuContent = React.forwardRef<
       {...props}
     />
   </ContextMenuPrimitive.Portal>
-))
+  )
+})
 ContextMenuContent.displayName = ContextMenuPrimitive.Content.displayName
 
 const ContextMenuItem = React.forwardRef<
@@ -65,7 +69,7 @@ const ContextMenuItem = React.forwardRef<
     data-inset={inset}
     data-variant={variant}
     className={cn(
-      "focus:bg-hover focus:text-accent-foreground data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive data-[variant=destructive]:*:[svg]:!text-destructive [&_svg:not([class*='text-'])]:text-muted-foreground relative flex cursor-default items-center gap-2 rounded-control px-2.5 py-1.5 text-sm select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[inset]:pl-8 pointer-coarse:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+      "focus:bg-hover focus:text-accent-foreground data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive data-[variant=destructive]:*:[svg]:!text-destructive [&_svg:not([class*='text-'])]:text-muted-foreground relative flex cursor-default items-center gap-2 rounded-control px-2.5 py-1.5 text-sm select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[inset]:pl-8.5 pointer-coarse:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
       className,
     )}
     {...props}
@@ -81,12 +85,12 @@ const ContextMenuRadioItem = React.forwardRef<
     ref={ref}
     data-slot="context-menu-radio-item"
     className={cn(
-      "focus:bg-hover focus:text-accent-foreground relative flex cursor-default items-center gap-2 rounded-control py-1.5 pr-2.5 pl-8 text-sm select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 pointer-coarse:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+      "focus:bg-hover focus:text-accent-foreground relative flex cursor-default items-center gap-2 rounded-control py-1.5 pr-2.5 pl-8.5 text-sm select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 pointer-coarse:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
       className,
     )}
     {...props}
   >
-    <span className="pointer-events-none absolute left-2 flex size-4 items-center justify-center">
+    <span className="pointer-events-none absolute left-2.5 flex size-4 items-center justify-center">
       <ContextMenuPrimitive.ItemIndicator>
         <CircleIcon className="size-2 fill-current" />
       </ContextMenuPrimitive.ItemIndicator>
@@ -106,7 +110,7 @@ const ContextMenuLabel = React.forwardRef<
     ref={ref}
     data-slot="context-menu-label"
     data-inset={inset}
-    className={cn('px-2 py-1.5 text-sm font-medium data-[inset]:pl-8', className)}
+    className={cn('px-2.5 py-1.5 text-sm font-medium data-[inset]:pl-8.5', className)}
     {...props}
   />
 ))

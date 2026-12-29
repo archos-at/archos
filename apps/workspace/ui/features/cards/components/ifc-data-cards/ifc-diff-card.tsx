@@ -5,7 +5,6 @@ import { useMemo } from 'react'
 import { ArrowRight, GitCompare } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import { ModelOpenLink } from '../model-open-link'
@@ -138,7 +137,7 @@ export function IfcDiffCard({
       ) : model.id === baseModel.id ? (
         <EmptyState title={t('compare.sameRevision')} />
       ) : isLoading ? (
-        <Spinner size="sm" />
+        <NoModel isLoading />
       ) : error || !comparison ? (
         <p className="text-sm text-destructive">{t('compare.failed')}</p>
       ) : (

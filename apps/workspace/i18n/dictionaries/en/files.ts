@@ -239,7 +239,7 @@ export const files = {
         measure: { pointer: 'Click the first point, or drag a rectangle.', touch: 'Tap the first point.' },
         chain: {
           pointer: 'Keep clicking. A double click or Enter ends the length, a click on the first point closes the area.',
-          touch: 'Keep tapping. "Done" ends the length, "Close the area" makes it an area.',
+          touch: 'Keep tapping. “Done” ends the length, “Close the area” makes it an area.',
         },
         sheet: {
           pointer: 'No scale: you measure on the sheet in millimetres. Click the first point, or drag a rectangle.',
@@ -253,7 +253,7 @@ export const files = {
       short: {
         point: { pointer: 'Click the place', touch: 'Tap the place' },
         measure: { pointer: 'Click the first point', touch: 'Tap the first point' },
-        chain: { pointer: 'Keep clicking · ↵ ends', touch: 'Keep tapping · "Done" ends' },
+        chain: { pointer: 'Keep clicking · ↵ ends', touch: 'Keep tapping · “Done” ends' },
         sheet: { pointer: 'Click the first point · in mm', touch: 'Tap the first point · in mm' },
         room: { pointer: 'Click inside a room', touch: 'Tap inside a room' },
         ask: { pointer: 'Drag a frame', touch: 'Drag a frame' },
@@ -553,6 +553,7 @@ export const files = {
     searchPlaceholderOffice: 'Search the office library …',
     searchPlaceholderPersonal: 'Search my files …',
     searchLabel: 'Search files',
+    noMatchHere: 'Nothing in the project is called “{query}”.',
     noMatch: 'No files or folders match “{query}”',
     noMatchDescription:
       'Try a different name, tag or description, or clear the search to see every file.',
@@ -580,7 +581,12 @@ export const files = {
       rank: 'Match {rank} in the ranking',
     },
   },
+  linkGone: {
+    document: 'This document no longer exists or you do not have access to it.',
+    model: 'This model no longer exists or you do not have access to it.',
+  },
   folders: {
+    gone: 'This folder no longer exists or you do not have access to it.',
     rename: 'Rename…',
     renameLabel: 'Rename folder “{name}”',
     renaming: 'Renaming…',
@@ -707,7 +713,7 @@ export const files = {
     title: 'Bin',
     dialogDescription: 'Deleted files and folders of the project. Each row says until when it can be restored.',
     empty: 'The bin is empty.',
-    emptyHint: 'Deleted folders appear here and can be restored.',
+    emptyHint: 'Deleted files and folders appear here and can be restored.',
     deletedBy: 'deleted by {name} on {date}',
     deletedOn: 'deleted on {date}',
     contentsDocuments: '{count, plural, one {# document} other {# documents}}',
@@ -1008,10 +1014,10 @@ export const files = {
     editTags: 'Tags …',
     copyLink: 'Copy link',
     linkOpensFor: {
-      files: 'For everyone who may see this file in the project',
-      officeShelf: 'For everyone in the office who may see this file',
+      files: 'For everyone with access',
+      officeShelf: 'For the office, with access',
       personal: 'Opens only for you',
-      folder: 'For everyone who may see this folder',
+      folder: 'For everyone with access',
     },
     openNewTab: 'Open in new tab',
     showInFolder: 'Show in folder',
@@ -1033,7 +1039,7 @@ export const files = {
     restore: 'Restore original name',
     success: 'Now called “{name}”',
     restored: 'Back to “{name}”',
-    error: 'The document could not be renamed',
+    error: 'The document could not be renamed. Please try again.',
     errors: {
       empty: 'Please enter a name.',
       tooLong: 'That name is too long.',
@@ -1049,7 +1055,7 @@ export const files = {
     cancel: 'Cancel',
     deleting: 'Deleting…',
     success: '“{name}” was removed from the project',
-    error: 'The document could not be deleted',
+    error: 'The document could not be deleted. Please try again.',
     legalHold: 'The document is under a legal hold and cannot be deleted',
   },
   erase: {
@@ -1057,7 +1063,7 @@ export const files = {
     confirm: 'The held file is deleted for good. It does not go to the bin.',
     confirmAction: 'Delete for good',
     deleting: 'Deleting…',
-    error: 'The document could not be deleted',
+    error: 'The document could not be deleted. Please try again.',
   },
   zip: {
     reading: 'Reading the ZIP…',
@@ -1499,9 +1505,9 @@ export const files = {
       'Only pages and images can be laid over each other. The text comparison in the revision history shows what changed in the wording.',
     openTextCompare: 'Open text comparison',
     backToHistory: 'Back to the revision history',
-    figureChanged: '"{before}" now "{after}"',
-    figureAdded: 'new: "{after}"',
-    figureRemoved: 'gone: "{before}"',
+    figureChanged: '“{before}” now “{after}”',
+    figureAdded: 'new: “{after}”',
+    figureRemoved: 'gone: “{before}”',
     moreFigures: '{count, plural, one {# more label} other {# more labels}}',
     lines: { changed: 'lines changed', added: 'new lines', removed: 'lines gone' },
     kind: { dimension: 'Dimension', layout: 'Walls', opening: 'Door or window', label: 'Wording', equipment: 'Fittings', sheet: 'Sheet', graphics: 'Graphics' },
@@ -2040,7 +2046,7 @@ export const files = {
       untoldOne: '{name} was not told.',
       untoldMany: '{names} were not told.',
       tooMany: 'Mention at most {max} people at once.',
-      peopleFailed: 'Could not load the people. Type "@" again.',
+      peopleFailed: 'Could not load the people. Type “@” again.',
     },
     piloti: {
       ask: 'Ask {productName}',
@@ -2595,8 +2601,8 @@ export const files = {
       hintTouch: {
         drawn: {
           start: 'Tap the first point',
-          next: 'Tap the next point; "Done" ends the length',
-          close: 'Keep tapping; "Done" ends the length, "Close the area" makes it an area',
+          next: 'Tap the next point; “Done” ends the length',
+          close: 'Keep tapping; “Done” ends the length, “Close the area” makes it an area',
         },
         room: { start: 'Tap inside the room whose area you need', next: 'Finding the room' },
         zoom: 'Pinch to zoom in for a precise measurement',
@@ -2608,10 +2614,10 @@ export const files = {
       sheetOnly: 'No scale: measuring on the sheet, in millimetres',
       help: {
         title: 'How to measure',
-        line: { name: 'Length', pointer: 'Click the points one after another. A double click or Enter ends.', touch: 'Tap the points one after another. "Done" ends.' },
-        area: { name: 'Area', pointer: 'Finish with a click back on the first point.', touch: '"Close the area", or tap the first point again.' },
+        line: { name: 'Length', pointer: 'Click the points one after another. A double click or Enter ends.', touch: 'Tap the points one after another. “Done” ends.' },
+        area: { name: 'Area', pointer: 'Finish with a click back on the first point.', touch: '“Close the area”, or tap the first point again.' },
         rectangle: { name: 'Rectangle', pointer: 'Click and drag.', touch: 'Click and drag.' },
-        sheet: 'This page has no scale: you measure on the sheet, in mm. Set it from a known length under "Check the scale".',
+        sheet: 'This page has no scale: you measure on the sheet, in mm. Set it from a known length under “Check the scale”.',
         keys: {
           free: { does: 'hold: place a point freely, without snapping' },
           undo: { key: '⌫', does: 'take back the last point' },
@@ -2658,7 +2664,7 @@ export const files = {
         detecting: 'Finding the rooms on this page …',
         close: 'Close the room list',
         empty: 'No closed rooms were found on this page.',
-        emptyHelp: 'Rooms are found from closed walls; a window counts as wall, an opening without a window wider than 1.2 m stays open. Measure a room with "Room" or by clicking its corners instead.',
+        emptyHelp: 'Rooms are found from closed walls; a window counts as wall, an opening without a window wider than 1.2 m stays open. Measure a room with “Room” or by clicking its corners instead.',
         failed: 'The rooms could not be read. Please try again.',
         retry: 'Try again',
         noScale: 'No scale is known for this page: the rooms are outlined, not measured.',

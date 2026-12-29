@@ -233,7 +233,7 @@
   "app/app/(shell)/projects/[id]/chat/project-chat-client.spec.tsx": 171,
   "app/app/(shell)/projects/[id]/layout.spec.tsx": 198,
   "app/app/(shell)/projects/actions.spec.ts": 89,
-  "app/app/page.spec.ts": 12,
+  "app/app/route.spec.ts": 12,
   "app/chunk-reload-guard.spec.tsx": 89,
   "app/dev/_fixtures/base-knowledge.spec.ts": 19,
   "app/dev/_fixtures/inbox-items.spec.tsx": 1207,

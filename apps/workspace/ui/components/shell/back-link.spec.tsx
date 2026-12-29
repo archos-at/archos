@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
+import { renderToString } from 'react-dom/server'
 import { I18nProvider } from '@/i18n'
 import { BackLink } from './back-link'
 import { writeTrail, type ReturnTrail } from '@/lib/navigation/return-trail'
@@ -75,13 +76,29 @@ describe('BackLink — where it points', () => {
     expect(link).toHaveAttribute('href', '/app/onboarding/organization')
   })
 
-  test('ignores a trail that has moved past this page', async () => {
+  test('rewinds a trail that has moved past this page, as the recorder does', () => {
     writeTrail(visits('/app/projects/p1/files', '/app/office-shelf', '/app/inbox'))
     renderBackLink()
 
+    expect(screen.getByTestId('back-link')).toHaveAttribute('href', '/app/projects/p1/files')
+  })
+
+  test('names the page just left before the recorder has written this one down', () => {
+    writeTrail(visits('/app/projects/p1/files'))
+    renderBackLink()
+
     const link = screen.getByTestId('back-link')
-    await waitFor(() => expect(link).toHaveTextContent('Back to projects'))
-    expect(link).toHaveAttribute('href', '/app/projects')
+    expect(link).toHaveTextContent('Back to Documents')
+    expect(link).toHaveAttribute('href', '/app/projects/p1/files')
+  })
+
+  test('the server shows no words it might have to swap: the label keeps its room, unseen, until the trail is read', () => {
+    const served = document.createElement('div')
+    served.innerHTML = renderToString(<BackLink fallbackHref="/app/projects" fallbackLabel="Back to projects" />)
+    expect(served.querySelector('a span')).toHaveClass('opacity-0')
+
+    renderBackLink()
+    expect(screen.getByText('Back to projects')).not.toHaveClass('opacity-0')
   })
 })
 

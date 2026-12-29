@@ -95,7 +95,11 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
       )}
       {asks && <h1 className="sr-only">{nameOf('doorway')}</h1>}
       <div data-testid="cad-setup" data-state={getsFile ? 'file' : station.kind} className="flex min-w-0 flex-col gap-5">
-        {getsFile && <InstallerOffer installers={installers} />}
+        {getsFile && (
+          <div className="arrives">
+            <InstallerOffer installers={installers} />
+          </div>
+        )}
         {asks && station.kind === 'several' ? (
           <ModelPicker
             models={station.models}
@@ -120,7 +124,7 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
         )}
       </div>
       {known !== null && (
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="arrives flex min-w-0 flex-col gap-1">
           {!getsFile && installers.length > 0 && (
             <MoreInPlace label={t('setup.again')} data-attr="cad-setup-again">
               <InstallerOffer installers={installers} />
@@ -174,7 +178,7 @@ function Live({
   const say = useStationSentence()
   if (station.kind === 'linked')
     return (
-      <div className="flex flex-col items-start gap-4">
+      <div key="linked" className="arrives flex flex-col items-start gap-4">
         <div role="status" className="flex flex-col gap-1">
           <p className="text-success flex items-center gap-2 font-medium">
             <Check className="size-4" aria-hidden />
@@ -210,7 +214,7 @@ function Live({
   if (!isWaiting(station)) return null
   const isSetUp = station.kind === 'no-model' || station.kind === 'away'
   return (
-    <div className="flex flex-col items-start gap-4">
+    <div key={station.kind} className="arrives flex flex-col items-start gap-4">
       <div role="status" className="flex flex-col gap-1">
         {isSetUp && (
           <p className="flex items-center gap-2 font-medium">

@@ -2,6 +2,7 @@
 
 import { Fragment, useRef, type ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
+import { useModifierLabel } from '@/components/shell/shortcut-keys'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,6 +11,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
@@ -23,6 +25,22 @@ import {
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
 
+export type MenuShortcut = 'rename' | 'delete'
+
+const SHORTCUT_KEYS: Record<MenuShortcut, { shown: string; apple: string; aria: string }> = {
+  rename: { shown: 'F2', apple: 'F2', aria: 'F2' },
+  delete: { shown: '⌦', apple: '⌘⌫', aria: 'Delete Meta+Backspace' },
+}
+
+function EntryShortcut({ of }: { of: MenuShortcut }): ReactNode {
+  const apple = useModifierLabel() === '⌘'
+  return (
+    <DropdownMenuShortcut aria-hidden className="pl-4 tracking-normal">
+      {apple ? SHORTCUT_KEYS[of].apple : SHORTCUT_KEYS[of].shown}
+    </DropdownMenuShortcut>
+  )
+}
+
 export type ActionMenuItemEntry = {
   type: 'item'
   id: string
@@ -31,6 +49,7 @@ export type ActionMenuItemEntry = {
   variant?: 'default' | 'destructive'
   disabled?: boolean
   hint?: string
+  shortcut?: MenuShortcut
   onSelect?: () => void
   movesFocus?: boolean
   href?: string
@@ -86,7 +105,10 @@ const CONTEXT_PARTS: MenuParts = {
   RadioItem: ContextMenuRadioItem,
 }
 
+const holdsAMarkColumn = (entry: ActionMenuEntry): boolean => entry.type === 'radio-group' || (entry.type === 'item' && entry.icon !== undefined)
+
 function renderEntries(entries: readonly ActionMenuEntry[], parts: MenuParts, onHandOff: () => void = () => {}): ReactNode {
+  const marked = entries.some(holdsAMarkColumn)
   return entries.map((entry, index) => {
     switch (entry.type) {
       case 'separator':
@@ -99,6 +121,7 @@ function renderEntries(entries: readonly ActionMenuEntry[], parts: MenuParts, on
         )
       case 'item': {
         const Icon = entry.icon
+        const inset = (marked && !Icon) || undefined
         const content = (
           <>
             {Icon ? <Icon className="size-4" aria-hidden /> : null}
@@ -110,11 +133,12 @@ function renderEntries(entries: readonly ActionMenuEntry[], parts: MenuParts, on
             ) : (
               entry.label
             )}
+            {entry.shortcut && <EntryShortcut of={entry.shortcut} />}
           </>
         )
         if (entry.href) {
           return (
-            <parts.Item key={entry.id} variant={entry.variant} disabled={entry.disabled} onSelect={entry.onSelect} asChild>
+            <parts.Item key={entry.id} inset={inset} variant={entry.variant} disabled={entry.disabled} onSelect={entry.onSelect} asChild>
               <a
                 href={entry.href}
                 data-testid={entry.testId}
@@ -129,8 +153,10 @@ function renderEntries(entries: readonly ActionMenuEntry[], parts: MenuParts, on
         return (
           <parts.Item
             key={entry.id}
+            inset={inset}
             variant={entry.variant}
             disabled={entry.disabled}
+            aria-keyshortcuts={entry.shortcut && SHORTCUT_KEYS[entry.shortcut].aria}
             onSelect={
               entry.movesFocus
                 ? () => {

@@ -68,9 +68,11 @@ export function SearchKeyFilters({ state, onChange }: Pick<SearchFilterFormProps
           />
         </KeyFieldRow>
         {/* The register says it above its table (`SearchRegisterBar`): one control per view for one setting. */}
-        {state.view === 'register' ? null : (
-          <Flag label={t('currentOnly')} checked={Boolean(f.currentOnly)} onChange={(on) => set({ currentOnly: on || undefined })} testId="filter-current" />
-        )}
+        <Arrival>
+          {state.view === 'register' ? null : (
+            <Flag label={t('currentOnly')} checked={Boolean(f.currentOnly)} onChange={(on) => set({ currentOnly: on || undefined })} testId="filter-current" />
+          )}
+        </Arrival>
       </RailBody>
     </RailSection>
   )

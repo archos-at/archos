@@ -157,20 +157,22 @@ export const AnswerDetailsBody = memo(function AnswerDetailsBody({
       {conversationId && messageId ? (
         <AnswerTrailSection conversationId={conversationId} messageId={messageId} />
       ) : null}
-      {(Boolean(timestamp) || Boolean(answerDurationMs)) && (
-        <span className="text-subtle text-xs" data-testid="answer-time">
-          {timestamp && formatTime(timestamp, locale)}
-          {timestamp && answerDurationMs ? ' · ' : null}
-          {answerDurationMs
-            ? t('answerDetails.duration', {
-                duration: formatDurationElapsed(answerDurationMs / 1000, locale),
-              })
-            : null}
-        </span>
-      )}
-      {conversationId && messageId ? (
-        <AnswerCost conversationId={conversationId} messageId={messageId} />
-      ) : null}
+      <div className="flex flex-wrap items-baseline gap-x-3 empty:hidden">
+        {(Boolean(timestamp) || Boolean(answerDurationMs)) && (
+          <span className="text-subtle text-xs" data-testid="answer-time">
+            {timestamp && formatTime(timestamp, locale)}
+            {timestamp && answerDurationMs ? ' · ' : null}
+            {answerDurationMs
+              ? t('answerDetails.duration', {
+                  duration: formatDurationElapsed(answerDurationMs / 1000, locale),
+                })
+              : null}
+          </span>
+        )}
+        {conversationId && messageId ? (
+          <AnswerCost conversationId={conversationId} messageId={messageId} />
+        ) : null}
+      </div>
     </div>
   )
 })

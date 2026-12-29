@@ -8,6 +8,7 @@ import { refreshedFileFields } from '../lib/file-item'
 import { mayChangeFile, type FileShelf } from '../lib/file-shelf'
 import { clearDocumentLocus } from '../lib/document-locus'
 import type { PageShelfFacts } from '@/lib/pages/shelf-facts-wire'
+import { afterLayerSteps } from '@/shared/navigation/layer-steps'
 import { backLandsOn } from '@/lib/navigation/history-step'
 import { clearReviewParams, readDocumentBack } from '../lib/open-review'
 import { useFilePreviewStore, type FilePreviewContext } from '../stores/file-preview-store'
@@ -105,9 +106,11 @@ export function useDocParamSync({
   const previousDocRef = useRef<string | null>(null)
   const previousOpenRef = useRef<string | null>(null)
   const writtenRef = useRef<string[]>([])
+  const unwritten = useRef<(() => void) | null>(null)
 
   useEffect(
     () => () => {
+      unwritten.current?.()
       previousDocRef.current = null
       previousOpenRef.current = null
       writtenRef.current = []
@@ -131,10 +134,13 @@ export function useDocParamSync({
 
     if (previewMoved) {
       previousDocRef.current = wanted
+      unwritten.current?.()
+      const write = (move: () => void): void => {
+        unwritten.current = afterLayerSteps(move)
+      }
       const back = openId === null ? readDocumentBack(searchParams) : null
       if (back) {
-        if (backLandsOn(back)) router.back()
-        else router.replace(back, { scroll: false })
+        write(() => (backLandsOn(back) ? router.back() : router.replace(back, { scroll: false })))
         return
       }
       const params = clearDocumentLocus(clearReviewParams(new URLSearchParams(searchParams?.toString() ?? '')))
@@ -143,12 +149,12 @@ export function useDocParamSync({
       if (openId === null) {
         params.delete('doc')
         const query = params.toString()
-        router.replace(query ? `${path}?${query}` : path, { scroll: false })
+        write(() => router.replace(query ? `${path}?${query}` : path, { scroll: false }))
       } else {
         params.set('doc', openId)
         writtenRef.current.push(openId)
         const href = `${path}?${params.toString()}`
-        if (useFilePreviewStore.getState().steppedTo === openId) router.replace(href, { scroll: false })
+        if (useFilePreviewStore.getState().steppedTo === openId) write(() => router.replace(href, { scroll: false }))
         else router.push(href, { scroll: false })
       }
       return

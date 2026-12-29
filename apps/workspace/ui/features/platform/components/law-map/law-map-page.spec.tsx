@@ -84,7 +84,7 @@ describe('LawMapPage', () => {
   test('says where the request stands: its status, its progress, and how it was approved', async () => {
     serve(view({ status: 'published', approval: 'single', secondReview: { state: 'due', by: null, at: null }, secondReviewRoles: [{ role: 'counsel', state: 'due', by: null, at: null }] }))
     page([...REVIEW, PLATFORM_PERMISSIONS.knowledgeApproveAsDomainExpert])
-    expect(await screen.findByText('From the change request "Xanadu" · Published')).toBeInTheDocument()
+    expect(await screen.findByText('From the change request “Xanadu” · Published')).toBeInTheDocument()
     expect(screen.getByTestId('law-map-progress')).toHaveTextContent('6 of 9 entries confirmed')
     expect(screen.getByTestId('approval-state')).toHaveTextContent('Approved without a second review · Second review due as: counsel')
     expect(screen.getByTestId('release-bar')).toHaveTextContent('you hold none of these roles')

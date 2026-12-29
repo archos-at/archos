@@ -30,8 +30,12 @@ const chatState = {
   loadServerConversations: vi.fn(),
 }
 
+const authKitProps = vi.fn()
 vi.mock('@workos-inc/authkit-nextjs/components', () => ({
-  AuthKitProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
+  AuthKitProvider: ({ children, ...props }: { children: ReactNode }) => {
+    authKitProps(props)
+    return <>{children}</>
+  },
 }))
 
 const authState = {
@@ -116,6 +120,18 @@ describe('Providers', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  test('hands the server’s sign-in to the auth provider, so it asks for nothing on mount', () => {
+    const initialAuth = { user: null } as const
+
+    render(
+      <Providers config={baseConfig} locale="en" initialAuth={initialAuth}>
+        <div>content</div>
+      </Providers>
+    )
+
+    expect(authKitProps).toHaveBeenCalledWith(expect.objectContaining({ initialAuth }))
   })
 
   describe('theme', () => {

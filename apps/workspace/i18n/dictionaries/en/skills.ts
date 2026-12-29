@@ -74,8 +74,8 @@ export const skills = {
         '{count, plural, one {# skill stands on it and falls back to unsorted.} other {# skills stand on it and fall back to unsorted.}}',
       deleteConfirm: 'Remove category',
       empty: 'No categories yet — add one to start arranging.',
-      createError: 'The category could not be saved.',
-      deleteError: 'The category could not be removed.',
+      createError: 'The category could not be saved. Please try again.',
+      deleteError: 'The category could not be removed. Please try again.',
     },
   },
 
@@ -256,7 +256,7 @@ export const skills = {
     cancel: 'Cancel',
     createSuccess: 'Skill created.',
     updateSuccess: 'Skill saved.',
-    saveError: 'The skill could not be saved.',
+    saveError: 'The skill could not be saved. Please try again.',
     deleteTitle: 'Delete skill',
     deleteDescription:
       'This removes “{name}” from the library. Jobs that already use it keep their saved snapshot, so they keep running unchanged.',

@@ -33,9 +33,8 @@ export const SkillFindingList: FC<SkillFindingListProps> = ({
   'data-testid': testId,
 }) => {
   const t = useTranslations(skillsCopy)
-  if (findings.length === 0) return null
-
   return (
+    findings.length > 0 && (
     <div className={cn('flex flex-col gap-1.5', className)} data-testid={testId}>
       {stale && (
         <p className="text-muted-foreground text-xs" data-testid="skill-findings-stale">
@@ -65,17 +64,11 @@ export const SkillFindingList: FC<SkillFindingListProps> = ({
                 <p className="text-foreground text-xs font-medium">
                   {finding.message}
                 </p>
-                {/* The suggested revision, as ADVICE. Never written into the
-                    field for the author: it is prose („Ergänzen Sie den
-                    Anlass: …"), and pasting it would put words in their skill
-                    that neither they nor the reviewer wrote. */}
+                {/* Advice only, never written into the field: it would put words in the author's skill. */}
                 {finding.fix && (
                   <p className="text-muted-foreground text-xs leading-snug">{finding.fix}</p>
                 )}
-                {/* The rule that produced this, quietly. It is what turns a
-                    complaint into a citation — an author who disagrees can go
-                    read the rule instead of arguing with a verdict. Muted and
-                    last, because it is provenance, not the point. */}
+                {/* Last and muted: the rule behind the verdict is provenance, not the point. */}
                 {finding.check && (
                   <p className="text-muted-foreground font-mono text-xs leading-snug">
                     {finding.check}
@@ -87,5 +80,6 @@ export const SkillFindingList: FC<SkillFindingListProps> = ({
         })}
       </ul>
     </div>
+  )
   )
 }

@@ -58,7 +58,9 @@ export function ConnectionPresenceIndicator({
               <span className="bg-success relative inline-flex size-2 rounded-full" />
             </span>
           )}
-          {!compact && <span className={cn('min-w-0', !iconSlot && 'truncate')}>{label}</span>}
+          {!compact && (
+            <span className={cn('min-w-0', !iconSlot && 'truncate')}>{label}</span>
+          )}
         </div>
       </TooltipTrigger>
       <TooltipContent className="motion-reduce:animate-none">{tooltip}</TooltipContent>

@@ -44,6 +44,7 @@ export const nav: typeof en.nav = {
     chat: 'Chat',
     files: 'Ablage',
     'open-points': 'Offene Punkte',
+    topics: 'Themen',
     knowledge: 'Wissen',
     research: 'Recherche',
     model: 'Modell',
@@ -86,6 +87,9 @@ export const nav: typeof en.nav = {
     },
     'files/decisions': {
       title: 'Entscheidungen',
+    },
+    'files/server': {
+      title: 'Büroserver',
     },
   },
   filesPlaces: 'Orte der Ablage',
@@ -151,7 +155,7 @@ export const nav: typeof en.nav = {
     platform: 'Plattform',
     switchOrganization: 'Organisation wechseln',
     currentOrganization: 'Aktuelle Organisation',
-    switchingOrganization: 'Wechselt…',
+    switchingOrganization: 'Wechselt …',
     switchOrganizationFailed: 'Wechsel fehlgeschlagen. Bitte erneut versuchen.',
     settings: 'Einstellungen',
     help: 'Hilfe',

@@ -96,6 +96,7 @@ describe('SkillEditorDialog — create', () => {
 
   test('renders the authoring form and validates the name shape', async () => {
     render(<SkillEditorDialog {...dialogProps} skill={null} />)
+    expect(screen.getByRole('heading', { name: 'New skill' }).parentElement).toHaveClass('pt-6')
 
     expect(screen.getByText('New skill')).toBeInTheDocument()
     expect(
@@ -174,15 +175,15 @@ describe('SkillEditorDialog — create', () => {
     await waitFor(() => expect(saveButton).toBeEnabled())
     fireEvent.click(saveButton)
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The skill could not be saved.'))
-    expect(screen.getByText('The skill could not be saved.')).toBeInTheDocument()
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The skill could not be saved. Please try again.'))
+    expect(screen.getByText('The skill could not be saved. Please try again.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save skill' })).toBeEnabled()
   })
 
   test.each([
     [409, 'A skill named "oib-fire-check" already exists.', 'This name is already taken. Choose another one.'],
     [403, 'You may not change skills here.', 'You may not change skills here.'],
-    [500, 'Internal server error', 'The skill could not be saved.'],
+    [500, 'Internal server error', 'The skill could not be saved. Please try again.'],
   ])('a refusal with %i says why', async (status, serverMessage, shown) => {
     createSkillMock.mockRejectedValue(new client.SkillApiError('refused', status, null, serverMessage))
     render(<SkillEditorDialog {...dialogProps} skill={null} />)

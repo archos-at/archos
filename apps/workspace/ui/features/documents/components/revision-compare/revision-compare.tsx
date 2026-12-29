@@ -19,6 +19,7 @@ import { useMediaQuery } from '@/hooks/use-media-query'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useRevisionVisualChanges } from '../../hooks/use-revision-visual-changes'
 import { useTranslations } from '@/i18n'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
 import { ChangesButton } from './changes-button'
@@ -98,6 +99,7 @@ export function RevisionCompare({
   const sideways = useMediaQuery(PHONE_ON_ITS_SIDE_QUERY)
   const reducedMotion = useReducedMotion()
   const descriptionId = useId()
+  useBackCloses(true, onClose)
   const keysId = useId()
 
   const [opener] = useState<HTMLElement | null>(() =>

@@ -276,10 +276,10 @@ const CustomRoleForm: FC<{
             data-testid="custom-role-save"
           >
             {saving
-              ? t('customRoles.editor.saving')
-              : creating
-                ? t('customRoles.editor.create')
-                : t('customRoles.editor.save')}
+                ? t('customRoles.editor.saving')
+                : creating
+                  ? t('customRoles.editor.create')
+                  : t('customRoles.editor.save')}
           </Button>
         </DialogFooter>
       </DialogContent>

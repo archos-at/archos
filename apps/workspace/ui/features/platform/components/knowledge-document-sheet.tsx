@@ -120,21 +120,24 @@ function SheetBody({
               <FieldLabel htmlFor="knowledge-display-title">
                 {t('knowledgeAdmin.detailDisplayTitle')}
               </FieldLabel>
-              <div className="flex items-center gap-1.5">
+              <form
+                className="flex items-center gap-1.5"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  onRename(file, titleDraft)
+                }}
+              >
                 <Input
                   id="knowledge-display-title"
                   value={titleDraft}
                   onChange={(event) => setTitleDraft(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') onRename(file, titleDraft)
-                  }}
                   aria-label={t('knowledge.displayTitleFor', { name: file.fileName })}
                   placeholder={t('knowledge.displayTitlePlaceholder')}
                 />
-                <Button variant="secondary" onClick={() => onRename(file, titleDraft)}>
+                <Button type="submit" size="field" variant="secondary">
                   {t('knowledge.displayTitleSave')}
                 </Button>
-              </div>
+              </form>
             </Field>
 
             <Field>

@@ -2,8 +2,8 @@
 
 import { type FC, type ReactNode, useMemo } from 'react'
 import { AlertTriangle } from 'lucide-react'
-
 import { Arrival } from '@/components/motion/height-arrival'
+
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { EmptyState } from '@/components/ui/empty-state'
 import { SectionLabel } from '@/components/ui/section-label'

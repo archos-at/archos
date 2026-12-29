@@ -180,6 +180,8 @@ export function folderActionEntries({
     id: 'rename',
     label: labels.rename,
     icon: Pencil,
+    shortcut: 'rename',
+    movesFocus: true,
     onSelect: onRename,
     testId: `folder-action-rename-${folder.id}`,
   })
@@ -237,6 +239,7 @@ export function folderActionEntries({
     label: labels.delete,
     icon: Trash2,
     variant: 'destructive',
+    shortcut: 'delete',
     onSelect: onDelete,
     testId: `folder-delete-${folder.id}`,
   })

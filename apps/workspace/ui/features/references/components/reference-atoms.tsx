@@ -19,7 +19,7 @@ import type {
 export function ReferenceProjectLink({ project }: { project: { id: string; name: string } }): JSX.Element {
   return (
     <Link
-      href={`/app/projects/${project.id}`}
+      href={`/app/projects/${project.id}/chat`}
       className={cn(
         'after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring/60',
       )}

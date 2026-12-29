@@ -249,7 +249,7 @@ export const chat = {
     citationCopied: 'Citation copied',
     copied: 'Copied',
     copyCitationAria: 'Copy citation for {label}',
-    copyFailed: 'The citation could not be copied.',
+    copyFailed: 'The citation could not be copied. Please try again.',
     citeAll: 'Cite',
     copiedAsPlainList: 'The {format} export failed. A plain source list was copied instead.',
     citeAsLabel: 'Copy all sources as',
@@ -323,17 +323,17 @@ export const chat = {
     copyMenuWithSources: 'With sources',
     copyMenuPlain: 'Answer only',
     copied: 'Copied',
-    copyFailed: 'The answer could not be copied.',
+    copyFailed: 'The answer could not be copied. Please try again.',
     sourcesHeading: 'Sources',
     untitledSource: 'Untitled source',
     asAnnotation: 'As annotation',
     asAnnotationHint: 'Opens the answer on the document as a draft annotation, for you to edit and set. It stays with the office: guests do not see it.',
     asAnnotationIsSet: 'Annotation {number}',
     asAnnotationPickPlace: 'Click the spot on the plan where the annotation goes.',
-    asAnnotationNotOpened: 'The document could not be opened.',
+    asAnnotationNotOpened: 'The document could not be opened. Please try again.',
     asAnnotationNotAllowed: 'You may not set annotations on this document.',
     asAnnotationNotRead: 'The answer could not be read as an annotation. Try again in a moment.',
-    placeNotOpened: 'The plan this place is on could not be opened.',
+    placeNotOpened: 'The plan this place is on could not be opened. Please try again.',
     placeRevisionUnknown: 'This answer does not say which revision it read this place on.',
     share: 'Share answer',
     shareTitle: 'Answer from {productName}',
@@ -401,7 +401,7 @@ export const chat = {
     olderRevision: 'Older revision',
     currentRevision: 'Current revision',
     openCurrentRevisionAria: 'Open the current revision: {name}',
-    currentRevisionUnavailable: 'The current revision cannot be opened.',
+    currentRevisionUnavailable: 'The current revision cannot be opened. Please try again.',
     citedVersion: 'Version v{number}',
     currentVersion: 'v{number} is current',
     openCurrentVersion: 'v{number} is current, open this version',
@@ -411,13 +411,13 @@ export const chat = {
   },
   viewAsk: {
     replaceTitle: 'Replace your draft?',
-    replaceDescription: 'The view proposes this question: "{text}". Your message box already holds a draft.',
+    replaceDescription: 'The view proposes this question: “{text}”. Your message box already holds a draft.',
     replace: 'Replace draft',
     keep: 'Keep draft',
   },
   draftKept: {
     title: 'Your message box still holds a draft',
-    description: 'This was not inserted: "{text}"',
+    description: 'This was not inserted: “{text}”',
   },
   breadcrumb: {
     ariaLabel: 'Conversation breadcrumb',
@@ -429,11 +429,11 @@ export const chat = {
   cards: {
     askAbout: {
       chip: 'Ask about this',
-      chipAria: 'Put a question about "{subject}" into the message box',
+      chipAria: 'Put a question about “{subject}” into the message box',
       missingWithDetail:
-        '"{subject}" is missing a figure: {missing}. How can I supply it, and what applies until then?',
+        '“{subject}” is missing a figure: {missing}. How can I supply it, and what applies until then?',
       missingOnly:
-        '"{subject}" is missing a figure. Which figure is needed here, and where do I get it?',
+        '“{subject}” is missing a figure. Which figure is needed here, and where do I get it?',
     },
 
     kit: {
@@ -956,6 +956,15 @@ export const chat = {
         visibility: 'Visibility',
         permissions: 'Permissions',
         sortOrder: 'Order',
+        path: 'Place',
+        paths: 'Files',
+        sameName: 'If the name is taken',
+        confirmed: 'List confirmed',
+      },
+      sameName: {
+        keep_both: 'Keep both',
+        replace: 'File as the next version',
+        ask: 'Ask',
       },
       targetType: {
         project: 'Project',
@@ -1230,7 +1239,7 @@ export const chat = {
   },
   profilePatchCard: {
     accept: 'Accept',
-    applying: 'Applying...',
+    applying: 'Applying…',
     reject: 'Reject',
     accepted: 'Project brief updated.',
     rejected: 'Changes discarded.',
@@ -1416,6 +1425,7 @@ export const chat = {
         chat: "this chat's files",
         law: 'the OIB guidelines',
         decisions: 'the project’s decisions',
+        server: 'the office server',
         estate: 'every place',
         folderIn: '{place} ›\u00A0{folder}',
         crumb: {
@@ -1424,6 +1434,7 @@ export const chat = {
           chat: 'chat',
           law: 'OIB guidelines',
           decisions: 'decisions',
+          server: 'office server',
         },
         article: {
           office: { object: 'the', in: 'in the' },
@@ -1431,6 +1442,7 @@ export const chat = {
           chat: { object: 'the', in: 'in the' },
           law: { object: 'the', in: 'in the' },
           decisions: { object: 'the', in: 'in the' },
+          server: { object: 'the', in: 'on the' },
         },
       },
       placeIn: {
@@ -1440,6 +1452,7 @@ export const chat = {
         chat: "in this chat's files",
         law: 'in the OIB guidelines',
         decisions: 'in the project’s decisions',
+        server: 'on the office server',
         estate: 'in every place',
         folder: 'in {folder}',
       },
@@ -1569,6 +1582,14 @@ export const chat = {
         cadUpdatesSet: { doing: 'Sets when the office’s computers take a new version', done: 'Set when the office’s computers take a new version', name: 'Set when the computers take a new version' },
         cadReportsRead: { doing: 'Reads what the office’s computers report', done: 'Read what the office’s computers report', name: 'Read what the computers report' },
         cadReportsSet: { doing: 'Sets what the office’s computers report', done: 'Set what the office’s computers report', name: 'Set what the computers report' },
+        fileServersRead: { doing: 'Reads the connected servers', done: 'Connected servers read', name: 'Read the connected servers' },
+        fileServerEnd: { doing: 'Disconnects the office server', done: 'Office server disconnected', name: 'Disconnect the office server' },
+        serverFileRead: { doing: 'Opens a file on the office server', done: 'File on the office server opened', name: 'Open a file on the office server' },
+        serverFileSave: { doing: 'Saves a document on the office server', done: 'Document saved on the office server', name: 'Save a document on the office server' },
+        serverFilesKeep: { doing: 'Copies files from the office server into the project', done: 'Files copied from the office server into the project', name: 'Copy files from the office server into the project' },
+        serverFoldersRead: { doing: 'Reads the folders on the office server', done: 'Folders on the office server read', name: 'Read the folders on the office server' },
+        serverFolderLink: { doing: 'Assigns a folder from the office server to the project', done: 'Folder from the office server assigned to the project', name: 'Assign a folder from the office server to the project' },
+        serverFolderUnlink: { doing: 'Takes a folder of the office server out of the project', done: 'Folder of the office server taken out of the project', name: 'Take a folder of the office server out of the project' },
         computersRead: { doing: 'Reads the connected computers', done: 'Connected computers read', name: 'Read the connected computers' },
         computerEnd: { doing: 'Ends the connection of the computer', done: 'Connection of the computer ended', name: 'End the connection of the computer' },
         openModelUnlink: { doing: 'Removes the model from the project', done: 'Model removed from the project', name: 'Remove the model from the project' },
@@ -2360,6 +2381,7 @@ export const chat = {
     restoring: 'Connecting …',
     unsaved: 'Not saved yet, visible only here.',
     chatDeleted: 'This chat was deleted.',
+    linkedChatGone: 'This chat could not be opened. It may have been deleted, or you do not have access to it.',
     messageLost: 'A message could not be saved.',
   },
   error: {
@@ -2559,7 +2581,7 @@ export const chat = {
     removing: 'Removing …',
     removed: 'Removed. The note is deleted.',
     gone: 'No longer in memory.',
-    removeFailed: 'Could not be removed.',
+    removeFailed: 'Could not be removed. Please try again.',
     removeRetry: 'Try again',
     replacedNotRemovable: 'Replaced an earlier note, so it cannot be taken back here.',
     openMemory: 'Open memory',
@@ -2754,7 +2776,7 @@ export const chat = {
   copyMessage: {
     copy: 'Copy message',
     copied: 'Copied',
-    failed: 'Message could not be copied',
+    failed: 'Message could not be copied. Please try again.',
   },
   otherProjects: {
     chip: '{count, plural, one {One other project} other {# other projects}}',

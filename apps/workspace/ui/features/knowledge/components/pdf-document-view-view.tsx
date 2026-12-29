@@ -80,7 +80,7 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <PageAhead isHere={isHere} bleed={bleed}>
             {!doc && (
-              <span className="animate-in fade-in-0 fill-mode-backwards inline-flex items-center gap-2 self-start text-sm text-muted-foreground delay-700 motion-reduce:animate-none">
+              <span className="animate-in fade-in-0 fill-mode-backwards inline-flex items-center gap-2 self-start text-sm text-neutral-600 delay-700 motion-reduce:animate-none">
                 <Spinner size="sm" />
                 {t('viewer.loading')}
               </span>
@@ -172,7 +172,13 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
               be found. Over the document rather than in a row above it, so the
               row never steals the document's height. */}
           {(searchOpen || passageMissing || stageHead) && (
-            <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex flex-col items-center gap-2 px-3">
+            <div
+              data-testid="pdf-stage-head"
+              className={cn(
+                'pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center gap-2 px-3',
+                stageCorner ? 'top-14 pointer-coarse:top-17' : 'top-3',
+              )}
+            >
               {!searchOpen && !passageMissing && stageHead}
               {searchOpen && (
                 <PdfSearchBar

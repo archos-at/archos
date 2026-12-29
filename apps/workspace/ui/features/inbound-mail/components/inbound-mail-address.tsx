@@ -1,7 +1,8 @@
 'use client'
 
+import { useHeightGlide } from '@/components/motion/height-glide'
 import type { JSX, ReactNode } from 'react'
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import {
@@ -252,7 +253,7 @@ export function InboundMailAddressBlock({
   const value = address.address
   const quietFirstVisit = surface === 'never_used' && !address.lastReceivedAt && address.droppedLast30Days === 0
   return (
-    <div className="flex flex-col gap-4" data-testid="inbound-mail-address">
+    <div className="arrives flex flex-col gap-4" data-testid="inbound-mail-address">
       {/* Never used, the address is the page's one object: a white sheet on the paper. In a dialog the dialog is the sheet. */}
       <div className={cn('flex flex-col gap-4', surface === 'never_used' && 'bg-sheet rounded-surface p-4 shadow-sm')} data-testid="inbound-mail-address-panel">
         <div className="flex flex-col gap-2">
@@ -396,6 +397,17 @@ export interface InboundMailAddressDialogProps {
   client?: InboundMailAddressClient
 }
 
+/** What the dialog holds once read, in a height that follows. Its own component: the ref stands from the dialog's first frame. */
+function AddressFrame({ shown, children }: { shown: string; children: ReactNode }): JSX.Element {
+  const frame = useRef<HTMLDivElement>(null)
+  useHeightGlide(frame, shown)
+  return (
+    <div ref={frame} className="min-w-0">
+      {children}
+    </div>
+  )
+}
+
 export function InboundMailAddressDialog({ projectId, projectName, open, onOpenChange, client }: InboundMailAddressDialogProps): JSX.Element {
   const t = useTranslations(inboundMailCopy)
   const address = useInboundMailAddress(projectId, open, client)
@@ -407,17 +419,19 @@ export function InboundMailAddressDialog({ projectId, projectName, open, onOpenC
           <DialogTitle>{t('address.dialogTitle')}</DialogTitle>
           <DialogDescription data-testid="address-lead">{t('address.lead')}</DialogDescription>
         </DialogHeader>
-        {address.state.kind === 'ready' && address.state.address.state === 'active' ? (
-          <InboundMailAddressBlock
-            address={address.state.address}
-            projectId={projectId}
-            projectName={projectName}
-            surface="dialog"
-            onLeave={() => onOpenChange(false)}
-          />
-        ) : (
-          <AddressStatus state={address.state} onRetry={() => void address.reload()} onCreate={actions.create} />
-        )}
+        <AddressFrame shown={address.state.kind === 'ready' ? address.state.address.state : address.state.kind}>
+          {address.state.kind === 'ready' && address.state.address.state === 'active' ? (
+            <InboundMailAddressBlock
+              address={address.state.address}
+              projectId={projectId}
+              projectName={projectName}
+              surface="dialog"
+              onLeave={() => onOpenChange(false)}
+            />
+          ) : (
+            <AddressStatus state={address.state} onRetry={() => void address.reload()} onCreate={actions.create} />
+          )}
+        </AddressFrame>
       </DialogContent>
     </Dialog>
   )

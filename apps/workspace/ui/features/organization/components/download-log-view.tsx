@@ -16,6 +16,7 @@ import { ProjectClosedChip } from '@/components/projects/project-status'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Item, ItemList } from '@/components/ui/item'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -91,17 +92,64 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
     if (entry.scope === 'office_shelf') return t('downloadLog.place.officeShelf')
     if (entry.scope === 'session') return t('downloadLog.place.session')
     const project = entry.projectName ?? t('downloadLog.place.projectGone')
+    if (entry.serverPath) return `${project} · ${entry.serverName}: ${entry.serverPath}`
     if (!entry.folderId) return `${project} · ${t('downloadLog.place.root')}`
     if (entry.nameWithheld) return `${project} · ${t('downloadLog.place.folderWithheld')}`
     return `${project} · ${entry.folderPath ?? t('downloadLog.place.folderGone')}`
   }
+
+  const actionChip = (entry: DownloadLogEntry) => (
+    <Chip variant={entry.access === 'download' ? 'info' : 'muted'} size="sm">
+      {entry.serverPath && entry.kind === 'text' ? t('downloadLog.serverText') : t(`downloadLog.kinds.${entry.kind}`)}
+    </Chip>
+  )
+
+  const personName = (entry: DownloadLogEntry) => (
+    <>
+      {personLabel(entry)}
+      {!entry.person && <span className="text-muted-foreground block text-xs font-normal">{t('downloadLog.unknownPerson')}</span>}
+    </>
+  )
+
+  const documentName = (entry: DownloadLogEntry) => (
+    <>
+      {entry.documentName !== null ? (
+        <span className="break-words">{entry.documentName}</span>
+      ) : (
+        <span className="text-muted-foreground italic" data-testid="download-log-name-withheld">
+          {t('downloadLog.nameWithheld')}
+        </span>
+      )}
+      {entry.versionId && (
+        <span className="text-muted-foreground block text-xs font-normal">
+          {t('downloadLog.version', { id: entry.versionId.slice(0, 8) })}
+        </span>
+      )}
+    </>
+  )
+
+  const place = (entry: DownloadLogEntry) => (
+    <>
+      {placeLabel(entry)}
+      {entry.projectStatus === 'closed' && <ProjectClosedChip projectName={entry.projectName} className="ml-2" />}
+      {entry.ownList && (
+        <Chip variant="warning" size="sm" className="ml-2">
+          {t('downloadLog.place.ownList')}
+        </Chip>
+      )}
+    </>
+  )
+
+  const occurred = (entry: DownloadLogEntry) => (
+    <time dateTime={entry.occurredAt}>{formatAbsoluteTime(entry.occurredAt, locale)}</time>
+  )
 
   const filtered = Object.values(applied).some((value) => value !== '')
 
   return (
     <div className="flex flex-col gap-4" data-testid="download-log">
       <p className="text-muted-foreground max-w-2xl text-pretty text-xs leading-5">
-        {[t('downloadLog.purpose'), retentionDays !== null && t('downloadLog.retention', { days: retentionDays }), t('downloadLog.readRecorded')].filter(Boolean).join(' ')}
+        {[t('downloadLog.purpose'), retentionDays !== null && t('downloadLog.retention', { days: retentionDays }), entries?.some(({ serverPath }) => serverPath) && t('downloadLog.ofServer'), t('downloadLog.readRecorded')].filter(Boolean).join(' ')}
       </p>
 
       <form
@@ -181,10 +229,10 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
           />
         </Field>
         <div className="flex items-end gap-2">
-          <Button type="submit" disabled={loading}>
+          <Button type="submit" size="field" disabled={loading}>
             {t('downloadLog.filters.apply')}
           </Button>
-          <Button type="button" variant="ghost" onClick={reset} disabled={loading || (!filtered && JSON.stringify(draft) === JSON.stringify(NO_FILTERS))}>
+          <Button type="button" size="field" variant="ghost" onClick={reset} disabled={loading || (!filtered && JSON.stringify(draft) === JSON.stringify(NO_FILTERS))}>
             {t('downloadLog.filters.reset')}
           </Button>
         </div>
@@ -211,10 +259,25 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
           title={t('downloadLog.empty')}
           description={t('downloadLog.emptyHint')}
           data-testid="download-log-empty"
+          className="animate-arrive"
         />
       ) : (
         <>
-          <Table>
+          <ItemList as="ul" className="animate-arrive sm:hidden" data-testid="download-log-cards">
+            {entries.map((entry) => (
+              <Item as="li" key={entry.id} className="flex-col items-stretch gap-1.5 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 font-medium break-words">{documentName(entry)}</div>
+                  {actionChip(entry)}
+                </div>
+                <div className="min-w-0 text-sm break-words">{personName(entry)}</div>
+                <div className="text-muted-foreground text-xs">{occurred(entry)}</div>
+                <div className="text-muted-foreground min-w-0 text-sm break-words">{place(entry)}</div>
+              </Item>
+            ))}
+          </ItemList>
+
+          <Table className="animate-arrive max-sm:hidden">
             <TableHeader>
               <TableRow>
                 <TableHead>{t('downloadLog.columns.when')}</TableHead>
@@ -227,43 +290,11 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
             <TableBody>
               {entries.map((entry) => (
                 <TableRow key={entry.id}>
-                  <TableCell className="whitespace-nowrap">
-                    <time dateTime={entry.occurredAt}>{formatAbsoluteTime(entry.occurredAt, locale)}</time>
-                  </TableCell>
-                  <TableCell className="font-medium">
-                    {personLabel(entry)}
-                    {!entry.person && <span className="text-muted-foreground block text-xs font-normal">{t('downloadLog.unknownPerson')}</span>}
-                  </TableCell>
-                  <TableCell>
-                    <Chip variant={entry.access === 'download' ? 'info' : 'muted'} size="sm">
-                      {t(`downloadLog.kinds.${entry.kind}`)}
-                    </Chip>
-                  </TableCell>
-                  <TableCell>
-                    {entry.documentName !== null ? (
-                      <span className="break-words">{entry.documentName}</span>
-                    ) : (
-                      <span className="text-muted-foreground italic" data-testid="download-log-name-withheld">
-                        {t('downloadLog.nameWithheld')}
-                      </span>
-                    )}
-                    {entry.versionId && (
-                      <span className="text-muted-foreground block text-xs">
-                        {t('downloadLog.version', { id: entry.versionId.slice(0, 8) })}
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {placeLabel(entry)}
-                    {entry.projectStatus === 'closed' && (
-                      <ProjectClosedChip projectName={entry.projectName} className="ml-2" />
-                    )}
-                    {entry.ownList && (
-                      <Chip variant="warning" size="sm" className="ml-2">
-                        {t('downloadLog.place.ownList')}
-                      </Chip>
-                    )}
-                  </TableCell>
+                  <TableCell className="whitespace-nowrap">{occurred(entry)}</TableCell>
+                  <TableCell className="font-medium">{personName(entry)}</TableCell>
+                  <TableCell>{actionChip(entry)}</TableCell>
+                  <TableCell>{documentName(entry)}</TableCell>
+                  <TableCell className="text-muted-foreground">{place(entry)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

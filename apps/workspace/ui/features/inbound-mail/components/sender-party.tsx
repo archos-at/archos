@@ -1,5 +1,6 @@
 'use client'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -64,7 +65,7 @@ export function SenderPartyLine({ projectId, senderParty, mayAsk, onAnswered, cl
 
   if (senderParty.kind === 'party') {
     return (
-      <span className="text-muted-foreground" data-testid="mail-sender-party">
+      <span className="arrives text-muted-foreground" data-testid="mail-sender-party">
         {partyLabel(senderParty.party, locale)}
       </span>
     )
@@ -118,7 +119,7 @@ export function SenderPartyLine({ projectId, senderParty, mayAsk, onAnswered, cl
           <p className="text-muted-foreground text-xs">{t('party.loading')}</p>
         ) : (
           book.parties.length > 0 && (
-            <ul className="flex max-h-56 shrink-0 flex-col gap-1 overflow-y-auto overscroll-contain p-px" data-testid="mail-sender-party-choices">
+            <ul className="animate-arrive flex max-h-56 shrink-0 flex-col gap-1 overflow-y-auto overscroll-contain p-px" data-testid="mail-sender-party-choices">
               {book.parties.map((party) => (
                 <li key={party.id}>
                   <Button
@@ -165,9 +166,11 @@ export function SenderPartyLine({ projectId, senderParty, mayAsk, onAnswered, cl
               <SelectItem value={OTHER_ROLE}>{t('party.otherRole')}</SelectItem>
             </SelectContent>
           </Select>
-          {role === OTHER_ROLE && (
-            <Input value={otherRole} onChange={(event) => setOtherRole(event.target.value)} placeholder={t('party.otherRoleName')} aria-label={t('party.otherRoleName')} />
-          )}
+          <Arrival>
+            {role === OTHER_ROLE && (
+              <Input value={otherRole} onChange={(event) => setOtherRole(event.target.value)} placeholder={t('party.otherRoleName')} aria-label={t('party.otherRoleName')} />
+            )}
+          </Arrival>
           <Button type="submit" size="sm" disabled={!newReady || busy} data-testid="mail-sender-party-create">
             {t('party.create')}
           </Button>

@@ -49,7 +49,10 @@ export function useServerProposal<K extends ProposedChangeKind>(
   kind: K,
   onSettled?: (proposal: ProposalOfKind<K>) => void
 ): ServerProposal<K> {
-  const [read, setRead] = useState<ProposalRead<K>>({ status: 'loading' })
+  const [read, setRead] = useState<ProposalRead<K>>(() => {
+    const decided = useDecidedProposals.getState().byId[proposalId]
+    return decided && isKind(kind, decided) ? { status: 'loaded', proposal: decided } : { status: 'loading' }
+  })
   const [refused, setRefused] = useState<'apply' | 'dismiss' | null>(null)
   const proposal = read.status === 'loaded' ? read.proposal : null
   const failed = read.status === 'failed'
@@ -84,7 +87,7 @@ export function useServerProposal<K extends ProposedChangeKind>(
       (error: unknown) => {
         if (!current) return
         setFailure(error)
-        setRead({ status: 'failed', conflict: false })
+        setRead((was) => (was.status === 'loaded' && was.proposal.id === proposalId ? was : { status: 'failed', conflict: false }))
       }
     )
     return () => {

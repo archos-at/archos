@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@/test-utils'
+import { act, cleanup, render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
 import { RAIL_CHAT_LIMIT, useRailChats } from '@/components/shell/rail-chats'
@@ -50,6 +50,7 @@ const confirmEverySide = (): void => {
 
 const show = (pathname: string, { confirmed = true, lastSide }: { confirmed?: boolean; lastSide?: RailSide } = {}) => {
   if (confirmed) confirmEverySide()
+  cleanup()
   return render(
     <RailChatsProvider projectIds={['p1', 'p2']} lastSide={lastSide} pathname={pathname}>
       <Probe />
@@ -162,13 +163,27 @@ describe('RailChatsProvider', () => {
 
   test('on the chat route a row switches the store’s thread, elsewhere the link alone carries it', () => {
     show('/app/projects/p1/files')
-    captured?.onOpen?.('c4')
+    act(() => captured?.onOpen?.('c4'))
     expect(selectConversation).not.toHaveBeenCalled()
     show('/app/projects/p1/chat')
-    captured?.onOpen?.('other-project')
+    act(() => captured?.onOpen?.('other-project'))
     expect(selectConversation).not.toHaveBeenCalled()
-    captured?.onOpen?.('c4')
+    act(() => captured?.onOpen?.('c4'))
     expect(selectConversation).toHaveBeenCalledWith('c4')
+  })
+
+  test('a pressed chat is the open one at once, before its page has come, until something else is opened', () => {
+    const current = (): string[] => (captured?.items ?? []).filter((item) => item.current).map((item) => item.id)
+    show('/app/projects/p1/files')
+    act(() => captured?.onOpen?.('c4'))
+    expect(current()).toEqual(['c4'])
+    expect(captured?.chatOpen).toBe(true)
+    expect(captured?.openingPath).toBe('/app/projects/p1/chat')
+
+    act(() => useRailSide.getState().begin({ mode: 'project', projectId: 'p1', path: '/app/projects/p1/files' }))
+    expect(current()).toEqual([])
+    expect(captured?.openingPath).toBeUndefined()
+    act(() => useRailSide.getState().settle())
   })
 
   test('on a page of the office the chats of the side they came from stay, none of them open', () => {

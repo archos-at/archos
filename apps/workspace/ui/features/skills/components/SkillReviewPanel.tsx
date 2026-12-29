@@ -2,6 +2,7 @@
 
 import type { FC } from 'react'
 import { ArrowRight, Check } from 'lucide-react'
+import { ReceiptWord } from '@/components/motion/swap'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
@@ -59,34 +60,22 @@ export const SkillReviewPanel: FC<SkillReviewPanelProps> = ({
           className="h-8 px-3.5"
           data-testid="skill-review-run"
         >
-          {/* Both labels stay mounted so the button does not change width when
-              it starts working. */}
-          <span className="inline-grid justify-items-start">
-            <span
-              className={cn(
-                'col-start-1 row-start-1 inline-flex items-center gap-1.5',
-                running && 'invisible',
-              )}
-              aria-hidden={running}
-            >
-              {actionLabel}
-            </span>
-            <span
-              className={cn(
-                'col-start-1 row-start-1 inline-flex items-center gap-1.5',
-                !running && 'invisible',
-              )}
-              aria-hidden={!running}
-            >
-              <Spinner size="sm" aria-hidden />
-              {t('editor.review.running')}
-            </span>
-          </span>
+          <ReceiptWord
+            done={running}
+            word={actionLabel}
+            doneWord={
+              <span className="inline-flex items-center gap-1.5">
+                <Spinner size="sm" aria-hidden />
+                {t('editor.review.running')}
+              </span>
+            }
+          />
         </Button>
       </div>
 
       <p className="text-muted-foreground text-xs">{t('editor.review.subtitle')}</p>
 
+      <div className="flex flex-col gap-2 empty:hidden">
       {/* The verdict is stale and the author has not re-run yet: the one thing
           this panel must not do is let that pass quietly, because everything
           on screen is then about a draft that no longer exists. */}
@@ -153,6 +142,7 @@ export const SkillReviewPanel: FC<SkillReviewPanelProps> = ({
           ))}
         </ul>
       )}
+      </div>
     </section>
   )
 }

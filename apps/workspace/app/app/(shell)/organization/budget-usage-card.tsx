@@ -4,7 +4,10 @@ import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'reac
 import { Pencil } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { SaveButton } from '@/components/form/save-button'
 import { Arrival } from '@/components/motion/height-arrival'
+import { PresentRows } from '@/components/motion/presence-list'
+import { TextSwap } from '@/components/motion/text-swap'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -20,6 +23,7 @@ import {
 import { Separator } from '@/components/ui/separator'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useLocale, useTranslations } from '@/i18n'
+import { commonCopy } from '@/i18n/namespaces/common'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { LimitEditor, readLimit, type PolicyDto } from '@/features/budgets/components/limit-editor'
 import { formatDecimalInput } from '@/lib/text/parse-decimal'
@@ -30,6 +34,8 @@ import {
   useSpendFormat,
   type UsageResponse,
 } from '@/features/budgets/components/usage-overview'
+
+const NO_LIMITS = { daily: '', monthly: '' }
 
 interface MemberDto {
   id: string
@@ -58,19 +64,22 @@ const policyLimitLabel = (
 
 export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
   const t = useTranslations(organizationCopy)
+  const tCommon = useTranslations(commonCopy)
   const { locale } = useLocale()
   const [usage, setUsage] = useState<UsageResponse | null>(null)
   const [policies, setPolicies] = useState<PolicyDto[]>([])
   const [members, setMembers] = useState<MemberDto[]>([])
+  const [membersFailed, setMembersFailed] = useState(false)
   const [projects, setProjects] = useState<ProjectDto[]>([])
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const loaded = useRef(false)
 
-  const [dailyLimit, setDailyLimit] = useState('')
-  const [monthlyLimit, setMonthlyLimit] = useState('')
-  const storedLimits = useRef({ daily: '', monthly: '' })
+  const [limits, setLimits] = useState({ typed: NO_LIMITS, stored: NO_LIMITS })
+  const { daily: dailyLimit, monthly: monthlyLimit } = limits.typed
+  const limitsDirty = dailyLimit !== limits.stored.daily || monthlyLimit !== limits.stored.monthly
   const [savingLimits, setSavingLimits] = useState(false)
+  const [savedHere, setSavedHere] = useState(false)
   const [selectedProject, setSelectedProject] = useState('')
 
   const load = useCallback(async () => {
@@ -89,14 +98,17 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
       setUsage(usageBody)
       setPolicies((budgetsBody.policies ?? []).filter((policy) => policy.scope !== 'organization'))
       setProjects(budgetsBody.projects ?? [])
-      const before = storedLimits.current
       const stored = {
         daily: formatDecimalInput(budgetsBody.organization.dailyLimit, locale),
         monthly: formatDecimalInput(budgetsBody.organization.monthlyLimit, locale),
       }
-      storedLimits.current = stored
-      setDailyLimit((typed) => (typed === before.daily ? stored.daily : typed))
-      setMonthlyLimit((typed) => (typed === before.monthly ? stored.monthly : typed))
+      setLimits(({ typed, stored: before }) => ({
+        stored,
+        typed: {
+          daily: typed.daily === before.daily ? stored.daily : typed.daily,
+          monthly: typed.monthly === before.monthly ? stored.monthly : typed.monthly,
+        },
+      }))
       setLoadFailed(false)
       loaded.current = true
     } catch {
@@ -118,8 +130,13 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
         if (!res.ok) throw new Error(String(res.status))
         setMembers(((await res.json()) as { members: MemberDto[] }).members)
       })
-      .catch(() => toast.error(t('budgets.loadError')))
-  }, [isAdmin, t])
+      .catch(() => setMembersFailed(true))
+  }, [isAdmin])
+
+  const shown = usage !== null
+  useEffect(() => {
+    if (membersFailed && shown) toast.error(t('budgets.membersLoadError'))
+  }, [membersFailed, shown, t])
 
   const memberRows = useMemo(() => {
     const spendByUser = new Map((usage?.perMember ?? []).map((entry) => [entry.userId, entry]))
@@ -141,6 +158,8 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
 
   const orgDailyInput = readLimit(dailyLimit, locale)
   const orgMonthlyInput = readLimit(monthlyLimit, locale)
+  const typeLimit = (typed: Partial<typeof NO_LIMITS>) =>
+    setLimits((current) => ({ ...current, typed: { ...current.typed, ...typed } }))
 
   const saveOrgLimits = useCallback(async () => {
     const daily = readLimit(dailyLimit, locale)
@@ -162,8 +181,8 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
         return
       }
       if (!res.ok) throw new Error(String(res.status))
-      toast.success(t('budgets.limitsSaved'))
-      storedLimits.current = { daily: dailyLimit, monthly: monthlyLimit }
+      setLimits((current) => ({ ...current, stored: { daily: dailyLimit, monthly: monthlyLimit } }))
+      setSavedHere(true)
       await load()
     } catch {
       toast.error(t('budgets.limitsSaveError'))
@@ -208,8 +227,15 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
               <p className="text-muted-foreground mt-0.5 max-w-2xl text-pretty text-xs">
                 {t(onOwnKey ? 'budgets.limitsDescriptionTokens' : 'budgets.limitsDescription')}
               </p>
-              <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
-                <Field className="flex-1 sm:max-w-40">
+              <form
+                className="mt-3 flex flex-col gap-3 sm:grid sm:grid-cols-[repeat(2,minmax(0,10rem))_auto] sm:grid-rows-[repeat(3,auto)] sm:justify-start sm:gap-y-1.5"
+                noValidate
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  if (limitsDirty && !savingLimits) void saveOrgLimits()
+                }}
+              >
+                <Field className="sm:row-span-3 sm:grid sm:grid-rows-subgrid">
                   <FieldLabel htmlFor="budget-daily">
                     {t('budgets.dailyLimit', { unit: unitWord })}
                   </FieldLabel>
@@ -217,7 +243,7 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                     id="budget-daily"
                     inputMode="decimal"
                     value={dailyLimit}
-                    onChange={(e) => setDailyLimit(e.target.value)}
+                    onChange={(e) => typeLimit({ daily: e.target.value })}
                     placeholder={t('budgets.noLimitPlaceholder')}
                     aria-invalid={!orgDailyInput.ok || undefined}
                   />
@@ -225,7 +251,7 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                     {!orgDailyInput.ok && <FieldError>{t('budgets.limitInvalid')}</FieldError>}
                   </Arrival>
                 </Field>
-                <Field className="flex-1 sm:max-w-40">
+                <Field className="sm:row-span-3 sm:grid sm:grid-rows-subgrid">
                   <FieldLabel htmlFor="budget-monthly">
                     {t('budgets.monthlyLimit', { unit: unitWord })}
                   </FieldLabel>
@@ -233,7 +259,7 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                     id="budget-monthly"
                     inputMode="decimal"
                     value={monthlyLimit}
-                    onChange={(e) => setMonthlyLimit(e.target.value)}
+                    onChange={(e) => typeLimit({ monthly: e.target.value })}
                     placeholder={t('budgets.noLimitPlaceholder')}
                     aria-invalid={!orgMonthlyInput.ok || undefined}
                   />
@@ -241,14 +267,19 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                     {!orgMonthlyInput.ok && <FieldError>{t('budgets.limitInvalid')}</FieldError>}
                   </Arrival>
                 </Field>
-                <Button
-                  className="w-full sm:w-auto"
-                  onClick={() => void saveOrgLimits()}
-                  disabled={savingLimits || !orgDailyInput.ok || !orgMonthlyInput.ok}
+                <SaveButton
+                  type="submit"
+                  size="field"
+                  className="w-full sm:col-start-3 sm:row-start-2 sm:w-auto"
+                  busy={savingLimits}
+                  saved={savedHere && !limitsDirty}
+                  disabled={!limitsDirty || !orgDailyInput.ok || !orgMonthlyInput.ok}
+                  busyLabel={tCommon('states.saving')}
+                  savedLabel={tCommon('states.saved')}
                 >
                   {t('budgets.saveLimits')}
-                </Button>
-              </div>
+                </SaveButton>
+              </form>
             </div>
 
             <Separator />
@@ -291,16 +322,9 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                           )}
                         </Stat>
                         <Stat label={t('budgets.limitLabel')}>
-                          {policy ? (
-                            policyLimitLabel(
-                              policy,
-                              t('budgets.perDay'),
-                              t('budgets.perMonth'),
-                              formatBare
-                            )
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )}
+                          <TextSwap className={policy ? undefined : 'text-muted-foreground'}>
+                            {policy ? policyLimitLabel(policy, t('budgets.perDay'), t('budgets.perMonth'), formatBare) : '—'}
+                          </TextSwap>
                         </Stat>
                         <LimitEditor
                           scope="member"
@@ -355,50 +379,49 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                     unitWord={unitWord}
                     onSaved={load}
                     trigger={
-                      <Button variant="secondary" className="w-full sm:w-auto">
+                      <Button variant="secondary" size="field" className="w-full sm:w-auto">
                         {t('budgets.setLimit')}
                       </Button>
                     }
                   />
                 )}
               </div>
-              {projectPolicies.length > 0 && (
-                <ItemList as="ul" className="mt-3">
-                  {projectPolicies.map((policy) => (
-                    <Item as="li" key={policy.id} className="flex-wrap gap-x-4 gap-y-1 px-3 py-2.5">
-                      <span className="min-w-0 flex-1 truncate text-sm">
-                        {projectName(policy.subjectId)}
-                      </span>
-                      <span className="text-muted-foreground text-xs tabular-nums">
-                        {policyLimitLabel(
-                          policy,
-                          t('budgets.perDay'),
-                          t('budgets.perMonth'),
-                          formatBare
-                        )}
-                      </span>
-                      <LimitEditor
-                        scope="project"
-                        subjectId={policy.subjectId as string}
-                        subjectLabel={projectName(policy.subjectId)}
-                        current={policy}
-                        unitWord={unitWord}
-                        onSaved={load}
-                        trigger={
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            title={t('budgets.setLimit')}
-                            aria-label={`${t('budgets.setLimit')}: ${projectName(policy.subjectId)}`}
-                          >
-                            <Pencil className="text-muted-foreground size-3.5" aria-hidden />
-                          </Button>
-                        }
-                      />
-                    </Item>
-                  ))}
-                </ItemList>
-              )}
+              <Arrival>
+                {projectPolicies.length > 0 && (
+                  <ItemList as="ul" className="mt-3">
+                    <PresentRows>
+                      {projectPolicies.map((policy) => (
+                        <Item as="li" key={policy.id} className="flex-wrap gap-x-4 gap-y-1 px-3 py-2.5">
+                          <span className="min-w-0 flex-1 truncate text-sm">
+                            {projectName(policy.subjectId)}
+                          </span>
+                          <span className="text-muted-foreground text-xs tabular-nums">
+                            <TextSwap>{policyLimitLabel(policy, t('budgets.perDay'), t('budgets.perMonth'), formatBare)}</TextSwap>
+                          </span>
+                          <LimitEditor
+                            scope="project"
+                            subjectId={policy.subjectId as string}
+                            subjectLabel={projectName(policy.subjectId)}
+                            current={policy}
+                            unitWord={unitWord}
+                            onSaved={load}
+                            trigger={
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                title={t('budgets.setLimit')}
+                                aria-label={`${t('budgets.setLimit')}: ${projectName(policy.subjectId)}`}
+                              >
+                                <Pencil className="text-muted-foreground size-3.5" aria-hidden />
+                              </Button>
+                            }
+                          />
+                        </Item>
+                      ))}
+                    </PresentRows>
+                  </ItemList>
+                )}
+              </Arrival>
             </div>
           </>
         )}

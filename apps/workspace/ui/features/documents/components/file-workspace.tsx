@@ -11,6 +11,7 @@ import { pagesCopy } from '@/i18n/namespaces/pages'
 import type { FileItem, FolderItem } from '../file-types'
 import type { DocumentWireRow } from '../lib/file-item'
 import { mayChangeFile, mayWritePages, type FileShelf } from '../lib/file-shelf'
+import type { FilesBeside } from '../lib/files-beside'
 import { SearchWorkspace, ShelfSearchBack, useShelfSearchMode, type SearchSurface } from '@/features/search'
 import { activeFilterCount } from '../lib/file-filters'
 import { usePhoneLayout } from '../hooks/use-phone-layout'
@@ -87,6 +88,7 @@ export interface FileWorkspaceProps {
   initialFolderId?: string | null
   initialPhone?: boolean
   renderLevelNotice?: (level: { folderId: string | null; files: readonly FileItem[]; revision: string; reload: () => void }) => ReactNode
+  beside?: FilesBeside
 }
 
 const renderDocumentActions = (): ReactNode => <DocumentActionsTrigger />
@@ -133,6 +135,7 @@ function ShelfListing({
   initialFolderId = null,
   initialPhone = false,
   renderLevelNotice,
+  beside,
 }: FileWorkspaceProps) {
   const t = useTranslations(filesCopy)
   const tPages = useTranslations(pagesCopy)
@@ -428,7 +431,7 @@ function ShelfListing({
           level, the drained listing's once its last page is in. */}
       {renderHeader(controls, { count: shelfCount })}
 
-      {error && <UploadProblemAlert message={error} onDismiss={upload.clearError} />}
+      <Arrival>{error && <UploadProblemAlert message={error} onDismiss={upload.clearError} />}</Arrival>
 
       <div className="flex min-h-0 flex-1">
       {folderNav && <FolderTreeColumn shown={treeShown} folderNav={folderNav} shelfKey={`${shelf.source}:${shelf.projectId ?? ''}`} {...drops} />}
@@ -465,9 +468,9 @@ function ShelfListing({
         )}
 
         <div ref={levelScrollRef} className={cn('scroll-fade-bottom min-h-0 min-w-0 flex-1 overflow-y-auto', inSheet && 'pb-[env(safe-area-inset-bottom)]')}>
-          {levelNotice && <div className={cn(NOTICE_STRIP, 'pb-1')}>{levelNotice}</div>}
+          {levelNotice && <div className={cn(NOTICE_STRIP, 'pb-1 empty:hidden')}>{levelNotice}</div>}
           {canManage && !searchingNow && !sliceOpen && (
-            <div className={cn(NOTICE_STRIP, 'pb-1 empty:hidden')}>
+            <div className={cn(NOTICE_STRIP, 'arrives pb-1 empty:hidden')}>
               <RevisionSeriesNotice files={levelFiles} onChanged={reloadLevel} />
             </div>
           )}
@@ -523,6 +526,7 @@ function ShelfListing({
               rootToolsInMenu={rootToolsInMenu}
               onShowInFolder={tree.error ? undefined : showInFolder.open}
               searchFolderId={state.searchFolderId}
+              beside={beside}
               selection={{
                 active: selection.active,
                 selectedKeys: selection.selectedKeys,

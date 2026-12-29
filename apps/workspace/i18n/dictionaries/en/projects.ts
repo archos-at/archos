@@ -200,7 +200,7 @@ export const projects = {
       changes: {
         heading: 'What changes',
         readOnly: 'Files, folders, the brief and project memory become read-only.',
-        office: 'Everyone in the office can read the project and ask about it. Folders with their own access list stay restricted.',
+        office: 'Everyone in the office can read the project and ask about it, including its shared chats and everything quoted in them. Folders with their own access list stay restricted.',
         stops: 'Scheduled tasks stop running.',
         reopen: 'You can reopen it at any time.',
       },
@@ -263,7 +263,7 @@ export const projects = {
         'Only people who may edit the project memory can confirm decisions and record lessons. You can still close the project.',
       errors: {
         load: 'The project memory could not be loaded.',
-        save: 'That could not be saved.',
+        save: 'That could not be saved. Please try again.',
       },
     },
     reopenDialog: {
@@ -277,7 +277,7 @@ export const projects = {
       undo: 'Undo',
       closed: 'Project closed.',
       reopened: 'Project reopened.',
-      error: 'The project status could not be changed.',
+      error: 'The project status could not be changed. Please try again.',
       conflict: 'Someone changed the project status meanwhile. The page now shows where it stands.',
     },
   },
@@ -401,7 +401,7 @@ export const projects = {
     deleteSuccess: 'Project deleted. An organization admin can restore it until {date}.',
     deleteSuccessNoDate:
       'Project deleted. An organization admin can restore it during the grace period.',
-    deleteError: 'Failed to delete project.',
+    deleteError: 'Failed to delete project. Please try again.',
     heading: 'Danger zone',
     description:
       'Deleting a project removes its documents, chats, research history, and knowledge base everywhere. Restorable for a limited grace period, then permanently purged.',
@@ -414,8 +414,8 @@ export const projects = {
     typeToConfirm: 'Type {name} to confirm:',
   },
   recentlyDeleted: {
-    restoreSuccess: 'Restored "{name}".',
-    restoreError: 'Restore failed.',
+    restoreSuccess: 'Restored “{name}”.',
+    restoreError: 'Restore failed. Please try again.',
     heading: 'Recently deleted',
     purgeFailed: 'Purge failed — contact support',
     purgeAfter: 'Permanently purged after {date}',
@@ -497,7 +497,7 @@ export const projects = {
       dropOnlyOne: 'This slot holds one document: {name} was taken, the other files were not.',
       actionFailed: 'That did not work. Please try again.',
       bindFailed: 'The document could not be assigned.',
-      unbindFailed: 'The assignment could not be removed.',
+      unbindFailed: 'The assignment could not be removed. Please try again.',
       replaced: '{name} is no longer the {role}.',
       uploadFailed: '{name} could not be uploaded.',
       uploadedUnbound: '{name} was filed but not assigned.',
@@ -601,11 +601,10 @@ export const projects = {
         'The language model that decides who may read this note gave no usable answer, so the note is restricted to every restricted folder of the chat.',
     },
     errors: {
-      requestFailed: 'Request failed ({status})',
-      loadFailed: 'Failed to load project memory',
-      updateFailed: 'Update failed',
-      deleteFailed: 'Delete failed',
-      addFailed: 'Could not add the note',
+      loadFailed: 'The notes could not be loaded. Try again.',
+      updateFailed: 'The note was not changed. Try again.',
+      deleteFailed: 'The note was not removed. Try again.',
+      addFailed: 'The note was not added. Try again.',
       title: 'Something went wrong with project memory',
     },
     added: 'Note added.',

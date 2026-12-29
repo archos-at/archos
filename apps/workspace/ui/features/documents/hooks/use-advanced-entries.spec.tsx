@@ -26,6 +26,12 @@ describe('useAdvancedEntries', () => {
     expect(entriesOf({ source: 'office', projectId: null })).toEqual([])
   })
 
+  it('gives every entry an icon, so its label stands in the menu column of the others', () => {
+    const entries = entriesOf({ source: 'project', projectId: 'p1' }, true).filter((entry) => entry.type === 'item')
+    expect(entries).toHaveLength(2)
+    expect(entries.every((entry) => entry.icon !== undefined)).toBe(true)
+  })
+
   it('keeps sorting the top level beside it', () => {
     expect(entriesOf({ source: 'project', projectId: 'p1' }, true).map((entry) => ('id' in entry ? entry.id : entry.type))).toEqual(['label', 'open-points', 'root-sort'])
   })

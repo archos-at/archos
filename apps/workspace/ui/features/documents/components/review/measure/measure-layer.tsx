@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import type { PageSize } from '../../../hooks/use-sheet-tape'
 import { px, share } from '../../../lib/sheet-pointing'
+import { focusPages } from '../../../lib/step-key'
 import { DetectedRoomsLayer } from './detected-rooms-layer'
 import { formatOnSheet, formatProvisional, formatRounded } from '../../../lib/tape-format'
 import { spreadLabels } from './label-spread'
@@ -281,6 +282,7 @@ export function MeasureLayer({
     size.width
   )
   const onDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    focusPages(event.currentTarget)
     const at = share(event.currentTarget, event)
     const fresh = tape.points.length === 0 || tape.phase !== 'placing'
     press.current =

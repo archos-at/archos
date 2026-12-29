@@ -4,6 +4,7 @@ import { hydrateRoot } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Job } from '@/adapters/api/jobs-client'
+import { toast } from 'sonner'
 import { TASKS_POLL_MS, TasksPanel } from './tasks-panel'
 import type { TaskRunView } from '../lib/task-view'
 
@@ -185,6 +186,15 @@ function renderPanel(props: Partial<React.ComponentProps<typeof TasksPanel>> = {
 }
 
 describe('loading the lists', () => {
+  test('while the list is read, the board and the suggestions below it wait in their places', async () => {
+    renderPanel()
+    expect(screen.getByTestId('task-board-loading')).toBeInTheDocument()
+    expect(screen.getByTestId('task-suggestions-loading')).toBeInTheDocument()
+    await settle()
+    expect(screen.queryByTestId('task-suggestions-loading')).not.toBeInTheDocument()
+    expect(screen.getByTestId('task-suggestions')).toBeInTheDocument()
+  })
+
   test('a quiet poll that fails keeps the lists the reader already has', async () => {
     renderPanel()
     await settle()
@@ -485,6 +495,8 @@ describe('the task board and the page of a task', () => {
     })
     await settle()
     expect(screen.getByTestId('task-board')).toBeInTheDocument()
+    expect(toast.error).toHaveBeenCalledWith(expect.any(String), { id: 'task-gone' })
+    expect(window.location.search).toBe('')
   })
 
   test('the browser going back from a task returns to the list', async () => {

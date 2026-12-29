@@ -6,7 +6,8 @@ import * as DrawerPrimitive from '@radix-ui/react-dialog'
 import { cn } from '@/lib/utils'
 import { useBackCloses } from '@/hooks/use-back-closes'
 import { dragAway } from '@/components/ui/drag-away'
-import { OVERLAY_REDUCED, PANEL_EXIT } from '@/components/ui/overlay-motion'
+import { useOverlayLayer } from '@/components/ui/overlay-layer'
+import { OVERLAY_REDUCED, PANEL_ENTER, PANEL_EXIT } from '@/components/ui/overlay-motion'
 
 export interface SidebarDrawer {
   open: boolean
@@ -16,7 +17,7 @@ export interface SidebarDrawer {
   page: string
 }
 
-/** On a link that changes what the drawer itself shows: following it leaves the drawer open. */
+/** On a link that changes what the drawer itself shows, or opens a window over it: following it leaves the drawer open. */
 export const KEEPS_DRAWER_OPEN = { 'data-keeps-drawer-open': '' } as const
 
 export function SidebarDrawerPanel({
@@ -24,20 +25,27 @@ export function SidebarDrawerPanel({
   children,
   ...props
 }: React.ComponentProps<'div'> & { drawer: SidebarDrawer }): React.JSX.Element {
+  const scrim = useOverlayLayer<HTMLDivElement>(null)
+  const panel = React.useRef<HTMLDivElement>(null)
+  const layer = useOverlayLayer(panel)
+  const swipeShut = (event: React.TouchEvent<HTMLElement>): void => dragAway(event, 'left', () => drawer.onOpenChange(false), panel.current)
   useBackCloses(drawer.open, () => drawer.onOpenChange(false), drawer.page)
   return (
     <DrawerPrimitive.Root open={drawer.open} onOpenChange={drawer.onOpenChange}>
       <DrawerPrimitive.Portal>
         <DrawerPrimitive.Overlay
+          ref={scrim.ref}
+          onTouchStart={swipeShut}
           data-slot="sidebar-drawer-overlay"
           className={cn(
             'bg-overlay fixed inset-0 z-50 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
-            'data-[state=open]:duration-deliberate data-[state=open]:ease-entrance',
+            PANEL_ENTER,
             PANEL_EXIT,
             OVERLAY_REDUCED,
           )}
         />
         <DrawerPrimitive.Content
+          {...layer}
           aria-describedby={undefined}
           data-slot="sidebar-drawer"
           data-side="left"
@@ -45,11 +53,12 @@ export function SidebarDrawerPanel({
             event.preventDefault()
             if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
           }}
-          onTouchStart={(event) => dragAway(event, 'left', () => drawer.onOpenChange(false))}
+          onTouchStart={swipeShut}
           className={cn(
             'text-sidebar-foreground bg-sidebar fixed inset-y-0 left-0 z-50 flex outline-none! h-[var(--visual-viewport-bottom,100dvh)] w-[min(85vw,20rem)] flex-col',
-            'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:duration-deliberate data-[state=open]:ease-entrance',
+            'data-[state=open]:animate-in data-[state=closed]:animate-out',
             'pl-[env(safe-area-inset-left)] data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left',
+            PANEL_ENTER,
             PANEL_EXIT,
             OVERLAY_REDUCED,
           )}

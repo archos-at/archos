@@ -35,8 +35,6 @@ export function OfficeShelfFolderNorms({ folderId, onChanged, onRecorded, classN
     }
   }, [folderId, reads])
 
-  if (total === 0) return null
-
   const announce = (decision: FolderNormsDecision): void => {
     if (decision.action === 'keep') toast.success(t('folderNorms.kept'))
     else if (decision.done.length > 0 && onRecorded) {
@@ -66,7 +64,7 @@ export function OfficeShelfFolderNorms({ folderId, onChanged, onRecorded, classN
     }
   }
 
-  return (
+  return total > 0 ? (
     <div className={className}>
       <Alert data-testid="office-shelf-folder-norms">
         <AlertTitle className="line-clamp-none">
@@ -98,5 +96,5 @@ export function OfficeShelfFolderNorms({ folderId, onChanged, onRecorded, classN
         </AlertDescription>
       </Alert>
     </div>
-  )
+  ) : null
 }

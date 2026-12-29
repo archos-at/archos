@@ -28,7 +28,7 @@ export function SimilarRail({
 
 export function SimilarList({ children }: { children: ReactNode }): JSX.Element {
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain pb-1 pr-1">{children}</div>
+    <div className="arrives flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain pb-1 pr-1">{children}</div>
   )
 }
 

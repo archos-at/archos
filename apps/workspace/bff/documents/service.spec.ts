@@ -113,6 +113,7 @@ vi.mock('@/lib/compliance/repository', () => ({
   isCoveredByActiveHold: vi.fn().mockResolvedValue(false),
 }))
 
+vi.mock('@/lib/file-server/server-origin', () => ({ serverOriginOf: vi.fn(async () => ({ serverOrigin: null, serverLinked: false })) }))
 vi.mock('./revision-title-block', () => ({ keepCurrentTitleBlock: vi.fn().mockResolvedValue(undefined), olderTitleBlockOf: vi.fn().mockResolvedValue(null) }))
 vi.mock('./access', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./access')>()
