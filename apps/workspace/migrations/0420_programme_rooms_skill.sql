@@ -1,12 +1,12 @@
 -- 0420: the platform skill programme-rooms learns from a finished model how the office
 -- builds a kind of room, and draws every room of a room programme side by side with it.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
--- programme-rooms: 5 files, revision 3434ae1f4be3abab61a8dc25879d98a0b50a3e2e7bb62de222efb9daca76aa86
+-- programme-rooms: 5 files, revision e548df6afa616ea9cc0d57975050b5f1db66d22b9175186e0501e79ed3e7d2ff
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'programme-rooms',
   $s_f2bbbd35$Drawing the rooms of a room programme (Raumprogramm) into the model open in Archicad, all at once and to their areas? Or learning from an old project how this office builds a kind of room, its walls, windows and doors.$s_f2bbbd35$,
-  $s_fd12f1a9$# A room programme becomes rooms in Archicad
+  $s_27fc01ac$# A room programme becomes rooms in Archicad
 
 Before a design starts, somebody draws every room of the programme to its area, one by one, with the walls and windows the office always uses. This draws them all in one step, side by side in rows by group, for the architect to take up and arrange. **It does not arrange a floor plan**, and never say it did. Read `open-model` too: it says how a change to the model is proposed.
 
@@ -16,10 +16,13 @@ Before a design starts, somebody draws every room of the programme to its area, 
 // In ARCHOS's own chat
 import tools from "agent-tools"
 const read = async (input) => (await tools.call_operation({ name: "cad-read", input: { id: "<project id>", ...input } })).data.result
-const propose = async (input) => (await tools.call_operation({ name: "cad-change", input: { id: "<project id>", ...input } })).data
+const propose = async (input) => {
+  const { text } = await tools.call_operation({ name: "cad-change", input: { id: "<project id>", ...input } })
+  return { id: /Change ([0-9a-f-]{36}),/i.exec(text)?.[1] } // a proposal answers in text only
+}
 ```
 
-Through the door `read` is `(input) => tools.cad_read({ id: "<project id>", ...input })`, and `propose` the same with `tools.cad_change`.
+Through the door `read` is `(input) => tools.cad_read({ id: "<project id>", ...input })`, and `propose` is `(input) => tools.cad_change({ id: "<project id>", ...input })`.
 
 ## 1. How this office builds
 
@@ -73,9 +76,9 @@ Whatever the person corrects, run it again with the `cards` of the last run in `
 
 How many rooms with which area together, against the programme; the rooms left out; whose components they are made of. The areas are rounded up to the next centimetre of depth. Archicad may count the doorway into a room's area, so its stamp can show a little more.
 
-No rule was checked, neither daylight nor escape routes, and the proportions are the office's usual ones, not a design.$s_fd12f1a9$,
+No rule was checked, neither daylight nor escape routes, and the proportions are the office's usual ones, not a design.$s_27fc01ac$,
   $s_52e20761${"title":"A room programme becomes rooms in Archicad"}$s_52e20761$::jsonb,
-  true, 'always', '3434ae1f4be3abab61a8dc25879d98a0b50a3e2e7bb62de222efb9daca76aa86', 'migration'
+  true, 'always', 'e548df6afa616ea9cc0d57975050b5f1db66d22b9175186e0501e79ed3e7d2ff', 'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
@@ -83,7 +86,7 @@ INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha2
 SELECT "platform_skills"."id", "file"."path", "file"."content", "file"."size", "file"."sha256", "file"."is_text"
 FROM "platform_skills"
 CROSS JOIN (VALUES
-  ('SKILL.md', convert_to($f_db39efca$---
+  ('SKILL.md', convert_to($f_22be73a1$---
 name: programme-rooms
 description: Drawing the rooms of a room programme (Raumprogramm) into the model open in Archicad, all at once and to their areas? Or learning from an old project how this office builds a kind of room, its walls, windows and doors.
 metadata:
@@ -100,10 +103,13 @@ Before a design starts, somebody draws every room of the programme to its area, 
 // In ARCHOS's own chat
 import tools from "agent-tools"
 const read = async (input) => (await tools.call_operation({ name: "cad-read", input: { id: "<project id>", ...input } })).data.result
-const propose = async (input) => (await tools.call_operation({ name: "cad-change", input: { id: "<project id>", ...input } })).data
+const propose = async (input) => {
+  const { text } = await tools.call_operation({ name: "cad-change", input: { id: "<project id>", ...input } })
+  return { id: /Change ([0-9a-f-]{36}),/i.exec(text)?.[1] } // a proposal answers in text only
+}
 ```
 
-Through the door `read` is `(input) => tools.cad_read({ id: "<project id>", ...input })`, and `propose` the same with `tools.cad_change`.
+Through the door `read` is `(input) => tools.cad_read({ id: "<project id>", ...input })`, and `propose` is `(input) => tools.cad_change({ id: "<project id>", ...input })`.
 
 ## 1. How this office builds
 
@@ -158,7 +164,7 @@ Whatever the person corrects, run it again with the `cards` of the last run in `
 How many rooms with which area together, against the programme; the rooms left out; whose components they are made of. The areas are rounded up to the next centimetre of depth. Archicad may count the doorway into a room's area, so its stamp can show a little more.
 
 No rule was checked, neither daylight nor escape routes, and the proportions are the office's usual ones, not a design.
-$f_db39efca$, 'UTF8'), 5723, 'db39efca5db84b94fc6ba87686bcaf7371169b69cbb3b08b2acf9cc82e519705', true),
+$f_22be73a1$, 'UTF8'), 5868, '22be73a1242871757349438b80430c441cb4727f93e64b3d8a601ec24ac57f83', true),
   ('scripts/components.js', convert_to($f_cfbc0792$import { sampleModel } from "/workspace/skills/model-lists/scripts/sample-model.js";
 
 const NUMBER_AT_THE_END = /[\s\-_.]*\d+([.\-_/]\d+)*[a-z]?$/i;
@@ -243,7 +249,7 @@ export default async function () {
   return Object.keys(await attributes(sampleModel()));
 }
 $f_cfbc0792$, 'UTF8'), 4486, 'cfbc0792a4785366b6d3325abe8c51ab0a487ba86aa84fe36befdf550ad3ae88', true),
-  ('scripts/office-recipes.js', convert_to($f_bf82b8eb$import { sampleModel } from "/workspace/skills/model-lists/scripts/sample-model.js";
+  ('scripts/office-recipes.js', convert_to($f_da89068d$import { sampleModel } from "/workspace/skills/model-lists/scripts/sample-model.js";
 import { componentsOf, kindOf } from "/workspace/skills/programme-rooms/scripts/components.js";
 import { roomElements } from "/workspace/skills/programme-rooms/scripts/open-model.js";
 
@@ -357,7 +363,7 @@ function recipeOf(rooms, component) {
     const window = windowEdges(edges);
     const corridor = edges.filter((edge) => !window.includes(edge) && has("Door")(edge));
     const outer = window.length ? window : edges.filter((edge) => edge.outside && !corridor.includes(edge));
-    return { window: outer, corridor, sides: edges.filter((edge) => !edge.outside && !corridor.includes(edge)) };
+    return { window: outer, corridor, sides: edges.filter((edge) => !edge.outside && !outer.includes(edge) && !corridor.includes(edge)) };
   });
   const walls = Object.fromEntries(["window", "corridor", "sides"].map((role) => [role, mostUsed(sides.map((one) => one[role].map(({ wall, length }) => [component(wall), length])))]).filter(([, one]) => one));
   const sizes = rooms.map(({ area, box: [left, low, right, high] }, index) => {
@@ -396,9 +402,8 @@ function mostUsed(perRoom) {
 export default async function () {
   return officeRecipes(sampleModel());
 }
-$f_bf82b8eb$, 'UTF8'), 8772, 'bf82b8ebcc1aae56a3f817c5cd79dcd8b37dc4263d1b6e063637c91b31ed8212', true),
-  ('scripts/open-model.js', convert_to($f_94f805bf$import { KINDS } from "/workspace/skills/model-lists/scripts/read-model.js";
-import { sampleModel } from "/workspace/skills/model-lists/scripts/sample-model.js";
+$f_da89068d$, 'UTF8'), 8797, 'da89068ddb4e0903429dd93474b6d961e20a84b4c37828de0825dc8a3db5bbf9', true),
+  ('scripts/open-model.js', convert_to($f_149a64ed$import { sampleModel } from "/workspace/skills/model-lists/scripts/sample-model.js";
 
 const DETAILS_A_CALL = 500;
 const BOXES_A_CALL = 2000;
@@ -406,10 +411,20 @@ const ROWS_A_CALL = 5000;
 const FLOOR_PLAN = [{ databaseId: { guid: "d5d16dd4-093f-4674-895d-410d634d8c7e" } }];
 const millimetres = (value) => Math.round(value * 1000) / 1000;
 
-async function elementsOf(read, types) {
+async function everyPage(read, name, args, list) {
+  const found = [];
+  for (let pageToken = null, more = true; more; more = Boolean(pageToken)) {
+    const page = await read({ view: "call", name, arguments: args, ...(pageToken ? { pageToken } : {}) });
+    found.push(...page.answer[list]);
+    pageToken = page.nextPageToken;
+  }
+  return found;
+}
+
+async function elementsOf(read, filter) {
   const found = [];
   for (let total = 1; found.length < total; ) {
-    const { answer } = await read({ view: "call", name: "elements_get_element_table", arguments: { columns: [{ field: "ElementType" }], databases: FLOOR_PLAN, filter: { types }, offset: found.length, limit: ROWS_A_CALL } });
+    const { answer } = await read({ view: "call", name: "elements_get_element_table", arguments: { columns: [{ field: "ElementType" }], databases: FLOOR_PLAN, filter, offset: found.length, limit: ROWS_A_CALL } });
     total = answer.rows.length ? answer.totalRowCount : 0;
     found.push(...answer.rows);
   }
@@ -420,16 +435,16 @@ async function answersFor(read, elements, { name, list, size, more = {} }) {
   const found = [];
   for (let start = 0; start < elements.length; start += size) {
     const part = elements.slice(start, start + size);
-    const { answer } = await read({ view: "call", name, arguments: { elements: part.map(({ guid }) => ({ elementId: { guid } })), ...more } });
-    if (answer[list].length !== part.length) throw new Error(`${name} answered for ${answer[list].length} of ${part.length} elements.`);
-    found.push(...answer[list]);
+    const answers = await everyPage(read, name, { elements: part.map(({ guid }) => ({ elementId: { guid } })), ...more }, list);
+    if (answers.length !== part.length) throw new Error(`${name} answered for ${answers.length} of ${part.length} elements.`);
+    found.push(...answers);
   }
   return found;
 }
 
 /** The walls, doors, windows and rooms of the open model and nothing else, so that a whole finished project fits into one run. */
 export async function roomElements(read) {
-  const elements = await elementsOf(read, ["Wall", "Door", "Window", "Zone"]);
+  const elements = await elementsOf(read, { types: ["Wall", "Door", "Window", "Zone"] });
   const described = await answersFor(read, elements, { name: "elements_get_details_of_elements", list: "detailsOfElements", size: DETAILS_A_CALL, more: { fields: ["type", "floorIndex", "layerIndex", "details"] } });
   const known = elements.map((one, index) => ({ ...one, story: described[index]?.floorIndex ?? null, layerIndex: described[index]?.layerIndex, details: described[index]?.details })).filter(({ details }) => details && !details.error);
   const zones = known.filter(({ kind }) => kind === "Zone");
@@ -443,9 +458,9 @@ export async function roomElements(read) {
   return { elements: known, rooms };
 }
 
-/** The first free place east of everything the model has, for `origin`. */
+/** The first free place east of everything on the floor plan, its lines and drawings too, for `origin`. */
 export async function besideModel(read, distance = 10) {
-  const elements = await elementsOf(read, KINDS);
+  const elements = await elementsOf(read, {});
   const solid = await answersFor(read, elements, { name: "elements_get3_d_bounding_boxes", list: "boundingBoxes3D", size: BOXES_A_CALL });
   const onlyInPlan = elements.filter((_, index) => !solid[index]?.boundingBox3D);
   const flat = await answersFor(read, onlyInPlan, { name: "elements_get2_d_bounding_boxes", list: "boundingBoxes2D", size: BOXES_A_CALL });
@@ -459,7 +474,7 @@ export default async function () {
   const { elements, rooms } = await roomElements(sampleModel());
   return { elements: elements.length, rooms: rooms.map(({ name, area }) => ({ name, area })) };
 }
-$f_94f805bf$, 'UTF8'), 4065, '94f805bf6ab8df54946ee15bb9c42b26919ffb342f7403475f7d0ac687c4a348', true),
+$f_149a64ed$, 'UTF8'), 4340, '149a64edbfc5292bfcb22a5bfad413d4be0de00741355c0dafa6ea74024abffc', true),
   ('scripts/programme-rooms.js', convert_to($f_15fa8ef2$import { roomSteps } from "/workspace/skills/office-rooms/scripts/room.js";
 import { kindOf } from "/workspace/skills/programme-rooms/scripts/components.js";
 
@@ -595,11 +610,11 @@ export default async function () {
 $f_15fa8ef2$, 'UTF8'), 8610, '15fa8ef2610bb146c23a5cd5447720bf51c410d21f7a1e8153565044efba9558', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'programme-rooms'
-  AND "platform_skills"."revision" = '3434ae1f4be3abab61a8dc25879d98a0b50a3e2e7bb62de222efb9daca76aa86'
+  AND "platform_skills"."revision" = 'e548df6afa616ea9cc0d57975050b5f1db66d22b9175186e0501e79ed3e7d2ff'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
-WHERE "name" = 'programme-rooms' AND "created_by" = 'migration' AND "revision" = '3434ae1f4be3abab61a8dc25879d98a0b50a3e2e7bb62de222efb9daca76aa86'
+WHERE "name" = 'programme-rooms' AND "created_by" = 'migration' AND "revision" = 'e548df6afa616ea9cc0d57975050b5f1db66d22b9175186e0501e79ed3e7d2ff'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id");
