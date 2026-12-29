@@ -1,0 +1,19 @@
+file-server
+===========
+
+This program is a fork of "Filesystem MCP Server"
+(@modelcontextprotocol/server-filesystem) 2.6.0, part of the Model Context
+Protocol reference servers.
+
+    https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem
+    Copyright (c) Anthropic, PBC and the Model Context Protocol contributors.
+    Licensed under the terms in LICENSE beside this file.
+
+Taken over, and changed since:
+
+    src/folders/path-rules.ts   from path-validation.ts and path-utils.ts
+    src/folders/anchored.ts     from pinned-directory.ts and lib.ts
+
+Everything else, among it the tools, the walk, the texts and their index, was
+written for this program. The original's tools that edit, move or delete files
+are not part of it.

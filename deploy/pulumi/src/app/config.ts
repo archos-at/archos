@@ -303,6 +303,7 @@ export function frontendEnv(w: AppWiring): EnvVar[] {
     { name: "CAD_INSTALLER_WINDOWS_URL", value: cfg.cadInstallers.windowsUrl },
     { name: "CAD_INSTALLER_MACOS_URL", value: cfg.cadInstallers.macosUrl },
     { name: "CAD_RELEASE_URL", value: cfg.cadInstallers.releaseUrl },
+    { name: "FILE_SERVER_RELEASE_URL", value: cfg.fileServer.releaseUrl },
     { name: "BYOK_SECRET_BACKEND", value: cfg.auth.byokSecretBackend },
     sref("BYOK_LOCAL_KEK"),
     { name: "BYOK_ALLOW_PRIVATE_BASE_URLS", value: "false" },

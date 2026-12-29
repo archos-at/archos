@@ -88,6 +88,9 @@ export const nav: typeof en.nav = {
     'files/decisions': {
       title: 'Entscheidungen',
     },
+    'files/server': {
+      title: 'Büroserver',
+    },
   },
   filesPlaces: 'Orte der Ablage',
   projectTeam: 'Projektteam',

@@ -26,12 +26,15 @@ export function clipHighlight(text: string | null | undefined, max = HIGHLIGHT_L
   return (lastSpace > max / 2 ? cut.slice(0, lastSpace) : cut).trim()
 }
 
+/** Where a link points in a file whose address is the path itself. */
+export const locusOfAddress = (params: Pick<URLSearchParams, 'get'> | null): DocumentLocus => ({ page: parsePage(params?.get(PAGE_PARAM)), highlight: clipHighlight(params?.get(HIGHLIGHT_PARAM)) })
+
 export function readDocumentLocus(
   params: Pick<URLSearchParams, 'get'> | null | undefined,
   documentId: string
 ): DocumentLocus {
   if (!params || params.get('doc') !== documentId) return NO_LOCUS
-  return { page: parsePage(params.get(PAGE_PARAM)), highlight: clipHighlight(params.get(HIGHLIGHT_PARAM)) }
+  return locusOfAddress(params)
 }
 
 export function setDocumentLocus(params: URLSearchParams, locus: Partial<DocumentLocus>): URLSearchParams {

@@ -35,6 +35,13 @@ const uploaded = ({ sent, body }: Made): Partial<RouteCall> | null => {
   return { route: 'document-bin' }
 }
 
+/** Only what is new in the project goes to its bin: a file that was there before stays. */
+const keptFromServer = ({ body }: Made): Partial<RouteCall> | null => {
+  const documentIds = (Array.isArray(body.files) ? body.files : []).filter(isRecord).flatMap(({ status, documentId }) => (status === 'kept' ? (text(documentId) ?? []) : []))
+  if (documentIds.length === 0) return null
+  return documentIds.length === 1 ? { route: 'document-bin', input: { params: { id: documentIds[0] } } } : { route: 'document-bin-run-start', input: { body: { documentIds } } }
+}
+
 const noteWritten = ({ sent, body }: Made): Partial<RouteCall> | null => {
   const scope = text(sent.scope)
   if (body.created === false) return null
@@ -111,6 +118,9 @@ export const UNDO: NextTable = {
   'design-system-create': 'design-system-delete',
   'organization-role-create': 'organization-role-delete',
   'hold-create': 'hold-release',
+  'server-files-keep': keptFromServer,
+  'server-folder-link': ({ sent, params }) => ({ route: 'server-folder-unlink', input: { params, body: sent } }),
+  'server-folder-unlink': ({ sent, params }) => ({ route: 'server-folder-link', input: { params, body: sent } }),
 }
 
 /** What only the person takes back, and where. */

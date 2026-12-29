@@ -92,6 +92,7 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
     if (entry.scope === 'office_shelf') return t('downloadLog.place.officeShelf')
     if (entry.scope === 'session') return t('downloadLog.place.session')
     const project = entry.projectName ?? t('downloadLog.place.projectGone')
+    if (entry.serverPath) return `${project} · ${entry.serverName}: ${entry.serverPath}`
     if (!entry.folderId) return `${project} · ${t('downloadLog.place.root')}`
     if (entry.nameWithheld) return `${project} · ${t('downloadLog.place.folderWithheld')}`
     return `${project} · ${entry.folderPath ?? t('downloadLog.place.folderGone')}`
@@ -99,7 +100,7 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
 
   const actionChip = (entry: DownloadLogEntry) => (
     <Chip variant={entry.access === 'download' ? 'info' : 'muted'} size="sm">
-      {t(`downloadLog.kinds.${entry.kind}`)}
+      {entry.serverPath && entry.kind === 'text' ? t('downloadLog.serverText') : t(`downloadLog.kinds.${entry.kind}`)}
     </Chip>
   )
 
@@ -148,7 +149,7 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
   return (
     <div className="flex flex-col gap-4" data-testid="download-log">
       <p className="text-muted-foreground max-w-2xl text-pretty text-xs leading-5">
-        {[t('downloadLog.purpose'), retentionDays !== null && t('downloadLog.retention', { days: retentionDays }), t('downloadLog.readRecorded')].filter(Boolean).join(' ')}
+        {[t('downloadLog.purpose'), retentionDays !== null && t('downloadLog.retention', { days: retentionDays }), entries?.some(({ serverPath }) => serverPath) && t('downloadLog.ofServer'), t('downloadLog.readRecorded')].filter(Boolean).join(' ')}
       </p>
 
       <form

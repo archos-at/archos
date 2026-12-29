@@ -38,6 +38,8 @@ export const GLOBAL_CACHE_KEYS = Object.freeze({
     "OpenRouter's zero-data-retention endpoint list. Upstream data, same as the catalog above.",
   'cad:release':
     'The signed release of the CAD connector that CAD_RELEASE_URL names: one file for the deployment, published by our own build, the same for every office.',
+  'file-server:release':
+    'The signed release of the program for an office’s file server that FILE_SERVER_RELEASE_URL names: one file for the deployment, published by our own build, the same for every office.',
   'cad:release-rules':
     'What the platform said of versions of the CAD connector (rollout shares, versions taken back): platform rows that hold for every office alike.',
 })

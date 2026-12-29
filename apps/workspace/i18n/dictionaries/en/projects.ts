@@ -200,7 +200,7 @@ export const projects = {
       changes: {
         heading: 'What changes',
         readOnly: 'Files, folders, the brief and project memory become read-only.',
-        office: 'Everyone in the office can read the project and ask about it. Folders with their own access list stay restricted.',
+        office: 'Everyone in the office can read the project and ask about it, including its shared chats and everything quoted in them. Folders with their own access list stay restricted.',
         stops: 'Scheduled tasks stop running.',
         reopen: 'You can reopen it at any time.',
       },

@@ -529,6 +529,10 @@ export const collaboration = {
         title: 'A computer still has the old version of {productName} in Archicad: {subject}',
         body: 'It runs an older version. The new one is version {related}. What to do is in the list beside the computer. If the version waits for the office’s approval, whoever manages the office’s settings approves it. If your IT installs it, send them the ready text again: it always has the link to the newest file. This message comes once per computer and version.',
       },
+      fileServerConnectedByLink: {
+        title: '{subject} was connected with your link',
+        body: 'You can now assign its folders to projects. If you do not know this server, disconnect it.',
+      },
       storageQuotaWarning: {
         title: 'Your organization is running out of storage',
         body: '{subject} of the storage quota is in use. Once it is full, uploads will start failing — delete documents you no longer need, or ask whoever runs {productName} for you to raise the quota.',

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { holdSignedOutRequests } from './hold-signed-out-requests'
+import { setPageOwner } from './page-owner'
 import { endSignInWait, signInWait } from './sign-in-wait'
 import { SIGNED_OUT_HEADER } from './signed-out-answer'
 
@@ -20,12 +21,14 @@ function typeInto(field: HTMLInputElement, value: string): void {
 
 beforeEach(() => {
   signedIn = false
+  setPageOwner({ userId: 'user_anna', organizationId: 'org_berger' })
   server.mockClear()
   vi.stubGlobal('fetch', server)
   release = holdSignedOutRequests()
 })
 
 afterEach(() => {
+  setPageOwner(null)
   endSignInWait('signed-in')
   release()
   document.body.replaceChildren()
@@ -42,6 +45,13 @@ it('holds what a person saves while signed out, and sends the same request once 
 
   expect(await (await saving).text()).toBe('saved')
   expect(server.mock.calls.map(([, init]) => init?.body)).toEqual(['Wohnhaus', 'Wohnhaus'])
+})
+
+it('asks nobody to sign in who was not signed in on this page, whatever they click', async () => {
+  setPageOwner(null)
+  act(true)
+  expect((await window.fetch('/app/projects', { method: 'POST' })).status).toBe(401)
+  expect(isAsking()).toBe(false)
 })
 
 it('asks again when the sign-in did not bring the session back', async () => {

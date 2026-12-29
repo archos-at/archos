@@ -13,6 +13,7 @@ export const organization: typeof en.organization = {
     cad: 'Archicad & Rechner',
     models: 'Künstliche Intelligenz',
     connectors: 'Konnektoren',
+    fileServer: 'Büroserver',
     budgets: 'Nutzung & Budgets',
     storage: 'Speicher',
     screening: 'Sensible Daten',
@@ -91,6 +92,8 @@ export const organization: typeof en.organization = {
     purpose:
       'Dieses Protokoll dient der Sicherheit und der Nachvollziehbarkeit. Es ist keine Auswertung der Tätigkeit und wird nicht zur Beurteilung von Personen verwendet.',
     retention: 'Einträge werden {days} Tage aufbewahrt und danach automatisch gelöscht.',
+    ofServer: 'Von Ihrem Server steht hier jede Datei, aus der Text gezeigt oder die kopiert wurde. Wonach nur gesucht wurde, steht im Protokoll auf dem Server selbst.',
+    serverText: 'Für eine Antwort gelesen',
     readRecorded: 'Jedes Lesen dieser Seite wird im Änderungsprotokoll festgehalten: wer nachgesehen hat und mit welchen Filtern.',
     filters: {
       label: 'Download-Protokoll filtern',

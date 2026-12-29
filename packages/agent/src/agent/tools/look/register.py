@@ -91,6 +91,7 @@ _LookAsContactSheet = Annotated[
     bool, Field(description=f"Up to {PAGES_PER_CONTACT_SHEET} pages of a draft or a run's file in one image.")
 ]
 _LookedRunFile = Annotated[str, Field(description="Instead of `document`: the `stagedFileId` a run returned.")]
+_LookedRunFileName = Annotated[str, Field(description="Set by the workspace: what `run_file` is called.")]
 
 
 class LookToolConfig(FunctionBaseConfig, name="look"):
@@ -233,6 +234,7 @@ async def run_look(
     limits: Any = None,
     contact_sheet: bool = False,
     run_file: str = "",
+    run_file_name: str = "",
 ) -> list[dict] | str:
     ran = (run_file or "").strip()
     row = ActionRow(
@@ -240,7 +242,9 @@ async def run_look(
     )
     try:
         if ran:
-            result, seen = await _look_at_run_file(run_file, page, region, question, limits, contact_sheet)
+            result, seen = await _look_at_run_file(
+                run_file, page, region, question, limits, contact_sheet, name=run_file_name
+            )
         else:
             result, seen = await _run_look(document, page, region, question, limits=limits, sheet=contact_sheet)
     except BaseException:
@@ -316,11 +320,18 @@ async def _look_at_draft(
 
 
 async def _look_at_run_file(
-    run_file: str, page: int, region: list[float] | None, question: str, limits: Any, sheet: bool = False
+    run_file: str,
+    page: int,
+    region: list[float] | None,
+    question: str,
+    limits: Any,
+    sheet: bool = False,
+    *,
+    name: str = "",
 ) -> tuple[list[dict] | str, dict[str, str]]:
     roi = None if sheet else _roi(region)
     shown = list(context_of(roi)) if roi else region
-    rendered = await run_file_view(run_file, page, shown, limits=limits, tool=TOOL, contact_sheet=sheet)
+    rendered = await run_file_view(run_file, page, shown, limits=limits, tool=TOOL, contact_sheet=sheet, name=name)
     result = await _made_file_blocks(rendered, roi, region, question)
     _observe("", page, region, result, None, asked=bool((question or "").strip()), sheet=sheet)
     return result, _pages_seen(rendered)
@@ -473,9 +484,17 @@ async def look(config: LookToolConfig, _builder: Builder):
         question: _LookQuestion = "",
         contact_sheet: _LookAsContactSheet = False,
         run_file: _LookedRunFile = "",
+        run_file_name: _LookedRunFileName = "",
     ) -> list[dict] | str:
         return await run_look(
-            document, page, region, question, limits=limits, contact_sheet=contact_sheet, run_file=run_file
+            document,
+            page,
+            region,
+            question,
+            limits=limits,
+            contact_sheet=contact_sheet,
+            run_file=run_file,
+            run_file_name=run_file_name,
         )
 
     yield FunctionInfo.from_fn(_look, description=DESCRIPTION)

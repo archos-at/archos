@@ -536,6 +536,10 @@ export const collaboration: typeof en.collaboration = {
         title: 'Ein Rechner hat noch die alte Version von {productName} in Archicad: {subject}',
         body: 'Dort läuft eine ältere Version. Neu ist Version {related}. Was zu tun ist, steht in der Liste beim Rechner. Wartet die Version auf die Freigabe des Büros, gibt sie frei, wer die Einstellungen des Büros verwaltet. Installiert Ihre IT sie, schicken Sie ihr den fertigen Text noch einmal: Er hat immer den Link zur neuesten Datei. Diese Nachricht kommt einmal je Rechner und Version.',
       },
+      fileServerConnectedByLink: {
+        title: '{subject} wurde über Ihren Link verbunden',
+        body: 'Jetzt können Sie seine Ordner Projekten zuordnen. Kennen Sie diesen Server nicht, trennen Sie ihn.',
+      },
       storageQuotaWarning: {
         title: 'Der Speicherplatz Ihrer Organisation wird knapp',
         body: '{subject} des Speicherkontingents sind belegt. Sobald es voll ist, schlagen Uploads fehl – löschen Sie nicht mehr benötigte Dokumente oder bitten Sie den Betreiber Ihrer {productName}-Installation, das Kontingent zu erhöhen.',

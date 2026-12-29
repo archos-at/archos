@@ -29,6 +29,7 @@ import { BriefSliceListing } from './file-browser-slice-listing'
 import { FilingViewBar } from './filing-bar'
 import { WAITS_FOR_THE_ORDER } from './file-list-layout'
 import { FileListView } from './file-list-view'
+import { SectionLabel } from '@/components/ui/section-label'
 import { FoldersThenFiles } from './folders-then-files'
 import { LevelFolder } from './level-folder'
 import { ListingEndRoom } from './listing-end-room'
@@ -39,6 +40,7 @@ import { listingActionEntries } from './listing-action-entries'
 import { NewFolderDialog } from './new-folder-dialog'
 import { NewPageButton } from './new-page-button'
 import type { FileShelf } from '../lib/file-shelf'
+import type { FilesBeside } from '../lib/files-beside'
 import { DEFAULT_FILE_SORT, sortFiles, sortFolders, type FileSort } from '../lib/file-sort'
 import type { KnowledgeTally } from '../lib/folder-knowledge'
 import { folderRollupsOf } from '../lib/folder-rollups'
@@ -99,6 +101,7 @@ interface FileBrowserPaneProps {
   rootToolsInMenu?: boolean
   onShowInFolder?: (file: FileItem) => void
   searchFolderId?: string | null
+  beside?: FilesBeside
 }
 
 export function FileBrowserPane(props: FileBrowserPaneProps) {
@@ -151,6 +154,7 @@ function FileBrowserLevel({
   rootToolsInMenu = false,
   onShowInFolder,
   searchFolderId = null,
+  beside,
 }: FileBrowserPaneProps & { waiting: boolean }) {
   const t = useTranslations(filesCopy)
   const nav = useTranslations(navCopy)
@@ -364,7 +368,8 @@ function FileBrowserLevel({
   )
 
   const corpusEmpty = shelfEmpty ?? (searchFiles ?? files).length === 0
-  if (corpusEmpty && (folderNav?.folders ?? []).length === 0) {
+  if (corpusEmpty && (folderNav?.folders ?? []).length === 0 && !(beside && searching)) {
+    if (beside) return <p className={cn(CONTENT_MAX, 'text-muted-foreground px-4 pt-6 text-sm')} data-testid="files-beside-empty">{beside.whileEmpty}</p>
     return (
       <div key="shelf-empty" className="arrives flex h-full items-center justify-center p-8 phone:pb-32">
         <EmptyState variant="bare"
@@ -489,6 +494,8 @@ function FileBrowserLevel({
           fileCard={fileCard}
           folderTile={(folder, asRow) => folderTile(folder, asRow, true)}
           whereOf={(folderId) => place?.of(folderId)}
+          beside={searchFolderId === null ? beside?.search(query.trim()) : undefined}
+          heading={searchFolderId === null ? beside?.heading : undefined}
         />
       ) : slice ? (
         <BriefSliceListing
@@ -524,6 +531,11 @@ function FileBrowserLevel({
           className={cn(CONTENT_MAX, arrivesInPlace)}
           data-after-placeholder={atOnce}
         >
+            {beside && !currentFolderId && (
+              <SectionLabel as="h2" className="px-4 pt-6" data-testid="files-own-heading">
+                {beside.heading}
+              </SectionLabel>
+            )}
             {(orderedFiles.length > 0 || (folderNav && childFolders.length > 0)) && (
               <FileListView
                 folderRows={folderNav && childFolders.length > 0 ? childFolders.map((folder) => <Fragment key={folder.id}>{folderTile(folder, true)}</Fragment>) : undefined}
@@ -560,6 +572,7 @@ function FileBrowserLevel({
                 folderTile={(folder) => folderTile(folder, false)}
                 fileCard={fileCard}
                 foldersTestId="folder-tiles"
+                heading={currentFolderId ? undefined : beside?.heading}
               />
             </div>
             {pagingFooter}

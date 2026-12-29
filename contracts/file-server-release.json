@@ -1,0 +1,79 @@
+{
+  "about": "The signed release of the program on an office's own file server, made by apps/file-server/build/release.mjs and read by the workspace (apps/workspace/bff/file-server) and by the program itself (apps/file-server/src/update). `release.json` is the envelope; its payload is the manifest's UTF-8 JSON bytes, and the signature is ECDSA P-256 over SHA-256 of exactly those bytes in IEEE P1363 form (r||s, 64 bytes). Every `file` is a bare name beside release.json. `keys` are the pinned public keys by keyId: a key is rotated by adding one, and nothing else is ever trusted. Without a pinned key no computer ever updates itself.",
+  "schema": 1,
+  "keyId": "file-server-release-1",
+  "keys": {},
+  "kinds": [
+    "program",
+    "script",
+    "app"
+  ],
+  "systems": [
+    "windows",
+    "macos",
+    "linux"
+  ],
+  "architectures": [
+    "x64",
+    "arm64"
+  ],
+  "accepted": "A verifier accepts a manifest only if its keyId is pinned, the signature verifies over the raw payload bytes, schema is 1, version is dotted numbers, and the artifact it uses has the sha256 and byte count the manifest names once downloaded. Nothing moves a computer to a version not later than the one it runs.",
+  "artifacts": {
+    "program": "One executable for one `system` and `arch`: the program, its installer and its updater in one file. On Windows a double-click starts the setup.",
+    "script": "The line an administrator pastes downloads it: `windows` is install.ps1, `linux` is install.sh, which also serves macOS. It names the address and the sha256 of the programs of its own release.",
+    "app": "Optional, for `macos`, with the `arch` `universal`: a zip with the program as an app that opens on a double-click. The workspace offers a download for a Mac only where the release has one.",
+    "publisherKnown": "On what opens on a double-click: whether the system knows its publisher, by the certificate in a Windows program or Apple's ticket in the app. Where it is not true, the workspace says that the system warns."
+  },
+  "image": "Optional, beside `artifacts`: the full address of the container image of this version, such as `ghcr.io/owner/file-server:0.1.0.148`. The workspace writes it into the compose text for a NAS (apps/file-server/build/container/compose.yaml). A container never updates itself.",
+  "offer": {
+    "about": "The `update` of a sync response in contracts/file-server.json, or null. The workspace offers it to a server whose `version` is earlier. `url` is the address of release.json over https, `version` is the manifest's, `sha256` is over the payload bytes and `signature` is the envelope's. The program fetches the envelope, checks all three against it and the signature against its own pinned keys, then takes the `program` of its own system and architecture from beside it.",
+    "example": {
+      "version": "0.1.0.148",
+      "url": "https://downloads.example.com/file-server/0.1.0.148/release.json",
+      "sha256": "6ea288dc383c6919f9ddfb1406129ac69373d42b5fc3f988e54f4f1621b83537",
+      "signature": "XJ3NhIwD11v5TB58AHpceSmxhJui83CUzMZTUZdMDm8aRWkizvwKnc0Vo+U6XpMliD7qLRXKQmvQLxAcnnd3HQ=="
+    }
+  },
+  "example": {
+    "about": "Signed with a key made for this example and thrown away: both suites verify it with `example.keys`, which no verifier trusts otherwise.",
+    "keys": {
+      "file-server-release-example": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEjzlQNk6T4cJBIIzBIC+Ic/FO6l0d\nTA5/xANBYdqCwTyLBHZ7ia852qorMYGTu2L44pH/IsWuCc+amdtzq+poqQ==\n-----END PUBLIC KEY-----\n"
+    },
+    "envelope": {
+      "keyId": "file-server-release-example",
+      "payload": "ewogICJzY2hlbWEiOiAxLAogICJ2ZXJzaW9uIjogIjAuMS4wLjE0OCIsCiAgImNvbW1pdCI6ICI4YWZkM2Y0YTY2YzBjN2YxZTJkM2I0YTU5Njg3Nzg2OTVhNGIzYzJkIiwKICAicHVibGlzaGVkQXQiOiAiMjAyNi0xMi0yOFQxNjowMDowMFoiLAogICJhcnRpZmFjdHMiOiBbCiAgICB7CiAgICAgICJraW5kIjogInByb2dyYW0iLAogICAgICAic3lzdGVtIjogIndpbmRvd3MiLAogICAgICAiYXJjaCI6ICJ4NjQiLAogICAgICAiZmlsZSI6ICJmaWxlLXNlcnZlci13aW5kb3dzLXg2NC0wLjEuMC4xNDguZXhlIiwKICAgICAgInNoYTI1NiI6ICIzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmIiwKICAgICAgImJ5dGVzIjogOTMxMjM0NTYKICAgIH0sCiAgICB7CiAgICAgICJraW5kIjogInByb2dyYW0iLAogICAgICAic3lzdGVtIjogImxpbnV4IiwKICAgICAgImFyY2giOiAieDY0IiwKICAgICAgImZpbGUiOiAiZmlsZS1zZXJ2ZXItbGludXgteDY0LTAuMS4wLjE0OCIsCiAgICAgICJzaGEyNTYiOiAiYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMSIsCiAgICAgICJieXRlcyI6IDEyMzEyMzQ1NgogICAgfSwKICAgIHsKICAgICAgImtpbmQiOiAic2NyaXB0IiwKICAgICAgInN5c3RlbSI6ICJ3aW5kb3dzIiwKICAgICAgImZpbGUiOiAiaW5zdGFsbC0wLjEuMC4xNDgucHMxIiwKICAgICAgInNoYTI1NiI6ICI1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjIiwKICAgICAgImJ5dGVzIjogMzQ1NgogICAgfQogIF0KfQ==",
+      "signature": "XJ3NhIwD11v5TB58AHpceSmxhJui83CUzMZTUZdMDm8aRWkizvwKnc0Vo+U6XpMliD7qLRXKQmvQLxAcnnd3HQ=="
+    },
+    "manifest": {
+      "schema": 1,
+      "version": "0.1.0.148",
+      "commit": "8afd3f4a66c0c7f1e2d3b4a5968778695a4b3c2d",
+      "publishedAt": "2026-12-28T16:00:00Z",
+      "artifacts": [
+        {
+          "kind": "program",
+          "system": "windows",
+          "arch": "x64",
+          "file": "file-server-windows-x64-0.1.0.148.exe",
+          "sha256": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+          "bytes": 93123456
+        },
+        {
+          "kind": "program",
+          "system": "linux",
+          "arch": "x64",
+          "file": "file-server-linux-x64-0.1.0.148",
+          "sha256": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "bytes": 123123456
+        },
+        {
+          "kind": "script",
+          "system": "windows",
+          "file": "install-0.1.0.148.ps1",
+          "sha256": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+          "bytes": 3456
+        }
+      ]
+    }
+  }
+}

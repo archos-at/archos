@@ -74,7 +74,7 @@ const TITLED_APART: ReadonlyMap<ProjectChromeSection, string> = new Map([
   ['model', 'sections.model'],
 ])
 
-const SUBPAGES = ['files/mail', 'files/decisions'] as const
+const SUBPAGES = ['files/mail', 'files/decisions', 'files/server'] as const
 type Subpage = (typeof SUBPAGES)[number]
 const SUBPAGE_SET: ReadonlySet<string> = new Set(SUBPAGES)
 
@@ -246,7 +246,8 @@ export function ProjectSectionFrame({
   const fill = known && FILL_SECTIONS.has(segment)
   const subpage = subpageOf(pathname)
   const allFiles = files && (subpage ?? 'files/all') === 'files/all'
-  const hasFolders = allFiles || subpage === 'files/decisions'
+  const onOfficeServer = subpage === 'files/server'
+  const hasFolders = allFiles || onOfficeServer || subpage === 'files/decisions'
   const opened = files && pathname.split('/').filter(Boolean).length > 5
   const projectStep = <span className="max-w-[16rem] shrink-0 truncate" title={projectName}>{projectName}</span>
   const backLink = pageBack && (
@@ -277,7 +278,7 @@ export function ProjectSectionFrame({
             tools={actions}
             toolsPending={hasFolders && !opened}
             toolsAtEnd={actionsOnTitle}
-            places={files && !inside && (inboundMail || decisions) ? <FilesTabs projectId={projectId} inboundMail={inboundMail} decisions={decisions} pathname={pathname} /> : undefined}
+            places={files && !inside && (inboundMail || decisions) ? <FilesTabs projectId={projectId} inboundMail={inboundMail} decisions={decisions} pathname={onOfficeServer ? `/app/projects/${projectId}/files` : pathname} /> : undefined}
             placesOnPhone={!opened}
             titleStart={backLink}
           />

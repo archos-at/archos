@@ -32,6 +32,7 @@ const SOURCES: Readonly<Record<string, string>> = {
   proposedIds: 'project-check `check: cleanup`',
   resourceId: 'the list of that kind: project-list, document-list, conversation-get `view: list` or task-get `view: list`',
   ruleId: 'bim-check-get `view: list`',
+  serverId: 'organization-get `view: file-servers`',
   sourceId: 'platform-knowledge-source-status',
   subjectId: 'organization-get `view: budgets`',
   subjectUserId: 'people-list `of: shares`',

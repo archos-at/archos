@@ -36,6 +36,7 @@ vi.mock('@/lib/conversations/restricted-use-repository', () => ({
   markAnswerRestrictedUse: vi.fn(async () => undefined),
 }))
 vi.mock('@/lib/conversation-context/record', () => ({ recordDecidedAnswer: vi.fn(async () => true) }))
+vi.mock('@/lib/file-server/service', () => ({ linkedFolders: vi.fn(async () => []) }))
 vi.mock('@/lib/connectors/turn-facts', () => ({ connectorsForTurn: vi.fn(async () => []) }))
 vi.mock('@/lib/db', () => ({ getDb: vi.fn(() => ({})) }))
 vi.mock('@/lib/inbox/repository', () => ({ EVERY_INBOX_TYPE: 'every-type', countInboxBadge: vi.fn(async () => ({ pending: 3, unread: 0 })) }))
@@ -82,6 +83,7 @@ import { decisionOf, signDecision, TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE
 import { markAnswerRestrictedUse, readConversationAudience } from '@/lib/conversations/restricted-use-repository'
 import { recordDecidedAnswer } from '@/lib/conversation-context/record'
 import { connectorsForTurn } from '@/lib/connectors/turn-facts'
+import { linkedFolders } from '@/lib/file-server/service'
 import { countInboxBadge } from '@/lib/inbox/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { listConversationProposals } from '@/lib/proposals/repository'
@@ -447,15 +449,15 @@ describe('POST /api/internal/turn-context', () => {
     expect(listConversationProposals).toHaveBeenCalledWith('org_1', 's_text-conversation', 9)
   })
 
-  describe('the connectors of the chat', () => {
-    const decided = (kind: 'chat' | 'run', solo = true) => {
-      const closed = closedContext(kind, 's_text-conversation')
-      const context = { ...closed, audience: { ...closed.audience, solo }, may: { ...closed.may, workspaceRead: 'all' as const } }
-      const { header, signature } = signDecision(decisionOf(context, { organizationId: 'org_1', userId: 'user_1' }, null, Date.now()), SECRET)
-      return { ...signedHeaders(), [TURN_DECISION_HEADER]: header, [TURN_DECISION_SIGNATURE_HEADER]: signature }
-    }
-    const workspaceOf = async (headers: Record<string, string>) => (await (await call({}, headers)).json()).data.workspace as string
+  const decided = (kind: 'chat' | 'run', solo = true, workspaceRead: 'all' | 'document+projectFacts' = 'all') => {
+    const closed = closedContext(kind, 's_text-conversation')
+    const context = { ...closed, audience: { ...closed.audience, solo }, may: { ...closed.may, workspaceRead } }
+    const { header, signature } = signDecision(decisionOf(context, { organizationId: 'org_1', userId: 'user_1' }, null, Date.now()), SECRET)
+    return { ...signedHeaders(), [TURN_DECISION_HEADER]: header, [TURN_DECISION_SIGNATURE_HEADER]: signature }
+  }
+  const workspaceOf = async (headers: Record<string, string>) => (await (await call({}, headers)).json()).data.workspace as string
 
+  describe('the connectors of the chat', () => {
     beforeEach(() => {
       vi.stubEnv('REQUIRE_AUTH', 'true')
       vi.mocked(connectorsForTurn).mockResolvedValue([{ name: 'Google Drive', signedIn: true }])
@@ -478,6 +480,32 @@ describe('POST /api/internal/turn-context', () => {
 
     it('leave the turn standing when they cannot be read', async () => {
       vi.mocked(connectorsForTurn).mockRejectedValue(new Error('db down'))
+      expect(await workspaceOf(decided('chat'))).toContain('WORKSPACE v1')
+    })
+  })
+
+  describe('the folders on the office’s server', () => {
+    const folder = { path: '/server/2024 Lindengasse', connected: true, problem: null }
+
+    beforeEach(() => {
+      vi.stubEnv('REQUIRE_AUTH', 'true')
+      vi.mocked(linkedFolders).mockReset().mockResolvedValue([folder] as never)
+      vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue({ ...SESSION, featureFlags: ['file-server'] })
+    })
+
+    it('are named in a chat only the asker reads', async () => {
+      expect(await workspaceOf(decided('chat'))).toContain(folder.path)
+    })
+
+    it('are not read for a shared chat or an office without the feature', async () => {
+      expect(await workspaceOf(decided('chat', false, 'document+projectFacts'))).not.toContain('/server/')
+      vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue({ ...SESSION, featureFlags: [] })
+      expect(await workspaceOf(decided('chat'))).not.toContain('/server/')
+      expect(linkedFolders).not.toHaveBeenCalled()
+    })
+
+    it('leave the turn standing when they cannot be read', async () => {
+      vi.mocked(linkedFolders).mockRejectedValue(new Error('db down'))
       expect(await workspaceOf(decided('chat'))).toContain('WORKSPACE v1')
     })
   })

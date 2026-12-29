@@ -17,6 +17,7 @@ import { ViewDetails } from './view-details'
 import { SidePanelPresence } from '@/components/motion/side-panel-presence'
 import { ChangePanel } from './change-panel'
 import { OpeningLine } from './opening-line'
+import { ServerNewerLine } from './server-newer-line'
 import { ViewHeader } from './view-header'
 import { ViewPlan } from './view-plan'
 import { useViewRound } from './view-round'
@@ -79,6 +80,7 @@ function VersionView({ placeLabel, cameFrom, steps, onStep, ref, ...props }: Doc
       />
       <OpeningLine />
       <ViewStatus state={state} />
+      <ServerNewerLine state={state} />
       <ViewDownloadFailure state={state} />
       <div className="relative flex min-h-0 flex-1">
         <ViewPlan state={state} meeting={round.meeting} fileMenu={fileMenu.entries} />

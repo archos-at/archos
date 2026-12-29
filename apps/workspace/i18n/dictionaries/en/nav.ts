@@ -86,6 +86,9 @@ export const nav = {
     'files/decisions': {
       title: 'Decisions',
     },
+    'files/server': {
+      title: 'Office server',
+    },
   },
   filesPlaces: 'Document places',
   projectTeam: 'Project team',

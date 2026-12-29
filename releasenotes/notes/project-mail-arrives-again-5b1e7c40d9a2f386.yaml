@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-29
+fixes:
+  - >
+    E-mail sent to a project's address appears in the E-Mail-Eingang within a
+    minute again. Since the update of 25 December it could arrive hours late,
+    without its text and its attachments.

@@ -12,6 +12,7 @@ vi.mock('./version-repository', () => ({
   latestRoundOf: vi.fn(),
   listDocumentVersionSummaries: vi.fn(async () => []),
 }))
+vi.mock('@/lib/file-server/server-origin', () => ({ serverOriginOf: vi.fn(async () => ({ serverOrigin: null, serverLinked: false })) }))
 vi.mock('@/lib/sheets/service', () => ({ countDrawingPages: vi.fn(async () => 0) }))
 vi.mock('./shown-revision-links', () => ({ loadShownRevisionLinks: vi.fn(async () => new Map()) }))
 vi.mock('./sheet-revisions-repository', () => ({ listIssuedRevisionStates: vi.fn(async () => []) }))
