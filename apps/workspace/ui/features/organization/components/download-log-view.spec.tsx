@@ -71,7 +71,9 @@ describe('DownloadLogView', () => {
     stubApi(() => page([entry(1, { documentId: null, folderId: null, folderPath: null, serverName: 'SRV-BUERO', serverPath: 'Projekte/2024_017/Plan 1.pdf' })]))
     render(<DownloadLogView people={PEOPLE} />)
 
-    expect(await screen.findByText('Wohnbau Nord · SRV-BUERO: Projekte/2024_017/Plan 1.pdf')).toBeInTheDocument()
+    const where = 'Wohnbau Nord · SRV-BUERO: Projekte/2024_017/Plan 1.pdf'
+    expect(within(await screen.findByRole('table')).getByText(where)).toBeInTheDocument()
+    expect(within(screen.getByTestId('download-log-cards')).getByText(where)).toBeInTheDocument()
   })
 
   it('lists who, what, which document and where, and flags a folder with its own list', async () => {
