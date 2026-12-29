@@ -5,7 +5,7 @@ import { Toaster as Sonner, type ToasterProps } from 'sonner'
 
 const TOAST_DURATION_MS = 4000
 const TOAST_WIDTH = '25rem'
-const UNDER_THE_TOP = { top: 'var(--toast-top)' }
+const UNDER_THE_TOP = { top: 'var(--toast-top, 0.5rem)' }
 const UNDER_THE_BAR_OF_A_PHONE_AND_ANY_TITLE_BAR = [
   '[--toast-top:calc(max(0.5rem,env(safe-area-inset-top))+3.5rem)]',
   'md:[--toast-top:max(0.5rem,env(safe-area-inset-top))]',

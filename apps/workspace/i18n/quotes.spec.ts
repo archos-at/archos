@@ -14,8 +14,8 @@ function strings(node: unknown, path = ''): [string, string][] {
   return []
 }
 
-/** Page starters and templates are Markdown and diagram source, where a straight quote is syntax. */
-const SOURCE_TEXT = /^pages\.(starters|templates)\./
+/** Markdown, diagram, shell and compose file source, where a straight quote is syntax. */
+const SOURCE_TEXT = /^(pages\.(starters|templates)\.|fileServer\.connect\.(nasNotes|invited\.log)\.)/
 
 const offenders = (source: unknown, wrong: RegExp): string[] =>
   strings(source)

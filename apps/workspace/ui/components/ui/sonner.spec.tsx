@@ -18,8 +18,8 @@ describe('where a message stands', () => {
     expect(stands).toHaveAttribute('data-y-position', 'top')
     expect(stands).toHaveAttribute('data-x-position', 'center')
     expect(stands.style.getPropertyValue('--width')).toBe('25rem')
-    expect(stands.style.getPropertyValue('--offset-top')).toBe('var(--toast-top)')
-    expect(stands.style.getPropertyValue('--mobile-offset-top')).toBe('var(--toast-top)')
+    expect(stands.style.getPropertyValue('--offset-top')).toBe('var(--toast-top, 0.5rem)')
+    expect(stands.style.getPropertyValue('--mobile-offset-top')).toBe('var(--toast-top, 0.5rem)')
     expect(stands.className).toContain('safe-area-inset-top))+3.5rem)]')
   })
 
