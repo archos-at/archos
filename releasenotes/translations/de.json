@@ -3080,6 +3080,10 @@
     "de": "ARCHOS öffnet jetzt einen neuen Chat in dem Bereich, in dem Sie zuletzt gearbeitet haben – in einem Projekt oder Ihrem eigenen Bereich. Jedes Projekt finden Sie in der „Projektübersicht“, einem Fenster über der aktuellen Seite, das Sie über „Übersicht“ in der Projektauswahl öffnen."
   },
   {
+    "en": "ARCHOS now reads a web page whose link you send in the chat, and the pages linked there. Files behind a sign-in still have to be downloaded by you.",
+    "de": "ARCHOS liest jetzt eine Webseite, deren Link Sie im Chat senden, sowie die dort verlinkten Seiten. Dateien hinter einem Login müssen Sie weiterhin selbst herunterladen."
+  },
+  {
     "en": "ARCHOS now takes the newest edition of the official address register as soon as it is published. Until now it used the edition before, so an address assigned in the last half year could be missing.",
     "de": "ARCHOS verwendet ab sofort die neueste Ausgabe des offiziellen Adressregisters, sobald sie veröffentlicht wird. Bisher wurde die vorherige Ausgabe verwendet, sodass eine Adresse fehlen konnte, die in den letzten sechs Monaten vergeben wurde."
   },
@@ -8726,6 +8730,10 @@
   {
     "en": "Selecting files works the way it does on your computer: Esc clears the selection, Ctrl+A (Cmd+A on a Mac) selects every file in the folder, and a click on an empty spot clears it. With a file open, Ctrl-click on a second one selects both.",
     "de": "Dateien auswählen funktioniert wie auf Ihrem Computer: Esc hebt die Auswahl auf, Strg+A (Cmd+A auf dem Mac) wählt alle Dateien im Ordner aus und ein Klick auf eine freie Stelle hebt die Auswahl auf. Bei geöffneter Datei wählen Sie mit Strg-Klick auf eine zweite Datei beide aus."
+  },
+  {
+    "en": "Send ARCHOS the link to a competition or tender: it fetches the documents into your project once you agree, and draws up the room programme with areas, deadlines and binding rules, each line with its source, also as Excel. Sums that do not add up and areas that are missing come back as open points.",
+    "de": "Senden Sie ARCHOS den Link zu einem Wettbewerb oder einer Ausschreibung: Sobald Sie zustimmen, lädt ARCHOS die Unterlagen in Ihr Projekt und erstellt das Raumprogramm mit Flächen, Terminen und verbindlichen Vorgaben – jede Zeile mit Quelle, auch als Excel. Unstimmige Summen und fehlende Flächen werden als offene Punkte ausgewiesen."
   },
   {
     "en": "Send a draft back with Änderungen anfordern and Piloti revises it from your reason, producing the next version of the same document rather than a second one.",
