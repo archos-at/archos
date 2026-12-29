@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type JSX } from 'react'
 import { ChevronRight, Ellipsis, History, Paperclip } from 'lucide-react'
+import { GlyphSwap } from '@/components/motion/swap'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
@@ -69,9 +70,11 @@ export function DecisionPage({
   }
   const around = [...links.map(({ role, link }) => ({ role, link: { ...link, appliesTo: null } })), ...beside]
   return (
-    <article className="flex max-w-2xl min-w-0 flex-col" aria-labelledby="decision-heading" data-testid="decision-page" data-decision={decision.id}>
+    <article className="arrives flex max-w-2xl min-w-0 flex-col" aria-labelledby="decision-heading" data-testid="decision-page" data-decision={decision.id}>
       <p className="flex items-center gap-2 text-[15px] font-medium" data-testid="decision-standing">
-        <StandingGlyph standing={decision.standing} />
+        <GlyphSwap name={decision.standing}>
+          <StandingGlyph standing={decision.standing} />
+        </GlyphSwap>
         {t(`page.${decision.standing}`)}
         {decision.internal && <span className="text-muted-foreground font-normal">{t('mark.internal')}</span>}
       </p>

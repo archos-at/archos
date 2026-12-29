@@ -13,6 +13,7 @@ import type { AnswerOnPlan } from '@/shared/cards/answer-places'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { useElementSize, type ElementSize } from '../../hooks/use-element-size'
 import { box, onPage, pointIn } from '../../lib/review-overlay-geometry'
+import { focusPages } from '../../lib/step-key'
 import { REVISIONS_LOADING, type PlanAnswerOptions } from './plan-answer'
 import type { ViewLayout } from './view-layout'
 
@@ -233,6 +234,7 @@ function usePaperDrag(
       const start = pointIn(surface, event)
       if (!start) return
       event.preventDefault()
+      focusPages(surface)
       let current: Drag = { x0: start.x, y0: start.y, x1: start.x, y1: start.y }
       const move = (next: PointerEvent) => {
         const point = pointIn(surface, next)

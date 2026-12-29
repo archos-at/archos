@@ -224,6 +224,10 @@ vi.mock('@ifc-lite/renderer', () => ({
     render(): void {
       canvas.frames += 1
     }
+    renderWithResult(): boolean {
+      this.render()
+      return true
+    }
     destroy(): void {}
     async pick() {
       return canvas.pickHit

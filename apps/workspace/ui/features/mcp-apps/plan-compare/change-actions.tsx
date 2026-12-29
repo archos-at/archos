@@ -1,8 +1,9 @@
 'use client'
 
 import { useRef, type KeyboardEvent } from 'react'
-import { Check, MapPin } from 'lucide-react'
+import { MapPin } from 'lucide-react'
 import { Arrival } from '@/components/motion/height-arrival'
+import { ReceiptGlyph } from '@/components/motion/swap'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslations } from '@/i18n'
@@ -92,7 +93,9 @@ export function ChangeActions({ note: { body, step, isAsked }, onNote, app, chan
       <AskAbout app={app} asked={isAsked} onAsked={() => onNote({ isAsked: true })} question={t('planCompare.askAbout', { number, name, page, label: change.label })} />
       {presses && (
         <Button variant="secondary" size="sm" data-testid="plan-compare-point" disabled={step === 'kept'} onClick={() => onNote({ body: change.label })}>
-          {step === 'kept' ? <Check aria-hidden /> : <MapPin aria-hidden />}
+          <ReceiptGlyph done={step === 'kept'}>
+            <MapPin aria-hidden />
+          </ReceiptGlyph>
           {t(step === 'kept' ? 'planCompare.kept' : 'planCompare.keep')}
         </Button>
       )}

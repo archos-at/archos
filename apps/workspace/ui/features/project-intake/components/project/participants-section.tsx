@@ -82,12 +82,13 @@ export function ParticipantsSection({ projectId, client, peopleRecord, roster, l
       <StepCard title={t('people.label')} data-testid="project-step-people">
         {loading ? (
           <div role="status" aria-label={t('people.loading')}>
-            {[0, 1, 2].map((index) => (
-              <StepCardRow key={index}>
-                <Skeleton className="size-8 rounded-full" />
-                <Skeleton className="h-8 flex-1" />
-              </StepCardRow>
-            ))}
+            <StepCardRow>
+              <Skeleton className="size-8 rounded-full" />
+              <Skeleton className="h-8 flex-1" />
+            </StepCardRow>
+            <StepCardRow className="py-3.5">
+              <Skeleton className="h-[34px] w-40 pointer-coarse:h-11" />
+            </StepCardRow>
           </div>
         ) : (
           <StepCardRow className="flex-wrap justify-between">

@@ -22,6 +22,8 @@ export const CopyHereContext = createContext<CopyHere | null>(null)
 
 const HERE = 'here'
 
+const STEADY_LIST = 'max-h-[min(55dvh,26rem)] min-h-[min(25dvh,11rem)]'
+
 export interface CopyPickerSheetProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -100,7 +102,9 @@ function CopyPickerBody({ destinations, pagesOnly, onPick }: Pick<CopyPickerShee
     return (
       <div className="flex flex-col gap-3">
         {switcher}
-        {chosen === HERE && <FolderPickerList destinations={destinations} onPick={(folderId, label) => onPick(folderId, label)} />}
+        {chosen === HERE && (
+          <FolderPickerList listClassName={switcher ? STEADY_LIST : undefined} destinations={destinations} onPick={(folderId, label) => onPick(folderId, label)} />
+        )}
       </div>
     )
   }
@@ -114,6 +118,7 @@ function CopyPickerBody({ destinations, pagesOnly, onPick }: Pick<CopyPickerShee
         <FolderCreateContext.Provider value={shelf.loading || takesPagesOnly(option) ? null : shelf.folderCreate}>
           <FolderPickerList
             key={chosen}
+            listClassName={STEADY_LIST}
             destinations={shelfDestinations}
             pending={shelf.loading}
             canPick={shelf.folderCreate.mayCreateIn}

@@ -45,10 +45,11 @@ function FieldShell({ label, description, required, className, htmlFor, errors, 
         </FieldLabel>
       )}
       {children}
-      {description && messages.length === 0 && <FieldDescription>{description}</FieldDescription>}
-      <Arrival>
-        {messages.length > 0 && <FieldError>{messages[0]}</FieldError>}
-      </Arrival>
+      {description ? (
+        messages.length > 0 ? <FieldError>{messages[0]}</FieldError> : <FieldDescription>{description}</FieldDescription>
+      ) : (
+        <Arrival>{messages.length > 0 && <FieldError>{messages[0]}</FieldError>}</Arrival>
+      )}
     </Field>
   )
 }

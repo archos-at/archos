@@ -19,14 +19,14 @@ interface LookSaveBarProps {
   saving: boolean
   onShow: () => void
   onDiscard: () => void
-  onSave: () => void
+  form: string
   onTakeTheirs: () => void
   onSaveOver: () => void
 }
 
 /** What is not saved yet, and in the same place why it cannot be. */
 export function LookSaveBar(props: LookSaveBarProps): JSX.Element {
-  const { overtaken, marked, unplaced, blocked, refused, saving, onShow, onDiscard, onSave, onTakeTheirs, onSaveOver } = props
+  const { overtaken, marked, unplaced, blocked, refused, saving, onShow, onDiscard, form, onTakeTheirs, onSaveOver } = props
   const t = useTranslations(designSystemsCopy)
   if (overtaken)
     return (
@@ -74,7 +74,7 @@ export function LookSaveBar(props: LookSaveBarProps): JSX.Element {
       <Button data-attr="appearance-draft-discard" variant="ghost" disabled={saving} onClick={onDiscard}>
         {t('discard')}
       </Button>
-      <BusyButton data-attr="appearance-draft-save" className="max-sm:flex-1" busy={saving} busyLabel={t('saving')} disabled={blocked} onClick={onSave}>
+      <BusyButton data-attr="appearance-draft-save" className="max-sm:flex-1" busy={saving} busyLabel={t('saving')} disabled={blocked} type="submit" form={form}>
         {t('save')}
       </BusyButton>
     </Bar>
@@ -84,7 +84,7 @@ export function LookSaveBar(props: LookSaveBarProps): JSX.Element {
 function Bar({ said, stacked = true, children }: { said: ReactNode; stacked?: boolean; children: ReactNode }): JSX.Element {
   return (
     <div
-      className="arrives bg-sheet sticky bottom-2 z-20 flex flex-wrap items-center justify-end gap-2 rounded-lg p-2 shadow-md sm:bottom-4 sm:gap-3 sm:p-3"
+      className="bg-sheet flex flex-wrap items-center justify-end gap-2 rounded-lg p-2 shadow-md sm:gap-3 sm:p-3"
       data-testid="design-system-save-bar"
     >
       {said}

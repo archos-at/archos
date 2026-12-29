@@ -361,6 +361,7 @@ export function documentActionEntries({
       id: 'rename',
       label: labels.rename,
       icon: Pencil,
+      shortcut: 'rename',
       onSelect: onRename,
       testId: 'document-action-rename',
     })
@@ -460,6 +461,7 @@ export function documentActionEntries({
       label: labels.delete,
       icon: Trash2,
       variant: 'destructive',
+      shortcut: 'delete',
       onSelect: onDelete,
       testId: 'document-action-delete',
     })

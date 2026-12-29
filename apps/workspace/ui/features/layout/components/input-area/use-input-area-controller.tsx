@@ -10,12 +10,7 @@ import {
   useMemo,
   useId,
 } from 'react'
-import {
-  motionQuick,
-  motionQuickExit,
-  useIconSwapTransition,
-  useMotionToken,
-} from '@/components/motion'
+import { useIconSwapTransition } from '@/components/motion'
 import { useWebSocketChat, useIsCurrentSessionBusy } from '@/features/chat'
 import { useAgentQuestions } from '@/features/chat/agent-questions'
 import { useChatStore } from '@/features/chat/store'
@@ -209,8 +204,6 @@ export function useInputAreaController({
     sendControlSwappedAtRef.current = performance.now()
   }, [showStop])
   const { enter: glyphEnter, exit: glyphExit } = useIconSwapTransition()
-  const holdEnter = useMotionToken(motionQuick)
-  const holdExit = useMotionToken(motionQuickExit)
 
   const otherPersonsTurn = useTurnActor(canCollaborate ? currentSessionId : null)
 
@@ -610,8 +603,6 @@ export function useInputAreaController({
     sendGlyph,
     glyphEnter,
     glyphExit,
-    holdEnter,
-    holdExit,
     isDisabledByAuth,
     cannotContribute,
     disabled,

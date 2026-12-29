@@ -13,6 +13,7 @@ import { walkPosition } from '../../lib/proposal-walk'
 import { peerSide } from '../../lib/review-peers'
 import { peerSelections } from '../../lib/review-peer-state'
 import { ReviewPageLayer } from './review-page-layer'
+import { ReviewStageContext } from './review-stage'
 import { ballGroups } from '../../lib/review-balls'
 import { fixedStore } from '@/features/realtime/use-channel'
 
@@ -371,5 +372,25 @@ describe('the changes lens on the sheet', () => {
       expect(screen.getByTestId('plan-tag-dot').style.backgroundColor).toBe(pin(1).style.borderColor)
       expect(screen.getByTestId('plan-tag-leader').style.width).toBe('25px')
     })
+  })
+})
+
+describe('a note card on the sheet', () => {
+  const opened = (rail: number | undefined) => {
+    const review = { ...reviewWith([], [{ ...MARK, id: 'ann_card' }]), selectedId: 'ann_card', listed: [] }
+    render(
+      <ReviewStageContext.Provider value={() => ({ top: 0, bottom: 600, right: rail })}>
+        <ReviewPageLayer page={1} review={review} focused renderThread={(anchor) => <p data-testid="card">{anchor.placement}</p>} />
+      </ReviewStageContext.Provider>
+    )
+    return screen.getByTestId('card').textContent
+  }
+
+  it('opens away from the tool rail when its own side would reach under it', () => {
+    expect(opened(640)).toBe('below')
+  })
+
+  it('keeps the side it has the room for where no rail stands', () => {
+    expect(opened(undefined)).toBe('right')
   })
 })

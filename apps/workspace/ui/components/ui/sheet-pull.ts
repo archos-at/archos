@@ -11,8 +11,11 @@ export const SHEET_DISMISS_VELOCITY_PX_S = 600
 
 const FLICK_WINDOW_MS = 80
 
+const RETURN_VELOCITY_PX_S = 150
+
+/** The last movement decides: pulled far and then pushed back, a sheet stays. */
 export function pullDismisses(offset: number, velocity: number): boolean {
-  return offset > SHEET_DISMISS_DISTANCE_PX || velocity > SHEET_DISMISS_VELOCITY_PX_S
+  return velocity > SHEET_DISMISS_VELOCITY_PX_S || (offset > SHEET_DISMISS_DISTANCE_PX && velocity > -RETURN_VELOCITY_PX_S)
 }
 
 interface Pull {

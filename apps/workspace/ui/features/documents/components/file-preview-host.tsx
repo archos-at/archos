@@ -7,7 +7,8 @@ import { findRovingItem, rovingKey } from '../hooks/use-roving-focus'
 import type { JSX } from 'react'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
-import { asWebAnimation, motionQuick, prefersReducedMotion } from '@/components/motion'
+import { fadeInPlace } from '@/components/motion'
+import { fadeOutTakenAway, lastSightOf, type LastSight } from '@/components/motion/lingering'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { navCopy } from '@/i18n/namespaces/nav'
@@ -20,6 +21,7 @@ import { DockedSplit } from '@/components/ui/docked-split'
 import { ringForKeys } from '@/components/ui/overlay-focus'
 import { usePageBox } from '../hooks/use-page-box'
 import { useCameFrom } from '../hooks/use-page-trail'
+import { useStageHold } from '../hooks/use-stage-hold'
 import { useSettlingRefresh } from '../hooks/use-settling-refresh'
 import { useTabTitle } from '../hooks/use-tab-title'
 import { useNewPageOpening } from '../pages/lib/new-page-opening'
@@ -142,13 +144,22 @@ export function FilePreviewHost({
   useLayoutEffect(() => {
     const panel = panelRef.current
     const main = document.getElementById('main-content')
-    if (!onPage || !panel || !main) return
+    const place = panel?.parentElement
+    if (!onPage || !panel || !main || !place) return
     const uncover = coverPageBehind(panel, main)
+    let lastSight: LastSight | null = null
+    const unfollow = useFilePreviewStore.subscribe(({ file: open }) => {
+      if (!open) lastSight = lastSightOf(panel)
+    })
     return () => {
+      unfollow()
       uncover()
-      if (!prefersReducedMotion()) main.animate?.([{ opacity: 0 }, {}], asWebAnimation(motionQuick))
+      if (panel.isConnected) fadeInPlace(main)
+      else if (lastSight) fadeOutTakenAway(lastSight, place)
     }
   }, [onPage])
+
+  useStageHold(panelRef, onPage ? fileId : null)
 
   const fillsScreen = onPage && isMobile
   useFitToVisualViewport(fillsScreen ? shownPanel : null)
@@ -223,17 +234,20 @@ export function FilePreviewHost({
     else el.removeAttribute('inert')
   }, [parked])
 
+  // Focus can fall to the body, as when the menu that opened the file takes it along.
   useEffect(() => {
-    if (!peeking) return
+    if (!peeking && !onPage) return
     const onKeyDown = (event: globalThis.KeyboardEvent): void => {
       if (event.key !== 'Escape' || event.defaultPrevented || typing(event.target)) return
       const isNowhere = event.target === document.body
-      if (!isNowhere && !(event.target instanceof Element && event.target.closest('[data-shows-beside]'))) return
-      dismissPeek(hide)
+      const fromItsCard = peeking && event.target instanceof Element && event.target.closest('[data-shows-beside]')
+      if (!isNowhere && !fromItsCard) return
+      if (onPage) closePage()
+      else dismissPeek(hide)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [peeking, hide])
+  }, [peeking, onPage, closePage, hide])
 
   const refreshStatus = useCallback(async () => {
     const id = fileId

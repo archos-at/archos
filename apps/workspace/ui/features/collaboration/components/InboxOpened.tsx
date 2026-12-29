@@ -115,8 +115,17 @@ export function InboxOpened({
 
   return (
     <article className="flex min-h-full min-w-0 flex-col" data-testid="inbox-opened-entry" data-type={item.type}>
-      {loading && <Skeleton className="h-[44svh] w-full rounded-none" />}
-      {showsPlace && <InboxMarkPlace mark={mark} documentName={item.subject ?? ''} href={href} />}
+      <div className="shrink-0">
+        {loading ? (
+          <Skeleton className="h-[44svh] w-full rounded-none" />
+        ) : (
+          showsPlace && (
+            <div className="arrives">
+              <InboxMarkPlace mark={mark} documentName={item.subject ?? ''} href={href} />
+            </div>
+          )
+        )}
+      </div>
       <div className="flex max-w-3xl flex-1 flex-col gap-6 px-5 py-6 md:px-10 md:py-8">
         <header className="flex flex-col gap-2">
           <div className="flex min-h-8 items-center justify-between gap-3">
@@ -143,9 +152,9 @@ export function InboxOpened({
         <div className="flex flex-col gap-5 empty:hidden" data-testid="inbox-opened-body">
           {quoted && <p className="whitespace-pre-line leading-relaxed">{quoted}</p>}
           {showBody && <p className="leading-relaxed">{body}</p>}
-          {failed && <p className="text-muted-foreground">{t('inbox.page.markFailed')}</p>}
+          {failed && <p className="arrives text-muted-foreground">{t('inbox.page.markFailed')}</p>}
           {mark && href && !showsPlace && <InboxMarkPlace mark={mark} documentName={item.subject ?? ''} href={href} />}
-          {mark && <InboxMarkThread mark={mark} viewerId={viewerId} />}
+          {mark && mark.replies.length > 0 && <InboxMarkThread mark={mark} viewerId={viewerId} />}
           {answerHere && mark && (
             <Composer
               key={mark.id}

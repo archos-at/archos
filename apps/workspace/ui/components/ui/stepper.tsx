@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import { Check } from 'lucide-react'
 
+import { GlyphSwap } from '@/components/motion/swap'
 import { cn } from '@/lib/utils'
 
 export interface StepperStep {
@@ -52,7 +53,7 @@ export function Stepper({
                 <span
                   aria-hidden
                   className={cn(
-                    'h-px flex-1 rounded-none',
+                    'h-px flex-1 rounded-none transition-colors duration-base ease-out motion-reduce:transition-none',
                     index === 0 ? 'opacity-0' : done || active ? 'bg-primary' : 'bg-border',
                   )}
                 />
@@ -75,12 +76,14 @@ export function Stepper({
                     reachable ? 'cursor-pointer' : 'cursor-default',
                   )}
                 >
-                  {done ? <Check className="size-3.5" aria-hidden /> : index + 1}
+                  <GlyphSwap name={done ? 'done' : 'number'}>
+                    {done ? <Check className="size-3.5" aria-hidden /> : index + 1}
+                  </GlyphSwap>
                 </button>
                 <span
                   aria-hidden
                   className={cn(
-                    'h-px flex-1 rounded-none',
+                    'h-px flex-1 rounded-none transition-colors duration-base ease-out motion-reduce:transition-none',
                     index === steps.length - 1 ? 'opacity-0' : done ? 'bg-primary' : 'bg-border',
                   )}
                 />
@@ -109,7 +112,7 @@ export function Stepper({
       {/* The phone's substitute for the hidden labels: the step being answered,
           named on a line wide enough to name it. */}
       <p aria-hidden className="text-foreground mt-2 text-center text-sm font-medium sm:hidden">
-        {steps[current]?.label}
+        {steps[current]?.label ?? ''}
       </p>
     </div>
   )

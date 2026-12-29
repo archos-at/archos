@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { useMemo } from 'react'
-import { UsersManagement, WorkOsWidgets } from '@workos-inc/widgets'
+import { WorkOsWidgets } from '@workos-inc/widgets'
 import { Users } from 'lucide-react'
 import '@radix-ui/themes/styles.css'
 
@@ -18,6 +18,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { InviteColleagues } from './invite-colleagues'
+import { MembersWidget } from './members-widget'
 import { SectionCard } from '@/features/platform/components/section-card'
 import { officeRoleName } from '../lib/office-role-name'
 import type { OrganizationMemberWithRole } from '@/lib/organizations/service'
@@ -142,7 +143,7 @@ export function PeopleDirectory({
               <CardDescription>{t('members.description')}</CardDescription>
             </CardHeader>
             <CardContent>
-              <UsersManagement authToken={usersToken} />
+              <MembersWidget authToken={usersToken} />
             </CardContent>
           </Card>
         </WorkOsWidgets>

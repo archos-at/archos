@@ -55,6 +55,9 @@ export function LookInvitation({
     event.preventDefault()
     setDragging(true)
   }
+  const leave = (event: DragEvent): void => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false)
+  }
   const drop = async (event: DragEvent): Promise<void> => {
     event.preventDefault()
     setDragging(false)
@@ -70,20 +73,20 @@ export function LookInvitation({
       : t('invite.officeUnnamed')
 
   return (
-    <div className="arrives flex max-w-[44rem] flex-col gap-6" data-testid="look-invitation">
+    <div className="flex max-w-[44rem] flex-col gap-6" data-testid="look-invitation">
       <div
         className="relative"
-        {...(takesFiles ? { onDragOver: over, onDragLeave: () => setDragging(false), onDrop: (event: DragEvent) => void drop(event) } : {})}
+        {...(takesFiles ? { onDragOver: over, onDragLeave: leave, onDrop: (event: DragEvent) => void drop(event) } : {})}
       >
         <LookStage design={design} className={cn('sm:p-8', dragging && 'ring-foreground ring-2')} />
         {dragging ? (
-          <p className="bg-desk/80 rounded-surface pointer-events-none absolute inset-0 grid place-items-center text-lg font-medium">
+          <p className="animate-arrive bg-desk/80 rounded-surface pointer-events-none absolute inset-0 grid place-items-center text-lg font-medium">
             {t('invite.drop')}
           </p>
         ) : null}
       </div>
       {canManage ? (
-        <div className="flex flex-col gap-4">
+        <div className="arrives flex flex-col gap-4">
           <Arrival>
             {refused.length > 0 ? (
               <p role="alert" className="text-destructive flex items-start gap-1.5 text-sm" data-testid="look-files-refused">
@@ -130,7 +133,7 @@ export function LookInvitation({
           </div>
         </div>
       ) : (
-        <p className="text-muted-foreground text-sm" data-testid="design-system-read-only">
+        <p className="arrives text-muted-foreground text-sm" data-testid="design-system-read-only">
           {t(`readOnly.${kind}`)}
         </p>
       )}

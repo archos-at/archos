@@ -12,6 +12,8 @@ const mockRouter = {
 }
 
 const replacedUrl = vi.spyOn(window.history, 'replaceState')
+const toastError = vi.fn()
+vi.mock('sonner', () => ({ toast: { error: (...a: unknown[]) => toastError(...a) } }))
 
 const mockPathname = '/'
 let mockSearchParams = new URLSearchParams()
@@ -169,6 +171,7 @@ describe('useSessionUrl', () => {
       renderHook(() => useSessionUrl({ isAuthenticated: true }))
 
       expect(replacedUrl).toHaveBeenCalledWith(null, '', '/')
+      expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/Chat|chat/), { id: 'chat-link-gone' })
     })
 
     test('holds an unknown session id until the server list has been fetched', () => {
@@ -181,6 +184,7 @@ describe('useSessionUrl', () => {
 
       expect(replacedUrl).not.toHaveBeenCalled()
       expect(mockChatStore.selectConversation).not.toHaveBeenCalled()
+      expect(toastError).not.toHaveBeenCalled()
 
       mockChatStore.conversations = [conversation({ id: 's_shared_1' })]
       mockChatStore.serverConversationsLoaded = true
@@ -206,6 +210,19 @@ describe('useSessionUrl', () => {
       rerender()
 
       expect(replacedUrl).toHaveBeenCalledWith(null, '', '/')
+    })
+
+    test('does not call a chat missing that the reader had open and then deleted', () => {
+      mockSearchParams = new URLSearchParams('session=s_mine')
+      mockChatStore.currentUserId = 'user-anna'
+      mockChatStore.getUserConversations.mockReturnValue([conversation({ id: 's_mine' })])
+      const { rerender } = renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+      mockChatStore.currentConversation = null
+      mockChatStore.getUserConversations.mockReturnValue([])
+      rerender()
+
+      expect(toastError).not.toHaveBeenCalled()
     })
 
     test('does nothing when not authenticated', async () => {

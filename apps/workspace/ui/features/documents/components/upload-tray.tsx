@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Arrival } from '@/components/motion/height-arrival'
+import { PresentRows } from '@/components/motion/presence-list'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { Ban, ChevronDown, RotateCcw, X } from 'lucide-react'
 import { mayRetryUpload, type TrackedFile } from '../types'
@@ -24,7 +25,7 @@ import { readAllowedRowAgain } from '../lib/read-allowed-row'
 import { quarantineVerdictOf } from '@/lib/upload-screening/quarantine'
 import { failedWhileReading } from '../lib/ingest-failure'
 import { Button } from '@/components/ui/button'
-import { AnimatePresence, iconSwapTransition, motion, motionBase, useMotionToken } from '@/components/motion'
+import { AnimatePresence, motion, motionBase, useMotionToken } from '@/components/motion'
 import { useLocale, useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -117,15 +118,9 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
     : trayDetail(summary, { bytesPerSecond, etaSeconds, processingElapsed, locale, t })
 
   return (
-    <AnimatePresence initial={false}>
+    <Arrival>
       {files.length > 0 && (
-    // eslint-disable-next-line grid/motion-vocabulary -- the tray's arrival and retirement above the listing, a fold at the reading point; instant under reduced motion
-    <motion.section
-      key="upload-tray"
-      initial={{ height: 0, opacity: 0 }}
-      animate={{ height: 'auto', opacity: 1 }}
-      exit={{ height: 0, opacity: 0 }}
-      transition={foldTransition}
+    <section
       aria-label={t('uploads.region')}
       data-testid="upload-tray"
       className={cn('shrink-0 overflow-hidden border-b bg-card', className)}
@@ -150,7 +145,7 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
               batch and each one is worth hearing, but the byte counter beneath
               it updates every second and must never be announced. */}
           <p aria-live="polite" className="text-pretty text-sm font-medium leading-tight text-foreground" /* wraps, never cuts: „2 Dokumente werden hochgeladen“ lost its end at 768px */>
-            {headline}
+            <StateWords state={summary.isSettled ? headline : summary.stage}>{headline}</StateWords>
           </p>
           {/* Two lines: on a phone the sentence that says why nothing is moving does not fit one. */}
           <p aria-hidden className="line-clamp-2 text-xs leading-snug text-muted-foreground tabular-nums">
@@ -162,7 +157,7 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
         {hasHeaderActions && (
           <div className={cn('flex items-center justify-end gap-3', summary.isSettled ? 'order-3 basis-full sm:order-2 sm:basis-auto' : 'order-2')}>
           {isTransferring && onCancelAll && (
-            <Button type="button" data-attr="uploads-cancel-all" variant="ghost" size="sm" className="-mx-2 shrink-0" onClick={onCancelAll}>
+            <Button type="button" data-attr="uploads-cancel-all" variant="ghost" size="sm" className="arrives -mx-2 shrink-0" onClick={onCancelAll}>
               {t('uploads.actions.cancelAll')}
             </Button>
           )}
@@ -172,7 +167,7 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
               data-attr="uploads-retry-all"
               variant="secondary"
               size="sm"
-              className="shrink-0 gap-1.5"
+              className="arrives shrink-0 gap-1.5"
               onClick={retryAll}
             >
               <RotateCcw className="size-3.5" aria-hidden />
@@ -180,7 +175,7 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
             </Button>
           )}
           {summary.isSettled && dismissAll && (
-            <Button type="button" data-attr="uploads-dismiss-all" variant="secondary" size="sm" className="shrink-0" onClick={dismissAll}>
+            <Button type="button" data-attr="uploads-dismiss-all" variant="secondary" size="sm" className="arrives shrink-0" onClick={dismissAll}>
               {t('uploads.actions.dismissAll')}
             </Button>
           )}
@@ -206,11 +201,13 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
       {/* Full-bleed batch track, hairline-thin and flush with the divider: it
           reads as a property of the whole panel rather than as another widget
           competing with the rows below. */}
-      <TrackBar
-        percent={isTransferring ? summary.bytesPercent : null}
-        sweeping={summary.stage === 'processing'}
-        testId="upload-tray-track"
-      />
+      <div className="h-[3px]">
+        <TrackBar
+          percent={isTransferring ? summary.bytesPercent : null}
+          sweeping={summary.stage === 'processing'}
+          testId="upload-tray-track"
+        />
+      </div>
 
       {/* Where the agent would file the batch, one line per target folder. Not
           inside the fold: collapsing the rows does not answer the question. */}
@@ -226,9 +223,7 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
             transition={foldTransition}
             className="max-h-[42dvh] overflow-y-auto overscroll-contain"
           >
-            {/* A dismissed row folds away rather than vanishing, so the rows
-                under it slide up instead of jumping. */}
-            <AnimatePresence initial={false}>
+            <PresentRows>
               {files.map((file) => (
                 <UploadRow
                   key={file.id}
@@ -239,13 +234,25 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
                   onOpenDocument={onOpenDocument}
                 />
               ))}
-            </AnimatePresence>
+            </PresentRows>
           </motion.ul>
         )}
       </AnimatePresence>
-    </motion.section>
+    </section>
       )}
-    </AnimatePresence>
+    </Arrival>
+  )
+}
+
+/** A status that rises into place when it becomes another one; a count or a percentage moving within it does not. */
+function StateWords({ state, children }: { state: string; children: ReactNode }) {
+  const [first] = useState(state)
+  const [changed, setChanged] = useState(false)
+  if (!changed && state !== first) setChanged(true)
+  return (
+    <span key={state} className={cn('inline-block max-w-full', changed && 'animate-text-lands')}>
+      {children}
+    </span>
   )
 }
 
@@ -255,11 +262,11 @@ function UploadRow({
   onCancel,
   onDismiss,
   onOpenDocument,
-}: Pick<UploadTrayProps, 'onRetry' | 'onCancel' | 'onDismiss' | 'onOpenDocument'> & { file: TrackedFile }) {
+  ref,
+}: Pick<UploadTrayProps, 'onRetry' | 'onCancel' | 'onDismiss' | 'onOpenDocument'> & { file: TrackedFile; ref?: Ref<HTMLLIElement> }) {
   const t = useTranslations(filesCopy)
   const tc = useTranslations(commonCopy)
   const { locale } = useLocale()
-  const landing = useMotionToken(iconSwapTransition)
   const fold = useMotionToken(motionBase)
 
   const phase = uploadPhase(file)
@@ -284,12 +291,8 @@ function UploadRow({
   const lit = useFilingHighlighted(file.serverFileId)
 
   return (
-    // eslint-disable-next-line grid/motion-vocabulary -- a dismissed row folds away so the rows below slide up instead of jumping; instant under reduced motion
-    <motion.li
-      initial={{ opacity: 0, y: -4 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, height: 0 }}
-      transition={landing}
+    <li
+      ref={ref}
       data-testid="upload-row"
       data-phase={phase}
       className={cn('relative overflow-hidden border-t first:border-t-0', lit && HIGHLIGHT_OUTLINE_INSET)}
@@ -316,7 +319,7 @@ function UploadRow({
           {/* Where the agent would file it, while the person is still at the
               upload: the chip, as on the card, on the row's one line. */}
           {!isFailed && !isHeldBack && (
-            <FilingSuggestionSlot documentId={file.serverFileId} className="max-w-[60%] shrink-0" />
+            <FilingSuggestionSlot documentId={file.serverFileId} className="arrives max-w-[60%] shrink-0" />
           )}
         </div>
 
@@ -337,15 +340,17 @@ function UploadRow({
           )}
           data-testid={unchanged ? 'upload-row-unchanged' : undefined}
         >
-          <IngestionStatusWord mark={mark} quiet={unchanged}>
-            {unchanged
-              ? t('uploads.row.unchanged')
-              : waits
-                ? t('uploads.row.queued')
-                : findable
-                  ? t('uploads.row.findable')
-                  : phaseLabel(phase, percent, t, file.fileName)}
-          </IngestionStatusWord>
+          <StateWords state={unchanged ? 'unchanged' : waits ? 'waiting' : findable ? 'findable' : phase}>
+            <IngestionStatusWord mark={mark} quiet={unchanged}>
+              {unchanged
+                ? t('uploads.row.unchanged')
+                : waits
+                  ? t('uploads.row.queued')
+                  : findable
+                    ? t('uploads.row.findable')
+                    : phaseLabel(phase, percent, t, file.fileName)}
+            </IngestionStatusWord>
+          </StateWords>
           {/* The size column is off on a phone, so a file that is still moving
               carries its size here: „42 % · 4,8 MB" says how much is left. */}
           {showsSizeInline && (
@@ -486,20 +491,22 @@ function UploadRow({
               {/* Allow it or ask for a review, where they first learn of it:
                   this upload, or the held file it would replace. */}
               {isHeldBack && reviewableId && (
-                <HeldUploadDecision
-                  documentId={reviewableId}
-                  name={file.fileName}
-                  onReleased={reviewableId === file.serverFileId ? () => readAllowedRowAgain(file.id) : undefined}
-                  onView={onOpenDocument && (() => onOpenDocument(reviewableId))}
-                  className="mt-2 h-7 px-2 text-xs"
-                  askTestId="upload-row-request-review"
-                  allowTestId="upload-row-allow"
-                />
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 empty:hidden">
+                  <HeldUploadDecision
+                    documentId={reviewableId}
+                    name={file.fileName}
+                    onReleased={reviewableId === file.serverFileId ? () => readAllowedRowAgain(file.id) : undefined}
+                    onView={onOpenDocument && (() => onOpenDocument(reviewableId))}
+                    className="h-7 px-2 text-xs"
+                    askTestId="upload-row-request-review"
+                    allowTestId="upload-row-allow"
+                  />
+                </div>
               )}
             </div>
           </motion.div>
         ) : null}
       </AnimatePresence>
-    </motion.li>
+    </li>
   )
 }

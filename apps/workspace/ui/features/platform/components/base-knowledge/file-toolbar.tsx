@@ -93,7 +93,7 @@ export function KnowledgeFileToolbar({
     <>
       {isSyncing || isReingesting ? (
         <span
-          className="text-muted-foreground flex items-center gap-1.5 text-xs"
+          className="arrives text-muted-foreground flex items-center gap-1.5 text-xs"
           aria-live="polite"
         >
           <Spinner size="xs" aria-hidden />
@@ -161,8 +161,8 @@ export function KnowledgeFileToolbar({
           >
             {isReingesting ? null : <RotateCcw className="size-3.5" aria-hidden />}
             {isReingesting
-              ? t('knowledgeAdmin.bulkReingestBusy')
-              : t('knowledgeAdmin.bulkReingest')}
+                ? t('knowledgeAdmin.bulkReingestBusy')
+                : t('knowledgeAdmin.bulkReingest')}
           </Button>
         </>
       }

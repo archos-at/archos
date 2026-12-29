@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { Check, CircleAlert, Copy } from 'lucide-react'
+import { GlyphSwap } from '@/components/motion/swap'
 import { Button } from '@/components/ui/button'
 import { useTransientFlag } from '@/hooks/use-transient-flag'
 import { useTranslations } from '@/i18n'
@@ -37,7 +38,15 @@ export function CopyPathsButton({ paths, testId }: { paths: readonly string[]; t
         data-testid={testId}
         data-state={state ?? 'idle'}
       >
-        {state === 'copied' ? <Check aria-hidden /> : state === 'failed' ? <CircleAlert aria-hidden /> : <Copy aria-hidden />}
+        <GlyphSwap name={state ?? 'idle'}>
+          {state === 'copied' ? (
+            <Check className="size-4" aria-hidden />
+          ) : state === 'failed' ? (
+            <CircleAlert className="size-4" aria-hidden />
+          ) : (
+            <Copy className="size-4" aria-hidden />
+          )}
+        </GlyphSwap>
         {state === 'copied' ? t('nameConflicts.copied') : state === 'failed' ? t('nameConflicts.copyFailed') : t('nameConflicts.copy')}
       </Button>
       <span className="sr-only" role="status" aria-live="polite">

@@ -196,6 +196,53 @@ describe('OpenPointsPanel', () => {
     expect(await screen.findByText('Nothing in this selection')).toBeInTheDocument()
   })
 
+  it('keeps the rows on screen, marked busy, while a filter is read again', async () => {
+    const user = userEvent.setup()
+    show()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    let arrive: (response: Response) => void = () => {}
+    fetchMock.mockImplementation(() => new Promise<Response>((resolve) => (arrive = resolve)))
+
+    await user.click(screen.getByTestId('open-points-assignee-me'))
+
+    const rows = screen.getAllByTestId('open-point-row')
+    expect(rows).toHaveLength(3)
+    expect(rows[0].closest('[aria-busy="true"]')).not.toBeNull()
+    expect(screen.queryByRole('status', { name: 'Loading open points' })).not.toBeInTheDocument()
+    arrive(answer({ marks: [PAGE.marks[2]], nextCursor: null }))
+    await vi.waitFor(() => expect(screen.getAllByTestId('open-point-row')).toHaveLength(1))
+    expect(screen.getByTestId('open-point-row').closest('[aria-busy="true"]')).toBeNull()
+  })
+
+  it('cannot be asked for another page of the old selection while the new one is read', async () => {
+    const user = userEvent.setup()
+    fetchMock.mockImplementation(async () => answer({ ...PAGE, nextCursor: 'cursor_1' }))
+    show({ ...PAGE, nextCursor: 'cursor_1' })
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(screen.getByTestId('load-more-button')).toBeInTheDocument()
+    fetchMock.mockImplementation(() => new Promise<Response>(() => {}))
+
+    await user.click(screen.getByTestId('open-points-assignee-me'))
+
+    expect(screen.getAllByTestId('open-point-row').length).toBeGreaterThan(0)
+    expect(screen.queryByTestId('load-more-button')).not.toBeInTheDocument()
+  })
+
+  it('shows the spinner, not an older selection’s rows, when a failed read is tried again', async () => {
+    const user = userEvent.setup()
+    show()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    fetchMock.mockResolvedValueOnce(answer({ error: 'down', code: 'UNAVAILABLE' }, 503))
+    await user.click(screen.getByTestId('open-points-assignee-me'))
+    const retry = await screen.findByTestId('open-points-retry')
+    fetchMock.mockImplementation(() => new Promise<Response>(() => {}))
+
+    await user.click(retry)
+
+    expect(screen.getByRole('status', { name: 'Loading open points' })).toBeInTheDocument()
+    expect(screen.queryByTestId('open-point-row')).not.toBeInTheDocument()
+  })
+
   it('says a failed read failed, and reads again on „Try again"', async () => {
     fetchMock.mockResolvedValueOnce(answer({ error: 'down', code: 'UNAVAILABLE' }, 503))
     const user = userEvent.setup()
@@ -370,6 +417,7 @@ describe('filing the project’s Protokoll', () => {
     const item = await screen.findByTestId('open-points-export-file')
     expect(item).toHaveAttribute('aria-disabled', 'true')
     expect(item).toHaveTextContent('some points are on documents not everyone in the project may open')
+    expect(item.querySelector('svg')).toBeNull()
     await user.click(item)
     expect(uploads).toHaveLength(0)
   })

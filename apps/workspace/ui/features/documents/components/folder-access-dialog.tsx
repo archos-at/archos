@@ -205,109 +205,111 @@ const FolderAccessForm: FC<
         />
       </ChoiceCardGroup>
 
-      {custom && (
-        <div className="flex flex-col gap-3">
-          {failed ? (
-            <LoadError
-              title={t('folders.access.loadError')}
-              onRetry={retry}
-              data-testid="folder-access-load-error"
-            />
-          ) : !loaded || !draft ? (
-            <div
-              className="flex flex-col gap-2"
-              aria-busy="true"
-              aria-label={tc('states.loading')}
-              data-testid="folder-access-loading"
-            >
-              <Skeleton className="h-8 w-full" />
-              <Skeleton className="h-8 w-full" />
-            </div>
-          ) : (
-            <>
-              <Field orientation="horizontal">
-                <div className="flex min-w-0 flex-col gap-1">
-                  <FieldLabel htmlFor="folder-access-everyone-reads">{t('folders.access.everyoneReads')}</FieldLabel>
-                  <FieldDescription>{t('folders.access.everyoneReadsHint')}</FieldDescription>
-                </div>
-                <Switch
-                  id="folder-access-everyone-reads"
-                  checked={everyoneReads}
-                  onCheckedChange={setEveryoneReads}
-                  disabled={saving}
-                  data-testid="folder-access-everyone-reads"
-                />
-              </Field>
-              <div role="group" aria-labelledby="folder-access-people-label" className="flex flex-col gap-2.5">
-                <FieldLabel id="folder-access-people-label">{t('folders.access.people')}</FieldLabel>
-                {missingPerson && (
-                  <FieldDescription data-testid="folder-access-pick-one">{t('folders.access.pickOne')}</FieldDescription>
-                )}
-                <ul className="flex flex-col gap-2" data-testid="folder-access-people">
-                  <PresentRows>
-                    {people.map((entry) => {
-                      const name = nameOf(entry.userId)
-                      return (
-                        <li
-                          key={entry.userId}
-                          className="flex flex-wrap items-center gap-2"
-                          data-testid={`folder-access-person-${entry.userId}`}
-                        >
-                          <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
-                          <ToggleGroup
-                            type="single"
-                            size="sm"
-                            value={entry.level}
-                            onValueChange={(value) => {
-                              if (value === 'read' || value === 'write') setLevel(entry.userId, value)
-                            }}
-                            aria-label={t('folders.access.levelFor', { name })}
-                            disabled={saving}
-                          >
-                            <ToggleGroupItem value="read">{t('folders.access.levelRead')}</ToggleGroupItem>
-                            <ToggleGroupItem value="write">{t('folders.access.levelWrite')}</ToggleGroupItem>
-                          </ToggleGroup>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="size-8"
-                            aria-label={t('folders.access.remove', { name })}
-                            onClick={() => remove(entry.userId)}
-                            disabled={saving}
-                          >
-                            <X className="size-4" aria-hidden />
-                          </Button>
-                        </li>
-                      )
-                    })}
-                  </PresentRows>
-                </ul>
-                {addable.length > 0 && people.length < MAX_PEOPLE && (
-                  <Select value="" onValueChange={add} disabled={saving}>
-                    <SelectTrigger size="sm" aria-label={t('folders.access.add')} data-testid="folder-access-add">
-                      <SelectValue placeholder={t('folders.access.add')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {addable.map((person) => (
-                        <SelectItem key={person.userId} value={person.userId}>
-                          {person.name}
-                          {person.email && <span className="text-muted-foreground"> · {person.email}</span>}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
+      <Arrival>
+        {custom && (
+          <div className="flex flex-col gap-3">
+            {failed ? (
+              <LoadError
+                title={t('folders.access.loadError')}
+                onRetry={retry}
+                data-testid="folder-access-load-error"
+              />
+            ) : !loaded || !draft ? (
+              <div
+                className="flex flex-col gap-2"
+                aria-busy="true"
+                aria-label={tc('states.loading')}
+                data-testid="folder-access-loading"
+              >
+                <Skeleton className="h-8 w-full" />
+                <Skeleton className="h-8 w-full" />
               </div>
-            </>
-          )}
-          <FieldDescription>{t('folders.access.nesting')}</FieldDescription>
-          <FieldDescription>{t('folders.access.ceiling')}</FieldDescription>
-          <FieldDescription>
-            {everyoneReads ? t('folders.access.lockoutEveryoneReads') : t('folders.access.lockout')}
-          </FieldDescription>
-        </div>
-      )}
+            ) : (
+              <>
+                <Field orientation="horizontal">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <FieldLabel htmlFor="folder-access-everyone-reads">{t('folders.access.everyoneReads')}</FieldLabel>
+                    <FieldDescription>{t('folders.access.everyoneReadsHint')}</FieldDescription>
+                  </div>
+                  <Switch
+                    id="folder-access-everyone-reads"
+                    checked={everyoneReads}
+                    onCheckedChange={setEveryoneReads}
+                    disabled={saving}
+                    data-testid="folder-access-everyone-reads"
+                  />
+                </Field>
+                <div role="group" aria-labelledby="folder-access-people-label" className="flex flex-col gap-2.5">
+                  <FieldLabel id="folder-access-people-label">{t('folders.access.people')}</FieldLabel>
+                  {missingPerson && (
+                    <FieldDescription data-testid="folder-access-pick-one">{t('folders.access.pickOne')}</FieldDescription>
+                  )}
+                  <ul className="flex flex-col gap-2" data-testid="folder-access-people">
+                    <PresentRows>
+                      {people.map((entry) => {
+                        const name = nameOf(entry.userId)
+                        return (
+                          <li
+                            key={entry.userId}
+                            className="flex flex-wrap items-center gap-2"
+                            data-testid={`folder-access-person-${entry.userId}`}
+                          >
+                            <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
+                            <ToggleGroup
+                              type="single"
+                              size="sm"
+                              value={entry.level}
+                              onValueChange={(value) => {
+                                if (value === 'read' || value === 'write') setLevel(entry.userId, value)
+                              }}
+                              aria-label={t('folders.access.levelFor', { name })}
+                              disabled={saving}
+                            >
+                              <ToggleGroupItem value="read">{t('folders.access.levelRead')}</ToggleGroupItem>
+                              <ToggleGroupItem value="write">{t('folders.access.levelWrite')}</ToggleGroupItem>
+                            </ToggleGroup>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="size-8"
+                              aria-label={t('folders.access.remove', { name })}
+                              onClick={() => remove(entry.userId)}
+                              disabled={saving}
+                            >
+                              <X className="size-4" aria-hidden />
+                            </Button>
+                          </li>
+                        )
+                      })}
+                    </PresentRows>
+                  </ul>
+                  {addable.length > 0 && people.length < MAX_PEOPLE && (
+                    <Select value="" onValueChange={add} disabled={saving}>
+                      <SelectTrigger size="sm" aria-label={t('folders.access.add')} data-testid="folder-access-add">
+                        <SelectValue placeholder={t('folders.access.add')} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {addable.map((person) => (
+                          <SelectItem key={person.userId} value={person.userId}>
+                            {person.name}
+                            {person.email && <span className="text-muted-foreground"> · {person.email}</span>}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
+              </>
+            )}
+            <FieldDescription>{t('folders.access.nesting')}</FieldDescription>
+            <FieldDescription>{t('folders.access.ceiling')}</FieldDescription>
+            <FieldDescription>
+              {everyoneReads ? t('folders.access.lockoutEveryoneReads') : t('folders.access.lockout')}
+            </FieldDescription>
+          </div>
+        )}
+      </Arrival>
 
       <Arrival>
         {readersChange && (

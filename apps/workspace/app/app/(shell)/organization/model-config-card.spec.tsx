@@ -69,6 +69,11 @@ function stubOffice(): void {
         defaults: { answers: 'vendor/default' },
         catalogSource: null,
         zdrOnly: office.zdrOnly,
+        zdrCoverage: {
+          status: 'checked',
+          blockedGroups: [{ group: 'answers', modelId: 'vendor/default', source: 'platform', reason: 'not_zdr' }],
+          unresolvedGroups: [],
+        },
         activeVersion: null,
       })
     })
@@ -90,5 +95,32 @@ describe('ModelConfigCard', () => {
     expect(screen.getByTestId('model-name-answers')).toHaveTextContent(/^Chosen One$/)
     expect(screen.getByTestId('model-name-answers').getAttribute('title')).toBe('vendor/chosen')
     expect(screen.getByRole('button', { name: 'Save as new version' })).toBeInTheDocument()
+  })
+  test('names what zero retention blocks only while the switch is on', async () => {
+    stubOffice()
+    const user = userEvent.setup()
+    render(<ModelConfigCard />)
+
+    await user.click(await screen.findByRole('switch'))
+    expect(await screen.findByTestId('zdr-notice-answers')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('switch'))
+    await user.click(await screen.findByRole('checkbox'))
+    await user.click(screen.getByTestId('zdr-disable-confirm'))
+    await waitFor(() => expect(screen.queryByTestId('zdr-notice-answers')).toBeNull())
+  })
+
+  test('saves the chosen models on Enter in the comment', async () => {
+    stubOffice()
+    const user = userEvent.setup()
+    render(<ModelConfigCard />)
+    await user.click(await screen.findByRole('button', { name: 'Change' }))
+    await user.click(await screen.findByRole('option', { name: /vendor\/chosen/ }))
+
+    await user.type(await screen.findByLabelText('Change note (optional)'), 'Trial{Enter}')
+
+    await waitFor(() =>
+      expect(vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'PUT')?.[0]).toBe('/api/organization/model-config')
+    )
   })
 })

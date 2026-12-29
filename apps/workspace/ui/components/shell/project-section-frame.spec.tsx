@@ -27,6 +27,22 @@ describe('ProjectSectionFrame', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Project settings' })).toBeInTheDocument()
   })
 
+  test.each([
+    ['automation', 'settings'],
+    ['office-shelf', 'files'],
+  ])('a title that changes from %s to %s is simply there, with no movement of its own', (from, to) => {
+    const frame = () => (
+      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien">
+        <p>body</p>
+      </ProjectSectionFrame>
+    )
+    pathname = `/app/projects/p1/${from}`
+    const { rerender } = render(frame())
+    pathname = `/app/projects/p1/${to}`
+    rerender(frame())
+    expect(screen.getByRole('heading', { level: 1 }).querySelector('.animate-text-lands')).toBeNull()
+  })
+
   test('a section with places of its own holds their height before they arrive, and one without holds none', () => {
     const slot = () => {
       const { unmount } = render(

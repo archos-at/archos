@@ -23,6 +23,8 @@ describe('the title a phone shows in the bar', () => {
     expect(titleOf('/app/whats-new')).toBe("What's new")
     expect(titleOf('/app/personal-shelf')).toBe('My files')
     expect(titleOf('/app/office-shelf')).toBe('Office library')
+    expect(titleOf('/app/base-knowledge')).toBe('Office library')
+    expect(titleOf('/app/projects/p1/topics')).toBe('Topics')
     expect(titleOf('/app/search')).toBe('Search')
     expect(titleOf('/app/inbox')).toBe('inbox.navLabel')
   })

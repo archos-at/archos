@@ -102,7 +102,7 @@ describe('„As annotation" on an answer about a plan', () => {
 
     await user.click(await screen.findByRole('button', { name: 'As annotation' }))
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The document could not be opened.'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The document could not be opened. Please try again.'))
     expect(useHeldAnswerDraft.getState().held).toBeNull()
   })
 

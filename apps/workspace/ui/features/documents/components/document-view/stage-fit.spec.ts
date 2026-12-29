@@ -48,6 +48,22 @@ describe('the foot a sheet covers', () => {
   })
 })
 
+describe('the plan stage beside the tool rail', () => {
+  it('ends a gap before the rail, so no card opens under it', () => {
+    const { well } = stage()
+    const rail = document.createElement('div')
+    rail.dataset.testid = 'plan-rail'
+    const tools = document.createElement('div')
+    rail.append(tools)
+    well.append(rail)
+    vi.spyOn(tools, 'getBoundingClientRect').mockReturnValue({ left: 250, width: 48 } as DOMRect)
+
+    const { result } = renderHook(() => usePlanStage(well))
+
+    expect(result.current()).toMatchObject({ left: 12, right: 238 })
+  })
+})
+
 describe('the band a card beside a mark fills', () => {
   it('ends 12 px above the plan’s bar, and above the well’s foot without one', () => {
     const { well } = stage()

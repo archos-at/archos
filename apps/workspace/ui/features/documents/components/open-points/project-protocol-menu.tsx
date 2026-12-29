@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type JSX } from 'react'
-import { FileDown, FolderInput, MoreHorizontal } from 'lucide-react'
+import { FileDown, MoreHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -97,7 +97,6 @@ export function ProjectProtocolMenu({
               disabled={busy || restricted !== false}
               data-testid="open-points-export-file"
             >
-              <FolderInput aria-hidden />
               {restricted ? (
                 <DropdownMenuItemText title={t('review.export.fileInto')} hint={t('openPoints.export.fileRestricted')} />
               ) : busy ? (

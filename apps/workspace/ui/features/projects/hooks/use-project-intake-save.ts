@@ -104,7 +104,7 @@ export function useProjectIntakeSave({
       setSaved(true)
       await new Promise((resolve) => window.setTimeout(resolve, completionBeatMs))
       toast.success(t('intake.saveSuccess', { count: capturedCount }))
-      router.push(mode === 'create' ? projectTourUrl(projectId) : `/app/projects/${projectId}`)
+      router.push(mode === 'create' ? projectTourUrl(projectId) : `/app/projects/${projectId}/chat`)
       router.refresh()
     } catch (e) {
       const isConflict = e instanceof Error && e.message === t('intake.errors.saveConflict')

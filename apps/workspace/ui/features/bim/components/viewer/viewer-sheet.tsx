@@ -11,6 +11,7 @@ import {
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { ViewerPanel, ViewerSectionBody } from './viewer-panel'
 import { ViewerSurface } from './viewer-surface'
 
@@ -100,6 +101,8 @@ function BottomSheet({
   const expanded = snap !== 'peek'
   const bodyId = `${useId()}-body`
 
+  const sheet = useRef<HTMLDivElement>(null)
+  useHeightGlide(sheet, snap)
   const [travel, setTravel] = useState(0)
   const origin = useRef<{ y: number; pointerId: number } | null>(null)
   const swallowClick = useRef(false)
@@ -146,6 +149,7 @@ function BottomSheet({
 
   return (
     <ViewerSurface
+      ref={sheet}
       aria-label={title}
       role="complementary"
       tabIndex={-1}

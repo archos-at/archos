@@ -295,3 +295,22 @@ describe('ConfidenceChip for a checked answer (ADR-0139)', () => {
     expect((await screen.findAllByText(new RegExp(String.raw`so ${PRODUCT_NAME} shows no level`))).length).toBeGreaterThan(0)
   })
 })
+
+describe('ConfidenceChip, as its verdict comes in', () => {
+  const lands = (): Element | null => screen.getByRole('button').closest('.animate-text-lands')
+
+  test('a verdict the reader waited for rises into place', () => {
+    const { rerender } = render(<ConfidenceChip confidence="low" pending />)
+    expect(lands()).toBeNull()
+
+    rerender(<ConfidenceChip confidence="low" cappedReason="ungrounded" />)
+
+    expect(lands()).not.toBeNull()
+  })
+
+  test('a verdict that was there with the answer stands still', () => {
+    render(<ConfidenceChip confidence="low" cappedReason="ungrounded" />)
+
+    expect(lands()).toBeNull()
+  })
+})

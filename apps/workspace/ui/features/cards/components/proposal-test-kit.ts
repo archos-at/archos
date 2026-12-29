@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { expect, vi } from 'vitest'
 import { server } from '@/mocks/server'
 import { __resetRealtimeConnection } from '@/features/realtime/connection'
+import { resetDecidedProposals } from '../decided-proposals'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import { AGENT_KIND } from '@/lib/agent-kind'
 
@@ -95,6 +96,7 @@ export const openStream = async (): Promise<FakeEventSource> => {
 export const useFakeStream = () => vi.stubGlobal('EventSource', FakeEventSource)
 
 export const resetKit = () => {
+  resetDecidedProposals()
   server.events.removeAllListeners()
   __resetRealtimeConnection()
   vi.unstubAllGlobals()

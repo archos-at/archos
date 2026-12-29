@@ -76,7 +76,7 @@ export function MailText({ state, onRetry }: { state: MailTextState; onRetry: ()
     const own = tidyText(text.ownText)
     const preview = textPreview(own)
     body = (
-      <div className="flex flex-col gap-3">
+      <div className="arrives flex flex-col gap-3">
         {text.unreadable ? (
           <FactLine icon={FileWarning} tone="warning">
             {t('text.unreadable')}

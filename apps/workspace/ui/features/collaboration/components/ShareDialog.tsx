@@ -342,7 +342,7 @@ export function ShareDialog({
             </AlertDescription>
           </Alert>
         ) : state ? (
-          <div ref={sections} data-testid="share-well" className="sm:scroll-fade-bottom -mx-3 max-h-[min(72dvh,42rem)] space-y-6 overflow-y-auto px-3 pb-2 sm:pb-6 phone:max-h-none phone:overflow-visible">
+          <div ref={sections} data-testid="share-well" className="arrives sm:scroll-fade-bottom -mx-3 max-h-[min(72dvh,42rem)] space-y-6 overflow-y-auto px-3 pb-2 sm:pb-6 phone:max-h-none phone:overflow-visible">
             {/* The blanket rule. Owners get the control; everyone else gets the
                 statement (rendered by the overview below). */}
             {canManage && (

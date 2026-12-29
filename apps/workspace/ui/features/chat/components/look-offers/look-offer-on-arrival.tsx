@@ -1,9 +1,10 @@
 'use client'
 
 import type { JSX } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { X } from 'lucide-react'
-import { FadeIn } from '@/components/motion'
+import { FadeIn, motionEntrance, motionInstant } from '@/components/motion'
 import { Button } from '@/components/ui/button'
 import {
   APPEARANCE_PATH,
@@ -20,13 +21,15 @@ import { useChatStore } from '../../store'
 
 const WIDE = 'max-sm:h-11 max-sm:flex-1'
 
-/** On an empty chat, while the office's files still get the standard look. */
+/** On an empty chat, while the office's files still get the standard look. Turning the chat temporary hides it and keeps its room, so the greeting stays where it is. */
 export function LookOfferOnArrival(): JSX.Element | null {
   const t = useTranslations(designSystemsCopy)
   const { officeName, designsInChat, decline } = useOfficeLook()
   const offered = useLookOffered('arrival', null, true)
   const temporary = useChatStore((state) => state.composerTemporary)
-  if (!offered || temporary) return null
+  const [made, setMade] = useState(false)
+  if (offered && !temporary && !made) setMade(true)
+  if (!offered || !made) return null
   const ask = (text: string, files: File[] = []): void => useChatStore.getState().askThroughComposer(text, files)
   const pair = [
     ['now', standardLook(officeName ?? '')],
@@ -34,6 +37,10 @@ export function LookOfferOnArrival(): JSX.Element | null {
   ] as const
   return (
     <FadeIn
+      inert={temporary}
+      aria-hidden={temporary || undefined}
+      animate={{ opacity: temporary ? 0 : 1, y: 0 }}
+      transition={temporary ? motionInstant : motionEntrance}
       className="bg-sheet rounded-surface relative mx-auto flex w-full max-w-xl items-center gap-5 p-4 shadow-sm max-sm:flex-col max-sm:items-stretch max-sm:gap-4"
       data-testid="look-offer-arrival"
     >

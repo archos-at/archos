@@ -20,6 +20,7 @@ import { intakeShellCopy } from '@/i18n/namespaces/intake-shell'
 import { projectIntakeCopy } from '@/i18n/namespaces/project-intake'
 import type { IntakeDecision, IntakeStart, IntakeView } from '@/lib/project-intake/types'
 import type { ChangeBuilding } from './profile/buildings-card'
+import { useArrivesOnChange } from '../hooks/use-arrives-on-change'
 import { usePressed } from '../hooks/use-pressed'
 import { CompletedNote } from './completed-note'
 import { EvidenceProjectContext } from './evidence-chips'
@@ -232,6 +233,8 @@ export function IntakeSetupView({
   }, [onStepShown, step])
 
   const failedElsewhere = view.status === 'failed' && step !== 'reading'
+  const showing = done ? 'done' : step
+  const arrives = useArrivesOnChange(showing)
   const index = SETUP_STEP_IDS.indexOf(step)
   const next = SETUP_STEP_IDS[index + 1]
   const summaries = setupStepSummaries(view, tShell)
@@ -297,58 +300,58 @@ export function IntakeSetupView({
               className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-6 md:px-9 md:pt-8"
               aria-label={done ? tShell('sheet.title', { project: projectName ?? '' }) : tShell(`steps.${step}`)}
             >
-              {(stale || (!view.canDecide && !finished) || (finished && !profileOnly) || failedElsewhere) && (
-                <div className="mb-6 space-y-3 lg:pr-10">
-                  <Arrival>
-                    {stale && (
-                      <Alert variant="destructive">
-                        <TriangleAlert aria-hidden />
-                        <AlertDescription className="text-current">
-                          <p>{t('errors.load')}</p>
-                          <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
-                            {t('errors.retry')}
-                          </Button>
-                        </AlertDescription>
-                      </Alert>
-                    )}
-                  </Arrival>
-                  <Arrival>
-                    {!view.canDecide && !finished && (
-                      <Alert role="status">
-                        <Info aria-hidden />
-                        <AlertDescription>{t('header.readOnly')}</AlertDescription>
-                      </Alert>
-                    )}
-                  </Arrival>
-                  {finished && !profileOnly && <CompletedNote view={view} onAnswer={step === 'questions' ? undefined : () => go('questions')} />}
-                  {failedElsewhere && (
-                    <FailedReading canRetry={view.canDecide} busy={busy} onReread={onReread} />
+              <div className="flex flex-col lg:pr-10 [&>*]:mb-3 [&>*:last-child]:mb-6">
+                <Arrival>
+                  {stale && (
+                    <Alert variant="destructive">
+                      <TriangleAlert aria-hidden />
+                      <AlertDescription className="text-current">
+                        <p>{t('errors.load')}</p>
+                        <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
+                          {t('errors.retry')}
+                        </Button>
+                      </AlertDescription>
+                    </Alert>
                   )}
-                </div>
-              )}
+                </Arrival>
+                <Arrival>
+                  {!view.canDecide && !finished && (
+                    <Alert role="status">
+                      <Info aria-hidden />
+                      <AlertDescription>{t('header.readOnly')}</AlertDescription>
+                    </Alert>
+                  )}
+                </Arrival>
+                <Arrival>
+                  {finished && !profileOnly && <CompletedNote view={view} onAnswer={step === 'questions' ? undefined : () => go('questions')} />}
+                </Arrival>
+                {failedElsewhere && <FailedReading canRetry={view.canDecide} busy={busy} onReread={onReread} />}
+              </div>
 
               {children}
-              {tray && !uploadStep && !done && <div className="mb-6 lg:pr-10">{tray}</div>}
+              {!uploadStep && !done && tray ? <div className="mb-6 flex flex-col lg:pr-10">{tray}</div> : null}
 
-              {step === 'project' && <ProjectStep {...stepProps} client={participantsClient} />}
-              {step === 'filing' && (
-                <FilingStep
-                  {...stepProps}
-                  folder={folder}
-                  onFolderTaken={() => setFolder(null)}
-                  processing={processing}
-                  uploadsFailed={uploadsFailed}
-                  filing={filing}
-                  tray={tray}
-                  arrival={arrival}
-                />
-              )}
-              {step === 'reading' && <ReadingStep {...stepProps} />}
-              {step === 'questions' && <QuestionsStep {...stepProps} />}
-              {done && (
-                <DoneStep view={view} projectName={projectName} starters={done.starters} onAsk={(question) => onAsk?.(question)} />
-              )}
-              {step === 'profile' && !done && <ProfileStep {...stepProps} onComplete={finish} onChangeBuilding={onChangeBuilding} />}
+              <div key={showing} className={arrives}>
+                {step === 'project' && <ProjectStep {...stepProps} client={participantsClient} />}
+                {step === 'filing' && (
+                  <FilingStep
+                    {...stepProps}
+                    folder={folder}
+                    onFolderTaken={() => setFolder(null)}
+                    processing={processing}
+                    uploadsFailed={uploadsFailed}
+                    filing={filing}
+                    tray={tray}
+                    arrival={arrival}
+                  />
+                )}
+                {step === 'reading' && <ReadingStep {...stepProps} />}
+                {step === 'questions' && <QuestionsStep {...stepProps} />}
+                {done && (
+                  <DoneStep view={view} projectName={projectName} starters={done.starters} onAsk={(question) => onAsk?.(question)} />
+                )}
+                {step === 'profile' && !done && <ProfileStep {...stepProps} onComplete={finish} onChangeBuilding={onChangeBuilding} />}
+              </div>
             </main>
 
             {done && <DoneFooter view={view} onAnswer={() => setJustFinished(null)} onLeave={leave} />}

@@ -146,6 +146,7 @@ export function ProjectRecordPeople({
   const { span } = useProjectRecordFormat()
   const [editing, setEditing] = useState<Editing | null>(null)
   const [removing, setRemoving] = useState<ProjectPersonView | null>(null)
+  const [removeOpen, setRemoveOpen] = useState(false)
   const [pending, setPending] = useState(false)
 
   const save = async (draft: PersonDraft): Promise<void> => {
@@ -177,7 +178,7 @@ export function ProjectRecordPeople({
     setPending(false)
     if (!ok) return void toast.error(t('projectRecord.error'))
     toast.success(t('projectRecord.removed'))
-    setRemoving(null)
+    setRemoveOpen(false)
     onChanged()
   }
 
@@ -249,7 +250,10 @@ export function ProjectRecordPeople({
                         className="hover:text-destructive size-8"
                         aria-label={t('projectRecord.remove', { name: person.name })}
                         disabled={pending}
-                        onClick={() => setRemoving(person)}
+                        onClick={() => {
+                          setRemoving(person)
+                          setRemoveOpen(true)
+                        }}
                       >
                         <Trash2 className="size-3.5" aria-hidden />
                       </Button>
@@ -275,8 +279,8 @@ export function ProjectRecordPeople({
       )}
 
       <ConfirmDialog
-        open={removing !== null}
-        onOpenChange={(next) => !next && setRemoving(null)}
+        open={removeOpen}
+        onOpenChange={setRemoveOpen}
         title={t('projectRecord.removeTitle')}
         description={removing ? t('projectRecord.removeDescription', { name: removing.name }) : undefined}
         confirmLabel={t('projectRecord.removeConfirm')}

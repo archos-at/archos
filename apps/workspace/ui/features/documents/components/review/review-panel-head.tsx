@@ -36,7 +36,9 @@ export function ReviewPanelHead({ review }: { review: DocumentReview }): JSX.Ele
         : ''
   return (
     <div className="flex h-10 shrink-0 items-center justify-between gap-3 px-4 pt-3.5" data-testid="review-panel-head">
-      <span className="text-muted-foreground truncate text-xs font-medium">{title}</span>
+      <span className="text-muted-foreground truncate text-xs font-medium">
+        <span className="inline-block max-w-full truncate align-bottom">{title}</span>
+      </span>
       {right && (
         <span className="text-muted-foreground shrink-0 text-xs" data-testid="review-panel-head-right">
           {right}

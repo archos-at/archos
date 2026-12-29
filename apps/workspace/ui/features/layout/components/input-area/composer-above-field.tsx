@@ -1,5 +1,6 @@
 import { AnimatePresence } from '@/components/motion'
 import { Arrival, HeightArrival } from '@/components/motion/height-arrival'
+import { PresentChips } from '@/components/motion/presence-list'
 import { FileChip } from './file-chip'
 import { UploadDestinationNote } from '../UploadDestination'
 import { ComposerSubjectBar } from '@/features/documents/components/composer-subject-bar'
@@ -12,12 +13,23 @@ import { toast } from 'sonner'
 import { openSubjectFile } from '@/features/documents/chat-card-parts'
 import { dropFileSubject } from '@/features/documents/lib/open-file-peek'
 import type { InputAreaController } from './use-input-area-controller'
+import type { TrackedFile } from '@/features/documents/types'
 
 function showSubjectFile(controller: InputAreaController): void {
   const subject = controller.composerSubject
   if (!subject) return
   void openSubjectFile(subject, controller.projectId).then((opened) => {
     if (!opened) toast.error(controller.t('inputArea.showFileFailed'))
+  })
+}
+
+/** A sync with the server renames a file's id, so a chip is told apart by its name and its turn among namesakes. */
+function withChipKeys(files: readonly TrackedFile[]): { key: string; file: TrackedFile }[] {
+  const seen = new Map<string, number>()
+  return files.map((file) => {
+    const turn = seen.get(file.fileName) ?? 0
+    seen.set(file.fileName, turn + 1)
+    return { key: `${turn}:${file.fileName}`, file }
   })
 }
 
@@ -41,22 +53,26 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
           />
         )}
       </Arrival>
-      <ComposerSubjectBar
-        subject={controller.composerSubject}
-        projectId={controller.projectId}
-        onClear={() =>
-          dropFileSubject({
-            cleared: controller.t('inputArea.subjectCleared'),
-            undo: controller.t('inputArea.subjectClearedUndo'),
-          })
-        }
-        onShowFile={
-          !controller.fileDockVisible && controller.composerSubject
-            ? () => showSubjectFile(controller)
-            : undefined
-        }
-        onResolved={controller.handleSubjectResolved}
-      />
+      <Arrival>
+        {controller.composerSubject && (
+          <ComposerSubjectBar
+            subject={controller.composerSubject}
+            projectId={controller.projectId}
+            onClear={() =>
+              dropFileSubject({
+                cleared: controller.t('inputArea.subjectCleared'),
+                undo: controller.t('inputArea.subjectClearedUndo'),
+              })
+            }
+            onShowFile={
+              !controller.fileDockVisible && controller.composerSubject
+                ? () => showSubjectFile(controller)
+                : undefined
+            }
+            onResolved={controller.handleSubjectResolved}
+          />
+        )}
+      </Arrival>
 
       <ComposerFrameChip />
 
@@ -76,27 +92,29 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
               className="relative mb-2 flex [scrollbar-width:none] gap-1.5 overflow-x-auto [mask-image:linear-gradient(to_right,black_calc(100%_-_24px),transparent)] pb-0.5 [-ms-overflow-style:none] [-webkit-mask-image:linear-gradient(to_right,black_calc(100%_-_24px),transparent)] [&::-webkit-scrollbar]:hidden"
               aria-label={controller.t('inputArea.manageFiles')}
             >
-              {controller.sessionFiles.map((file) => (
-                <FileChip
-                  key={file.id}
-                  file={file}
-                  onOpen={(opened) => {
-                    controller.setPreviewFile(opened)
-                    const id = opened.serverFileId ?? opened.id
-                    controller.boundSessionUploadRef.current = id
-                    controller.setComposerSubject({
-                      resourceType: 'document',
-                      resourceId: id,
-                      title: opened.fileName,
-                      filename: opened.fileName,
-                      shelf: 'session',
-                    })
-                  }}
-                  onRemove={(id) => void controller.deleteFile(id)}
-                  onRetry={(id) => void controller.retryFile(id)}
-                  readOnly={controller.cannotContribute}
-                />
-              ))}
+              <PresentChips key={controller.currentConversationId ?? 'draft'}>
+                {withChipKeys(controller.sessionFiles).map(({ key, file }) => (
+                  <FileChip
+                    key={key}
+                    file={file}
+                    onOpen={(opened) => {
+                      controller.setPreviewFile(opened)
+                      const id = opened.serverFileId ?? opened.id
+                      controller.boundSessionUploadRef.current = id
+                      controller.setComposerSubject({
+                        resourceType: 'document',
+                        resourceId: id,
+                        title: opened.fileName,
+                        filename: opened.fileName,
+                        shelf: 'session',
+                      })
+                    }}
+                    onRemove={(id) => void controller.deleteFile(id)}
+                    onRetry={(id) => void controller.retryFile(id)}
+                    readOnly={controller.cannotContribute}
+                  />
+                ))}
+              </PresentChips>
             </div>
             <UploadDestinationNote target="session" className="mb-2" />
           </HeightArrival>
@@ -106,15 +124,17 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
       {/* The narrow card's way to the manage-files sheet: below `@sm` the file
                 count leaves the action row. Not for a viewer, for whom the count is
                 disabled too: what it opens is the write surface. */}
-      {controller.attachedFilesCount > 0 && !controller.cannotContribute && (
-        <button data-attr="chat-manage-files-open"
-          type="button"
-          onClick={() => controller.setManageFilesOpen(true)}
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 touch-target mb-2 self-start rounded-sm text-xs font-medium underline-offset-2 hover:underline focus-visible:ring-2 @sm:hidden"
-        >
-          {controller.t('inputArea.manageFilesMobile', { count: controller.attachedFilesCount })}
-        </button>
-      )}
+      <Arrival className="@sm:hidden">
+        {controller.attachedFilesCount > 0 && !controller.cannotContribute && (
+          <button data-attr="chat-manage-files-open"
+            type="button"
+            onClick={() => controller.setManageFilesOpen(true)}
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 touch-target mb-2 self-start rounded-sm text-xs font-medium underline-offset-2 hover:underline focus-visible:ring-2 tabular-nums"
+          >
+            {controller.t('inputArea.manageFilesMobile', { count: controller.attachedFilesCount })}
+          </button>
+        )}
+      </Arrival>
 
       {/* Text Input */}
       {controller.typingAhead && (

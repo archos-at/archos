@@ -94,7 +94,7 @@ export function FeedbackDigest({ search, className }: FeedbackDigestProps): JSX.
 
   if (!digest) {
     return (
-      <Card className={className} data-testid="feedback-digest-empty">
+      <Card className={cn('arrives', className)} data-testid="feedback-digest-empty">
         <CardHeader>
           {title}
           <CardDescription>
@@ -112,7 +112,7 @@ export function FeedbackDigest({ search, className }: FeedbackDigestProps): JSX.
   return (
     <Card
       className={cn(
-        'duration-base transition-opacity ease-out motion-reduce:transition-none',
+        'arrives duration-base transition-opacity ease-out motion-reduce:transition-none',
         loading && 'opacity-60',
         className
       )}

@@ -23,9 +23,13 @@ export function PageSheet({ children }: { children: ReactNode }): JSX.Element {
 }
 
 export const PageOutline = (): JSX.Element => (
-  <div className={cn(PAGE_GUTTER, 'space-y-4 pb-24')} aria-busy>
+  <div className={cn(PAGE_GUTTER, 'pb-24')} aria-busy>
+    <div className="mb-1 h-6" data-testid="page-outline-head" />
+    <div className="mb-1 h-8 pointer-coarse:h-11" data-testid="page-outline-icon" />
     <Skeleton className="h-9 w-2/3" />
-    <Skeleton className="h-4 w-full" />
-    <Skeleton className="h-4 w-5/6" />
+    <div className="mt-6 space-y-4">
+      <Skeleton className="h-4 w-full" />
+      <Skeleton className="h-4 w-5/6" />
+    </div>
   </div>
 )

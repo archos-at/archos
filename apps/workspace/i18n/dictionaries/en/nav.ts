@@ -42,6 +42,7 @@ export const nav = {
     chat: 'Chat',
     files: 'Documents',
     'open-points': 'Open points',
+    topics: 'Topics',
     knowledge: 'Knowledge',
     research: 'Research',
     model: 'Model',

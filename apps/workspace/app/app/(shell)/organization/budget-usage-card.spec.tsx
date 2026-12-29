@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
 
+import { toast } from 'sonner'
 import { BudgetUsageCard } from './budget-usage-card'
 
 interface ModelFixture {
@@ -196,6 +197,7 @@ describe('BudgetUsageCard — spend visualization', () => {
 
     expect(daily).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByText(/leave blank for no limit/i)).toBeInTheDocument()
+    for (const input of [daily, screen.getByLabelText(/Monthly limit/i)]) expect(input.closest('[data-slot="field"]')).toHaveClass('sm:grid-rows-subgrid')
     const save = screen.getByRole('button', { name: /Save limits/i })
     expect(save).toBeDisabled()
     expect(calls.some((call) => call.method === 'PUT')).toBe(false)
@@ -253,7 +255,7 @@ describe('BudgetUsageCard — setting limits', () => {
     return calls
   }
 
-  test('shows a German reader the stored amounts the way they are typed, ready to save again', async () => {
+  test('shows a German reader the stored amounts the way they are typed, and saves them as typed', async () => {
     const calls = stubOffice({ dailyLimit: 12.125, monthlyLimit: 1.5 })
     render(
       <I18nProvider initialLocale="de">
@@ -264,11 +266,11 @@ describe('BudgetUsageCard — setting limits', () => {
     expect(await screen.findByLabelText(/Tageslimit/)).toHaveValue('12,125')
     expect(screen.getByLabelText(/Monatslimit/)).toHaveValue('1,5')
     const save = screen.getByRole('button', { name: 'Limits speichern' })
-    expect(save).toBeEnabled()
+    await userEvent.type(screen.getByLabelText(/Tageslimit/), '5')
     await userEvent.click(save)
 
     await waitFor(() => expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({
-      dailyLimit: 12.125,
+      dailyLimit: 12.1255,
       monthlyLimit: 1.5,
     }))
   })
@@ -296,5 +298,83 @@ describe('BudgetUsageCard — setting limits', () => {
     await userEvent.click(await screen.findByRole('combobox'))
 
     expect(await screen.findByRole('option', { name: 'Wohnbau Graz' })).toBeInTheDocument()
+  })
+})
+
+describe('BudgetUsageCard — the office limits', () => {
+  const stubLimits = () => {
+    let stored: { dailyLimit: number | null; monthlyLimit: number | null } = { dailyLimit: 1000, monthlyLimit: 10000 }
+    const writes: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'PUT') {
+          const body = JSON.parse(String(init.body)) as typeof stored
+          writes.push(body)
+          stored = { dailyLimit: body.dailyLimit, monthlyLimit: body.monthlyLimit }
+          return Response.json({})
+        }
+        if (url.includes('/members')) return Response.json({ members: [] })
+        return Response.json(url.includes('/usage') ? usageBody([]) : { organization: stored, policies: [] })
+      })
+    )
+    return writes
+  }
+
+  test('offers to save only a change, saves it on Enter and says it is saved', async () => {
+    const writes = stubLimits()
+    const user = userEvent.setup()
+    render(<BudgetUsageCard isAdmin />)
+    const daily = await screen.findByLabelText(/Daily limit/)
+    await waitFor(() => expect(daily).toHaveValue('1000'))
+    const save = screen.getByRole('button', { name: /Save limits/ })
+    expect(save).toBeDisabled()
+    expect(save).toHaveClass('h-10')
+
+    await user.type(daily, '{Enter}')
+    expect(writes).toEqual([])
+
+    await user.clear(daily)
+    await user.type(daily, '7{Enter}')
+
+    await waitFor(() => expect(save).toHaveAttribute('data-state', 'saved'))
+    expect(writes).toEqual([{ scope: 'organization', dailyLimit: 7, monthlyLimit: 10000 }])
+
+    await user.type(daily, '0')
+    expect(save).toHaveAttribute('data-state', 'idle')
+    expect(save).toBeEnabled()
+  })
+})
+
+describe('BudgetUsageCard — one failure, one announcement', () => {
+  const failing = (down: (url: string) => boolean): void => {
+    const usage = usageBody([model('alpha-model', 1, 30)])
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (down(url)) return { ok: false, status: 500, json: async () => ({}) } as unknown as Response
+      const body = url.includes('/usage') ? usage : url.includes('/members') ? { members: [] } : { organization: { dailyLimit: null, monthlyLimit: null }, policies: [] }
+      return { ok: true, status: 200, json: async () => body } as unknown as Response
+    }))
+  }
+
+  test('says a failed first load in the card alone, without a message on top', async () => {
+    const said = vi.spyOn(toast, 'error')
+    failing(() => true)
+    render(<BudgetUsageCard isAdmin />)
+
+    await screen.findByTestId('load-error-retry')
+    expect(said).not.toHaveBeenCalled()
+    said.mockRestore()
+  })
+
+  test('says it when only the members’ names are missing from a card that stands', async () => {
+    const said = vi.spyOn(toast, 'error')
+    failing((url) => url.includes('/members'))
+    render(<BudgetUsageCard isAdmin />)
+
+    await waitFor(() => expect(said).toHaveBeenCalledWith('The members’ names could not be loaded. Please reload the page.'))
+    expect(screen.queryByTestId('load-error-retry')).toBeNull()
+    said.mockRestore()
   })
 })

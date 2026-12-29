@@ -249,7 +249,7 @@ export const chat = {
     citationCopied: 'Citation copied',
     copied: 'Copied',
     copyCitationAria: 'Copy citation for {label}',
-    copyFailed: 'The citation could not be copied.',
+    copyFailed: 'The citation could not be copied. Please try again.',
     citeAll: 'Cite',
     copiedAsPlainList: 'The {format} export failed. A plain source list was copied instead.',
     citeAsLabel: 'Copy all sources as',
@@ -323,17 +323,17 @@ export const chat = {
     copyMenuWithSources: 'With sources',
     copyMenuPlain: 'Answer only',
     copied: 'Copied',
-    copyFailed: 'The answer could not be copied.',
+    copyFailed: 'The answer could not be copied. Please try again.',
     sourcesHeading: 'Sources',
     untitledSource: 'Untitled source',
     asAnnotation: 'As annotation',
     asAnnotationHint: 'Opens the answer on the document as a draft annotation, for you to edit and set. It stays with the office: guests do not see it.',
     asAnnotationIsSet: 'Annotation {number}',
     asAnnotationPickPlace: 'Click the spot on the plan where the annotation goes.',
-    asAnnotationNotOpened: 'The document could not be opened.',
+    asAnnotationNotOpened: 'The document could not be opened. Please try again.',
     asAnnotationNotAllowed: 'You may not set annotations on this document.',
     asAnnotationNotRead: 'The answer could not be read as an annotation. Try again in a moment.',
-    placeNotOpened: 'The plan this place is on could not be opened.',
+    placeNotOpened: 'The plan this place is on could not be opened. Please try again.',
     placeRevisionUnknown: 'This answer does not say which revision it read this place on.',
     share: 'Share answer',
     shareTitle: 'Answer from {productName}',
@@ -401,7 +401,7 @@ export const chat = {
     olderRevision: 'Older revision',
     currentRevision: 'Current revision',
     openCurrentRevisionAria: 'Open the current revision: {name}',
-    currentRevisionUnavailable: 'The current revision cannot be opened.',
+    currentRevisionUnavailable: 'The current revision cannot be opened. Please try again.',
     citedVersion: 'Version v{number}',
     currentVersion: 'v{number} is current',
     openCurrentVersion: 'v{number} is current, open this version',
@@ -411,13 +411,13 @@ export const chat = {
   },
   viewAsk: {
     replaceTitle: 'Replace your draft?',
-    replaceDescription: 'The view proposes this question: "{text}". Your message box already holds a draft.',
+    replaceDescription: 'The view proposes this question: “{text}”. Your message box already holds a draft.',
     replace: 'Replace draft',
     keep: 'Keep draft',
   },
   draftKept: {
     title: 'Your message box still holds a draft',
-    description: 'This was not inserted: "{text}"',
+    description: 'This was not inserted: “{text}”',
   },
   breadcrumb: {
     ariaLabel: 'Conversation breadcrumb',
@@ -429,11 +429,11 @@ export const chat = {
   cards: {
     askAbout: {
       chip: 'Ask about this',
-      chipAria: 'Put a question about "{subject}" into the message box',
+      chipAria: 'Put a question about “{subject}” into the message box',
       missingWithDetail:
-        '"{subject}" is missing a figure: {missing}. How can I supply it, and what applies until then?',
+        '“{subject}” is missing a figure: {missing}. How can I supply it, and what applies until then?',
       missingOnly:
-        '"{subject}" is missing a figure. Which figure is needed here, and where do I get it?',
+        '“{subject}” is missing a figure. Which figure is needed here, and where do I get it?',
     },
 
     kit: {
@@ -1230,7 +1230,7 @@ export const chat = {
   },
   profilePatchCard: {
     accept: 'Accept',
-    applying: 'Applying...',
+    applying: 'Applying…',
     reject: 'Reject',
     accepted: 'Project brief updated.',
     rejected: 'Changes discarded.',
@@ -2359,6 +2359,7 @@ export const chat = {
     restoring: 'Connecting …',
     unsaved: 'Not saved yet, visible only here.',
     chatDeleted: 'This chat was deleted.',
+    linkedChatGone: 'This chat could not be opened. It may have been deleted, or you do not have access to it.',
     messageLost: 'A message could not be saved.',
   },
   error: {
@@ -2558,7 +2559,7 @@ export const chat = {
     removing: 'Removing …',
     removed: 'Removed. The note is deleted.',
     gone: 'No longer in memory.',
-    removeFailed: 'Could not be removed.',
+    removeFailed: 'Could not be removed. Please try again.',
     removeRetry: 'Try again',
     replacedNotRemovable: 'Replaced an earlier note, so it cannot be taken back here.',
     openMemory: 'Open memory',
@@ -2753,7 +2754,7 @@ export const chat = {
   copyMessage: {
     copy: 'Copy message',
     copied: 'Copied',
-    failed: 'Message could not be copied',
+    failed: 'Message could not be copied. Please try again.',
   },
   otherProjects: {
     chip: '{count, plural, one {One other project} other {# other projects}}',

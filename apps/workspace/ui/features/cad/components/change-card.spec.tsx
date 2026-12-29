@@ -102,4 +102,16 @@ describe('the card of a change', () => {
     expect(document.body.textContent).not.toMatch(/Strg|⌘|Rückgängig in/)
     await act(async () => done())
   })
+
+  it('fades in what a later state brings, not what the card already said when it was first shown', () => {
+    const card = (status: 'applying' | 'refused', id: string) => <ChangeBody change={change(status, { id })} onAsk={() => undefined} />
+    const again = () => document.querySelector('[data-attr="cad-change-propose-again"]')
+    const own = client()
+    const { unmount } = draw(card('refused', 'seen'), own)
+    expect(again()?.classList.contains('arrives')).toBe(false)
+    unmount()
+    const { rerender } = draw(card('applying', 'watched'), own)
+    rerender(inOffice(card('refused', 'watched'), own))
+    expect(again()?.classList.contains('arrives')).toBe(true)
+  })
 })

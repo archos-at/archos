@@ -1,5 +1,6 @@
 'use client'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import type { JSX } from 'react'
 import { useId } from 'react'
 import { CircleAlert, X } from 'lucide-react'
@@ -31,22 +32,26 @@ export function SelectionBar({ count, fileCount = count, block, max, dismissing,
       role="toolbar"
       aria-label={t('bulk.selected', { count })}
       data-testid="inbound-mail-selection-bar"
-      className="flex flex-col gap-1.5 animate-in fade-in-0 slide-in-from-bottom-1 duration-base ease-entrance motion-reduce:animate-none"
+      className="flex flex-col gap-1.5"
     >
       {/* Two rows on purpose: in the list's width the count, the reason and both actions in one row wrap a button alone. */}
       <div className="flex items-center gap-1">
         <Button type="button" variant="ghost" size="icon" className="-ml-2 size-8" aria-label={t('bulk.clear')} onClick={onClear} data-testid="selection-clear">
           <X className="size-4" aria-hidden />
         </Button>
-        <span className="text-sm font-medium tabular-nums">{t('bulk.selected', { count })}</span>
+        <span className="text-sm font-medium tabular-nums">
+          {t('bulk.selected', { count })}
+        </span>
       </div>
       {/* Why „Ablegen“ is off is said in words under the count, not behind an ⓘ a finger has to find. */}
-      {reason && (
-        <p className="text-muted-foreground flex items-start gap-1.5 text-xs text-pretty" id={whyId} data-testid="selection-why">
-          <CircleAlert className="text-warning mt-px size-3.5 shrink-0" aria-hidden />
-          <span>{reason}</span>
-        </p>
-      )}
+      <Arrival>
+        {reason && (
+          <p className="text-muted-foreground flex items-start gap-1.5 text-xs text-pretty" id={whyId} data-testid="selection-why">
+            <CircleAlert className="text-warning mt-px size-3.5 shrink-0" aria-hidden />
+            <span>{reason}</span>
+          </p>
+        )}
+      </Arrival>
       {/* The secondary, then the primary at the end, 12px apart, as in Dateien's selection bar and the decision bar. */}
       <div className="flex items-center gap-3">
         <BusyButton

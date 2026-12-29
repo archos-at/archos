@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type JSX } from 'react'
-import { Check, ChevronDown, Copy, Download, Laptop } from 'lucide-react'
+import { ChevronDown, Copy, Download, Laptop } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -10,6 +10,7 @@ import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { CONTACT_EMAIL } from '@/lib/brand'
 import type { CadInstaller, CadSystem, OfficeFacts } from '@/lib/cad/setup-wire'
+import { ReceiptGlyph } from '@/components/motion/swap'
 import { useOfficeCopying } from '../hooks/office-copying'
 import { COPIES_ANCHOR, IT_TEXT_ANCHOR, OFFICE_UPDATES_ANCHOR, PEOPLE_PATH, ROLLOUT_ANCHOR } from '../lib/office'
 import { contractRequestHref, fileAddress, rolloutText, systemsWithoutFile, unbrokenParts } from '../lib/office-rollout'
@@ -97,11 +98,13 @@ function MyPart({ installers }: { installers: readonly CadInstaller[] }): JSX.El
             </MoreInPlace>
           </div>
           <Button type="button" size="sm" className="mt-1 flex" onClick={() => void copy()} data-attr="cad-rollout-copy">
-            {copied === 'yes' ? <Check aria-hidden /> : <Copy aria-hidden />}
+            <ReceiptGlyph done={copied === 'yes'}>
+              <Copy aria-hidden />
+            </ReceiptGlyph>
             {t('install.office.copy')}
           </Button>
           <p role="status" className="mt-2 empty:hidden">
-            {copied && t(copied === 'yes' ? 'install.office.copied' : 'install.office.notCopied')}
+            {copied && <span className="animate-text-lands">{t(copied === 'yes' ? 'install.office.copied' : 'install.office.notCopied')}</span>}
           </p>
         </Step>
         <Step number={5}>
@@ -154,7 +157,9 @@ function ItsPart({ installers }: { installers: readonly CadInstaller[] }): JSX.E
               {installers.map(({ system }) => (
                 <Button key={system} asChild variant="secondary" size="sm" data-attr="cad-rollout-file">
                   <a href={fileAddress(system)} download onClick={() => setTaken((before) => [...before, system])} data-attr="cad-rollout-file">
-                    {taken.includes(system) ? <Check aria-hidden /> : <Download aria-hidden />}
+                    <ReceiptGlyph done={taken.includes(system)}>
+                      <Download aria-hidden />
+                    </ReceiptGlyph>
                     {t('install.office.file', { system: t(`install.system.${system}`) })}
                   </a>
                 </Button>

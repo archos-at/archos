@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import { Arrival } from '@/components/motion/height-arrival'
 import { Badge } from '@/components/ui/badge'
+import { TextSwap } from '@/components/motion/text-swap'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -308,7 +309,7 @@ export const ModelConfigCard: FC = () => {
         : ''
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="animate-arrive flex flex-col gap-4">
       {/* Activating a version / resetting to defaults swaps the production model
           for the whole org immediately — name the target and confirm. */}
       <ConfirmDialog
@@ -350,24 +351,18 @@ export const ModelConfigCard: FC = () => {
                 <p className="text-sm font-medium">{group.label}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">{group.description}</p>
                 <ModelMaker modelId={shownModel} />
-                {zdrOnly && zdrApplicable !== false && <ZdrGroupNotice groupId={group.id} coverage={zdrCoverage} />}
+                <ZdrGroupNotice groupId={group.id} coverage={zdrOnly && zdrApplicable !== false ? zdrCoverage : null} />
               </div>
               <div className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto sm:shrink-0">
-                {override ? (
-                  <Badge variant="secondary" className="font-normal">
-                    {t('models.overrideBadge')}
-                  </Badge>
-                ) : (
-                  <Badge variant="outline" className="font-normal text-muted-foreground">
-                    {t('models.defaultBadge')}
-                  </Badge>
-                )}
+                <Badge variant={override ? 'secondary' : 'outline'} className={override ? 'font-normal' : 'font-normal text-muted-foreground'}>
+                  {override ? t('models.overrideBadge') : t('models.defaultBadge')}
+                </Badge>
                 <span
                   className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1 text-xs sm:max-w-56 sm:flex-none"
                   title={shownModel ?? undefined}
                   data-testid={`model-name-${group.id}`}
                 >
-                  {shownModel ? nameOf(shownModel) : t('models.defaultModel')}
+                  <TextSwap className="truncate align-bottom">{shownModel ? nameOf(shownModel) : t('models.defaultModel')}</TextSwap>
                 </span>
                 {override && (
                   <Button
@@ -416,7 +411,13 @@ export const ModelConfigCard: FC = () => {
 
       <Arrival>
         {dirty && (
-          <div className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-4">
+          <form
+            className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-4"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (!saving) void handleSave()
+            }}
+          >
             <p className="text-sm text-muted-foreground">{t('models.unsavedChanges')}</p>
             <Field>
               <FieldLabel htmlFor="model-config-comment">{t('models.comment')}</FieldLabel>
@@ -429,14 +430,14 @@ export const ModelConfigCard: FC = () => {
               />
             </Field>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <Button className="w-full sm:w-auto" onClick={() => void handleSave()} disabled={saving}>
+              <Button type="submit" className="w-full sm:w-auto" disabled={saving}>
                 {saving ? t('models.saving') : t('models.save')}
               </Button>
-              <Button className="w-full sm:w-auto" variant="ghost" onClick={() => setDraft(saved)} disabled={saving}>
+              <Button type="button" className="w-full sm:w-auto" variant="ghost" onClick={() => setDraft(saved)} disabled={saving}>
                 {t('models.discard')}
               </Button>
             </div>
-          </div>
+          </form>
         )}
       </Arrival>
 
@@ -460,43 +461,49 @@ export const ModelConfigCard: FC = () => {
             {versions === null && versionsFailed && (
               <LoadError title={t('models.loadError')} onRetry={loadVersions} />
             )}
-            {versions !== null && versions.length === 0 && (
-              <EmptyState variant="bare" title={t('models.historyEmpty')} />
-            )}
-            {versions !== null && versions.length > 0 && activeVersionId !== null && (
-              <Button variant="secondary" size="sm" className="self-start" onClick={() => setPendingActivate('none')}>
-                <RotateCcw className="mr-1.5 size-3.5" aria-hidden />
-                {t('models.useDefaults')}
-              </Button>
-            )}
-            {versions?.map((version) => (
-              <div key={version.id} className="rounded-lg border p-3 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="flex items-center gap-2 font-medium">
-                    {t('models.version')} {version.version}
-                    {version.id === activeVersionId && <Badge variant="secondary">{t('models.activeBadge')}</Badge>}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {new Date(version.createdAt).toLocaleString(locale)}
-                  </span>
-                </div>
-                {version.comment && <p className="mt-1 text-xs text-muted-foreground">{version.comment}</p>}
-                <ul className="mt-2 flex flex-wrap gap-1.5">
-                  {Object.entries(version.overrides).map(([groupId, value]) => (
-                    <li key={groupId}>
-                      <span className="rounded bg-muted px-1.5 py-0.5 text-xs" title={value.model}>
-                        {labelOf(groupId)}: {nameOf(value.model)}
-                      </span>
-                    </li>
+            <Arrival>
+              {versions !== null && (
+                <div className="flex flex-col gap-2">
+                  {versions.length === 0 && (
+                    <EmptyState variant="bare" title={t('models.historyEmpty')} />
+                  )}
+                  {versions.length > 0 && activeVersionId !== null && (
+                    <Button variant="secondary" size="sm" className="self-start" onClick={() => setPendingActivate('none')}>
+                      <RotateCcw className="mr-1.5 size-3.5" aria-hidden />
+                      {t('models.useDefaults')}
+                    </Button>
+                  )}
+                  {versions.map((version) => (
+                    <div key={version.id} className="rounded-lg border p-3 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="flex items-center gap-2 font-medium">
+                          {t('models.version')} {version.version}
+                          {version.id === activeVersionId && <Badge variant="secondary">{t('models.activeBadge')}</Badge>}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {new Date(version.createdAt).toLocaleString(locale)}
+                        </span>
+                      </div>
+                      {version.comment && <p className="mt-1 text-xs text-muted-foreground">{version.comment}</p>}
+                      <ul className="mt-2 flex flex-wrap gap-1.5">
+                        {Object.entries(version.overrides).map(([groupId, value]) => (
+                          <li key={groupId}>
+                            <span className="rounded bg-muted px-1.5 py-0.5 text-xs" title={value.model}>
+                              {labelOf(groupId)}: {nameOf(value.model)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      {version.id !== activeVersionId && (
+                        <Button variant="secondary" size="sm" className="mt-2" onClick={() => setPendingActivate(version)}>
+                          {t('models.activate')}
+                        </Button>
+                      )}
+                    </div>
                   ))}
-                </ul>
-                {version.id !== activeVersionId && (
-                  <Button variant="secondary" size="sm" className="mt-2" onClick={() => setPendingActivate(version)}>
-                    {t('models.activate')}
-                  </Button>
-                )}
-              </div>
-            ))}
+                </div>
+              )}
+            </Arrival>
           </div>
         </CollapsibleContent>
       </Collapsible>

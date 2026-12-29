@@ -214,7 +214,9 @@ export function AddConnectorForm({
           </Button>
         )}
         <DialogTitle>{t(forOffice ? 'form.titleOffice' : 'form.title')}</DialogTitle>
-        <DialogDescription>{t(descriptionOf(forOffice, way))}</DialogDescription>
+        <DialogDescription>
+          {t(descriptionOf(forOffice, way))}
+        </DialogDescription>
       </DialogHeader>
 
       <FieldGroup>

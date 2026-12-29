@@ -15,6 +15,7 @@ import { useLayoutStore } from '@/features/layout/store'
 import { useOfferNewPageInFiles, useOfferNewPageInOwnFiles, useOfferNewPageInProject, type NewPage } from '@/hooks/use-new-page-offer'
 import { jumpTargets } from './shortcuts'
 import { CommandPalette } from './command-palette'
+import { useShellOverlays } from './shell-overlays'
 
 const push = vi.fn()
 let pathname = '/app/projects'
@@ -87,6 +88,16 @@ describe('CommandPalette: the workspace search', () => {
     expect(asked[0]).toEqual({ query: '?scope=office_and_own', body: { text: 'Fluchtweg GK 4', limit: 3, facets: false, filters: { currentOnly: true } } })
     await new Promise((resolve) => setTimeout(resolve, 250))
     expect(asked).toHaveLength(1)
+  })
+
+  it('closes the drawer under it with the choice, not when it is only closed', async () => {
+    useShellOverlays.setState({ menuOpen: true })
+    const user = userEvent.setup()
+    render(palette())
+    await user.keyboard('{Escape}')
+    expect(useShellOverlays.getState().menuOpen).toBe(true)
+    await user.click(screen.getByRole('option', { name: /Alle Projekte/ }))
+    expect(useShellOverlays.getState().menuOpen).toBe(false)
   })
 
   it('searches the whole office from inside a project too, and says so', async () => {
@@ -253,6 +264,30 @@ describe('CommandPalette: the workspace search', () => {
     await userEvent.keyboard('{Control>}{Enter}{/Control}')
     expect(push).toHaveBeenCalledTimes(1)
     expect(push).toHaveBeenCalledWith('/app/search?q=Fluchtweg')
+  })
+
+  it('keeps one height from the first letter on: waiting, answered and narrowed', async () => {
+    const user = userEvent.setup()
+    render(palette())
+    const dialog = screen.getByRole('dialog')
+    const list = screen.getByRole('listbox')
+    const oneHeight = 'md:h-[min(calc(60dvh+8rem),40rem)]'
+    expect(dialog).not.toHaveClass(oneHeight)
+    expect(list).toHaveClass('md:max-h-[min(60dvh,32rem)]')
+
+    await user.type(field(), 'F')
+    expect(screen.getByTestId('palette-skeleton')).toBeInTheDocument()
+    const heights = (): string[] => [dialog.className, list.className.replace(/\S*scroll-fade\S*/g, '').trim(), list.getAttribute('style') ?? '']
+    const whileWaiting = heights()
+    expect(dialog).toHaveClass(oneHeight)
+    expect(list).toHaveClass('md:flex-1', 'md:max-h-none')
+
+    await screen.findByTestId(`palette-search-hit-document-${CONCEPT}`)
+    expect(heights()).toEqual(whileWaiting)
+    expect(list.firstElementChild).not.toHaveAttribute('style')
+
+    await user.clear(field())
+    expect(dialog).not.toHaveClass(oneHeight)
   })
 
   it('says when nothing was found, and still offers the search page', async () => {
@@ -469,9 +504,9 @@ describe('CommandPalette: the workspace search', () => {
     )
     render(palette())
     typeWithoutPause(typed)
-    expect(screen.getByRole('option', { name: typed === 'Abm' ? 'Abmelden' : 'Design umschalten' })).toBeInTheDocument()
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(answer).not.toBeNull())
+    expect(await screen.findByRole('option', { name: typed === 'Abm' ? 'Abmelden' : 'Design umschalten' })).toBeInTheDocument()
     answer!()
     await waitFor(() => expect(push).toHaveBeenCalledWith(`/app/search?q=${typed}`))
     expect(chosen()).toMatch(/^Suche mit Filtern öffnen/)

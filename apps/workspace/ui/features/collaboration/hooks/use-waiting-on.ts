@@ -13,6 +13,7 @@ export interface UseWaitingOnResult {
   waiting: WaitingOnView[]
   loading: boolean
   failed: boolean
+  refresh: () => void | Promise<void>
   remind: (entry: WaitingOnView) => void
 }
 
@@ -59,7 +60,7 @@ export function useWaitingOn(client: Pick<InboxClient, 'waitingOn' | 'remind'> =
     [client, refresh, t]
   )
 
-  return { waiting, loading, failed, remind }
+  return { waiting, loading, failed, refresh, remind }
 }
 
 export const namesOf = (entry: WaitingOnView, unknown: string): string => entry.people.map((person) => person.name ?? unknown).join(', ')

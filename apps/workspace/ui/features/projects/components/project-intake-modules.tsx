@@ -96,7 +96,7 @@ export function ModuleList({
                   {stage.title}
                 </span>
                 {counts !== undefined && counts.total > 0 && (
-                  <span className="text-muted-foreground text-xs">
+                  <span className="text-muted-foreground text-xs tabular-nums">
                     {complete
                       ? t('intake.moduleDone')
                       : t('intake.moduleProgress', { answered: counts.answered, total: counts.total })}

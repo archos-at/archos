@@ -6,6 +6,7 @@ import { RotateCcw, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { useEscapeEndsSelection } from '@/hooks/use-escape-ends-selection'
 import { useTranslations } from '@/i18n'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import type { QuarantineQueueItem } from '@/adapters/api/upload-screening-client'
@@ -56,6 +57,7 @@ export function QuarantineSelection({
   onRecheck,
 }: QuarantineSelectionProps): JSX.Element {
   const t = useTranslations(organizationCopy)
+  useEscapeEndsSelection(selected > 0 ? onClear : undefined)
   const pickable = Math.min(shown, limit)
   const master = selected === 0 ? false : selected >= pickable ? true : 'indeterminate'
   const offered = FINDING_FILTERS.filter((kind) => (counts.get(kind) ?? 0) > 0)

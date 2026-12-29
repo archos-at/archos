@@ -11,8 +11,8 @@ export const projects: typeof en.projects = {
     heading: 'Projekte',
     description:
       'Jedes Bauprojekt in einem Arbeitsbereich: Dokumente, Mitglieder, Aufgaben, Recherche und Chat, mit Bürobibliothek und Baurecht zur Hand.',
-    loading: 'Projekte werden geladen…',
-    searchPlaceholder: 'Name, Ort oder Bauherr…',
+    loading: 'Projekte werden geladen …',
+    searchPlaceholder: 'Name, Ort oder Bauherr …',
     searchAria: 'Projekte nach Name, Adresse oder Bauherr durchsuchen',
     searchReset: 'Suche zurücksetzen',
     resume: {
@@ -53,7 +53,7 @@ export const projects: typeof en.projects = {
     },
   },
   section: {
-    loading: 'Wird geladen…',
+    loading: 'Wird geladen …',
   },
   projectRecord: {
     heading: 'Steckbrief',
@@ -246,7 +246,7 @@ export const projects: typeof en.projects = {
       decisions: {
         heading: 'Was das Büro behalten soll',
         description:
-          'Entscheidungen und Vorgaben aus dem Projektgedächtnis. Bestätigte nennt {productName} in anderen Projekten „von einer Person bestätigt".',
+          'Entscheidungen und Vorgaben aus dem Projektgedächtnis. Bestätigte nennt {productName} in anderen Projekten „von einer Person bestätigt“.',
         empty: '{productName} hat für dieses Projekt noch keine Entscheidungen festgehalten.',
         confirm: 'Bestätigen',
         confirmed: 'Bestätigt',
@@ -258,7 +258,7 @@ export const projects: typeof en.projects = {
       },
       lesson: {
         label: 'Erkenntnis festhalten',
-        placeholder: 'z. B. „Die Behörde verlangte die Fluchtwegbreite in jedem Grundriss bemaßt."',
+        placeholder: 'z. B. „Die Behörde verlangte die Fluchtwegbreite in jedem Grundriss bemaßt.“',
         add: 'Festhalten',
         added: 'Erkenntnis festgehalten.',
       },
@@ -266,7 +266,7 @@ export const projects: typeof en.projects = {
         'Entscheidungen bestätigen und Erkenntnisse festhalten können nur Personen, die das Projektgedächtnis bearbeiten dürfen. Abschließen können Sie trotzdem.',
       errors: {
         load: 'Das Projektgedächtnis konnte nicht geladen werden.',
-        save: 'Das konnte nicht gespeichert werden.',
+        save: 'Das konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
       },
     },
     reopenDialog: {
@@ -281,7 +281,7 @@ export const projects: typeof en.projects = {
       undo: 'Rückgängig',
       closed: 'Projekt abgeschlossen.',
       reopened: 'Projekt wieder geöffnet.',
-      error: 'Der Projektstatus konnte nicht geändert werden.',
+      error: 'Der Projektstatus konnte nicht geändert werden. Bitte versuchen Sie es erneut.',
       conflict: 'Jemand hat den Projektstatus inzwischen geändert. Die Seite zeigt jetzt den aktuellen Stand.',
     },
   },
@@ -337,7 +337,7 @@ export const projects: typeof en.projects = {
     addressLabel: 'Adresse',
     addressPlaceholder: 'Straße und Hausnummer oder Ort',
     address: {
-      searching: 'Suche läuft…',
+      searching: 'Suche läuft …',
       suggestions: 'Adressvorschläge',
       nothing: 'Keine passende Adresse gefunden.',
       unreachable: 'Das Adressregister ist gerade nicht erreichbar.',
@@ -408,7 +408,7 @@ export const projects: typeof en.projects = {
       'Projekt gelöscht. Ein Organisationsadministrator kann es bis {date} wiederherstellen.',
     deleteSuccessNoDate:
       'Projekt gelöscht. Ein Organisationsadministrator kann es während der Kulanzfrist wiederherstellen.',
-    deleteError: 'Projekt konnte nicht gelöscht werden.',
+    deleteError: 'Projekt konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.',
     heading: 'Gefahrenzone',
     description:
       'Das Löschen eines Projekts entfernt dessen Dokumente, Chats, Rechercheverlauf und Wissensdatenbank überall. Für eine begrenzte Kulanzfrist wiederherstellbar, danach endgültig gelöscht.',
@@ -422,7 +422,7 @@ export const projects: typeof en.projects = {
   },
   recentlyDeleted: {
     restoreSuccess: '„{name}“ wiederhergestellt.',
-    restoreError: 'Wiederherstellung fehlgeschlagen.',
+    restoreError: 'Wiederherstellung fehlgeschlagen. Bitte versuchen Sie es erneut.',
     heading: 'Kürzlich gelöscht',
     purgeFailed: 'Löschung fehlgeschlagen — Support kontaktieren',
     purgeAfter: 'Endgültig gelöscht nach {date}',
@@ -506,7 +506,7 @@ export const projects: typeof en.projects = {
       dropOnlyOne: 'Hier wird ein Dokument geführt: {name} wurde übernommen, die übrigen Dateien nicht.',
       actionFailed: 'Aktion fehlgeschlagen. Bitte erneut versuchen.',
       bindFailed: 'Dokument konnte nicht zugeordnet werden.',
-      unbindFailed: 'Zuordnung konnte nicht entfernt werden.',
+      unbindFailed: 'Zuordnung konnte nicht entfernt werden. Bitte versuchen Sie es erneut.',
       replaced: '{name} ist nicht mehr {role}.',
       uploadFailed: '{name} konnte nicht hochgeladen werden.',
       uploadedUnbound: '{name} wurde abgelegt, aber nicht zugeordnet.',
@@ -531,7 +531,7 @@ export const projects: typeof en.projects = {
       'Bestätigen Sie, was {productName} über dieses Projekt verstanden hat, bevor Sie speichern.',
     back: 'Zurück',
     stepCounter: 'Schritt {current} von {total}',
-    saving: 'Wird gespeichert…',
+    saving: 'Wird gespeichert …',
     saveSuccess:
       'Projektprofil gespeichert — {count, plural, one {# Angabe} other {# Angaben}} erfasst',
     saved: 'Gespeichert',
@@ -548,7 +548,7 @@ export const projects: typeof en.projects = {
     no: 'Nein',
     open: 'noch offen',
     why: 'Warum fragen wir das?',
-    selectPlaceholder: 'Auswählen…',
+    selectPlaceholder: 'Auswählen …',
     mode: {
       aria: 'Antwortmodus',
       wert: 'Wert',
@@ -569,7 +569,7 @@ export const projects: typeof en.projects = {
         'Die Gebäudeklasse steht hier, wenn sie bestätigt ist. Fehlt sie, fragt {productName} im Chat nach, bevor eine Antwort fällt, die an der Klasse hängt. Das Profil ist die Arbeitsgrundlage dafür, welche Regeln gelten und was noch offen ist.',
     },
     consistency: {
-      checking: 'Angaben werden geprüft…',
+      checking: 'Angaben werden geprüft …',
       title: 'Ein paar Dinge zum Prüfen',
       subtitle:
         'Einige Angaben passen möglicherweise nicht zusammen. Bitte prüfen — oder trotzdem speichern.',
@@ -613,11 +613,10 @@ export const projects: typeof en.projects = {
         'Das Sprachmodell, das über den Leserkreis entscheidet, gab keine verwertbare Antwort. Deshalb ist die Notiz auf alle eingeschränkten Ordner des Chats beschränkt.',
     },
     errors: {
-      requestFailed: 'Anfrage fehlgeschlagen ({status})',
-      loadFailed: 'Das Projektgedächtnis konnte nicht geladen werden',
-      updateFailed: 'Aktualisierung fehlgeschlagen',
-      deleteFailed: 'Löschen fehlgeschlagen',
-      addFailed: 'Die Notiz konnte nicht hinzugefügt werden',
+      loadFailed: 'Die Notizen konnten nicht geladen werden. Versuchen Sie es noch einmal.',
+      updateFailed: 'Die Notiz wurde nicht geändert. Versuchen Sie es noch einmal.',
+      deleteFailed: 'Die Notiz wurde nicht entfernt. Versuchen Sie es noch einmal.',
+      addFailed: 'Die Notiz wurde nicht hinzugefügt. Versuchen Sie es noch einmal.',
       title: 'Beim Projektgedächtnis ist etwas schiefgelaufen',
     },
     added: 'Notiz hinzugefügt.',
@@ -631,7 +630,7 @@ export const projects: typeof en.projects = {
     scopeAria: 'Geltungsbereich der Notiz',
     scopeProject: 'Dieses Projekt',
     scopeOrganization: 'Alle meine Projekte',
-    addPlaceholder: 'Eine prägnante, in sich geschlossene Erkenntnis zu diesem Projekt…',
+    addPlaceholder: 'Eine prägnante, in sich geschlossene Erkenntnis zu diesem Projekt …',
     cancel: 'Abbrechen',
     add: 'Hinzufügen',
     emptyTitle: 'Noch nichts erfasst',
@@ -668,7 +667,7 @@ export const projects: typeof en.projects = {
         'Geben Sie diesem Projekt einen klaren Namen. Er ist zugleich die zur Bestätigung der Löschung erforderliche Eingabe.',
       nameLabel: 'Projektname',
       save: 'Speichern',
-      saving: 'Wird gespeichert…',
+      saving: 'Wird gespeichert …',
       cancel: 'Abbrechen',
       success: 'Projekt umbenannt.',
       error: 'Das Projekt konnte nicht umbenannt werden. Bitte versuchen Sie es erneut.',
@@ -679,8 +678,8 @@ export const projects: typeof en.projects = {
       edit: 'Briefing bearbeiten',
       summaryGenerate: 'Zusammenfassung erstellen',
       summaryRegenerate: 'Neu erstellen',
-      summaryGenerating: 'Wird erstellt…',
-      summaryWriting: '{productName} schreibt die Projekt-Zusammenfassung…',
+      summaryGenerating: 'Wird erstellt …',
+      summaryWriting: '{productName} schreibt die Projekt-Zusammenfassung …',
       summarySuccess: 'Zusammenfassung aktualisiert.',
       summaryError:
         'Die Zusammenfassung konnte nicht erstellt werden. Bitte versuchen Sie es erneut.',

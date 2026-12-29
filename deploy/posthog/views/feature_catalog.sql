@@ -64,7 +64,7 @@ FROM (SELECT arrayJoin([
         tuple(52, 'person.profile', 'Person', 'Profil und Einstellungen', true, true, false, ''),
         tuple(53, 'person.connectors', 'Person', 'Konnektoren', true, true, true, ''),
         tuple(54, 'person.help', 'Person', 'Hilfe', true, true, false, ''),
-        tuple(55, 'person.whats_new', 'Person', 'Neuigkeiten', true, true, false, ''),
+        tuple(55, 'person.whats_new', 'Person', 'Neuerungen', true, true, false, ''),
         tuple(56, 'person.onboarding', 'Person', 'Einführung', true, true, false, ''),
         tuple(57, 'person.product_feedback', 'Person', 'Fehler und Ideen melden', true, false, false, ''),
         tuple(58, 'agents.own_agents', 'Eigene Agenten', 'Den eigenen Assistenten verbinden', true, false, false, '')

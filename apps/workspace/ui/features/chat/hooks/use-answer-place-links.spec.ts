@@ -103,7 +103,7 @@ describe('useAnswerPlaceLinks', () => {
     await act(async () => places?.open?.('A', chip()))
     await act(async () => places?.open?.('A', chip()))
 
-    expect(toastError.mock.calls).toEqual([['The plan this place is on could not be opened.']])
+    expect(toastError.mock.calls).toEqual([['The plan this place is on could not be opened. Please try again.']])
     expect(toastInfo.mock.calls).toEqual([['This answer does not say which revision it read this place on.']])
   })
 

@@ -26,7 +26,7 @@ vi.mock('@/lib/projects/repository', () => ({
   findProjectInOrg: vi.fn(async (id: string) => (reach.project ? { id } : null)),
 }))
 
-import AppIndexPage from './page'
+import { GET } from './route'
 
 beforeEach(() => {
   cookieValue.current = undefined
@@ -38,31 +38,31 @@ beforeEach(() => {
 
 describe('/app', () => {
   it('opens Persönlich > Neuer Chat for someone who has not been anywhere yet', async () => {
-    await expect(AppIndexPage()).rejects.toThrow('redirect:/app/personal/chat?new=1')
+    await expect(GET()).rejects.toThrow('redirect:/app/personal/chat?new=1')
   })
 
   it('opens a new chat in the project the shell last recorded', async () => {
     cookieValue.current = encodeURIComponent('/app/projects/p1/files')
-    await expect(AppIndexPage()).rejects.toThrow('redirect:/app/projects/p1/chat?new=1')
+    await expect(GET()).rejects.toThrow('redirect:/app/projects/p1/chat?new=1')
   })
 
   it('opens a new personal chat when the last project is gone, never the not-found page it would loop on', async () => {
     cookieValue.current = encodeURIComponent('/app/projects/p1/files')
     reach.project = false
-    await expect(AppIndexPage()).rejects.toThrow('redirect:/app/personal/chat?new=1')
+    await expect(GET()).rejects.toThrow('redirect:/app/personal/chat?new=1')
   })
 
   it('opens a new personal chat when there is no session, never a 500', async () => {
     cookieValue.current = encodeURIComponent('/app/projects/p1/files')
     reach.session = false
-    await expect(AppIndexPage()).rejects.toThrow('redirect:/app/personal/chat?new=1')
+    await expect(GET()).rejects.toThrow('redirect:/app/personal/chat?new=1')
   })
 
   it.each(['/app/inbox', '/app/profile', '/app/whats-new', '/app/memory', '/app/organization', '/app/platform'])(
     'never sends a way back from %s to itself: it lands on a new personal chat',
     async (page) => {
       cookieValue.current = encodeURIComponent(page)
-      await expect(AppIndexPage()).rejects.toThrow('redirect:/app/personal/chat?new=1')
+      await expect(GET()).rejects.toThrow('redirect:/app/personal/chat?new=1')
     }
   )
 })

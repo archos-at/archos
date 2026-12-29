@@ -3,6 +3,7 @@
 import { useEffect, useState, type JSX, type ReactNode, useRef } from 'react'
 import { CircleCheck, CircleSlash, Info } from 'lucide-react'
 import { useHeightGlide } from '@/components/motion/height-glide'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -262,11 +263,13 @@ export function CloseProjectDialog({
               </div>
             )}
 
-            {error && (
-              <p className="text-error text-sm" data-testid="cleanup-error">
-                {error.partialIn ? t('cleanup.partial', { folders: error.partialIn.join('“, „') }) : t('cleanup.error')}
-              </p>
-            )}
+            <Arrival>
+              {error && (
+                <p className="text-error text-sm" data-testid="cleanup-error">
+                  {error.partialIn ? t('cleanup.partial', { folders: error.partialIn.join('“, „') }) : t('cleanup.error')}
+                </p>
+              )}
+            </Arrival>
           </div>
         )}
 

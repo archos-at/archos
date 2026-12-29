@@ -6,6 +6,7 @@ import { X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { SearchField } from '@/components/ui/search-field'
+import { useEscapeEndsSelection } from '@/hooks/use-escape-ends-selection'
 import { cn } from '@/lib/utils'
 
 export interface DataToolbarProps {
@@ -39,16 +40,19 @@ export function DataToolbar({
   clearSelectionLabel,
   className,
 }: DataToolbarProps): JSX.Element {
+  useEscapeEndsSelection(selectedCount > 0 ? onClearSelection : undefined)
   if (selectedCount > 0 && selectionLabel) {
     return (
       <div
         className={cn(
-          'bg-accent/40 flex flex-wrap items-center gap-2 rounded-surface px-4 py-3',
+          'bg-accent/40 -my-1 flex min-h-11 animate-arrive flex-wrap items-center gap-2 rounded-surface px-3 py-1 pointer-coarse:min-h-13',
           className
         )}
         data-testid="data-toolbar-selection"
       >
-        <p className="text-sm font-medium tabular-nums">{selectionLabel(selectedCount)}</p>
+        <p className="text-sm font-medium tabular-nums">
+          {selectionLabel(selectedCount)}
+        </p>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           {selectionActions}
           {onClearSelection ? (
@@ -65,6 +69,7 @@ export function DataToolbar({
   return (
     <div className={cn('flex flex-wrap items-center gap-2', className)} data-testid="data-toolbar">
       <SearchField
+        size="sm"
         className="min-w-48 flex-1"
         value={searchValue}
         onChange={onSearchChange}

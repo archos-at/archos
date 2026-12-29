@@ -16,6 +16,7 @@ import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import { isLive, type AnnotationView } from '@/lib/annotations/types'
 import { cn } from '@/lib/utils'
+import { Arrival } from '@/components/motion/height-arrival'
 import type { MarksNotice, ModelMarks } from '../hooks/use-model-marks'
 import { snapshotHref } from '../lib/viewpoint-client'
 import { ModelMarksBcf } from './model-marks-bcf'
@@ -213,7 +214,7 @@ function MarkList({ marks }: { marks: ModelMarks }): JSX.Element {
         </span>
       </div>
       {marks.listed.length === 0 ? (
-        <div className="px-1 py-3" data-testid="marks-empty">
+        <div key={`empty-${marks.filter}`} className="arrives px-1 py-3" data-testid="marks-empty">
           {marks.filter === 'closed' ? (
             <p className="text-muted-foreground text-sm">{t('marks.empty.closed')}</p>
           ) : (
@@ -226,7 +227,7 @@ function MarkList({ marks }: { marks: ModelMarks }): JSX.Element {
           )}
         </div>
       ) : (
-        <ul className="-mx-1 flex flex-col" data-testid="marks-list">
+        <ul key={marks.filter} className="arrives -mx-1 flex flex-col" data-testid="marks-list">
           {marks.listed.map((annotation) => (
             <li key={annotation.id} className="flex">
               <button
@@ -263,7 +264,7 @@ function OpenMark({
   const t = useTranslations(bimCopy)
   const src = pictureSrc(marks, annotation)
   return (
-    <div className="flex flex-col gap-3">
+    <div className="arrives flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
@@ -307,7 +308,7 @@ function Composer({ marks }: { marks: ModelMarks }): JSX.Element | null {
   const placed = marks.review.draft
   if (!draft || !placed) return null
   return (
-    <div className="flex flex-col gap-3">
+    <div className="arrives flex flex-col gap-3">
       <ViewPicture
         src={draft.pictureUrl}
         x={draft.x}
@@ -358,25 +359,27 @@ function PanelFoot({ marks, text }: { marks: ModelMarks; text: string | null }):
   const canStart = marks.review.canAnnotate && !composing(marks)
   return (
     <div className="flex flex-col gap-2">
-      {text && (
-        <div
-          className="text-muted-foreground flex items-start gap-2 text-xs leading-5"
-          role="status"
-          data-testid="marks-notice"
-        >
-          <p className="min-w-0 flex-1">{text}</p>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="-my-1 h-6 shrink-0 px-2 text-xs"
-            onClick={marks.dismissNotice}
-            data-attr="model-marks-notice-dismiss"
+      <Arrival>
+        {text && (
+          <div
+            className="text-muted-foreground flex items-start gap-2 text-xs leading-5"
+            role="status"
+            data-testid="marks-notice"
           >
-            {t('marks.dismiss')}
-          </Button>
-        </div>
-      )}
+            <p className="min-w-0 flex-1">{text}</p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="-my-1 h-6 shrink-0 px-2 text-xs"
+              onClick={marks.dismissNotice}
+              data-attr="model-marks-notice-dismiss"
+            >
+              {t('marks.dismiss')}
+            </Button>
+          </div>
+        )}
+      </Arrival>
       {canStart && (
         <Button
           type="button"

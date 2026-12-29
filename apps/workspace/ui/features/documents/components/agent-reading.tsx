@@ -57,7 +57,7 @@ export function AgentReading({
       {file.capture && <CaptureLine capture={file.capture} />}
 
       {kindRecordedElsewhere ? null : correcting ? (
-        <div className="flex flex-col gap-2 rounded-control bg-background p-2.5" data-testid="agent-reading-editor">
+        <div className="animate-arrive flex flex-col gap-2 rounded-control bg-background p-2.5 motion-reduce:animate-none" data-testid="agent-reading-editor">
           <DocumentTagsEditor
             fileId={file.id}
             initialTags={tags}

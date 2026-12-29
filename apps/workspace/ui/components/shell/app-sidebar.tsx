@@ -72,10 +72,6 @@ const SIDE_VARIANTS = {
   }),
 }
 
-export function railActivePillId(iconRail: boolean, side: RailMode): string {
-  return `rail-active-${side}-${iconRail ? 'icon' : 'full'}`
-}
-
 export interface AppSidebarProps extends ShellAccount {
   projectId: string | null
   onSide?: boolean
@@ -148,21 +144,17 @@ function AppSidebarFrame(props: AppSidebarProps) {
   const slide = reduceMotion ? 0 : SIDE_DIRECTION[mode]
 
   const base = sideProjectId === null ? '' : `/app/projects/${sideProjectId}`
-  const railPath = pending?.path ?? pathname
+  const railPath = pending?.path ?? railChats?.openingPath ?? pathname
 
   const onChat = onSideChat(pathname, projectId, onSide)
   const chatOpen = !pending && railChats ? (railChats.chatOpen ?? railChats.items.some((chat) => chat.current)) : false
   const back = projectId === null || !onSide ? null : phoneBackTarget(pathname, projectId)
   const menuOpen = useShellOverlays((s) => s.menuOpen)
   const setMenuOpen = useShellOverlays((s) => s.setMenuOpen)
-  const paletteOpen = useShellOverlays((s) => s.paletteOpen)
   const switchedSides = React.useEffectEvent(() => pending !== null)
   React.useEffect(() => {
     if (!switchedSides()) setMenuOpen(false)
   }, [pathname, setMenuOpen])
-  React.useEffect(() => {
-    if (paletteOpen) setMenuOpen(false)
-  }, [paletteOpen, setMenuOpen])
 
   const groups = railGroups({ showAutomation, canAccessOfficeShelf, canAccessOfficeStandards, canAccessInbox }).map((group) => ({
     key: group.group,
@@ -183,7 +175,6 @@ function AppSidebarFrame(props: AppSidebarProps) {
       : [...groups.filter((group) => group.key !== 'org').flatMap((group) => group.items), projectSettingsItem(base, railPath, t)]
   const sideItems = inside ? allSideItems.filter((item) => item.key === 'chat') : allSideItems
 
-  const pillId = railActivePillId(iconRail, mode)
   const rowProps = (item: RailItemModel) => ({
     icon: item.icon,
     href: item.href,
@@ -193,7 +184,6 @@ function AppSidebarFrame(props: AppSidebarProps) {
     shortcutKey: item.shortcutKey,
     tourAnchor: sectionAnchor(item.key),
     tooltip: iconRail,
-    pillId,
     onNavigate: () => {
       const move = moveTo(side, item.href)
       if (move.path !== pathname) begin(move)
@@ -277,7 +267,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
               </nav>
               {/* An unfinished setup waits here, one click from where it was left (KAN-82). */}
               {mode === 'project' && !iconRail && !inside && <SetupRailEntry projectId={sideProjectId} />}
-              {railChats && (iconRail ? <RailChatsStrip chats={railChats} pillId={pillId} /> : <RailChatList key={sideProjectId ?? mode} chats={railChats} />)}
+              {railChats && (iconRail ? <RailChatsStrip chats={railChats} /> : <RailChatList key={sideProjectId ?? mode} chats={railChats} />)}
             </motion.div>
           </AnimatePresence>
         </SidebarContent>

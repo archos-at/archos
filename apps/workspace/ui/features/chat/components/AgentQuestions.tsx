@@ -1,8 +1,12 @@
 'use client'
 
-import { type JSX, type KeyboardEvent, type MouseEvent, useEffect, useRef } from 'react'
+import { type JSX, type KeyboardEvent, type MouseEvent, useEffect, useLayoutEffect, useRef } from 'react'
 import { Check, ChevronLeft, ChevronRight, FileUp, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { animate } from 'motion/react'
+import { motionInstant, motionQuick, useMotionToken } from '@/components/motion'
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -47,8 +51,19 @@ export function QuestionPanel({ questions, onPick, onGoTo, waitingRun = false, o
   const t = useTranslations(chatCopy)
   const { asked, at, total, draft, files } = questions
   const looks = asked.options.length > 0 && asked.options.every((option) => (option.colors?.length ?? 0) >= 3)
+  const panel = useRef<HTMLElement>(null)
+  const place = `${questions.id}:${at}`
+  const shownPlace = useRef(place)
+  const appear = useMotionToken(motionQuick)
+  useHeightGlide(panel, place)
   const answers = useRef<HTMLDivElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+
+  useLayoutEffect(() => {
+    if (shownPlace.current === place) return
+    shownPlace.current = place
+    if (answers.current && appear !== motionInstant) animate(answers.current, { opacity: [0, 1] }, appear)
+  }, [place, appear])
 
   useEffect(() => {
     if (document.activeElement === document.body && window.matchMedia?.('(pointer: fine)').matches) {
@@ -81,6 +96,7 @@ export function QuestionPanel({ questions, onPick, onGoTo, waitingRun = false, o
 
   return (
     <section
+      ref={panel}
       aria-label={t('agentPrompt.needsInput')}
       data-testid="agent-questions"
       className="border-border -mx-3 -mt-2.5 mb-2 border-b px-2 pt-2 pb-2 @min-[40rem]/chat:-mx-4"
@@ -90,9 +106,13 @@ export function QuestionPanel({ questions, onPick, onGoTo, waitingRun = false, o
           {waitingRun ? (
             <p className="text-muted-foreground text-xs">{t('agentPrompt.questions.runWaits')}</p>
           ) : asked.header ? (
-            <p className="text-muted-foreground truncate text-xs">{asked.header}</p>
+            <p className="text-muted-foreground truncate text-xs">
+              <span className="block truncate">{asked.header}</span>
+            </p>
           ) : null}
-          <h3 className="text-sm font-medium text-pretty">{asked.question}</h3>
+          <h3 className="text-sm font-medium text-pretty">
+            {asked.question}
+          </h3>
         </div>
         <div className="text-muted-foreground flex shrink-0 items-center">
           {total > 1 ? (
@@ -313,26 +333,30 @@ export function AskedQuestions({
   answers?: string
   isAddressee: boolean
   addresseeName?: string | null
-}): JSX.Element | null {
+}): JSX.Element {
   const t = useTranslations(chatCopy)
-  if (answers === undefined && isAddressee) return null
+  const shown = answers !== undefined || !isAddressee
   const rows =
     answers === undefined ? questions.map(({ question }) => ({ question, answer: '' })) : answersFromReply(answers)
   return (
-    <div className="flex w-full max-w-xl flex-col gap-2" data-testid="asked-questions">
-      <dl className="border-border flex flex-col gap-2 border-l-2 pl-3">
-        {rows.map(({ question, answer }, index) => (
-          <div key={index}>
-            <dt className="text-muted-foreground text-xs">{question}</dt>
-            {answer ? <dd className="text-sm break-words whitespace-pre-line">{answer}</dd> : null}
-          </div>
-        ))}
-      </dl>
-      {answers === undefined ? (
-        <p className="text-muted-foreground text-xs">
-          {addresseeName ? t('agentPrompt.awaitingOther', { name: addresseeName }) : t('agentPrompt.awaitingSomeone')}
-        </p>
-      ) : null}
-    </div>
+    <Arrival>
+      {shown && (
+        <div className="flex w-full max-w-xl flex-col gap-2" data-testid="asked-questions">
+          <dl className="border-border flex flex-col gap-2 border-l-2 pl-3">
+            {rows.map(({ question, answer }, index) => (
+              <div key={index}>
+                <dt className="text-muted-foreground text-xs">{question}</dt>
+                {answer ? <dd className="text-sm break-words whitespace-pre-line">{answer}</dd> : null}
+              </div>
+            ))}
+          </dl>
+          {answers === undefined ? (
+            <p className="text-muted-foreground text-xs">
+              {addresseeName ? t('agentPrompt.awaitingOther', { name: addresseeName }) : t('agentPrompt.awaitingSomeone')}
+            </p>
+          ) : null}
+        </div>
+      )}
+    </Arrival>
   )
 }

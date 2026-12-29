@@ -26,7 +26,7 @@ export function FloatingThread({
   const isThreadEmpty = useThreadPhase() === 'empty'
   const { standing } = useChatArrival()
   const phone = useIsMobileOnceKnown()
-  const { composerRef, columnVars, composerStyle, composerMotion } = useComposerMetrics(isThreadEmpty, false, {
+  const { composerRef, columnVars, composerStyle } = useComposerMetrics(isThreadEmpty, false, {
     predicted: useArrivalPredicted(),
     phone,
   })
@@ -35,7 +35,7 @@ export function FloatingThread({
       {toolbar}
       {ready && <ChatArea isAuthenticated canCollaborate={canCollaborate} />}
       <ComposerScrim />
-      <motion.div ref={composerRef} className="absolute inset-x-0 z-10 flex flex-col" style={composerStyle} {...composerMotion}>
+      <motion.div ref={composerRef} className="absolute inset-x-0 z-10 flex flex-col" style={composerStyle}>
         {ready && composer}
       </motion.div>
       {isThreadEmpty && standing && (

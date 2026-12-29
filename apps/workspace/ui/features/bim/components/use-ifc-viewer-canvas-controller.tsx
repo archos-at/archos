@@ -11,6 +11,7 @@ import { useIfcViewerMeasure } from '../hooks/use-ifc-viewer-measure'
 import { useIfcViewerInput } from '../hooks/use-ifc-viewer-input'
 import { useIfcViewerWalk } from '../hooks/use-ifc-viewer-walk'
 import { useIfcViewerAxes } from '../hooks/use-ifc-viewer-axes'
+import { useFirstPicture } from '../hooks/use-first-picture'
 
 export type { IfcViewerCanvasProps, IfcViewerStatus } from './ifc-viewer-canvas-contract'
 
@@ -28,7 +29,8 @@ export function useIfcViewerCanvasController(props: IfcViewerCanvasProps) {
   const measure = useIfcViewerMeasure({ ...viewer, ...frame })
   const walk = useIfcViewerWalk({ ...viewer, ...frame })
   const input = useIfcViewerInput({ ...viewer, ...frame, ...camera, ...measure, ...walk })
-  return { ...viewer, ...frame, ...camera, ...measure, ...walk, ...input }
+  const unpictured = useFirstPicture(state.veiled, state.ready, frame.drawFrame)
+  return { ...viewer, ...frame, ...camera, ...measure, ...walk, ...input, unpictured }
 }
 
 export type IfcViewerCanvasController = ReturnType<typeof useIfcViewerCanvasController>

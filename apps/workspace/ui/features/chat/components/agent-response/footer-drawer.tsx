@@ -1,7 +1,7 @@
 'use client'
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { animate, type AnimationPlaybackControls } from 'motion/react'
+import { animate, type Transition } from 'motion/react'
 import {
   motionEntrance,
   motionInstant,
@@ -25,8 +25,19 @@ export function FooterDrawer<P extends string>({
   const instant = enter === motionInstant
   const [shown, setShown] = useState<P | null>(panel)
   const growFrom = useRef<number | null>(null)
-  const running = useRef<AnimationPlaybackControls[]>([])
+  const running = useRef<ReturnType<typeof animate> | null>(null)
   const generation = useRef(0)
+
+  const run = ({ duration, ease }: Transition, onUpdate: (share: number) => void) => {
+    const controls = animate(0, 1, { duration, ease, onUpdate })
+    running.current = controls
+    return controls
+  }
+
+  const stop = (): void => {
+    running.current?.stop()
+    running.current = null
+  }
 
   const release = (frame: HTMLElement, body: HTMLElement): void => {
     frame.style.height = ''
@@ -38,17 +49,15 @@ export function FooterDrawer<P extends string>({
     const frame = frameRef.current
     const body = bodyRef.current
     if (panel === shown) {
-      if (running.current.length && frame && body) {
+      if (running.current && frame && body) {
         generation.current++
-        running.current.forEach((controls) => controls.stop())
-        running.current = []
+        stop()
         release(frame, body)
       }
       return
     }
     const turn = ++generation.current
-    running.current.forEach((controls) => controls.stop())
-    running.current = []
+    stop()
     if (!frame || !body || instant) {
       if (frame && body) release(frame, body)
       setShown(panel)
@@ -60,21 +69,24 @@ export function FooterDrawer<P extends string>({
       setShown(panel)
       return
     }
+    const opacity = Number(getComputedStyle(body).opacity)
+    const fade = (share: number): void => {
+      body.style.opacity = `${opacity * (1 - share)}`
+    }
     frame.style.overflow = 'hidden'
     frame.style.height = `${height}px`
     if (panel === null) {
-      const shrink = animate(frame, { height: [height, 0] }, exit)
-      const fade = animate(body, { opacity: [Number(getComputedStyle(body).opacity), 0] }, exit)
-      running.current = [shrink, fade]
+      const shrink = run(exit, (share) => {
+        frame.style.height = `${height * (1 - share)}px`
+        fade(share)
+      })
       void shrink.then(() => {
         if (generation.current !== turn) return
         setShown(null)
       })
       return
     }
-    const fade = animate(body, { opacity: [Number(getComputedStyle(body).opacity), 0] }, exit)
-    running.current = [fade]
-    void fade.then(() => {
+    void run(exit, fade).then(() => {
       if (generation.current !== turn) return
       growFrom.current = height
       setShown(panel)
@@ -93,17 +105,16 @@ export function FooterDrawer<P extends string>({
     if (from === null) return
     growFrom.current = null
     const turn = generation.current
-    frame.style.height = ''
-    const to = frame.offsetHeight
+    const reach = (share: number): void => {
+      frame.style.height = `${from + (body.offsetHeight - from) * share}px`
+      body.style.opacity = `${share}`
+    }
     frame.style.overflow = 'hidden'
-    frame.style.height = `${from}px`
-    const grow = animate(frame, { height: [from, to] }, enter)
-    const fade = animate(body, { opacity: [0, 1] }, enter)
-    running.current = [grow, fade]
-    void grow.then(() => {
+    reach(0)
+    void run(enter, reach).then(() => {
       if (generation.current !== turn) return
       release(frame, body)
-      running.current = []
+      running.current = null
     })
   }, [shown, enter])
 

@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef, useState, type JSX, type ReactNode } from 'react'
+import { useId, useMemo, useRef, useState, type JSX, type ReactNode } from 'react'
 import Link from 'next/link'
 import { MessageSquare } from 'lucide-react'
 import { toast } from 'sonner'
@@ -44,7 +44,8 @@ export function DesignSystemEditor({ projectId, canManage, designsInChat }: Desi
   const [creating, setCreating] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const [fontsOpen, setFontsOpen] = useState(false)
-  const rows = useRef<HTMLDivElement>(null)
+  const rows = useRef<HTMLFormElement>(null)
+  const rowsForm = useId()
   const { officeName, lookSaved } = useOfficeLook()
   const kind = projectId ? 'project' : 'office'
   const own = resolved !== null && resolved.scope === (projectId ? 'project' : 'organization')
@@ -87,7 +88,7 @@ export function DesignSystemEditor({ projectId, canManage, designsInChat }: Desi
         {action}
       </div>
     ) : (
-      <PageHeader title={t('title')} action={action} />
+      <PageHeader title={t('title')} subtitle={t('subtitle')} action={action} />
     )
 
   if (look.failed || !resolved || !detail || !draft || !saved) {
@@ -130,6 +131,10 @@ export function DesignSystemEditor({ projectId, canManage, designsInChat }: Desi
     if (rows.current) onceStill(rows.current, () => rows.current?.querySelector('[data-testid="design-system-more-fonts"]')?.scrollIntoView({ block: 'center' }))
   }
 
+  const save = (): void => {
+    if (editable && dirty && !saving && !look.overtaken && open.length === 0) void look.save()
+  }
+
   return (
     <div className="flex flex-col gap-6" data-testid="design-system-editor">
       {leaving}
@@ -160,7 +165,16 @@ export function DesignSystemEditor({ projectId, canManage, designsInChat }: Desi
             <DesignSystemPreview id={detail.id} dirty={dirty} />
           </div>
         </aside>
-        <div ref={rows} className="border-border min-w-0 border-y">
+        <form
+          id={rowsForm}
+          ref={rows}
+          noValidate
+          className="border-border min-w-0 border-y"
+          onSubmit={(event) => {
+            event.preventDefault()
+            save()
+          }}
+        >
           <DesignSystemBasics
             {...row}
             logo={logo}
@@ -181,23 +195,25 @@ export function DesignSystemEditor({ projectId, canManage, designsInChat }: Desi
               />
             </Disclosure>
           </div>
-        </div>
+        </form>
       </div>
 
       {editable && dirty ? (
-        <LookSaveBar
-          overtaken={look.overtaken}
-          marked={marked.length}
-          unplaced={unplaced}
-          blocked={open.length > 0}
-          refused={standing.length > 0}
-          saving={saving}
-          onShow={() => rows.current?.querySelector('[data-testid="design-system-refusal"]')?.parentElement?.scrollIntoView({ block: 'center' })}
-          onDiscard={look.discard}
-          onSave={() => void look.save()}
-          onTakeTheirs={() => void look.load()}
-          onSaveOver={() => void look.save(true)}
-        />
+        <div className="sticky bottom-2 z-20 sm:bottom-4">
+          <LookSaveBar
+            overtaken={look.overtaken}
+            marked={marked.length}
+            unplaced={unplaced}
+            blocked={open.length > 0}
+            refused={standing.length > 0}
+            saving={saving}
+            onShow={() => rows.current?.querySelector('[data-testid="design-system-refusal"]')?.scrollIntoView({ block: 'center' })}
+            onDiscard={look.discard}
+            form={rowsForm}
+            onTakeTheirs={() => void look.load()}
+            onSaveOver={() => void look.save(true)}
+          />
+        </div>
       ) : null}
     </div>
   )

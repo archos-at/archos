@@ -1,6 +1,7 @@
 import { type FC, useMemo, useRef, useState } from 'react'
 import { FileText } from 'lucide-react'
 import { useHeightGlide } from '@/components/motion/height-glide'
+import { TextSwap } from '@/components/motion/text-swap'
 import { Chip } from '@/components/ui/chip'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
@@ -62,11 +63,13 @@ export const ReadSourcesSection: FC<{ readSources?: CitationSource[] }> = ({ rea
             onClick={() => setExpanded((open) => !open)}
             aria-expanded={expanded}
             data-testid="read-sources-more"
-            className="text-muted-foreground duration-quick hover:text-foreground focus-visible:ring-ring/60 cursor-pointer rounded-control text-xs leading-relaxed underline decoration-dotted underline-offset-2 transition-colors ease-out focus-visible:ring-2"
+            className="text-muted-foreground duration-quick hover:text-foreground focus-visible:ring-ring/60 cursor-pointer rounded-control text-xs leading-relaxed transition-colors ease-out focus-visible:ring-2"
           >
-            {expanded
-              ? t('answerDetails.readSources.less')
-              : t('answerDetails.readSources.more', { count: hidden })}
+            <TextSwap className="underline decoration-dotted underline-offset-2">
+              {expanded
+                ? t('answerDetails.readSources.less')
+                : t('answerDetails.readSources.more', { count: hidden })}
+            </TextSwap>
           </button>
         )}
       </div>

@@ -3,6 +3,8 @@
 import { useLayoutEffect, useState, type JSX, type ReactNode, type Ref, type RefObject } from 'react'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { dragAway } from '@/components/ui/drag-away'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { cn } from '@/lib/utils'
 
 /** A document opened over the page: 960 px by 85 % of the window from `sm` up, the whole screen on a phone. */
@@ -20,6 +22,7 @@ export function DocumentHeader({ children, testId }: { children: ReactNode; test
   return (
     <header
       data-testid={testId}
+      data-title-bar=""
       className="flex min-h-12 shrink-0 items-center gap-3 pt-[max(0.625rem,env(safe-area-inset-top))] pr-3 pb-2.5 pl-4 @max-sm:pr-2 @max-sm:pl-3 @max-xs:pr-1 pointer-coarse:@max-md:gap-1.5"
     >
       {children}
@@ -73,6 +76,7 @@ export function DocumentSidePanel({
   testId: string
   children: ReactNode
 }): JSX.Element {
+  useBackCloses(!side, onClose)
   return (
     <section
       ref={panelRef}
@@ -83,6 +87,7 @@ export function DocumentSidePanel({
       data-testid={testId}
       data-shape={side ? 'side' : 'sheet'}
       data-stage-cover={side ? undefined : ''}
+      onTouchStart={side ? undefined : (event) => dragAway(event, 'down', onClose)}
       className={cn(
         'bg-card flex min-h-0 flex-col',
         side

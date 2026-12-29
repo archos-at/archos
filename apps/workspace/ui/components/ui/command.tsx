@@ -11,6 +11,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { ringForKeys } from '@/components/ui/overlay-focus'
 import { Kbd, KbdGroup } from '@/components/ui/kbd'
 
 const Command = React.forwardRef<
@@ -98,7 +99,7 @@ function CommandDialog({
         touchFocus="field"
         instant={instant}
         onCloseAutoFocus={() => {
-          if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
+          if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true, ...ringForKeys() })
         }}
         className={cn('top-[30%] translate-y-0 gap-0 overflow-hidden rounded-overlay p-0', className)}
       >

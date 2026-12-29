@@ -27,10 +27,8 @@ export const members = {
     emailInvalid: 'Enter a valid email address',
   },
   errors: {
-    loadFailed: 'Failed to load members',
-    updateFailed: 'Failed to update role',
+    updateFailed: 'The role was not changed. Please try again.',
     loadTitle: "Couldn't load members",
-    actionTitle: 'Access update failed',
     lastAdmin:
       'This project must keep at least one admin. Make someone else an admin before removing or changing this one.',
   },
@@ -90,7 +88,7 @@ export const members = {
     selfRemoveConfirm: 'Remove my access',
     roleChangeTitle: 'Change their role instead?',
     roleChangeDescription:
-      '{name} already has {from} access to this project. "Add member" would change their role to {to} rather than adding someone new.',
+      '{name} already has {from} access to this project. “Add member” would change their role to {to} rather than adding someone new.',
     roleChangeConfirm: 'Change role to {role}',
   },
 }

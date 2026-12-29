@@ -35,4 +35,21 @@ describe('StorageUsageCard', () => {
       screen.getByText(new RegExp(String.raw`storage quota and the largest file you can upload are set by ${PRODUCT_NAME}`))
     ).toBeDefined()
   })
+
+  test('draws a bar only where a quota says how full the storage is', async () => {
+    const view = render(<StorageUsageCard />)
+    expect(await screen.findByTestId('storage-meter-within')).toBeInTheDocument()
+    view.unmount()
+
+    vi.mocked(fetch).mockResolvedValue(
+      Response.json({
+        usage: { project: { bytes: 53_000, documents: 9 }, total: { bytes: 53_000, documents: 9 } },
+        quotaBytes: null,
+        effectiveMaxUploadFileBytes: 250e6,
+      })
+    )
+    render(<StorageUsageCard />)
+    expect(await screen.findByText(/no quota/)).toBeInTheDocument()
+    expect(screen.queryByTestId('storage-meter-within')).toBeNull()
+  })
 })

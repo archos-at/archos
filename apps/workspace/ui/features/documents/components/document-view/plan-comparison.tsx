@@ -295,12 +295,16 @@ export function PlanComparisonSteps({ comparison }: { comparison: ComparedOnPlan
           type="button"
           data-attr="plan-comparison-overview"
           onClick={() => pointChange(key, null)}
-          className={cn('flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-control text-center', FOCUS_RING_INSET)}
+          className={cn('flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-control text-center', FOCUS_RING_INSET, 'tabular-nums')}
         >
           <span aria-live="polite" className="text-foreground w-full truncate text-sm font-medium">
-            {shown ? shown.region.label : t('compare.changesFound', { count: changes.length })}
+            <span className="block truncate tabular-nums">{shown ? shown.region.label : t('compare.changesFound', { count: changes.length })}</span>
           </span>
-          {shown && <span className="text-muted-foreground text-xs tabular-nums">{t('compare.changeOf', { number: at + 1, count: changes.length })}</span>}
+          {shown && (
+            <span className="text-muted-foreground text-xs tabular-nums">
+              {t('compare.changeOf', { number: at + 1, count: changes.length })}
+            </span>
+          )}
         </button>
         <ToolbarIconButton aria-label={t('compare.nextChange')} data-attr="plan-comparison-next" onClick={() => step(1)}>
           <ChevronRight aria-hidden />

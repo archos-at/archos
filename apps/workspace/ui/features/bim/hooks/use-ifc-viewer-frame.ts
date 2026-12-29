@@ -210,9 +210,10 @@ export function useIfcViewerFrame(viewer: IfcViewerState & StageGlide) {
   const drawFrame = useCallback(
     (interacting: boolean = interactingRef.current) => {
       const renderer = rendererRef.current
-      if (!renderer) return
+      if (!renderer) return false
+      let drawn = false
       try {
-        renderer.render({
+        drawn = renderer.renderWithResult({
           ...frameOptions(),
           isStreaming: streamingRef.current,
           isInteracting: interacting,
@@ -228,6 +229,7 @@ export function useIfcViewerFrame(viewer: IfcViewerState & StageGlide) {
       if (pace) reportPace(renderer, pace)
       drawOverlay(renderer)
       watchRequests()
+      return drawn
     },
     [drawOverlay, frameOptions, watchRequests]
   )
@@ -270,7 +272,9 @@ export function useIfcViewerFrame(viewer: IfcViewerState & StageGlide) {
   )
 
   const lastFrameRef = useRef(0)
-  const runCameraLoop = useCallback(() => {
+  const onRestRef = useRef<(() => void) | null>(null)
+  const runCameraLoop = useCallback((onRest?: (() => void) | null) => {
+    if (onRest !== undefined) onRestRef.current = onRest
     if (cameraLoopRef.current !== null) return
     lastFrameRef.current = performance.now()
     const step = (now: number) => {
@@ -289,6 +293,9 @@ export function useIfcViewerFrame(viewer: IfcViewerState & StageGlide) {
       }
       drawFrame(interactingRef.current || moving)
       cameraLoopRef.current = moving ? requestAnimationFrame(step) : null
+      if (moving) return
+      onRestRef.current?.()
+      onRestRef.current = null
     }
     cameraLoopRef.current = requestAnimationFrame(step)
   }, [drawFrame])

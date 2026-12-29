@@ -28,23 +28,10 @@ export const DeleteAllSessionsConfirmationModal: FC<DeleteAllSessionsConfirmatio
       onOpenChange={onOpenChange}
       tone="warning"
       title={side === 'personal' ? t('deleteModals.all.titlePersonal') : t('deleteModals.all.titleProject')}
-      description={
-        <>
-          {t('deleteModals.aboutToDelete')}{' '}
-          <span className="font-medium text-foreground">
-            {side === 'personal' ? t('deleteModals.all.whatPersonal') : t('deleteModals.all.whatProject')}
-          </span>
-          {t('deleteModals.lossSuffix')}
-        </>
-      }
+      description={side === 'personal' ? t('deleteModals.all.personal') : t('deleteModals.all.project')}
       confirmLabel={t('deleteModals.all.confirm')}
       cancelLabel={tc('actions.cancel')}
       onConfirm={onConfirm}
-    >
-      <p className="text-sm">
-        {side === 'personal' ? t('deleteModals.all.scopeNotePersonal') : t('deleteModals.all.scopeNoteProject')}
-      </p>
-      <p className="text-sm">{t('deleteModals.cannotReverse')}</p>
-    </ConfirmDialog>
+    />
   )
 }

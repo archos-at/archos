@@ -67,7 +67,7 @@ function page(projects: SimilarProject[], more = 0, editable = true): SimilarPro
 describe('SimilarProjects', () => {
   test('names each project, what it shares with this one, and links it to the project', () => {
     render(<SimilarProjects projectId="current" page={page([WOHNHAUS])} />)
-    expect(screen.getByRole('link', { name: 'Wohnhaus Mödling' })).toHaveAttribute('href', '/app/projects/proj-mödling')
+    expect(screen.getByRole('link', { name: 'Wohnhaus Mödling' })).toHaveAttribute('href', '/app/projects/proj-mödling/chat')
     expect(screen.getByText('GK 4')).toBeInTheDocument()
     expect(screen.getByText('Holzbau')).toBeInTheDocument()
     expect(screen.getByText('2019–2021')).toBeInTheDocument()

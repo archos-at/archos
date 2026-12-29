@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useStore } from '@tanstack/react-form'
 import { toast } from 'sonner'
+import { ReceiptWord } from '@/components/motion/swap'
 import { FieldShell, useAppForm } from '@/components/form'
 import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
@@ -288,27 +289,16 @@ export function SkillEditorDialog({
           aria-busy={isSubmitting}
           aria-describedby={review.gate.checked ? undefined : 'skill-review-required'}
         >
-          <span className="inline-grid justify-items-start">
-            <span
-              className={cn(
-                'col-start-1 row-start-1 inline-flex items-center gap-2',
-                isSubmitting && 'invisible',
-              )}
-              aria-hidden={isSubmitting}
-            >
-              {t('editor.save')}
-            </span>
-            <span
-              className={cn(
-                'col-start-1 row-start-1 inline-flex items-center gap-2',
-                !isSubmitting && 'invisible',
-              )}
-              aria-hidden={!isSubmitting}
-            >
-              <Spinner size="sm" aria-hidden />
-              {t('editor.saving')}
-            </span>
-          </span>
+          <ReceiptWord
+            done={isSubmitting}
+            word={t('editor.save')}
+            doneWord={
+              <span className="inline-flex items-center gap-2">
+                <Spinner size="sm" aria-hidden />
+                {t('editor.saving')}
+              </span>
+            }
+          />
         </Button>
       )}
     </form.Subscribe>

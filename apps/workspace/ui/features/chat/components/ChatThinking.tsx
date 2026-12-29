@@ -10,7 +10,7 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { Collapsible, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { motion, AnimatePresence, motionInstant, motionMove, motionQuick, motionQuickExit } from '@/components/motion'
+import { motion, AnimatePresence, motionInstant, motionQuick, motionQuickExit } from '@/components/motion'
 import { HeightArrival } from '@/components/motion/height-arrival'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useMediaQuery } from '@/hooks/use-media-query'
@@ -59,7 +59,6 @@ import {
 import { splitCount } from '../lib/split-count-label'
 import { isConnectorStep } from '../lib/workspace-operations'
 import { ROLL_OFFSET, type RollMotion } from './chat-thinking/roll-motion'
-import { WidthGlide } from './chat-thinking/width-glide'
 import { contentVariants } from './chat-thinking/disclosure-motion'
 import { RollingCount } from './chat-thinking/rolling-count'
 import { NoResearchLine, SingleStepLine } from './chat-thinking/settled-line'
@@ -312,7 +311,6 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     animate: { opacity: 1, transition: enter },
     exit: { opacity: 0, transition: leave },
   }
-  const glide = reducedMotion ? motionInstant : motionMove
   const roll: RollMotion = {
     initial: { opacity: 0, y: ROLL_OFFSET },
     animate: { opacity: 1, y: 0, transition: enter },
@@ -350,6 +348,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   return citationScope(
     <div
       ref={panelRef}
+      data-opens-in-view="whole"
       className={cn(
         '@container w-full rounded-surface transition-colors duration-quick ease-out motion-reduce:transition-none',
         open ? 'bg-desk' : 'bg-transparent'
@@ -391,7 +390,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
               </AnimatePresence>
               {/* `popLayout` so the slot is never blank. Keyed by the words: a new
                   count rolls only its digits. */}
-              <WidthGlide glideKey={labelKey} transition={glide} className="relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-y-clip @max-xs:max-w-[calc(100%-1.625rem)]">
+              <span className="relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-clip @max-xs:max-w-[calc(100%-1.625rem)]">
                 <AnimatePresence mode="popLayout" initial={false}>
                   <motion.span
                     key={labelKey}
@@ -402,7 +401,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                         ? undefined
                         : 'text-muted-foreground group-hover:text-foreground group-data-[state=open]:text-foreground transition-colors duration-quick ease-out motion-reduce:transition-none'
                     )}
-                    {...roll}
+                    {...swap}
                   >
                     {/* The one ambient loop before the answer: the shimmer, on an
                         inner element that moves by transform only, since the
@@ -422,7 +421,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                     )}
                   </motion.span>
                 </AnimatePresence>
-              </WidthGlide>
+              </span>
               {warning && (
                 <span
                   data-testid="derivation-warning"
@@ -443,7 +442,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
             {/* No box: a part that comes, goes or rolls stands left of the ones that stay. */}
             <span className="contents" aria-hidden="true">
               {/* Shown by the panel's width (a container query), not the viewport's. */}
-              <WidthGlide glideKey={summaryLabel} transition={glide} className="relative hidden shrink-0 overflow-y-clip empty:hidden @md:block">
+              <span className="relative hidden shrink-0 overflow-clip empty:hidden @md:block">
                 <AnimatePresence mode="popLayout" initial={false}>
                   {shimmer && (
                     <motion.span
@@ -456,7 +455,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                     </motion.span>
                   )}
                 </AnimatePresence>
-              </WidthGlide>
+              </span>
               <span className="relative shrink-0 overflow-y-clip empty:hidden">
                 <AnimatePresence mode="popLayout" initial={false}>
                   {endingWord && (

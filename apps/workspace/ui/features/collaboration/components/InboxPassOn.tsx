@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import type { AnnotationView } from '@/lib/annotations/types'
@@ -44,12 +45,16 @@ export function InboxPassOn({ mark, viewerId, markClient, onPassed }: { mark: An
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-72 min-w-56 overflow-y-auto">
-        {people === 'failed' ? (
+        {people === null ? (
+          <DropdownMenuItem disabled aria-busy="true" aria-label={t('mentions.picker.loading')}>
+            <Skeleton className="h-5 w-32" />
+          </DropdownMenuItem>
+        ) : people === 'failed' ? (
           <DropdownMenuItem disabled>{t('inbox.passOn.failed')}</DropdownMenuItem>
-        ) : people?.length === 0 ? (
+        ) : people.length === 0 ? (
           <DropdownMenuItem disabled>{t('inbox.passOn.nobody')}</DropdownMenuItem>
         ) : (
-          people?.map((person) => (
+          people.map((person) => (
             <DropdownMenuItem key={person.userId} onSelect={() => pass(person)}>
               {person.name}
             </DropdownMenuItem>

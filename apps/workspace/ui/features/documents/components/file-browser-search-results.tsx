@@ -36,7 +36,7 @@ export function NameSearchResults({ hits, query, view, namesOnly, onClear, sugge
   const { files, folders } = hits
   if (files.length === 0 && folders.length === 0 && !pending) {
     return (
-      <div className="p-8">
+      <div key="no-match" className="arrives p-8">
         <EmptyState
           variant="bare"
           icon={Search}

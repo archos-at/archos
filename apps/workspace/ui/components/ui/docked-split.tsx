@@ -213,6 +213,7 @@ export function DockedSplit({
       orientation="horizontal"
       className="h-full min-h-0 min-w-0 flex-1 overflow-hidden"
       id={id}
+      disabled={!open && !leaving}
       onLayoutChanged={(_layout, meta) => {
         if (!meta.isUserInteraction) return
         const size = panelRef.current?.getSize()

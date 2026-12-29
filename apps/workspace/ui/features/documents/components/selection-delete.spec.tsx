@@ -70,7 +70,7 @@ describe('deleting a selection', () => {
   it('takes folders with the files, says so, and hands every key to the one run', async () => {
     const keys: SelectionKey[] = ['folder:f', 'document:a', 'document:b']
     const { binMany } = renderHarness(keys)
-    expect(screen.getByTestId('menu-label')).toHaveTextContent('3 Objekte löschen…')
+    expect(screen.getByTestId('menu-label')).toHaveTextContent('3 Objekte löschen …')
     fireEvent.click(screen.getByTestId('selection-delete'))
     expect(await screen.findByText(/3 Objekte kommen in den Papierkorb, ein Ordner mit allem, was darin liegt/)).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('selection-delete-confirm'))

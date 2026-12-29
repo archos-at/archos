@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, Ref } from 'react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
@@ -23,7 +23,7 @@ function promisedDay(entry: WaitingOnView): string | null {
   return days.every((day) => day !== null) ? (days.sort().at(-1) ?? null) : null
 }
 
-function WaitingOnEntry({ entry, onRemind }: { entry: WaitingOnView; onRemind: (entry: WaitingOnView) => void }): JSX.Element {
+function WaitingOnEntry({ ref, entry, onRemind }: { ref?: Ref<HTMLLIElement>; entry: WaitingOnView; onRemind: (entry: WaitingOnView) => void }): JSX.Element {
   const t = useTranslations(collaborationCopy)
   const { locale } = useLocale()
   const who = namesOf(entry, t('inbox.unknownActor'))
@@ -36,7 +36,7 @@ function WaitingOnEntry({ entry, onRemind }: { entry: WaitingOnView; onRemind: (
       ? t('inbox.waitingOn.lateSince', { day: formatCalendarDay(entry.dueOn, locale) })
       : formatRelativeTime(entry.since, locale)
   return (
-    <li className="flex items-start gap-3 py-2" data-testid="inbox-waiting-on-entry">
+    <li ref={ref} className="flex items-start gap-3 py-2" data-testid="inbox-waiting-on-entry">
       <div className="min-w-0 flex-1">
         <Link href={entry.href} className="line-clamp-2 leading-snug underline-offset-4 hover:underline">
           {entry.excerpt ?? entry.subject ?? asked}

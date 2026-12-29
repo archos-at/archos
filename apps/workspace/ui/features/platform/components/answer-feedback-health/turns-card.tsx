@@ -43,7 +43,7 @@ export function TurnsCard({ data, busy, filters, locale, onClearFilters, onOpenT
             {t('answerFeedback.turnsCapped', { count: TURN_LIMIT })}
           </span>
         ) : null}
-        {busy ? <Spinner size="xs" className="text-muted-foreground" aria-hidden /> : null}
+        {busy ? <Spinner size="xs" className="arrives text-muted-foreground" aria-hidden /> : null}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className={cn(BUSY_CLASS, busy && 'opacity-60')}>

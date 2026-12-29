@@ -26,7 +26,7 @@ export const cadUpdates: typeof en = {
     approved: 'Das Büro hat {version} freigegeben.',
     approve: '{version} freigeben',
     save: 'Speichern',
-    saving: 'Wird gespeichert…',
+    saving: 'Wird gespeichert …',
     saved: 'Gespeichert.',
     saveFailed: 'Das ließ sich nicht speichern. Bitte versuchen Sie es erneut.',
     chosenBy: 'Gewählt von {name}, {time}',

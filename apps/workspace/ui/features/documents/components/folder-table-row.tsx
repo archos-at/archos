@@ -139,7 +139,7 @@ export function FolderRow({
       {layout.columns.approval && empty(FILE_LIST_APPROVAL_CELL)}
       {layout.columns.responsible && empty(FILE_LIST_RESPONSIBLE_CELL)}
       {layout.columns.pages && empty('hidden @5xl/filelist:table-cell')}
-      {layout.columns.size && <TableCell className={cn(FILE_LIST_SIZE_CELL, FILE_LIST_CELL)}>{count}</TableCell>}
+      {layout.columns.size && <TableCell className={cn(FILE_LIST_SIZE_CELL, FILE_LIST_CELL, 'tabular-nums')}>{count !== null && count}</TableCell>}
       <TableCell className={cn(FILE_LIST_DATE_CELL, FILE_LIST_CELL)}>
         {/* „—“ where nothing in it has a date: an empty cell read as a value missing (finding 21). */}
         {changedAt ? <TimeAgo date={changedAt} locale={locale} /> : counted ? '—' : null}

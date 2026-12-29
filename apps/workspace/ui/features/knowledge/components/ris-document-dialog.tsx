@@ -113,13 +113,13 @@ export function LawTextDialog({
             </div>
           )}
           {(state.status === 'failed' || state.status === 'busy') && (
-            <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-sm">
+            <div className="arrives text-muted-foreground flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-sm">
               <AlertTriangle className="size-5" aria-hidden />
               <p>{t(state.status === 'busy' ? 'risViewer.busy' : 'risViewer.failed')}</p>
             </div>
           )}
           {state.status === 'ready' && (
-            <article className="text-foreground mx-auto max-w-[70ch] whitespace-pre-wrap text-sm leading-relaxed pointer-coarse:text-base hyphens-auto" lang="de">
+            <article className="arrives text-foreground mx-auto max-w-[70ch] whitespace-pre-wrap text-sm leading-relaxed pointer-coarse:text-base hyphens-auto" lang="de">
               {passage ? (
                 <>
                   {text.slice(0, passage.start)}

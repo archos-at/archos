@@ -4,6 +4,7 @@ import * as React from 'react'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 
 import { cn } from '@/lib/utils'
+import { useOverlayLayer } from '@/components/ui/overlay-layer'
 import { OVERLAY_MOTION } from '@/components/ui/overlay-motion'
 import { phoneSheet } from '@/components/ui/phone-sheet'
 
@@ -19,7 +20,9 @@ const PopoverContent = React.forwardRef<
     /** Stays beside its anchor on a phone: it completes a field being typed in, or explains a mark on the page. */
     anchoredOnPhone?: boolean
   }
->(({ className, align = 'center', sideOffset = 4, collisionPadding = 8, anchoredOnPhone = false, onTouchStart, ...props }, ref) => (
+>(({ className, align = 'center', sideOffset = 4, collisionPadding = 8, anchoredOnPhone = false, onTouchStart, onInteractOutside, ...props }, ref) => {
+  const layer = useOverlayLayer(ref, onInteractOutside)
+  return (
   <>
   {!anchoredOnPhone && (
     <PopoverPrimitive.Portal>
@@ -28,7 +31,7 @@ const PopoverContent = React.forwardRef<
   )}
   <PopoverPrimitive.Portal>
     <PopoverPrimitive.Content
-      ref={ref}
+      {...layer}
       data-slot="popover-content"
       {...(anchoredOnPhone ? { onTouchStart } : phoneSheet(onTouchStart))}
       align={align}
@@ -43,7 +46,8 @@ const PopoverContent = React.forwardRef<
     />
   </PopoverPrimitive.Portal>
   </>
-))
+  )
+})
 PopoverContent.displayName = PopoverPrimitive.Content.displayName
 
 export { Popover, PopoverTrigger, PopoverContent, PopoverAnchor }

@@ -59,14 +59,14 @@ export function FileDropOverlay({
           exit={{ opacity: 0, transition: exit }}
           className={cn(
             'pointer-events-none absolute inset-2 z-50 flex flex-col items-center justify-center gap-2 rounded-control border-2 border-dashed text-center',
-            negative ? 'border-destructive bg-destructive/5' : 'border-ring bg-primary/5 backdrop-blur-sm'
+            negative ? 'border-destructive bg-destructive/5' : 'border-ring bg-primary/5'
           )}
           data-testid={testId}
           data-refused={refused ? '' : undefined}
           role="status"
           aria-live="polite"
         >
-          <div className="flex flex-col items-center gap-2 px-4">
+          <div className="bg-sheet shadow-md rounded-surface mx-4 flex flex-col items-center gap-2 px-4 py-3">
             <Icon className={cn('size-6', negative ? 'text-destructive' : 'text-primary')} aria-hidden />
             <p className={cn('text-sm font-medium', negative ? 'text-destructive' : 'text-primary')}>
               {refusal ?? (isUnsupported ? unsupportedLabel : uploadLabel)}

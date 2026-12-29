@@ -25,7 +25,6 @@ export interface RailNavItemProps {
   badge?: ReactNode
   tooltip: boolean
   shortcutKey?: string
-  pillId: string
   tourAnchor: string
   onNavigate?: () => void
   /** Set when a press opens something beside the row instead of leaving the page. */
@@ -41,7 +40,6 @@ export function RailNavItem({
   badge,
   tooltip,
   shortcutKey,
-  pillId,
   tourAnchor,
   onNavigate,
   opens,
@@ -73,7 +71,7 @@ export function RailNavItem({
           onClick={opens?.onClick}
           onNavigate={onNavigate}
         >
-          {active && <RailActivePill pillId={pillId} at={href} />}
+          {active && <RailActivePill />}
           <Icon aria-hidden className="relative size-4 shrink-0" />
           {/* `data-slot`, because the label is no longer the only <span> inside
               this anchor — the active pill is one too. A test (or a stylesheet)

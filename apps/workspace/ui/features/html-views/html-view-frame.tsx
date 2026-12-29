@@ -188,24 +188,29 @@ export function HtmlViewFrame({
   return (
     <div ref={scope} className="contents" data-testid="html-view-scope">
       {(address === null && srcDoc === null) || status === 'failed' ? null : (
-        <iframe
-          key={theme?.appearance}
-          ref={frame}
-          title={t('htmlView.frameTitle', { title })}
-          sandbox={HTML_VIEW_SANDBOX[frameTrust]}
-          referrerPolicy="no-referrer"
-          data-testid="html-view-frame"
-          data-status={status}
-          data-trust={frameTrust}
-          data-display-mode={displayMode}
-          {...(address !== null ? { src: address } : { srcDoc: srcDoc ?? '' })}
-          onLoad={loaded}
-          className={cn('block w-full border-0 bg-transparent', layout === 'fill' && 'h-full')}
-          style={{
-            colorScheme: theme?.appearance,
-            ...(layout === 'inline' ? { height } : {}),
-          }}
-        />
+        <div className={layout === 'fill' ? 'h-full' : undefined}>
+          <iframe
+            key={theme?.appearance}
+            ref={frame}
+            title={t('htmlView.frameTitle', { title })}
+            sandbox={HTML_VIEW_SANDBOX[frameTrust]}
+            referrerPolicy="no-referrer"
+            data-testid="html-view-frame"
+            data-status={status}
+            data-trust={frameTrust}
+            data-display-mode={displayMode}
+            {...(address !== null ? { src: address } : { srcDoc: srcDoc ?? '' })}
+            onLoad={loaded}
+            className={cn(
+              'duration-quick block w-full border-0 bg-transparent transition-opacity ease-out data-[status=loading]:opacity-0 motion-reduce:transition-none',
+              layout === 'fill' && 'h-full'
+            )}
+            style={{
+              colorScheme: theme?.appearance,
+              ...(layout === 'inline' ? { height } : {}),
+            }}
+          />
+        </div>
       )}
       {pendingLink !== null && <LinkConfirm url={pendingLink} onClose={() => setPendingLink(null)} />}
     </div>

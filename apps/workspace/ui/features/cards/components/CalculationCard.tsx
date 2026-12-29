@@ -2,6 +2,7 @@
 
 import { useState, type FC } from 'react'
 import { ChevronDown, Sigma } from 'lucide-react'
+import { TextSwap } from '@/components/motion/text-swap'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations, type Translator } from '@/i18n'
@@ -104,7 +105,7 @@ export const CalculationCard: FC<CalculationCardProps> = ({ title, steps, limit,
               'focus-visible:ring-ring/60 focus-visible:ring-2'
             )}
           >
-            {open ? t('cards.calculation.sourcesLess') : t('cards.calculation.sourcesMore')}
+            <TextSwap>{open ? t('cards.calculation.sourcesLess') : t('cards.calculation.sourcesMore')}</TextSwap>
             <ChevronDown
               className={cn(
                 'size-3.5',

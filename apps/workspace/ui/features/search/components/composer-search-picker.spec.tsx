@@ -38,7 +38,7 @@ describe('ComposerSearchPicker', () => {
 
   it('says it is searching while the answer is for older words', () => {
     render(german(<ComposerSearchPicker query="Fluchtweg" search={{ ...answered('Flucht'), loading: true }} onPick={() => {}} />))
-    expect(screen.getByTestId('palette-search-status')).toHaveTextContent('Sucht…')
+    expect(screen.getByTestId('palette-search-status')).toHaveTextContent('Sucht …')
   })
 })
 

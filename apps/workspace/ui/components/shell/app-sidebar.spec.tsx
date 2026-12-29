@@ -8,7 +8,8 @@ import { useShellOverlays } from './shell-overlays'
 import { PhoneProjectProvider } from './phone-floating-bar'
 import { AppSidebar } from './app-sidebar'
 import { useRailSide } from './rail-side'
-import { recordRecentProject } from './recent-projects'
+import { useProjectOverview } from './project-overview-entry'
+import { RECENT_PROJECTS_STORAGE_KEY, recordRecentProject } from './recent-projects'
 import { RECENT_CHATS_COLLAPSED_STORAGE_KEY, RailChatsSource, type RailChats } from './rail-chats'
 
 let pathname = '/app/projects/p1/chat'
@@ -67,7 +68,10 @@ afterEach(() => {
   window.localStorage.removeItem('sidebar.collapsed')
   vi.mocked(useIsMobile).mockReturnValue(false)
   useShellOverlays.setState({ paletteOpen: false, menuOpen: false })
-  act(() => useRailSide.getState().settle())
+  act(() => {
+    useRailSide.getState().settle()
+    useProjectOverview.getState().setOpen(false)
+  })
 })
 
 describe('the inbox is a row of the rail, for a reader who may reach it', () => {
@@ -228,6 +232,7 @@ describe('AppSidebar - the phone’s floating buttons', () => {
     )
     expect(within(bar()).getByTestId('phone-menu-button')).toHaveAttribute('aria-haspopup', 'dialog')
     expect(within(bar()).getByTestId('phone-place')).toHaveTextContent('DocumentsProject One')
+    expect(within(bar()).getByTestId('phone-place').outerHTML).not.toContain('arrives')
     expect(within(bar()).getByRole('button', { name: 'Documents Project One, open menu' })).toBeInTheDocument()
     expect(within(bar()).getByTestId('shell-search')).toBeInTheDocument()
     expect(within(bar()).queryByTestId('phone-back')).toBeNull()
@@ -275,6 +280,32 @@ describe('AppSidebar - the phone’s floating buttons', () => {
     const drawer = await screen.findByRole('dialog', { name: 'Menu' })
     await user.click(within(drawer).getByRole('link', { name: 'New chat' }))
     expect(useShellOverlays.getState().menuOpen).toBe(false)
+  })
+
+  test.each([
+    ['the switch, with no project opened yet', (drawer: HTMLElement) => within(drawer).getByTestId('rail-mode-project')],
+    ['the brand', (drawer: HTMLElement) => within(drawer).getByRole('link', { name: /all projects/ })],
+  ])('the project overview opened from %s comes up over the drawer, which stays', async (_from, way) => {
+    pathname = '/app/personal/chat'
+    window.localStorage.removeItem(RECENT_PROJECTS_STORAGE_KEY)
+    vi.mocked(useIsMobile).mockReturnValue(true)
+    const user = userEvent.setup()
+    render(<AppSidebar {...baseProps} projectId={null} />)
+    await user.click(within(bar()).getByTestId('phone-menu-button'))
+    await user.click(way(await screen.findByRole('dialog', { name: 'Menu' })))
+    expect(useProjectOverview.getState().open).toBe(true)
+    expect(useShellOverlays.getState().menuOpen).toBe(true)
+  })
+
+  test('the search comes up over the drawer, which stays', async () => {
+    pathname = '/app/personal/chat'
+    vi.mocked(useIsMobile).mockReturnValue(true)
+    const user = userEvent.setup()
+    render(<AppSidebar {...baseProps} projectId={null} />)
+    await user.click(within(bar()).getByTestId('phone-menu-button'))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Menu' })).getByTestId('shell-search'))
+    expect(useShellOverlays.getState().paletteOpen).toBe(true)
+    expect(useShellOverlays.getState().menuOpen).toBe(true)
   })
 
   test('the switch to the other side keeps the drawer open, through the page that follows; a chat then closes it', async () => {
@@ -413,6 +444,12 @@ describe('AppSidebar - the project’s last chats under the sections', () => {
     expect(rows.map(hasRing)).toEqual([true, false, false, false, false])
     expect(within(row(rows[2]!)).getByText('Abstandsflächen')).toHaveClass('text-foreground', 'font-medium')
     expect(within(row(rows[4]!)).getByText('Brandschutz')).not.toHaveClass('text-foreground')
+  })
+
+  test('a chat on its way takes the sheet from the page it was pressed on', () => {
+    renderWith(chats({ openingPath: '/app/projects/p1/chat', chatOpen: true }), { pathname: '/app/projects/p1/files' })
+    expect(screen.getByRole('link', { name: 'Fluchtweglänge im Erdgeschoss' })).toHaveAttribute('aria-current', 'page')
+    expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(1)
   })
 
   test('with no chat open, „Chat“ stays the current place', () => {

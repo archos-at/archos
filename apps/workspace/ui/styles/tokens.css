@@ -319,6 +319,7 @@
   --motion-ambient-slow: 2600ms;
   --motion-pointing: 1100ms;
   --motion-travel: 720ms;
+  --takes-over-from: 0.4;
 }
 
 /* Easings.
@@ -362,6 +363,9 @@
              ease-in-out: an ease-out on a 560px split at 320ms covers about
              160px in its first frame and reads as a jump; this starts at
              about 1px, travels in the middle and settles.
+   travel    for a panel that crosses the screen, in and out: a sheet on a
+             phone, the drawer. `entrance` and `exit` are two thirds of the way
+             there after 60ms, which over that distance reads as a cut.
    ============================================================================= */
 @theme static {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -369,6 +373,7 @@
   --ease-exit: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-cycle: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-move: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-travel: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 /* The lightest weight in the app, and the only one below content weight (500).

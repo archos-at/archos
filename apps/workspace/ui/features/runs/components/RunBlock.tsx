@@ -26,6 +26,7 @@ import { useTranslations } from '@/i18n'
 import { runsCopy } from '@/i18n/namespaces/runs'
 import { RUN_PHASES, type RunStatus } from '@/lib/runs/run-ledger-types'
 import {
+  activePhase,
   basisReceipt,
   isLiveStatus,
   phaseState,
@@ -79,6 +80,8 @@ export function RunBlock({
     landingRef.current = reduced ? null : landingDelays(status)
   }
   const landing = landingRef.current
+  const wordKey = status === 'running' ? (activePhase(ledger) ?? status) : status
+  const wordDelay = status === 'running' ? 0 : (landing?.word ?? 0)
   const tallies = runTallies(ledger)
   const statusWord = t(`status.${status}`)
   const name = title?.trim() || t('block.untitled')
@@ -192,7 +195,7 @@ export function RunBlock({
               <RunElapsed ledger={ledger} live={live} />
               {stop}
               {fileHref && (
-                <Button size="sm" variant="ghost" className="h-7 gap-1.5 px-2 text-xs" asChild>
+                <Button size="sm" variant="ghost" className="arrives h-7 gap-1.5 px-2 text-xs" asChild>
                   <Link href={fileHref} data-testid="run-file-link">
                     <FileText className="size-3.5" aria-hidden />
                     {t('action.openInProject')}
@@ -231,7 +234,7 @@ export function RunBlock({
             </span>
             <AnimatePresence mode="wait" initial={false}>
               <motion.span
-                key={status}
+                key={wordKey}
                 aria-hidden
                 className="inline-block"
                 initial={{ opacity: 0 }}
@@ -239,13 +242,13 @@ export function RunBlock({
                   opacity: 1,
                   transition: reduced
                     ? motionInstant
-                    : { ...motionQuick, delay: landing?.word ?? 0 },
+                    : { ...motionQuick, delay: wordDelay },
                 }}
                 exit={{
                   opacity: 0,
                   transition: reduced
                     ? motionInstant
-                    : { ...motionQuickExit, delay: landing?.word ?? 0 },
+                    : { ...motionQuickExit, delay: wordDelay },
                 }}
               >
                 {line}
@@ -360,43 +363,45 @@ export function RunBlock({
             went with the fold: the reader was left with the verdict and not
             the reason. Outside, they rise after the fold and stay. */}
         {closing && (
+          // eslint-disable-next-line grid/motion-vocabulary -- the closing rows open their own room after the fold; instant under reduced motion
           <motion.div
             key={`closing-${status}`}
-            initial={landing ? { opacity: 0, y: 4 } : false}
+            initial={landing ? { opacity: 0, height: 0 } : false}
             animate={{
               opacity: 1,
-              y: 0,
+              height: 'auto',
               transition:
                 reduced || !landing
                   ? motionInstant
                   : { ...motionEntrance, delay: landing.footer },
             }}
-            className="border-border flex flex-col gap-1.5 border-t px-3 py-2"
-            data-testid="run-footer"
+            className="overflow-hidden"
           >
-            {before && (
-              <p
-                className="text-muted-foreground text-xs leading-relaxed"
-                data-testid="run-completed-before"
-              >
-                {before}
-              </p>
-            )}
-            {reviewLine && review && (
-              <Quote
-                as="p"
-                className="flex items-start gap-1.5 text-xs leading-[1.5]"
-                data-testid="run-review"
-                data-decision={review.decision}
-              >
-                {review.decision === 'accepted' ? (
-                  <CheckCircle2 className="text-success mt-0.5 size-3 shrink-0" aria-hidden />
-                ) : (
-                  <XCircle className="text-error mt-0.5 size-3 shrink-0" aria-hidden />
-                )}
-                <span>{reviewLine}</span>
-              </Quote>
-            )}
+            <div className="border-border flex flex-col gap-1.5 border-t px-3 py-2" data-testid="run-footer">
+              {before && (
+                <p
+                  className="text-muted-foreground text-xs leading-relaxed"
+                  data-testid="run-completed-before"
+                >
+                  {before}
+                </p>
+              )}
+              {reviewLine && review && (
+                <Quote
+                  as="p"
+                  className="flex items-start gap-1.5 text-xs leading-[1.5]"
+                  data-testid="run-review"
+                  data-decision={review.decision}
+                >
+                  {review.decision === 'accepted' ? (
+                    <CheckCircle2 className="text-success mt-0.5 size-3 shrink-0" aria-hidden />
+                  ) : (
+                    <XCircle className="text-error mt-0.5 size-3 shrink-0" aria-hidden />
+                  )}
+                  <span>{reviewLine}</span>
+                </Quote>
+              )}
+            </div>
           </motion.div>
         )}
       </Collapsible>

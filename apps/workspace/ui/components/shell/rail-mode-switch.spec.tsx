@@ -7,6 +7,7 @@ import { RailChatsSource } from './rail-chats'
 import { RailModeSwitch } from './rail-mode-switch'
 import type { RailMode } from './rail-mode'
 import { shownSide, useRailSide } from './rail-side'
+import { useProjectOverview } from './project-overview-entry'
 import { recordRecentProject } from './recent-projects'
 
 const push = vi.hoisted(() => vi.fn())
@@ -32,7 +33,10 @@ beforeEach(() => {
   push.mockReset()
   prefetch.mockReset()
   warm.mockReset()
-  act(() => useRailSide.getState().settle())
+  act(() => {
+    useRailSide.getState().settle()
+    useProjectOverview.getState().setOpen(false)
+  })
   recordRecentProject('p1')
 })
 
@@ -106,7 +110,7 @@ describe('Projekt opens the last project of this office, never one the person ca
     expect(useRailSide.getState().pending).toEqual({ mode: 'project', projectId: 'p2', path: '/app/projects/p2/chat' })
   })
 
-  test('with no recent project of this office it opens the projects, and warms them, not the other office’s', async () => {
+  test('with no recent project of this office it opens the projects over the page, as every other way in does, and loads no page for them', async () => {
     recordRecentProject('other-office')
     const user = userEvent.setup()
     show('personal', ['p3'])
@@ -114,8 +118,9 @@ describe('Projekt opens the last project of this office, never one the person ca
     await user.hover(screen.getByTestId('rail-mode-switch'))
     await user.click(screen.getByRole('link', { name: 'Project' }))
 
-    expect(prefetch).toHaveBeenCalledWith('/app/projects')
-    expect(push.mock.calls).toEqual([['/app/projects']])
+    expect(useProjectOverview.getState()).toMatchObject({ open: true, summon: 'pointer' })
+    expect(prefetch).not.toHaveBeenCalled()
+    expect(push).not.toHaveBeenCalled()
     expect(useRailSide.getState().pending).toBeNull()
   })
 })

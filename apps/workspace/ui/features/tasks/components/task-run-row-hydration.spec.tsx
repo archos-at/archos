@@ -42,12 +42,13 @@ afterEach(() => {
 })
 
 describe('a run row rendered on the server and hydrated a minute later', () => {
-  it('hydrates without a mismatch, then says how long ago in words', async () => {
+  it('says how long ago from the server’s first paint and does not rewrite it', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-10-15T12:00:30Z'))
     const container = document.createElement('div')
     container.innerHTML = renderToString(row())
     document.body.append(container)
+    expect(container.textContent).toContain('vor 3 Minuten')
 
     vi.setSystemTime(new Date('2026-10-15T12:01:40Z'))
     const recoverable = vi.fn()
@@ -58,7 +59,7 @@ describe('a run row rendered on the server and hydrated a minute later', () => {
     })
     expect(recoverable).not.toHaveBeenCalled()
     expect(consoleError.mock.calls.flat().join(' ')).not.toMatch(/hydrat/i)
-    expect(container.textContent).toContain('vor 4 Minuten')
+    expect(container.textContent).toContain('vor 3 Minuten')
     act(() => root?.unmount())
     container.remove()
   })

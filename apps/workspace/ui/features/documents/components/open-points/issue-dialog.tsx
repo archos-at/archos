@@ -12,6 +12,7 @@ import { FieldError } from '@/components/ui/field'
 import { Spinner } from '@/components/ui/spinner'
 import { HandedAnswer } from '@/features/chat/handed-answer'
 import { useLocale, useTranslations } from '@/i18n'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { AnnotationRequestError } from '@/lib/annotations/client'
 import { formatDate } from '@/lib/format'
@@ -44,9 +45,12 @@ export function IssueDialog({
   const [busy, setBusy] = useState(false)
   const [draft, setDraft] = useState('')
   const guard = useUnsavedEditGuard({ dirty: draft.trim() !== '', onOpenChange: (open) => !open && onClose() })
+  useBackCloses(open, () => {
+    guard.onOpenChange(false)
+    return draft.trim() === ''
+  })
   const canChange = detail?.canChange === true
   const people = useIssuePeople(projectId, canChange)
-
   const read = useCallback(
     () =>
       readProjectIssue(projectId, issueId).then(setDetail, (error: unknown) =>
@@ -83,7 +87,9 @@ export function IssueDialog({
       <Dialog open={open} onOpenChange={guard.onOpenChange}>
         <DialogContent className="sm:max-w-2xl" data-testid="issue-dialog">
           <DialogHeader>
-            <DialogTitle>{issue ? t('openPoints.issue.title', { number: issue.number }) : t('openPoints.title')}</DialogTitle>
+            <DialogTitle>
+              {issue ? t('openPoints.issue.title', { number: issue.number }) : t('openPoints.title')}
+            </DialogTitle>
             <DialogDescription>
               {!issue
                 ? t(failure ? `openPoints.issue.${failure}` : 'openPoints.issue.loading')

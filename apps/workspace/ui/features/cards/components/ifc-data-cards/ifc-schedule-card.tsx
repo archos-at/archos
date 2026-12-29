@@ -5,7 +5,6 @@ import { useMemo } from 'react'
 import { Download, Table2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import { useBimRoomSchedule } from '@/features/bim/chat-card-queries'
@@ -87,7 +86,7 @@ export function IfcScheduleCard({
       {!model ? (
         <NoModel isLoading={modelsLoading} error={modelsError} ambiguous={ambiguous} notReady={notReady} />
       ) : isLoading ? (
-        <Spinner size="sm" />
+        <NoModel isLoading />
       ) : error ? (
         <p className="text-sm text-destructive">{t('schedule.failed')}</p>
       ) : !schedule || schedule.totals.rooms === 0 ? (

@@ -8,7 +8,7 @@ export const pages = {
   toggleHint: 'What folds away here',
   create: 'New page',
   creating: 'Creating the page',
-  createFailed: 'The page could not be created.',
+  createFailed: 'The page could not be created. Please try again.',
   createScreened: 'The office keeps files with this name back. Choose another title.',
   renameFailed: 'The title could not be saved. Change it once more to try again.',
   loadFailed: 'The page could not be opened.',
@@ -87,7 +87,7 @@ export const pages = {
     linkOpen: 'Open link',
     linkCopy: 'Copy address',
     linkCopied: 'Address copied',
-    linkCopyFailed: 'The address could not be copied.',
+    linkCopyFailed: 'The address could not be copied. Please try again.',
     linkEdit: 'Change link',
   },
   menu: {
@@ -140,7 +140,7 @@ export const pages = {
     title: 'Rename page',
     description: 'The new title appears wherever the page is named, citations included.',
     label: 'Title',
-    failed: 'The page could not be renamed.',
+    failed: 'The page could not be renamed. Please try again.',
     empty: 'Enter a title.',
     tooLong: 'This title is too long.',
     invalidCharacters: 'A title cannot contain slashes or line breaks.',
@@ -309,7 +309,7 @@ export const pages = {
       missing: 'Already missing from the export',
       stopped: 'Not brought over after you stopped',
     },
-    failed: 'The import could not begin, and nothing was created.',
+    failed: 'The import could not begin, and nothing was created. Please try again.',
     retry: 'Try again',
   },
   image: {
@@ -344,7 +344,7 @@ export const pages = {
     remove: 'Remove',
     search: 'Search icons',
     empty: 'No icon found',
-    failed: 'The icon could not be saved.',
+    failed: 'The icon could not be saved. Please try again.',
     offered:
       '🏠 house roof home | 🏡 house garden | 🏘️ housing estate terraced houses | 🏢 office building | 🏬 store retail | 🏫 school education | ' +
       '🏥 hospital health | 🏨 hotel | 🏭 factory industry | 🏛️ authority museum | ⛪ church | 🏚️ old building existing | ' +

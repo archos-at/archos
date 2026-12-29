@@ -2,6 +2,7 @@ import 'server-only'
 
 import artifact from './release-notes.generated.json'
 import type { Locale } from '@/i18n/config'
+import { withProductName } from '@/lib/brand'
 import {
   RELEASE_NOTE_AREAS,
   WEEKS_PER_PAGE,
@@ -42,7 +43,7 @@ export interface ReleaseNoteList {
 
 export type { Bilingual }
 
-const DATA = artifact as unknown as ReleaseNoteArtifact
+const DATA = withProductName(artifact as unknown as ReleaseNoteArtifact)
 
 export function listReleaseNotes(query: ReleaseNoteListQuery = {}, source: ReleaseNoteArtifact = DATA): ReleaseNoteList {
   const area = query.area ?? null

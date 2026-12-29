@@ -4,13 +4,12 @@ import type { JSX } from 'react'
 import { useCallback, useEffect, useRef, useState, type FC, type FormEvent } from 'react'
 import { AlertTriangle, Check, HardDrive, Pencil, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { Arrival } from '@/components/motion/height-arrival'
+import { Arrival, HeightArrival } from '@/components/motion/height-arrival'
+import { AnimatePresence } from '@/components/motion'
 import { LoadError } from '@/components/ui/load-error'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { InputGroup, InputGroupAddon, InputGroupText } from '@/components/ui/input-group'
+import { FieldError } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import {
@@ -37,6 +36,7 @@ import { formatDecimalInput, parseDecimalInput } from '@/lib/text/parse-decimal'
 import { useLocale, useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import { cn } from '@/lib/utils'
+import { LimitField } from './storage-limit-field'
 
 interface LimitDrafts {
   quotaGb: string
@@ -263,7 +263,7 @@ export const PlatformStorageTable: FC = () => {
 
   return (
     <div
-      className="storage-viz flex flex-col gap-4"
+      className="arrives storage-viz flex flex-col gap-4"
       data-testid="platform-storage"
       aria-busy={loading || undefined}
     >
@@ -383,10 +383,12 @@ function StorageRow({
     count: row.documents,
     formatted: formatCount(row.documents, locale),
   })
+  const [editorStands, setEditorStands] = useState(editing)
+  if (editing && !editorStands) setEditorStands(true)
 
   return (
     <>
-      <TableRow className={cn('align-top', editing && 'bg-desk hover:bg-desk border-b-0')}>
+      <TableRow className={cn('align-top', editorStands && 'bg-desk hover:bg-desk border-b-0')}>
         <TableCell className="w-full max-w-0 py-3">
           <div className="truncate font-medium">{name}</div>
           {/* The id, under a name; an organization without a name already shows it. */}
@@ -445,83 +447,45 @@ function StorageRow({
         </TableCell>
         {canManage ? (
           <TableCell className="py-2.5 pl-0">
-            {editing ? null : (
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={onEdit}
-                aria-label={t('storage.edit', { org: name })}
-              >
-                <Pencil className="size-4" aria-hidden />
-              </Button>
-            )}
+            <Button
+              size="icon"
+              variant="ghost"
+              className={cn(editing && 'invisible')}
+              onClick={onEdit}
+              aria-label={t('storage.edit', { org: name })}
+            >
+              <Pencil className="size-4" aria-hidden />
+            </Button>
           </TableCell>
         ) : null}
       </TableRow>
-      {editing ? (
+      {editorStands ? (
         <TableRow className="bg-desk hover:bg-desk">
-          <TableCell colSpan={5} className="pb-3 pt-0">
-            <LimitsEditor
-              name={name}
-              idPrefix={`limits-${row.organizationId}`}
-              drafts={drafts}
-              draftErrors={draftErrors}
-              saving={saving}
-              onDraftChange={onDraftChange}
-              onCancel={onCancel}
-              onSubmit={onSubmit}
-            />
+          <TableCell colSpan={5} className="p-0">
+            <AnimatePresence onExitComplete={() => setEditorStands(false)}>
+              {editing ? (
+                <HeightArrival key="editor">
+                  <div className="px-3 pb-3">
+                    <LimitsEditor
+                      name={name}
+                      idPrefix={`limits-${row.organizationId}`}
+                      drafts={drafts}
+                      draftErrors={draftErrors}
+                      saving={saving}
+                      onDraftChange={onDraftChange}
+                      onCancel={onCancel}
+                      onSubmit={onSubmit}
+                    />
+                  </div>
+                </HeightArrival>
+              ) : null}
+            </AnimatePresence>
           </TableCell>
         </TableRow>
       ) : null}
     </>
   )
 }
-
-const LimitField: FC<{
-  id: string
-  label: string
-  ariaLabel: string
-  unit: string
-  placeholder: string
-  value: string
-  error: string | null
-  autoFocus?: boolean
-  onChange: (value: string) => void
-  onCancel: () => void
-}> = ({ id, label, ariaLabel, unit, placeholder, value, error, autoFocus, onChange, onCancel }) => (
-  <Field className="w-40 flex-none gap-1">
-    <FieldLabel htmlFor={id} className="text-muted-foreground text-xs font-medium">
-      {label}
-    </FieldLabel>
-    <InputGroup>
-      <Input
-        id={id}
-        autoFocus={autoFocus}
-        type="text"
-        inputMode="decimal"
-        autoComplete="off"
-        aria-label={ariaLabel}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-        placeholder={placeholder}
-        className="pr-10 tabular-nums"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault()
-            event.stopPropagation()
-            onCancel()
-          }
-        }}
-      />
-      <InputGroupAddon align="end" className="right-3">
-        <InputGroupText>{unit}</InputGroupText>
-      </InputGroupAddon>
-    </InputGroup>
-  </Field>
-)
 
 const LimitsEditor: FC<{
   name: string
@@ -572,11 +536,11 @@ const LimitsEditor: FC<{
           onCancel={onCancel}
         />
         <div className="flex gap-2">
-          <Button type="submit" size="sm" disabled={saving}>
+          <Button type="submit" size="field" disabled={saving}>
             {saving ? <Spinner size="sm" /> : <Check className="size-4" aria-hidden />}
             {t('storage.save')}
           </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+          <Button type="button" size="field" variant="ghost" onClick={onCancel}>
             <X className="size-4" aria-hidden />
             {t('storage.cancel')}
           </Button>

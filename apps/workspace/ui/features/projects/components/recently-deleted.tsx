@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
+import { PresentRows } from '@/components/motion/presence-list'
 import { LoadError } from '@/components/ui/load-error'
 import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
@@ -88,40 +89,42 @@ export function RecentlyDeleted({ canManageCompliance = false }: RecentlyDeleted
     <section className="mt-8">
       <h2 className="text-muted-foreground text-sm font-medium">{t('recentlyDeleted.heading')}</h2>
       <ul className="mt-2 flex flex-col gap-2">
-        {entries.map((entry) => (
-          <li
-            key={entry.id}
-            className="rounded-control flex items-center justify-between border p-3"
-          >
-            <div>
-              <p className="text-sm font-medium">{entry.displayName}</p>
-              <p className="text-muted-foreground text-xs">
-                {entry.status === 'failed'
-                  ? t('recentlyDeleted.purgeFailed')
-                  : t('recentlyDeleted.purgeAfter', {
-                      date: dateFormatter.format(new Date(entry.purgeAfter)),
-                    })}
-              </p>
-              {entry.status === 'failed' && entry.lastError && (
-                <p className="text-destructive/80 mt-0.5 font-mono text-xs break-words">
-                  {entry.lastError}
+        <PresentRows>
+          {entries.map((entry) => (
+            <li
+              key={entry.id}
+              className="rounded-control flex items-center justify-between border p-3"
+            >
+              <div>
+                <p className="text-sm font-medium">{entry.displayName}</p>
+                <p className="text-muted-foreground text-xs">
+                  {entry.status === 'failed'
+                    ? t('recentlyDeleted.purgeFailed')
+                    : t('recentlyDeleted.purgeAfter', {
+                        date: dateFormatter.format(new Date(entry.purgeAfter)),
+                      })}
                 </p>
+                {entry.status === 'failed' && entry.lastError && (
+                  <p className="text-destructive/80 mt-0.5 font-mono text-xs break-words">
+                    {entry.lastError}
+                  </p>
+                )}
+              </div>
+              {entry.status === 'pending' && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="min-w-24"
+                  onClick={() => void handleRestore(entry)}
+                  data-attr="project-bin-restore"
+                  loading={restoringId === entry.id}
+                >
+                  {t('recentlyDeleted.restore')}
+                </Button>
               )}
-            </div>
-            {entry.status === 'pending' && (
-              <Button
-                variant="secondary"
-                size="sm"
-                className="min-w-24"
-                onClick={() => void handleRestore(entry)}
-                data-attr="project-bin-restore"
-                loading={restoringId === entry.id}
-              >
-                {t('recentlyDeleted.restore')}
-              </Button>
-            )}
-          </li>
-        ))}
+            </li>
+          ))}
+        </PresentRows>
       </ul>
     </section>
   )

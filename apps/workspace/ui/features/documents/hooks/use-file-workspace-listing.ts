@@ -21,6 +21,7 @@ import { useShelfSummary } from './use-shelf-summary'
 import { useFolderTree } from './use-folder-tree'
 import { useLevelListing } from './use-level-listing'
 import { useLinkedDocuments } from './use-linked-documents'
+import { useDropMissingLink } from './use-drop-missing-link'
 import { useFolderParam } from './use-folder-param'
 import { useSortPreference } from './use-sort-preference'
 import { useViewPreference } from './use-view-preference'
@@ -142,8 +143,9 @@ export function useFileWorkspaceListing({
   const isSorting = pagedView && orderWhileSorting !== null
   const rowSort = useMemo(() => (isSorting ? fileSortOf(orderWhileSorting) : sort), [isSorting, orderWhileSorting, sort])
 
-  const suggestion = pagedView && serverQuery === typed.query.trim() ? level.suggestion : null
-  const search = { ...typed, suggestion }
+  const unasked = pagedView && serverQuery !== typed.query.trim()
+  const suggestion = pagedView && !unasked ? level.suggestion : null
+  const search = { ...typed, suggestion, unasked }
 
   const paneFiles = pagedView ? level.files : listing.files
   const collectionName = shelf.collectionName ?? level.collectionName ?? listing.collectionName
@@ -166,6 +168,7 @@ export function useFileWorkspaceListing({
     () => (linked.files.length === 0 ? loadedFiles : [...loadedFiles, ...linked.files]),
     [loadedFiles, linked.files]
   )
+  useDropMissingLink(linked, files)
 
   const { setFiles: setLevelFiles } = level
   const { setFiles: setListingFiles } = listing

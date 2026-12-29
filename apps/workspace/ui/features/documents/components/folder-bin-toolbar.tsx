@@ -47,7 +47,7 @@ export function FolderBinToolbar({ listing, picked, onPick, runs }: FolderBinToo
   return (
     <div className="flex min-h-11 flex-wrap items-center gap-3" data-testid="bin-toolbar">
       {restorable.length > 0 && (
-        <label className="text-meta text-muted-foreground flex items-center gap-2">
+        <label className="text-meta text-muted-foreground flex items-center gap-2 tabular-nums">
           <Checkbox
             checked={all ? true : picked.size > 0 ? 'indeterminate' : false}
             onCheckedChange={() => onPick(all ? [] : restorable)}
@@ -63,6 +63,7 @@ export function FolderBinToolbar({ listing, picked, onPick, runs }: FolderBinToo
           <Button
             variant="secondary"
             size="sm"
+            className="arrives"
             disabled={busy}
             onClick={() => {
               const ids = [...picked]

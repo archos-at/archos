@@ -11,7 +11,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { AnimatePresence } from '@/components/motion'
-import { HeightArrival } from '@/components/motion/height-arrival'
+import { Arrival, HeightArrival } from '@/components/motion/height-arrival'
 import { useHeightGlide } from '@/components/motion/height-glide'
 import { useSwapFade } from '@/hooks/use-swap-fade'
 import { Stepper } from '@/components/ui/stepper'
@@ -400,6 +400,7 @@ export function ScheduleWizard({
               />
             </div>
 
+            <Arrival>
             {basisScope({ ...grounding, hiddenDocuments }) === 'project' && !groundingBlocked && (
             <Advanced
               label={t('builder.advancedSources')}
@@ -465,6 +466,7 @@ export function ScheduleWizard({
         </div>
             </Advanced>
             )}
+            </Arrival>
           </section>
         )}
 

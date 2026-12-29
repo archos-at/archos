@@ -2,14 +2,15 @@
 
 import { useState } from 'react'
 
-export function useLevelDirection(depth: number): number {
-  const [previous, setPrevious] = useState(depth)
+/** Which way the last level change went; 0 once the same level is drawn anew in another way (`listing`). */
+export function useLevelDirection(depth: number, listing: string = ''): number {
+  const [previous, setPrevious] = useState({ depth, listing })
   const [direction, setDirection] = useState(0)
 
-  if (previous === depth) return direction
+  if (previous.depth === depth && previous.listing === listing) return direction
 
-  const next = depth > previous ? 1 : -1
-  setPrevious(depth)
+  const next = previous.depth === depth ? 0 : depth > previous.depth ? 1 : -1
+  setPrevious({ depth, listing })
   setDirection(next)
   return next
 }

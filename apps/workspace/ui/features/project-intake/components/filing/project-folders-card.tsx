@@ -5,6 +5,7 @@ import { Folder, Plus } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { useTranslations } from '@/i18n'
 import { intakeFilingStepCopy } from '@/i18n/namespaces/intake-filing-step'
+import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import type { AccessRow } from './access-panel'
 import { FilingCard } from './filing-atoms'
@@ -15,11 +16,13 @@ const ROW = 'border-border/60 flex min-h-11 items-center gap-2.5 border-t px-4 t
 export function ProjectFoldersCard({
   rows,
   documents,
+  loading = false,
   onAddMore,
   onFiles,
 }: {
   rows: readonly AccessRow[]
   documents: number
+  loading?: boolean
   onAddMore?: () => void
   onFiles: (files: File[]) => void
 }): JSX.Element {
@@ -45,7 +48,14 @@ export function ProjectFoldersCard({
               )}
             </li>
           ))}
-          {rows.length === 0 && <li className={cn(ROW, 'text-muted-foreground')}>{t('project.noFolders')}</li>}
+          {rows.length === 0 &&
+            (loading ? (
+              <li className={ROW} aria-hidden>
+                <Skeleton className="h-5 w-40" />
+              </li>
+            ) : (
+              <li className={cn(ROW, 'text-muted-foreground')}>{t('project.noFolders')}</li>
+            ))}
         </ul>
         {onAddMore && (
           <button data-attr="intake-add-more"

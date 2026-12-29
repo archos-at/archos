@@ -309,7 +309,7 @@ function FilingDecisionBody({
     return (
       <>
         {path}
-        <SuggestionNote tone="default" data-testid="filing-outcome" data-status={decision.status}>
+        <SuggestionNote tone="default" className="animate-text-lands" data-testid="filing-outcome" data-status={decision.status}>
           {decision.outcome}
         </SuggestionNote>
         <Arrival>

@@ -13,7 +13,12 @@ vi.mock('@/features/documents/hooks/use-phone-layout', () => ({ usePhoneLayout: 
 
 const TOPICS = BASE_KNOWLEDGE_FOLDERS.folders.map((folder) => ({ id: folder.id, name: folder.name }))
 
-function renderList(onFilters = vi.fn(), onTopic = vi.fn(), { entries = BASE_KNOWLEDGE_ENTRIES, filters = {} }: { entries?: typeof BASE_KNOWLEDGE_ENTRIES; filters?: Partial<BaseKnowledgeFilters> } = {}) {
+function renderList(
+  onFilters = vi.fn(),
+  onTopic = vi.fn(),
+  { entries = BASE_KNOWLEDGE_ENTRIES, filters = {}, selected = [] }: { entries?: typeof BASE_KNOWLEDGE_ENTRIES; filters?: Partial<BaseKnowledgeFilters>; selected?: string[] } = {},
+) {
+  const onClearSelection = vi.fn()
   render(
     <I18nProvider initialLocale="de">
       <TooltipProvider>
@@ -30,9 +35,9 @@ function renderList(onFilters = vi.fn(), onTopic = vi.fn(), { entries = BASE_KNO
           filters={{ folderId: null, attention: null, kind: null, search: '', ...filters }}
           onFilters={onFilters}
           onReset={vi.fn()}
-          selected={new Set()}
+          selected={new Set(selected)}
           onSelect={vi.fn()}
-          onClearSelection={vi.fn()}
+          onClearSelection={onClearSelection}
           onBulk={vi.fn()}
           onOpen={vi.fn()}
           loadingMore={false}
@@ -43,7 +48,7 @@ function renderList(onFilters = vi.fn(), onTopic = vi.fn(), { entries = BASE_KNO
       </TooltipProvider>
     </I18nProvider>,
   )
-  return onFilters
+  return Object.assign(onFilters, { onClearSelection })
 }
 
 const standOfRow = (designation: string) => {
@@ -52,6 +57,12 @@ const standOfRow = (designation: string) => {
 }
 
 describe('the norms list', () => {
+  it('drops what is picked on Escape', async () => {
+    const { onClearSelection } = renderList(vi.fn(), vi.fn(), { selected: [BASE_KNOWLEDGE_ENTRIES[0].id] })
+    await userEvent.keyboard('{Escape}')
+    expect(onClearSelection).toHaveBeenCalledTimes(1)
+  })
+
   it('says that an open topic is empty, and offers a reset only where a filter hides something', () => {
     const topic = { folderId: TOPICS[0].id }
     renderList(undefined, undefined, { entries: [], filters: topic })
@@ -79,5 +90,13 @@ describe('the norms list', () => {
     expect(standOfRow('ÖNORM B 1300:2018')).toBe('Zu bestätigen')
     expect(standOfRow('ÖNORM B 3806:2005')).toBe('Abgelöst')
     expect(screen.queryByText('Zuletzt geprüft')).toBeNull()
+  })
+
+  it('keeps the table where it is when a selected row puts the selection bar in the filters’ place', () => {
+    renderList()
+    expect(screen.getByTestId('base-knowledge-attention').parentElement).toHaveClass('min-h-11')
+    cleanup()
+    renderList(undefined, undefined, { selected: [BASE_KNOWLEDGE_ENTRIES[0].id] })
+    expect(screen.getByTestId('data-toolbar-selection')).toHaveClass('min-h-11')
   })
 })

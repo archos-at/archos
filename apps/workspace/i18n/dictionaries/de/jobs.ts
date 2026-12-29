@@ -23,7 +23,7 @@ export const jobs: typeof en.jobs = {
     disabled: 'Pausiert',
     enableAria: 'Automatisierung „{name}“ fortsetzen',
     disableAria: 'Automatisierung „{name}“ pausieren',
-    toggleError: 'Die Automatisierung konnte nicht geändert werden.',
+    toggleError: 'Die Automatisierung konnte nicht geändert werden. Bitte versuchen Sie es erneut.',
     withSkill: 'Skill: {name}',
     noSkill: 'Kein Skill',
     output: {
@@ -59,7 +59,7 @@ export const jobs: typeof en.jobs = {
     submitted: 'Gestartet.',
     submittedDetail: 'Er läuft jetzt – verfolgen Sie ihn unter Automatisierungen.',
     skipped: 'Übersprungen',
-    error: 'Das konnte nicht gestartet werden.',
+    error: 'Das konnte nicht gestartet werden. Bitte versuchen Sie es erneut.',
     disabled: 'Setzen Sie die Automatisierung fort, bevor Sie sie ausführen.',
   },
 
@@ -68,7 +68,7 @@ export const jobs: typeof en.jobs = {
     description: 'Es startet kein neuer Lauf mehr. Die bisherigen Chats bleiben im Projekt.',
     confirm: 'Löschen',
     cancel: 'Abbrechen',
-    error: 'Die Automatisierung konnte nicht gelöscht werden.',
+    error: 'Die Automatisierung konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.',
   },
 
   builder: {
@@ -91,7 +91,7 @@ export const jobs: typeof en.jobs = {
     cancel: 'Abbrechen',
     create: 'Automatisierung anlegen',
     save: 'Automatisierung speichern',
-    saving: 'Wird gespeichert…',
+    saving: 'Wird gespeichert …',
 
     nameLabel: 'Name',
     namePlaceholder: 'z. B. Wöchentlicher OIB-Brandschutz-Scan',
@@ -116,7 +116,7 @@ export const jobs: typeof en.jobs = {
     sourcesHint:
       'Quellen über die Wissensbasis hinaus. Nichts angehakt heißt: alle verfügbaren Quellen sind erlaubt.',
     sourcesAll: 'Alle verfügbaren Quellen',
-    sourcesLoading: 'Quellen werden geladen…',
+    sourcesLoading: 'Quellen werden geladen …',
     sourcesError: 'Quellen konnten nicht geladen werden — die Automatisierung nutzt alle verfügbaren.',
 
     scheduleSection: 'Wann',
@@ -167,7 +167,7 @@ export const jobs: typeof en.jobs = {
 
     createSuccess: 'Automatisierung angelegt.',
     updateSuccess: 'Automatisierung gespeichert.',
-    saveError: 'Die Automatisierung konnte nicht gespeichert werden.',
+    saveError: 'Die Automatisierung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
 
     preview: {
       title: 'Auftrag ansehen',

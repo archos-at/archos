@@ -89,7 +89,7 @@ describe('changeItemOf', () => {
       foundIn: 'cmp-1',
       foundAt: 3,
       title: 'Unit 4 2.10, was 1.80',
-      body: '"1.80" now "2.10"',
+      body: '“1.80” now “2.10”',
       basis: 'Revision 3 laid over this one, page 1',
       assigneeUserId: null,
     })

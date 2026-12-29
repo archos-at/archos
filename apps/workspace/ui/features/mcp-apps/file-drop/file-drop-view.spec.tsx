@@ -85,4 +85,18 @@ describe('FileDropView', () => {
     expect(screen.getByTestId('file-drop-read-only')).toBeInTheDocument()
     expect(screen.queryByTestId('file-drop-zone')).toBeNull()
   })
+  it('stays marked while the file is carried from one thing in the zone to the next', () => {
+    drop(FOLDERS, () => answerOf({}))
+    const zone = screen.getByTestId('file-drop-zone')
+    const carried = (type: string, relatedTarget: Element | null) => {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'relatedTarget', { value: relatedTarget })
+      fireEvent(zone, event)
+    }
+    carried('dragover', null)
+    carried('dragleave', screen.getByTestId('file-drop-choose'))
+    expect(zone).toHaveAttribute('data-over')
+    carried('dragleave', document.body)
+    expect(zone).not.toHaveAttribute('data-over')
+  })
 })

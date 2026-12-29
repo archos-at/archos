@@ -190,7 +190,7 @@ describe('ShareDialog — visibility', () => {
     await user.click(screen.getByRole('combobox', { name: 'Who can see this' }))
     await user.click(screen.getByRole('option', { name: /Everyone in this project/ }))
 
-    const line = await screen.findByText('Saved · visible to everyone in the project')
+    const line = (await screen.findByText('Saved · visible to everyone in the project')).closest('p')
     expect(line).toHaveAttribute('data-saved')
     expect(line).toHaveAttribute('aria-live', 'polite')
     expect(line).toHaveClass('text-xs', 'text-muted-foreground')

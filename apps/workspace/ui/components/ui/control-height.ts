@@ -1,6 +1,7 @@
 export const CONTROL_HEIGHT = {
   default: 'h-9 pointer-coarse:h-11',
   sm: 'h-8 pointer-coarse:h-11',
+  field: 'h-10 pointer-coarse:h-11',
 } as const
 
 /** For a button whose words may take a second line before they are cut. */

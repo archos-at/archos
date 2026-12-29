@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react'
 import { motion, type HTMLMotionProps, type Transition, type Variants } from 'motion/react'
-import { usePrefersReducedMotion } from './reduced-motion'
+import { prefersReducedMotion, usePrefersReducedMotion } from './reduced-motion'
 
 type Bezier = [number, number, number, number]
 
@@ -88,6 +88,13 @@ export function asWebAnimation(token: Transition): KeyframeAnimationOptions {
   return { duration: seconds * 1000, easing: ease }
 }
 
+/** Where something starts that takes another's place: never from nothing, or an empty frame blinks between the two. */
+export const TAKES_OVER_FROM = 0.4
+
+export function fadeInPlace(element: HTMLElement): void {
+  if (!prefersReducedMotion()) element.animate?.([{ opacity: TAKES_OVER_FROM }, {}], asWebAnimation(motionQuick))
+}
+
 export function useMotionToken<T extends Transition | SpringTransition>(
   token: T
 ): T | typeof motionInstant {
@@ -109,6 +116,10 @@ export const motionDeliberateEntrance: Transition = { duration: 0.32, ease: EASE
 export const motionSheetEnter: Transition = motionDeliberateEntrance
 
 export const motionSheetExit: Transition = { duration: 0.24, ease: EASE_EXIT }
+
+export const motionPanelEnter: Transition = { duration: 0.32, ease: EASE_TRAVEL }
+
+export const motionPanelExit: Transition = { duration: 0.24, ease: EASE_TRAVEL }
 
 export const fadeRise: Variants = {
   hidden: { opacity: 0, y: 8 },

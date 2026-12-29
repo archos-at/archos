@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 import { AnimatePresence, motion } from '@/components/motion'
+import { HeightArrival } from '@/components/motion/height-arrival'
 import { EffortDial, type EffortDialHandle } from '@/features/chat/components/effort-dial'
 import { TemporaryChatToggle } from '@/features/chat/conversation-privacy'
 import { ConnectorSwitches } from '@/features/chat/connector-switches'
@@ -32,25 +33,23 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
                       would have got before this existed. */}
         <AnimatePresence initial={false}>
           {controller.heldForUpload.held !== null && (
-            <motion.span
-              key="held-for-upload"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1, transition: controller.holdEnter }}
-              exit={{ opacity: 0, transition: controller.holdExit }}
-              className="text-muted-foreground flex basis-full items-center gap-1.5 text-xs @lg:order-2 @lg:basis-auto"
-              data-testid="composer-held-for-upload"
-              role="status"
-            >
-              <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
-              {controller.t('inputArea.heldForUpload')}
-              <button data-attr="chat-send-held-now"
-                type="button"
-                onClick={controller.sendHeldNow}
-                className="text-foreground touch-target font-medium underline-offset-2 hover:underline"
+            <HeightArrival key="held-for-upload" className="basis-full @lg:order-2 @lg:basis-auto">
+              <span
+                className="text-muted-foreground flex items-center gap-1.5 text-xs"
+                data-testid="composer-held-for-upload"
+                role="status"
               >
-                {controller.t('inputArea.heldForUploadSendNow')}
-              </button>
-            </motion.span>
+                <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+                {controller.t('inputArea.heldForUpload')}
+                <button data-attr="chat-send-held-now"
+                  type="button"
+                  onClick={controller.sendHeldNow}
+                  className="text-foreground touch-target font-medium underline-offset-2 hover:underline"
+                >
+                  {controller.t('inputArea.heldForUploadSendNow')}
+                </button>
+              </span>
+            </HeightArrival>
           )}
         </AnimatePresence>
 
@@ -76,7 +75,9 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
                 }
               >
                 <FileText className="size-3" aria-hidden="true" />
-                <span className="text-xs font-medium">{controller.attachedFilesCount}</span>
+                <span className="text-xs font-medium tabular-nums">
+                  {controller.attachedFilesCount}
+                </span>
               </Button>
             )}
 

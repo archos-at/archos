@@ -31,7 +31,7 @@ export function FirstComputers({ chosen, onChange, disabled, client = HTTP_OFFIC
   if (data.computers.length === 0) return <p className="text-muted-foreground text-sm">{t('card.firstNone')}</p>
   const full = chosen.length >= CAD_FIRST_COMPUTERS_MAX
   return (
-    <ul className="flex flex-col gap-2" data-testid="office-updates-first">
+    <ul className="arrives flex flex-col gap-2" data-testid="office-updates-first">
       {data.computers.map((computer) => {
         const ticked = chosen.includes(computer.id)
         const id = `office-updates-first-${computer.id}`

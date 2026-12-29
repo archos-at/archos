@@ -112,7 +112,7 @@ export const lawMap = {
   sourcesUnchecked: 'Jede Aussage ist bestätigt, aber eine eingefügte Seite oder ein hochgeladener Text muss noch von einer Person mit der Quelle verglichen werden.',
   draftTitle: 'Ergänzungen aus der Rechtslage: {region}',
   added: 'Zum Entwurf des Landes hinzugefügt. Öffnen Sie ihn über den Link oben und reichen Sie ihn dort zur Prüfung ein.',
-  adding: 'Wird hinzugefügt…',
+  adding: 'Wird hinzugefügt …',
   add: 'Hinzufügen',
   addActTo: 'Akt für {region} hinzufügen',
   addEditionOf: 'Ausgabe der {designation} hinzufügen',

@@ -180,6 +180,14 @@ describe('BaseKnowledgeWorkspace', () => {
     expect(calls.some((call) => call.url.includes('folderId=00000000-0000-4000-8000-000000000002'))).toBe(true)
   })
 
+  it('says so when the URL names a folder that is not there, and leaves it', async () => {
+    navigation.search = 'folder=00000000-0000-4000-8000-0000000000ff'
+    stubFetch(listOf())
+    renderWorkspace()
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Ordner'), { id: 'folder-gone' }))
+    expect(navigation.replace).toHaveBeenCalledWith('/app/base-knowledge', { scroll: false })
+  })
+
   it('uploads into the Bürobibliothek and opens one dialog for the norms it recognised', async () => {
     shelfUpload.stored = [
       { documentId: 'doc-norm', fileName: 'OENORM_B_5371.pdf' },

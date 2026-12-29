@@ -2,6 +2,7 @@
 
 import type { FC, KeyboardEvent } from 'react'
 import { AlertTriangle, Archive, ArrowLeft, Folder, SearchX, X } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -210,16 +211,18 @@ export const SimilarPassagesPanel: FC<SimilarPassagesPanelProps> = ({
           </Button>
         </div>
         {state.status === 'ready' && similarDocumentsOf(state.response).length > 0 && (
-          <p className="text-sm font-medium text-foreground" data-testid="similar-headline">
+          <p className="arrives text-sm font-medium text-foreground" data-testid="similar-headline">
             {headlineOf(state.response.groups, t)}
           </p>
         )}
-        {opened && (
-          <Button type="button" variant="ghost" size="sm" className="-ml-2 h-7 self-start text-xs" onClick={onBackToSource}>
-            <ArrowLeft aria-hidden />
-            {t('similar.backToSource')}
-          </Button>
-        )}
+        <Arrival>
+          {opened && (
+            <Button type="button" variant="ghost" size="sm" className="-ml-2 h-7 self-start text-xs" onClick={onBackToSource}>
+              <ArrowLeft aria-hidden />
+              {t('similar.backToSource')}
+            </Button>
+          )}
+        </Arrival>
       </div>
       <div
         className="flex min-h-0 flex-1 flex-col"

@@ -41,7 +41,7 @@ export default async function OrganizationLayout({
         />
         {/* Rail beside the content from `lg`; stacked strip below that. */}
         <div className="flex flex-col gap-6 max-md:gap-3 lg:flex-row lg:gap-8">
-          <div className="lg:w-52 lg:shrink-0">
+          <div className="border-border bg-background max-md:sticky max-md:top-0 max-md:z-20 max-md:-mx-4 max-md:border-b max-md:px-4 max-md:pb-2 lg:w-52 lg:shrink-0">
             <OrganizationNav sections={sections} />
           </div>
           <div className="page-slot min-w-0 flex-1">

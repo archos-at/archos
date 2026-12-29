@@ -38,6 +38,7 @@ import { useModelViewport } from '../hooks/use-model-viewport'
 import { useCanvasFailure, useStageVersion } from '../hooks/use-stage-version'
 import { useStageCapture } from '../hooks/use-stage-capture'
 import { useStageHistory } from '../hooks/use-stage-history'
+import { useStageWords } from '../hooks/use-stage-words'
 import { useModelMarks } from '../hooks/use-model-marks'
 import { useModelCheck } from '../hooks/use-model-check'
 
@@ -285,7 +286,7 @@ export function useModelViewController(options: ModelViewOptions) {
     closeMarks()
     setView({ tab: undefined })
     setPropertiesOpen(true)
-    requestAnimationFrame(() => stageRef.current?.querySelector<HTMLElement>('[role="complementary"][data-focus-start]')?.focus())
+    requestAnimationFrame(() => stageRef.current?.querySelector<HTMLElement>('[role="complementary"][data-focus-start]')?.focus({ preventScroll: true }))
   }, [closeMarks, setView, setPropertiesOpen])
   const closeProperties = useCallback(() => {
     setPropertiesOpen(false)
@@ -328,7 +329,7 @@ export function useModelViewController(options: ModelViewOptions) {
     if (opening && namesNoPlace(viewRef.current)) showView(withModelView(viewRef.current, { storey: opening.storey ?? undefined, camera: opening.camera }))
   }, [own, opened, ready, boundsKnown, opening, showView])
   const mode = opensOnPlan ? 'plan' : modeOf(viewport.camera)
-  const isAwaitingPlan = opensOnPlan || (mode === 'plan' && !ready)
+  const isAwaitingDrawing = opensOnPlan || ((mode === 'plan' || viewport.camera.orthographic) && !ready)
 
   const { copied, copyFailed, copyLink } = useCopyLink()
   const copyViewLink = useMemo(() => {
@@ -361,43 +362,20 @@ export function useModelViewController(options: ModelViewOptions) {
     0
   )
 
-  const stageWarning = useMemo((): { text: string; retry: boolean } | null => {
-    if (captureFailed) return { text: t('viewer.capture.failed'), retry: false }
-    if (copyFailed) return { text: t('link.failed'), retry: false }
-    if (elementsError !== null) return { text: t('stage.elementsFailed'), retry: true }
-    if (openedAnother) {
-      return { text: t('stage.otherModel', { wanted: view.model ?? '', opened: model?.filename ?? '' }), retry: false }
-    }
-    if (unresolvedHighlights > 0) {
-      return {
-        text: unresolvedHighlights === 1 ? t('card.unresolvedOne') : t('card.unresolved', { count: unresolvedHighlights }),
-        retry: false,
-      }
-    }
-    if (cappedHighlights > 0) {
-      const groups = view.highlights ?? []
-      return {
-        text: t('stage.highlightCapped', {
-          shown: groups.reduce((sum, group) => sum + group.globalIds.length, 0),
-          total: groups.reduce((sum, group) => sum + (group.total ?? group.globalIds.length), 0),
-        }),
-        retry: false,
-      }
-    }
-    return null
-  }, [captureFailed, copyFailed, elementsError, openedAnother, unresolvedHighlights, cappedHighlights, view.model, view.highlights, model?.filename, t])
-
-  const stageAnnouncement = useMemo(() => {
-    if (lookup.error) return t('loadFailed.title')
-    if (source.error) return t('viewer.unavailable.title')
-    if (viewport.status.phase === 'error') return t('viewer.unavailable.title')
-    if (copied) return t('link.copied')
-    if (viewport.status.phase === 'parsing') return t('stage.building')
-    if (viewport.status.phase === 'downloading') return t('stage.loading')
-    if (stageWarning) return stageWarning.text
-    if (viewport.status.phase === 'ready') return t('stage.ready')
-    return ''
-  }, [lookup.error, source.error, viewport.status.phase, copied, stageWarning, t])
+  const { stageWarning, stageAnnouncement } = useStageWords({
+    captureFailed,
+    copied,
+    copyFailed,
+    elementsFailed: elementsError !== null,
+    lookupFailed: Boolean(lookup.error),
+    sourceFailed: Boolean(source.error),
+    status: viewport.status,
+    openedAnother,
+    openedName: model?.filename ?? '',
+    unresolvedHighlights,
+    cappedHighlights,
+    view,
+  })
 
   const legendEntries =
     elementsLoading || elementsError !== null
@@ -582,7 +560,7 @@ export function useModelViewController(options: ModelViewOptions) {
     showStorey,
     cutAboveFloor,
     cutAboveZero,
-    isAwaitingPlan,
+    isAwaitingDrawing,
     onMenuOpenChange,
     setMenuTarget,
     model,

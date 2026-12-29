@@ -4,13 +4,14 @@ import * as React from 'react'
 import { Slot } from '@radix-ui/react-slot'
 import { cva, type VariantProps } from 'class-variance-authority'
 
+import { useMovingWords } from '@/components/motion/moving-words'
 import { cn } from '@/lib/utils'
 import { CONTROL_HEIGHT } from '@/components/ui/control-height'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { Spinner } from '@/components/ui/spinner'
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control text-sm font-medium select-none [-webkit-touch-callout:none] transition-[color,background-color,opacity,scale] [transition-duration:var(--motion-quick),var(--motion-quick),var(--motion-quick),var(--motion-snap)] ease-out active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 pointer-coarse:min-w-11 aria-invalid:ring-destructive/20 aria-invalid:border-destructive " +
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control text-sm font-medium select-none [-webkit-touch-callout:none] transition-[color,background-color,opacity,scale] [transition-duration:var(--motion-quick),var(--motion-quick),var(--motion-quick),var(--motion-snap)] hover:[transition-duration:0s,0s,var(--motion-quick),var(--motion-snap)] ease-out active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 pointer-coarse:min-w-11 aria-invalid:ring-destructive/20 aria-invalid:border-destructive " +
     FOCUS_RING,
   {
     variants: {
@@ -28,6 +29,7 @@ const buttonVariants = cva(
       size: {
         default: `${CONTROL_HEIGHT.default} px-5 py-2`,
         sm: `${CONTROL_HEIGHT.sm} px-3.5 text-name`,
+        field: `${CONTROL_HEIGHT.field} px-5 py-2`,
         lg: 'h-11 px-6 text-base',
         icon: 'size-9 pointer-coarse:size-11',
         'icon-sm': 'size-8 pointer-coarse:size-11',
@@ -79,13 +81,15 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ) => {
     const Comp = asChild ? Slot : 'button'
     const showSpinner = loading && !asChild
+    const { words, press } = useMovingWords(asChild ? null : children)
+    const label = asChild ? children : words
     const content = showSpinner ? (
       <>
         <span
           data-slot="button-label"
           className="peer/label inline-flex items-center justify-center gap-[inherit] [&>svg:first-of-type]:hidden [&:not(:has(>svg))]:opacity-0"
         >
-          {children}
+          {label}
         </span>
         <Spinner
           size="sm"
@@ -94,7 +98,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         />
       </>
     ) : (
-      children
+      label
     )
     return (
       <Comp
@@ -113,7 +117,12 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         onClick={
           showSpinner
             ? (event: React.MouseEvent<HTMLButtonElement>) => event.preventDefault()
-            : onClick
+            : asChild
+              ? onClick
+              : (event: React.MouseEvent<HTMLButtonElement>) => {
+                  press()
+                  onClick?.(event)
+                }
         }
       >
         {content}

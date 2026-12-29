@@ -48,7 +48,7 @@ export function AgentThreadRow({ ask, review }: { ask: CanvasAsk; review: Docume
       }
     }
     return (
-      <div className="flex gap-2.5" data-testid="thread-agent-unposted" role="status">
+      <div className="arrives flex gap-2.5" data-testid="thread-agent-unposted" role="status">
         <AgentGlyph />
         <div className="min-w-0 flex-1 space-y-1.5">
           <p className="text-muted-foreground text-[11px] leading-4">{t('review.piloti.degradedThread')}</p>
@@ -72,7 +72,7 @@ export function AgentThreadRow({ ask, review }: { ask: CanvasAsk; review: Docume
     )
   }
   return (
-    <div className="flex items-center gap-2.5" data-testid="thread-agent-pending" role="status">
+    <div className="arrives flex items-center gap-2.5" data-testid="thread-agent-pending" role="status">
       <AgentGlyph working={ask.status === 'thinking'} />
       {ask.status === 'thinking' ? (
         <ShimmerText className="min-w-0 flex-1 text-xs">{line}</ShimmerText>
@@ -98,7 +98,7 @@ export function AgentWorkRow({ annotation }: { annotation: AnnotationView }): JS
   const name = work.forName ?? t('review.someone')
   if (work.state === 'failed') {
     return (
-      <div className="flex items-start gap-2.5" data-testid="thread-agent-work" data-state={work.state} role="status">
+      <div className="arrives flex items-start gap-2.5" data-testid="thread-agent-work" data-state={work.state} role="status">
         <AgentGlyph />
         <span className="text-muted-foreground min-w-0 flex-1 text-xs leading-5">
           {t(`review.piloti.workFailed.${work.reasonKind ?? 'error'}`, { name })}
@@ -107,7 +107,7 @@ export function AgentWorkRow({ annotation }: { annotation: AnnotationView }): JS
     )
   }
   return (
-    <div className="flex items-center gap-2.5" data-testid="thread-agent-work" data-state={work.state} role="status">
+    <div className="arrives flex items-center gap-2.5" data-testid="thread-agent-work" data-state={work.state} role="status">
       <AgentGlyph working={work.state !== 'held'} />
       {work.state === 'held' ? (
         <span className="text-muted-foreground min-w-0 flex-1 text-xs">{t('review.piloti.wakeHeld')}</span>

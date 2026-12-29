@@ -571,6 +571,18 @@ describe('the reading', () => {
   })
 })
 
+describe('a press on the sheet with Messen in hand', () => {
+  it('gives the keys to the pages', () => {
+    render(
+      <div data-page-keys="" data-testid="pages" tabIndex={0}>
+        <MeasureLayer review={{ annotations: [], selectedId: null, select: vi.fn(), canAnnotate: true, setDraft: vi.fn(), tape: tapeWith() }} page={1} focused size={SIZE} />
+      </div>
+    )
+    fireEvent.pointerDown(screen.getByTestId('measure-capture-1'), { button: 0, pointerId: 1 })
+    expect(screen.getByTestId('pages')).toHaveFocus()
+  })
+})
+
 describe('the room beside the tape, and no count there', () => {
   const render = (ui: ReactElement) =>
     renderPlain(

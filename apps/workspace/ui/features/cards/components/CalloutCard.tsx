@@ -2,6 +2,7 @@
 
 import { useState, type FC } from 'react'
 import { AlertTriangle, CalendarClock, ChevronDown, Info, Lightbulb, type LucideIcon } from 'lucide-react'
+import { TextSwap } from '@/components/motion/text-swap'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { StatCardIcon, type StatCardIconTone } from '@/components/ui/stat-card'
 import { useTranslations, type Translator } from '@/i18n'
@@ -87,7 +88,7 @@ export const CalloutCard: FC<CalloutCardProps> = ({ kind, text, title, detail })
                   'focus-visible:ring-ring/60 focus-visible:ring-2',
                 )}
               >
-                {open ? t('cards.callout.less') : t('cards.callout.more')}
+                <TextSwap>{open ? t('cards.callout.less') : t('cards.callout.more')}</TextSwap>
                 <ChevronDown
                   className={cn(
                     'size-3.5',
