@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/document-frame'
 import { InsetStage } from '@/components/ui/inset-stage'
 import { FittedName } from '@/components/ui/fitted-name'
+import { DesktopLayoutOnly, MobileLayoutOnly } from '@/components/ui/layout-only'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { useBackCloses } from '@/hooks/use-back-closes'
 import { useIsMobile } from '@/hooks/use-is-mobile'
@@ -119,7 +120,12 @@ export function PdfViewerDialog({ open, onOpenChange, fileName, page, title, src
             <div className="flex min-w-20 flex-1 items-center gap-1.5 @max-sm:min-w-12">
               {/* Cut in the middle, so an edition or a revision at the end of the name survives; a phone gives it two lines. */}
               <DialogTitle className={cn(DOCUMENT_HEADER_NAME, 'flex leading-normal phone:flex-1 phone:leading-[1.2]')}>
-                {phone ? <FittedName text={name} lines={2} className="w-full" /> : <MiddleTruncate text={name} />}
+                <MobileLayoutOnly as="span">
+                  <FittedName text={name} lines={2} className="w-full" />
+                </MobileLayoutOnly>
+                <DesktopLayoutOnly as="span">
+                  <MiddleTruncate text={name} />
+                </DesktopLayoutOnly>
               </DialogTitle>
               {headerChip && <span className="flex shrink-0 @max-md:hidden">{headerChip}</span>}
             </div>

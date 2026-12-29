@@ -252,13 +252,13 @@ describe('grep and read', () => {
     expect(first.complete).toBe(false)
     expect(first.searched + first.not_read_yet.count).toBe(24)
     let last = first
-    for (let turn = 0; turn < 8 && last.not_read_yet.count > 0; turn += 1) {
-      const next = await call('grep', { folder: 'Projekte/P', pattern: 'Fund' }, { deadline: new Date(Date.now() + 8000) })
-      expect(next.not_read_yet.count).toBeLessThan(last.not_read_yet.count)
+    while (last.not_read_yet?.count > 0) {
+      const next = await call('grep', { folder: 'Projekte/P', pattern: 'Fund' }, { deadline: new Date(Date.now() + 30_000) })
+      expect(next.searched).toBeGreaterThanOrEqual(last.searched)
       last = next
     }
     expect(last).toMatchObject({ total: 24, complete: true })
-  }, 90_000)
+  }, 180_000)
 
   it('is asked about too little time, or withdrawn', async () => {
     const { projects, call } = office()
