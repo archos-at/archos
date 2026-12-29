@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { askServerOrigin, fileIntoProject } from '@/adapters/api/file-server-client'
+import { useOfficeServerReach } from '@/components/shell/office-server-reach'
 import { useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import type { OriginNow, ServerOrigin } from '@/lib/file-server/wire'
@@ -28,8 +29,9 @@ async function readKnown(documentId: string, signal: AbortSignal): Promise<Known
 type Seen = OriginNow & { documentId: string; linked: boolean }
 
 /** Where a document lies on the office's server and how it stands to it: at once what is known, then what the server says. Undefined until known, null where there is nothing to say. */
-export function useServerOrigin(projectId: string | undefined, documentId: string, onTaken: () => void): ServerOriginNow | null | undefined {
+export function useServerOrigin(ofProject: string | undefined, documentId: string, onTaken: () => void): ServerOriginNow | null | undefined {
   const t = useTranslations(fileServerCopy)
+  const projectId = useOfficeServerReach() ? ofProject : undefined
   const [seen, setSeen] = useState<Seen | undefined>(undefined)
   const [taking, setTaking] = useState(false)
   const [taken, setTaken] = useState(0)

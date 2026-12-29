@@ -47,6 +47,7 @@ import {
   type LlmConfig,
   type SkillsConfig,
   type CadInstallersConfig,
+  type FileServerConfig,
   type WebPushConfig,
   loadAppServices,
 } from "./config/app-services";
@@ -140,6 +141,7 @@ export interface DeployConfig {
   webPush: WebPushConfig;
 
   cadInstallers: CadInstallersConfig;
+  fileServer: FileServerConfig;
 
   skills: SkillsConfig;
 

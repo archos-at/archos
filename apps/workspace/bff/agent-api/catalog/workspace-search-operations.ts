@@ -18,7 +18,7 @@ export const workspaceSearchOperations = [
       'references, drawing number, revision, scale) and by content with passage and page; also annotations, ' +
       'folders, projects and conversations (`kinds`). `filters.uploaded` `{ from: "-7d" }` is what came lately, `uploadedBy: ["me"]` the person’s own; ' +
       '`days` answers the day it began. `sort` orders like a drawing register, `facets` counts per ' +
-      'value, `cursor` pages one kind. Read the document before quoting a passage. It does not search the office’s own file server: files-browse `grep` under `/server/` does.',
+      'value, `cursor` pages one kind. Read the document before quoting a passage.',
     method: 'POST',
     path: '/api/search',
     query: searchScopeQuerySchema,

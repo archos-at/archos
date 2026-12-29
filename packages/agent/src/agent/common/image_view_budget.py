@@ -74,9 +74,11 @@ class ImageViewBudget:
     def remaining_text(self) -> str:
         if not self.of_a_turn:
             return ""
+        period = _PERIOD_WORDS[self.period]
+        if self.remaining == 0:
+            return f"0 looks left {period}, and no more come: go on without them and name what you did not look at."
         looks = "look" if self.remaining == 1 else "looks"
         sheets = "contact sheet" if self.sheets_remaining == 1 else "contact sheets"
-        period = _PERIOD_WORDS[self.period]
         return (
             f"{self.remaining} {looks} left {period} ({self.overviews_remaining} of them whole pages, "
             f"{self.sheets_remaining} {sheets})."

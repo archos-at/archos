@@ -26,7 +26,7 @@ export default async () => {
   return { said: said.files, named: named.files, notSearched: said.without_text }
 }`,
     'Then in one script `server({ how: "read", paths: [/* up to 100 */] })`: `files: [{ path, url, text: [{ page, text }], problem }]`. ' +
-      `A scan or plotted plan has no text: return ${look} of the likely ones beside it and see them.`,
+      `\`notSearched\` names scans, plotted plans and files that are damaged or locked: \`read\` says which is which. Return ${look} of the likely ones and see them.`,
     `Only when the person wants a file in the project: document-upload { as: "server", projectId, paths, idempotencyKey }${outside ? `, in a ${SCRIPT_RUN}` : ''}. ` +
       'Which of several plans counts, filling a project, what is new since a day: skill://office-server-files/SKILL.md.',
   ].join('\n')

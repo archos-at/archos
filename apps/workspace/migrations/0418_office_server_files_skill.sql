@@ -1,12 +1,12 @@
 -- 0418: the platform skill office-server-files says how to work with the office's own
 -- file server: which plan is current, how to fill a project, how to say what stays open.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
--- office-server-files: 1 files, revision da918bbb3ec41b6ab46e678105963a0b3732d04606f41c63153b621b25f18702
+-- office-server-files: 1 files, revision af7c8a84b0a8b2c72d67eb0add559923e9a4be0386509abb49e03121a5ce2178
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'office-server-files',
   $s_c924da9c$Whether a document has a newer state, which of several plans is the current one, how to fill a project from the office's own file server, and what is new there since a day. Most of what an office knows lies on that server and was never uploaded.$s_c924da9c$,
-  $s_a728c07e$# The office server
+  $s_8f13dc02$# The office server
 
 The folders of the office's server that belong to a project are the mount `/server/` in `files-browse`; every answer about it says how to ask and what it did not reach. Nothing there: no folder is linked to this project yet, which an administrator of the office does. Other projects of the office are never visible from here, so say that and do not answer from memory.
 
@@ -31,13 +31,13 @@ The same holds for what was decided: a later paper replaces an earlier one only 
 
 Someone who joins the project tomorrow should find what holds today: the permit with its conditions and the approved plans, of each sheet the current plan, reports in their last version, letters of the authority, and the minutes that decided something. Leave out earlier indexes, copies, drafts, photos by the hundred, and every offer, contract, fee, wage or personnel paper.
 
-Go through the names first, then read and look where they do not tell. Show the list, each file with its reason and what stays doubtful. After the yes, copy it with `document-upload` `{ as: "server", projectId, paths, confirmed: true, idempotencyKey }`. Then say what was missing: a permit that names a report nobody can find is worth knowing.
+Go through the names first, then read and look where they do not tell. Show the list, each file with its reason, what stays doubtful, and what is missing, damaged or locked. After the yes, copy it with `document-upload` `{ as: "server", projectId, paths, confirmed: true, idempotencyKey }`. Then say what was missing: a permit that names a report nobody can find is worth knowing.
 
 ## What is new since
 
-`files-browse` `{ how: "list", path: "/server/", changed_since: "<day>" }` gives every file that changed; most were only copied or opened. Tell what the others mean: a sheet with a new index and what changed on it, minutes with who has to do what, a letter with a deadline. Say in one line how much noise you left out. As a weekly task (`task-change` `act: create`, with this skill) it looks back to its last run, copies nothing unasked, and says in one line when nothing happened.$s_a728c07e$,
+`files-browse` `{ how: "list", path: "/server/", changed_since: "<day>" }` gives every file that changed; most were only copied or opened. Tell what the others mean: a sheet with a new index and what changed on it, minutes with who has to do what, a letter with a deadline. Say in one line how much noise you left out. As a weekly task (`task-change` `act: create`, with this skill) it looks back to its last run, copies nothing unasked, and says in one line when nothing happened.$s_8f13dc02$,
   $s_584328fb${"title":"The office server"}$s_584328fb$::jsonb,
-  true, 'always', 'da918bbb3ec41b6ab46e678105963a0b3732d04606f41c63153b621b25f18702', 'migration'
+  false, 'always', 'af7c8a84b0a8b2c72d67eb0add559923e9a4be0386509abb49e03121a5ce2178', 'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
@@ -45,7 +45,7 @@ INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha2
 SELECT "platform_skills"."id", "file"."path", "file"."content", "file"."size", "file"."sha256", "file"."is_text"
 FROM "platform_skills"
 CROSS JOIN (VALUES
-  ('SKILL.md', convert_to($f_1f18a2ad$---
+  ('SKILL.md', convert_to($f_f5ec98d8$---
 name: office-server-files
 description: Whether a document has a newer state, which of several plans is the current one, how to fill a project from the office's own file server, and what is new there since a day. Most of what an office knows lies on that server and was never uploaded.
 metadata:
@@ -77,19 +77,19 @@ The same holds for what was decided: a later paper replaces an earlier one only 
 
 Someone who joins the project tomorrow should find what holds today: the permit with its conditions and the approved plans, of each sheet the current plan, reports in their last version, letters of the authority, and the minutes that decided something. Leave out earlier indexes, copies, drafts, photos by the hundred, and every offer, contract, fee, wage or personnel paper.
 
-Go through the names first, then read and look where they do not tell. Show the list, each file with its reason and what stays doubtful. After the yes, copy it with `document-upload` `{ as: "server", projectId, paths, confirmed: true, idempotencyKey }`. Then say what was missing: a permit that names a report nobody can find is worth knowing.
+Go through the names first, then read and look where they do not tell. Show the list, each file with its reason, what stays doubtful, and what is missing, damaged or locked. After the yes, copy it with `document-upload` `{ as: "server", projectId, paths, confirmed: true, idempotencyKey }`. Then say what was missing: a permit that names a report nobody can find is worth knowing.
 
 ## What is new since
 
 `files-browse` `{ how: "list", path: "/server/", changed_since: "<day>" }` gives every file that changed; most were only copied or opened. Tell what the others mean: a sheet with a new index and what changed on it, minutes with who has to do what, a letter with a deadline. Say in one line how much noise you left out. As a weekly task (`task-change` `act: create`, with this skill) it looks back to its last run, copies nothing unasked, and says in one line when nothing happened.
-$f_1f18a2ad$, 'UTF8'), 3888, '1f18a2add5864a768248ea5168fc2fa3f614176c182733c44345e67c7259c49e', true)
+$f_f5ec98d8$, 'UTF8'), 3925, 'f5ec98d8e4131e21a01479162a959489515176174e9273a6499eb304d76552e0', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'office-server-files'
-  AND "platform_skills"."revision" = 'da918bbb3ec41b6ab46e678105963a0b3732d04606f41c63153b621b25f18702'
+  AND "platform_skills"."revision" = 'af7c8a84b0a8b2c72d67eb0add559923e9a4be0386509abb49e03121a5ce2178'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
-WHERE "name" = 'office-server-files' AND "created_by" = 'migration' AND "revision" = 'da918bbb3ec41b6ab46e678105963a0b3732d04606f41c63153b621b25f18702'
+WHERE "name" = 'office-server-files' AND "created_by" = 'migration' AND "revision" = 'af7c8a84b0a8b2c72d67eb0add559923e9a4be0386509abb49e03121a5ce2178'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id");

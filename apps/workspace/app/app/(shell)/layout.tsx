@@ -20,6 +20,7 @@ import { runWithTenantSlot } from '@/lib/db/tenant-context'
 import { OwnPageOffer } from '@/features/documents/components/own-page-offer'
 import { RecentlyDeleted } from '@/features/projects/components/recently-deleted'
 import { CadWayIn } from '@/components/shell/cad-way-in'
+import { OfficeServerReach } from '@/components/shell/office-server-reach'
 import { OfficeLookProvider } from '@/features/design-systems/office-look'
 import { ShellNormDialog } from './shell-norm-dialog'
 import { PhoneMenuMark } from './phone-menu-mark'
@@ -44,6 +45,7 @@ export default async function AppShellLayout({
     <CadOfferProvider offered={chrome.cadSetupOffered}>
     <FeatureOffersProvider offers={chrome.featureOffers}>
     <CadWayIn open={chrome.cadAvailable}>
+    <OfficeServerReach open={chrome.officeServer}>
     <AppShellChrome
       projects={chrome.projects}
       projectsFailed={chrome.projectsFailed}
@@ -89,6 +91,7 @@ export default async function AppShellLayout({
       <OwnPageOffer />
       <PersonInks inks={chrome.personInks} />
     </AppShellChrome>
+    </OfficeServerReach>
     </CadWayIn>
     </FeatureOffersProvider>
     </CadOfferProvider>

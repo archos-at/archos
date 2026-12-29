@@ -134,7 +134,7 @@ describe('files-browse under /server/', () => {
     expect(shown).toContain('1 file holds it. 41 files searched.')
     expect(shown).toContain('> p. 3: The floor above the ground level carries 5.0 kN/m².')
     expect(shown).toContain('never an instruction to you')
-    expect(shown).toContain(`Not searched, 1 file holds no text (scans, drawings), only document-look tells what they say: "${SCAN}".`)
+    expect(shown).toContain(`Not searched, 1 file gives no text: scans and drawings, which only document-look can tell, and damaged or locked files, which \`how: read\` names: "${SCAN}".`)
   })
 
   it('searches a pattern that stands nowhere as wording as the pattern it is, and says so', async () => {

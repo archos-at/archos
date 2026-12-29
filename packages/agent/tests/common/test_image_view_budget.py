@@ -61,7 +61,7 @@ def test_at_most_two_of_the_six_are_whole_pages():
         assert overviews == [True] * MAX_OVERVIEW_VIEWS_PER_TURN + [False]
         regions = [try_consume_image_view("region") for _ in range(MAX_IMAGE_VIEWS_PER_TURN)]
         assert regions.count(True) == MAX_IMAGE_VIEWS_PER_TURN - MAX_OVERVIEW_VIEWS_PER_TURN
-        assert remaining_views_text() == "0 looks left this turn (0 of them whole pages, 0 contact sheets)."
+        assert remaining_views_text().startswith("0 looks left this turn, and no more come")
     finally:
         end_image_view_budget(token)
     assert remaining_views_text() == ""  # outside a turn there is nothing to count down

@@ -39,7 +39,7 @@ import {
 } from './discovery'
 import { type AgentOperation, annotationsOf } from './operation'
 import { CALL_TOOLS } from './operation-class'
-import { type AgentDoor, doorOfPrincipal } from './policy'
+import { type AgentDoor, doorOfPrincipal, offersOfficeServer } from './policy'
 import type { AgentPrincipal } from './principal'
 import { GLOSSARY_URI, GUIDE_URI, offersDoorGuide, offersInboxResource, offersListening, readableUris, registerDoorGuide } from './door'
 import { DoorEventBus, listeningAs } from './door/event-bus'
@@ -59,7 +59,6 @@ import { SCRIPT_READ, SCRIPT_RUN, SCRIPT_RUN_TOOL, type ScriptCall, offersScript
 import { namingOneTool } from './call-text'
 import { SCRIPT_READ_TOOL } from './script-read'
 import { configuredAppOrigin } from '@/lib/app-origin'
-import { isFileServerEnabled } from '@/lib/authz/feature-flags'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { offersRunTasks } from './run-tasks'
 import { runAsTask } from './script-tasks'
@@ -82,7 +81,7 @@ export const MCP_INSTRUCTIONS = [
   'Every write takes a top-level `idempotencyKey`, a fresh UUID per intended write; the same call with the same key changes nothing.',
 ].join(' ') + `\n\n${CAPABILITY_LIST}`
 
-export const OFFICE_SERVER_INSTRUCTION = 'Most of a project lies on the office’s own server: `tools.files_browse({ projectId, path: "/server/", how: "grep", pattern })`. An answer links the file it found there and copies nothing; document-upload `as: server` copies one into the project when the person wants it there.'
+export const OFFICE_SERVER_INSTRUCTION = 'Most of a project lies on the office’s own server: `tools.files_browse({ projectId, path: "/server/", how: "grep", pattern })`. Only folders linked to that project are there; say so about others. Link the file, copy nothing; document-upload `as: server` copies one when asked.'
 
 export const CODE_MODE_FIRST = `More than one call? Write one ${SCRIPT_READ} or ${SCRIPT_RUN} script.`
 
@@ -96,8 +95,6 @@ export const PLATFORM_MCP_INSTRUCTIONS = [
   IDEMPOTENCY_KEY_DESCRIPTION,
   'A refusal names its reason, its HTTP status and its code.',
 ].join(' ')
-
-const offersOfficeServer = (principal: AgentPrincipal): boolean => doorOfPrincipal(principal) === 'office' && isFileServerEnabled(principal.session)
 
 const SERVER_IDENTITY: Readonly<Record<AgentDoor, { name: string; title: string; instructions: string }>> = {
   office: { name: OFFICE_SERVER_NAME, title: PRODUCT_NAME, instructions: MCP_INSTRUCTIONS },

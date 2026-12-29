@@ -1,5 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
+import { OfficeServerReach } from '@/components/shell/office-server-reach'
 import { useServerOrigin } from './use-server-origin'
 
 const originOf = (id: string) => ({ serverName: 'Server', path: `Projekte/${id}.pdf`, at: `/server/${id}.pdf`, modified: '2026-10-01T08:00:00.000Z', keptAt: '2026-10-01T08:00:00.000Z', keptBy: 'user', versionId: null })
@@ -21,4 +23,13 @@ it.each([true, false])('says nothing about the next document that was said about
   expect(result.current).toBeUndefined()
   await waitFor(() => expect(result.current?.origin?.path).toBe('Projekte/next.pdf'))
   expect(result.current?.standing).toBeNull()
+})
+
+it('asks nothing in an office that has no server of its own to link', () => {
+  const asked = vi.fn()
+  vi.stubGlobal('fetch', asked)
+  const wrapper = ({ children }: { children: ReactNode }) => <OfficeServerReach open={false}>{children}</OfficeServerReach>
+  const { result } = renderHook(() => useServerOrigin('project', 'first', vi.fn()), { wrapper })
+  expect(result.current).toBeNull()
+  expect(asked).not.toHaveBeenCalled()
 })

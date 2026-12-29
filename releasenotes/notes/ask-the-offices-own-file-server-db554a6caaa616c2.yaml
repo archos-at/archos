@@ -1,23 +1,7 @@
 # area: documents
 # date: 2026-12-28
-features:
+operators:
   - >
-    ARCHOS now finds your documents where they already are: on your office
-    server. Ask which section is current, and one click on the source shows you
-    the sentence behind the answer.
-  - >
-    One click copies a file from the office server into the project, where it
-    has versions like any document. The copy tells you when the office server
-    has a newer state.
-  - >
-    A plan you uploaded yourself or got by mail is found on the office server on
-    its own. Its details say whether both are the same, and lead to its folder
-    even after somebody moved the file there.
-  - >
-    Connecting the office server takes a few minutes, and projects that are not
-    in ARCHOS yet can be created from their folders. Only the people in a
-    project see its folder.
-  - >
-    Somebody else looks after your office server? Send them a link: they see who
-    invited them, connect it without an account, and your inbox tells you once
-    it is there.
+    Behind the flag file-server: an office links the folders of its own file
+    server to its projects, and the agent reads them there. Nobody can install
+    the program before a signed release exists and FILE_SERVER_RELEASE_URL names it.

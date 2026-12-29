@@ -258,7 +258,7 @@ jobs:
     needs: build
     runs-on: windows-2022
     timeout-minutes: 15
-    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && 'file-server-release' || '' }}
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.FILE_SERVER_RELEASE_PUBLISH == 'true' && 'file-server-release' || '' }}
     permissions:
       contents: read
       id-token: write
@@ -307,7 +307,7 @@ jobs:
     needs: build
     runs-on: macos-15
     timeout-minutes: 45
-    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && 'file-server-release' || '' }}
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.FILE_SERVER_RELEASE_PUBLISH == 'true' && 'file-server-release' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -384,7 +384,7 @@ jobs:
     needs: [test, build, windows-program, mac-programs, installed-windows, installed-macos, installed-linux, container]
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && 'file-server-release' || '' }}
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.FILE_SERVER_RELEASE_PUBLISH == 'true' && 'file-server-release' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

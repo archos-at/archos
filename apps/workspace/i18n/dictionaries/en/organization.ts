@@ -129,7 +129,7 @@ export const organization = {
     nameWithheld: 'Name withheld: you may not read this folder',
     version: 'Version {id}',
     empty: 'Nothing recorded for these filters.',
-    emptyHint: 'Downloads are recorded everywhere; opening a document only in folders with their own access list. From your own server, every file that is read is recorded.',
+    emptyHint: 'Downloads are recorded everywhere; opening a document only in folders with their own access list.',
     loadError: 'The download log could not be loaded. Nothing was shown, and nothing was recorded as read.',
     loadMore: 'Show older entries',
     loading: 'Loading…',
