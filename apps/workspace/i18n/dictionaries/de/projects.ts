@@ -203,7 +203,7 @@ export const projects: typeof en.projects = {
       changes: {
         heading: 'Was sich ändert',
         readOnly: 'Dateien, Ordner, Briefing und Projektgedächtnis werden schreibgeschützt.',
-        office: 'Alle im Büro können das Projekt lesen und dazu fragen. Ordner mit eigener Zugriffsliste bleiben eingeschränkt.',
+        office: 'Alle im Büro können das Projekt lesen und dazu fragen, auch die geteilten Chats mit allem, was darin zitiert ist. Ordner mit eigener Zugriffsliste bleiben eingeschränkt.',
         stops: 'Geplante Aufgaben laufen nicht mehr.',
         reopen: 'Sie können es jederzeit wieder öffnen.',
       },

@@ -4,9 +4,10 @@ import type { UserSession } from '@/lib/auth/types'
 import { getPlatformOrganizationId } from '@/lib/authz/platform'
 import { type AuditMetadata, recordAuditEvent } from '@/lib/audit/service'
 import type { CadReleaseVersion } from '@/lib/db/schema/cad-updates'
+import { DOTTED_VERSION } from '@/lib/signed-release/versions'
 import { currentRelease } from './release'
 import { findReleaseVersion, listReleaseVersions, setRolloutShare, withdrawVersion } from './release-rules'
-import { DOTTED_VERSION, EVERY_COMPUTER, type CadReleasesView, type CadReleaseVersionView } from './update-wire'
+import { EVERY_COMPUTER, type CadReleasesView, type CadReleaseVersionView } from './update-wire'
 
 const viewOf = (row: CadReleaseVersion): CadReleaseVersionView => ({
   version: row.version,

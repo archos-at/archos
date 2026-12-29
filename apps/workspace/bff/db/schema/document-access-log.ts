@@ -16,11 +16,14 @@ export const documentAccessLog = pgTable(
     kind: text('kind', { enum: DOWNLOAD_LOG_KINDS }).notNull(),
     scope: text('scope', { enum: DOWNLOAD_LOG_STORED_SCOPES }).notNull(),
     projectId: uuid('project_id'),
-    documentId: uuid('document_id').notNull(),
+    /** Null for a file on the office’s own server, which `serverName` and `serverPath` name. */
+    documentId: uuid('document_id'),
     documentName: text('document_name').notNull(),
     versionId: uuid('version_id'),
     folderId: uuid('folder_id'),
     ownList: boolean('own_list').notNull().default(false),
+    serverName: text('server_name'),
+    serverPath: text('server_path'),
   },
   (table) => ({
     kindCheck: check('document_access_log_kind_check', sql`${table.kind} IN (${list(DOWNLOAD_LOG_KINDS)})`),
@@ -35,7 +38,11 @@ export const documentAccessLog = pgTable(
     ),
     openNeedsOwnList: check(
       'document_access_log_open_needs_own_list',
-      sql`${table.kind} = 'download' OR ${table.ownList}`
+      sql`${table.kind} = 'download' OR ${table.ownList} OR ${table.serverPath} IS NOT NULL`
+    ),
+    documentOrServer: check(
+      'document_access_log_document_or_server',
+      sql`(${table.documentId} IS NULL) = (${table.serverPath} IS NOT NULL) AND (${table.serverName} IS NULL) = (${table.serverPath} IS NULL) AND (${table.serverPath} IS NULL OR ${table.scope} = 'project')`
     ),
     nameLength: check('document_access_log_name_length', sql`char_length(${table.documentName}) BETWEEN 1 AND 500`),
     byTime: index('document_access_log_org_time_idx').on(

@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest'
+import { lastNameOf } from './mount'
+import { nextIndexAmong } from './next-index'
+
+const COPIED = new Date('2026-12-01T08:00:00Z')
+const LATER = new Date('2026-12-20T08:00:00Z')
+const beside = (...names: string[]) => names.map((name) => ({ path: `Plans/${name}`, modified: LATER }))
+const nextOf = (name: string, ...names: string[]): string | null => {
+  const found = nextIndexAmong(name, COPIED, beside(...names), lastNameOf)
+  return found && lastNameOf(found.path)
+}
+
+describe('the next index of a sheet beside it', () => {
+  it.each([
+    ['RG8-105_A.pdf', 'RG8-105_B.pdf'],
+    ['RG8-105_A_Top floor.pdf', 'RG8-105_B_Top floor.pdf'],
+    ['RG8-105.pdf', 'RG8-105_A.pdf'],
+    ['Ground floor Index A.pdf', 'Ground floor Index B.pdf'],
+    ['Section AA_rev01.pdf', 'Section AA_rev02.pdf'],
+    ['Section AA_v9.pdf', 'Section AA_V10.PDF'],
+    ['Plan 12 (Index C).pdf', 'Plan 12 (Index D).pdf'],
+  ])('knows that %s is followed by %s', (name, next) => {
+    expect(nextOf(name, next)).toBe(next)
+  })
+
+  it.each([
+    ['another sheet', 'RG8-105_A.pdf', 'RG8-106_B.pdf'],
+    ['another building, side or type', 'Section A.pdf', 'Section B.pdf'],
+    ['the index before', 'RG8-105_B.pdf', 'RG8-105_A.pdf'],
+    ['the same plan as another kind of file', 'RG8-105_A.pdf', 'RG8-105_B.dwg'],
+    ['another title behind the index', 'RG8-105_A_Top floor.pdf', 'RG8-105_B_Cellar.pdf'],
+    ['a number that is no index', 'Minutes 14.pdf', 'Minutes 15.pdf'],
+  ])('takes %s for something else', (_, name, other) => {
+    expect(nextOf(name, other)).toBeNull()
+  })
+
+  it('names the last one, and none that was saved before the copy was made', () => {
+    expect(nextOf('RG8-105_A.pdf', 'RG8-105_B.pdf', 'RG8-105_D.pdf', 'RG8-105_C.pdf')).toBe('RG8-105_D.pdf')
+    expect(nextIndexAmong('RG8-105_A.pdf', LATER, beside('RG8-105_B.pdf'), lastNameOf)).toBeNull()
+  })
+})

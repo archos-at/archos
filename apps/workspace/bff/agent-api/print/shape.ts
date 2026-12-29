@@ -2,6 +2,7 @@ import { type Row, isEmpty, isJsonSchema, isLong, label, oneLine, plain, quoted,
 import type { Section } from './page'
 import { type Table, pageLinks, recordsIn, wholeTable } from './table'
 import { isRecord } from '../json-record'
+import { returnedFiles, returnedPaths } from './server-files'
 
 export interface Shape {
   readonly head: string
@@ -91,7 +92,10 @@ function unwrapped(body: Row): { key: string; value: unknown } | null {
   return Array.isArray(value) || isRecord(value) ? { key, value } : null
 }
 
+const hasLines = (value: unknown): boolean => typeof value === 'string' && value.trim().includes('\n')
+
 function bulletBlock(value: unknown): string {
+  if (Array.isArray(value) && value.some(hasLines)) return quoted(value.map(String).join('\n'))
   return isLong(value) ? quoted(plain(value)) : `- ${plain(value)}`
 }
 
@@ -101,12 +105,16 @@ export function sharedInLead({ section, shared }: Table): Section {
   return { ...section, lead: [`${named} ${sharedLine(shared)}`, ...header].join('\n') }
 }
 
-function listSection(title: string, values: readonly unknown[]): Section {
+function listSections(title: string, values: readonly unknown[]): Section[] {
   const given = values.filter((value) => !isEmpty(value))
   const rows = recordsIn(given)
-  if (rows.length < given.length) return { lead: `${title} (${given.length})`, blocks: given.map(bulletBlock) }
-  return sharedInLead(wholeTable(rows, `${title} (${rows.length})${orderOf(rows)}:`, { urlColumn: true }))
+  const files = returnedFiles(rows)
+  if (files && rows.length === given.length) return titled(`${title} (${rows.length})`, files)
+  if (rows.length < given.length) return [{ lead: `${title} (${given.length})`, blocks: given.map(bulletBlock) }]
+  return [sharedInLead(wholeTable(rows, `${title} (${rows.length})${orderOf(rows)}:`, { urlColumn: true }))]
 }
+
+const titled = (title: string, { head, sections }: NonNullable<ReturnType<typeof returnedFiles>>): Section[] => [{ blocks: [[`${title}:`, ...head].join('\n')] }, ...sections]
 
 function longText(value: unknown): string {
   if (typeof value === 'string') return value
@@ -119,12 +127,14 @@ function fields(row: Row, path: string, skip: ReadonlySet<string>): { lines: str
   for (const [key, value] of Object.entries(row)) {
     if (isEmpty(value) || UNSAID.has(key) || skip.has(key)) continue
     const at = `${path}${label(key)}`
-    if (isList(value)) sections.push(listSection(at, value))
+    const paths = Array.isArray(value) ? returnedPaths(value) : null
+    if (paths) sections.push({ lead: `${at}:`, blocks: paths })
+    else if (isList(value)) sections.push(...listSections(at, value))
     else if (isRecord(value) && !isJsonSchema(value) && (plain(value).length > INLINE_RECORD_CHARS || Object.values(value).some(isList))) {
       const nested = fields(value, `${at}.`, new Set())
       lines.push(...nested.lines)
       sections.push(...nested.sections)
-    } else lines.push(isLong(value) ? `${at}:\n${quoted(longText(value))}` : `${at}: ${plain(value)}`)
+    } else lines.push(isLong(value) || hasLines(value) ? `${at}:\n${quoted(longText(value))}` : `${at}: ${plain(value)}`)
   }
   return { lines, sections }
 }
@@ -134,7 +144,12 @@ export function recordSections(row: Row, skip: ReadonlySet<string> = new Set()):
   return [...(lines.length > 0 ? [{ blocks: lines }] : []), ...sections]
 }
 
+const isTextAnswer = (row: Row): boolean => isLong(row.result) || hasLines(row.result)
+
 function listShape(noun: string, rows: readonly Row[], more: boolean, total?: number, beside: Row = {}): Shape {
+  const files = returnedFiles(rows)
+  if (files) return { head: [countLine({ shown: rows.length, noun, total, more }), ...files.head].join('\n'), sections: [...recordSections(beside), ...files.sections], links: [] }
+  if (rows.some(isTextAnswer)) return { head: countLine({ shown: rows.length, noun, total, more }), sections: rows.flatMap((row, at) => fields({ [`${at + 1}`]: row }, '', new Set())).flatMap(({ lines, sections: below }) => [...lines.map((line) => ({ blocks: [line] })), ...below]), links: [] }
   const { section, shared }: Table = wholeTable(rows)
   const links = pageLinks(rows)
   return {

@@ -1,12 +1,13 @@
 import 'server-only'
 import type { CadDevice } from '@/lib/db/schema/cad'
+import { isLaterVersion } from '@/lib/signed-release/versions'
 import { AT_ONCE, officeUpdates } from './office-updates'
 import type { CadNewerArrives, OfficeComputerView } from './office-wire'
 import { currentRelease, fileOf, type CadRelease } from './release'
 import { NO_RULES, releaseRules, type CadReleaseRules } from './release-rules'
 import { CAD_SYSTEMS, type CadInstaller, type CadSystem } from './setup-wire'
 import { inRollout, officeLets, releasedVersionFor, updateAnswer, updatePath, type CadUpdatePath } from './update-offer'
-import { choiceFor, isLaterVersion, officeSaidYesTo, versionRun, type CadMachineUpdates, type CadOfficeUpdates, type CadUpdateAnswer } from './update-wire'
+import { choiceFor, officeSaidYesTo, versionRun, type CadMachineUpdates, type CadOfficeUpdates, type CadUpdateAnswer } from './update-wire'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 

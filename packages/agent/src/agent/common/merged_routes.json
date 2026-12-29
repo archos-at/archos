@@ -239,7 +239,8 @@
         "page-rendition": "wiki-rendition-get",
         "thumbnail": "document-thumbnail-get",
         "quarantine": "document-quarantine-get",
-        "run-file": "run-file-rendition-get"
+        "run-file": "run-file-rendition-get",
+        "server-file": "server-file-get"
       }
     },
     "document-list": {
@@ -337,7 +338,9 @@
         "diagram": "diagram-file",
         "base-knowledge": "base-knowledge-upload",
         "edition": "base-knowledge-edition-add",
-        "link": "document-upload-link"
+        "link": "document-upload-link",
+        "server": "server-files-keep",
+        "to-server": "server-file-save"
       }
     },
     "document-upload-batch": {
@@ -496,7 +499,9 @@
           "project": "project-folder-bin-purge",
           "office": "office-shelf-folder-bin-purge",
           "personal": "personal-shelf-folder-bin-purge"
-        }
+        },
+        "server-link": "server-folder-link",
+        "server-unlink": "server-folder-unlink"
       }
     },
     "folder-list": {
@@ -512,7 +517,9 @@
           "project": "project-folder-bin-list",
           "office": "office-shelf-folder-bin-list",
           "personal": "personal-shelf-folder-bin-list"
-        }
+        },
+        "server-linked": "server-folders-get",
+        "server-choices": "server-folder-choices"
       }
     },
     "inbound-mail-change": {
@@ -747,7 +754,9 @@
         "model-config-activate": "organization-model-config-version-activate",
         "computer-end": "organization-computer-end",
         "cad-updates": "organization-cad-updates-set",
-        "cad-reports": "organization-cad-reports-set"
+        "cad-reports": "organization-cad-reports-set",
+        "file-server-end": "file-server-disconnect",
+        "file-server-link-end": "file-server-invitation-withdraw"
       }
     },
     "organization-get": {
@@ -765,7 +774,8 @@
         "cad-reports": "organization-cad-reports-get",
         "usage": "organization-usage-get",
         "usage-notice": "organization-usage-notice-get",
-        "budgets": "organization-budget-get"
+        "budgets": "organization-budget-get",
+        "file-servers": "file-servers-get"
       }
     },
     "organization-secret-change": {
@@ -1717,6 +1727,26 @@
       ],
       "body": true
     },
+    "server-file-get": {
+      "query": [
+        "path"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "server-file-save": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "server-files-keep": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
     "session-document-upload": {
       "body": true
     },
@@ -2012,6 +2042,31 @@
       "params": [
         "runId"
       ]
+    },
+    "server-folder-choices": {
+      "params": [
+        "serverId"
+      ],
+      "query": [
+        "path"
+      ]
+    },
+    "server-folder-link": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "server-folder-unlink": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "server-folders-get": {
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "inbound-mail-address-create": {
       "renamed": {
@@ -4138,6 +4193,17 @@
       ],
       "body": true
     },
+    "file-server-disconnect": {
+      "params": [
+        "serverId"
+      ]
+    },
+    "file-server-invitation-withdraw": {
+      "params": [
+        "invitationId"
+      ]
+    },
+    "file-servers-get": {},
     "help-get": {
       "query": [
         "page",
@@ -4943,6 +5009,7 @@
     "feedback-office-report-list",
     "feedback-report-list",
     "feedback-thread-get",
+    "file-servers-get",
     "files-browse",
     "help-get",
     "hold-list",
@@ -5107,6 +5174,9 @@
     "root-sort-run-get",
     "run-file-rendition-get",
     "saved-search-list",
+    "server-file-get",
+    "server-folder-choices",
+    "server-folders-get",
     "session-document-list",
     "sharing-candidate-list",
     "sharing-get",

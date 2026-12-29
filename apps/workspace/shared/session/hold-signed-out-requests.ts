@@ -1,4 +1,5 @@
 import { actBehindARequest, watchActs } from './person-acts'
+import { pageOwner } from './page-owner'
 import { failWhenServerIsAway } from './server-is-away'
 import { mayAskToSignIn, waitForSignIn } from './sign-in-wait'
 import { SIGNED_OUT_HEADER } from './signed-out-answer'
@@ -37,7 +38,7 @@ function holding(send: Fetch): Fetch {
     for (;;) {
       const answer = await send(input instanceof Request ? input.clone() : input, init)
       if (!answer.headers.has(SIGNED_OUT_HEADER)) return answer
-      if (!mayAskToSignIn({ actedAt, unlessPostponed: acting || pageHoldsTypedText() })) return unheld(input, answer)
+      if (pageOwner() === null || !mayAskToSignIn({ actedAt, unlessPostponed: acting || pageHoldsTypedText() })) return unheld(input, answer)
       if ((await waitForSignIn()) === 'postponed') return unheld(input, answer)
     }
   }

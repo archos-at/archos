@@ -1,0 +1,7 @@
+# area: documents
+# date: 2026-12-28
+operators:
+  - >
+    Behind the flag file-server: an office links the folders of its own file
+    server to its projects, and the agent reads them there. Nobody can install
+    the program before a signed release exists and FILE_SERVER_RELEASE_URL names it.

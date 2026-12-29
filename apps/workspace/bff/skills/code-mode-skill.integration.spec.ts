@@ -30,7 +30,7 @@ describe.skipIf(!url)('the skills an agent picks from, against live Postgres', (
     const { findPlatformSkillRowByName, listPlatformSkillFiles } = await import('./platform-repository')
     await withPlatformAccess('code-mode skill integration spec', async () => {
       expect(await findPlatformSkillRowByName('execute')).toBeNull()
-      for (const name of ['code-mode', 'making-files', 'docx', 'xlsx', 'pptx', 'pdf', 'document-design', 'office-look', 'open-model', 'model-lists', 'office-rooms', 'model-stamps', 'build-up-catalogue', 'plan-revision', 'project-history', 'mail-filing', 'detail-review', 'detail-returns', 'detail-model-match']) {
+      for (const name of ['code-mode', 'making-files', 'docx', 'xlsx', 'pptx', 'pdf', 'document-design', 'office-look', 'open-model', 'model-lists', 'office-rooms', 'model-stamps', 'build-up-catalogue', 'plan-revision', 'project-history', 'mail-filing', 'detail-review', 'detail-returns', 'detail-model-match', 'office-server-files']) {
         const row = await findPlatformSkillRowByName(name)
         const files = await listPlatformSkillFiles(row!.id)
         const folder = validateSkillFolder({ name, files: files.map((file) => ({ path: file.path, bytes: file.content })) }, { holder: 'platform' })
@@ -87,6 +87,28 @@ describe.skipIf(!url)('the skills an agent picks from, against live Postgres', (
       expect(text).toContain('leaves their selection alone.')
       expect(text).toContain('It moves their view only with `zoom: true`')
     })
+  })
+  it('fill a project from the office’s server through calls the workspace takes as they stand', async () => {
+    const { withPlatformAccess } = await import('@/lib/db/tenant-context')
+    const { findPlatformSkillRowByName } = await import('./platform-repository')
+    const { findDoorOperation } = await import('@/lib/agent-api/catalog')
+    const { routeCall } = await import('@/lib/agent-api/variants')
+    const { validateOperationInput } = await import('@/lib/agent-api/dispatch')
+    const { findBackendOperation } = await import('@/lib/agent-api/backend-operations')
+    const { toolArguments } = await import('@/lib/file-server/question')
+    const body = await withPlatformAccess('office server skill integration spec', async () => (await findPlatformSkillRowByName('office-server-files'))!.body)
+
+    const [, keep] = /`document-upload` `\{ (.*?) \}`/.exec(body)!
+    expect(keep).toBe('as: "server", projectId, paths, confirmed: true, idempotencyKey')
+    const list: Record<string, unknown> = { as: 'server', projectId: PROJECT, paths: ['/server/2019 Schulzubau/Protokoll 14.pdf'], confirmed: true, idempotencyKey: 'keep-1' }
+    const routed = routeCall(findDoorOperation('document-upload')!, list)
+    expect(routed).not.toHaveProperty('refusal')
+    if (!('refusal' in routed)) expect(() => validateOperationInput(routed.op, routed.input)).not.toThrow()
+
+    const [, since] = /`files-browse` `\{ (.*?) \}`/.exec(body)!
+    expect(since).toBe('how: "list", path: "/server/", changed_since: "<day>"')
+    expect(Object.keys(findBackendOperation('files-browse')!.inputSchema.properties ?? {})).toEqual(expect.arrayContaining(['how', 'path', 'changed_since']))
+    expect(() => toolArguments('list', { path: '/server/', changed_since: '2026-12-01' })).not.toThrow()
   })
   it('tell a project’s history and file its mails through calls the workspace takes as they stand', async () => {
     const { withPlatformAccess } = await import('@/lib/db/tenant-context')

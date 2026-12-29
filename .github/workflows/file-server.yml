@@ -1,0 +1,514 @@
+name: File server
+
+on:
+  pull_request:
+    branches: [develop, "claude/**"]
+    paths: &paths
+      - .github/workflows/file-server.yml
+      - apps/file-server/**
+      - contracts/file-server.json
+      - contracts/file-server-release.json
+      - taskfiles/file-server.yml
+  push:
+    branches: [develop]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: file-server-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: apps/file-server
+
+env:
+  # The Node.js the program carries (build/node-binaries.mjs), not the workspace's.
+  NODE_VERSION: "24.24.0"
+  BUILD_NUMBER: ${{ github.run_number }}
+
+jobs:
+  test:
+    name: Tests (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest, tests: "" }
+          - { runner: windows-2022, tests: "tests/tools tests/glob tests/readers tests/boundary src/config src/install src/update" }
+          - { runner: macos-15, tests: "tests/tools tests/glob tests/readers tests/boundary src/config src/install src/update" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: ./.github/actions/setup-bun
+      - run: bun install --frozen-lockfile
+      - name: Types
+        if: runner.os == 'Linux'
+        run: node_modules/.bin/tsc -p tsconfig.json
+      - name: Build this system's program for the tests that start the real one
+        if: runner.os == 'Linux'
+        run: |
+          node build/build.mjs
+          echo "FILE_SERVER_PROGRAM=$(ls "$PWD"/dist/file-server-linux-x64-*)" >> "$GITHUB_ENV"
+      - name: Tests
+        run: node node_modules/vitest/vitest.mjs run ${{ matrix.tests }}
+
+  build:
+    name: Programs for every system
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - uses: ./.github/actions/setup-bun
+      - run: bun install --frozen-lockfile
+      - run: node build/build.mjs --for all --build "$BUILD_NUMBER"
+      - name: Build three releases to install, change to and fall back from
+        run: |
+          node build/test-releases.mjs --for windows-x64 --out test-releases/windows-x64
+          node build/test-releases.mjs --for macos-arm64 --for macos-x64 --out test-releases/macos
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: file-server-programs
+          path: apps/file-server/dist
+          retention-days: 7
+          compression-level: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-releases-windows-x64
+          path: apps/file-server/test-releases/windows-x64
+          retention-days: 1
+          compression-level: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-releases-macos
+          path: apps/file-server/test-releases/macos
+          retention-days: 1
+          compression-level: 1
+          if-no-files-found: error
+
+  installed-windows:
+    name: Installed on ${{ matrix.runner }}
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-latest, windows-2022]
+    defaults:
+      run:
+        shell: powershell
+        working-directory: apps/file-server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: ./.github/actions/setup-bun
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-releases-windows-x64
+          path: apps/file-server/dist/test-releases
+      - name: A data folder somebody without administrator rights prepared is not trusted
+        run: |
+          $password = 'Aa1!' + [guid]::NewGuid().ToString('N')
+          # nosemgrep: yaml.github-actions.security.audit.unsafe-add-mask-workflow-command.unsafe-add-mask-workflow-command
+          Write-Host "::add-mask::$password"
+          New-LocalUser -Name file-server-guest -Password (ConvertTo-SecureString $password -AsPlainText -Force) | Out-Null
+          $env:FILE_SERVER_TEST_PASSWORD = $password
+          node tests/e2e/prepared.ts --releases dist/test-releases --user file-server-guest
+          exit $LASTEXITCODE
+      - name: A double-click shows the setup in a window of its own, without a console
+        run: |
+          node tests/e2e/window.ts --release dist/test-releases/1
+          exit $LASTEXITCODE
+      - name: Install it, kill it, update it, let it go back and remove it
+        run: |
+          node tests/e2e/installed.ts --releases dist/test-releases
+          exit $LASTEXITCODE
+      - name: The same with an account of its own instead of the system's
+        if: ${{ !cancelled() }}
+        run: |
+          $password = 'Aa1!' + [guid]::NewGuid().ToString('N')
+          # nosemgrep: yaml.github-actions.security.audit.unsafe-add-mask-workflow-command.unsafe-add-mask-workflow-command
+          Write-Host "::add-mask::$password"
+          New-LocalUser -Name file-server-test -Password (ConvertTo-SecureString $password -AsPlainText -Force) -PasswordNeverExpires | Out-Null
+          $env:FILE_SERVER_TEST_PASSWORD = $password
+          node tests/e2e/installed.ts --releases dist/test-releases --account file-server-test
+          exit $LASTEXITCODE
+
+  installed-macos:
+    name: Installed on ${{ matrix.runner }}
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: ./.github/actions/setup-bun
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-releases-macos
+          path: apps/file-server/dist/test-releases
+      - name: A data folder somebody without administrator rights prepared is not trusted
+        run: sudo env "PATH=$PATH" node tests/e2e/prepared.ts --releases dist/test-releases
+      - name: A double-click on the app asks for an administrator, and opens the setup without one
+        run: node tests/e2e/window.ts --release dist/test-releases/1
+      - name: Install it for the computer, kill it, update it, let it go back and remove it
+        run: sudo env "PATH=$PATH" node tests/e2e/installed.ts --releases dist/test-releases
+
+  installed-linux:
+    name: Installed on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: ./.github/actions/setup-bun
+      - run: bun install --frozen-lockfile
+      - run: node build/test-releases.mjs
+      - name: Started without anything, it shows the setup in a window of its own
+        run: xvfb-run --auto-servernum node tests/e2e/window.ts --release dist/test-releases/1
+      - name: A data folder somebody without administrator rights prepared is not trusted
+        run: sudo env "PATH=$PATH" node tests/e2e/prepared.ts --releases dist/test-releases
+      - name: Install it for the computer, kill it, update it, let it go back and remove it
+        run: sudo env "PATH=$PATH" node tests/e2e/installed.ts --releases dist/test-releases
+      - name: The same for one person without administrator rights
+        run: |
+          sudo loginctl enable-linger "$USER"
+          XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          export XDG_RUNTIME_DIR
+          timeout 30 sh -c 'until systemctl --user show-environment > /dev/null 2>&1; do sleep 1; done'
+          node tests/e2e/installed.ts --releases dist/test-releases
+
+  container:
+    name: Container
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - uses: ./.github/actions/setup-bun
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: file-server-programs
+          path: apps/file-server/dist
+      - name: Build the image for both processors; the one that runs here is tried and kept last
+        run: |
+          mkdir images
+          version="$(jq -r .version dist/programs.json)"
+          for pair in arm64:arm64 x64:amd64; do
+            arch="${pair%:*}"
+            docker build --platform "linux/${pair#*:}" --build-arg "PROGRAM=dist/file-server-linux-$arch-$version" --tag file-server:latest .
+            docker save file-server:latest | gzip > "images/file-server-container-$arch-$version.tar.gz"
+          done
+          cp build/container/compose.yaml "images/compose-$version.yaml"
+      - name: Run it without root on a read-only disk
+        run: node tests/e2e/container.ts --image file-server:latest
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: file-server-container
+          path: apps/file-server/images
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+
+  windows-program:
+    name: Sign the Windows program
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 15
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.FILE_SERVER_RELEASE_PUBLISH == 'true' && 'file-server-release' || '' }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: file-server-programs
+          path: apps/file-server/dist
+      - name: Say that it is not signed
+        if: vars.WINDOWS_SIGNING_ACCOUNT == ''
+        run: Write-Host '::notice::No signing account (WINDOWS_SIGNING_ACCOUNT), so Windows warns before it starts the setup'
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        if: vars.WINDOWS_SIGNING_ACCOUNT != ''
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        if: vars.WINDOWS_SIGNING_ACCOUNT != ''
+        with:
+          endpoint: ${{ vars.WINDOWS_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.WINDOWS_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.WINDOWS_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\apps\file-server\dist
+          files-folder-filter: exe
+      - name: It starts, names its version, and Windows trusts it when it was signed
+        env:
+          SIGNED: ${{ vars.WINDOWS_SIGNING_ACCOUNT != '' }}
+        run: |
+          $program = (Get-ChildItem dist/*.exe).FullName
+          $said = & $program --version
+          $version = (Get-Content -Raw dist/programs.json | ConvertFrom-Json).version
+          if ("$said" -notlike "*$version*") { throw "It says '$said', not $version" }
+          $signature = Get-AuthenticodeSignature $program
+          if ($env:SIGNED -eq 'true' -and $signature.Status -ne 'Valid') { throw "Its signature is $($signature.Status): $($signature.StatusMessage)" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: file-server-windows
+          path: apps/file-server/dist/*.exe
+          retention-days: 7
+          compression-level: 1
+          if-no-files-found: error
+
+  mac-programs:
+    name: Sign the Mac programs
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 45
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.FILE_SERVER_RELEASE_PUBLISH == 'true' && 'file-server-release' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: file-server-programs
+          path: apps/file-server/dist
+      - name: Import the signing certificate, when there is one
+        id: signing
+        if: github.event_name != 'pull_request'
+        env:
+          CERTIFICATE: ${{ secrets.MACOS_SIGNING_P12_BASE64 }}
+          PASSWORD: ${{ secrets.MACOS_SIGNING_P12_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY_BASE64 }}
+        run: |
+          if [ -z "$CERTIFICATE" ] || [ -z "$NOTARY_KEY" ]; then
+            echo "::notice::No signing certificate or no notary key, so a Mac opens the app only after it is allowed in the system settings"
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(uuidgen)"
+          printf '%s' "$CERTIFICATE" | base64 -D > "$RUNNER_TEMP/signing.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -P "$PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/signing.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
+          identity="$(security find-identity -v "$keychain" | sed -n 's/.*"\(Developer ID Application: .*\)".*/\1/p' | sed -n 1p)"
+          test -n "$identity"
+          echo "identity=$identity" >> "$GITHUB_OUTPUT"
+      - name: Sign the programs and the app, and have them notarized
+        if: steps.signing.outputs.identity != ''
+        env:
+          IDENTITY: ${{ steps.signing.outputs.identity }}
+          NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+        run: |
+          work="$RUNNER_TEMP/notary"
+          archive="$(ls dist/file-server-macos-*.app.zip)"
+          ditto -xk "$archive" "$work"
+          app="$(ls -d "$work"/*.app)"
+          codesign --force --timestamp --options runtime --identifier file-server --entitlements build/macos-entitlements.plist --sign "$IDENTITY" \
+            dist/file-server-macos-arm64-* dist/file-server-macos-x64-* "$app"
+          cp dist/file-server-macos-arm64-* dist/file-server-macos-x64-* "$work"
+          ditto -c -k "$work" "$RUNNER_TEMP/notary.zip"
+          printf '%s' "$NOTARY_KEY" | base64 -D > "$RUNNER_TEMP/notary.p8"
+          xcrun notarytool submit "$RUNNER_TEMP/notary.zip" --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait
+          rm "$RUNNER_TEMP/notary.p8"
+          xcrun stapler staple "$app"
+          spctl --assess --type execute --verbose "$app"
+          rm "$archive"
+          ditto -c -k --keepParent "$app" "$archive"
+      - name: They are whole, and the app starts and holds the program for both kinds of Mac
+        run: |
+          ditto -xk dist/file-server-macos-*.app.zip "$RUNNER_TEMP/app"
+          program="$(ls -d "$RUNNER_TEMP"/app/*.app)"
+          codesign --verify --strict --verbose dist/file-server-macos-arm64-* dist/file-server-macos-x64-* "$program"
+          lipo "$program/Contents/MacOS/file-server" -verify_arch arm64 x86_64
+          "$program/Contents/MacOS/file-server" --version | grep -F "$(jq -r .version dist/programs.json)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: file-server-macos
+          path: apps/file-server/dist/file-server-macos-*
+          retention-days: 7
+          compression-level: 1
+          if-no-files-found: error
+
+  release:
+    name: Release
+    needs: [test, build, windows-program, mac-programs, installed-windows, installed-macos, installed-linux, container]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.FILE_SERVER_RELEASE_PUBLISH == 'true' && 'file-server-release' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - uses: ./.github/actions/setup-bun
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: file-server-programs
+          path: apps/file-server/dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: file-server-windows
+          path: apps/file-server/dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: file-server-macos
+          path: apps/file-server/dist
+      - name: Name every file in a signed release
+        env:
+          SIGNING_KEY: ${{ secrets.FILE_SERVER_RELEASE_SIGNING_KEY }}
+          RELEASES: ${{ github.server_url }}/${{ github.repository }}/releases/download
+          COMMIT: ${{ github.sha }}
+        run: |
+          version="$(jq -r .version dist/programs.json)"
+          signed=()
+          check=()
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "::notice::No release signing key here, so the release is signed with a key made for this job and no computer takes it"
+            SIGNING_KEY="$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256)"
+            openssl pkey -pubout -out "$RUNNER_TEMP/release.pub" <<< "$SIGNING_KEY"
+            signed=(--key-id file-server-release-build)
+            check=(--release-key "file-server-release-build=$RUNNER_TEMP/release.pub")
+          fi
+          FILE_SERVER_RELEASE_KEY="$SIGNING_KEY" node build/release.mjs --from dist --address "$RELEASES/file-server-$version" --commit "$COMMIT" \
+            --image "ghcr.io/${GITHUB_REPOSITORY,,}/file-server:$version" "${signed[@]}"
+          node build/check-release.mjs --from dist "${check[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: file-server-release
+          path: apps/file-server/dist
+          retention-days: 30
+          compression-level: 1
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish the release
+    needs: release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.FILE_SERVER_RELEASE_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: write
+    concurrency:
+      group: file-server-publish-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - uses: ./.github/actions/setup-bun
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: file-server-release
+          path: apps/file-server/dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: file-server-container
+          path: apps/file-server/images
+      - name: Hold it to the pinned keys, so that nothing else is published
+        run: node build/check-release.mjs --from dist
+      - name: Publish the image for both processors where the release says it is
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image="$(jq -r .payload dist/release.json | base64 -d | jq -r .image)"
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          for arch in arm64 x64; do
+            docker load --input "$(ls images/file-server-container-"$arch"-*.tar.gz)"
+            docker tag file-server:latest "$image-$arch"
+            docker push "$image-$arch"
+          done
+          docker manifest create "$image" "$image-arm64" "$image-x64"
+          docker manifest push "$image"
+      - name: Load its description the way a NAS does, without signing in
+        env:
+          PACKAGES: ${{ github.server_url }}/orgs/${{ github.repository_owner }}/packages
+        run: |
+          image="$(jq -r .payload dist/release.json | base64 -d | jq -r .image)"
+          if ! DOCKER_CONFIG="$(mktemp -d)" docker manifest inspect "$image" > /dev/null; then
+            echo "::error title=A NAS cannot load the container image::$image is not public. Open $PACKAGES, the package file-server, Package settings, Change visibility, Public. That is needed once; then run this job again."
+            exit 1
+          fi
+      - name: Publish it under its version and as the newest develop build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          version="$(jq -r .version dist/programs.json)"
+          mapfile -t files < <(jq -r .payload dist/release.json | base64 -d | jq -r '.artifacts[].file')
+          files=("${files[@]/#/dist/}" dist/LICENSES.txt)
+          gh release create "file-server-$version" --repo "$REPOSITORY" --target "$COMMIT" --prerelease --latest=false \
+            --title "File server $version" --notes "Build $version of develop, signed: release.json names every program and script." \
+            "${files[@]}" images/* dist/release.json
+          if ! gh release view file-server-develop --repo "$REPOSITORY" > /dev/null 2>&1; then
+            gh release create file-server-develop --repo "$REPOSITORY" --target "$COMMIT" --prerelease --latest=false \
+              --title "File server, newest develop build" --notes "Always the newest build of develop; release.json names its files."
+          fi
+          before="$(gh release view file-server-develop --repo "$REPOSITORY" --json assets --jq '.assets[].name')"
+          gh release upload file-server-develop --repo "$REPOSITORY" --clobber "${files[@]}"
+          gh release upload file-server-develop --repo "$REPOSITORY" --clobber dist/release.json
+          for name in $before; do
+            if [[ " release.json ${files[*]##*/} " != *" $name "* ]]; then
+              gh release delete-asset file-server-develop "$name" --repo "$REPOSITORY" --yes
+            fi
+          done

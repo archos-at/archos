@@ -27,6 +27,7 @@ import { designSystemOperations } from './design-systems'
 import { documentRoomOperations } from './document-rooms'
 import { planDrawingOperations } from './plan-drawings'
 import { documentsOperations } from './documents'
+import { fileServerOperations } from './file-servers'
 import { foldersOperations } from './folders'
 import { personalShelfOperations } from './personal-shelf'
 import { knowledgeOperations } from './knowledge'
@@ -66,6 +67,7 @@ const unordered = [
   ...projectDecisionOperations,
   ...projectIssueOperations,
   ...foldersOperations,
+  ...fileServerOperations,
   ...binOperations,
   ...personalShelfOperations,
   ...mailOperations,

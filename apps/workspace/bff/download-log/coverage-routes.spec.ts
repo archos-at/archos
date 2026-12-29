@@ -92,6 +92,12 @@ const ROUTES: Record<string, RouteDisposition> = {
     exempt:
       'a review guest’s PDF of the one sheet their link opens (ADR-0214), through streamPagesOf; the download log names members only, so it is not recorded there.',
   },
+  'projects/[id]/server-files/save/route.ts': { via: 'saveToServer' },
+  'projects/[id]/server-files/content/route.ts': { via: 'readServerFile' },
+  'projects/[id]/server-files/browse/route.ts': { via: 'browseServer' },
+  'projects/[id]/server-files/keep/route.ts': {
+    exempt: 'files what lies on the office’s server into the project and answers names; keepHeld records each file as a download before it is filed.',
+  },
   'search/export/route.ts': {
     exempt: 'renders the documents a search finds as a Planliste (names, Plankopf facts, dates); none of a document’s bytes, and the audit event search.plan_list.exported records it.',
   },
@@ -101,12 +107,14 @@ const ROUTES: Record<string, RouteDisposition> = {
   'health/route.ts': { exempt: 'the health probe; no files.' },
   'mcp/route.ts': {
     exempt:
-      'the MCP server hands file bytes only by running the person-facing route that serves them (lib/agent-api/dispatch.ts calls its exported handler in-process), so the bytes pass through that route and its logged function, which records the hand-over as the person.',
+      'the MCP server hands file bytes only by running the person-facing route that serves them (lib/agent-api/dispatch.ts calls its exported handler in-process), so the bytes pass through that route and its logged function, which records the hand-over as the person. What it reads on the office’s own server goes through browseServer and stageServerFile, which record it.',
   },
+  'platform/mcp/route.ts': { exempt: 'the same MCP server for the platform’s own operators, see mcp/route.ts.' },
   'a2a/route.ts': {
     exempt:
       'the A2A server answers with JSON-RPC text: an ask, its answer text and the names of documents the agent filed, read through the ask routes as the person (lib/a2a/request-handler.ts); it never hands a file’s bytes.',
   },
+  'file-server/invitation/[system]/route.ts': { exempt: 'hands out the published program for the office’s own server, or leads back to its page; none of an organization’s files.' },
   'v1/[...path]/route.ts': { exempt: 'proxy of the allowlisted JSON endpoints of the agent service (lib/proxy/v1-allowlist); no file bytes.' },
   'knowledge-base/documents/[fileName]/route.ts': { exempt: 'the platform’s shared knowledge base (norms), served from the agent service; not an organization’s document.' },
   'platform/knowledge/documents/[fileName]/route.ts': { exempt: 'the platform operator’s read of the same shared knowledge base, released or not; not an organization’s document.' },

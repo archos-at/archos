@@ -3738,6 +3738,7 @@
     "  modelCopy: ModelCopy | null; openVersion: OpenVersion | null; pageCount?: number;",
     "  quarantine: Quarantine {…} | null; revision: RevisionLinks {…} | null;",
     "  revisionFacts: RevisionFacts {…} | null; scope: \"office_shelf\" | \"personal\" | \"project\" | \"session\";",
+    "  serverLinked: boolean; serverOrigin: ServerOrigin {…} | null;",
     "  status: \"cancelled\" | \"completed\" | \"failed\" | \"pending\" | \"processing\" | \"quarantined\" | (2 more values);",
     "  summary?: string; tags?: string[]; topics?: string[]; updatedAt: string; versionCount: number;",
     "}",
@@ -3853,6 +3854,12 @@
   ],
   "document-status#Row2": [
     "Row2 = { at: string; by: string | null; kind: \"earlier\"; newer: \"failed\" | \"reading\" }"
+  ],
+  "document-status#ServerOrigin": [
+    "ServerOrigin = {",
+    "  at: string | null; keptAt: string; keptBy: string; modified: string; path: string; serverName: string;",
+    "  versionId: string | null;",
+    "}"
   ],
   "document-status#Suggestion": [
     "Suggestion = {",
@@ -4374,6 +4381,30 @@
     "  reporterName: string | null; status: \"new\" | \"on_hold\" | \"open\" | \"pending\" | \"resolved\" | null;",
     "  ticketNumber: number | null;",
     "}"
+  ],
+  "file-server-disconnect": [
+    "{ result: null }"
+  ],
+  "file-server-invitation-withdraw": [
+    "{ result: null }"
+  ],
+  "file-servers-get": [
+    "{",
+    "  containerImage: string | null; installers: FileServerInstaller[]; invitations: OpenInvitation[];",
+    "  servers: FileServerView[];",
+    "}",
+    "FileServerInstaller = {",
+    "  href: string | null; script: { sha256: string; url: string } | null; system: \"linux\" | \"macos\" | \"windows\";",
+    "  systemWarns: boolean; version: string;",
+    "}",
+    "OpenInvitation = { id: string; expiresAt: string; madeBy: string | null }",
+    "FileServerView = {",
+    "  id: string; connected: boolean; connectedAt: string; folders: Folder[]; lastSeenAt: string;",
+    "  links: { folder: string; projectId: string; projectName: string }[]; name: string;",
+    "  platform: \"linux\" | \"macos\" | \"windows\"; reading: Reading | null; version: string;",
+    "}",
+    "Folder = { name: string; problem: string | null; saves: boolean }",
+    "Reading = { files: number; read: number; waiting: number; withoutText: number }"
   ],
   "help-get": [
     "{ pages: HelpPageRow[]; read: HelpPageText | null }",
@@ -4962,7 +4993,7 @@
     "  resourceType: \"conversation\" | \"document\" | \"organization\" | \"product_feedback\" | \"project\" | \"upload_batch\";",
     "  snoozedUntil?: string | null; state: \"archived\" | \"inert\" | \"read\" | \"resolved\" | \"unread\";",
     "  subject: string | null;",
-    "  type: \"agent.asks_you\" | \"agent.intake_ready\" | \"agent.proposal_waiting\" | \"agent.revision_checked\" | \"agent.work_done\" | \"agent.work_failed\" | (51 more values);",
+    "  type: \"agent.asks_you\" | \"agent.intake_ready\" | \"agent.proposal_waiting\" | \"agent.revision_checked\" | \"agent.work_done\" | \"agent.work_failed\" | (52 more values);",
     "  updatedAt: string; uploadReport?: UploadReport | null; variant: string | null; via?: string | null;",
     "  waiting?: number | null;",
     "}",
@@ -5000,7 +5031,7 @@
     "  id: string; canRemind: boolean; dueOn: string | null; excerpt: string | null; external: boolean; href: string;",
     "  people: People[]; projectId: string | null; projectName: string | null; related: string | null;",
     "  remindedOn: string | null; since: string; subject: string | null;",
-    "  type: \"agent.asks_you\" | \"agent.intake_ready\" | \"agent.proposal_waiting\" | \"agent.revision_checked\" | \"agent.work_done\" | \"agent.work_failed\" | (51 more values);",
+    "  type: \"agent.asks_you\" | \"agent.intake_ready\" | \"agent.proposal_waiting\" | \"agent.revision_checked\" | \"agent.work_done\" | \"agent.work_failed\" | (52 more values);",
     "}",
     "People = { name: string | null; promisedFor?: string | null; userId: string }"
   ],
@@ -5437,12 +5468,13 @@
   "organization-download-log-list": [
     "{ entries: DownloadLogEntry[]; nextCursor: string | null; retentionDays: number }",
     "DownloadLogEntry = {",
-    "  id: string; access: \"download\" | \"open\"; documentId: string; documentName: string | null;",
+    "  id: string; access: \"download\" | \"open\"; documentId: string | null; documentName: string | null;",
     "  folderId: string | null; folderPath: string | null;",
     "  kind: \"download\" | \"model\" | \"pdf\" | \"preview\" | \"text\" | \"version\"; nameWithheld: boolean;",
     "  occurredAt: string; ownList: boolean; person: Person | null; projectId: string | null;",
     "  projectName: string | null; projectStatus: \"active\" | \"closed\" | \"paused\" | null;",
-    "  scope: \"office_shelf\" | \"personal\" | \"project\" | \"session\"; userId: string; versionId: string | null;",
+    "  scope: \"office_shelf\" | \"personal\" | \"project\" | \"session\"; serverName: string | null;",
+    "  serverPath: string | null; userId: string; versionId: string | null;",
     "}",
     "Person = { email: string | null; name: string }"
   ],
@@ -10508,6 +10540,52 @@
     "Party = {",
     "  name?: string;",
     "  role?: \"architect\" | \"author\" | \"authority\" | \"client\" | \"contractor\" | \"engineer\" | (1 more values);",
+    "}"
+  ],
+  "server-file-save": [
+    "{ modified: string | null; name: string; path: string; size: number }"
+  ],
+  "server-files-keep": [
+    "{ files: KeptFile[] }",
+    "KeptFile = {",
+    "  conflict?: Conflict; documentId: string | null; name: string; path: string; reason?: string;",
+    "  status: \"already_there\" | \"failed\" | \"kept\" | \"name_taken\" | \"new_version\";",
+    "}",
+    "Conflict = {",
+    "  choices?: (\"keep_both\" | \"replace\" | \"skip\")[]; existingDocumentId: string; existingName: string;",
+    "  folderId: string | null; name: string; reason: \"name_conflict\"; suggestedName: string;",
+    "}"
+  ],
+  "server-folder-choices": [
+    "{",
+    "  complete: boolean; folders: FolderToLink[]; missing: string[]; path: string; serverId: string;",
+    "  serverName: string;",
+    "}",
+    "FolderToLink = {",
+    "  files: number | null; folder: string; likely: LikelyProject[];",
+    "  linkedTo: { projectId: string; projectName: string }[]; modified: string | null; name: string;",
+    "}",
+    "LikelyProject = { projectId: string; projectName: string; score: number }"
+  ],
+  "server-folder-link": [
+    "{ folders: LinkedFolder[] }",
+    "LinkedFolder = {",
+    "  awaySince: string | null; connected: boolean; folder: string; linkedAt: string; name: string; path: string;",
+    "  problem: \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string; serverName: string;",
+    "}"
+  ],
+  "server-folder-unlink": [
+    "{ folders: LinkedFolder[] }",
+    "LinkedFolder = {",
+    "  awaySince: string | null; connected: boolean; folder: string; linkedAt: string; name: string; path: string;",
+    "  problem: \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string; serverName: string;",
+    "}"
+  ],
+  "server-folders-get": [
+    "{ folders: LinkedFolder[]; mayKeep: boolean }",
+    "LinkedFolder = {",
+    "  awaySince: string | null; connected: boolean; folder: string; linkedAt: string; name: string; path: string;",
+    "  problem: \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string; serverName: string;",
     "}"
   ],
   "session-document-delete": [

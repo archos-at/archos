@@ -57,6 +57,12 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
     gate: 'operational',
     push: { category: 'office', urgency: 'normal' },
   },
+  'file_server.connected_by_link': {
+    actionable: false,
+    grouping: 'per-anchor',
+    gate: 'operational',
+    push: { category: 'office', urgency: 'normal' },
+  },
   'storage.quota_warning': {
     actionable: false,
     grouping: 'per-anchor',

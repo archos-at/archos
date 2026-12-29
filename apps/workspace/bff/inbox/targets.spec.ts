@@ -69,6 +69,11 @@ describe('the organization target', () => {
     expect(access!.deepLink({ itemType: 'cad.computer_outdated', anchorId: 'dev_7:1.4.0' })).toBe(CAD_PLACES.officeComputers.path)
   })
 
+  it('opens the office’s servers for one that a link connected', async () => {
+    const access = await organizationTarget.resolve(makeSession(), 'org_1')
+    expect(access!.deepLink({ itemType: 'file_server.connected_by_link', anchorId: 'server_1:now' })).toBe('/app/organization/file-server')
+  })
+
   it('redacts a row addressed to a DIFFERENT organization', async () => {
     expect(await organizationTarget.resolve(makeSession('org_1'), 'org_other')).toBeNull()
   })

@@ -24,6 +24,7 @@ import { withMappedDrawings } from './dossier'
 import { arrivedNameIndexOf } from './arrived-name-index'
 import { withIndexInName } from './index-in-name'
 import { countDrawingPages } from '@/lib/sheets/service'
+import { serverOriginOf } from '@/lib/file-server/server-origin'
 
 const VISUAL_DETAILS_TIMEOUT_MS = 10_000
 
@@ -90,13 +91,14 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
   const [reconciled] = await withModelFacts(session.organizationId, await reconcileDocumentStatuses([doc], session.organizationId, 'read'))
   if (!hasPassedScreening(reconciled) && !(await maySeeHeld(session, reconciled))) throw new NotFoundError()
   const reader = await shelfReaderFor(session, reconciled)
-  const [openVersion, [versionSummary], mappedDrawings, links, issued, compared] = await Promise.all([
+  const [openVersion, [versionSummary], mappedDrawings, links, issued, compared, onServer] = await Promise.all([
     findOpenVersion(reconciled.id, session.organizationId),
     listDocumentVersionSummaries([reconciled.id], session.organizationId),
     countDrawingPages(session.organizationId, reconciled.id, reader),
     loadShownRevisionLinks(session, [reconciled], reader),
     listIssuedRevisionStates(session.organizationId, reconciled.id),
     comparedRevision(session.organizationId, reconciled),
+    serverOriginOf(session, reconciled),
   ])
   const revision = withComparedChange(links.get(reconciled.id) ?? null, reconciled.id, comparedChange(compared))
   const openRound = openVersion ? await latestRoundOf(openVersion.id, session.organizationId) : null
@@ -138,5 +140,6 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
     openVersion: openVersion ? { id: openVersion.id, state: versionStanding(openVersion, openRound) } : null,
     versionCount: versionSummary?.versionCount ?? null,
     currentRevisionId: currentRevisionOf(reconciled.publishedVersionId, issued)?.id ?? null,
+    ...onServer,
   }
 }

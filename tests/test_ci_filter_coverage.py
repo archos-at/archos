@@ -33,6 +33,8 @@ UNFILTERED = {
     ".github/filters.yml": "this file's subject; tested here, in `be:test:harness`",
     "apps/archicad-addon/**": "built and tested by archicad-addon.yml, which filters on it",
     "apps/cad-connector/**": "linted, tested and frozen by archicad-addon.yml, which filters on it",
+    "apps/file-server/**": "built, tested and installed by file-server.yml, which filters on it",
+    "taskfiles/file-server.yml": "the tasks of apps/file-server, under file-server.yml",
     "contracts/cad-addon-pipe.json": "read by both of them, under archicad-addon.yml",
     "contracts/cad-machine-policy.json": "read by the connector, the add-on and the updater, under archicad-addon.yml",
     "contracts/cad-machine-update.json": "read by the connector and the updater, under archicad-addon.yml",

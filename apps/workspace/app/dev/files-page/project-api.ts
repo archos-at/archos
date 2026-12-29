@@ -37,6 +37,7 @@ function documentsPage({ files, folders }: PreviewProject, params: URLSearchPara
     name: (a: FileItem, b: FileItem) => a.filename.localeCompare(b.filename, 'de', { numeric: true }),
     size: (a: FileItem, b: FileItem) => (a.fileSize ?? 0) - (b.fileSize ?? 0),
     added: (a: FileItem, b: FileItem) => a.createdAt.localeCompare(b.createdAt),
+    edited: (a: FileItem, b: FileItem) => (a.editedAt ?? a.createdAt).localeCompare(b.editedAt ?? b.createdAt),
   }
   return rows.sort((a, b) => sign * by[(params.get('sort') ?? 'name') as keyof typeof by](a, b))
 }

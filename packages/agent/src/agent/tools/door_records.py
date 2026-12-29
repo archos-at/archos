@@ -65,6 +65,7 @@ _READ_FIELDS = {
     "target": "target",
     "document_id": "documentId",
     "pages": "pages",
+    "incomplete": "incomplete",
     "measure": "measure",
     "counts": "counts",
 }
