@@ -1080,15 +1080,16 @@ const recipe = {
 const rooms = [
   { no: "1", group: "A", name: "Class", count: 60, area: 63 }, { no: "2", group: "B", name: "Office", count: 1, area: 10 }, { no: "3", group: "B", name: "Hall", count: 1, area: 250 },
   { no: "4", group: "B", name: "Lavatory", count: 1, area: null }, { no: "5", group: "B", name: "Store", count: null, area: 8 }, { no: "6", group: "B", name: "Den", count: 1, area: 20, recipe: "Den" }, { no: "7", group: "B", name: "Low", count: 1, area: 20, height: 2 },
+  { no: "8", group: "B", name: "Terrace", count: 1, area: 20 },
 ];
 export default async function () {
-  return ["south", "east"].map((windowSide) => programmeRooms({ rooms, recipes: { Class: recipe }, fallback: "Class", story: 0, origin: [5, 5], windowSide }));
+  return ["south", "east"].map((windowSide) => programmeRooms({ rooms, recipes: { Class: recipe, Terrace: { ...recipe, walls: {}, openings: [] } }, fallback: "Class", story: 0, origin: [5, 5], windowSide }));
 }`;
   const body = await run("programme rooms", source, mountOf("programme-rooms"));
   assert.equal(body.status, "ok", body.stderr);
   for (const { changes, rooms, left, box } of body.value) {
     assert.deepEqual(changes.map(({ steps }) => steps[3].params.zonesData.length), [50, 12], "Archicad has too little time to rehearse more at once");
-    assert.deepEqual(left.map(({ no, why }) => [no, /ends 2.7 m/.test(why) ? "tooLow" : why]), [["4", "noArea"], ["5", "noCount"], ["6", "noRecipe"], ["7", "tooLow"]]);
+    assert.deepEqual(left.map(({ no, why }) => [no, /ends 2.7 m/.test(why) ? "tooLow" : why]), [["4", "noArea"], ["5", "noCount"], ["6", "noRecipe"], ["7", "tooLow"], ["8", "noWalls"]]);
     assert.ok(rooms.every(({ area, wanted }) => area >= wanted - 1e-6 && area < wanted * 1.02), "never smaller than the programme asks");
     const boxes = changes.flatMap(({ steps }) => steps[3].params.zonesData).map(({ geometry }) => geometry.polygonCoordinates).map(([from, , to]) => [from.x, from.y, to.x, to.y]);
     boxes.forEach((a, index) => boxes.slice(index + 1).forEach((b) => assert.ok(a[2] + 1.9 < b[0] || b[2] + 1.9 < a[0] || a[3] + 1.9 < b[1] || b[3] + 1.9 < a[1], "two rooms meet")));
@@ -1099,6 +1100,18 @@ export default async function () {
       assert.equal(new Set(doors.params.doorsData.map(({ ownerWallId }) => ownerWallId.resultOf.path)).size, doors.params.doorsData.length, "each room has its own door");
     }
   }
+});
+
+test("two walls of one build-up on two layers each keep their layer", programme, async () => {
+  const source = `import { programmeRooms } from "${MOUNT}programme-rooms/scripts/programme-rooms.js";
+const wall = (layer, layerIndex) => ({ composite: "Brick", layer, drawnAs: { layerIndex } });
+const recipe = { width: 5, depth: 4, height: 3, walls: { window: wall("Shell", 1), corridor: wall("Fit-out", 2), sides: wall("Fit-out", 2) }, openings: [], zone: { drawnAs: {} } };
+export default async function () {
+  return programmeRooms({ rooms: [{ no: "1", name: "Office", count: 1, area: 20 }], recipes: { Office: recipe }, story: 0 }).changes[0].steps[0].params.wallsData.map(({ layerIndex }) => layerIndex).sort();
+}`;
+  const body = await run("programme layers", source, mountOf("programme-rooms"));
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value, [1, 2, 2, 2]);
 });
 
 const noPlans = folders.has("plan-revision") ? false : "SKILLS_DIR holds no plan-revision skill";

@@ -1,12 +1,12 @@
 -- 0420: the platform skill programme-rooms learns from a finished model how the office
 -- builds a kind of room, and draws every room of a room programme side by side with it.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
--- programme-rooms: 4 files, revision 781e20965ff6167b9bd3447d5b8e4d22a2605ca807d0f19a080f95689e99ea6b
+-- programme-rooms: 4 files, revision ab7e3b8610c5ad4c5452f9e34fa18f1d4cbf4453cfa02e95df0d3b15da697de4
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'programme-rooms',
   $s_f2bbbd35$Drawing the rooms of a room programme (Raumprogramm) into the model open in Archicad, all at once and to their areas? Or learning from an old project how this office builds a kind of room, its walls, windows and doors.$s_f2bbbd35$,
-  $s_6e0b68f0$# A room programme becomes rooms in Archicad
+  $s_86891f09$# A room programme becomes rooms in Archicad
 
 Before a design starts, somebody draws every room of the programme to its area, one by one, with the walls and windows the office always uses. This draws them all in one step, side by side in rows by group, for the architect to take up and arrange. **It does not arrange a floor plan**, and never say it did. Read `open-model` too: it says how a change to the model is proposed.
 
@@ -54,7 +54,7 @@ export default async () => {
 
 - `missing` are components the open model does not have. Ask which of its own to take, or have the person bring them over. Never swap one for a name that only sounds alike.
 - Give a row `recipe` when it is not built like `fallback`: a store has no classroom windows. `width` sets the length of its window wall, `height` what the brief demands.
-- `left` are the rooms not drawn, with the reason: `noArea`, `noCount`, `noRecipe`, or what does not fit. Name each to the person. Do not make up an area.
+- `left` are the rooms not drawn, with the reason: `noArea`, `noCount`, `noRecipe`, `noWalls` (the old project had none around such a room), or what does not fit. Name each to the person. Do not make up an area.
 - `usualWindows` stands on a room that holds fewer windows than the recipe has for its width.
 
 Propose in the run, as above, and never copy the steps by hand. Up to 50 rooms are one card: the person sees them before they are drawn, and takes them back in one step. Look at `left` first: a room that only lacked a recipe belongs in the same card.
@@ -63,9 +63,9 @@ Propose in the run, as above, and never copy the steps by hand. Up to 50 rooms a
 
 How many rooms with which area together, against the programme; the rooms left out; whose components they are made of. The areas are rounded up to the next centimetre of depth. Archicad may count the doorway into a room's area, so its stamp can show a little more.
 
-No rule was checked, neither daylight nor escape routes, and the proportions are the office's usual ones, not a design.$s_6e0b68f0$,
+No rule was checked, neither daylight nor escape routes, and the proportions are the office's usual ones, not a design.$s_86891f09$,
   $s_52e20761${"title":"A room programme becomes rooms in Archicad"}$s_52e20761$::jsonb,
-  true, 'always', '781e20965ff6167b9bd3447d5b8e4d22a2605ca807d0f19a080f95689e99ea6b', 'migration'
+  true, 'always', 'ab7e3b8610c5ad4c5452f9e34fa18f1d4cbf4453cfa02e95df0d3b15da697de4', 'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
@@ -73,7 +73,7 @@ INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha2
 SELECT "platform_skills"."id", "file"."path", "file"."content", "file"."size", "file"."sha256", "file"."is_text"
 FROM "platform_skills"
 CROSS JOIN (VALUES
-  ('SKILL.md', convert_to($f_f0ed294f$---
+  ('SKILL.md', convert_to($f_5a847a8f$---
 name: programme-rooms
 description: Drawing the rooms of a room programme (Raumprogramm) into the model open in Archicad, all at once and to their areas? Or learning from an old project how this office builds a kind of room, its walls, windows and doors.
 metadata:
@@ -128,7 +128,7 @@ export default async () => {
 
 - `missing` are components the open model does not have. Ask which of its own to take, or have the person bring them over. Never swap one for a name that only sounds alike.
 - Give a row `recipe` when it is not built like `fallback`: a store has no classroom windows. `width` sets the length of its window wall, `height` what the brief demands.
-- `left` are the rooms not drawn, with the reason: `noArea`, `noCount`, `noRecipe`, or what does not fit. Name each to the person. Do not make up an area.
+- `left` are the rooms not drawn, with the reason: `noArea`, `noCount`, `noRecipe`, `noWalls` (the old project had none around such a room), or what does not fit. Name each to the person. Do not make up an area.
 - `usualWindows` stands on a room that holds fewer windows than the recipe has for its width.
 
 Propose in the run, as above, and never copy the steps by hand. Up to 50 rooms are one card: the person sees them before they are drawn, and takes them back in one step. Look at `left` first: a room that only lacked a recipe belongs in the same card.
@@ -138,7 +138,7 @@ Propose in the run, as above, and never copy the steps by hand. Up to 50 rooms a
 How many rooms with which area together, against the programme; the rooms left out; whose components they are made of. The areas are rounded up to the next centimetre of depth. Archicad may count the doorway into a room's area, so its stamp can show a little more.
 
 No rule was checked, neither daylight nor escape routes, and the proportions are the office's usual ones, not a design.
-$f_f0ed294f$, 'UTF8'), 4576, 'f0ed294fa4e32dc41f59d29adb4e5e21e9d51871af6f84a64d76892e0bfeee31', true),
+$f_5a847a8f$, 'UTF8'), 4633, '5a847a8fdcd9db4da7cdcf2919fc3f25e708ad08a0868c4daed0b7585501c07e', true),
   ('scripts/components.js', convert_to($f_375e6037$import { sampleModel } from "/workspace/skills/model-lists/scripts/sample-model.js";
 
 const BATCH = 500;
@@ -370,7 +370,7 @@ export default async function () {
   return officeRecipes(sampleModel());
 }
 $f_3f9b320d$, 'UTF8'), 8084, '3f9b320d4c0c661f567f66e6f6fdc6dafb7ccf7c16b6725e9fd981a644745903', true),
-  ('scripts/programme-rooms.js', convert_to($f_eed70448$import { roomSteps } from "/workspace/skills/office-rooms/scripts/room.js";
+  ('scripts/programme-rooms.js', convert_to($f_7a39fff9$import { roomSteps } from "/workspace/skills/office-rooms/scripts/room.js";
 
 const CLEARANCE = 0.1;
 const ROOMS_A_CHANGE = 50;
@@ -378,7 +378,7 @@ const LISTS = ["wallsData", "windowsData", "doorsData", "zonesData"];
 const COMMANDS = ["elements_create_walls", "elements_create_windows", "elements_create_doors", "elements_create_zones"];
 const round = (value) => Math.round(value * 1000) / 1000;
 const upToCentimetre = (value) => Math.ceil(value * 100 - 1e-6) / 100;
-const named = ({ favorite, composite, profile, material, part, thickness, width, height }) => [favorite ?? composite ?? profile ?? material ?? part, thickness, part && width, part && height].filter(Boolean).join(" ");
+const named = ({ favorite, composite, profile, material, part, thickness, layer, width, height }) => [favorite ?? composite ?? profile ?? material ?? part, thickness, part && width, part && height, !favorite && layer && `(${layer})`].filter(Boolean).join(" ");
 
 /**
  * Every room of a room programme as a rectangle of its area, side by side in rows, a new row for each group: `changes` hold the steps for cad-change, 50 rooms each, because Archicad rehearses no more in the time it has.
@@ -422,6 +422,7 @@ function planned(room, recipes, fallback) {
   const recipe = room.recipe ?? (recipes[room.name] ? room.name : fallback);
   const taken = recipes[recipe];
   if (!taken) return { why: "noRecipe" };
+  if (!Object.keys(taken.walls).length) return { why: "noWalls" };
   const width = round(room.width ?? Math.round(Math.sqrt((room.area * taken.width) / taken.depth) * 100) / 100);
   const height = room.height ?? taken.height;
   const components = new Map();
@@ -491,14 +492,14 @@ export default async function () {
   };
   return programmeRooms({ story: 0, fallback: "Classroom", recipes: { Classroom: classroom }, rooms: [{ no: "1.1", group: "Teaching", name: "Classroom", count: 4, area: 63 }, { no: "2.1", group: "Staff", name: "Office", count: 1, area: 12 }, { no: "2.2", group: "Staff", name: "Lavatory", count: 1, area: null }] });
 }
-$f_eed70448$, 'UTF8'), 8027, 'eed70448b806a3d0b4289b736e59c5f51f0d84fa402aa4fde4bbf33999b0bf23', true)
+$f_7a39fff9$, 'UTF8'), 8137, '7a39fff9982481f9dc2f49eda70408f20dcc7eec77b0b9ea848cfba3756bcc67', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'programme-rooms'
-  AND "platform_skills"."revision" = '781e20965ff6167b9bd3447d5b8e4d22a2605ca807d0f19a080f95689e99ea6b'
+  AND "platform_skills"."revision" = 'ab7e3b8610c5ad4c5452f9e34fa18f1d4cbf4453cfa02e95df0d3b15da697de4'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
-WHERE "name" = 'programme-rooms' AND "created_by" = 'migration' AND "revision" = '781e20965ff6167b9bd3447d5b8e4d22a2605ca807d0f19a080f95689e99ea6b'
+WHERE "name" = 'programme-rooms' AND "created_by" = 'migration' AND "revision" = 'ab7e3b8610c5ad4c5452f9e34fa18f1d4cbf4453cfa02e95df0d3b15da697de4'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id");
