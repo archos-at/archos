@@ -248,7 +248,7 @@ function FileEntry({ projectId, entry, foundIn, standing, choice, onOpen, onDown
           subject={name}
           entries={[
             ...(keep ? [{ type: 'item' as const, id: 'keep', label: t(inProject ? 'place.newer' : 'place.keep'), icon: FolderInput, onSelect: keep, attr: 'server-file-keep' }] : []),
-            ...(documentHref ? [{ type: 'item' as const, id: 'in-project', label: t('place.openInProject', { name }), icon: Check, href: documentHref, attr: 'server-file-in-project' }] : []),
+            ...(documentHref ? [{ type: 'item' as const, id: 'in-project', label: t('place.openCopy'), icon: Check, href: documentHref, attr: 'server-file-in-project' }] : []),
             { type: 'item', id: 'download', label: t('place.download'), icon: Download, onSelect: onDownload, attr: 'server-file-download' },
           ]}
           trigger={

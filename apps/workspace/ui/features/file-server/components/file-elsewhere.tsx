@@ -36,7 +36,7 @@ export function FileElsewhere({ projectId, path }: { projectId: string; path: st
             ))}
             {found.copyId && (
               <Button asChild size="sm" variant="secondary" data-attr="server-file-elsewhere-copy">
-                <Link href={documentFilesHref(projectId, found.copyId)}>{t('place.movedCopy')}</Link>
+                <Link href={documentFilesHref(projectId, found.copyId)}>{t('place.openCopy')}</Link>
               </Button>
             )}
           </div>

@@ -28,7 +28,7 @@ export interface ServerFileViewerProps {
   onFailed: () => void
 }
 
-const rowOf = (path: string): HTMLElement | null => document.querySelector(`[data-path="${CSS.escape(path)}"] a`)
+const rowOf = (path: string): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector(`[data-path="${CSS.escape(path)}"] a`))
 
 /** A file of the office's server, read where it lies: the project has it only once somebody files it. */
 export function ServerFileViewer({ projectId, path, open, standing, steps, mark, onDownload, onClose, onFailed }: ServerFileViewerProps): JSX.Element {

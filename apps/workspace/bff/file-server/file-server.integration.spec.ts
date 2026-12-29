@@ -52,6 +52,7 @@ vi.mock('./recognise', async (original) => {
 vi.mock('@/lib/upload-screening/quarantine-reviewers', async (original) => ({
   ...(await original<object>()),
   maySeeHeld: async ({ userId }: { userId: string }, { createdBy }: { createdBy: string }) => userId === createdBy,
+  shelfReaderFor: async ({ userId }: { userId: string }) => (userId === 'user_admin' ? { kind: 'reviewer' } : { kind: 'member', userId }),
 }))
 const openInstaller = vi.hoisted(() => vi.fn())
 vi.mock('./release', async (original) => ({ ...(await original<object>()), openInstaller }))
@@ -921,6 +922,7 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       const checked = () => execute(sql`UPDATE documents SET screening_outcome = 'clean', screened_hash = content_hash WHERE id = ${documentId}`)
       expect(await said(ANNA, looks[0])).toHaveLength(1)
       expect(await said(BEN, looks[0])).toEqual([])
+      expect(await said(ADMIN, looks[0])).toHaveLength(1)
       await checked()
       for (const look of looks) expect(await said(BEN, look)).toEqual([{ path: SECTION, in_project: { document_id: documentId, newer: false } }])
       program.write(`${LINDENGASSE}/Pläne/S-101_D.pdf`, 'Schnitt A-A, Index D, korrigiert', '2026-12-02T08:00:00.000Z')

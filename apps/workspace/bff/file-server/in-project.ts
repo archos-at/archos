@@ -1,9 +1,9 @@
 import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { getHiddenFolderIds } from '@/lib/authz/folder-access'
-import { memberReader } from '@/lib/documents/document-reader'
 import { DOCUMENT_ID_LOOKUP_MAX_IDS } from '@/lib/documents/id-lookup'
 import { findProjectDocumentsByIds, type DocumentListRow } from '@/lib/documents/repository'
+import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { heldContents, keptAmong, pathKeyOf } from './kept-repository'
 import { joined, placeOf } from './mount'
 import type { Mounted } from './reach'
@@ -21,7 +21,8 @@ interface FileRow extends Row {
 const isFile = (row: Row): row is FileRow => typeof row.path === 'string' && row.kind !== 'folder' && (row.problem === undefined || row.problem === 'not_found')
 
 export async function documentsSeen(session: AuthorizedSession, projectId: string, ids: readonly string[]): Promise<Map<string, DocumentListRow>> {
-  const options = { hiddenFolderIds: await getHiddenFolderIds(session, projectId), reader: memberReader(session.userId) }
+  const [hiddenFolderIds, reader] = await Promise.all([getHiddenFolderIds(session, projectId), shelfReaderFor(session, { scope: 'project', projectId })])
+  const options = { hiddenFolderIds, reader }
   const turns = Array.from({ length: Math.ceil(ids.length / DOCUMENT_ID_LOOKUP_MAX_IDS) }, (_, turn) => ids.slice(turn * DOCUMENT_ID_LOOKUP_MAX_IDS, (turn + 1) * DOCUMENT_ID_LOOKUP_MAX_IDS))
   const found = await Promise.all(turns.map((some) => findProjectDocumentsByIds(projectId, session.organizationId, some, options)))
   return new Map(found.flat().map((document) => [document.id, document]))

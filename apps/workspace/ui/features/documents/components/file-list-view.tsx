@@ -22,6 +22,7 @@ import { fileExtensionLabel, isPageFile } from '../document-kind'
 import { MarkedSnippet } from './semantic-match'
 import { DEFAULT_FILE_SORT, RELEVANCE_SORT, nextSort, sortFiles, type FileSort, type FileSortKey } from '../lib/file-sort'
 import { useLocale, useTranslations } from '@/i18n'
+import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { CLAUSE_JOIN, formatAbsoluteTime, formatBytes, formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -296,12 +297,13 @@ const FileListRowItem = memo(function FileListRowItem({
   const older = isOlderRevisionEntry(file)
   const newest = useNewestWords()(file)
   const newerOnServer = useNewerOnServer(file.id)
+  const serverT = useTranslations(fileServerCopy)
   const indexCode = indexCodeOf(file)
   const narrowFacts = [
     place?.of(file.folderId),
     parentPage && t('list.inPage', { title: parentPage.title }),
     indexCode && t('list.indexNamed', { index: indexCode }),
-    older ? t('revisionBadge.older') : newest ? newest.label : approvalState && !file.mailThread ? documentVersionStateLabel(approvalState, t) : null,
+    older ? t('revisionBadge.older') : newerOnServer ? serverT('origin.newerBadge') : newest ? newest.label : approvalState && !file.mailThread ? documentVersionStateLabel(approvalState, t) : null,
     threadFacts ?? (page ? t('preview.formats.page') : typeof file.fileSize === 'number' ? formatBytes(file.fileSize, locale) : null),
     !file.modelCopy && formatRelativeTime(date, locale),
   ]
