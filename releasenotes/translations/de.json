@@ -9164,6 +9164,10 @@
     "de": "Das ARCHOS-Menü in Archicad startet Ihre Arbeit jetzt direkt: Aktualisieren Sie die Listen, richten Sie die Stempel ein oder prüfen Sie das Modell – der Chat startet, mit gleichnamigen Schaltflächen für Listen und Stempel. Über das Menü können Sie den Chat außerdem links oder rechts neben dem Plan andocken und neu laden."
   },
   {
+    "en": "The ARCHOS window inside Archicad no longer goes blank for a moment on the first click after ARCHOS was updated, and opens the chat you clicked.",
+    "de": "Nach einem ARCHOS-Update bleibt das ARCHOS-Fenster in Archicad beim ersten Klick nicht mehr kurz leer, sondern öffnet den angeklickten Chat."
+  },
+  {
     "en": "The ARCHOS wordmark at the top of the sidebar opens the project overview, from Persönlich as well as from a project.",
     "de": "Die ARCHOS-Wortmarke oben in der Seitenleiste öffnet die Projektübersicht, sowohl im Bereich „Persönlich“ als auch in einem Projekt."
   },
