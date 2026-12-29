@@ -16,6 +16,7 @@ from agent.citations.entries import SourceEntry
 from agent.citations.entries import normalize_url
 from agent.citations.entries import split_url
 from agent.citations.handed_links import HandedLinks
+from agent.citations.openable_links import OpenableLinks
 from agent.common.grounding_block import SourceRegion
 from agent.common.office_day import office_today
 from agent.common.source_kinds import TOOL_RESULT_SOURCE_TYPE
@@ -115,6 +116,7 @@ def bare_file_name(entry: SourceEntry) -> str:
 class SourceRegistry:
     def __init__(self) -> None:
         self.handed_links = HandedLinks()
+        self.openable_links = OpenableLinks()
         self._urls: dict[str, SourceEntry] = {}
         self._parsed_urls: dict[str, ParsedURL] = {}
         self._citation_keys: list[SourceEntry] = []

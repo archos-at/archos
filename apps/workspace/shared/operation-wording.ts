@@ -157,6 +157,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'document-file-get': { step: 'documents', phrase: 'documentRead', card: null },
   'document-get': { step: 'documents', phrase: 'documentRead', card: null },
   'document-ingest-cancel': { step: 'documents', phrase: 'ingestCancel', card: 'operation_proposal' },
+  'document-link-import': { step: 'documents', phrase: 'linkImport', card: 'operation_proposal' },
   'document-list': { step: 'documents', phrase: 'documentsRead', card: null },
   'document-look': { step: 'drawing', phrase: 'documentLook', card: null },
   'document-measure': { step: 'measure', phrase: 'drawingMeasure', card: null },

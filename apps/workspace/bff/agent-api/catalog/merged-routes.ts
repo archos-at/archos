@@ -80,6 +80,7 @@ export const MERGED_ROUTES = {
     'base-knowledge': 'base-knowledge-upload',
     edition: 'base-knowledge-edition-add',
     link: 'document-upload-link',
+    web: 'document-link-import',
     server: 'server-files-keep',
     'to-server': 'server-file-save',
   },

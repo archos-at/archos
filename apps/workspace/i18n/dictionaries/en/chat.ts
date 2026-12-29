@@ -1662,6 +1662,7 @@ export const chat = {
         documentRoleClear: { doing: 'Clears a document’s role', done: 'Role cleared', name: 'Clear a document’s role' },
         documentRolesRead: { doing: 'Reads the document roles', done: 'Document roles read', name: 'Read the document roles' },
         findingsRead: { doing: 'Reads the document findings', done: 'Findings read', name: 'Read the findings' },
+        linkImport: { doing: 'Fetches files from the web', done: 'Files fetched from the web', name: 'Fetch files from the web into the project' },
         documentUpload: { doing: 'Uploads a file', done: 'File uploaded', name: 'Upload a file' },
         pageRead: { doing: 'Reads a page', done: 'Page read', name: 'Read a page' },
         pageCreate: { doing: 'Creates a page', done: 'Page created', name: 'Create a page' },

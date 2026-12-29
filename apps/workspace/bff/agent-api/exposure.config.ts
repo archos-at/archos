@@ -186,6 +186,7 @@ export const EXPOSURE = {
   'document-list#uploads': OFFERED,
   'document-list#quarantine': OFFERED,
   'document-upload#conversation': OFFERED,
+  'document-upload#web': OFFERED,
   'document-upload#server': OFFERED,
   'document-upload#to-server': OFFERED,
   'document-get#server-file': OFFERED,

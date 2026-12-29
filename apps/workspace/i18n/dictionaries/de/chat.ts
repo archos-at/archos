@@ -1671,6 +1671,7 @@ export const chat: typeof en.chat = {
         documentRoleClear: { doing: 'Hebt die Rolle eines Dokuments auf', done: 'Rolle aufgehoben', name: 'Rolle des Dokuments aufheben' },
         documentRolesRead: { doing: 'Liest die Rollen der Dokumente', done: 'Rollen gelesen', name: 'Rollen der Dokumente lesen' },
         findingsRead: { doing: 'Liest die Befunde der Dokumente', done: 'Befunde gelesen', name: 'Befunde lesen' },
+        linkImport: { doing: 'Holt Dateien aus dem Web', done: 'Dateien aus dem Web geholt', name: 'Dateien aus dem Web ins Projekt holen' },
         documentUpload: { doing: 'Lädt eine Datei hoch', done: 'Datei hochgeladen', name: 'Datei hochladen' },
         pageRead: { doing: 'Liest eine Seite', done: 'Seite gelesen', name: 'Seite lesen' },
         pageCreate: { doing: 'Legt eine Seite an', done: 'Seite angelegt', name: 'Seite anlegen' },
