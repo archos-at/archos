@@ -36,8 +36,21 @@ describe('the file service client', () => {
     const [url, init] = fetched.mock.calls[0]
     expect(url).toBe(`http://files.internal:8700/v1/files/${FILE}?home=project.one&limit=10`)
     expect(init.method).toBe('PUT')
-    expect(init.headers).toMatchObject({ 'content-type': 'application/pdf', 'content-length': '3' })
+    expect(init.headers).toMatchObject({ 'content-type': 'application/pdf' })
     expect(file).toEqual(stored)
+  })
+
+  it('states the length of a stream alone: undici refuses a second one beside what fetch measures', async () => {
+    const fetched = answering(201, stored)
+    const bytes = Buffer.from('abc')
+    const upload = { home: 'project.one', contentType: 'application/pdf', length: 3 }
+
+    await files.upload(ORGANIZATION, FILE, { ...upload, body: bytes })
+    await files.upload(ORGANIZATION, FILE, { ...upload, body: new Blob([bytes]).stream() })
+
+    const [measured, streamed] = fetched.mock.calls.map(([, init]) => init.headers as Record<string, string>)
+    expect(measured).not.toHaveProperty('content-length')
+    expect(streamed).toMatchObject({ 'content-length': '3' })
   })
 
   it('proves the organisation by a token it signs for the call', async () => {
