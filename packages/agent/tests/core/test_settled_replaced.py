@@ -7,6 +7,7 @@ import types
 
 import pytest
 
+from agent.citations.registry import SourceRegistry
 from agent.common.wire_v2 import AnswerRetractedBody
 from agent.common.wire_v2 import AnswerSnapshot
 from agent.common.wire_v2 import EmptyValue
@@ -30,16 +31,17 @@ def _terminal(text: str) -> RunFinishedBody:
 
 @pytest.fixture
 def workflow(monkeypatch):
-    seen: dict = {"order": [], "prose": []}
+    seen: dict = {"order": [], "prose": [], "registry": SourceRegistry()}
 
-    async def prepare(*_args, runtime, **_kwargs):
+    async def prepare(_agent, _request, inputs, _scope, *, runtime, **_kwargs):
         context = types.SimpleNamespace(
             stage_facts=types.SimpleNamespace(ws_parent_id="t1", memory_digest=None),
             restricted_scope=(),
             temporary=False,
             personal_memory=None,
         )
-        yield cr._Turn(None, None, None, context, None, types.SimpleNamespace(organization_id=None), runtime)
+        request = types.SimpleNamespace(organization_id=None)
+        yield cr._Turn(None, None, seen["registry"], context, inputs, request, runtime)
 
     @contextlib.asynccontextmanager
     async def registries(*_args, **_kwargs):
@@ -185,3 +187,12 @@ async def test_a_turn_without_a_decision_draws_on_nothing_and_is_marked_missing(
     assert seen["use"].confined is True
     assert seen["use"].drawable == set()
     assert traced["context.decision"] == "missing"
+
+
+async def test_a_link_the_person_wrote_is_openable_in_the_turn(workflow, monkeypatch):
+    link = "https://portal.example.com/tender/42"
+    monkeypatch.setattr(cr, "extract_turn_inputs", lambda _q: TurnInputs(f"Schau: {link}", [], None, None))
+
+    [_ async for _ in workflow["run"]([], _terminal("A."))]
+
+    assert workflow["registry"].openable_links.all() == [link]
