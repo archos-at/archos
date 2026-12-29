@@ -80,6 +80,17 @@ export async function originOf(organizationId: string, documentId: string): Prom
   return row ?? null
 }
 
+export async function lastKeptIn(organizationId: string, projectId: string, limit: number): Promise<FileServerKeptFile[]> {
+  const latest = await withTenant({ organizationId }, () =>
+    getDb()
+      .selectDistinctOn([fileServerKeptFiles.documentId])
+      .from(fileServerKeptFiles)
+      .where(and(eq(fileServerKeptFiles.organizationId, organizationId), eq(fileServerKeptFiles.projectId, projectId)))
+      .orderBy(fileServerKeptFiles.documentId, desc(fileServerKeptFiles.keptAt), desc(fileServerKeptFiles.id))
+  )
+  return latest.toSorted((one, other) => other.keptAt.getTime() - one.keptAt.getTime()).slice(0, limit)
+}
+
 export type FiledDocument = Pick<Document, 'id' | 'filename' | 'fileSize' | 'contentHash'>
 
 /** A page at a time, by id: `after` is the last document of the page before. */

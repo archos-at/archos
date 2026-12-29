@@ -7,6 +7,7 @@ export type { KeptFile, KeptFiles, LinkedFolder } from './wire'
 export { browseServer, type ServerQuestion, type ServerTool } from './browse'
 export { manyInOneGo } from './keep-check'
 export { keepServerFiles } from './keep-service'
+export { newerOnServer } from './newer-copies'
 export { saveToServer } from './save-service'
 export { readServerFile, stageServerFile, type ServerFile } from './transfer'
 

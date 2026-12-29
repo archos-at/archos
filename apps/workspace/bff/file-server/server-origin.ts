@@ -1,28 +1,23 @@
 import 'server-only'
-import { ApiError, NotFoundError } from '@/lib/api/errors'
+import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { isFileServerEnabled } from '@/lib/authz/feature-flags'
 import type { Document } from '@/lib/db/schema/documents'
 import type { FileServerKeptFile } from '@/lib/db/schema/file-servers'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { hasPassedScreening } from '@/lib/documents/document-reader'
 import { maySeeHeld } from '@/lib/upload-screening/quarantine-reviewers'
-import { heldContents, noteSeen, originOf, pathKeyOf, RECOGNISED } from './kept-repository'
-import { folded, lastNameOf, mountPath, spelled, type MountPlace } from './mount'
-import { mountedFor, type Mounted } from './reach'
+import { heldContents, noteSeen, originOf, RECOGNISED } from './kept-repository'
+import { lastNameOf, mountPath, parentOf, type MountPlace } from './mount'
+import { foldersFor, placeIn, type Mounted } from './reach'
 import { contentOf, laterAmong, rememberCopy, unclaimed } from './recognise'
-import { answersNow, filesNamed, identicalAmong, lookAt, type ServerCopy } from './server-copies'
+import { nextIndexAmong } from './next-index'
+import { answersNow, filesBeside, filesNamed, identicalAmong, lookAt, type ServerCopy } from './server-copies'
 import { stateOf, type Compared, type There } from './standing'
 import type { OriginNow, ServerOrigin, ServerStanding } from './wire'
 
 const COMPARED_PER_OPENING = 3
 
 type InProject = Pick<Document, 'id' | 'projectId'>
-
-function placeIn(mounted: readonly Mounted[], { path, pathKey }: FileServerKeptFile): MountPlace<Mounted> | null {
-  const within = mounted.find(({ server, folder }) => pathKeyOf(server, path) === pathKey && folded(path).startsWith(`${folded(folder)}/`))
-  return within ? { mounted: within, below: spelled(path).slice(spelled(within.folder).length + 1) } : null
-}
 
 const pathOf = ({ mounted, below }: MountPlace<Mounted>): string => mountPath(mounted.name, below)
 
@@ -39,14 +34,6 @@ function originView(kept: Origin | null, place: MountPlace<Mounted> | null): Ser
     keptBy: kept.keptBy,
     versionId: kept.versionId,
   }
-}
-
-async function foldersFor(session: AuthorizedSession, projectId: string | null): Promise<Mounted[]> {
-  if (projectId === null || !isFileServerEnabled(session)) return []
-  return mountedFor(session, projectId).catch((error: unknown) => {
-    if (error instanceof ApiError) return []
-    throw error
-  })
 }
 
 export async function serverOriginOf(session: AuthorizedSession, { id, projectId }: InProject): Promise<{ serverOrigin: ServerOrigin | null; serverLinked: boolean }> {
@@ -73,7 +60,6 @@ const likelyIn = (later: ServerCopy | null, newer = false): ServerStanding['like
 
 const foundAt = ({ place, path, modified }: ServerCopy): Origin => ({ serverName: place.mounted.server.name, path, modifiedAt: modified, keptAt: new Date(), keptBy: RECOGNISED, versionId: null })
 
-/** A file of the name that nobody could see may be the later one. */
 const isCertain = (state: ServerStanding['state'], later: ServerCopy | null, complete: boolean): boolean => complete || later !== null || state !== 'same'
 
 async function foundByContent(session: AuthorizedSession, document: Document, projectId: string, mounted: readonly Mounted[], signal?: AbortSignal): Promise<OriginNow> {
@@ -103,6 +89,13 @@ async function lyingElsewhere(session: AuthorizedSession, known: Known, place: M
   return { origin, standing: state && isCertain(state, later, complete) ? { state, modified: moved.modified.toISOString(), likely: likelyIn(later) } : null }
 }
 
+/** The next index of a sheet lies beside it under a name of its own: the file at the old place stays as it was. */
+async function nextIndexOf(session: AuthorizedSession, projectId: string, { mounted, below }: MountPlace<Mounted>, since: Date, signal?: AbortSignal): Promise<ServerCopy | null> {
+  const beside = await filesBeside(session, mounted, parentOf(below), signal)
+  const next = nextIndexAmong(lastNameOf(below), since, beside, lastNameOf)
+  return next && ((await unclaimed(session, projectId, [next]))[0] ?? null)
+}
+
 export async function originNow(session: AuthorizedSession, documentId: string, signal?: AbortSignal): Promise<OriginNow> {
   const document = await getAccessibleDocument(session, documentId, 'read')
   if (!hasPassedScreening(document) && !(await maySeeHeld(session, document))) throw new NotFoundError()
@@ -119,5 +112,6 @@ export async function originNow(session: AuthorizedSession, documentId: string, 
   const { size, modified, sha256 } = there
   if (sha256 === kept.sha256) await noteSeen(kept, modified)
   else if (state === 'same' && sha256) await rememberCopy(session, projectId, documentId, { place, path: kept.path, size, modified, sha256 })
-  return { origin: originView({ ...kept, modifiedAt: state === 'same' ? modified : kept.modifiedAt }, place), standing: { state, modified: modified.toISOString(), likely: null } }
+  const next = state === 'same' ? await nextIndexOf(session, projectId, place, modified, signal) : null
+  return { origin: originView({ ...kept, modifiedAt: state === 'same' ? modified : kept.modifiedAt }, place), standing: { state, modified: modified.toISOString(), likely: likelyIn(next, next !== null) } }
 }

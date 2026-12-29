@@ -3,6 +3,7 @@ import { surfaceOf } from '@/lib/documents/file-surface'
 import { useMarksTally, useOpenMarks } from './marks-in-the-list'
 import { useOpensAsPage } from './opens-as-page'
 import { citedPlace } from '../../lib/cited-place'
+import { useServerOrigin } from '../../hooks/use-server-origin'
 import { useOpenLinked } from '../../hooks/use-open-linked'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { firstFinding, quarantineVerdictOf, type QuarantineFinding } from '@/lib/upload-screening/quarantine'
@@ -541,7 +542,10 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
         })
     : undefined
 
+  const serverOrigin = useServerOrigin(scope === 'officeShelf' ? undefined : projectId, file.id, () => onReingested?.(file.id, 'pending'))
+
   return {
+    serverOrigin,
     actions,
     assigneeNames,
     canCollaborate,

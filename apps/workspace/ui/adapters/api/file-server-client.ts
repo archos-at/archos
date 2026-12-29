@@ -9,7 +9,9 @@ import type {
   KeepRequest,
   KeptFiles,
   LinkedFolders,
+  ProjectFolders,
   LinkRequest,
+  NewerOnServer,
   OriginNow,
 } from '@/lib/file-server/wire'
 import { refusalOf } from './api-error'
@@ -81,7 +83,7 @@ export async function disconnectFileServer(serverId: string): Promise<void> {
 export const listFoldersToLink = (serverId: string, path: string, signal?: AbortSignal): Promise<FoldersToLink> =>
   read(`${SERVERS_PATH}/${encodeURIComponent(serverId)}/folders?${new URLSearchParams({ path }).toString()}`, { signal })
 
-export const listLinkedFolders = (projectId: string, signal?: AbortSignal): Promise<LinkedFolders> =>
+export const listLinkedFolders = (projectId: string, signal?: AbortSignal): Promise<ProjectFolders> =>
   read(`${projectPath(projectId)}/server-folders`, { signal })
 
 export const linkServerFolder = (projectId: string, link: LinkRequest): Promise<LinkedFolders> =>
@@ -118,10 +120,18 @@ export async function findServerFile(projectId: string, path: string, signal?: A
   return entries.find((entry) => entry.kind === 'file' && entry.path.normalize('NFC') === wanted) ?? null
 }
 
+/** The document of the project that was copied from this place, whether or not the file still lies there. */
+export async function copyOfServerFile(projectId: string, path: string, signal?: AbortSignal): Promise<string | null> {
+  const { files } = await read<{ files: { in_project?: InProject }[] }>(`${projectPath(projectId)}/server-files/browse`, { method: 'POST', signal, body: { how: 'read', path, max_characters: 1 } })
+  return files[0]?.in_project?.document_id ?? null
+}
+
 export const fileIntoProject = (projectId: string, keep: KeepRequest): Promise<KeptFiles> =>
   read(`${projectPath(projectId)}/server-files/keep`, { method: 'POST', body: keep })
 
-/** How a document of a project stands to the office's server now. */
+export const askNewerOnServer = (projectId: string, signal?: AbortSignal): Promise<{ documents: NewerOnServer[] }> =>
+  read(`${projectPath(projectId)}/server-files/newer`, { method: 'POST', signal })
+
 export const askServerOrigin = (documentId: string, signal?: AbortSignal): Promise<OriginNow> =>
   read(`/api/documents/${encodeURIComponent(documentId)}/server-origin`, { method: 'POST', signal })
 

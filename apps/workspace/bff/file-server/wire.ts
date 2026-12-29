@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { NameConflict } from '@/lib/documents/name-conflict-wire'
 
 export const FILE_SERVER_PROTOCOL = 1
 export const FILE_SERVER_LIMITS = {
@@ -171,16 +172,19 @@ export const foldersToLinkQuery = z.object({ path: z.string().max(PATH_CHARACTER
 export const serverFileQuery = z.object({ path: serverPathSchema })
 
 export const KEEP_PATHS = 50
-export const keepRequestSchema = z.object({ paths: z.array(serverPathSchema).min(1).max(KEEP_PATHS), folderId: z.uuid().nullish(), documentId: z.uuid().nullish().describe('Only with one path: the document of the project this file becomes the next version of.') })
+const SAME_NAME = ['keep_both', 'replace', 'ask'] as const
+export const keepRequestSchema = z.object({ paths: z.array(serverPathSchema).min(1).max(KEEP_PATHS), folderId: z.uuid().nullish(), documentId: z.uuid().nullish().describe('Only with one path: the document of the project this file becomes the next version of.'),
+  sameName: z.enum(SAME_NAME).optional().describe('What to do where another file of that name is in the folder: `keep_both` files this one under a free name and is what happens unasked, `replace` makes it the next version of that document, `ask` files nothing and answers `name_taken` with the `conflict`.') })
 export type KeepRequest = z.infer<typeof keepRequestSchema>
 
-export type KeptStatus = 'kept' | 'already_there' | 'new_version' | 'failed'
+export type KeptStatus = 'kept' | 'already_there' | 'new_version' | 'name_taken' | 'failed'
 export interface KeptFile {
   path: string
   status: KeptStatus
   documentId: string | null
   name: string
   reason?: string
+  conflict?: NameConflict
 }
 export interface KeptFiles {
   files: KeptFile[]
@@ -223,6 +227,10 @@ export interface LinkedFolder {
 }
 export interface LinkedFolders {
   folders: LinkedFolder[]
+}
+
+export interface ProjectFolders extends LinkedFolders {
+  mayKeep: boolean
 }
 
 export interface FileServerView {
@@ -318,6 +326,12 @@ export interface ServerStanding {
 export interface OriginNow {
   origin: ServerOrigin | null
   standing: ServerStanding | null
+}
+
+export interface NewerOnServer {
+  documentId: string
+  path: string
+  modified: string
 }
 
 export interface FoldersToLink {

@@ -17,9 +17,10 @@ interface FileRow extends Row {
   modified?: string
 }
 
-const isFile = (row: Row): row is FileRow => typeof row.path === 'string' && row.kind !== 'folder' && row.problem === undefined
+/** One that left its place still says which document was copied from there. */
+const isFile = (row: Row): row is FileRow => typeof row.path === 'string' && row.kind !== 'folder' && (row.problem === undefined || row.problem === 'not_found')
 
-async function documentsSeen(session: AuthorizedSession, projectId: string, ids: readonly string[]): Promise<Map<string, DocumentListRow>> {
+export async function documentsSeen(session: AuthorizedSession, projectId: string, ids: readonly string[]): Promise<Map<string, DocumentListRow>> {
   const options = { hiddenFolderIds: await getHiddenFolderIds(session, projectId), reader: memberReader(session.userId) }
   const turns = Array.from({ length: Math.ceil(ids.length / DOCUMENT_ID_LOOKUP_MAX_IDS) }, (_, turn) => ids.slice(turn * DOCUMENT_ID_LOOKUP_MAX_IDS, (turn + 1) * DOCUMENT_ID_LOOKUP_MAX_IDS))
   const found = await Promise.all(turns.map((some) => findProjectDocumentsByIds(projectId, session.organizationId, some, options)))

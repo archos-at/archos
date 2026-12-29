@@ -23,6 +23,7 @@ import { CadWayIn } from '@/components/shell/cad-way-in'
 import { OfficeServerReach } from '@/components/shell/office-server-reach'
 import { OfficeLookProvider } from '@/features/design-systems/office-look'
 import { ShellNormDialog } from './shell-norm-dialog'
+import { FollowedServerFile } from './followed-server-file'
 import { PhoneMenuMark } from './phone-menu-mark'
 import { PersonInks } from '@/components/ui/person-inks'
 
@@ -89,6 +90,7 @@ export default async function AppShellLayout({
       <ChatResumeRecorder />
       <WaitingTextField />
       <OwnPageOffer />
+      {chrome.officeServer && <FollowedServerFile />}
       <PersonInks inks={chrome.personInks} />
     </AppShellChrome>
     </OfficeServerReach>

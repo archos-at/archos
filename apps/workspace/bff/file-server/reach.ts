@@ -1,16 +1,17 @@
 import 'server-only'
+import { ApiError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { isFileServerEnabled } from '@/lib/authz/feature-flags'
 import { requireProjectAccess } from '@/lib/authz/projects'
-import type { FileServer } from '@/lib/db/schema/file-servers'
+import type { FileServer, FileServerKeptFile } from '@/lib/db/schema/file-servers'
 import type { LoggedServerFile } from '@/lib/download-log/service'
 import { notSharedAnyMore, notSwitchedOn, nothingLinked, serverAway, shareAway } from './errors'
 import { linksOfProject, type ProjectLink } from './link-repository'
-import { folded, joined, mountPath, stepsOf, type MountPlace } from './mount'
+import { folded, joined, mountPath, spelled, stepsOf, type MountPlace } from './mount'
+import { pathKeyOf } from './kept-repository'
 import { isConnected } from './server-repository'
 import type { FolderProblem, LinkedFolder, SharedFolder } from './wire'
 
-/** A linked folder under the name it has in `/server/`. */
 export interface Mounted extends ProjectLink {
   share: SharedFolder | null
 }
@@ -34,6 +35,20 @@ export async function mountedFor(session: AuthorizedSession, projectId: string):
   requireFileServer(session)
   const { readsBecauseClosed } = await requireProjectAccess(session, projectId, 'project:view')
   return readsBecauseClosed ? [] : mountedIn(session.organizationId, projectId)
+}
+
+/** The linked folders this person sees, none where they may not or the office has no server. */
+export async function foldersFor(session: AuthorizedSession, projectId: string | null): Promise<Mounted[]> {
+  if (projectId === null || !isFileServerEnabled(session)) return []
+  return mountedFor(session, projectId).catch((error: unknown) => {
+    if (error instanceof ApiError) return []
+    throw error
+  })
+}
+
+export function placeIn(mounted: readonly Mounted[], { path, pathKey }: FileServerKeptFile): MountPlace<Mounted> | null {
+  const within = mounted.find(({ server, folder }) => pathKeyOf(server, path) === pathKey && folded(path).startsWith(`${folded(folder)}/`))
+  return within ? { mounted: within, below: spelled(path).slice(spelled(within.folder).length + 1) } : null
 }
 
 export async function requireMounted(session: AuthorizedSession, projectId: string): Promise<Mounted[]> {

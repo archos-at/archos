@@ -10,6 +10,7 @@ import type { FileItem } from './project-file-workspace'
 import { DocumentStatusBadge, showsStatusBadge } from './document-status'
 import { RowCheck } from './row-check'
 import { DocumentVersionStateBadge, documentVersionStateLabel } from './document-version-badge'
+import { NewerOnServerBadge, useNewerOnServer } from './newer-on-server'
 import { RevisionCount, OlderRevisionBadge, UnconfirmedNewerBadge, isOlderRevisionEntry, useNewestWords } from './revision-badge'
 import { documentBadgeState } from '../lib/document-lifecycle'
 import { approvalSubjectOf, indexCodeOf, listColumns, type FileListColumns } from './file-list-columns'
@@ -294,6 +295,7 @@ const FileListRowItem = memo(function FileListRowItem({
   const approvalState = documentBadgeState(approvalSubject)
   const older = isOlderRevisionEntry(file)
   const newest = useNewestWords()(file)
+  const newerOnServer = useNewerOnServer(file.id)
   const indexCode = indexCodeOf(file)
   const narrowFacts = [
     place?.of(file.folderId),
@@ -438,6 +440,8 @@ const FileListRowItem = memo(function FileListRowItem({
           {/* The editorial state in the card badge's words, silent by the same rule; an older Fassung is one badge. */}
           {older ? (
             <OlderRevisionBadge file={file} className="max-w-full truncate" />
+          ) : newerOnServer ? (
+            <NewerOnServerBadge newer={newerOnServer} className="max-w-full truncate" />
           ) : newest ? (
             <UnconfirmedNewerBadge file={file} className="max-w-full truncate" />
           ) : approvalState && !file.mailThread ? (

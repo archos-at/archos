@@ -37,7 +37,6 @@ import { MailProvenanceRow, MailThreadTab, ThreadRailViews } from '../mail-threa
 import { isFindable } from '../../lib/in-flight-wording'
 import { RoomsDetails } from './rooms-table'
 import { ServerOriginSection } from './server-origin-section'
-import { useServerOrigin } from '../../hooks/use-server-origin'
 import { namedAsDrawing } from '../../document-kind'
 import type { DocumentViewState } from './use-document-view-state'
 import { ChangesRow } from './change-panel'
@@ -46,7 +45,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
   const { mailFocus, mailThread, railView, setRailView, viewerUserId } = state
   const { previewUrl, surface } = state
   const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, file, fileFacts, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, indexedReady, isFailed, isHeld, isPhoto, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, pagesInWell, projectId, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, scope, setShownFinding, setShownPage, showIndexedHeading, showMark, showPage, shownFinding, t, wellSeen } = state
-  const serverOrigin = useServerOrigin(projectId, file.id, () => onReingested?.(file.id, 'pending'))
+  const { serverOrigin } = state
   const outdated = serverOrigin?.standing?.state === 'newer'
   const originSection = serverOrigin && projectId && (
     <ServerOriginSection

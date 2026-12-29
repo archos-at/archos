@@ -1,11 +1,15 @@
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
+import { can } from '@/lib/authz/decide'
 import { linkFolder, unlinkFolder } from '@/lib/file-server/connection-service'
 import { linkedFolders } from '@/lib/file-server/service'
-import { linkRequestSchema } from '@/lib/file-server/wire'
+import { linkRequestSchema, type ProjectFolders } from '@/lib/file-server/wire'
 
 type Params = { id: string }
 
-export const GET = apiRoute<Params>(async ({ session, params }) => ({ folders: await linkedFolders(session, params.id) }), {
+export const GET = apiRoute<Params>(async ({ session, params }): Promise<ProjectFolders> => {
+  const folders = await linkedFolders(session, params.id)
+  return { folders, mayKeep: await can(session, 'project:documents:write', { type: 'project', id: params.id }) }
+}, {
   authz: { enforcedBy: 'linkedFolders (file-server flag + requireProjectAccess project:view)' },
 })
 

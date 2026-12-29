@@ -40,7 +40,7 @@ const ICONS: Record<ServerStanding['state'], LucideIcon> = { same: Check, newer:
 export function ServerOriginSection({ origin, standing, linked, taking, take, projectId, documentName, mayTake, mayHaveSuccessor, className }: ServerOriginSectionProps): JSX.Element | null {
   const t = useTranslations(fileServerCopy)
   const { locale } = useLocale()
-  const asks = linked && mayHaveSuccessor && standing?.state !== 'newer'
+  const asks = linked && mayHaveSuccessor && standing?.state !== 'newer' && !standing?.likely
   if (!origin && !asks) return null
   const day = (moment: string): string => formatDate(moment, locale)
   const { likely = null } = standing ?? {}
@@ -69,7 +69,9 @@ export function ServerOriginSection({ origin, standing, linked, taking, take, pr
               )}
               {likely && (
                 <Link href={serverHref(projectId, folderOf(likely.path))} title={t('origin.openFolder')} className={cn('hover:text-foreground rounded-inline mt-2 [overflow-wrap:anywhere] text-pretty tabular-nums underline-offset-2 hover:underline', FOCUS_RING)} data-attr="server-origin-likely" data-testid="server-origin-likely">
-                  {t('origin.likely', { folder: nameOf(folderOf(likely.path)), modified: day(likely.modified) })}
+                  {origin && nameOf(likely.path).toLowerCase() !== nameOf(origin.path).toLowerCase()
+                    ? t('origin.nextIndex', { name: nameOf(likely.path), modified: day(likely.modified) })
+                    : t('origin.likely', { folder: nameOf(folderOf(likely.path)), modified: day(likely.modified) })}
                 </Link>
               )}
               {offered && mayTake && (

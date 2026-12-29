@@ -3,6 +3,7 @@ import { NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import { filedInOf } from '@/lib/audit/document-names'
 import { recordAuditEvent, recordAuditEventOrThrow } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { bestEffort } from '@/lib/best-effort'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { hasPassedScreening } from '@/lib/documents/document-reader'
@@ -10,6 +11,7 @@ import { recordDocumentAccess } from '@/lib/download-log/service'
 import { uploadExtensionOf } from '@/shared/config/file-upload'
 import { ask } from './ask'
 import { badQuestion, reasonOf, savesNothing, unknownPlace } from './errors'
+import { rememberCopy } from './recognise'
 import { joined, lastNameOf, mountPath, placeOf } from './mount'
 import { requireMounted, requireReachable } from './reach'
 import type { SavedFile, SaveRequest } from './wire'
@@ -64,5 +66,10 @@ export async function saveToServer(session: AuthorizedSession, projectId: string
     throw error
   })
   await ended('saved')
-  return { path: mountPath(place.mounted.name, result.path), name: lastNameOf(result.path), size: result.size ?? fileSize, modified: result.modified ?? null }
+  const { size = fileSize, modified = null } = result
+  if (modified) {
+    const saved = { place: { mounted: place.mounted, below: result.path }, path: joined(folder, result.path), size, modified: new Date(modified), sha256 }
+    await bestEffort('remembering where a document was saved on the office’s server', () => rememberCopy(session, projectId, document.id, saved))
+  }
+  return { path: mountPath(place.mounted.name, result.path), name: lastNameOf(result.path), size, modified }
 }

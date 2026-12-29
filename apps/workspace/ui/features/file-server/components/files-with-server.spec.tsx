@@ -7,7 +7,7 @@ import type { LinkedFolder } from '@/lib/file-server/wire'
 import { linkedFolder } from '../fixtures'
 import { FilesWithServer } from './files-with-server'
 
-const api = vi.hoisted(() => ({ listLinkedFolders: vi.fn() }))
+const api = vi.hoisted(() => ({ listLinkedFolders: vi.fn(), askNewerOnServer: vi.fn() }))
 vi.mock('@/adapters/api/file-server-client', () => api)
 vi.mock('../hooks/use-office-events', () => ({ useOfficeEvents: vi.fn() }))
 vi.mock('@/shared/context', () => ({
@@ -31,6 +31,7 @@ async function filesNextTo(folders: LinkedFolder[]): Promise<void> {
 }
 
 beforeEach(() => {
+  api.askNewerOnServer.mockReset().mockResolvedValue({ documents: [] })
   resetPreviewStore()
   place.search = ''
   server.use(
@@ -56,5 +57,21 @@ describe('the project’s own files next to the office’s server', () => {
     place.search = 'folder=f-plans'
     await filesNextTo([linkedFolder()])
     expect(screen.queryByRole('heading', { name: 'In the project' })).toBeNull()
+  })
+
+  it('say on the file itself that something newer lies there', async () => {
+    api.askNewerOnServer.mockResolvedValue({ documents: [{ documentId: existing.id, path: '/server/2024_017 Lindengasse/EG_B.pdf', modified: '2026-12-21T08:00:00.000Z' }] })
+    await filesNextTo([linkedFolder()])
+    const [mark] = await screen.findAllByTestId('newer-on-server')
+    expect(mark).toHaveAccessibleName(/EG_B\.pdf.*Dec 21/)
+  })
+
+  it.each([
+    ['no folder is linked', []],
+    ['the server is away', [linkedFolder({ connected: false })]],
+  ])('ask nothing of it where %s', async (_, folders) => {
+    await filesNextTo(folders)
+    expect(api.askNewerOnServer).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('newer-on-server')).toBeNull()
   })
 })

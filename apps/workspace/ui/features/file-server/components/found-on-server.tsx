@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { LoadMore } from '@/components/ui/load-more'
 import { SectionLabel } from '@/components/ui/section-label'
 import { WhileOpen } from '@/components/ui/while-open'
+import { NameConflictDialog } from '@/features/documents'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
@@ -141,6 +142,7 @@ function Hits({ projectId, words, below, mayKeep }: HitsProps): JSX.Element {
         </Button>
       )}
       {all && <LoadMore hasMore={more.has} loading={more.loading} failed={more.failed} onLoadMore={more.load} loadMoreLabel={t('place.more')} loadingLabel={t('place.loadingMore')} failedLabel={t('place.moreError')} />}
+      <NameConflictDialog prompt={keeping.conflicts} />
       <WhileOpen value={opened}>
         {(path, open) => (
           <ServerFileViewer

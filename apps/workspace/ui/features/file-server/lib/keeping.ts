@@ -1,7 +1,7 @@
 import type { ServerEntry } from '@/adapters/api/file-server-client'
 import type { InProject, KeptFile, KeptStatus } from '@/lib/file-server/wire'
 
-export type KeptByStatus = Record<KeptStatus, readonly KeptFile[]>
+export type KeptByStatus = Record<Exclude<KeptStatus, 'name_taken'>, readonly KeptFile[]>
 
 export const byStatus = (files: readonly KeptFile[]): KeptByStatus => {
   const of = (status: KeptStatus): KeptFile[] => files.filter((file) => file.status === status)
@@ -13,7 +13,7 @@ const SENTENCES = [
   ['new_version', 'place.keptNewer'],
   ['already_there', 'place.keptAlready'],
   ['failed', 'place.keptFailed'],
-] as const satisfies readonly (readonly [KeptStatus, string])[]
+] as const satisfies readonly (readonly [keyof KeptByStatus, string])[]
 
 export type KeptSentence = (typeof SENTENCES)[number][1]
 

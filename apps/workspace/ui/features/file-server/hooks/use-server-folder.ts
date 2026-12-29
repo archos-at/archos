@@ -9,6 +9,9 @@ import { useLoaded, type Loaded } from './use-loaded'
 
 const TYPING_MS = 300
 
+/** A server that is known to be away is not asked: once it is back, the question is another one. */
+const NEVER = new Promise<never>(() => undefined)
+
 export interface ServerFolder extends Loaded<ServerListing> {
   /** The words the shown rows were found with; empty for the folder’s own list. */
   words: string
@@ -30,7 +33,7 @@ export function useServerFolder(projectId: string, path: string, query: string, 
   const words = query.trim()
   const rested = useDebouncedValue(words, TYPING_MS)
   const listed = { projectId, path, words: words && rested }
-  const first = useLoaded(JSON.stringify([projectId, path, listed.words, reachable]), (signal) => readListing(listed, signal), { known: seenListing(listed) })
+  const first = useLoaded(JSON.stringify([projectId, path, listed.words, reachable]), (signal) => (reachable ? readListing(listed, signal) : NEVER), { known: seenListing(listed) })
   const [held, setRest] = useState<Rest | null>(null)
   const [shown, setShown] = useState<ServerListing | null>(null)
   const { data } = first

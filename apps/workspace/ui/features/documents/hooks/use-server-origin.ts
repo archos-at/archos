@@ -1,12 +1,14 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { askServerOrigin, fileIntoProject } from '@/adapters/api/file-server-client'
 import { useOfficeServerReach } from '@/components/shell/office-server-reach'
 import { useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import type { OriginNow, ServerOrigin } from '@/lib/file-server/wire'
+import { documentFilesHref } from '../lib/document-question'
 
 export interface ServerOriginNow extends OriginNow {
   /** The person can look into a folder of the server through the project. */
@@ -31,6 +33,7 @@ type Seen = OriginNow & { documentId: string; linked: boolean }
 /** Where a document lies on the office's server and how it stands to it: at once what is known, then what the server says. Undefined until known, null where there is nothing to say. */
 export function useServerOrigin(ofProject: string | undefined, documentId: string, onTaken: () => void): ServerOriginNow | null | undefined {
   const t = useTranslations(fileServerCopy)
+  const router = useRouter()
   const projectId = useOfficeServerReach() ? ofProject : undefined
   const [seen, setSeen] = useState<Seen | undefined>(undefined)
   const [taking, setTaking] = useState(false)
@@ -66,7 +69,9 @@ export function useServerOrigin(ofProject: string | undefined, documentId: strin
       if (files.some(({ status }) => status === 'failed')) throw new Error('not filed')
       setSeen((before) => before?.documentId === documentId ? { ...before, standing: null } : before)
       setTaken((times) => times + 1)
-      toast.success(t('place.keptNewer', { count: 1, name: files[0].name }))
+      const [{ documentId: filedAs, name }] = files
+      if (filedAs && filedAs !== documentId) toast.success(t('origin.filedNext', { name }), { action: { label: t('place.show'), onClick: () => router.push(documentFilesHref(projectId, filedAs)) } })
+      else toast.success(t('place.keptNewer', { count: 1, name }))
       onTaken()
     } catch {
       toast.error(t('place.keepFailed'))

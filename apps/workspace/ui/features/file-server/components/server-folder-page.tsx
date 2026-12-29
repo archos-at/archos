@@ -18,7 +18,7 @@ import { LoadMore } from '@/components/ui/load-more'
 import { SearchField } from '@/components/ui/search-field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { WhileOpen } from '@/components/ui/while-open'
-import { locusOfAddress, TOOL_ROW_SEARCH_CLASS, usePhoneLayout } from '@/features/documents'
+import { locusOfAddress, NameConflictDialog, TOOL_ROW_SEARCH_CLASS, usePhoneLayout } from '@/features/documents'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
@@ -37,6 +37,8 @@ import { standingOf, type Keeping } from '../lib/keeping'
 import { readAhead } from '../lib/listings'
 import { isAway, linkOf, troubleOf, type ServerPlace } from '../lib/place'
 import { opensHere, stepsAround } from '../lib/shown'
+import { FileElsewhere } from './file-elsewhere'
+import { ProgramFile } from './program-file'
 import { ServerEntries } from './server-entries'
 import { ServerFileViewer } from './server-file-viewer'
 
@@ -55,6 +57,7 @@ export function ServerFolderPage({ projectId, place }: ServerFolderPageProps): J
   return (
     <div className="relative flex h-full min-h-0 flex-col" data-testid="server-place">
       <OpenFolder key={steps.folder} projectId={projectId} steps={steps} link={linkOf(steps.folder, folders)} keeping={place.mayKeep ? keeping : null} />
+      <NameConflictDialog prompt={keeping.conflicts} />
     </div>
   )
 }
@@ -98,18 +101,25 @@ function OpenPlace({ projectId, path, count, onOpen }: OpenPlaceProps): JSX.Elem
   return <ProjectSectionPlace {...place} count={count} />
 }
 
+interface Addressed {
+  entry: ServerEntry | null
+  /** The server was asked, and the file is not there. */
+  missing: boolean
+}
+
 /** The row of the file in the address, read on its own where the list on screen does not have it. */
-function useAddressed(projectId: string, file: string | null, entries: readonly ServerEntry[] | undefined): ServerEntry | null {
+function useAddressed(projectId: string, file: string | null, entries: readonly ServerEntry[] | undefined): Addressed {
   const listed = entries?.find(({ path }) => path === file) ?? null
-  const [found, setFound] = useState<ServerEntry | null>(null)
-  const missing = file !== null && entries !== undefined && listed === null
+  const [found, setFound] = useState<{ file: string; entry: ServerEntry | null } | null>(null)
+  const unlisted = file !== null && entries !== undefined && listed === null
   useEffect(() => {
-    if (!missing) return
+    if (!unlisted) return
     const asked = new AbortController()
-    findServerFile(projectId, file, asked.signal).then(setFound, () => undefined)
+    findServerFile(projectId, file, asked.signal).then((entry) => setFound({ file, entry }), () => undefined)
     return () => asked.abort()
-  }, [projectId, file, missing])
-  return listed ?? (found?.path === file ? found : null)
+  }, [projectId, file, unlisted])
+  const answer = found?.file === file ? found : null
+  return { entry: listed ?? answer?.entry ?? null, missing: listed === null && answer !== null && answer.entry === null }
 }
 
 interface OpenFolderProps {
@@ -124,8 +134,7 @@ function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.E
   const t = useTranslations(fileServerCopy)
   const { locale } = useLocale()
   const { count } = useNumberFormats(locale)
-  // A file for another program cannot be shown: its address leads to its row.
-  const [query, setQuery] = useState(() => (file && !opensHere(file) ? lastStep(file) : ''))
+  const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
   const phone = usePhoneLayout()
   const pointed = useSearchParams()
@@ -136,8 +145,12 @@ function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.E
   const away = link !== null && (!reachable || trouble === 'away')
   const name = lastStep(path)
   const askAgain = reachable && trouble === 'away'
-  const opened = file && opensHere(file) && link !== null ? file : null
-  const openedEntry = useAddressed(projectId, opened, data?.entries)
+  const addressed = link !== null && !away ? file : null
+  const { entry: openedEntry, missing } = useAddressed(projectId, addressed, data?.entries)
+  const left = addressed !== null && (missing || trouble === 'gone') ? addressed : null
+  const present = left === null ? addressed : null
+  const opened = present && opensHere(present) ? present : null
+  const forProgram = present && !opensHere(present) ? present : null
   const download = useDownload(projectId)
   useEffect(() => {
     if (!askAgain) return
@@ -157,7 +170,8 @@ function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.E
 
   const body = (): JSX.Element | null => {
     if (away) return <Away link={link} />
-    if (link === null || trouble === 'gone') return <EmptyState variant="bare" icon={FolderX} title={t('place.goneTitle')} description={t('place.gone')} data-testid="server-folder-gone" />
+    if (link === null) return <EmptyState variant="bare" icon={FolderX} title={t('place.unlinkedTitle')} description={t('place.unlinkedHint')} data-testid="server-folder-unlinked" />
+    if (trouble === 'gone') return <EmptyState variant="bare" icon={FolderX} title={t('place.goneTitle')} description={t('place.gone')} data-testid="server-folder-gone" />
     if (!data) return trouble ? <LoadError title={t('place.loadError')} onRetry={reload} /> : <LoadingRows />
     if (data.entries.length === 0 && (data.unopened?.length ?? 0) === 0) {
       return (
@@ -216,7 +230,8 @@ function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.E
           )}
         </div>
       </ProjectSectionActions>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-8 md:px-8" aria-busy={!data && !trouble && !away}>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-8 md:px-8" aria-busy={reachable && !data && !trouble}>
+        {left && <FileElsewhere key={left} projectId={projectId} path={left} />}
         {body()}
       </div>
       <Arrival>
@@ -239,6 +254,20 @@ function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.E
           </div>
         )}
       </Arrival>
+      <WhileOpen value={forProgram}>
+        {(shown, open) => (
+          <ProgramFile
+            projectId={projectId}
+            path={shown}
+            open={open}
+            entry={openedEntry}
+            standing={openedEntry && standingOf(openedEntry, keeping)}
+            passage={locusOfAddress(pointed).highlight}
+            onDownload={() => download(shown)}
+            onClose={closeFile}
+          />
+        )}
+      </WhileOpen>
       <WhileOpen value={opened}>
         {(shown, open) => (
           <ServerFileViewer

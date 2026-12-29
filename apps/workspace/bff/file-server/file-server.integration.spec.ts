@@ -165,6 +165,7 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
     await execute(sql`UPDATE documents SET screening_outcome = 'clean', screened_hash = content_hash WHERE id = ${documentId}`)
     return documentId
   }
+  const newer = (session: AuthorizedSession) => service.newerOnServer(session, projectId)
   const linksOf = (documentId: string) => execute<{ path: string; kept_by: string }>(sql`SELECT path, kept_by FROM file_server_kept_files WHERE document_id = ${documentId} ORDER BY kept_at`)
 
   beforeAll(async () => {
@@ -988,6 +989,33 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(await documentsNow()).toHaveLength(2)
     })
 
+    it('files nothing under a name the project has until somebody says what to do', async () => {
+      const { program } = await linked()
+      const other = '/server/2024_017 Lindengasse/Alt/S-101_D.pdf'
+      program.write(`${LINDENGASSE}/Alt/S-101_D.pdf`, 'ein anderer Schnitt')
+      const [{ documentId }] = await keep(ANNA, SECTION)
+      const say = async (sameName: 'ask' | 'replace') => (await service.keepServerFiles(ANNA, projectId, { paths: [other], sameName }, REQUEST())).files
+      expect(await say('ask')).toEqual([{ path: other, status: 'name_taken', documentId: null, name: 'S-101_D.pdf', conflict: expect.objectContaining({ existingName: 'S-101_D.pdf', suggestedName: expect.any(String) }) }])
+      expect(await documentsNow()).toHaveLength(1)
+      expect(await linksOf(documentId!)).toHaveLength(1)
+      expect(await say('replace')).toMatchObject([{ status: 'new_version', documentId, name: 'S-101_D.pdf' }])
+      expect(await documentsNow()).toHaveLength(1)
+      expect(await say('ask')).toMatchObject([{ status: 'already_there', documentId }])
+    })
+
+    it('files the next index of a sheet under its own name, as the later one of that sheet', async () => {
+      const { program } = await linked()
+      const [{ documentId }] = await keep(ANNA, SECTION)
+      program.write(`${LINDENGASSE}/Pläne/S-101_E.pdf`, 'Schnitt A-A, Index E', '2026-12-20T08:00:00.000Z')
+      const next = '/server/2024_017 Lindengasse/Pläne/S-101_E.pdf'
+      const [filed] = (await service.keepServerFiles(ANNA, projectId, { paths: [next], documentId }, REQUEST())).files
+      expect(filed).toMatchObject({ status: 'new_version', name: 'S-101_E.pdf' })
+      expect(filed.documentId).not.toBe(documentId)
+      expect((await documentsNow()).map(({ filename }) => filename)).toEqual(['S-101_D.pdf', 'S-101_E.pdf'])
+      expect((await originNow(ANNA, documentId!)).standing).toMatchObject({ state: 'same', likely: null })
+      expect(await newer(ANNA)).toEqual([])
+    })
+
     it('files it anew once the document was deleted, and knows it again after the server was connected anew', async () => {
       const { program, serverId } = await linked()
       const [first] = await keep(ANNA, SECTION)
@@ -1058,7 +1086,7 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(await originNow(ANNA, documentId)).toMatchObject({ origin: { path: IN_PLANS }, standing: { state: 'same', likely: null } })
       const looks = program.answered.length
       expect(await originNow(ANNA, documentId)).toMatchObject({ origin: { path: IN_PLANS }, standing: { state: 'same' } })
-      expect(program.answered.slice(looks)).toMatchObject([{ name: 'send', arguments: { path: 'Pläne/S-101_D.pdf' } }])
+      expect(program.answered.slice(looks)).toMatchObject([{ name: 'send', arguments: { path: 'Pläne/S-101_D.pdf' } }, { name: 'list', arguments: { path: 'Pläne' } }])
       expect(program.answered[looks].arguments).not.toHaveProperty('fingerprint')
     })
 
@@ -1279,6 +1307,44 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(await now(documentId)).toMatchObject({ origin: { path: IN_PLANS }, standing: null })
     })
 
+    it('tells of the next index that lies beside the copied sheet, and of no other sheet', async () => {
+      const { documentId, program } = await filed()
+      program.write(`${LINDENGASSE}/Pläne/S-102_E.pdf`, 'Schnitt B-B', '2026-12-20T08:00:00.000Z')
+      expect(await now(documentId)).toMatchObject({ standing: { state: 'same', likely: null } })
+      expect(await newer(ANNA)).toEqual([])
+      program.write(`${LINDENGASSE}/Pläne/S-101_E.pdf`, 'Schnitt A-A, Index E', '2026-12-21T08:00:00.000Z')
+      const next = { path: '/server/2024_017 Lindengasse/Pläne/S-101_E.pdf', modified: '2026-12-21T08:00:00.000Z' }
+      expect(await now(documentId)).toMatchObject({ standing: { state: 'same', likely: { ...next, newer: true } } })
+      expect(await newer(ANNA)).toEqual([{ documentId, ...next }])
+    })
+
+    it('says which copies of a project are behind, with one look into each folder and no file opened', async () => {
+      const { documentId, program } = await filed()
+      const [protocol] = await keep(ANNA, '/server/2024_017 Lindengasse/Protokoll 14.pdf')
+      await keep(ANNA, '/server/2024_017 Lindengasse/Pläne/S-101_C.pdf')
+      const looks = program.answered.length
+      program.write(`${LINDENGASSE}/Protokoll 14.pdf`, 'Die Tür T04 wird als EI2 90-C ausgeführt, die Tür T05 bleibt.', '2026-12-22T08:00:00.000Z')
+      expect(await newer(ANNA)).toEqual([{ documentId: protocol.documentId, path: '/server/2024_017 Lindengasse/Protokoll 14.pdf', modified: '2026-12-22T08:00:00.000Z' }])
+      expect(program.answered.slice(looks).map(({ name }) => name)).toEqual(['list', 'list'])
+      expect(await newer(BEN)).toEqual([])
+      await execute(sql`UPDATE documents SET screening_outcome = 'clean', screened_hash = content_hash WHERE project_id = ${projectId}`)
+      expect(await newer(BEN)).toHaveLength(1)
+      program.before = async () => ({ outcome: 'failed', error: { code: 'timeout', message: 'late' } })
+      expect(await newer(ANNA)).toEqual([])
+      program.before = async () => undefined
+      program.disk.delete(IN_PLANS)
+      expect((await newer(ANNA)).some((one) => one.documentId === documentId)).toBe(false)
+      access.strangers.add(BEN.userId)
+      await expect(newer(BEN)).rejects.toThrow(NotFoundError)
+    })
+
+    it('says of a place its file left which document was copied from there', async () => {
+      const { documentId, move } = await filed()
+      move(`${LINDENGASSE}/Alt/S-101_D.pdf`)
+      const { files } = (await service.browseServer(ANNA, projectId, { how: 'read', paths: [SECTION] })) as { files: { problem?: string; in_project?: InProject }[] }
+      expect(files).toMatchObject([{ problem: 'not_found', in_project: { document_id: documentId } }])
+    })
+
     it('says a file is gone, and offers nothing that is older', async () => {
       const { documentId, move } = await filed()
       move(`${LINDENGASSE}/Alt/S-101_D.pdf`, 'Vorabzug', '2026-01-10T08:00:00.000Z')
@@ -1318,6 +1384,8 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(await save('/server/2024_017 Lindengasse/Protokolle', 'Schnitt für Bauamt')).toMatchObject({ path: '/server/2024_017 Lindengasse/Protokolle/Schnitt für Bauamt.pdf', name: 'Schnitt für Bauamt.pdf' })
       expect(new TextDecoder().decode(program.disk.get(`${LINDENGASSE}/Protokolle/Schnitt für Bauamt.pdf`)?.bytes)).toBe('Schnitt A-A, Index D')
       expect(await reasonOf(save('/server/2024_017 Lindengasse/Pläne'))).toBe('exists')
+      const { entries } = (await service.browseServer(ANNA, projectId, { how: 'list', path: '/server/2024_017 Lindengasse/Protokolle' })) as { entries: { path: string; in_project?: InProject }[] }
+      expect(entries).toMatchObject([{ in_project: { document_id: documentId, newer: false } }])
       program.folders = [{ name: 'Projekte', saves: false, problem: null }]
       await program.once({ free: 0 })
       expect(await reasonOf(save('/server/2024_017 Lindengasse'))).toBe('saving_not_allowed')

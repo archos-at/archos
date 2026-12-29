@@ -1,10 +1,12 @@
 'use client'
 
 import type { ComponentProps, JSX } from 'react'
+import { NewerOnServerProvider } from '@/features/documents'
 import { ProjectFileWorkspace } from '@/features/documents/project-files'
 import { useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { useLinkedFolders } from '../hooks/use-linked-folders'
+import { useNewerOnServer } from '../hooks/use-newer-on-server'
 import type { ServerPlace } from '../lib/place'
 import { FoundOnServer } from './found-on-server'
 import { LinkedFolders } from './linked-folders'
@@ -18,7 +20,9 @@ export function FilesWithServer({ place, ...workspace }: FilesWithServerProps): 
   const t = useTranslations(fileServerCopy)
   const { projectId, projectName } = workspace
   const now = useLinkedFolders(projectId, place)
+  const newer = useNewerOnServer(projectId, now.folders)
   return (
+    <NewerOnServerProvider newer={newer}>
     <ProjectFileWorkspace
       {...workspace}
       officeServer={<LinkedFolders projectId={projectId} projectName={projectName} place={place} now={now} />}
@@ -32,5 +36,6 @@ export function FilesWithServer({ place, ...workspace }: FilesWithServerProps): 
           : undefined
       }
     />
+    </NewerOnServerProvider>
   )
 }

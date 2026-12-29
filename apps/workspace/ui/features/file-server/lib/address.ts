@@ -25,12 +25,29 @@ export interface ServerAddress {
   file: string | null
 }
 
-/** What an address names: a folder, or one file in it. */
 export function placeOfAddress(projectId: string, pathname: string): ServerAddress {
   const base = `${serverPlaceHref(projectId)}/`
   const steps = pathname.startsWith(base) ? pathSteps(pathname.slice(base.length)).map(decoded) : []
   const file = steps.length > 1 && NAMES_A_FILE.test(steps[steps.length - 1]) ? SERVER_MOUNT + steps.join('/') : null
   return { folder: SERVER_MOUNT + (file ? steps.slice(0, -1) : steps).join('/'), file }
+}
+
+const PROJECT_SERVER = /^\/app\/projects\/([^/]+)\/files\/server\//
+
+export interface LinkedServerFile {
+  projectId: string
+  path: string
+  pointed: URLSearchParams
+}
+
+/** The file of the office's server an in-app link names, with what it says about the place in it; null for a folder and for any other link. */
+export function serverFileIn(href: string): LinkedServerFile | null {
+  const { pathname, searchParams } = new URL(href, 'http://in-app.invalid')
+  const project = PROJECT_SERVER.exec(pathname)?.[1]
+  if (!project) return null
+  const projectId = decoded(project)
+  const { file } = placeOfAddress(projectId, pathname)
+  return file === null ? null : { projectId, path: file, pointed: searchParams }
 }
 
 /** The linked folder and every folder on the way to this one, without itself. */

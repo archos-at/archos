@@ -9,6 +9,7 @@ import type { FileServerKeptFile } from '@/lib/db/schema/file-servers'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { memberReader } from '@/lib/documents/document-reader'
 import { NameConflictError } from '@/lib/documents/name-conflict'
+import type { NameConflict } from '@/lib/documents/name-conflict-wire'
 import { findProjectDocumentsByFilenames } from '@/lib/documents/repository'
 import { uploadDocument, type UploadConflictPolicy, type UploadDocumentResult } from '@/lib/documents/shelf-upload'
 import { assertUploadTypeAllowed } from '@/lib/documents/upload-type'
@@ -22,14 +23,13 @@ import { ask, forgetSent } from './ask'
 import { badQuestion, unknownPlace } from './errors'
 import { keptBefore, noteSeen, pathKeyOf, recordKept, releaseHold, renewHold, takeHold } from './kept-repository'
 import { keepTopic, wake } from './live'
-import { joined, lastNameOf, mountPath, parentOf, spelled, type MountPlace } from './mount'
+import { folded, joined, lastNameOf, mountPath, parentOf, spelled, type MountPlace } from './mount'
 import { asLogged, requireMounted, requireReachable, type Mounted } from './reach'
 import { isAsKept } from './standing'
 import { fetchFile, fileAt, type SentFile } from './transfer'
 import { FILE_SERVER_LIMITS, type KeepRequest, type KeptFile, type KeptFiles, type KeptStatus, type ToolResult } from './wire'
 
 const AT_ONCE = 4
-/** Whoever holds a file renews it, so that a file nobody files any more is free again soon. */
 const HOLD_MS = 20_000
 const RENEW_MS = 5_000
 const WAIT_MS = 2 * HOLD_MS
@@ -42,6 +42,7 @@ interface Keeping {
   projectId: string
   folderId: string | null
   documentId: string | null
+  sameName: KeepRequest['sameName']
   request: Request
   listings: Map<string, Promise<Listing>>
 }
@@ -110,21 +111,35 @@ async function sameFileInProject({ session, projectId }: Keeping, sent: SentFile
   return found.find(({ contentHash }) => contentHash === contentHashOf(sent.sha256)) ?? null
 }
 
+/** The next index of a sheet has a name of its own and keeps it, as a sheet uploaded by hand does. */
+const isAnotherName = ({ kept, document }: Known, { name }: SentFile): boolean => ![document.filename, ...(kept ? [lastNameOf(kept.path)] : [])].some((known) => folded(known) === folded(name))
+
 async function maxBytesOf(organizationId: string, name: string): Promise<number> {
   return isIfcFilename(name) ? maxIfcBytesFrom(process.env) : getEffectiveMaxUploadBytes(organizationId)
 }
 
-function upload({ session, projectId, request }: Keeping, sent: SentFile, to: { folderId: string | null; onConflict: UploadConflictPolicy; uploadKey?: string }): Promise<UploadDocumentResult> {
+interface Destination {
+  folderId: string | null
+  onConflict: UploadConflictPolicy
+  uploadKey?: string
+  revisionOf?: string
+}
+
+function upload({ session, projectId, request }: Keeping, sent: SentFile, to: Destination): Promise<UploadDocumentResult> {
   const file = { name: sent.name, type: sent.mimeType, size: sent.size, fileId: sent.fileId }
   return uploadDocument(session, { projectId, file, originPath: sent.folderPath, priority: 'interactive', ...to }, request)
 }
 
-async function fileNew(keeping: Keeping, sent: SentFile, uploadKey: string): Promise<{ result: UploadDocumentResult; reason?: string }> {
-  const { folderId } = keeping
+type Filed = { result: UploadDocumentResult; reason?: string } | { conflict: NameConflict }
+
+async function fileNew(keeping: Keeping, sent: SentFile, uploadKey: string): Promise<Filed> {
+  const { folderId, sameName } = keeping
+  if (sameName === 'replace') return { result: await upload(keeping, sent, { folderId, uploadKey, onConflict: 'replace' }) }
   try {
     return { result: await upload(keeping, sent, { folderId, uploadKey, onConflict: 'refuse' }) }
   } catch (error) {
     if (!(error instanceof NameConflictError)) throw error
+    if (sameName === 'ask') return { conflict: error.conflict }
     const result = await upload(keeping, sent, { folderId, uploadKey, onConflict: 'keep_both' })
     return { result, reason: `Another file named “${sent.name}” with other content was already in this folder, so this one is named “${result.filename}”. Both are there.` }
   }
@@ -169,6 +184,11 @@ async function keepHeld(keeping: Keeping, asked: MountPlace<Mounted>, pathKey: s
         sha256: sent.sha256,
         keptBy: userId,
       })
+    if (known && isAnotherName(known, sent)) {
+      const result = await upload(keeping, sent, { folderId: known.document.folderId, revisionOf: known.document.id, onConflict: 'keep_both' })
+      await remember(result.documentId, result.versionId ?? null)
+      return said('new_version', result.documentId, result.filename)
+    }
     if (known) {
       const result = await upload(keeping, sent, { folderId: known.document.folderId, onConflict: { replaces: known.document.id } })
       await remember(result.documentId, result.versionId ?? null)
@@ -179,9 +199,11 @@ async function keepHeld(keeping: Keeping, asked: MountPlace<Mounted>, pathKey: s
       await remember(same.id, null)
       return said('already_there', same.id, same.filename, 'The same file was already in the project.')
     }
-    const { result, reason } = await fileNew(keeping, sent, `file-server:${pathKey}:${earlier[0]?.documentId ?? 'first'}`)
+    const filed = await fileNew(keeping, sent, `file-server:${pathKey}:${earlier[0]?.documentId ?? 'first'}`)
+    if ('conflict' in filed) return { status: 'name_taken', documentId: null, name: sent.name, conflict: filed.conflict }
+    const { result, reason } = filed
     await remember(result.documentId, result.versionId ?? null)
-    return said(result.unchanged ? 'already_there' : 'kept', result.documentId, result.filename, reason)
+    return said(result.unchanged ? 'already_there' : result.replaced ? 'new_version' : 'kept', result.documentId, result.filename, reason)
   } finally {
     await forgetSent(session, sent.fileId)
   }
@@ -223,10 +245,10 @@ async function keepOne(keeping: Keeping, mounted: readonly Mounted[], path: stri
   }
 }
 
-export async function keepServerFiles(session: AuthorizedSession, projectId: string, { paths, folderId = null, documentId = null }: KeepRequest, request: Request): Promise<KeptFiles> {
+export async function keepServerFiles(session: AuthorizedSession, projectId: string, { paths, folderId = null, documentId = null, sameName }: KeepRequest, request: Request): Promise<KeptFiles> {
   if (documentId && paths.length > 1) throw badQuestion('One document has one next version: send `documentId` with a single path.')
   const mounted = await requireMounted(session, projectId)
   await requireFolderWrite(session, projectId, [folderId])
-  const keeping: Keeping = { session, projectId, folderId, documentId, request, listings: new Map() }
+  const keeping: Keeping = { session, projectId, folderId, documentId, sameName, request, listings: new Map() }
   return { files: await inPool([...new Set(paths)], AT_ONCE, (path) => keepOne(keeping, mounted, path)) }
 }

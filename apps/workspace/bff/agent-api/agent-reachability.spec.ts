@@ -61,6 +61,10 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'ui-state',
     reason: 'the person’s own look into the office’s server; an agent asks the same service with files-browse and a path under /server/',
   },
+  'POST /api/projects/[id]/server-files/newer': {
+    category: 'ui-state',
+    reason: 'the mark on the documents of an open list whose file on the office’s server is newer; an agent sees the same on each row of files-browse there, and in document-get `view: status`',
+  },
   'POST /api/documents/[id]/server-origin': {
     category: 'ui-state',
     reason: 'the details comparing a document with the office’s server by content while they are open. An agent gets less in one answer: document-get `view: status` says where the copy came from, a files-browse row there whether its file is newer or may differ; that it is gone, or lies elsewhere now, it finds by looking',

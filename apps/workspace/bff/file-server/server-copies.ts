@@ -82,6 +82,18 @@ export async function filesNamed(session: AuthorizedSession, mounted: readonly M
   return { files: [...found.values()].toSorted(nearestFirst), complete }
 }
 
+export async function filesBeside(session: AuthorizedSession, mounted: Mounted, below: string, signal?: AbortSignal): Promise<ServerCopy[]> {
+  try {
+    const { result } = await ask(session, mounted.server, { tool: 'list', arguments: { folder: mounted.folder, ...(below ? { path: below } : {}), limit: FILE_SERVER_LIMITS.rows }, timeoutMs: FINDING_MS }, signal)
+    return result.entries.flatMap(({ kind, path, size, modified }) =>
+      kind === 'file' && size !== undefined && modified !== undefined ? [{ place: { mounted, below: path }, path: joined(mounted.folder, path), size, modified: new Date(modified) }] : []
+    )
+  } catch (error) {
+    if (!(error instanceof ApiError) || signal?.aborted) throw error
+    return []
+  }
+}
+
 /** One file as it lies there now, null where it lies no more, undefined where the server cannot say. No byte of it leaves the server, not even from a program that knows no fingerprints. */
 export async function lookAt(session: AuthorizedSession, { mounted, below }: MountPlace<Mounted>, { fingerprint, signal }: { fingerprint: boolean; signal?: AbortSignal }): Promise<There | null | undefined> {
   const question = { folder: mounted.folder, path: below, max_bytes: 1, ...(fingerprint ? { fingerprint } : {}) }

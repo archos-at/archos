@@ -45,7 +45,7 @@ describe('a document and the file on the office’s server', () => {
   it('says that both are the same, and leads to the folder there', async () => {
     render(<Details />)
     await state('same')
-    expect(screen.getByRole('status')).toHaveTextContent('Same state as in this folder')
+    expect(screen.getByRole('status')).toHaveTextContent('This file is unchanged on the server')
     expect(screen.getByRole('link', { name: origin.path })).toHaveAttribute('href', '/app/projects/p1/files/server/2024_017%20Lindengasse/Pl%C3%A4ne')
     expect(screen.queryByTestId('server-origin-take')).toBeNull()
   })
@@ -85,7 +85,7 @@ describe('a document and the file on the office’s server', () => {
     render(<Details />)
     expect(await screen.findByTestId('server-origin-likely')).toHaveTextContent('“Einreichung”')
     await state(name === 'gone' ? 'gone' : 'known')
-    expect(screen.queryByText('Same state as in this folder')).toBeNull()
+    expect(screen.queryByText('This file is unchanged on the server')).toBeNull()
     expect(screen.queryByTestId('server-origin-take')).toBeNull()
   })
 

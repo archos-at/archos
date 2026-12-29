@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const session = { userId: 'user_1', organizationId: 'org_1', email: 'lena@example.test', role: 'member', permissions: [] as string[] }
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn(async () => session) }))
+vi.mock('@/lib/authz/decide', () => ({ can: vi.fn(async () => true) }))
 vi.mock('@/lib/file-server/service', () => ({ linkedFolders: vi.fn() }))
 vi.mock('@/lib/file-server/connection-service', () => ({ linkFolder: vi.fn(), unlinkFolder: vi.fn() }))
 
@@ -39,7 +40,7 @@ describe('/api/projects/[id]/server-folders', () => {
     vi.mocked(linkedFolders).mockResolvedValue([FOLDER])
     const response = await GET(new Request(address), params)
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ folders: [FOLDER] })
+    expect(await response.json()).toEqual({ folders: [FOLDER], mayKeep: true })
     expect(linkedFolders).toHaveBeenCalledExactlyOnceWith(session, PROJECT)
   })
 

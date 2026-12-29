@@ -12,12 +12,13 @@ const api = vi.hoisted(() => ({
   listServerFiles: vi.fn(),
   fileIntoProject: vi.fn(),
   findServerFile: vi.fn(),
+  copyOfServerFile: vi.fn(),
 }))
-const nav = vi.hoisted(() => ({ pathname: '', push: vi.fn() }))
+const nav = vi.hoisted(() => ({ pathname: '', search: '', push: vi.fn() }))
 const downloadFetched = vi.hoisted(() => vi.fn())
 vi.mock('@/adapters/api/file-server-client', () => ({ ...api, serverFileHref: (project: string, path: string) => `/api/projects/${project}/server-files/content?path=${encodeURIComponent(path)}` }))
 vi.mock('../hooks/use-office-events', () => ({ useOfficeEvents: vi.fn() }))
-vi.mock('next/navigation', () => ({ useRouter: () => nav, usePathname: () => nav.pathname, useSearchParams: () => new URLSearchParams() }))
+vi.mock('next/navigation', () => ({ useRouter: () => nav, usePathname: () => nav.pathname, useSearchParams: () => new URLSearchParams(nav.search) }))
 vi.mock('next/link', () => ({ default: ({ replace: _, ...props }: ComponentProps<'a'> & { replace?: boolean }) => <a {...props} /> }))
 vi.mock('@/features/knowledge/file-preview', () => ({
   PdfViewerDialog: ({ open, fileName, src, headerActions, onOpenChange }: ComponentProps<typeof PdfViewerDialog>) =>
@@ -33,6 +34,7 @@ vi.mock('@/lib/browser-download', async (original) => ({ ...(await original<obje
 
 import { toast } from 'sonner'
 import { ApiRequestError } from '@/adapters/api/api-error'
+import { HIGHLIGHT_PARAM } from '@/lib/documents/highlight-param'
 import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
 import type { KeptFile, LinkedFolder } from '@/lib/file-server/wire'
 import { serverHref } from '@/shared/navigation/server-href'
@@ -68,13 +70,19 @@ const browse = (path: string, { folders = PLACE.folders, mayKeep = true }: { fol
   )
 }
 const rowOf = (path: string): HTMLElement => screen.getByTestId('server-entries').querySelector<HTMLElement>(`[data-path="${path}"]`)!
+const chooses = async (row: HTMLElement, name: string): Promise<void> => {
+  await userEvent.click(within(row).getByTestId('server-file-menu'))
+  await userEvent.click(await screen.findByRole('menuitem', { name }))
+}
 const kept = (path: string, more: Partial<KeptFile> = {}): KeptFile => ({ path, name: path.split('/').at(-1)!, status: 'kept', documentId: 'document-1', ...more })
 
 beforeEach(() => {
   vi.clearAllMocks()
   window.localStorage.clear()
   forgetListings()
+  nav.search = ''
   api.findServerFile.mockResolvedValue(null)
+  api.copyOfServerFile.mockResolvedValue(null)
   api.listServerFiles.mockResolvedValue(listing(PLANS))
   downloadFetched.mockResolvedValue({ saved: true })
 })
@@ -191,10 +199,32 @@ describe('in a folder of the server', () => {
     expect(api.listServerFiles).toHaveBeenCalledWith(PROJECT, expect.objectContaining({ path: AT }), expect.anything())
   })
 
-  it('looks for the row of an addressed file that only another program opens', async () => {
+  it('shows what a link quoted from a file that another program opens, and the ways to it', async () => {
+    nav.search = `${HIGHLIGHT_PARAM}=Attika auf 12,40`
     browse(`${AT}/Lindengasse_Einreichung.dwg`)
-    await waitFor(() => expect(api.listServerFiles).toHaveBeenCalledWith(PROJECT, expect.objectContaining({ path: AT, nameContains: 'Lindengasse_Einreichung.dwg' }), expect.anything()))
+    const file = await screen.findByTestId('server-program-file')
+    expect(within(file).getByTestId('server-program-file-passage')).toHaveTextContent('Attika auf 12,40')
+    expect(await within(file).findByTestId('server-viewer-keep')).toBeVisible()
+    await userEvent.click(within(file).getByRole('button', { name: 'Download' }))
+    expect(downloadFetched).toHaveBeenCalledWith(expect.stringContaining('/server-files/content'), 'Lindengasse_Einreichung.dwg')
+  })
+
+  it('says that a file left the place a link names, and leads to where it lies now and to the copy', async () => {
+    const now = { path: '/server/2024_017 Lindengasse/05 Alt/Grundriss.pdf', kind: 'file' as const, size: 1, modified: '2026-12-01T08:00:00Z' }
+    api.copyOfServerFile.mockResolvedValue('document-9')
+    api.listServerFiles.mockImplementation((_project: string, { nameContains }: { nameContains?: string }) => Promise.resolve(nameContains ? listing([now, { ...now, path: `${AT}/Grundriss.pdf.bak` }]) : listing(PLANS)))
+    browse(`${AT}/Grundriss.pdf`)
+    const left = await screen.findByTestId('server-file-elsewhere')
+    expect(await within(left).findByRole('link', { name: /05 Alt/ })).toHaveAttribute('href', serverHref(PROJECT, now.path))
+    expect(within(left).getByRole('link', { name: 'Open the copy in the project' })).toHaveAttribute('href', expect.stringContaining('document-9'))
+    expect(within(left).getAllByRole('link')).toHaveLength(2)
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('says so when no file of that name lies anywhere else', async () => {
+    api.listServerFiles.mockImplementation((_project: string, { nameContains }: { nameContains?: string }) => Promise.resolve(listing(nameContains ? [] : PLANS)))
+    browse(`${AT}/Grundriss.pdf`)
+    expect(await screen.findByText('The other folders of the project have no file of this name either.')).toBeVisible()
   })
 
   it('says who has what: in the project, and where the server has a newer state', async () => {
@@ -205,7 +235,7 @@ describe('in a folder of the server', () => {
     await screen.findByTestId('server-entries')
     expect(within(rowOf(EG)).getByTestId('server-file-in-project')).toHaveAttribute('href', expect.stringContaining('document-1'))
     await userEvent.click(within(rowOf(newer)).getByTestId('server-file-keep-newer'))
-    expect(api.fileIntoProject).toHaveBeenCalledWith(PROJECT, { paths: [newer] })
+    expect(api.fileIntoProject).toHaveBeenCalledWith(PROJECT, { paths: [newer], sameName: 'ask' })
     expect(await within(rowOf(newer)).findByTestId('server-file-in-project')).toBeVisible()
   })
 
@@ -264,12 +294,11 @@ describe('in a folder of the server', () => {
     api.fileIntoProject.mockResolvedValue({ files: [kept(EG)] })
     browse(AT)
     await screen.findByTestId('server-entries')
-    expect(screen.queryAllByTestId('server-file-keep')).toHaveLength(0)
     await userEvent.click(within(rowOf(EG)).getByRole('link', { name: 'Open EP_Grundriss_EG_1-100_Index-C.pdf' }))
     const viewer = await screen.findByRole('dialog')
     await userEvent.click(within(viewer).getByRole('button', { name: 'Copy EP_Grundriss_EG_1-100_Index-C.pdf into the project' }))
-    expect(api.fileIntoProject).toHaveBeenCalledWith(PROJECT, { paths: [EG] })
-    expect(await within(viewer).findByTestId('server-viewer-in-project')).toHaveTextContent('Copy in the project')
+    expect(api.fileIntoProject).toHaveBeenCalledWith(PROJECT, { paths: [EG], sameName: 'ask' })
+    expect(await within(viewer).findByTestId('server-viewer-in-project')).toHaveTextContent('In the project')
     expect(within(viewer).queryByTestId('server-viewer-keep')).toBeNull()
     expect(within(rowOf(EG)).getByTestId('server-file-in-project')).toHaveAttribute('href', expect.stringContaining('document-1'))
     expect(toast.success).toHaveBeenCalledWith('A copy of EP_Grundriss_EG_1-100_Index-C.pdf is now in the project.', expect.anything())
@@ -290,6 +319,37 @@ describe('in a folder of the server', () => {
     expect(api.fileIntoProject.mock.calls[0][1].paths).toHaveLength(6)
   })
 
+  it('asks what to do about a name the project already has, and does only that', async () => {
+    const conflict = { name: 'Grundriss EG.pdf', existingName: 'Grundriss EG.pdf', suggestedName: 'Grundriss EG (2).pdf' }
+    api.fileIntoProject.mockImplementation((_project: string, { sameName }: { sameName: string }) =>
+      Promise.resolve({ files: [sameName === 'ask' ? { ...kept(EG), status: 'name_taken', documentId: null, conflict } : kept(EG, { status: 'new_version', documentId: 'document-7' })] })
+    )
+    browse(AT)
+    await screen.findByTestId('server-entries')
+    await chooses(rowOf(EG), 'Copy into the project')
+    const question = await screen.findByRole('dialog')
+    expect(question).toHaveTextContent('Comes in as “Grundriss EG (2).pdf”')
+    expect(question).not.toHaveTextContent('/server/')
+    expect(api.fileIntoProject).toHaveBeenCalledTimes(1)
+    await userEvent.click(within(question).getByRole('radio', { name: 'Replace' }))
+    await userEvent.click(within(question).getByTestId('name-conflict-confirm'))
+    await waitFor(() => expect(api.fileIntoProject).toHaveBeenLastCalledWith(PROJECT, { paths: [EG], sameName: 'replace' }))
+    expect(await within(rowOf(EG)).findByTestId('server-file-in-project')).toHaveAttribute('href', expect.stringContaining('document-7'))
+  })
+
+  it('copies nothing when that question is left', async () => {
+    api.fileIntoProject.mockResolvedValue({ files: [{ ...kept(EG), status: 'name_taken', documentId: null, conflict: { name: 'Grundriss EG.pdf', existingName: 'Grundriss EG.pdf', suggestedName: 'Grundriss EG (2).pdf' } }] })
+    browse(AT)
+    await screen.findByTestId('server-entries')
+    await chooses(rowOf(EG), 'Copy into the project')
+    await screen.findByRole('dialog')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(api.fileIntoProject).toHaveBeenCalledTimes(1)
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(within(rowOf(EG)).queryByRole('alert')).toBeNull()
+  })
+
   it('selects no more than can be copied at once', async () => {
     api.listServerFiles.mockResolvedValue(listing(Array.from({ length: 60 }, (_, at) => ({ path: `${AT}/${at}.pdf`, kind: 'file' as const, size: 1 }))))
     browse(AT)
@@ -302,7 +362,7 @@ describe('in a folder of the server', () => {
     downloadFetched.mockResolvedValue({ saved: false })
     browse(AT)
     await screen.findByTestId('server-entries')
-    await userEvent.click(within(rowOf(EG)).getByTestId('server-file-download'))
+    await chooses(rowOf(EG), 'Download')
     expect(downloadFetched).toHaveBeenCalledWith(expect.stringContaining('/server-files/content'), 'EP_Grundriss_EG_1-100_Index-C.pdf')
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
   })
@@ -311,7 +371,9 @@ describe('in a folder of the server', () => {
     browse(AT, { mayKeep: false })
     await screen.findByTestId('server-entries')
     expect(screen.queryByTestId('server-select-all')).toBeNull()
-    expect(screen.getAllByTestId('server-file-download')).toHaveLength(6)
+    await userEvent.click(within(rowOf(EG)).getByTestId('server-file-menu'))
+    expect((await screen.findAllByRole('menuitem')).map(({ textContent }) => textContent)).toEqual(['Download'])
+    await userEvent.keyboard('{Escape}')
     await userEvent.click(within(rowOf(EG)).getByRole('link'))
     const viewer = await screen.findByRole('dialog')
     expect(within(viewer).getByTestId('server-viewer-download')).toBeVisible()
@@ -334,6 +396,7 @@ describe('in a folder of the server', () => {
     expect(away).toHaveTextContent('Copies in the project are still there.')
     expect(away).toHaveTextContent(/your IT can help\.\s*SRV-BUERO, last reachable .*20/)
     expect(screen.queryByTestId('server-entries')).toBeNull()
+    expect(api.listServerFiles).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -358,9 +421,10 @@ describe('in a folder of the server', () => {
     expect(await screen.findByText('This folder could not be loaded')).toBeVisible()
   })
 
-  it('shows a folder that is not linked as gone, without asking the server', async () => {
+  it('says that a folder does not belong to the project, without asking the server', async () => {
     browse('/server/Somebody else')
-    expect(await screen.findByTestId('server-folder-gone')).toBeVisible()
+    expect(await screen.findByTestId('server-folder-unlinked')).toBeVisible()
+    expect(api.listServerFiles).not.toHaveBeenCalled()
   })
 })
 
@@ -377,15 +441,14 @@ describe('beside the project’s own hits', () => {
     expect(screen.getAllByTestId('server-entry-file')).toHaveLength(19)
   })
 
-  it('has the copy on the row only for a file that another program opens', async () => {
+  it('copies from the menu of a row, whatever program opens the file', async () => {
     const drawing = `${AT}/Lindengasse_Einreichung.dwg`
     api.listServerFiles.mockResolvedValue(listing(PLANS.filter(({ path }) => path === EG || path === drawing)))
     api.fileIntoProject.mockResolvedValue({ files: [kept(drawing)] })
     search('lindengasse')
     await screen.findByTestId('server-entries')
-    expect(within(rowOf(EG)).queryByTestId('server-file-keep')).toBeNull()
-    await userEvent.click(within(rowOf(drawing)).getByTestId('server-file-keep'))
-    expect(api.fileIntoProject).toHaveBeenCalledWith(PROJECT, { paths: [drawing] })
+    await chooses(rowOf(drawing), 'Copy into the project')
+    expect(api.fileIntoProject).toHaveBeenCalledWith(PROJECT, { paths: [drawing], sameName: 'ask' })
     expect(await within(rowOf(drawing)).findByTestId('server-file-in-project')).toBeVisible()
   })
 

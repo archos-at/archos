@@ -30,7 +30,7 @@ const CELL = 'h-12 px-2 py-1'
 const CHECK_CELL = 'w-10 px-1! py-1'
 const SIZE_CELL = 'hidden w-28 px-2! text-right text-xs text-muted-foreground tabular-nums @xl:table-cell'
 const DATE_CELL = 'hidden w-36 px-2! text-xs text-muted-foreground tabular-nums @2xl:table-cell'
-const STANDING_CELL = 'hidden w-36 px-1! py-1 @xl:table-cell'
+const STANDING_CELL = 'hidden w-44 px-1! py-1 @xl:table-cell'
 const ACTIONS_CELL = 'w-12 px-1! py-1 text-right'
 const COVER = cn('absolute inset-0 rounded-control', FOCUS_RING)
 
@@ -231,10 +231,6 @@ function FileEntry({ projectId, entry, foundIn, standing, choice, onOpen, onDown
           <Button type="button" variant="secondary" size="sm" className="px-2" loading={running} onClick={keep} aria-label={t('place.keepNewer', { name })} title={t('place.keepNewer', { name })} data-attr="server-file-keep-newer" data-testid="server-file-keep-newer">
             {t('place.newer')}
           </Button>
-        ) : keep && !here && !choice ? (
-          <Button type="button" variant="ghost" size="icon-sm" className="text-muted-foreground" loading={running} onClick={keep} aria-label={t('place.keepNamed', { name })} title={t('place.keep')} data-attr="server-file-keep" data-testid="server-file-keep">
-            {!running && <FolderInput aria-hidden />}
-          </Button>
         ) : (
           documentHref && (
             <Button asChild variant="ghost" size="sm" className="text-muted-foreground max-w-full min-w-0 gap-1.5 px-2 text-xs font-normal" data-attr="server-file-in-project">
@@ -247,27 +243,20 @@ function FileEntry({ projectId, entry, foundIn, standing, choice, onOpen, onDown
         )}
       </TableCell>
       <TableCell className={ACTIONS_CELL}>
-        <div className="hidden @xl:block">
-          <Button type="button" variant="ghost" size="icon-sm" className={cn('text-muted-foreground', ROW_REVEAL)} onClick={onDownload} aria-label={t('place.downloadNamed', { name })} title={t('place.download')} data-attr="server-file-download" data-testid="server-file-download">
-            <Download aria-hidden />
-          </Button>
-        </div>
-        <div className="@xl:hidden">
-          <ActionMenu
-            mode="dropdown"
-            subject={name}
-            entries={[
-              ...(keep ? [{ type: 'item' as const, id: 'keep', label: t(inProject ? 'place.newer' : 'place.keep'), icon: FolderInput, onSelect: keep, attr: 'server-file-keep' }] : []),
-              ...(documentHref ? [{ type: 'item' as const, id: 'in-project', label: t('place.openInProject', { name }), icon: Check, href: documentHref, attr: 'server-file-in-project' }] : []),
-              { type: 'item', id: 'download', label: t('place.download'), icon: Download, onSelect: onDownload, attr: 'server-file-download' },
-            ]}
-            trigger={
-              <Button variant="ghost" size="icon-sm" className="text-muted-foreground" loading={running} aria-label={t('place.folderMenu', { name })} data-attr="server-file-menu" data-testid="server-file-menu">
-                {!running && <Ellipsis aria-hidden />}
-              </Button>
-            }
-          />
-        </div>
+        <ActionMenu
+          mode="dropdown"
+          subject={name}
+          entries={[
+            ...(keep ? [{ type: 'item' as const, id: 'keep', label: t(inProject ? 'place.newer' : 'place.keep'), icon: FolderInput, onSelect: keep, attr: 'server-file-keep' }] : []),
+            ...(documentHref ? [{ type: 'item' as const, id: 'in-project', label: t('place.openInProject', { name }), icon: Check, href: documentHref, attr: 'server-file-in-project' }] : []),
+            { type: 'item', id: 'download', label: t('place.download'), icon: Download, onSelect: onDownload, attr: 'server-file-download' },
+          ]}
+          trigger={
+            <Button variant="ghost" size="icon-sm" className="text-muted-foreground" loading={running} aria-label={t('place.folderMenu', { name })} data-attr="server-file-menu" data-testid="server-file-menu">
+              {!running && <Ellipsis aria-hidden />}
+            </Button>
+          }
+        />
       </TableCell>
     </TableRow>
   )

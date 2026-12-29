@@ -24,6 +24,7 @@ import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
 import { ModelCopyNote } from './model-copy-note'
 import { isModelRead } from '../lib/in-flight-wording'
 import { DocumentVersionStateBadge } from './document-version-badge'
+import { NewerOnServerBadge, useNewerOnServer } from './newer-on-server'
 import { RevisionCount, OlderRevisionBadge, UnconfirmedNewerBadge, hasUnconfirmedNewer, isOlderRevisionEntry } from './revision-badge'
 import { revisionCount } from '../lib/revision-chain'
 import { documentBadgeState } from '../lib/document-lifecycle'
@@ -184,6 +185,7 @@ export const FileCard = memo(function FileCard({
   onWhere,
 }: FileCardProps) {
   const t = useTranslations(filesCopy)
+  const newerOnServer = useNewerOnServer(file.id)
   const name = listedFileName(file)
   const thread = Boolean(file.mailThread)
   const threadLabel = useMailThreadKindLabel()
@@ -300,6 +302,10 @@ export const FileCard = memo(function FileCard({
             ) : isOlderRevisionEntry(file) ? (
               <div className="mt-1 flex min-h-5 flex-wrap items-center gap-1.5">
                 <OlderRevisionBadge file={file} />
+              </div>
+            ) : newerOnServer ? (
+              <div className="mt-1 flex min-h-5 flex-wrap items-center gap-1.5">
+                <NewerOnServerBadge newer={newerOnServer} className="max-w-full truncate" />
               </div>
             ) : hasUnconfirmedNewer(file) ? (
               <div className="mt-1 flex min-h-5 flex-wrap items-center gap-1.5">
