@@ -24,13 +24,14 @@ import { codeHashOf, serverTokens } from './credential'
 import { lostCall, notConnected } from './errors'
 import { callTopic, serverTopic, tellOffice, wake } from './live'
 import { currentOffer, offeredUpdate, openInstaller, withCodeInName } from './release'
-import { exchangeCode, findOpenCode, findServerBySelector, isConnected, officeOfCode, officeOfSelector, recordSync, signOff, stillConnected } from './server-repository'
+import { exchangeCode, findOpenCode, findServerBySelector, isConnected, isUsedCode, officeOfCode, officeOfSelector, recordSync, signOff, stillConnected } from './server-repository'
 import { outageOver, tellWhenReadThrough } from './standing-notices'
-import { toolInputSchemas, toolResultSchemas, type CallResult, type ConnectRequest, type ConnectResponse, type FileServerInvitation, type OfficeResponse, type SyncRequest, type SyncResponse } from './wire'
+import { LINK_USED, toolInputSchemas, toolResultSchemas, type CallResult, type ConnectRequest, type ConnectResponse, type FileServerInvitation, type OfficeResponse, type SyncRequest, type SyncResponse } from './wire'
 
 const FILE_TYPE = 'application/octet-stream'
 
 const codeUsedUp = () => new UnauthorizedError('This code is used up, too old or mistyped. Make a new one.')
+const linkUsed = () => new ConflictError('A server was connected with this link.', { reason: LINK_USED })
 const notJustNow = () => new ServiceUnavailableError('The code could not be checked just now. Try again shortly.')
 const nobodyWaits = () => new NotFoundError('Nobody waits for this call any more.')
 
@@ -63,6 +64,12 @@ async function openCode(typed: string, now: Date): Promise<{ codeHash: string; o
   return { codeHash, organizationId, expiresAt: made.expiresAt, administrator: await administratorOf(organizationId, made.createdBy) }
 }
 
+async function wasUsed(typed: string): Promise<boolean> {
+  const codeHash = codeHashOf(typed)
+  const organizationId = codeHash && (await officeOfCode(codeHash))
+  return organizationId ? isUsedCode(organizationId, codeHash) : false
+}
+
 /** Whoever holds a code reads whose it is before anything connects. The code stays as good as it was. */
 export async function whoseCode(request: Request, now = new Date()): Promise<OfficeResponse> {
   const { administrator } = await openCode(bearerOf(request), now)
@@ -71,7 +78,9 @@ export async function whoseCode(request: Request, now = new Date()): Promise<Off
 }
 
 export async function invitationOf(request: Request, now = new Date()): Promise<FileServerInvitation> {
-  const { expiresAt, administrator } = await openCode(bearerOf(request), now)
+  const code = bearerOf(request)
+  if (await wasUsed(code)) throw linkUsed()
+  const { expiresAt, administrator } = await openCode(code, now)
   const { organizationName, name, email } = administrator
   if (!organizationName || !email) throw notJustNow()
   const { installers, containerImage } = await currentOffer()

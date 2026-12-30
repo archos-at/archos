@@ -24,8 +24,10 @@ export function installLine(system: FileServerPlatform, script: NonNullable<File
   return `curl -fsSLO '${url}' && echo '${sha256}  ${file}' | ${SHA256_CHECK[system]} && sudo sh ${file} --code ${code} --workspace ${workspace}`
 }
 
-/** The machine the person sits at where it can open the program, otherwise Windows: that is what most offices' servers run. */
+/** The machine the person sits at where it can open the program, otherwise Windows: that is what most offices' servers run. Nobody draws on Linux, so a browser there stands on the server, program to open or not. */
 export function likelyServer(userAgent: string, installers: readonly FileServerInstaller[]): FileServerInstaller | null {
+  const linux = /Linux|X11/.test(userAgent) && !/Android|CrOS/.test(userAgent) ? installers.find(({ system }) => system === 'linux') : undefined
+  if (linux) return linux
   const opens = installers.filter(({ href }) => href !== null)
   const own = /Mac OS X|Macintosh/.test(userAgent) && !/iPhone|iPad/.test(userAgent) ? 'macos' : 'windows'
   return opens.find(({ system }) => system === own) ?? opens[0] ?? null

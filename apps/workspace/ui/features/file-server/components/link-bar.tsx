@@ -15,7 +15,7 @@ import { isExisting, projectsToMake, type ExistingProject, type LinkToMake } fro
 
 const Bar = ({ children, ...props }: { children: ReactNode; 'data-testid': string }): JSX.Element => (
   <div
-    className="bg-card scroll-edge-bottom sticky bottom-0 z-20 -mx-6 -mb-5 flex flex-col gap-x-4 gap-y-3 rounded-b-surface px-6 py-3 sm:flex-row sm:items-center sm:justify-end"
+    className="bg-card scroll-edge-bottom sticky bottom-0 z-20 -mx-6 -mb-5 flex flex-col gap-x-4 gap-y-3 rounded-b-surface px-6 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end"
     {...props}
   >
     {children}
@@ -31,7 +31,7 @@ export function LinkBar({ links, linking, onLink }: { links: readonly LinkToMake
   const label = [...(fresh > 0 ? [t('matching.make', { count: fresh, formatted: count(fresh) })] : []), ...(known > 0 ? [t('matching.link', { count: known, formatted: count(known) })] : [])].join(', ')
   return (
     <Bar data-testid="file-server-link-bar">
-      {fresh > 0 && <p className="text-muted-foreground min-w-0 flex-1 text-sm text-pretty">{t('matching.whoSees', { count: fresh })}</p>}
+      {fresh > 0 && <p className="text-muted-foreground min-w-0 grow text-sm sm:basis-72 text-pretty">{t('matching.whoSees', { count: fresh })}</p>}
       <BusyButton
         type="button"
         className="shrink-0"
@@ -63,7 +63,7 @@ export function ReadyBar({ ready: { project, others }, undoing, onUndo }: { read
   useEffect(() => next.current?.focus({ preventScroll: true }), [])
   return (
     <Bar data-testid="file-server-ready">
-      <p className="arrives flex min-w-0 flex-1 items-start gap-2 text-sm text-pretty" role="status">
+      <p className="arrives flex min-w-0 grow items-start sm:basis-full gap-2 text-sm text-pretty" role="status">
         <Check className="text-success mt-0.5 size-4 shrink-0" aria-hidden />
         <span className="min-w-0">
           <span className="font-medium [overflow-wrap:anywhere]">{t('matching.ready', { project: project.name })}</span>

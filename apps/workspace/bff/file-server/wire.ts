@@ -303,6 +303,8 @@ export interface FileServerInvitation extends FileServerOffer {
   expiresAt: string
 }
 
+export const LINK_USED = 'link_used'
+
 export interface OpenInvitation {
   id: string
   madeBy: string | null
