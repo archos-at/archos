@@ -27,9 +27,8 @@ const folderKeyOf = ({ place: { mounted, below } }: Copied): string => JSON.stri
 
 function newerOf({ kept, document, place }: Copied, beside: readonly ServerCopy[], held: readonly Held[]): ServerCopy | null {
   const itself = beside.find(({ place: { below } }) => spelled(below) === spelled(place.below))
-  if (!itself) return null
-  if (stateOf({ kept, document, held }, { ...itself, sha256: null }) === 'newer') return itself
-  return nextIndexAmong(lastNameOf(place.below), itself.modified, beside, lastNameOf)
+  if (itself && stateOf({ kept, document, held }, { ...itself, sha256: null }) === 'newer') return itself
+  return nextIndexAmong(lastNameOf(place.below), itself?.modified ?? kept.modifiedAt, beside, lastNameOf)
 }
 
 /** The documents of a project whose file on the office's server has a newer state, or its next index beside it. A look at the folders they came from tells, and no file is opened for it. */
@@ -63,7 +62,7 @@ export async function newerOnServer(session: AuthorizedSession, projectId: strin
   const free = new Set(await unclaimed(session, projectId, others))
   return all.flatMap(({ copied, newer }) =>
     newer.path === copied.kept.path || free.has(newer)
-      ? [{ documentId: copied.document.id, path: mountPath(newer.place.mounted.name, newer.place.below), modified: newer.modified.toISOString() }]
+      ? [{ documentId: copied.document.id, name: copied.document.filename, path: mountPath(newer.place.mounted.name, newer.place.below), modified: newer.modified.toISOString(), isNextIndex: newer.path !== copied.kept.path }]
       : []
   )
 }

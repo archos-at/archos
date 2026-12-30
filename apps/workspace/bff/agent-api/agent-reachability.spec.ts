@@ -61,6 +61,10 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'ui-state',
     reason: 'the person’s own look into the office’s server; an agent asks the same service with files-browse and a path under /server/',
   },
+  'GET /api/projects/[id]/server-files/destination': {
+    category: 'ui-state',
+    reason: 'names the folder a copy will go into before the person presses the button; an agent reads `filedIn` in the answer of document-upload `as: server`, which picks the same folder',
+  },
   'POST /api/projects/[id]/server-files/newer': {
     category: 'ui-state',
     reason: 'the mark on the documents of an open list whose file on the office’s server is newer; an agent sees the same on each row of files-browse there, and in document-get `view: status`',

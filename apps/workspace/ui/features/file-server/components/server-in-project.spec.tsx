@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/mocks/server'
 import { act, render, screen, waitFor, within } from '@/test-utils'
 
 const api = vi.hoisted(() => ({
@@ -13,7 +15,11 @@ const api = vi.hoisted(() => ({
   fileIntoProject: vi.fn(),
   findServerFile: vi.fn(),
   copyOfServerFile: vi.fn(),
+  askFilingPlace: vi.fn(),
+  listServerFilesBelow: vi.fn(),
 }))
+const bin = vi.hoisted(() => ({ startDocumentBinRun: vi.fn(), fetchDocumentBinRun: vi.fn() }))
+vi.mock('@/lib/projects/document-bin-runs/client', () => bin)
 const nav = vi.hoisted(() => ({ pathname: '', search: '', push: vi.fn() }))
 const downloadFetched = vi.hoisted(() => vi.fn())
 vi.mock('@/adapters/api/file-server-client', () => ({ ...api, serverFileHref: (project: string, path: string) => `/api/projects/${project}/server-files/content?path=${encodeURIComponent(path)}`, serverFileShownHref: (project: string, path: string) => `/api/projects/${project}/server-files/content?path=${encodeURIComponent(path)}&viewer=1` }))
@@ -29,7 +35,7 @@ vi.mock('@/features/knowledge/file-preview', () => ({
       </div>
     ),
 }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), loading: vi.fn(() => 'progress'), dismiss: vi.fn(), getToasts: () => [] } }))
 vi.mock('@/lib/browser-download', async (original) => ({ ...(await original<object>()), downloadFetched }))
 
 import { toast } from 'sonner'
@@ -88,6 +94,7 @@ beforeEach(() => {
   api.copyOfServerFile.mockResolvedValue(null)
   api.listServerFiles.mockResolvedValue(listing(PLANS))
   downloadFetched.mockResolvedValue({ saved: true })
+  api.askFilingPlace.mockResolvedValue({ folderId: 'f-plans', path: '02 Pläne', isNew: false })
 })
 
 describe('among the project’s files', () => {
@@ -346,7 +353,7 @@ describe('in a folder of the server', () => {
 
   it('copies several at once, and names the ones that did not work', async () => {
     api.fileIntoProject.mockImplementation((_project: string, { paths }: { paths: string[] }) =>
-      Promise.resolve({ files: paths.map((path, at) => (at === 0 ? kept(path, { status: 'failed', documentId: null }) : kept(path))) })
+      Promise.resolve({ files: paths.map((path, at) => (at === 0 ? kept(path, { status: 'failed', documentId: null, problem: 'too_large' }) : kept(path))) })
     )
     browse(AT)
     await screen.findByTestId('server-entries')
@@ -355,7 +362,7 @@ describe('in a folder of the server', () => {
     expect(screen.getByTestId('server-selection-bar')).toHaveTextContent('6 selected')
     await userEvent.click(screen.getByTestId('server-selection-keep'))
     await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('could not be copied'), expect.anything()))
-    expect(within(rowOf(EG)).getByRole('alert')).toBeVisible()
+    expect(within(rowOf(EG)).getByRole('alert')).toHaveTextContent('it is too large')
     expect(api.fileIntoProject.mock.calls[0][1].paths).toHaveLength(6)
   })
 
@@ -390,12 +397,88 @@ describe('in a folder of the server', () => {
     expect(within(rowOf(EG)).queryByRole('alert')).toBeNull()
   })
 
+  it('says before the copying where it goes, and afterwards where it is', async () => {
+    api.askFilingPlace.mockResolvedValue({ folderId: null, path: '02 Pläne', isNew: true })
+    api.fileIntoProject.mockResolvedValue({ files: [kept(EG, { filedIn: { folderId: 'f-plans', path: '02 Pläne', isNew: true }, sameAs: { documentId: 'document-9', name: 'EG alt.pdf' } })] })
+    browse(AT)
+    await screen.findByTestId('server-entries')
+    await userEvent.click(within(rowOf(EG)).getByTestId('server-select'))
+    expect(await screen.findByTestId('server-goes-into')).toHaveTextContent('Goes into “02 Pläne”, a new folder')
+    expect(api.askFilingPlace).toHaveBeenCalledWith(PROJECT, AT, expect.anything())
+    await userEvent.click(screen.getByTestId('server-selection-keep'))
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ description: 'In the new folder “02 Pläne”. Nothing changed on the server. The project already had the same file, as “EG alt.pdf”.' }))
+    )
+  })
+
+  it('takes a copy back, and offers it for copying again', async () => {
+    api.fileIntoProject.mockResolvedValue({ files: [kept(EG)] })
+    bin.startDocumentBinRun.mockResolvedValue({ id: 'run', status: 'binned', binned: ['document-1'] })
+    browse(AT)
+    await screen.findByTestId('server-entries')
+    await chooses(rowOf(EG), 'Copy into the project')
+    await within(rowOf(EG)).findByTestId('server-file-in-project')
+    const { action } = vi.mocked(toast.success).mock.calls[0][1] as { action: { label: string; onClick: () => void } }
+    expect(action.label).toBe('Undo')
+    act(() => action.onClick())
+    await waitFor(() => expect(within(rowOf(EG)).queryByTestId('server-file-in-project')).toBeNull())
+    expect(bin.startDocumentBinRun).toHaveBeenCalledExactlyOnceWith(['document-1'])
+    expect(toast.success).toHaveBeenLastCalledWith('The copy of EP_Grundriss_EG_1-100_Index-C.pdf is in the bin.')
+  })
+
+  it('offers no undo for what the project had before', async () => {
+    api.fileIntoProject.mockResolvedValue({ files: [kept(EG, { status: 'already_there' })] })
+    browse(AT)
+    await screen.findByTestId('server-entries')
+    await chooses(rowOf(EG), 'Copy into the project')
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: expect.objectContaining({ label: 'Show' }) })))
+  })
+
+  it('copies into another folder when somebody picks one', async () => {
+    server.use(http.get('/api/projects/:projectId/folders', () => HttpResponse.json({ folders: [{ id: 'f-permit', parentId: null, name: 'Einreichung', path: 'Einreichung', access: 'write' }, { id: 'f-closed', parentId: null, name: 'Verträge', path: 'Verträge', access: 'read' }], rootAccess: 'write' })))
+    api.fileIntoProject.mockResolvedValue({ files: [kept(EG)] })
+    browse(AT)
+    await screen.findByTestId('server-entries')
+    await chooses(rowOf(EG), 'Copy into another folder …')
+    expect(await screen.findByTestId('folder-picker-f-closed')).toBeDisabled()
+    await userEvent.click(screen.getByTestId('folder-picker-f-permit'))
+    expect(api.fileIntoProject).toHaveBeenCalledExactlyOnceWith(PROJECT, { paths: [EG], sameName: 'ask', folderId: 'f-permit' })
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ description: expect.stringContaining('“Einreichung”') })))
+  })
+
+  it('copies a whole folder a few files at a time, without those that are there', async () => {
+    const inside = Array.from({ length: 14 }, (_, at) => ({ path: `${AT}/_alt/${at}.pdf`, kind: 'file' as const, size: 1, ...(at < 2 ? { in_project: { document_id: `d${at}`, newer: at === 1 } } : {}) }))
+    api.listServerFilesBelow.mockResolvedValue(listing(inside))
+    api.fileIntoProject.mockImplementation((_project: string, { paths }: { paths: string[] }) => Promise.resolve({ files: paths.map((path) => kept(path)) }))
+    browse(AT)
+    await screen.findByTestId('server-entries')
+    await userEvent.click(within(rowOf(`${AT}/_alt`)).getByTestId('server-entry-folder-menu'))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Copy all its files into the project' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('13 copies are now in the project.', expect.anything()))
+    expect(api.fileIntoProject.mock.calls.map(([, { paths }]) => paths.length)).toEqual([10, 3])
+    expect(toast.loading).toHaveBeenCalledWith('Copying 10 of 13 …', { id: 'progress' })
+    expect(toast.dismiss).toHaveBeenCalledWith('progress')
+  })
+
+  it.each([
+    ['is too much for one go', listing([], { total: 460, complete: false }), 'error', /holds 460 files, and 200 can be copied at a time/],
+    ['is there already', listing([{ path: `${AT}/_alt/1.pdf`, kind: 'file', in_project: { document_id: 'd1', newer: false } }]), 'success', /already in the project/],
+  ] as const)('copies nothing of a folder that %s, and says so', async (_, answer, tone, words) => {
+    api.listServerFilesBelow.mockResolvedValue(answer)
+    browse(AT)
+    await screen.findByTestId('server-entries')
+    await userEvent.click(within(rowOf(`${AT}/_alt`)).getByTestId('server-entry-folder-menu'))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Copy all its files into the project' }))
+    await waitFor(() => expect(toast[tone]).toHaveBeenCalledWith(expect.stringMatching(words)))
+    expect(api.fileIntoProject).not.toHaveBeenCalled()
+  })
+
   it('selects no more than can be copied at once', async () => {
-    api.listServerFiles.mockResolvedValue(listing(Array.from({ length: 60 }, (_, at) => ({ path: `${AT}/${at}.pdf`, kind: 'file' as const, size: 1 }))))
+    api.listServerFiles.mockResolvedValue(listing(Array.from({ length: 210 }, (_, at) => ({ path: `${AT}/${at}.pdf`, kind: 'file' as const, size: 1 }))))
     browse(AT)
     await userEvent.click(await screen.findByTestId('server-select-all'))
-    expect(screen.getByTestId('server-selection-bar')).toHaveTextContent('50 selected')
-    expect(within(rowOf(`${AT}/55.pdf`)).getByTestId('server-select')).toBeDisabled()
+    expect(screen.getByTestId('server-selection-bar')).toHaveTextContent('200 selected')
+    expect(within(rowOf(`${AT}/205.pdf`)).getByTestId('server-select')).toBeDisabled()
   })
 
   it('downloads a file, and says so when that did not work', async () => {
@@ -477,6 +560,7 @@ describe('beside the project’s own hits', () => {
     search('eg')
     await waitFor(() => expect(screen.getAllByTestId('server-entry-file')).toHaveLength(5))
     expect(api.listServerFiles).toHaveBeenCalledWith(PROJECT, expect.objectContaining({ path: '/server/', nameContains: 'eg' }), expect.anything())
+    expect(screen.getByTestId('server-search-ask')).toHaveAttribute('href', expect.stringContaining('eg'))
     await userEvent.click(screen.getByRole('button', { name: 'Show all 19' }))
     expect(screen.getAllByTestId('server-entry-file')).toHaveLength(19)
   })

@@ -18,7 +18,7 @@ beforeEach(() => vi.clearAllMocks())
 
 describe('POST /api/projects/[id]/server-files/newer', () => {
   it('names the documents with something newer on the server, as the person sees them', async () => {
-    const documents = [{ documentId: 'd1', path: '/server/2024_017 Lindengasse/S-101_E.pdf', modified: '2026-12-21T08:00:00.000Z' }]
+    const documents = [{ documentId: 'd1', name: 'S-101_D.pdf', path: '/server/2024_017 Lindengasse/S-101_E.pdf', modified: '2026-12-21T08:00:00.000Z', isNextIndex: true }]
     vi.mocked(newerOnServer).mockResolvedValue(documents)
     const response = await ask()
     expect(response.status).toBe(200)

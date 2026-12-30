@@ -19,7 +19,7 @@ export const fileServerOperations = [
     domain: 'documents',
     summary: 'Copy files of the office’s server into the project',
     description:
-      'Copies files of the office’s own server into the project, by the `/server/…` paths files-browse printed, optionally into `folderId`. ' +
+      'Copies files of the office’s own server into the project, by the `/server/…` paths files-browse printed. Without `folderId` each goes into the folder of the project that matches its folder on the server, made when missing; `filedIn` says which. ' +
       'A file of the same name that lies elsewhere now becomes the next version of `documentId` (one path); a new index under another name is copied without it. ' +
       'Only when the person wants the file in the project; an answer needs no copy. More than ten: first show the person the list, each file with its reason, and send `confirmed: true` after their yes. ' +
       'Offers, price lists, contracts, fees, wages and personnel files only when they ask for that very file. The server keeps its files as they are. Answers per file `status`: `kept`, ' +

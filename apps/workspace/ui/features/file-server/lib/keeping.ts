@@ -1,5 +1,6 @@
 import type { ServerEntry } from '@/adapters/api/file-server-client'
 import type { InProject, KeptFile, KeptStatus } from '@/lib/file-server/wire'
+import { lastStep } from './address'
 
 export type KeptByStatus = Record<Exclude<KeptStatus, 'name_taken'>, readonly KeptFile[]>
 
@@ -25,10 +26,72 @@ export function toldOf(files: readonly KeptFile[], say: (sentence: KeptSentence,
   }).join(' ')
 }
 
+const ASKED_TOGETHER = 10
+
+export const notCopied = (path: string): KeptFile => ({ path, status: 'failed', documentId: null, name: lastStep(path) })
+
+export async function keptInTurn(paths: readonly string[], copy: (paths: string[]) => Promise<readonly KeptFile[]>, told: (files: readonly KeptFile[]) => void): Promise<KeptFile[]> {
+  const files: KeptFile[] = []
+  for (let from = 0; from < paths.length; from += ASKED_TOGETHER) {
+    try {
+      const some = await copy(paths.slice(from, from + ASKED_TOGETHER))
+      files.push(...some)
+      told(some)
+    } catch (error) {
+      if (from === 0) throw error
+      const left = paths.slice(from).map(notCopied)
+      told(left)
+      return [...files, ...left]
+    }
+  }
+  return files
+}
+
+export const goesInSteps = (count: number): boolean => count > ASKED_TOGETHER
+
+export type Whereabouts = { at: 'top' } | { at: 'folder' | 'newFolder'; folder: string } | { at: 'several'; count: number }
+
+export function whereaboutsOf(files: readonly KeptFile[], chosen?: string): Whereabouts | null {
+  const kept = byStatus(files).kept
+  if (kept.length === 0) return null
+  if (chosen !== undefined) return { at: 'folder', folder: chosen }
+  const places = new Map(kept.flatMap(({ filedIn }) => (filedIn ? [[filedIn.path, filedIn] as const] : [])))
+  if (places.size > 1) return { at: 'several', count: places.size }
+  const [only] = places.values()
+  if (!only) return null
+  return only.folderId === null ? { at: 'top' } : { at: only.isNew ? 'newFolder' : 'folder', folder: only.path }
+}
+
+const PROBLEMS = {
+  too_large: 'tooLarge',
+  FILE_TOO_LARGE: 'tooLarge',
+  empty: 'empty',
+  unreadable: 'unreadable',
+  changed: 'changed',
+  not_found: 'notFound',
+  server_away: 'away',
+  folder_unreachable: 'away',
+  unreachable: 'away',
+  timeout: 'away',
+  STORAGE_QUOTA_EXCEEDED: 'full',
+  file_type: 'type',
+} as const
+
+export type ProblemWord = (typeof PROBLEMS)[keyof typeof PROBLEMS] | 'other'
+
+export const problemWord = (problem: string | undefined): ProblemWord => (problem !== undefined && Object.hasOwn(PROBLEMS, problem) ? PROBLEMS[problem as keyof typeof PROBLEMS] : 'other')
+
+export interface ChosenFolder {
+  folderId: string | null
+  label: string
+}
+
 export interface Keeping {
   running: ReadonlySet<string>
   results: ReadonlyMap<string, Filed>
-  keep: (entries: readonly ServerEntry[]) => Promise<void>
+  keep: (entries: readonly ServerEntry[], into?: ChosenFolder) => Promise<void>
+  keepFolder: (path: string) => Promise<void>
+  chooseFor: (entries: readonly ServerEntry[]) => void
 }
 
 /** What this page filed, with the state of the file it was then. */
@@ -36,20 +99,24 @@ export interface Filed {
   file: KeptFile
   size?: number
   modified?: string
+  undone?: boolean
 }
 
 const sameState = (entry: ServerEntry, filed: Filed): boolean => entry.size === filed.size && entry.modified === filed.modified
 
 /** Where a file stands in the project: as this page filed it, until the server has another state of it. */
-export const inProjectNow = (entry: ServerEntry, filed: Filed | undefined): InProject | null =>
-  filed?.file.documentId && sameState(entry, filed) ? { document_id: filed.file.documentId, newer: false } : (entry.in_project ?? null)
+export const inProjectNow = (entry: ServerEntry, filed: Filed | undefined): InProject | null => {
+  if (filed?.undone) return entry.in_project?.document_id === filed.file.documentId ? null : (entry.in_project ?? null)
+  return filed?.file.documentId && sameState(entry, filed) ? { document_id: filed.file.documentId, newer: false } : (entry.in_project ?? null)
+}
 
 export interface Standing {
   inProject: InProject | null
   running: boolean
-  failed: boolean
+  problem: ProblemWord | null
   /** Files it, or its newer state. Null where there is nothing to file, or for who may not. */
   keep: (() => void) | null
+  keepElsewhere: (() => void) | null
 }
 
 export function standingOf(entry: ServerEntry, keeping: Keeping | null): Standing {
@@ -59,7 +126,8 @@ export function standingOf(entry: ServerEntry, keeping: Keeping | null): Standin
   return {
     inProject,
     running,
-    failed: !running && filed?.file.status === 'failed' && sameState(entry, filed),
+    problem: !running && filed?.file.status === 'failed' && sameState(entry, filed) ? problemWord(filed.file.problem) : null,
     keep: keeping && (inProject === null || inProject.newer) ? () => void keeping.keep([entry]) : null,
+    keepElsewhere: keeping && inProject === null ? () => keeping.chooseFor([entry]) : null,
   }
 }
