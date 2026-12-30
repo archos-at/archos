@@ -62,6 +62,7 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
     <div
       className={cn('@container flex min-h-0 min-w-0 flex-1 flex-col', REPLAY_BLOCK_CLASS, className)}
       onKeyDown={onKeyDown}
+      data-pdf-viewer=""
     >
       <InsetStage className={cn('flex min-h-0 flex-1 flex-row', bleed && 'phone:rounded-none phone:border-0')}>
         {/* A rail of one thumbnail is a 150px column that says „1". */}
@@ -100,7 +101,7 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
             aria-label={title}
             aria-keyshortcuts="Plus - Control+0 Meta+0 Control+F Meta+F"
             className={cn(
-              'isolate flex min-h-0 w-full flex-1 flex-col touch-pan-x touch-pan-y overflow-auto overscroll-contain px-3 pt-4 pb-16 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset',
+              'isolate flex min-h-0 w-full flex-1 flex-col touch-pan-x touch-pan-y overflow-auto overscroll-contain px-3 pt-4 pb-16 data-panning:select-none data-panning:**:cursor-grabbing! focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset',
               bleed &&
                 'phone:pt-2 phone:pr-[max(0.25rem,env(safe-area-inset-right))] phone:pl-[max(0.25rem,env(safe-area-inset-left))]',
             )}

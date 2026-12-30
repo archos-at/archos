@@ -97,3 +97,17 @@ export function centeredScroll(
     top: clamp(top, frame.scrollHeight - frame.height),
   }
 }
+
+/** The change a step leads to: from the one in hand, else the first on this page or after it (the last on it or before, going back); past either end it goes round. */
+export function changeBeside(
+  numbered: readonly NumberedRegion[],
+  from: { pinned: number | null; page: number },
+  delta: 1 | -1,
+): number | null {
+  if (numbered.length === 0) return null
+  const at = from.pinned === null ? -1 : numbered.findIndex(({ number }) => number === from.pinned)
+  if (at !== -1) return numbered[(at + delta + numbered.length) % numbered.length]?.number ?? null
+  const near =
+    delta > 0 ? numbered.find(({ region }) => region.page >= from.page) : numbered.findLast(({ region }) => region.page <= from.page)
+  return (near ?? numbered.at(delta > 0 ? 0 : -1))?.number ?? null
+}

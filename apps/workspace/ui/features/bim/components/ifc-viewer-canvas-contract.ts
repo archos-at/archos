@@ -55,6 +55,8 @@ export interface IfcViewerCanvasProps {
   measuring?: boolean
   measurements?: readonly Measured[]
   onMeasure?: (measurement: Measured) => void
+  onMeasureTakenBack?: (id: string | null) => void
+  measureUndoNonce?: number
   onMeasurePending?: (pending: boolean) => void
   walking?: boolean
   onWalkStand?: (standing: boolean) => void
