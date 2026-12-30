@@ -415,6 +415,11 @@ class TestExtractAnswerTransparency:
         assert extract_answer_transparency(SimpleNamespace(citations_removed={})) == {}
         assert extract_answer_transparency(SimpleNamespace(citations_removed="two")) == {}
 
+    def test_files_not_read_survive_the_job_path_too(self) -> None:
+        files = [{"file_name": "Statik.pdf", "reason": "too_large"}]
+        assert extract_answer_transparency(SimpleNamespace(files_not_read=files)) == {"files_not_read": files}
+        assert extract_answer_transparency(SimpleNamespace(files_not_read=None)) == {}
+
 
 class TestTransparencyReachesBothSurfaces:
     @pytest.mark.asyncio

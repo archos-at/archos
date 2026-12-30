@@ -1224,6 +1224,18 @@ export const chat = {
     costCredits: '{value} credits',
     costTokens: '{value} tokens',
     costBreakdown: 'Input {prompt} · output {completion} · of which thinking {reasoning} tokens',
+    filesNotRead: {
+      label: 'Not read, or only in part',
+      reason: {
+        still_reading: 'still being read',
+        unread: 'could not be read',
+        held: 'held back by the content check',
+        too_large: 'too large to open',
+        missing: 'file is missing from storage',
+        not_reached: 'could not be opened just now',
+        pages: '{count, plural, one {1 page not read} other {# pages not read}}',
+      },
+    },
     readSources: {
       label: 'Read, not cited',
       more: '+{count} more',

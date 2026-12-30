@@ -1233,6 +1233,18 @@ export const chat: typeof en.chat = {
     costCredits: '{value} Punkte',
     costTokens: '{value} Tokens',
     costBreakdown: 'Eingabe {prompt} · Ausgabe {completion} · davon Nachdenken {reasoning} Tokens',
+    filesNotRead: {
+      label: 'Nicht oder nur teilweise gelesen',
+      reason: {
+        still_reading: 'wird noch eingelesen',
+        unread: 'ließ sich nicht lesen',
+        held: 'von der Inhaltsprüfung zurückgehalten',
+        too_large: 'zu groß zum Öffnen',
+        missing: 'Datei fehlt im Speicher',
+        not_reached: 'ließ sich gerade nicht öffnen',
+        pages: '{count, plural, one {1 Seite nicht gelesen} other {# Seiten nicht gelesen}}',
+      },
+    },
     readSources: {
       label: 'Gelesen, nicht zitiert',
       more: '+{count} weitere',

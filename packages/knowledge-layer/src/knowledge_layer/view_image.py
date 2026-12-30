@@ -12,6 +12,8 @@ from functools import partial
 from agent.common import bff_http
 from agent.common import file_service
 from agent.common.drawn_document import DrawDocument
+from agent.common.file_access import note_opened
+from agent.common.file_access import note_unopened
 from agent.common.files_contract import PageWords
 from agent.common.image_view_budget import ViewKind
 from agent.common.image_view_budget import note_region_viewed
@@ -306,6 +308,7 @@ async def _located(
     try:
         return await locate(collection, file_name, document_id=document_id, version=version)
     except StoredFileUnavailable as refused:
+        note_unopened(file_name, refused.reason)
         return f"[{tool}] {told_refusal_message(file_name, version, refused.reason)}"
 
 
@@ -343,6 +346,7 @@ async def _uploaded_image(
     if image_bytes is None:
         return f"[{tool}] Could not fetch the stored bytes for '{file_name}' from the file service."
     note_collections_read([collection])
+    note_opened(file_name)
     describe = partial(_image_text, file_name, collection)
     result = await _raster_view(image_bytes, region, limits, describe, f"the image '{file_name}'", tool)
     if not isinstance(result, View):
@@ -423,6 +427,7 @@ async def _stored_page(
         result = await _pdf_view(drawn.pdf, page_number, region, limits, drawn.what, tool)
     if isinstance(result, View):
         note_collections_read([collection])
+        note_opened(file_name)
         version_id = shown.id if shown is not None else stored.version_id
         return replace(result, version_id=version_id, version=shown)
     return result

@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from agent import project_context
+from agent.common.file_access import note_opened
+from agent.common.file_access import noting_unopened
 from agent.common.stored_file import MISSING_FILE_MESSAGE
 from agent.common.stored_file import UNCHECKED_REASONS
 from agent.common.stored_file import StoredFile
@@ -106,6 +108,7 @@ async def load_resolved_sheet(resolved: Resolved, page: int) -> LoadedSheet | st
     except TimeoutError:
         return f"Page {page} of '{resolved.file_name}' takes too long to read; try again shortly."
     note_collections_read([resolved.collection])
+    note_opened(resolved.file_name)
     stored = located.answer.get("calibrations")
     calibrations, unread = from_records(sheet, tuple(stored) if isinstance(stored, list) else ())
     kept_sorting.restore(sheet, located.answer.get("symbolSorting"), sheet_kinds.kept_kinds)
@@ -248,9 +251,10 @@ def _locate(
     version: VersionSelector | None = None,
 ) -> StoredFile:
     try:
-        return locate_stored_file(
-            collection, file_name, headers, document_id=document_id, calibrations_page=page, version=version
-        )
+        with noting_unopened(file_name):
+            return locate_stored_file(
+                collection, file_name, headers, document_id=document_id, calibrations_page=page, version=version
+            )
     except StoredFileUnavailable as exc:
         raise SheetUnavailableError(_REASONS[exc.reason].format(name=file_name)) from exc
 
@@ -265,7 +269,8 @@ def _is_picture(located: StoredFile, file_name: str) -> bool:
 def _read(located: StoredFile, file_name: str) -> bytes:
     form = "original" if _is_picture(located, file_name) else "pdf"
     try:
-        return as_page(read_stored_file(located, MAX_PDF_BYTES, form=form, timeout=READ_TIMEOUT_S))
+        with noting_unopened(file_name):
+            return as_page(read_stored_file(located, MAX_PDF_BYTES, form=form, timeout=READ_TIMEOUT_S))
     except StoredFileUnavailable as exc:
         raise SheetUnavailableError(_REASONS[exc.reason].format(name=file_name)) from exc
 

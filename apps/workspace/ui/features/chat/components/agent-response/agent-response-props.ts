@@ -1,3 +1,4 @@
+import type { FileNotRead } from '@/lib/conversations/files-not-read'
 import type { AnswerCard } from '@/shared/cards/schemas'
 import type { CitationSource } from '../../types'
 import type { AnswerConfidenceCappedReason } from '@/lib/conversations/message-provenance'
@@ -31,6 +32,7 @@ export interface AgentResponseProps {
   lookupFoundNothing?: true
   restsOnRecords?: true
   citationsRemoved?: { count: number; reasons: string[] }
+  filesNotRead?: FileNotRead[]
   readSources?: CitationSource[]
   researchTruncated?: true
   truncationReason?: string
