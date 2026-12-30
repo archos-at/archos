@@ -30,13 +30,21 @@ function DocumentOpening({ file, placeLabel, onClose }: DocumentViewHostProps): 
             className={DOCUMENT_HEADER_ICON}
             onClick={onClose}
             aria-label={t('preview.view.back', { place: placeLabel })}
+            data-testid="document-view-back"
           >
             <ArrowLeft className="size-4" aria-hidden />
           </Button>
         )}
         <h2 className={`${DOCUMENT_HEADER_NAME} flex-1`}>{documentTitle(file)}</h2>
         {!placeLabel && onClose && (
-          <Button variant="ghost" size="icon" className={DOCUMENT_HEADER_ICON} onClick={onClose} aria-label={t('preview.closePreview')}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className={DOCUMENT_HEADER_ICON}
+            onClick={onClose}
+            aria-label={t('preview.closePreview')}
+            data-testid="document-view-close"
+          >
             <X className="size-4" aria-hidden />
           </Button>
         )}

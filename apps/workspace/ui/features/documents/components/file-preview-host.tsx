@@ -469,7 +469,7 @@ export function FilePreviewBridge({ side, children }: { side: string | null | un
   useEffect(() => closePageLeftBehind, [pathname])
   useEffect(followOpenChat, [])
   useEffect(followPages, [])
-  useEffect(() => whenIdle(DocumentView.prefetch), [])
+  useEffect(() => whenIdle(() => void DocumentView.prefetch()), [])
   return (
     <>
       <Suspense fallback={null}>
