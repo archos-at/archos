@@ -1,0 +1,19 @@
+---
+# area: documents
+# date: 2026-12-30
+improvements:
+  - >
+    Hold the wheel button and drag to move a zoomed plan, whatever tool you
+    have in hand, also when you compare two versions.
+  - >
+    A PDF opens again at the page you left it on. A link to a passage still
+    takes you to that passage.
+  - >
+    Go from change to change when you compare two versions, with the two arrows
+    above the list or with J and K. Plus, minus and 0 zoom there too.
+  - >
+    Copy a length or an area you measured on a plan with one click.
+fixes:
+  - >
+    Searching with Ctrl + F and zooming with plus and minus work as soon as a
+    PDF is open. Before, you had to click into the page first.

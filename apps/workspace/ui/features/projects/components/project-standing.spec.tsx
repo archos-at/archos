@@ -4,7 +4,7 @@ import { render, screen } from '@/test-utils'
 import type { ProjectStanding as Standing } from '@/lib/projects/project-standing-types'
 import { ProjectStanding } from './project-standing'
 
-const NOTHING: Standing = { projectId: 'p1', newDocuments: [], moreNew: false, yourPoints: 0 }
+const NOTHING: Standing = { projectId: 'p1', newDocuments: [], moreNew: false, yourPoints: 0, yourOverduePoints: 0 }
 const PLAN = { id: 'd1', name: 'Grundriss EG.pdf' }
 const NOTICE = { id: 'd2', name: 'Bescheid.pdf' }
 
@@ -42,5 +42,12 @@ describe('what is new and open, beside the question field of a project', () => {
       'href',
       '/app/projects/p1/open-points?assignee=me'
     )
+  })
+
+  test('the points say how many are past their date', () => {
+    const { rerender } = render(<ProjectStanding standing={{ ...NOTHING, yourPoints: 3, yourOverduePoints: 1 }} />)
+    expect(screen.getByTestId('standing-points')).toHaveTextContent(/^3 (open points for you, 1 overdue|offene Punkte für Sie, 1 überfällig)$/)
+    rerender(<ProjectStanding standing={{ ...NOTHING, yourPoints: 1 }} />)
+    expect(screen.getByTestId('standing-points')).toHaveTextContent(/^1 (open point for you|offener Punkt für Sie)$/)
   })
 })

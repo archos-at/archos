@@ -172,6 +172,10 @@
     "de": "Ein PDF wird jetzt überall auf dieselbe Weise geöffnet: als zitierte Quelle, als Datei in Files, in der vergrößerten Ansicht und neben dem Chat. Die Seiten liegen auf einer gemeinsamen Fläche, die Bedienelemente befinden sich in einer Leiste am unteren Rand."
   },
   {
+    "en": "A PDF opens again at the page you left it on. A link to a passage still takes you to that passage.",
+    "de": "Ein PDF öffnet sich wieder auf der zuletzt geöffneten Seite. Ein Link zu einer Textstelle führt weiterhin direkt dorthin."
+  },
+  {
     "en": "A PDF page no longer stays white when you open a plan in the preview, in the review view or to add an annotation. You no longer have to resize the window or fit the page again to make it appear.",
     "de": "Eine PDF-Seite bleibt nicht mehr weiß, wenn Sie einen Plan in der Vorschau oder in der Prüfansicht öffnen oder eine Anmerkung hinzufügen. Sie müssen das Fenster nicht mehr skalieren oder die Seite erneut einpassen, damit sie angezeigt wird."
   },
@@ -4672,6 +4676,10 @@
     "de": "Klicken Sie auf eine Textstelle, um das zugehörige Dokument an dieser Stelle zu öffnen; aufgelistet werden nur Dokumente, die Sie öffnen dürfen."
   },
   {
+    "en": "Clicked the wrong corner while measuring a model? Backspace or \"Undo last\" takes back that one click, and the other measurements stay.",
+    "de": "Beim Vermessen eines Modells die falsche Ecke angeklickt? Mit Backspace oder „Letzten Schritt rückgängig“ machen Sie nur diesen Klick rückgängig; die übrigen Messungen bleiben erhalten."
+  },
+  {
     "en": "Clicking a file always opens it; clicking the file that was already open no longer closes it.",
     "de": "Ein Klick auf eine Datei öffnet sie immer; ein Klick auf die schon geöffnete Datei schließt sie nicht mehr."
   },
@@ -4906,6 +4914,10 @@
   {
     "en": "Copied citations now name the point the way Austrian law cites it, as in „OIB-Richtlinie 2, Pkt. 3.5.2“, not only the page it is printed on.",
     "de": "Kopierte Zitate nennen jetzt den Punkt, so wie das österreichische Recht ihn zitiert, etwa „OIB-Richtlinie 2, Pkt. 3.5.2“, und nicht nur die Seite, auf der er gedruckt ist."
+  },
+  {
+    "en": "Copy a length or an area you measured on a plan with one click.",
+    "de": "Kopieren Sie mit einem Klick eine im Plan gemessene Länge oder Fläche."
   },
   {
     "en": "Copying your own message and removing an attached source were impossible on a touch device. Both controls only appeared when a mouse hovered over them, which a phone cannot do, so they were invisible on every tablet and phone.",
@@ -5920,6 +5932,10 @@
     "de": "Verleihen Sie Ihrem Büro oder einem Projekt im Chat einen eigenen Look: Laden Sie Ihren Briefkopf hoch, und ARCHOS übernimmt daraus Farben, Schrift und Seitenlayout und zeigt Ihnen das Ergebnis als Seite, Folie und Tabelle. Sagen Sie, was geändert werden soll, oder übernehmen Sie es mit einem Klick; vorher wird nichts gespeichert."
   },
   {
+    "en": "Go from change to change when you compare two versions, with the two arrows above the list or with J and K. Plus, minus and 0 zoom there too.",
+    "de": "Springen Sie beim Vergleich zweier Versionen mit den beiden Pfeilen über der Liste oder mit J und K von Änderung zu Änderung. Mit Plus, Minus und 0 können Sie dort auch zoomen."
+  },
+  {
     "en": "Going back in the browser after starting a new chat now returns you to the chat you had open. Before, the page could break with „Etwas ist schiefgelaufen“.",
     "de": "Wenn Sie nach dem Start eines neuen Chats im Browser zurückgehen, gelangen Sie jetzt wieder zum zuvor geöffneten Chat. Zuvor konnte dabei die Meldung „Etwas ist schiefgelaufen“ erscheinen."
   },
@@ -5974,6 +5990,10 @@
   {
     "en": "Hold the microphone while you talk and let go to insert, or press Ctrl/⌘ + Shift + Space in the message field; Esc discards a recording.",
     "de": "Halten Sie das Mikrofon beim Sprechen gedrückt und lassen Sie los, um die Aufnahme einzufügen, oder drücken Sie im Nachrichtenfeld Ctrl/⌘ + Shift + Space; mit Esc verwerfen Sie eine Aufnahme."
+  },
+  {
+    "en": "Hold the wheel button and drag to move a zoomed plan, whatever tool you have in hand, also when you compare two versions.",
+    "de": "Halten Sie die Mausradtaste gedrückt und ziehen Sie, um einen vergrößerten Plan zu verschieben – unabhängig davon, welches Werkzeug Sie gerade ausgewählt haben, auch beim Vergleich zweier Versionen."
   },
   {
     "en": "Hovering a file name shows where it comes from, its format, size and page count, its short description and whether Piloti has read it. Only names of documents you actually have become links.",
@@ -8694,6 +8714,10 @@
   {
     "en": "Searching the office's skills and the context files for a word now finds it, also in a skill {productName} has not opened yet.",
     "de": "Bei der Suche nach einem Wort in den Skills des Büros und den Kontextdateien wird das Wort jetzt auch in einem Skill gefunden, den {productName} noch nicht geöffnet hat."
+  },
+  {
+    "en": "Searching with Ctrl + F and zooming with plus and minus work as soon as a PDF is open. Before, you had to click into the page first.",
+    "de": "Die Suche mit Ctrl + F und das Zoomen mit Plus und Minus funktionieren, sobald ein PDF geöffnet ist. Bisher mussten Sie zuerst in die Seite klicken."
   },
   {
     "en": "Searching your files keeps the view you chose, list or cards. In the list, you can sort by relevance, and each row shows the matching passage and its page.",
@@ -12882,6 +12906,10 @@
   {
     "en": "When you have selected several files, dragging one of them now moves all of them into the folder you drop them on, and a right-click on the selection offers to move them all or clear the selection, instead of acting on the one file under the pointer.",
     "de": "Wenn Sie mehrere Dateien ausgewählt haben, verschiebt das Ziehen einer davon nun alle in den Ordner, auf dem Sie sie ablegen. Ein Rechtsklick auf die Auswahl bietet nun an, alle Dateien zu verschieben oder die Auswahl aufzuheben, statt nur die Datei unter dem Mauszeiger zu bearbeiten."
+  },
+  {
+    "en": "When you invite a colleague to the office, you can choose a project and a role for them. The project opens as soon as they join, and their first sign-in leads straight into it.",
+    "de": "Wenn Sie eine Kollegin oder einen Kollegen ins Büro einladen, können Sie ein Projekt und eine Rolle auswählen. Sobald die Person beitritt, öffnet sich das Projekt; beim ersten Login gelangt sie direkt dorthin."
   },
   {
     "en": "When you leave elements out of a change to your Archicad model, its details, its title and the step in Archicad's undo list now name the number of elements that are really changed, for example 7 instead of the 10 first proposed.",

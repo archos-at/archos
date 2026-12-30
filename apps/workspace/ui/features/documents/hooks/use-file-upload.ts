@@ -190,11 +190,8 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
         setError(screenedMessage)
       } else if (validationResult.fileErrors.length > 0) {
         const skippedCount = validationResult.fileErrors.length
-        const uploadingCount = validFiles.length
         setError(
           t('errors.uploadingSkipped', {
-            uploading: uploadingCount,
-            fileLabel: uploadingCount > 1 ? t('errors.filePlural') : t('errors.fileSingular'),
             skipped: skippedCount,
             summary: imageVlmBlocked ? imageVlmMessage : (localizedSummary ?? ''),
           })
