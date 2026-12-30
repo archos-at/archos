@@ -80,6 +80,10 @@
     "de": "In „Mein Gedächtnis“ gibt es „Alle Notizen entfernen“: Nach einer Bestätigung mit der Anzahl der zu löschenden Notizen wird alles, was der Assistent über Sie gespeichert hat, in einem Schritt entfernt."
   },
   {
+    "en": "\"New project\" now opens on top. The project overview used to cover the middle of the form.",
+    "de": "„Neues Projekt“ öffnet sich jetzt oben. Bisher verdeckte die Projektübersicht die Mitte des Formulars."
+  },
+  {
     "en": "\"Nicht mehr als Norm führen\" takes a norm off at once and keeps its file in your folders; \"Rückgängig\" brings it back as it was, with its editions, checks and topic. A norm you bought is read like any other once you confirm it.",
     "de": "„Nicht mehr als Norm führen“ entfernt eine Norm sofort und lässt ihre Datei in Ihren Ordnern; „Rückgängig“ stellt sie mit ihren Ausgaben, Prüfungen und ihrem Thema wieder her. Eine gekaufte Norm können Sie nach der Bestätigung wie jede andere lesen."
   },
@@ -3036,6 +3040,10 @@
     "de": "KI-Clients finden die ARCHOS-Verbindung anhand der Adresse Ihres Workspaces."
   },
   {
+    "en": "ARCHOS asks before it closes a window with text you have not saved, such as a new project, a memory note or feedback.",
+    "de": "ARCHOS fragt Sie, bevor es ein Fenster mit nicht gespeicherten Texten schließt, etwa bei einem neuen Projekt, einer Erinnerungsnotiz oder Feedback."
+  },
+  {
     "en": "ARCHOS can look at the files it makes in a chat again, in project chats and in personal chats. Before, every such look failed, so it handed over slides it had never seen.",
     "de": "ARCHOS kann Dateien, die es in einem Chat erstellt, wieder ansehen – sowohl in Projekt- als auch in persönlichen Chats. Bisher schlug jeder solche Versuch fehl, sodass ARCHOS Präsentationsfolien übergab, die es nie gesehen hatte."
   },
@@ -5094,6 +5102,10 @@
   {
     "en": "Ctrl+Enter, or Cmd+Enter on a Mac, ticks a to-do and opens or closes a toggle.",
     "de": "Mit Ctrl+Enter oder auf dem Mac mit Cmd+Enter haken Sie ein To-do ab und öffnen oder schließen einen Toggle."
+  },
+  {
+    "en": "Ctrl+Enter, or ⌘+Enter on a Mac, saves the text you are writing in a note, a folder description or a decision.",
+    "de": "Mit Ctrl+Enter bzw. ⌘+Enter am Mac speichern Sie den Text, den Sie gerade in einer Notiz, einer Ordnerbeschreibung oder einer Entscheidung eingeben."
   },
   {
     "en": "Ctrl+F (Cmd+F on a Mac) inside a PDF searches the document. It counts the matches and steps through them.",
@@ -11068,6 +11080,10 @@
     "de": "Die Projektübersicht öffnet sich jetzt wie die Suche sofort über der Seite, auf der Sie gerade sind – egal, ob Sie sie über den Header, die Projektauswahl, die Suchpalette, mit G und dann P oder über die Projektliste auf dem Smartphone öffnen. Die Seite darunter bleibt beim Ansehen genau so, wie sie ist, und mit Escape kehren Sie zu ihr zurück."
   },
   {
+    "en": "The project overview opens ready to type, and Enter opens the first match.",
+    "de": "Die Projektübersicht öffnet sich und ist sofort bereit für die Eingabe; mit Enter öffnen Sie den ersten Treffer."
+  },
+  {
     "en": "The project overview shows the five most recent files.",
     "de": "Die Projektübersicht zeigt die fünf neuesten Dateien."
   },
@@ -11118,6 +11134,10 @@
   {
     "en": "The project shows again which documents refer to each other, and names a plan or a report that is cited but missing. Since early December these lists had stayed empty.",
     "de": "Das Projekt zeigt wieder, welche Dokumente aufeinander verweisen, und nennt einen zitierten, aber fehlenden Plan oder Bericht. Seit Anfang Dezember waren diese Listen leer."
+  },
+  {
+    "en": "The project switcher also finds a project by its street, town or client. There and in the lists of people and files, the order of the words and the spelling of umlauts no longer matter: \"Muller Anna\" finds Anna Müller.",
+    "de": "Der Projektumschalter findet Projekte jetzt auch anhand von Straße, Ort oder Auftraggeber. Dort sowie in den Personen- und Dateilisten spielen die Wortreihenfolge und die Schreibweise von Umlauten keine Rolle mehr: „Muller Anna“ findet Anna Müller."
   },
   {
     "en": "The project switcher and the search lists for colleagues, members and addresses now have the same corners as the other menus.",
