@@ -4,7 +4,7 @@ import type { DocumentListRow } from '@/lib/documents/repository'
 import type { FileServerKeptFile } from '@/lib/db/schema/file-servers'
 import { inPool } from '@/lib/utils/in-pool'
 import { documentsSeen } from './in-project'
-import { heldContents, lastKeptIn } from './kept-repository'
+import { heldContents, lastKeptIn, RECOGNISED } from './kept-repository'
 import { lastNameOf, mountPath, parentOf, spelled, type MountPlace } from './mount'
 import { nextIndexAmong } from './next-index'
 import { mountedFor, placeIn, type Mounted } from './reach'
@@ -42,6 +42,7 @@ const shownPath = ({ place: { mounted, below } }: ServerCopy): string => mountPa
 
 export interface NewerCopy {
   kept: FileServerKeptFile
+  keptBy: string
   newer: NewerOnServer
 }
 
@@ -76,6 +77,6 @@ export async function newerCopies(session: AuthorizedSession, projectId: string,
     const follows = next !== null && free.has(next) ? next : null
     const newest = follows ?? changed
     if (!newest) return []
-    return [{ kept, newer: { documentId: document.id, name: document.filename, path: shownPath(newest), modified: newest.modified.toISOString(), isNextIndex: follows !== null, ...(follows && changed ? { changed: shownPath(changed) } : {}) } }]
+    return [{ kept, keptBy: kept.keptBy === RECOGNISED ? document.createdBy : kept.keptBy, newer: { documentId: document.id, name: document.filename, path: shownPath(newest), modified: newest.modified.toISOString(), isNextIndex: follows !== null, ...(follows && changed ? { changed: shownPath(changed) } : {}) } }]
   })
 }

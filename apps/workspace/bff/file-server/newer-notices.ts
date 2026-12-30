@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, eq, gt, inArray, isNotNull, sql } from 'drizzle-orm'
+import { and, eq, gt, isNotNull, sql } from 'drizzle-orm'
 import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import { bestEffort } from '@/lib/best-effort'
 import { getDb } from '@/lib/db'
@@ -43,20 +43,10 @@ const keepersNow = (now: Date): Promise<Keeper[]> =>
 
 const isUntold = ({ kept, newer }: NewerCopy): boolean => kept.toldNewer === null || kept.toldNewer < new Date(newer.modified)
 
-async function createdBy({ organizationId }: Keeper, copies: readonly NewerCopy[]): Promise<Map<string, string>> {
-  const ids = copies.flatMap(({ kept }) => (kept.keptBy === RECOGNISED ? [kept.documentId] : []))
-  if (ids.length === 0) return new Map()
-  const rows = await getDb().select({ id: documents.id, createdBy: documents.createdBy }).from(documents).where(and(eq(documents.organizationId, organizationId), inArray(documents.id, ids)))
-  return new Map(rows.map((row) => [row.id, row.createdBy]))
-}
-
-async function tellKeeper(to: Keeper, now: Date): Promise<void> {
-  const { organizationId, projectId, userId } = to
+async function tellKeeper({ organizationId, projectId, userId }: Keeper, now: Date): Promise<void> {
   const session = await resolvePinnedRequesterSessionStrict({ organizationId, userId, email: null })
   if (!session) return
-  const untold = (await newerCopies(session, projectId)).filter(isUntold)
-  const creators = await createdBy(to, untold)
-  const own = untold.filter(({ kept }) => (creators.get(kept.documentId) ?? kept.keptBy) === userId)
+  const own = (await newerCopies(session, projectId)).filter((copy) => copy.keptBy === userId && isUntold(copy))
   if (own.length === 0) return
   const [project] = await getDb().select({ name: projects.name }).from(projects).where(and(eq(projects.id, projectId), eq(projects.organizationId, organizationId)))
   const anchorId = `${projectId}:${now.toISOString()}`
