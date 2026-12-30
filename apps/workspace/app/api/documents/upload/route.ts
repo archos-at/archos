@@ -1,3 +1,5 @@
+import { bestEffort } from '@/lib/best-effort'
+import { mayBelongTo } from '@/lib/projects/belongs-elsewhere'
 import { apiRoute, parseFormData } from '@/lib/api/handler'
 import { DOCUMENT_UPLOAD_LIMIT } from '@/lib/limits'
 import { BadRequestError, ForbiddenError } from '@/lib/api/errors'
@@ -106,7 +108,12 @@ export const POST = apiRoute(
       uploadId: input.uploadBatchId,
       revisionOf: input.revisionOf,
     })
-    return uploaded
+    if (shelf.kind !== 'project' || uploaded.unchanged || uploaded.skipped || uploaded.replaced || input.revisionOf) return uploaded
+    const { projectId } = shelf
+    const elsewhere = await bestEffort('looking whether a file belongs to another project', () =>
+      mayBelongTo(session, { projectId, folderId: input.folderId, name: file.name, originPath: input.originPath })
+    )
+    return elsewhere ? { ...uploaded, mayBelongTo: elsewhere } : uploaded
   },
   {
     authz: {

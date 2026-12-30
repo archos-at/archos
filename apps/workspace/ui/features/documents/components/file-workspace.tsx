@@ -170,6 +170,7 @@ function ShelfListing({
     isUploading,
     error,
     copyItems,
+    moveToPlace,
     moved,
     shelfUpload,
     pageImport,
@@ -449,6 +450,7 @@ function ShelfListing({
           onCancelAll={upload.cancelUpload}
           onDismiss={upload.dismissFiles}
           onOpenDocument={handlers.onOpenDocument}
+          onMoveElsewhere={moveToPlace}
           className={UPLOAD_TRAY_SHEET}
         />
       </div>

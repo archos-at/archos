@@ -695,6 +695,18 @@ export const files: typeof en.files = {
       empty: 'Beschreiben, was hierher gehört',
     },
   },
+  elsewhere: {
+    heading: '{count, plural, one {# Datei gehört vielleicht zu einem anderen Projekt} other {# Dateien gehören vielleicht zu einem anderen Projekt}}',
+    move: 'Dorthin verschieben',
+    leave: 'Hier lassen',
+    moving: '{count, plural, one {# Datei wird verschoben …} other {# Dateien werden verschoben …}}',
+    moved: '{count, plural, one {# Datei nach „{project}“ verschoben.} other {# Dateien nach „{project}“ verschoben.}}',
+    inBoth: '{count, plural, one {# Datei liegt jetzt in beiden Projekten} other {# Dateien liegen jetzt in beiden Projekten}}: hier und in „{project}“.',
+    error: 'Die Dateien konnten nicht verschoben werden. Bitte versuchen Sie es erneut.',
+    returning: '{count, plural, one {# Datei wird zurückgeholt …} other {# Dateien werden zurückgeholt …}}',
+    returned: '{count, plural, one {# Datei ist wieder hier.} other {# Dateien sind wieder hier.}}',
+    returnError: 'Es konnte nicht alles zurückgeholt werden. Die Dateien liegen weiter im anderen Projekt.',
+  },
   filing: {
     label: 'Ablagevorschlag von {productName}',
     chip: 'Ablagevorschlag: {folder}',

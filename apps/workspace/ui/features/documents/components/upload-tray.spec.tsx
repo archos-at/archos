@@ -415,6 +415,53 @@ describe('UploadTray', () => {
     })
   })
 
+  describe('a file that seems to belong to another project', () => {
+    const OTHER = { projectId: 'p-2', projectName: '2024_017 Lindengasse' }
+    const elsewhere = (id: string, over: Partial<TrackedFile> = {}) => tracked({ id, fileName: `2024_017_${id}.pdf`, status: 'success', serverFileId: `doc-${id}`, mayBelongTo: OTHER, ...over })
+
+    beforeEach(() => window.localStorage.clear())
+
+    it('is one line for all of them, and moves them on a press', async () => {
+      const onMoveElsewhere = vi.fn(async () => new Set(['doc-a']))
+      const onDismiss = vi.fn()
+      renderTray([elsewhere('a'), elsewhere('b', { status: 'ingesting' }), tracked({ id: 'c', status: 'success', serverFileId: 'doc-c' })], { onMoveElsewhere, onDismiss })
+
+      expect(screen.getByText('2 files look like they belong to another project')).toBeDefined()
+      expect(screen.getAllByTestId('elsewhere-line')).toHaveLength(1)
+      await userEvent.click(screen.getByTestId('elsewhere-move'))
+      expect(onMoveElsewhere).toHaveBeenCalledExactlyOnceWith(['doc-a', 'doc-b'], { target: { scope: 'project', projectId: 'p-2' }, shelfName: OTHER.projectName })
+      await waitFor(() => expect(onDismiss).toHaveBeenCalledWith(['a']))
+    })
+
+    it('is not asked about again in this project once its files were left here', async () => {
+      const { unmount } = renderTray([elsewhere('a')], { onMoveElsewhere: vi.fn() })
+      await userEvent.click(screen.getByTestId('elsewhere-leave'))
+      expect(screen.queryByTestId('elsewhere-bar')).toBeNull()
+      unmount()
+
+      const later = renderTray([elsewhere('b')], { onMoveElsewhere: vi.fn() })
+      expect(screen.queryByTestId('elsewhere-bar')).toBeNull()
+      later.unmount()
+
+      renderTray([elsewhere('c', { collectionName: 'proj-3' })], { onMoveElsewhere: vi.fn() })
+      expect(screen.getByTestId('elsewhere-bar')).toBeDefined()
+    })
+
+    it.each(['held', 'failed', 'uploading', 'canceled'] as const)('says nothing of a file that is %s', (status) => {
+      renderTray([elsewhere('a', { status })], { onMoveElsewhere: vi.fn() })
+      expect(screen.queryByTestId('elsewhere-bar')).toBeNull()
+    })
+
+    it('keeps the tray open until it is answered', () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const onDismiss = vi.fn()
+      renderTray([elsewhere('a')], { onMoveElsewhere: vi.fn(), onDismiss })
+      vi.advanceTimersByTime(60_000)
+      expect(onDismiss).not.toHaveBeenCalled()
+      vi.useRealTimers()
+    })
+  })
+
   describe('a file stored and not read', () => {
     it('says filed, muted, and never citable', () => {
       renderTray([tracked({ status: 'stored', serverFileId: 'doc-s' })])

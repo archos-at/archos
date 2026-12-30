@@ -687,6 +687,18 @@ export const files = {
       empty: 'Describe what belongs here',
     },
   },
+  elsewhere: {
+    heading: '{count, plural, one {# file looks like it belongs to another project} other {# files look like they belong to another project}}',
+    move: 'Move there',
+    leave: 'Keep here',
+    moving: '{count, plural, one {Moving # file …} other {Moving # files …}}',
+    moved: '{count, plural, one {# file moved to “{project}”.} other {# files moved to “{project}”.}}',
+    inBoth: '{count, plural, one {# file is now in both projects} other {# files are now in both projects}}: here and in “{project}”.',
+    error: 'The files could not be moved. Please try again.',
+    returning: '{count, plural, one {Bringing # file back …} other {Bringing # files back …}}',
+    returned: '{count, plural, one {# file is back here.} other {# files are back here.}}',
+    returnError: 'Not everything could be brought back. The files are still in the other project.',
+  },
   filing: {
     label: 'Filing suggestion from {productName}',
     chip: 'Filing suggestion: {folder}',
