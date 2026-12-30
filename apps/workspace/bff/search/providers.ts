@@ -10,7 +10,7 @@ import { platformCopy } from '@/i18n/namespaces/platform'
 import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
 import { searchDecisionLog } from '@/lib/project-decisions/search'
 import { excerptAround } from '@/lib/text/excerpt'
-import { withoutMarks } from '@/lib/text/markdown-words'
+import { withoutMarks } from '@/lib/text/without-marks'
 import {
   findsAnnotationOnSuperseded,
   searchAnnotationRows,

@@ -1,7 +1,8 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 
-import { goToLinkedMessage, goToMessage, messageIdFromHash, useMessageAnchor } from './use-message-anchor'
+import { goToLinkedMessage, goToMessage, messageIdFromHash } from '@/shared/utils/message-link'
+import { useMessageAnchor } from './use-message-anchor'
 
 const setHash = (hash: string) => {
   window.history.replaceState(null, '', `/app/projects/p1/chat?session=s1${hash}`)

@@ -11505,7 +11505,7 @@
   ],
   "workspace-search#ConversationHit": [
     "ConversationHit = {",
-    "  id: string; excerpt: string | null; kind: \"conversation\"; projectId: string | null;",
+    "  id: string; excerpt: string | null; kind: \"conversation\"; messageId: string | null; projectId: string | null;",
     "  projectName: string | null; title: string; updatedAt: string;",
     "}"
   ],

@@ -1,32 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { messageIdFromHash, onGoToMessage } from '@/shared/utils/message-link'
 import { settleAddress } from '@/shared/utils/settle-address'
 
 const HIGHLIGHT_MS = 2600
-
-const ANCHOR_PREFIX = '#message-'
-
-const threads = new Set<(messageId: string, conversationId: string | null) => void>()
-
-export function messageIdFromHash(hash: string | null | undefined): string | null {
-  if (!hash || !hash.startsWith(ANCHOR_PREFIX)) return null
-  const id = decodeURIComponent(hash.slice(ANCHOR_PREFIX.length))
-  return id.length > 0 ? id : null
-}
-
-/** Scrolls the open chat to a message, as a link to it does. */
-export function goToMessage(messageId: string, conversationId: string): void {
-  for (const go of threads) go(messageId, conversationId)
-}
-
-/** A route change within the open chat page fires no hashchange, so whoever pushes such a link says so here. */
-export function goToLinkedMessage(href: string): void {
-  const link = new URL(href, window.location.origin)
-  const messageId = messageIdFromHash(link.hash)
-  const conversationId = link.searchParams.get('session')
-  if (messageId && conversationId) goToMessage(messageId, conversationId)
-}
 
 export interface MessageAnchorOptions {
   onLand?: (messageId: string) => void
@@ -84,10 +62,10 @@ export function useMessageAnchor(
       const target = messageIdFromHash(window.location.hash)
       if (target) goTo(target, shownRef.current)
     }
-    threads.add(goTo)
+    const stopListening = onGoToMessage(goTo)
     window.addEventListener('hashchange', onHashChange)
     return () => {
-      threads.delete(goTo)
+      stopListening()
       window.removeEventListener('hashchange', onHashChange)
     }
   }, [])

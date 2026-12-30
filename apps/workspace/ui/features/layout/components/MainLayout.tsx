@@ -31,7 +31,7 @@ import { CHAT_COLUMN_FULL_HEIGHT, THREAD_COLUMN, THREAD_GUTTER } from '@/compone
 import { useChatStarted, useLinkedChatPending } from '../hooks/use-chat-started'
 import { useSessionRows } from '../hooks/use-session-rows'
 import { useChatTabTitle } from '../hooks/use-chat-tab-title'
-import { goToMessage } from '@/features/collaboration/hooks/use-message-anchor'
+import { goToMessage } from '@/shared/utils/message-link'
 import { useChatDeleteFeedback } from '../hooks/use-chat-delete-feedback'
 import { chatSideOf } from '@/components/shell/rail-mode'
 import { motion } from '@/components/motion'
