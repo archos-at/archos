@@ -23,8 +23,9 @@ import { moveLinks } from './moved-folder-repository'
 import { linkedFolderOf, mountedIn, requireFileServer, shareOf } from './reach'
 import { lookSoon } from './recognise'
 import { carriesProjectNumber, isYear, sortsProjects } from './project-folders'
-import { currentOffer, openInstaller, withCodeInName } from './release'
+import { currentOffer, latestVersion, openInstaller, withCodeInName } from './release'
 import { deleteLinkToConnect, deleteServer, findServer, insertCode, isConnected, listServers, openLinks } from './server-repository'
+import { serverUpdate } from './server-update'
 import { outageOver } from './standing-notices'
 import { FILE_SERVER_LIMITS, fileServerParams, invitationParams, type CodeRequest, type FileServerCode, type FileServersView, type FileServerView, type FoldersToLink, type FolderToLink, type LinkedFolder, type LinkFolderRequest, type LinkRequest, type OpenInvitation } from './wire'
 
@@ -53,19 +54,21 @@ async function linksInSight(session: AuthorizedSession): Promise<OfficeLink[]> {
   return links.filter(({ project }) => open.has(project.id))
 }
 
-function serverView(server: FileServer, links: readonly OfficeLink[], now: Date): FileServerView {
-  const { id, name, platform, version, connectedAt, lastSeenAt, folders, reading } = server
+function serverView(server: FileServer, links: readonly OfficeLink[], latest: string | null, now: Date): FileServerView {
+  const { id, name, platform, version, connectedAt, lastSeenAt, folders, reading, reportedUpdate } = server
+  const connected = isConnected(server, now)
   return {
     id,
     name,
     platform,
     version,
-    connected: isConnected(server, now),
+    connected,
     signedOff: server.credentialSelector === null,
     connectedAt: connectedAt.toISOString(),
     lastSeenAt: lastSeenAt.toISOString(),
     folders,
     reading,
+    update: connected ? serverUpdate(version, reportedUpdate, latest) : null,
     links: links.filter(({ serverId }) => serverId === id).map(({ folder, project, missing }) => ({ projectId: project.id, projectName: project.name, folder, missing })),
   }
 }
@@ -90,8 +93,8 @@ async function openInvitations({ organizationId }: AuthorizedSession, now: Date)
 
 export async function listFileServers(session: AuthorizedSession, now = new Date()): Promise<FileServersView> {
   requireAdministrator(session)
-  const [servers, links, offer, invitations] = await Promise.all([listServers(session.organizationId), linksInSight(session), currentOffer(), openInvitations(session, now)])
-  return { servers: servers.map((server) => serverView(server, links, now)), ...offer, invitations }
+  const [servers, links, offer, latest, invitations] = await Promise.all([listServers(session.organizationId), linksInSight(session), currentOffer(), latestVersion(), openInvitations(session, now)])
+  return { servers: servers.map((server) => serverView(server, links, latest, now)), ...offer, invitations }
 }
 
 async function invitationChanged({ organizationId, userId, email }: AuthorizedSession, action: 'file_server.invitation_made' | 'file_server.invitation_withdrawn', targetId: string, request?: Request): Promise<void> {

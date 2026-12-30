@@ -4406,11 +4406,15 @@
     "FileServerView = {",
     "  id: string; connected: boolean; connectedAt: string; folders: Folder[]; lastSeenAt: string; links: Link[];",
     "  name: string; platform: \"linux\" | \"macos\" | \"windows\"; reading: Reading | null; signedOff: boolean;",
-    "  version: string;",
+    "  update: ServerUpdate | null; version: string;",
     "}",
     "Folder = { name: string; problem: string | null; saves: boolean }",
     "Link = { folder: string; missing: boolean; projectId: string; projectName: string }",
-    "Reading = { files: number; read: number; waiting: number; withoutText: number }"
+    "Reading = { files: number; read: number; waiting: number; withoutText: number }",
+    "ServerUpdate = {",
+    "  host: string | null; problem: string | null; state: \"by_hand\" | \"coming\" | \"current\" | \"failed\" | \"stuck\";",
+    "  version: string;",
+    "}"
   ],
   "help-get": [
     "{ pages: HelpPageRow[]; read: HelpPageText | null }",

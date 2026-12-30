@@ -55,7 +55,8 @@ vi.mock('@/lib/upload-screening/quarantine-reviewers', async (original) => ({
   shelfReaderFor: async ({ userId }: { userId: string }) => (userId === 'user_admin' ? { kind: 'reviewer' } : { kind: 'member', userId }),
 }))
 const openInstaller = vi.hoisted(() => vi.fn())
-vi.mock('./release', async (original) => ({ ...(await original<object>()), openInstaller }))
+const latestVersion = vi.hoisted(() => vi.fn(async (): Promise<string | null> => null))
+vi.mock('./release', async (original) => ({ ...(await original<object>()), openInstaller, latestVersion }))
 vi.mock('@/lib/sharing/directory', async (original) => ({
   ...(await original<object>()),
   resolvePeople: async (_office: string, asked: readonly string[]) => new Map(asked.filter((userId) => userId === 'user_admin').map((userId) => [userId, { userId, name: 'Paula Berger', email: null, profilePictureUrl: null }])),
@@ -539,6 +540,26 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
         for (const waiting of [0, 3, 0]) await program.once({ reading: { files: 90, read: 90 - waiting, withoutText: 2, waiting } })
         expect(await notices()).toEqual([{ who: ADMIN.userId, type: 'file_server.read_through', server: 'SRV-BUERO', open: true }])
       })
+    })
+
+    it('shows an administrator what the program said of the version it is offered, until it runs it or is away', async () => {
+      latestVersion.mockResolvedValue('0.2.0')
+      try {
+        const program = new FakeProgram(send)
+        await program.connect((await connection.createConnectCode(ADMIN)).code)
+        const shown = async () => (await connection.listFileServers(ADMIN)).servers[0].update
+        await program.once()
+        expect(await shown()).toBeNull()
+        const stuck = { version: '0.2.0', state: 'stuck', problem: 'update_failed', host: 'downloads.example.com' } as const
+        await program.once({ update: stuck })
+        expect(await shown()).toEqual(stuck)
+        await execute(sql`UPDATE file_servers SET last_seen_at = now() - interval '1 hour'`)
+        expect(await shown()).toBeNull()
+        await program.once({ version: '0.2.0' })
+        expect(await shown()).toMatchObject({ state: 'current', version: '0.2.0' })
+      } finally {
+        latestVersion.mockResolvedValue(null)
+      }
     })
 
     it('knows a server by its machine: one of the same name takes nothing over, and each keeps its links', async () => {

@@ -43,6 +43,9 @@ const sharedFolders = z.array(sharedFolderSchema).max(100).refine(uniquelyNamed,
 export const readingProgressSchema = z.object({ files: count, read: count, withoutText: count, waiting: count })
 export type ReadingProgress = z.infer<typeof readingProgressSchema>
 
+export const reportedUpdateSchema = z.object({ version: text(40), state: z.enum(['coming', 'stuck', 'failed', 'by_hand']), problem: z.string().max(80).nullable().default(null), host: z.string().max(255).nullable().default(null) })
+export type ReportedUpdate = z.infer<typeof reportedUpdateSchema>
+
 export const officeResponseSchema = z.object({ organizationName: z.string() })
 export type OfficeResponse = z.infer<typeof officeResponseSchema>
 
@@ -67,6 +70,7 @@ export const syncRequestSchema = z.object({
   workingOn: z.array(z.guid()).max(FILE_SERVER_LIMITS.callsAtOnce * 4).default([]),
   folders: sharedFolders,
   reading: readingProgressSchema.nullable().default(null),
+  update: reportedUpdateSchema.nullable().default(null),
 })
 export type SyncRequest = z.infer<typeof syncRequestSchema>
 
@@ -239,6 +243,8 @@ export interface ProjectFolders extends LinkedFolders {
   mayKeep: boolean
 }
 
+export type ServerUpdate = Omit<ReportedUpdate, 'state'> & { state: ReportedUpdate['state'] | 'current' }
+
 export interface FileServerView {
   id: string
   name: string
@@ -250,6 +256,7 @@ export interface FileServerView {
   lastSeenAt: string
   folders: SharedFolder[]
   reading: ReadingProgress | null
+  update: ServerUpdate | null
   links: { projectId: string; projectName: string; folder: string; missing: boolean }[]
 }
 

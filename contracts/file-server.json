@@ -47,7 +47,8 @@
         { "name": "Projekte", "saves": true, "problem": null },
         { "name": "Archiv", "saves": false, "problem": "unreachable" }
       ],
-      "reading": { "files": 48210, "read": 31990, "withoutText": 2204, "waiting": 14016 }
+      "reading": { "files": 48210, "read": 31990, "withoutText": 2204, "waiting": 14016 },
+      "update": { "version": "0.2.0", "state": "stuck", "problem": "update_failed", "host": "downloads.example.com" }
     },
     "syncResponse": {
       "calls": [

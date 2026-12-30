@@ -31,6 +31,9 @@ const READING = [['files', 'files'], ['read', 'read'], ['withoutText', 'without 
 
 const readingOf = (reading: unknown) => READING.flatMap(([key, words]) => (typeof at(reading, key) === 'number' ? [`${String(at(reading, key))} ${words}`] : [])).join(', ')
 
+const updateOf = ({ update }: Readonly<Record<string, unknown>>) =>
+  at(update, 'state') === undefined ? null : at(update, 'state') === 'current' ? 'up to date' : [at(update, 'version'), at(update, 'state'), at(update, 'problem')].filter(Boolean).join(' ')
+
 const INVITATION = [column('invitationId', 'id'), column('made by', 'madeBy'), column('valid until', 'expiresAt')]
 
 export const fileServers = list(
@@ -41,6 +44,7 @@ export const fileServers = list(
     column('name'),
     column('system', 'platform'),
     column('version'),
+    column('update', 'update', updateOf),
     column('reachable now', 'connected'),
     column('last seen', 'lastSeenAt'),
     column('shares', 'folders', ({ folders }) => namesOf(folders)),
