@@ -7460,6 +7460,10 @@
     "de": "Auf dem Smartphone lassen sich der Tab „Offene Punkte“, die Antwort-Schaltfläche im Postfach und die Quellenzahlen in Antworten leichter antippen; die Schaltfläche, die zur neuesten Nachricht springt, verdeckt außerdem weniger Text."
   },
   {
+    "en": "On a phone, the button that copies a file of the office server into the project shows its icon again instead of an empty box.",
+    "de": "Auf einem Smartphone zeigt die Schaltfläche zum Kopieren einer Datei vom Büroserver in das Projekt wieder ihr Symbol statt eines leeren Kästchens an."
+  },
+  {
     "en": "On a phone, the button to discuss a sheet with annotations fits its bar again instead of running over its edges.",
     "de": "Auf dem Smartphone passt die Schaltfläche zum Besprechen eines Plans mit Anmerkungen wieder in die Leiste, statt über deren Rand hinauszuragen."
   },
