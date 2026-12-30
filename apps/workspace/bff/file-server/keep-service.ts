@@ -22,7 +22,7 @@ import { inPool } from '@/lib/utils/in-pool'
 import { maxIfcBytesFrom } from '@/shared/config/request-body-limit'
 import { forgetSent } from './ask'
 import { badQuestion, reasonOf, unknownPlace } from './errors'
-import { filingPlaces, type FilingPlaces } from './filing-place'
+import { filingPlaces, type FilingPlaces, type MeantFolder } from './filing-place'
 import { askIn, followingFolders, FolderMoved } from './follow-folder'
 import { keptBefore, noteSeen, pathKeyOf, recordKept, releaseHold, renewHold, takeHold } from './kept-repository'
 import { keepTopic, wake } from './live'
@@ -30,7 +30,7 @@ import { folded, joined, lastNameOf, mountPath, parentOf, placeOf, spelled, type
 import { asLogged, requireMounted, requireReachable, type Mounted } from './reach'
 import { isAsKept } from './standing'
 import { fetchFile, fileAt, type SentFile } from './transfer'
-import { FILE_SERVER_LIMITS, type FiledIn, type KeepRequest, type KeptFile, type KeptFiles, type KeptStatus, type ToolResult } from './wire'
+import { FILE_SERVER_LIMITS, type FiledIn, FilingPlace, type KeepRequest, type KeptFile, type KeptFiles, type KeptStatus, type ToolResult } from './wire'
 
 const AT_ONCE = 4
 const HOLD_MS = 20_000
@@ -274,14 +274,16 @@ export async function keepServerFiles(session: AuthorizedSession, projectId: str
   return { files: await inPool([...new Set(paths)], AT_ONCE, (path) => keepOne(keeping, path)) }
 }
 
-export async function keeperOf(session: AuthorizedSession, projectId: string, folderId: string | null | undefined): Promise<(path: string, sameName: KeepRequest['sameName']) => Promise<KeptFile>> {
-  await requireMounted(session, projectId)
+export async function keeperOf(session: AuthorizedSession, projectId: string, folderId: string | null | undefined, wholeFolder: string | null = null): Promise<(path: string, sameName: KeepRequest['sameName']) => Promise<KeptFile>> {
+  const mounted = await requireMounted(session, projectId)
   await requireFolderWrite(session, projectId, [folderId ?? null])
-  const together = { session, projectId, folderId, places: filingPlaces(session, projectId), documentId: null, listings: new Map() }
+  const place = folderId !== undefined && wholeFolder !== null ? placeOf(wholeFolder, mounted) : null
+  const meant: MeantFolder | undefined = place && place !== 'root' ? { place, folderId: folderId ?? null } : undefined
+  const together = { session, projectId, folderId: meant ? undefined : folderId, places: filingPlaces(session, projectId, meant), documentId: null, listings: new Map() }
   return (path, sameName) => keepOne({ ...together, sameName }, path)
 }
 
-export async function filingPlaceFor(session: AuthorizedSession, projectId: string, folder: string): Promise<FiledIn> {
+export async function filingPlaceFor(session: AuthorizedSession, projectId: string, folder: string): Promise<FilingPlace> {
   const mounted = await requireMounted(session, projectId)
   await requireFolderWrite(session, projectId, [null])
   const place = placeOf(folder, mounted)

@@ -11602,7 +11602,7 @@
                     "maxLength": 4000
                   },
                   "folderId": {
-                    "description": "The folder of the project every new copy goes into, null for its top level. Left out, each goes into the folder that matches its place on the server.",
+                    "description": "The folder of the project the new copies go into, null for its top level. With `folder`, it stands for that folder of the server, and the folders in it are made below. Left out, each goes into the folder that matches its place on the server.",
                     "anyOf": [
                       {
                         "type": "string",

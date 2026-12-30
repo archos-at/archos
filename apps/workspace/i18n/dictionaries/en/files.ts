@@ -1682,7 +1682,7 @@ export const files = {
       draft: 'Draft',
       inReview: 'In review',
       changesRequested: 'Changes requested',
-      published: 'Published',
+      published: 'Current',
       rejected: 'Rejected',
       discarded: 'Discarded',
       superseded: 'Replaced',

@@ -319,6 +319,8 @@ export const fileServer = {
     failed: 'That did not work. Please try again.',
   },
   place: {
+    deletedCopy: 'If it was copied from the office server, the file there stays.',
+    deletedCopies: 'Files on the office server stay where they are.',
     title: 'Office server',
     heading: 'On the office server',
     always: 'shows what is on the server right now',
@@ -375,6 +377,7 @@ export const fileServer = {
       folder: 'Goes into “{folder}”',
       newFolder: 'Goes into “{folder}”, a new folder',
       top: 'Goes to the top level of the project',
+      asks: 'The project already has “{folder}”. You choose where it goes.',
       several: 'Goes into the folders that match those on the server',
     },
     went: {
@@ -393,6 +396,12 @@ export const fileServer = {
     folderEmpty: 'There are no files in “{name}”.',
     folderTooMany: '“{name}” holds {formatted} files, and up to {most} can be copied at a time. Open it and copy the folders in it one by one.',
     folderFarTooMany: '“{name}” holds more than {formatted} files, and up to {most} can be copied at a time. Open it and copy the folders in it one by one.',
+    alike: {
+      title: 'Into the folder “{folder}”?',
+      description: 'It has the same number as “{name}” on the server. What you choose is used from then on.',
+      new: 'New folder “{name}”',
+      existing: 'Use this folder',
+    },
     heavy: {
       title: 'Copy {formatted} files into the project?',
       folder: '“{name}” and the folders in it, {size} in total.',
@@ -470,10 +479,12 @@ export const fileServer = {
   },
   outdated: {
     line: '{count, plural, one {The office server has a newer state of {name}.} other {The office server has newer states of # copies.}}',
+    lineNext: 'The office server has {next}, the next index of {name}.',
     open: 'Update',
     title: 'Update copies',
     description: 'The earlier states stay in the project as revisions. Nothing changes on the server.',
     next: '{name} becomes {next}',
+    both: '{name} gets its changed state, then becomes {next}',
     from: 'from {modified}',
     update: '{count, plural, one {Update # copy} other {Update # copies}}',
     done: '{count, plural, one {# copy is up to date.} other {# copies are up to date.}}',

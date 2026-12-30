@@ -5,7 +5,7 @@ import type {
   FileServerCode,
   FileServerInvitation,
   FileServersView,
-  FiledIn,
+  FilingPlace,
   FolderRequest,
   FoldersToLink,
   InProject,
@@ -157,7 +157,7 @@ export async function forgetKeepRun(projectId: string, runId: string): Promise<v
   await request(keepRunPath(projectId, runId), { method: 'DELETE' })
 }
 
-export const askFilingPlace = (projectId: string, folder: string, signal?: AbortSignal): Promise<FiledIn> =>
+export const askFilingPlace = (projectId: string, folder: string, signal?: AbortSignal): Promise<FilingPlace> =>
   read(`${projectPath(projectId)}/server-files/destination?${new URLSearchParams({ folder }).toString()}`, { signal })
 
 export const askNewerOnServer = (projectId: string, signal?: AbortSignal): Promise<{ documents: NewerOnServer[] }> =>

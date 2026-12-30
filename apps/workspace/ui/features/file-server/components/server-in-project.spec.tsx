@@ -507,6 +507,21 @@ describe('in a folder of the server', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: expect.objectContaining({ label: 'Show' }) })))
   })
 
+  it.each([
+    ['folder-alike-existing', { folderId: 'f-planning' }],
+    ['folder-alike-new', {}],
+  ])('asks before a second folder with the same number is made: %s', async (press, into) => {
+    api.askFilingPlace.mockResolvedValue({ folderId: null, path: '02 Pläne', isNew: true, alike: { folderId: 'f-planning', path: '02 Ausführungsplanung' } })
+    api.fileIntoProject.mockResolvedValue({ files: [kept(EG)] })
+    browse(AT)
+    await screen.findByTestId('server-entries')
+    await chooses(rowOf(EG), 'Copy into the project')
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Into the folder “02 Ausführungsplanung”?')
+    expect(api.fileIntoProject).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByTestId(press))
+    await waitFor(() => expect(api.fileIntoProject).toHaveBeenCalledExactlyOnceWith(PROJECT, { paths: [EG], sameName: 'ask', ...into }))
+  })
+
   it('copies into another folder when somebody picks one', async () => {
     server.use(http.get('/api/projects/:projectId/folders', () => HttpResponse.json({ folders: [{ id: 'f-permit', parentId: null, name: 'Einreichung', path: 'Einreichung', access: 'write' }, { id: 'f-closed', parentId: null, name: 'Verträge', path: 'Verträge', access: 'read' }], rootAccess: 'write' })))
     api.fileIntoProject.mockResolvedValue({ files: [kept(EG)] })

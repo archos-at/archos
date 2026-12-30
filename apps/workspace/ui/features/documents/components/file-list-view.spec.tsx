@@ -294,7 +294,7 @@ describe('FileListView — the plan’s Index and who has it', () => {
   it('says on that line too that the office’s server has something newer', () => {
     const newer = new Map([['S-101_D.pdf', { documentId: 'S-101_D.pdf', name: 'S-101_D.pdf', path: '/server/Lindengasse/S-101_E.pdf', modified: '2026-12-21T08:00:00.000Z', isNextIndex: true }]])
     render(
-      <NewerOnServerProvider newer={newer}>
+      <NewerOnServerProvider newer={newer} linked>
         <FileListView files={[doc('S-101_D.pdf'), doc('S-102_A.pdf')]} selectedFileId={null} onSelectFile={vi.fn()} />
       </NewerOnServerProvider>
     )
@@ -314,7 +314,7 @@ describe('FileListView — the plan’s Index and who has it', () => {
     const paused = copyOf({ kind: 'paused', since: '2026-06-03T12:51:00Z', by: 'Anna Berger' })
     renderList([doc('Haus 2.ifc', { versionState: 'published', versionCount: 3, modelCopy: paused })])
     expect(screen.getByText(/^Last version: .+, Anna Berger · Copying switched off .+, Anna Berger$/)).toBeInTheDocument()
-    expect(screen.queryByText('Published')).not.toBeInTheDocument()
+    expect(screen.queryByText('Current')).not.toBeInTheDocument()
   })
 
   it('says no approval of a copy even where the approval column stands for the files beside it', () => {
@@ -324,7 +324,7 @@ describe('FileListView — the plan’s Index and who has it', () => {
       doc('Plan.pdf', { id: 'plan', versionState: 'draft', versionCount: 2 }),
     ])
     expect(screen.getAllByText('Draft').length).toBeGreaterThan(0)
-    expect(screen.queryByText('Published')).not.toBeInTheDocument()
+    expect(screen.queryByText('Current')).not.toBeInTheDocument()
   })
 
   it('lets the current drawing stand out from the one it replaced', () => {

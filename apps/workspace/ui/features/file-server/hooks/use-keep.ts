@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { askKeepPlan, fileIntoProject, type ServerEntry } from '@/adapters/api/file-server-client'
+import { askFilingPlace, askKeepPlan, fileIntoProject, type ServerEntry } from '@/adapters/api/file-server-client'
 import { documentFilesHref, undoToast, uploadConflictRow, useNameConflictPrompt, type NameConflictPrompt } from '@/features/documents'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
@@ -11,7 +11,7 @@ import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import { isKeepRunWorking, type StartKeepRun } from '@/lib/file-server/keep-runs/types'
 import type { KeptFile } from '@/lib/file-server/wire'
-import { filesHref, lastStep, stepsBelowMount } from '../lib/address'
+import { filesHref, folderOf, lastStep, stepsBelowMount } from '../lib/address'
 import { byStatus, COPIED_AT_ONCE, isHeavy, keptInTurn, type ChosenFolder, type Filed, type Keeping } from '../lib/keeping'
 import { takeBack } from '../lib/take-back'
 import { useCopyRuns } from './use-copy-runs'
@@ -28,12 +28,19 @@ export interface HeavyCopy {
   answer: (goOn: boolean) => void
 }
 
+export interface FolderAlike {
+  onServer: string
+  inProject: string
+  answer: (choice: 'existing' | 'new' | null) => void
+}
+
 export interface AskingKeep extends Keeping {
   conflicts: NameConflictPrompt
   /** The files a folder is being picked for. */
   choosing: readonly ServerEntry[] | null
   stopChoosing: () => void
   heavy: HeavyCopy | null
+  alike: FolderAlike | null
 }
 
 interface StartedRun {
@@ -54,6 +61,7 @@ export function useKeep(projectId: string): AskingKeep {
   const [started, setStarted] = useState<readonly StartedRun[]>([])
   const [choosing, setChoosing] = useState<readonly ServerEntry[] | null>(null)
   const [heavy, setHeavy] = useState<HeavyCopy | null>(null)
+  const [alike, setAlike] = useState<FolderAlike | null>(null)
   const conflicts = useNameConflictPrompt()
 
   const whileRunning = async <T>(paths: readonly string[], work: () => Promise<T>): Promise<T> => {
@@ -63,6 +71,23 @@ export function useKeep(projectId: string): AskingKeep {
     } finally {
       setRunning((now) => new Set([...now].filter((path) => !paths.includes(path))))
     }
+  }
+
+  const placeFor = async (folder: string): Promise<{ into?: ChosenFolder } | null> => {
+    const place = await askFilingPlace(projectId, folder).catch(() => null)
+    const known = place?.alike
+    if (!known) return {}
+    const choice = await new Promise<'existing' | 'new' | null>((resolve) =>
+      setAlike({
+        onServer: lastStep(folder),
+        inProject: known.path,
+        answer: (chosen) => {
+          setAlike(null)
+          resolve(chosen)
+        },
+      })
+    )
+    return choice === null ? null : choice === 'new' ? {} : { into: { folderId: known.folderId, label: known.path } }
   }
 
   const agreed = (size: Omit<HeavyCopy, 'answer'>): Promise<boolean> =>
@@ -145,7 +170,11 @@ export function useKeep(projectId: string): AskingKeep {
     }
   }
 
-  const keep = async (entries: readonly ServerEntry[], into?: ChosenFolder): Promise<boolean> => {
+  const keep = async (entries: readonly ServerEntry[], picked?: ChosenFolder): Promise<boolean> => {
+    const fresh = new Set(entries.filter((entry) => !entry.in_project).map(({ path }) => folderOf(path)))
+    const place = picked || fresh.size !== 1 ? { into: picked } : await placeFor([...fresh][0])
+    if (!place) return false
+    const { into } = place
     const asked = new Map(entries.map((entry) => [entry.path, entry]))
     const paths = [...asked.keys()]
     if (paths.length > COPIED_AT_ONCE && !(await agreed({ files: paths.length, bytes: entries.reduce((sum, { size = 0 }) => sum + size, 0), alreadyThere: 0, folder: null }))) return false
@@ -160,7 +189,10 @@ export function useKeep(projectId: string): AskingKeep {
       if (!plan) toast.error(t('place.keepFailed'))
       else if (plan.files > plan.most || !plan.complete) toast.error(t(plan.complete ? 'place.folderTooMany' : 'place.folderFarTooMany', { name, formatted: count(plan.files), most: count(plan.most) }))
       else if (plan.files === 0) toast.success(t(plan.alreadyThere === 0 ? 'place.folderEmpty' : 'place.folderAllThere', { name }))
-      else if (await agreed({ ...plan, folder: path })) await start({ folder: path }, new Map())
+      else {
+        const place = await placeFor(path)
+        if (place && (await agreed({ ...plan, folder: path }))) await start({ folder: path }, new Map(), place.into)
+      }
     })
 
   const going = started.flatMap(({ id, entries, folder }) => runs.flatMap((run) => (run.id === id ? [{ run, entries, folder }] : [])))
@@ -175,5 +207,5 @@ export function useKeep(projectId: string): AskingKeep {
     return [...[...entries.keys()].filter((path) => !done.has(path)), ...(folder ? [folder] : [])]
   })
 
-  return { running: new Set([...running, ...stillCopying]), results: became, keep, keepFolder, chooseFor: setChoosing, conflicts, choosing, stopChoosing: () => setChoosing(null), heavy }
+  return { running: new Set([...running, ...stillCopying]), results: became, keep, keepFolder, chooseFor: setChoosing, conflicts, choosing, stopChoosing: () => setChoosing(null), heavy, alike }
 }

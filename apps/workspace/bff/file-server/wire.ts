@@ -194,6 +194,10 @@ export interface FiledIn {
   isNew: boolean
 }
 
+export interface FilingPlace extends FiledIn {
+  alike?: { folderId: string; path: string }
+}
+
 export type KeptStatus = 'kept' | 'already_there' | 'new_version' | 'name_taken' | 'failed'
 export interface KeptFile {
   path: string
@@ -371,6 +375,7 @@ export interface NewerOnServer {
   path: string
   modified: string
   isNextIndex: boolean
+  changed?: string
 }
 
 export interface FoldersToLink {
