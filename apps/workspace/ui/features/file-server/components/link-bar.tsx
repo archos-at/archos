@@ -25,7 +25,6 @@ const Bar = ({ children, ...props }: { children: ReactNode; 'data-testid': strin
 
 const NAMED_UNSEEN = 3
 
-/** Says exactly what the press does: how many projects are made, and how many folders go to one that is there. */
 interface LinkBarProps {
   links: readonly LinkToMake[]
   unseen: readonly string[]
@@ -34,6 +33,7 @@ interface LinkBarProps {
   onLink: () => void
 }
 
+/** Says exactly what the press does: how many projects are made, and how many folders go to one that is there. */
 export function LinkBar({ links, unseen, onShowAll, linking, onLink }: LinkBarProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { count } = useNumberFormats(useLocale().locale)
@@ -55,7 +55,7 @@ export function LinkBar({ links, unseen, onShowAll, linking, onLink }: LinkBarPr
           )}
         </p>
       )}
-      {fresh > 0 && <p className="text-muted-foreground min-w-0 flex-1 text-sm text-pretty">{t('matching.whoSees', { count: fresh })}</p>}
+      {fresh > 0 && <p className="text-muted-foreground min-w-0 grow text-sm sm:basis-72 text-pretty">{t('matching.whoSees', { count: fresh })}</p>}
       <BusyButton
         type="button"
         className="shrink-0"
@@ -87,7 +87,7 @@ export function ReadyBar({ ready: { project, others }, undoing, onUndo }: { read
   useEffect(() => next.current?.focus({ preventScroll: true }), [])
   return (
     <Bar data-testid="file-server-ready">
-      <p className="arrives flex min-w-0 items-start sm:basis-full gap-2 text-sm text-pretty" role="status">
+      <p className="arrives flex min-w-0 grow items-start sm:basis-full gap-2 text-sm text-pretty" role="status">
         <Check className="text-success mt-0.5 size-4 shrink-0" aria-hidden />
         <span className="min-w-0">
           <span className="font-medium [overflow-wrap:anywhere]">{t('matching.ready', { project: project.name })}</span>

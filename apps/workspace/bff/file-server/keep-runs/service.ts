@@ -11,7 +11,7 @@ import type { RunPatch } from '@/lib/projects/run-store'
 import { browseServer } from '../browse'
 import { requireMounted } from '../reach'
 import { FILE_SERVER_LIMITS, KEEP_RUN_MAX, type InProject, type KeptFile } from '../wire'
-import { failStalledKeepRun, findKeepRun, forgetKeepRun, forgetOldKeepRuns, insertKeepRun, ownKeepRuns, updateKeepRun } from './repository'
+import { failStalledKeepRun, findKeepRun, forgetKeepRun, insertKeepRun, ownKeepRuns, updateKeepRun } from './repository'
 import { isKeepRunWorking, KEEP_RUN_LIFECYCLE, mayPass, STOPPED_BY_PERSON, type ContinueKeepRun, type KeepItem, type KeepPlan, type KeepRunView, type StartKeepRun } from './types'
 
 const LEVELS = 20
@@ -99,7 +99,6 @@ export async function startKeepRun(session: AuthorizedSession, projectId: string
   await requireMounted(session, projectId)
   await requireFolderWrite(session, projectId, [asked.folderId ?? null])
   const items = await keepItemsAsked(session, projectId, asked)
-  await forgetOldKeepRuns(ownerIn(session, projectId))
   const run = await insertKeepRun({
     organizationId: session.organizationId,
     projectId,

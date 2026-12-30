@@ -1,0 +1,14 @@
+# area: administration
+# date: 2026-12-30
+features:
+  - >
+    Office server: "What ARCHOS keeps" now says exactly what stays and for how long, and what is deleted by itself. You find it on the server, when you disconnect it and on the page of the link.
+  - >
+    The start page leads administrators to the office server as long as none is connected or no folder belongs to a project yet.
+improvements:
+  - >
+    A link that was used says that a server has already been connected with it and that nothing is left to do.
+  - >
+    On a Linux computer, Linux is already selected when you connect a server. Whoever does not work with the terminal sends the page to IT with a prepared e-mail.
+  - >
+    The list of files that were copied from the office server in one go is now always deleted after a week.

@@ -192,7 +192,7 @@ export const KEEP_PATHS = 50
 export const KEEP_RUN_MAX = 5000
 export const SAME_NAME = ['keep_both', 'replace', 'ask'] as const
 export const keepRequestSchema = z.object({ paths: z.array(serverPathSchema).min(1).max(KEEP_PATHS), folderId: z.uuid().nullish().describe('The folder of the project a new copy goes into, null for its top level. Left out, it goes into the folder that matches its place on the server, made where the project has none.'), documentId: z.uuid().nullish().describe('Only with one path: the document of the project this file becomes the next version of.'),
-  sameName: z.enum(SAME_NAME).optional().describe('What to do where another file of that name is in the folder: `keep_both` files this one under a free name and is what happens unasked, `replace` makes it the next version of that document, `ask` files nothing and answers `name_taken` with the `conflict`.') })
+  sameName: z.enum(SAME_NAME).optional().describe('What to do where another file of that name is in the folder, or the project holds the same plan under another name (`conflict.samePlan`): `keep_both` files this one beside it and is what happens unasked, `replace` makes it the next version of that document, `ask` files nothing and answers `name_taken` with the `conflict`.') })
 export type KeepRequest = z.infer<typeof keepRequestSchema>
 
 export interface FiledIn {
@@ -202,7 +202,8 @@ export interface FiledIn {
 }
 
 export interface FilingPlace extends FiledIn {
-  alike?: { folderId: string; path: string }
+  alike?: { folderId: string; path: string; because: 'name' | 'number' }
+  startsTree?: boolean
 }
 
 export type KeptStatus = 'kept' | 'already_there' | 'new_version' | 'name_taken' | 'failed'
@@ -309,6 +310,8 @@ export interface FileServerInvitation extends FileServerOffer {
   invitedBy: { name: string | null; email: string }
   expiresAt: string
 }
+
+export const LINK_USED = 'link_used'
 
 export interface OpenInvitation {
   id: string

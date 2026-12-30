@@ -43,6 +43,7 @@ function show(view: FileServersView): void {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
   office.changed.length = 0
   projects.listProjects.mockResolvedValue(PROJECTS)
   lifecycle.deleteEmptyProject.mockResolvedValue({})

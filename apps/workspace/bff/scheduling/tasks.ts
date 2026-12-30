@@ -110,7 +110,7 @@ const SWEEPS: SweepSpec[] = [
     cron: '* * * * *',
     reason:
       'deletes, for every organization, the questions to its file server whose asker is gone, with their answers, and the connection ' +
-      'codes and holds past their time; nothing of them is read, and the files they brought are upload links with their own sweep',
+      'codes and holds past their time, and the lists of what was copied from it a week ago; nothing of them is read, and the files they brought are upload links with their own sweep',
     run: () => sweepAbandoned(new Date()),
   },
   {

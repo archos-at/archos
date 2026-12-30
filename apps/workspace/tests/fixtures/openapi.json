@@ -11255,7 +11255,7 @@
                     ]
                   },
                   "sameName": {
-                    "description": "What to do where another file of that name is in the folder: `keep_both` files this one under a free name and is what happens unasked, `replace` makes it the next version of that document, `ask` files nothing and answers `name_taken` with the `conflict`.",
+                    "description": "What to do where another file of that name is in the folder, or the project holds the same plan under another name (`conflict.samePlan`): `keep_both` files this one beside it and is what happens unasked, `replace` makes it the next version of that document, `ask` files nothing and answers `name_taken` with the `conflict`.",
                     "type": "string",
                     "enum": [
                       "keep_both",
@@ -11614,7 +11614,7 @@
                     ]
                   },
                   "sameName": {
-                    "description": "Where another file of that name is in the folder: `keep_both` files this one under a free name and is what happens unasked, `replace` makes it the next version, `ask` files nothing and answers `name_taken`, for the continuation of the run to settle.",
+                    "description": "Where another file of that name is in the folder, or the project holds the same plan under another name: `keep_both` files this one beside it and is what happens unasked, `replace` makes it the next version, `ask` files nothing and answers `name_taken`, for the continuation of the run to settle.",
                     "type": "string",
                     "enum": [
                       "keep_both",

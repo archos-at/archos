@@ -1,18 +1,16 @@
 'use client'
 
-import { useState, type JSX, type ReactNode } from 'react'
+import { useState, type JSX } from 'react'
 import Link from 'next/link'
-import { Ellipsis, Folder, Plus, Server, TriangleAlert, Unlink, X } from 'lucide-react'
+import { Ellipsis, Folder, Plus, TriangleAlert, Unlink } from 'lucide-react'
 import { toast } from 'sonner'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import { askForServerFolder } from '@/adapters/api/file-server-client'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
-import { SuggestionPanel } from '@/components/ui/suggestion-panel'
 import { WhileOpen } from '@/components/ui/while-open'
-import { FileGrid, FolderName, readStored, writeStored } from '@/features/documents'
-import { useMounted } from '@/hooks/use-mounted'
+import { FileGrid, FolderName } from '@/features/documents'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
@@ -23,13 +21,13 @@ import { useAhead } from '../hooks/use-ahead'
 import type { FoldersNow } from '../hooks/use-linked-folders'
 import { useLikelyFolder } from '../hooks/use-likely-folder'
 import { useLinkFolder } from '../hooks/use-link-folder'
-import { lastStep, pathSteps } from '../lib/address'
+import { useOffer } from '../hooks/use-offer'
+import { FILE_SERVER_SETTINGS, lastStep, pathSteps } from '../lib/address'
 import { readAhead } from '../lib/listings'
 import { isAway, isMissing, type ServerPlace } from '../lib/place'
 import { LinkFolderDialog } from './link-folder-dialog'
+import { OfferPanel } from './offer-panel'
 import { UnlinkDialog } from './unlink-dialog'
-
-const FILE_SERVER_SETTINGS = '/app/organization/file-server'
 
 /** A project's folder is told by its number and its name together, so a tile holds both. */
 const WHOLE_NAMES = '[grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))] md:[grid-template-columns:repeat(auto-fill,minmax(320px,1fr))] phone:gap-y-0'
@@ -91,16 +89,6 @@ export function LinkedFolders({ projectId, projectName, place, now: { folders, r
 }
 
 const dismissedKey = (projectId: string): string => `file-server.offer.dismissed:${projectId}`
-
-function useOffer(dismissedAs: string): { shown: boolean; dismiss: () => void } {
-  const mounted = useMounted()
-  const [dismissed, setDismissed] = useState(false)
-  const dismiss = (): void => {
-    writeStored(dismissedAs, '1')
-    setDismissed(true)
-  }
-  return { shown: mounted && !dismissed && readStored(dismissedAs) === null, dismiss }
-}
 
 function LinkOffer(props: LinkOfferProps): JSX.Element | null {
   const { shown, dismiss } = useOffer([dismissedKey(props.projectId), ...props.askedBy].join(':'))
@@ -176,34 +164,6 @@ function ConnectOffer(): JSX.Element | null {
         </Link>
       </Button>
     </OfferPanel>
-  )
-}
-
-function OfferPanel({ text, onDismiss, children }: { text: string; onDismiss: () => void; children: ReactNode }): JSX.Element {
-  const t = useTranslations(fileServerCopy)
-  return (
-    <SuggestionPanel className="animate-in fade-in-0 duration-snap ease-out motion-reduce:animate-none" data-testid="server-folder-offer">
-      <div className="flex min-w-0 items-center gap-2 pl-2">
-        <Server className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-          <p className="min-w-0 flex-1 basis-60 text-pretty [overflow-wrap:anywhere]" role="status">{text}</p>
-          <div className="flex shrink-0 items-center gap-3">{children}</div>
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="text-muted-foreground size-7 shrink-0"
-          onClick={onDismiss}
-          aria-label={t('place.dismissOffer')}
-          title={t('place.dismissOffer')}
-          data-attr="server-folder-offer-dismiss"
-          data-testid="server-folder-offer-dismiss"
-        >
-          <X className="size-3.5" aria-hidden />
-        </Button>
-      </div>
-    </SuggestionPanel>
   )
 }
 
