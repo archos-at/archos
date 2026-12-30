@@ -499,6 +499,38 @@ describe('measuring', () => {
     expect(isArea(onMeasure.mock.calls[3][0] as Measured)).toBe(true)
   })
 
+  it('takes the last click back on Backspace, with its length, and goes on from the point before', async () => {
+    const onMeasure = vi.fn()
+    const onMeasureTakenBack = vi.fn()
+    raycasts.push(
+      { point: { x: 0, y: 0, z: 0 }, snap: 'vertex' },
+      { point: { x: 2, y: 0, z: 0 }, snap: 'vertex' },
+      { point: { x: 5, y: 0, z: 0 }, snap: 'vertex' }
+    )
+    const { container } = await mountLoaded({ measuring: true, onMeasure, onMeasureTakenBack })
+    const canvas = container.querySelector('canvas')!
+    clickCanvas(canvas, { clientX: 10, clientY: 10 })
+    clickCanvas(canvas, { clientX: 50, clientY: 10 })
+    await waitFor(() => expect(onMeasure).toHaveBeenCalledTimes(1))
+    fireEvent.keyDown(canvas, { key: 'Backspace' })
+    expect(onMeasureTakenBack).toHaveBeenLastCalledWith((onMeasure.mock.calls[0][0] as Measurement).id)
+
+    clickCanvas(canvas, { clientX: 90, clientY: 10 })
+    await waitFor(() => expect(onMeasure).toHaveBeenCalledTimes(2))
+    expect((onMeasure.mock.calls[1][0] as Measurement).from.point).toEqual({ x: 0, y: 0, z: 0 })
+    expect((onMeasure.mock.calls[1][0] as Measurement).to.point).toEqual({ x: 5, y: 0, z: 0 })
+  })
+
+  it('takes back the last measurement once no chain is open, and leaves Backspace alone when not measuring', async () => {
+    const onMeasureTakenBack = vi.fn()
+    const { container } = await mountLoaded({ measuring: true, onMeasureTakenBack })
+    fireEvent.keyDown(container.querySelector('canvas')!, { key: 'Backspace' })
+    expect(onMeasureTakenBack).toHaveBeenCalledExactlyOnceWith(null)
+    const idle = await mountLoaded({ onMeasureTakenBack })
+    fireEvent.keyDown(idle.container.querySelector('canvas')!, { key: 'Backspace' })
+    expect(onMeasureTakenBack).toHaveBeenCalledTimes(1)
+  })
+
   it('ends the chain on Esc, so the next click starts afresh', async () => {
     const onMeasure = vi.fn()
     raycasts.push(

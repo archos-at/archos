@@ -10,13 +10,6 @@ vi.mock('@/lib/db', () => ({ getDb: vi.fn(() => ({})) }))
 vi.mock('@/lib/projects/document-bin', () => ({ restoreDocumentFromBin: vi.fn() }))
 vi.mock('@/lib/projects/folder-bin', () => ({ purgeFolderFromBinNow: vi.fn(), restoreFolderFromBin: vi.fn() }))
 vi.mock('@/lib/projects/folder-bin-repository', () => ({ findActiveBinEntry: vi.fn(), findLatestBinEntry: vi.fn() }))
-vi.mock('@/lib/projects/document-bin-runs/job', async () => {
-  const shelf = await import('@/lib/documents/shelf')
-  return {
-    shelfOfRun: (run: { scope: string; projectId: string | null; requestedBy: string }) =>
-      run.scope === 'project' ? shelf.projectShelf(run.projectId ?? '') : run.scope === 'office_shelf' ? shelf.OFFICE_SHELF : shelf.personalShelf(run.requestedBy),
-  }
-})
 vi.mock('@/lib/documents/personal-shelf-door', () => ({ admitPersonalShelfForTurn: vi.fn() }))
 
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'

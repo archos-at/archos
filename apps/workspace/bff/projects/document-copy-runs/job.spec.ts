@@ -23,6 +23,8 @@ vi.mock('@/lib/base-knowledge/text-guard', () => ({ licenceOfDocument: vi.fn() }
 
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { getAccessibleDocument } from '@/lib/documents/access'
+import { requireShelfRead, requireShelfWrite } from '@/lib/documents/shelf-authz'
+import { personalShelf } from '@/lib/documents/shelf'
 import { deleteDocument } from '@/lib/documents/document-edits'
 import { NameConflictError } from '@/lib/documents/name-conflict'
 import { uploadToShelf } from '@/lib/documents/shelf-upload'
@@ -508,5 +510,55 @@ describe('copying into another shelf', () => {
       expect.objectContaining({ status: 'removed', removed: ['copy_a', 'made'] }),
       { removeCursor: 0 }
     )
+  })
+})
+
+describe('a run of the job, whose session is pinned, that concerns the requester’s own shelf', () => {
+  const pinned = (): AuthorizedSession => ({ ...session, pinnedForTurn: true })
+  const PERSONAL = { scope: 'personal', projectId: null } as const
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(updateDocumentCopyRun).mockResolvedValue(runRow())
+    vi.mocked(licenceOfDocument).mockResolvedValue(null)
+    vi.mocked(getAccessibleDocument).mockImplementation(async (reader, id) => {
+      await requireShelfRead(reader, personalShelf('user_1'))
+      return source(id)
+    })
+    vi.mocked(uploadToShelf).mockImplementation(async (writer, shelf) => {
+      if (shelf.kind === 'personal') await requireShelfWrite(writer, shelf)
+      return stored('copy_a', 'a.pdf')
+    })
+    vi.mocked(withNewestBytes).mockImplementation((document, make) => make({ fileId: `file_${document.id}`, size: 2, writtenBy: 'human' }))
+  })
+
+  const copiedBy = async (patch: Partial<DocumentCopyRun>) => {
+    vi.mocked(findDocumentCopyRun).mockResolvedValue(runRow({ items: [{ id: 'a', name: 'a.pdf' }], ...patch }))
+    await runCopyItemsSlice(pinned(), payload)
+    return vi.mocked(updateDocumentCopyRun).mock.calls[0][3]
+  }
+  const DONE = { copied: [{ id: 'a', copyId: 'copy_a', filename: 'a.pdf' }], refusals: [] }
+
+  it('copies from the own shelf into a project, and within the own shelf', async () => {
+    expect(await copiedBy({ ...PERSONAL, targetScope: 'project', targetProjectId: 'p1' })).toMatchObject(DONE)
+    vi.mocked(updateDocumentCopyRun).mockClear()
+    expect(await copiedBy(PERSONAL)).toMatchObject(DONE)
+  })
+
+  it('copies from a project onto the own shelf, and takes that copy back', async () => {
+    vi.mocked(getAccessibleDocument).mockImplementation(async (_reader, id) => source(id))
+    expect(await copiedBy({ targetScope: 'personal', targetProjectId: null })).toMatchObject(DONE)
+
+    vi.mocked(updateDocumentCopyRun).mockClear()
+    vi.mocked(deleteDocument).mockImplementation((writer) => requireShelfWrite(writer, personalShelf('user_1')) as never)
+    vi.mocked(findDocumentCopyRun).mockResolvedValue(
+      runRow({ status: 'removing', targetScope: 'personal', copied: [{ id: 'a', copyId: 'copy_a', filename: 'a.pdf' }] })
+    )
+    await runRemoveCopiedItemsSlice(pinned(), payload)
+    expect(vi.mocked(updateDocumentCopyRun).mock.calls[0][3]).toMatchObject({ removed: ['copy_a'], removeFailures: [] })
+  })
+
+  it('opens the own shelf to no run that does not concern it', async () => {
+    expect(await copiedBy({ targetScope: 'project', targetProjectId: 'p2' })).toMatchObject({ copied: [], refusals: [{ id: 'a', reason: 'gone' }] })
   })
 })

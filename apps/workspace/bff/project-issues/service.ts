@@ -21,7 +21,7 @@ import { roleSatisfies } from '@/lib/sharing/registry'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import type { DirectoryPerson } from '@/lib/sharing/types'
 import { inPool } from '@/lib/utils/in-pool'
-import { onIssueClosed, onIssueHeld, onIssueReplied } from './notices'
+import { onIssueClosed, onIssueHeld, onIssueReplied, onIssueReworded } from './notices'
 import {
   AnswerAlreadyHandedOverError,
   findProjectIssue,
@@ -276,6 +276,7 @@ export async function changeProjectIssue(
       byAgent: actingReaderIsAgent(),
     })
   }
+  if (row.status === 'open' && row.body !== existing.body) await onIssueReworded(row)
   return { issue: toView(row, await loadOrganizationDirectory(session.organizationId)) }
 }
 

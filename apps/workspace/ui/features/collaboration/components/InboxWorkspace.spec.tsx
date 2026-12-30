@@ -48,6 +48,7 @@ import { useArrivingUploads } from '@/features/uploads'
 import { listAssignmentCandidates } from '@/lib/assignments/client'
 import { useInboxList, type UseInboxListResult } from '../hooks/use-inbox'
 import { useWaitingOn } from '../hooks/use-waiting-on'
+import type { InboxIssueClient } from '../hooks/use-inbox-issue'
 import type { InboxMarkClient } from '../hooks/use-mark-answer'
 import { InboxWorkspace } from './InboxWorkspace'
 
@@ -609,6 +610,24 @@ describe('InboxWorkspace', () => {
     expect(ids()).toEqual(['x'])
     view.unmount()
     expect(marks.update).not.toHaveBeenCalled()
+  })
+
+  test('an open point from a chat is closed where it lives, not only put away here, and „Undo“ reopens it', async () => {
+    const issue = { id: 'issue-1', projectId: 'p1', body: 'Shorten the escape route', status: 'open' }
+    const issueClient = {
+      read: vi.fn(async () => ({ issue, canChange: true, replies: [], answer: null, answerWithheld: false, chat: null })),
+      reply: vi.fn(),
+      update: vi.fn(async () => issue),
+    } as unknown as InboxIssueClient
+    const list = serve('requests', [row('x', { resourceType: 'project', resourceId: 'p1', anchorId: 'issue-1', href: '/app/projects/p1/open-points?issue=issue-1', variant: 'issue' })])
+    render(<InboxWorkspace markClient={markClient()} issueClient={issueClient} />)
+    await userEvent.click(await screen.findByTestId('inbox-opened-done'))
+    expect(vi.mocked(toast).mock.calls.at(-1)?.[0]).toBe('Point resolved.')
+    await hideTab()
+    expect(issueClient.update).toHaveBeenLastCalledWith('p1', 'issue-1', { status: 'resolved', expectedStatus: 'open' })
+    expect(list.archive).not.toHaveBeenCalled()
+    pressUndo()
+    await waitFor(() => expect(issueClient.update).toHaveBeenLastCalledWith('p1', 'issue-1', { status: 'open', expectedStatus: 'resolved' }))
   })
 
   const hideTab = async (): Promise<void> => {

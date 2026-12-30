@@ -187,8 +187,8 @@ export const chat = {
     label: 'New and open in this project',
     oneDocument: '1 new document',
     documents: '{count} new documents',
-    onePoint: '1 open point for you',
-    points: '{count} open points for you',
+    points: '{count, plural, one {# open point} other {# open points}} for you',
+    pointsOverdue: '{count, plural, one {# open point} other {# open points}} for you, {overdue} overdue',
   },
   greeting: {
     smallHours: 'Hello',
@@ -2773,6 +2773,7 @@ export const chat = {
     clear: 'Remove the selected part',
     inMessage: 'About:',
   },
+  askAgain: 'Edit and ask again',
   copyMessage: {
     copy: 'Copy message',
     copied: 'Copied',

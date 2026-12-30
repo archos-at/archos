@@ -124,7 +124,7 @@ describe('FileOperationProposalCard with a proposal_id — what it shows', () =>
     expect(screen.getByTestId('file-operation-new-folder-description')).toHaveTextContent('Briefe und Mails mit Behörden')
     expect(screen.getAllByTestId('file-operation-row-reason')).toHaveLength(1)
     expect(screen.getByTestId('file-operation-row-reason')).toHaveTextContent('Ein Brief an die Behörde.')
-    expect(screen.getAllByTestId('file-operation-row')).toHaveLength(2)
+    await waitFor(() => expect(screen.getAllByTestId('file-operation-row')).toHaveLength(2))
   })
 
   it('still shows the new folder and the reasons once the move is decided', async () => {

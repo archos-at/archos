@@ -8,6 +8,7 @@ import {
   doubleTapZoom,
   fitWidth,
   maxZoomFor,
+  reachesPagesFromOutside,
   rubberBandZoom,
   stepZoom,
   twoFingerTapZoom,
@@ -183,5 +184,23 @@ describe('pageWidthWithin', () => {
 
   it('takes the column until the page is known', () => {
     expect(pageWidthWithin({ targetWidth: 800, pageWidth: null, zoom: 1 })).toBe(800)
+  })
+})
+
+describe('reachesPagesFromOutside', () => {
+  const page = { kind: 'page', to: 'next' } as const
+
+  it('lets search, zoom and fit through from anywhere in the window', () => {
+    for (const aroundPages of [true, false]) {
+      expect(reachesPagesFromOutside({ kind: 'search' }, { key: 'f', aroundPages })).toBe(true)
+      expect(reachesPagesFromOutside({ kind: 'zoom', direction: 1 }, { key: '+', aroundPages })).toBe(true)
+      expect(reachesPagesFromOutside({ kind: 'fit' }, { key: '0', aroundPages })).toBe(true)
+    }
+  })
+
+  it('turns pages only from around them, and never with an arrow', () => {
+    expect(reachesPagesFromOutside(page, { key: 'PageDown', aroundPages: true })).toBe(true)
+    expect(reachesPagesFromOutside(page, { key: 'PageDown', aroundPages: false })).toBe(false)
+    expect(reachesPagesFromOutside(page, { key: 'ArrowRight', aroundPages: true })).toBe(false)
   })
 })

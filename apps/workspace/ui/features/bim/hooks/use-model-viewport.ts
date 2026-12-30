@@ -25,7 +25,7 @@ import {
   type BimSection,
   type BimViewerCameraState,
 } from '../lib/viewer-camera'
-import { addMeasurement, type Measured } from '../lib/viewer-measure'
+import { addMeasurement, takeBackMeasurement, type Measured } from '../lib/viewer-measure'
 import { modeOf } from '../lib/plan-mode'
 import { buildingAmong } from '../lib/element-framing'
 import { extentOf, sectionFacing, type Extent } from '../lib/section-axis'
@@ -60,6 +60,7 @@ export interface ModelMeasuring {
   pending: boolean
   measurements: readonly Measured[]
   setActive: (active: boolean) => void
+  takeBack: () => void
   clear: () => void
 }
 
@@ -258,6 +259,12 @@ export function useModelViewport({
     setMeasurements((existing) => addMeasurement(existing, measurement))
   }, [])
 
+  const handleMeasureTakenBack = useCallback((id: string | null) => {
+    setMeasurements((existing) => takeBackMeasurement(existing, id))
+  }, [])
+  const [measureUndoNonce, setMeasureUndoNonce] = useState(0)
+  const takeBackMeasure = useCallback(() => setMeasureUndoNonce((n) => n + 1), [])
+
   const setMeasureActive = useCallback((active: boolean) => {
     setMeasuring(active)
     if (active) setWalking(false)
@@ -288,9 +295,10 @@ export function useModelViewport({
       pending: measurePending,
       measurements,
       setActive: setMeasureActive,
+      takeBack: takeBackMeasure,
       clear: clearMeasurements,
     }),
-    [measuring, measurePending, measurements, setMeasureActive, clearMeasurements]
+    [measuring, measurePending, measurements, setMeasureActive, takeBackMeasure, clearMeasurements]
   )
 
   useEffect(() => {
@@ -467,6 +475,8 @@ export function useModelViewport({
       measurements,
       onMeasure: handleMeasure,
       onMeasurePending: setMeasurePending,
+      onMeasureTakenBack: handleMeasureTakenBack,
+      measureUndoNonce,
       walking,
       onWalkStand: setStanding,
       onStatus: handleStatus,
@@ -501,6 +511,8 @@ export function useModelViewport({
     measuring,
     measurements,
     handleMeasure,
+    handleMeasureTakenBack,
+    measureUndoNonce,
     walking,
     inside,
     edits.isolated,

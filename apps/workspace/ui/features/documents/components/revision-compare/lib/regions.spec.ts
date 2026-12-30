@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { CompareRegion } from '../types'
-import { groupByPage, mergeAnswers, numberRegions, regionToPixels, regionsOnPage } from './regions'
+import { changeBeside, groupByPage, mergeAnswers, numberRegions, regionToPixels, regionsOnPage } from './regions'
 
 const region = (over: Partial<CompareRegion> = {}): CompareRegion => ({
   page: 1,
@@ -125,5 +125,27 @@ describe('groupByPage', () => {
   it('gives a page with sentences and no boxes its own group', () => {
     const groups = groupByPage([], new Map([[4, ['keine sichtbare Änderung']]]))
     expect(groups).toEqual([{ page: 4, rows: [], notes: ['keine sichtbare Änderung'] }])
+  })
+})
+
+describe('changeBeside', () => {
+  const numbered = numberRegions([region(), region({ page: 3 }), region({ page: 3, x: 0.1 }), region({ page: 5 })])
+  const from = (page: number, pinned: number | null = null) => ({ page, pinned })
+
+  it('goes on from the change in hand, and round past either end', () => {
+    expect(changeBeside(numbered, from(1, 2), 1)).toBe(3)
+    expect(changeBeside(numbered, from(1, 2), -1)).toBe(1)
+    expect(changeBeside(numbered, from(5, 4), 1)).toBe(1)
+    expect(changeBeside(numbered, from(1, 1), -1)).toBe(4)
+  })
+
+  it('starts from the page on screen when no change is in hand', () => {
+    expect(changeBeside(numbered, from(2), 1)).toBe(2)
+    expect(changeBeside(numbered, from(4), -1)).toBe(3)
+    expect(changeBeside(numbered, from(6), 1)).toBe(1)
+  })
+
+  it('has nowhere to go without changes', () => {
+    expect(changeBeside([], from(1), 1)).toBeNull()
   })
 })
