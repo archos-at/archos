@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-30
+fixes:
+  - >
+    On a phone, the button that copies a file of the office server into the
+    project shows its icon again instead of an empty box.

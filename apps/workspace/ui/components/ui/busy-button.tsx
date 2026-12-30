@@ -14,10 +14,11 @@ export interface BusyButtonProps extends Omit<ButtonProps, 'loading' | 'children
   children: string
   busyLabel: string
   icon?: React.ReactNode
+  labelClassName?: string
 }
 
 export const BusyButton = React.forwardRef<HTMLButtonElement, BusyButtonProps>(
-  ({ busy = false, blocked = false, busyLabel, icon, children, className, onClick, ...props }, ref) => {
+  ({ busy = false, blocked = false, busyLabel, icon, children, className, labelClassName, onClick, ...props }, ref) => {
     const showBusy = useDelayedFlag(busy)
     const dimmed = useDelayedFlag(blocked && !busy)
     const waiting = busy || blocked
@@ -42,7 +43,7 @@ export const BusyButton = React.forwardRef<HTMLButtonElement, BusyButtonProps>(
         ) : (
           showBusy && <Spinner size="sm" aria-hidden="true" className="hidden" />
         )}
-        <StackedLabel busy={showBusy} idle={children} working={busyLabel} className={icon ? 'text-start' : undefined} />
+        <StackedLabel busy={showBusy} idle={children} working={busyLabel} className={cn(icon && 'text-start', labelClassName)} />
       </Button>
     )
   }
