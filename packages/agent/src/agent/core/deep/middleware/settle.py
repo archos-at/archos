@@ -179,7 +179,7 @@ async def settle_answer(
     read = await read_settled_input(content_to_text(messages[index].content), turn, card_repair)
     sources = registry.all_sources()
     grounding = await _verified_grounding(read.content, registry, patch, turn, sources)
-    dialect = _held_to_dialect(grounding.content, read.meta)
+    dialect = _held_to_dialect(grounding.content)
     sanitized = sanitize_report(dialect.text, registry.handed_links)
     content, _ = drop_restated_mindmaps(sanitized.sanitized_report)
     cited = _renumbered(grounding.cited, sanitized.renumber_map)
