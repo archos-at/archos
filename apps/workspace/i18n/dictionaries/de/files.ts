@@ -1216,12 +1216,12 @@ export const files: typeof en.files = {
     choiceFor: 'Was mit „{name}“ geschieht',
     samePlan: {
       replace: 'Neue Fassung',
-      keepBoth: 'Daneben legen',
+      keepBoth: 'Beide behalten',
       beside: 'Liegt dann neben „{name}“ im Projekt.',
-      title: '{count, plural, one {Im Projekt liegt schon ein Stand dieser Datei} other {Im Projekt liegen schon Stände von # dieser Dateien}}',
-      description: 'Er heißt dort etwas anders. Wählen Sie, ob die Kopie seine neue Fassung wird oder daneben liegt.',
-      mixedTitle: 'Das Projekt hat {count} dieser Dateien schon',
-      mixedDescription: 'Sie heißen gleich, oder ein Stand davon liegt unter anderem Namen dort. Wählen Sie für jede, was geschieht; ersetzt wird nichts ohne Sie.',
+      title: '{count, plural, one {Im Projekt liegt schon eine ähnliche Datei} other {Zu # dieser Dateien liegt schon eine ähnliche im Projekt}}',
+      description: 'Beide bleiben, wenn Sie nichts ändern. Wählen Sie „Neue Fassung“ nur, wenn die Kopie die Datei im Projekt ablösen soll.',
+      mixedTitle: 'Zu {count} dieser Dateien hat das Projekt schon gleiche oder ähnliche',
+      mixedDescription: 'Sie heißen gleich oder ähnlich. Wählen Sie für jede, was geschieht; ersetzt wird nichts ohne Sie.',
     },
     keepBothAs: 'Beide behalten, diese als „{name}“',
     outcome: {

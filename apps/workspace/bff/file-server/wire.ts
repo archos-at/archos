@@ -192,7 +192,7 @@ export const KEEP_PATHS = 50
 export const KEEP_RUN_MAX = 5000
 export const SAME_NAME = ['keep_both', 'replace', 'ask'] as const
 export const keepRequestSchema = z.object({ paths: z.array(serverPathSchema).min(1).max(KEEP_PATHS), folderId: z.uuid().nullish().describe('The folder of the project a new copy goes into, null for its top level. Left out, it goes into the folder that matches its place on the server, made where the project has none.'), documentId: z.uuid().nullish().describe('Only with one path: the document of the project this file becomes the next version of.'),
-  sameName: z.enum(SAME_NAME).optional().describe('What to do where another file of that name is in the folder: `keep_both` files this one beside it and is what happens unasked, `replace` makes it the next version of that document, `ask` files nothing and answers `name_taken` with the `conflict`. Where the project holds the same plan under another name, this one becomes its new revision (`follows`), and only `keep_both` files it beside.') })
+  sameName: z.enum(SAME_NAME).optional().describe('What to do where another file of that name is in the folder: `keep_both` files this one beside it and is what happens unasked, `replace` makes it the next version of that document, `ask` files nothing and answers `name_taken` with the `conflict`. What the project holds under a similar name, or in another folder, is never replaced by this: `ask` answers it too (`conflict.samePlan`), else both stay. Only `documentId` makes a file the new revision of such a document.') })
 export type KeepRequest = z.infer<typeof keepRequestSchema>
 
 export interface FiledIn {

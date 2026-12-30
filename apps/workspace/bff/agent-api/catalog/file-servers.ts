@@ -29,7 +29,7 @@ export const fileServerOperations = [
       'A file of the same name that lies elsewhere now becomes the next version of `documentId` (one path); a new index under another name is copied without it. ' +
       'Only when the person wants the file in the project; an answer needs no copy. More than ten: first show the person the list, each file with its reason, and send `confirmed: true` after their yes. ' +
       'Offers, price lists, contracts, fees, wages and personnel files only when they ask for that very file. The server keeps its files as they are. Answers per file `status`: `kept`, ' +
-      '`already_there` (unchanged since it was copied), `new_version` (it changed on the server, or it follows the document in `follows`), `name_taken` (only with `sameName: ask`) or `failed` with a `reason`; one failure ' +
+      '`already_there` (unchanged since it was copied), `new_version` (it changed on the server, or it follows the document you named), `name_taken` (only with `sameName: ask`) or `failed` with a `reason`; one failure ' +
       'never fails the others. Each has its `documentId`; follow the reading with document-get `view: status`. Needs project:documents:write.',
     method: 'POST',
     path: '/api/projects/[id]/server-files/keep',

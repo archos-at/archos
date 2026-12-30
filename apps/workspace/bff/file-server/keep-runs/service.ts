@@ -145,7 +145,8 @@ function continued({ items, files }: FileServerKeepRun, choices: ContinueKeepRun
   files.forEach((file, at) => {
     const choice = file.status === 'name_taken' ? chosen.get(file.path) : undefined
     if (choice === 'skip') return
-    if (choice) again.push({ path: file.path, sameName: choice })
+    if (choice === 'replace' && file.conflict?.samePlan) again.push({ path: file.path, documentId: file.conflict.existingDocumentId })
+    else if (choice) again.push({ path: file.path, sameName: choice })
     else if (!choices && mayPass(file)) again.push(items[at])
     else {
       settled.push(items[at])

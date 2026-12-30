@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-30
+fixes:
+  - >
+    A file copied from the office server never takes the place of a file with a similar name by itself.
+    ARCHOS asks, and both stay unless you choose the new revision.

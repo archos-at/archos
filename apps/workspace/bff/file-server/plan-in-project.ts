@@ -18,7 +18,7 @@ export interface HeldPlan {
   isReplaced: boolean
 }
 
-/** The plan of the project that a file of the server is another name or a later index of. What came from the server itself is followed there. */
+/** What may be an earlier state of this file, by its name alone: only a person can say so. What came from the server itself is followed there. */
 export async function planInProject(session: AuthorizedSession, projectId: string, name: string, into: string | null | undefined): Promise<HeldPlan | null> {
   const word = lastWordOf(name)
   if (!word) return null
@@ -31,6 +31,7 @@ export async function planInProject(session: AuthorizedSession, projectId: strin
   })
   if (alike.length === 0) return null
   const fromServer = await documentsKept(organizationId, projectId, alike.map(({ row }) => row.id))
+  if (alike.some(({ row, isSameSheet }) => isSameSheet && fromServer.has(row.id))) return null
   for (const { row, own, other } of alike.filter(({ row }) => !fromServer.has(row.id)).toSorted((one, two) => two.other - one.other)) {
     const replaced = await isReplaced(row)
     if (!replaced || own === other) return { row, isReplaced: replaced }

@@ -1202,12 +1202,12 @@ export const files = {
     choiceFor: 'What happens to “{name}”',
     samePlan: {
       replace: 'New revision',
-      keepBoth: 'Put beside it',
+      keepBoth: 'Keep both',
       beside: 'Then lies beside “{name}” in the project.',
-      title: '{count, plural, one {The project already has a state of this file} other {The project already has states of # of these files}}',
-      description: 'It has a slightly different name there. Choose whether the copy becomes its new revision or lies beside it.',
-      mixedTitle: 'The project already has {count} of these files',
-      mixedDescription: 'They have the same name, or a state of them lies there under another one. Choose for each what happens; nothing is replaced without your say.',
+      title: '{count, plural, one {The project already has a similar file} other {The project already has files similar to # of these}}',
+      description: 'Both stay if you change nothing. Choose “New revision” only if the copy should take the place of the file in the project.',
+      mixedTitle: 'The project already has the same or similar files for {count} of these',
+      mixedDescription: 'They have the same or a similar name. Choose for each what happens; nothing is replaced without your say.',
     },
     keepBothAs: 'Keep both, this one as “{name}”',
     outcome: {

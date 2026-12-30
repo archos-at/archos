@@ -35,7 +35,7 @@ async function copySome(session: AuthorizedSession, run: FileServerKeepRun): Pro
   let problem: string | null = null
   const work = async (): Promise<void> => {
     for (let next = problem === null ? slice.take() : undefined; next !== undefined; next = problem === null ? slice.take() : undefined) {
-      const file = await keep(next.item.path, next.item.sameName ?? run.sameName)
+      const file = await keep(next.item, run.sameName)
       if (file.status === 'failed' && ENDS_RUN.has(file.problem ?? '')) problem = file.problem ?? null
       else became.set(next.at, file)
     }

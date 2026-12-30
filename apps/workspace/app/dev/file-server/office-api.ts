@@ -6,7 +6,7 @@ import { DOCUMENT_BIN_RUNS_PATH } from '@/lib/projects/document-bin-runs/client'
 import type { DocumentBinRunView } from '@/lib/projects/document-bin-runs/types'
 import { answerDocument, contentOnServer, FOLDERS, onDay } from './project-files'
 import { HOLDS_PROJECTS, LINK_USED, type FilingPlace } from '@/lib/file-server/wire'
-import type { FileServersView, FileServerView, FolderToLink, KeptFile, LinkedFolder, LinkFolderRequest, NewerOnServer } from '@/lib/file-server/wire'
+import type { FileServersView, FileServerView, FolderToLink, KeepRequest, KeptFile, LinkedFolder, LinkFolderRequest, NewerOnServer } from '@/lib/file-server/wire'
 
 export const OFFICE_STATES = ['none', 'connecting', 'code-error', 'no-download', 'only-line', 'connected', 'many', 'make-error', 'read', 'away', 'signed-off', 'folder-away', 'update-stuck', 'update-failed', 'update-by-hand', 'several', 'linked', 'linked-wide', 'whole-office', 'open-links', 'no-projects', 'link-error', 'loading', 'error'] as const
 export const PROJECT_STATES = ['files', 'files-two', 'files-offer', 'files-asked', 'files-no-server', 'files-member', 'files-ask-member', 'files-away', 'files-missing', 'files-renamed', 'files-fresh', 'files-next-index', 'details'] as const
@@ -205,10 +205,12 @@ const newer = (): NewerOnServer[] =>
 
 const binRun = (documentIds: string[]): Partial<DocumentBinRunView> => ({ id: 'bin-run', status: 'binned', total: documentIds.length, done: documentIds.length, binned: documentIds, refused: [], restored: [], restoreFailed: [], restorableUntil: null, subpages: 0, folders: { binned: [], refused: [], restored: [], restoreFailed: [] } })
 
-function keep(paths: readonly string[], folderId?: string | null): Promise<Response> {
+function keep({ paths, folderId, documentId, sameName }: KeepRequest): Promise<Response> {
   const files = paths.map((path, at): KeptFile => {
     const name = path.split('/').at(-1) ?? path
-    if (office.state === 'folder-same-plan') return { path, status: 'new_version', documentId: `document-${at}`, name, filedIn: { folderId: 'f-plans', path: '02 Ausführungsplanung', isNew: false }, follows: { documentId: 'document-old', name: name.split('_').slice(1).join('_') } }
+    const similar = name.split('_').slice(1).join('_')
+    if (office.state === 'folder-same-plan' && documentId) return { path, status: 'new_version', documentId: `document-${at}`, name, filedIn: { folderId: 'f-plans', path: '02 Ausführungsplanung', isNew: false }, follows: { documentId, name: similar } }
+    if (office.state === 'folder-same-plan' && sameName === 'ask') return { path, status: 'name_taken', documentId: null, name, conflict: { reason: 'name_conflict', name, folderId: null, existingDocumentId: 'document-old', existingName: similar, suggestedName: name, samePlan: true } }
     if (office.state === 'keep-some' && at % 3 === 2) return { path, status: 'failed', documentId: null, name, reason: 'too large', problem: 'too_large' }
     return { path, status: office.state === 'keep-some' && at % 3 === 1 ? 'new_version' : 'kept', documentId: `document-${at}`, name, ...(folderId === undefined ? { filedIn: { ...destinationOf(path.slice(0, path.lastIndexOf('/'))), folderId: 'f-new' } } : {}) }
   })
@@ -293,7 +295,7 @@ export function answer({ pathname, searchParams }: URL, method: string, body: un
   if (act === 'folders') return method === 'GET' ? json({ folders: office.folders }) : link(projectId, method, body as LinkFolderRequest)
   if (act === 'folders/request') return json({ asked: true })
   if (act === 'files/browse') return browse(body as Parameters<typeof browse>[0])
-  if (act === 'files/keep') return keep((body as { paths: string[] }).paths, (body as { folderId?: string | null }).folderId)
+  if (act === 'files/keep') return keep(body as KeepRequest)
   if (act === 'files/destination') return json(destinationOf(searchParams.get('folder') ?? ''))
   if (act === 'files/newer') return json({ documents: newer() })
   return contentOnServer(searchParams.get('path') ?? '')

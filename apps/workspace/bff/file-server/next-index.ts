@@ -35,6 +35,7 @@ function read(name: string): Read {
 export interface SamePlan {
   own: number
   other: number
+  isSameSheet: boolean
 }
 
 export function samePlan(name: string, other: string): SamePlan | null {
@@ -42,7 +43,7 @@ export function samePlan(name: string, other: string): SamePlan | null {
   if (one.index < 0 || two.index < 0) return null
   const [short, long] = [one.sheet, two.sheet].toSorted((a, b) => a.length - b.length)
   const isSame = short === long || (short.includes(' ') && long.endsWith(` ${short}`))
-  return isSame ? { own: one.index, other: two.index } : null
+  return isSame ? { own: one.index, other: two.index, isSameSheet: short === long } : null
 }
 
 export const sheetWordsOf = (name: string): string[] => read(name).sheet.replace(EXTENSION, '').split(' ').filter(Boolean)
