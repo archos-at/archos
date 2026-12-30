@@ -5716,6 +5716,10 @@
     "de": "Dateien lassen sich jetzt per Drag & Drop in einen Ordner ziehen oder auf „Alle Dateien“ in der Pfadleiste, um sie wieder herauszuholen. Der Zielordner hebt sich hervor, solange Sie darüber sind."
   },
   {
+    "en": "Files copied from the office server now land in the matching project folder, and one press takes them back. You can also copy a whole folder, and bring all outdated copies up to date at once, even when the old plan was moved to an archive.",
+    "de": "Dateien, die Sie vom Büroserver kopieren, landen jetzt im passenden Projektordner und lassen sich mit einem Klick zurückkopieren. Sie können auch ganze Ordner kopieren und alle veralteten Kopien auf einmal aktualisieren – selbst wenn der alte Plan in ein Archiv verschoben wurde."
+  },
+  {
     "en": "Files dragged from your desktop onto a folder, or onto a folder in the path above the list, now upload into that folder, and the drop area names it before you let go.",
     "de": "Dateien, die Sie vom Desktop auf einen Ordner oder auf einen Ordner im Pfad oberhalb der Liste ziehen, werden jetzt in diesen Ordner hochgeladen. Der Ablagebereich zeigt den Ordnernamen an, bevor Sie die Dateien loslassen."
   },
