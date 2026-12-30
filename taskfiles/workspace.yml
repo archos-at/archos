@@ -181,6 +181,12 @@ tasks:
     cmds:
       - bun run build --analyze
 
+  workspace:first-load:
+    desc: 'Script each route loads first, from the last production build, against scripts/first-load-budget.json (`-- --update` rewrites the budget)'
+    dir: '{{.UI}}'
+    cmds:
+      - node scripts/first-load-budget.mjs {{.CLI_ARGS}}
+
   workspace:provision:authz:
     desc: 'Check WorkOS authz drift against the catalog (add `-- --apply` to reconcile)'
     dir: '{{.UI}}'
