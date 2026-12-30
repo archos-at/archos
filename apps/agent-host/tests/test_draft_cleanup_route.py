@@ -122,7 +122,7 @@ class TestTheDeletion:
         async def _explode(conversation_id: str, dsn: str | None = None) -> int:
             raise RuntimeError("store is down")
 
-        monkeypatch.setattr("agent_host.routes.drafts.delete_conversation_drafts", _explode)
+        monkeypatch.setattr("agent.turn.conversation_erasure.delete_conversation_drafts", _explode)
         assert _delete(client).status_code == 500
 
 
