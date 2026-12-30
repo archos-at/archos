@@ -73,6 +73,16 @@ describe.skipIf(process.platform === 'win32')('while it is open', () => {
     expect(existsSync(profile)).toBe(false)
   })
 
+  test('a helper of the browser that still writes into the profile after the window closed is waited for, so the profile stays gone', async () => {
+    const writesLater = `( trap '' TERM; sleep 0.5; mkdir -p "$profile/Default"; echo > "$profile/Default/Network Persistent State"; echo > "$0.written" ) &`
+    const browser = program('browser', `for a in "$@"; do case $a in --user-data-dir=*) profile="\${a#*=}";; esac; done; echo "$profile" > "$0.profile"; ${writesLater} exit 0`)
+    const window = openWindow('http://127.0.0.1:1/x', { browsers: [browser], entered: () => true })
+    await window.closed
+    await window.close()
+    await vi.waitFor(() => expect(existsSync(`${browser}.written`)).toBe(true))
+    expect(existsSync(readFileSync(`${browser}.profile`, 'utf8').trim())).toBe(false)
+  })
+
   test('a browser that ends at once leaves it to the next one, and both profiles go', async () => {
     const [broken, sound] = ['broken', 'sound'].map((name) => program(name, `for a in "$@"; do case $a in --user-data-dir=*) echo "\${a#*=}" > "$0.profile";; esac; done; ${name === 'sound' ? 'exec sleep 60' : 'exit 1'}`)) as [string, string]
     let entered = false
