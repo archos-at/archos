@@ -12884,6 +12884,10 @@
     "de": "Wenn Sie mehrere Dateien ausgewählt haben, verschiebt das Ziehen einer davon nun alle in den Ordner, auf dem Sie sie ablegen. Ein Rechtsklick auf die Auswahl bietet nun an, alle Dateien zu verschieben oder die Auswahl aufzuheben, statt nur die Datei unter dem Mauszeiger zu bearbeiten."
   },
   {
+    "en": "When you invite a colleague to the office, you can choose a project and a role for them. The project opens as soon as they join, and their first sign-in leads straight into it.",
+    "de": "Wenn Sie eine Kollegin oder einen Kollegen ins Büro einladen, können Sie ein Projekt und eine Rolle auswählen. Sobald die Person beitritt, öffnet sich das Projekt; beim ersten Login gelangt sie direkt dorthin."
+  },
+  {
     "en": "When you leave elements out of a change to your Archicad model, its details, its title and the step in Archicad's undo list now name the number of elements that are really changed, for example 7 instead of the 10 first proposed.",
     "de": "Wenn Sie Elemente aus einer Änderung an Ihrem Archicad-Modell auslassen, zeigen die Details und der Titel der Änderung sowie der Schritt in Archicads Rückgängig-Liste jetzt die tatsächliche Anzahl geänderter Elemente an, zum Beispiel 7 statt der ursprünglich vorgeschlagenen 10."
   },
