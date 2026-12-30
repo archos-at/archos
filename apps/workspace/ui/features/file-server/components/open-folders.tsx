@@ -16,6 +16,9 @@ import { MatchingRow } from './matching-row'
 const SHOWN_AT_ONCE = 200
 const WORTH_AN_OFFER = 3
 
+/** Where a folder lies. The shared folder itself is only said where there are several. */
+const wayAbove = (path: string, several: boolean): string | null => pathSteps(path).slice(several ? 0 : 1, -1).join(' / ') || null
+
 export interface OpenFoldersProps {
   folders: readonly FolderToLink[]
   /** With more than one shared folder a row says which it lies in. */
@@ -35,7 +38,8 @@ export function OpenFolders({ folders, sharedFolders, query, choices, projects, 
   const matching = (some: readonly FolderToLink[]): FolderToLink[] => some.filter((folder) => matchesEveryWord([folder.folder, chosenProject(folder, choices)?.name], query))
   const open = openFolders(folders, now)
   const [suggested, others] = [matching(open.suggested), matching(open.others)]
-  if (suggested.length + others.length === 0) {
+  const sorting = query.trim() ? matching(open.sorting) : []
+  if (suggested.length + others.length + sorting.length === 0) {
     return (
       <p className="text-muted-foreground py-6 text-sm" role="status" data-testid="file-server-matching-empty">
         {t(query.trim() ? 'matching.empty.search' : folders.length === 0 ? 'matching.empty.folder' : 'matching.empty.open')}
@@ -48,7 +52,7 @@ export function OpenFolders({ folders, sharedFolders, query, choices, projects, 
         <MatchingRow
           key={folder.folder}
           folder={folder}
-          within={sharedFolders > 1 ? (pathSteps(folder.folder).slice(0, -1)[0] ?? null) : null}
+          within={wayAbove(folder.folder, sharedFolders > 1)}
           chosen={chosenProject(folder, choices)}
           failed={failed.get(folder.folder)}
           projects={projects}
@@ -76,6 +80,7 @@ export function OpenFolders({ folders, sharedFolders, query, choices, projects, 
           {rows(rest.slice(0, left))}
         </section>
       )}
+      {sorting.length > 0 && <Section title={t('matching.sortingTitle')}>{rows(sorting)}</Section>}
       {rest.length > left && (
         <Button type="button" variant="secondary" size="sm" className="self-center" onClick={() => setShown(shown + SHOWN_AT_ONCE)} data-attr="file-server-folders-more">
           {t('matching.more')}

@@ -10587,10 +10587,12 @@
     "  serverName: string;",
     "}",
     "FolderToLink = {",
-    "  files: number | null; folder: string; likely: LikelyProject[];",
+    "  files: number | null; folder: string; holds: number | null; likely: LikelyProject[];",
     "  linkedTo: { projectId: string; projectName: string }[]; modified: string | null; name: string;",
     "}",
-    "LikelyProject = { projectId: string; projectName: string; score: number }"
+    "LikelyProject = {",
+    "  because: \"name\" | \"number\"; projectId: string; projectName: string; score: number; sure: boolean;",
+    "}"
   ],
   "server-folder-link": [
     "{ folders: LinkedFolder[] }",

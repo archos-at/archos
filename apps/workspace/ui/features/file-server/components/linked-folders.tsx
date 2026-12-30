@@ -17,6 +17,8 @@ import { CLAUSE_JOIN } from '@/lib/format'
 import { serverHref } from '@/shared/navigation/server-href'
 import { useAhead } from '../hooks/use-ahead'
 import type { FoldersNow } from '../hooks/use-linked-folders'
+import { useLikelyFolder } from '../hooks/use-likely-folder'
+import { useLinkFolder } from '../hooks/use-link-folder'
 import { pathSteps } from '../lib/address'
 import { readAhead } from '../lib/listings'
 import { isAway, type ServerPlace } from '../lib/place'
@@ -64,7 +66,7 @@ export function LinkedFolders({ projectId, projectName, place, now: { folders, r
         </section>
       )
     }
-    return mayLink && place.serverName ? <LinkOffer projectId={projectId} serverName={place.serverName} onLink={link} /> : null
+    return mayLink && place.serverName ? <LinkOffer projectId={projectId} serverName={place.serverName} onChoose={link} onLinked={replace} /> : null
   }
 
   return (
@@ -82,30 +84,53 @@ export function LinkedFolders({ projectId, projectName, place, now: { folders, r
 
 const dismissedKey = (projectId: string): string => `file-server.offer.dismissed:${projectId}`
 
-function LinkOffer({ projectId, serverName, onLink }: { projectId: string; serverName: string; onLink: () => void }): JSX.Element | null {
-  const t = useTranslations(fileServerCopy)
+function LinkOffer(props: LinkOfferProps): JSX.Element | null {
+  const { projectId } = props
   const mounted = useMounted()
   const [dismissed, setDismissed] = useState(false)
   if (!mounted || dismissed || readStored(dismissedKey(projectId)) !== null) return null
+  const dismiss = (): void => {
+    writeStored(dismissedKey(projectId), '1')
+    setDismissed(true)
+  }
+  return <OpenOffer {...props} onDismiss={dismiss} />
+}
+
+interface LinkOfferProps {
+  projectId: string
+  serverName: string
+  onChoose: () => void
+  onLinked: (now: readonly LinkedFolder[]) => void
+}
+
+function OpenOffer({ projectId, serverName, onChoose, onLinked, onDismiss }: LinkOfferProps & { onDismiss: () => void }): JSX.Element | null {
+  const t = useTranslations(fileServerCopy)
+  const { likely, looking } = useLikelyFolder(projectId)
+  const { busy, link } = useLinkFolder(projectId, onLinked)
+  if (looking) return null
   return (
     <SuggestionPanel className="animate-in fade-in-0 duration-snap ease-out motion-reduce:animate-none" data-testid="server-folder-offer">
       <div className="flex min-w-0 items-center gap-2 pl-2">
         <Server className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
-        <p className="min-w-0 flex-1 text-xs [overflow-wrap:anywhere]">
-          {t('place.offer', { name: serverName })}{' '}
-          <Button type="button" variant="inline" className="touch-target" onClick={onLink} data-attr="server-folder-link" data-testid="server-folder-link">
-            {t('place.link')}
-          </Button>
-        </p>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <p className="min-w-0 flex-1 basis-60 text-pretty [overflow-wrap:anywhere]">{likely ? t('place.offerLikely', { folder: likely.folder.name, name: likely.server.name }) : t('place.offer', { name: serverName })}</p>
+          <div className="flex shrink-0 items-center gap-3">
+            {likely && (
+              <Button type="button" size="sm" variant="secondary" loading={busy !== null} onClick={() => void link(likely.server.id, likely.folder)} title={likely.folder.folder} data-attr="server-folder-offer-take" data-testid="server-folder-offer-take">
+                {t('place.offerTake')}
+              </Button>
+            )}
+            <Button type="button" variant="inline" className="touch-target" onClick={onChoose} data-attr="server-folder-link" data-testid="server-folder-link">
+              {t(likely ? 'place.offerOther' : 'place.link')}
+            </Button>
+          </div>
+        </div>
         <Button
           type="button"
           variant="ghost"
           size="icon"
           className="text-muted-foreground size-7 shrink-0"
-          onClick={() => {
-            writeStored(dismissedKey(projectId), '1')
-            setDismissed(true)
-          }}
+          onClick={onDismiss}
           aria-label={t('place.dismissOffer')}
           title={t('place.dismissOffer')}
           data-attr="server-folder-offer-dismiss"
