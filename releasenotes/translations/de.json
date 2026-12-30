@@ -996,6 +996,10 @@
     "de": "Über eine Datei, die in Quarantäne wartet, lässt sich keine andere hochladen, auch nicht von ihrem Uploader, sodass die zurückgehaltene Fassung nie Teil des Verlaufs wird. Löschen Sie zuerst die Datei in Quarantäne oder lassen Sie sie freigeben."
   },
   {
+    "en": "A file copied from the office server never takes the place of a file with a similar name by itself. ARCHOS asks, and both stay unless you choose the new revision.",
+    "de": "Eine vom Büroserver kopierte Datei ersetzt niemals automatisch eine Datei mit ähnlichem Namen. ARCHOS fragt nach, und beide bleiben erhalten, bis Sie die neue Revision auswählen."
+  },
+  {
     "en": "A file found by search no longer shows a size of \"0 B\".",
     "de": "Eine über die Suche gefundene Datei wird nicht mehr mit der Größe „0 B“ angezeigt."
   },
@@ -5002,6 +5006,10 @@
   {
     "en": "Copying from your office server asks less: files go to the matching folder and a plan the project already holds becomes its next revision, and one click undoes it. When a newer state of a file you copied appears on the server, you get a message in your inbox.",
     "de": "Das Kopieren von Ihrem Büroserver erfordert weniger Aufwand: Dateien landen im passenden Ordner, und ein Plan, der bereits im Projekt liegt, wird zur nächsten Revision – mit einem Klick machen Sie das rückgängig. Wenn auf dem Server ein neuerer Stand einer kopierten Datei verfügbar ist, erhalten Sie eine Nachricht in Ihrem Posteingang."
+  },
+  {
+    "en": "Copying from your office server asks less: files go to the matching folder, and one click undoes it. When a newer state of a file you copied appears on the server, you get a message in your inbox.",
+    "de": "Beim Kopieren von Ihrem Büroserver ist weniger Aufwand nötig: Dateien landen im passenden Ordner, und ein Klick macht den Vorgang rückgängig. Wenn auf dem Server eine neuere Version einer kopierten Datei verfügbar ist, erhalten Sie eine Nachricht in Ihrem Posteingang."
   },
   {
     "en": "Copying your own message and removing an attached source were impossible on a touch device. Both controls only appeared when a mouse hovered over them, which a phone cannot do, so they were invisible on every tablet and phone.",
