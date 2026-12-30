@@ -1351,7 +1351,7 @@ export const files = {
     },
     someUploadsFailed:
       '{failed} of {total} documents could not be uploaded. First reason: {reason}',
-    uploadingSkipped: 'Uploading {uploading} {fileLabel}, skipped {skipped} ({summary})',
+    uploadingSkipped: '{skipped, plural, one {# file was} other {# files were}} not uploaded: {summary}',
     quarantinedReplace:
       '“{name}” would replace a file that is held back and waits in quarantine for review. Once someone allows it through or deletes it, you can upload the new one.',
     nameTaken: 'Another document already has the name “{name}”. Rename the file and upload it again.',
@@ -1361,8 +1361,6 @@ export const files = {
     cannotRetryServerFile: 'Cannot retry server-loaded files. Please upload the file again.',
     imageVlmUnavailable:
       'Images cannot be uploaded here: this deployment has no image recognition set up.',
-    fileSingular: 'file',
-    filePlural: 'files',
   },
   brief: {
     scopeFolder: 'in this folder',
@@ -1883,6 +1881,11 @@ export const files = {
       resolve: 'Resolve',
       dismiss: 'Dismiss',
       reopen: 'Reopen',
+      settled: { resolved: 'Point resolved.', dismissed: 'Point dismissed.' },
+      undo: 'Undo',
+      editBody: 'Edit text',
+      saveBody: 'Save',
+      cancelBody: 'Cancel',
       answer: 'The answer behind it',
       answered: 'Answer by {productName} of {date}',
       noAnswer: 'No answer is kept with this point.',
@@ -1903,6 +1906,7 @@ export const files = {
       overdue: 'Overdue',
       soon: 'Soon',
       soonHint: 'Due today or in the next seven days',
+      closed: 'Closed',
     },
     openDocumentOf: 'Open “{name}”',
     loading: 'Loading open points',
@@ -1922,6 +1926,8 @@ export const files = {
     empty: {
       noneTitle: 'Nothing open',
       noneBody: 'No annotation is open on the documents, and no answer waits on anyone.',
+      closedTitle: 'Nothing closed yet',
+      closedBody: 'The points someone resolved or dismissed are listed here.',
       filteredTitle: 'Nothing in this selection',
       filteredBody: 'Nothing is open with these filters. Other filters show more.',
     },
