@@ -42,6 +42,7 @@ import type { FilePlace } from '../hooks/use-file-place'
 import { WAITS_FOR_THE_ORDER } from './file-list-layout'
 import { FolderPlace } from './folder-place'
 
+import { opensInNewTabOnMiddleClick } from '../lib/explorer-link'
 import { documentKey, type SelectionKey } from '../lib/selection-key'
 import type { FileBrowserSelection } from '../lib/file-browser-contract'
 
@@ -323,6 +324,7 @@ const FileListRowItem = memo(function FileListRowItem({
       {...roving}
       aria-selected={ariaSelected}
       onClick={() => onSelectFile(file.id)}
+      onAuxClick={opensInNewTabOnMiddleClick({ folderId: file.folderId, documentId: file.id })}
       onKeyDown={(event) => onRowKeyDown(event, file.id)}
       className={cn(
         'group/row cursor-pointer border-b-0 [--row-end:8px] [--row-lead:50px]', TABLE_ROW_HAIRLINE,

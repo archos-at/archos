@@ -317,6 +317,11 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
       expect(await office('Protokoll Statik')).toEqual(['Protokoll-Statik.md'])
       expect(await office('uebersicht_gebaeude')).toEqual(['Übersicht Gebäude.pdf'])
       expect(await office('Übersicht-Gebäude')).toEqual(['Übersicht Gebäude.pdf'])
+      expect(await project('Index C Plan')).toEqual(['Floor_Plan_GF_Index_C.pdf'])
+      expect(await project('Plan or')).toEqual([])
+      expect(await project('Plan G')).toEqual(['Floor_Plan_GF_Index_C.pdf'])
+      expect(await project('Index P')).toEqual([])
+      expect(await office('Gebäude übersicht')).toEqual(['Übersicht Gebäude.pdf'])
       expect(await project(' _-. ')).toEqual([])
 
       const { withNearestSpelling } = await import('./level-spelling')

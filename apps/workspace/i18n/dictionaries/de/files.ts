@@ -14,7 +14,7 @@ export const files: typeof en.files = {
     orDragAndDrop: ' oder per Drag-and-drop ablegen',
     maxSize: 'Bis zu {size} pro Datei',
     accepts: 'Zulässig: {types}',
-    dropAnywhere: 'Oder Dateien irgendwo auf die Seite ziehen.',
+    dropAnywhere: 'Oder Dateien auf die Seite ziehen oder kopiert hier einfügen.',
     maxSizeShort: 'max. {size} pro Datei',
     mailArchives: 'Ein Outlook-Archiv (.pst, .ost) wird als E-Mail-Verläufe importiert, seine Anhänge in Ordner.',
   },
@@ -537,7 +537,7 @@ export const files: typeof en.files = {
   },
   browser: {
     folderEmptyTitle: 'Dieser Ordner ist leer',
-    folderEmptyDescription: 'Schreiben Sie hier eine Seite, oder laden Sie Dokumente hoch. Sie können sie auch hierher ziehen.',
+    folderEmptyDescription: 'Schreiben Sie hier eine Seite, oder laden Sie Dokumente hoch. Sie können sie auch hierher ziehen oder kopiert einfügen.',
     folderEmptyDescriptionTouch: 'Schreiben Sie hier eine Seite, oder laden Sie Dokumente hoch.',
     searchTitle: 'Suche: „{query}“',
     within: {
@@ -831,6 +831,7 @@ export const files: typeof en.files = {
     dropToUpload: 'Dateien hier ablegen, um sie in dieses Projekt hochzuladen',
     dropUnsupported: 'Einige Dateien haben einen nicht unterstützten Typ',
     dropInto: 'In „{name}“ ablegen',
+    pastedPicture: 'Eingefügtes Bild {when}',
     dropRefusedHere: 'Nur lesen: Hier können Sie keine Dateien ablegen.',
     dropRefusedFolder: '„{name}“ dürfen Sie nur lesen: Dort können Sie nichts ablegen.',
     dropQueued: 'Die abgelegten Dateien werden hochgeladen, sobald der laufende Upload fertig ist.',
@@ -1021,6 +1022,7 @@ export const files: typeof en.files = {
     menuLabel: 'Dateiaktionen',
     download: 'Herunterladen',
     downloadPdf: 'Als PDF herunterladen',
+    print: 'Drucken',
     open: 'Öffnen',
     ask: 'Danach fragen',
     select: 'Auswählen',
@@ -1039,6 +1041,10 @@ export const files: typeof en.files = {
     copyOriginPath: 'Herkunftspfad kopieren',
     rename: 'Umbenennen …',
     delete: 'Löschen …',
+  },
+  print: {
+    preparing: '„{name}“ wird zum Drucken geöffnet …',
+    failed: '„{name}“ konnte nicht zum Drucken geöffnet werden. Laden Sie die Datei herunter und drucken Sie sie von dort.',
   },
   rename: {
     title: 'Dokument umbenennen',
@@ -1355,9 +1361,10 @@ export const files: typeof en.files = {
       'Die Liste sensibler Daten Ihres Büros konnte nicht geladen werden. Es wurde nichts hochgeladen. Versuchen Sie es erneut.',
     validation: {
       duplicateInBatch: '„{name}“ ist mehrfach in dieser Auswahl',
-      invalidType: '„{name}“ ist kein unterstützter Dateityp. Zulässig: {accepted}',
+      invalidType: '„{name}“ ist kein unterstützter Dateityp',
+      accepted: 'Möglich sind {types}.',
       fileTooLarge: '„{name}“ hat {size} — das Limit liegt bei {limit}',
-      fileEmpty: '„{name}“ ist leer (0 Byte). Bitte laden Sie die Datei erneut hoch.',
+      fileEmpty: '„{name}“ ist leer (0 Byte)',
       totalSizeExceeded: 'Das ergäbe {total}; frei sind nur {available} von {limit}',
       totalSizeExceededFirst: '{total} überschreiten das Limit von {limit}',
       maxFilesExceeded:
@@ -1368,7 +1375,7 @@ export const files: typeof en.files = {
     someUploadsFailed:
       '{failed} von {total} Dokumenten konnten nicht hochgeladen werden. Erster Grund: {reason}',
     uploadingSkipped:
-      'Es werden {uploading} {fileLabel} hochgeladen, {skipped} übersprungen ({summary})',
+      '{skipped, plural, one {Eine Datei wurde nicht hochgeladen:} other {# Dateien wurden nicht hochgeladen:}}\n{summary}',
     quarantinedReplace:
       '„{name}“ würde eine Datei ersetzen, die zurückgehalten ist und in der Quarantäne auf ihre Prüfung wartet. Sobald jemand sie zulässt oder löscht, können Sie die neue hochladen.',
     nameTaken: 'Den Namen „{name}“ trägt schon ein anderes Dokument. Benennen Sie die Datei um und laden Sie sie erneut hoch.',
@@ -1379,8 +1386,6 @@ export const files: typeof en.files = {
       'Vom Server geladene Dateien können nicht erneut versucht werden. Bitte laden Sie die Datei erneut hoch.',
     imageVlmUnavailable:
       'Bilder können hier nicht hochgeladen werden: In dieser Umgebung ist keine Bilderkennung eingerichtet.',
-    fileSingular: 'Datei',
-    filePlural: 'Dateien',
   },
   brief: {
     scopeFolder: 'in diesem Ordner',

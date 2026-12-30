@@ -10,6 +10,10 @@ describe('fileMatchesQuery', () => {
     expect(fileMatchesQuery(file({}), query, same)).toBe(true)
   })
 
+  it('takes one word from the name and another from a tag', () => {
+    expect(fileMatchesQuery(file({ filename: 'A-101_EG.pdf', tags: ['Grundriss'] }), 'Grundriss EG', same)).toBe(true)
+  })
+
   it('finds an umlaut typed out', () => {
     expect(fileMatchesQuery(file({ filename: 'Dachgeschoß_Übersicht.pdf' }), 'dachgeschoss uebersicht', same)).toBe(true)
   })
