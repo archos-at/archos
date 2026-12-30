@@ -10,6 +10,7 @@ import { platformCopy } from '@/i18n/namespaces/platform'
 import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
 import { searchDecisionLog } from '@/lib/project-decisions/search'
 import { excerptAround } from '@/lib/text/excerpt'
+import { withoutMarks } from '@/lib/text/without-marks'
 import {
   findsAnnotationOnSuperseded,
   searchAnnotationRows,
@@ -210,6 +211,13 @@ export function conversationReachOf(reach: SearchReach): ConversationReach {
   return { projectIds: [], withoutContainer: false }
 }
 
+/** Around the words as they were typed, else around the first of them. */
+function messageExcerpt(content: string, term: string): string {
+  const said = withoutMarks(content)
+  const typed = fold(said).includes(fold(term)) ? term : (term.split(/\s+/)[0] ?? term)
+  return excerptAround(said, typed, EXCERPT_MAX)
+}
+
 export async function searchConversations(
   session: AuthorizedSession,
   reach: SearchReach,
@@ -243,7 +251,8 @@ export async function searchConversations(
     kind: 'conversation',
     id: row.id,
     title: row.title ?? '',
-    excerpt: row.matchedMessage ? excerptAround(row.matchedMessage, term, EXCERPT_MAX) : null,
+    excerpt: row.matchedMessage ? messageExcerpt(row.matchedMessage.content, term) : null,
+    messageId: row.matchedMessage?.id ?? null,
     projectId: row.projectId,
     projectName: row.projectId ? (names.get(row.projectId) ?? null) : null,
     updatedAt: row.updatedAt.toISOString(),

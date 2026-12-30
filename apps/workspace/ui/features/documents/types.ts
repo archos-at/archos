@@ -83,7 +83,6 @@ export interface DocumentsState {
   loadedSessionId: string | null
   recentlyDeletedIds: Set<string>
   error: string | null
-  errorToasts: boolean
   nameStopped: { count: number; uploadAnyway: () => void } | null
 }
 
@@ -103,7 +102,7 @@ export interface DocumentsActions {
   setPolling: (polling: boolean) => void
   setLoadingFiles: (loading: boolean) => void
 
-  setError: (error: string | null, options?: { toast: boolean }) => void
+  setError: (error: string | null) => void
   clearError: () => void
   setNameStopped: (stopped: DocumentsState['nameStopped']) => void
 

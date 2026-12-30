@@ -1900,6 +1900,10 @@
     "de": "Ein passwortgeschütztes PDF fordert zur Eingabe des Passworts auf, statt einen Fehler auszugeben. Lässt sich ein PDF nicht öffnen, können Sie es erneut versuchen oder im Browser öffnen."
   },
   {
+    "en": "A person you add to a project starts as a contributor, who can ask ARCHOS, instead of a viewer. You can still choose another role before you add them.",
+    "de": "Eine Person, die Sie einem Projekt hinzufügen, ist zunächst Contributor und kann ARCHOS fragen, statt Viewer zu sein. Sie können vor dem Hinzufügen weiterhin eine andere Rolle auswählen."
+  },
+  {
     "en": "A phone photo taken in portrait format now appears upright, and Piloti reads it upright too.",
     "de": "Ein im Hochformat aufgenommenes Handyfoto erscheint jetzt aufrecht, und Piloti liest es ebenfalls aufrecht ein."
   },
@@ -2254,6 +2258,10 @@
   {
     "en": "A question whose sources turned up nothing now gets an answer marked as such, without a verdict, instead of an error message.",
     "de": "Eine Frage, zu der die Quellen nichts ergeben, erhält jetzt statt einer Fehlermeldung eine entsprechend gekennzeichnete Antwort ohne Urteil."
+  },
+  {
+    "en": "A question you already sent goes back into the field with the pencil under it, so you can change it and ask again. In an empty field, the up arrow brings back your last question.",
+    "de": "Eine bereits gesendete Frage erscheint wieder im Eingabefeld mit einem Stiftsymbol darunter, sodass Sie sie ändern und erneut stellen können. In einem leeren Feld ruft der Pfeil nach oben Ihre letzte Frage wieder ab."
   },
   {
     "en": "A question you answered in the browser no longer stays open in the ARCHOS window in Archicad. The same chat in two windows now follows along by itself.",
@@ -3220,6 +3228,10 @@
     "de": "Nach einer Bewertung mit dem Daumen nach unten können Sie jetzt angeben, was eine gute Antwort hätte enthalten sollen, zum Beispiel den Wert und die Richtlinie, aus der er stammt. Das Feld ist optional."
   },
   {
+    "en": "After an upload the setup no longer goes back to “No documents yet” when the files are already in the project.",
+    "de": "Nach einem Upload springt das Setup nicht mehr auf „Noch keine Dokumente“ zurück, wenn die Dateien bereits im Projekt vorhanden sind."
+  },
+  {
     "en": "After an upload, the start of a project offers up to three short buttons with a question about your own documents. One click puts the whole question into the message field.",
     "de": "Nach einem Upload werden beim Projektstart bis zu drei kurze Fragen zu Ihren eigenen Dokumenten als Buttons angezeigt. Ein Klick übernimmt die vollständige Frage in das Nachrichtenfeld."
   },
@@ -3824,6 +3836,10 @@
     "de": "Eine Einladung wird in der dafür festgelegten Sprache versendet, andernfalls in der Sprache des Büros. Bisher hatte immer die Bürosprache Vorrang."
   },
   {
+    "en": "An invitation nobody has accepted can be sent again or withdrawn right in the list. One that has run out stays there for 30 days, and sending it again keeps its role and its projects.",
+    "de": "Eine Einladung, die noch niemand angenommen hat, können Sie direkt in der Liste erneut senden oder zurückziehen. Eine abgelaufene bleibt 30 Tage dort; beim erneuten Senden bleiben ihre Rolle und Projekte erhalten."
+  },
+  {
     "en": "An office can now give the files ARCHOS makes its own look, with its colours, fonts, logo and templates, and give a project a client's look of its own. So far this is done by asking an assistant, ARCHOS or your own; admins hold the new permission \"Manage design systems\", and project admins choose a project's look.",
     "de": "Ein Büro kann den von ARCHOS erstellten Dateien jetzt mit eigenen Farben, Schriftarten, Logo und Vorlagen ein eigenes Erscheinungsbild geben und Projekten ein eigenes Erscheinungsbild im Stil des jeweiligen Kunden verleihen. Bisher erledigt das eine Assistenzkraft von ARCHOS oder aus dem eigenen Büro. Admins verfügen über die neue Berechtigung „Manage design systems“, und Projekt-Admins wählen das Erscheinungsbild eines Projekts."
   },
@@ -3888,6 +3904,10 @@
     "de": "Ein geöffneter Plan zeigt Messen und Anmerkung jetzt in einer Spalte am rechten Rand, und solange eines davon aktiv ist, nennt ein kurzer Hinweis neben dem Mauszeiger den nächsten Schritt. Ein Rechtsklick auf die Seite, den Pin einer Anmerkung, den Bereich um die Seiten oder markierten Text bietet an, was dort passt, gefolgt von den Aktionen der Datei."
   },
   {
+    "en": "An open point from a chat can now be read in full, answered, handed to a colleague and closed from your inbox. Marking it done there closes the point itself, and you can undo it.",
+    "de": "Ein offener Punkt aus einem Chat kann jetzt in Ihrem Posteingang vollständig gelesen, beantwortet, an Kolleginnen und Kollegen übergeben und geschlossen werden. Wenn Sie ihn dort als erledigt markieren, wird der Punkt selbst geschlossen. Sie können dies rückgängig machen."
+  },
+  {
     "en": "An opened folder now shows its name in the top bar, so its files start higher on the screen. Tap the name to jump to any folder above it.",
     "de": "Ein geöffneter Ordner zeigt seinen Namen jetzt in der oberen Leiste an, sodass seine Dateien weiter oben auf dem Bildschirm beginnen. Tippen Sie auf den Namen, um zu einem beliebigen übergeordneten Ordner zu springen."
   },
@@ -3922,6 +3942,10 @@
   {
     "en": "An outside agent now finds the right operation for \"Grundriss messen\", \"Schnitt anschauen\" and \"Was ist neu im Projekt\", and is told plainly that no operation moves a wall in a drawing. Input errors now name the field and what to send.",
     "de": "Ein externer Agent findet jetzt die passende Aktion für „Grundriss messen“, „Schnitt anschauen“ und „Was ist neu im Projekt“ und erhält den klaren Hinweis, dass keine Aktion eine Wand in einer Zeichnung verschiebt. Eingabefehler nennen jetzt das Feld und die erforderliche Eingabe."
+  },
+  {
+    "en": "An overdue point says since when, and the start of a project tells you how many of your points are overdue.",
+    "de": "Ein überfälliger Punkt zeigt an, seit wann er überfällig ist, und beim Start eines Projekts sehen Sie, wie viele Ihrer Punkte überfällig sind."
   },
   {
     "en": "An overview now shows its parts as a table or as a mindmap, never both. A mindmap that would only repeat the table is now rare, so a mindmap no longer appears on screen only to vanish when the answer finishes.",
@@ -4918,6 +4942,10 @@
   {
     "en": "Copy a length or an area you measured on a plan with one click.",
     "de": "Kopieren Sie mit einem Klick eine im Plan gemessene Länge oder Fläche."
+  },
+  {
+    "en": "Copying a file from \"My files\" into a project, or from a project into \"My files\", works again, and so does copying or moving several files within \"My files\". Until now such a copy or move ended with nothing done.",
+    "de": "Das Kopieren einer Datei aus „Meine Dateien“ in ein Projekt oder aus einem Projekt nach „Meine Dateien“ funktioniert wieder. Auch mehrere Dateien lassen sich innerhalb von „Meine Dateien“ wieder kopieren oder verschieben. Bisher blieb der Vorgang ohne Ergebnis."
   },
   {
     "en": "Copying your own message and removing an attached source were impossible on a touch device. Both controls only appeared when a mouse hovered over them, which a phone cannot do, so they were invisible on every tablet and phone.",
@@ -6904,6 +6932,10 @@
     "de": "Lange Antworten und lange Tabellen erscheinen jetzt ohne Verzögerung. Bisher wurde jede neue Zeile langsamer verarbeitet, und eine lange Antwort konnte andere Chats aufhalten, während sie entstand."
   },
   {
+    "en": "Long answers now list their sections on the computer as well, so you can jump to the one you need.",
+    "de": "Lange Antworten zeigen ihre Abschnitte jetzt auch am Computer an, damit Sie direkt zum gewünschten Abschnitt springen können."
+  },
+  {
     "en": "Long deep research reports can be downloaded as PDF again. If an export still fails, the message gives the reason.",
     "de": "Lange Berichte der Tiefenrecherche lassen sich wieder als PDF herunterladen. Scheitert ein Export doch, nennt die Meldung den Grund."
   },
@@ -8804,6 +8836,10 @@
     "de": "Beim Einrichten einer neuen Automation wird jetzt ein neuer Chat geöffnet. Bisher konnte der zuletzt im Projekt verwendete Chat geöffnet und die Anfrage dorthin gesendet werden."
   },
   {
+    "en": "Setting up a project tells you in the same window which files it did not take, instead of behind it.",
+    "de": "Beim Anlegen eines Projekts sehen Sie im selben Fenster, welche Dateien nicht übernommen wurden, statt in einem Fenster dahinter."
+  },
+  {
     "en": "Setting up a recommended template opens its form at once. Before, the list of automations flashed up first.",
     "de": "Beim Einrichten einer empfohlenen Vorlage öffnet sich jetzt sofort das zugehörige Formular, statt dass zuerst kurz die Liste der Automatisierungen angezeigt wird."
   },
@@ -9760,6 +9796,10 @@
     "de": "Der Blog-Feed ist wieder unter den alten Adressen (/rss.xml und /en/rss.xml) verfügbar, sodass bestehende Abonnements weiterhin funktionieren."
   },
   {
+    "en": "The browser tab names the open chat and tells you when its answer is ready while you work in another tab.",
+    "de": "Der Browser-Tab zeigt den Namen des geöffneten Chats an und informiert Sie, sobald die Antwort bereit ist, während Sie in einem anderen Tab arbeiten."
+  },
+  {
     "en": "The budget warning in the chat now tells members who cannot change the limit that an admin can raise it, not only once the budget is spent.",
     "de": "Die Budgetwarnung im Chat informiert Mitglieder, die das Limit nicht ändern können, jetzt darüber, dass ein Admin es erhöhen kann – auch bevor das Budget aufgebraucht ist."
   },
@@ -10188,6 +10228,10 @@
     "de": "Im ersten Einrichtungsschritt geben Sie an, wo das Projekt steht (in Planung, eingereicht, genehmigt oder abgeschlossen). Danach werden nur die Daten für diese Phase abgefragt; bei jedem Datum können Sie „Weiß ich nicht“ angeben. Anschließend wird das geltende Recht zum richtigen Stichtag herangezogen – ohne Fragen, die nicht zum Projekt passen."
   },
   {
+    "en": "The first step of the setup says that single files can be dropped too, not only a whole project folder.",
+    "de": "Im ersten Schritt des Setups steht, dass auch einzelne Dateien abgelegt werden können, nicht nur ein ganzer Projektordner."
+  },
+  {
     "en": "The first tab in Dateien is now called „Ordner“, and inside a folder the page's title is the folder's name, with how many items it holds beside it. The line above the title shows the way there, each step one click back up, and on a phone it names the folder above.",
     "de": "Der erste Tab in Dateien heißt jetzt „Ordner“. In einem Ordner ist der Seitentitel der Ordnername; daneben steht die Anzahl der darin enthaltenen Elemente. Die Zeile darüber zeigt den Pfad: Jeder Schritt führt Sie mit einem Klick eine Ebene nach oben. Auf dem Smartphone wird der übergeordnete Ordner angezeigt."
   },
@@ -10434,6 +10478,10 @@
   {
     "en": "The list of copied models now says plainly that only the linked project gets new versions and that older copies elsewhere stay, and no longer promises new versions to a project whose copying is switched off.",
     "de": "Die Liste der kopierten Modelle weist jetzt klar darauf hin, dass nur das verknüpfte Projekt neue Versionen erhält und ältere Kopien an anderen Stellen bestehen bleiben, und verspricht Projekten, bei denen das Kopieren deaktiviert ist, keine neuen Versionen mehr."
+  },
+  {
+    "en": "The list of keyboard shortcuts now names the ones for replying, putting off and bringing back an inbox item.",
+    "de": "Die Liste der Tastenkombinationen nennt jetzt die Kürzel zum Antworten, Zurückstellen und Zurückholen eines Inbox-Eintrags."
   },
   {
     "en": "The list of names a folder upload asks about shows every file with its whole path, wraps long names instead of cutting them, and „Kopieren“ copies all the paths at once.",
@@ -11066,6 +11114,10 @@
   {
     "en": "The search has a magnifier at the top of the sidebar, and the window behind it and behind Ctrl+K is now the search first: it finds files, chats and projects across the whole office, narrowed to one kind if you like, and shows what you opened from it last. The general entries stay under it; the list of projects and of the current project's sections is gone.",
     "de": "Die Suche hat eine Lupe oben in der Seitenleiste, und das Fenster dahinter und hinter Strg+K ist jetzt zuerst die Suche: Sie findet Dateien, Chats und Projekte im ganzen Büro, auf Wunsch nur eine Art davon, und zeigt, was Sie zuletzt von dort geöffnet haben. Die allgemeinen Einträge stehen weiter darunter; die Liste der Projekte und der Bereiche des aktuellen Projekts entfällt."
+  },
+  {
+    "en": "The search in All chats now also finds words said inside a chat, not only in its title, and shows the sentence. Opening the result takes you straight to that message, from the general search too.",
+    "de": "Die Suche unter „Alle Chats“ findet jetzt auch Wörter innerhalb eines Chats, nicht nur im Titel, und zeigt den Satz an. Wenn Sie ein Ergebnis öffnen, gelangen Sie direkt zu dieser Nachricht – auch über die allgemeine Suche."
   },
   {
     "en": "The search in Dateien now sits in the header, next to the view switcher, the Alle / Meine / Nicht zugewiesen filter and Hochladen. The documents start a row higher, and there is one search on the page instead of two.",
@@ -13516,6 +13568,10 @@
     "de": "Sie können das Hinzufügen eines Connectors abbrechen, solange seine Adresse nicht antwortet. Dabei bleibt nichts zurück, und Sie müssen nicht mehr eine halbe Minute warten."
   },
   {
+    "en": "You can correct the wording of an open point and find closed ones again under a filter of their own. Closing one brings you straight back to the list, with the option to undo.",
+    "de": "Sie können die Formulierung eines offenen Punkts korrigieren und abgeschlossene Punkte über einen eigenen Filter wiederfinden. Beim Schließen gelangen Sie direkt zurück zur Liste und können den Schritt rückgängig machen."
+  },
+  {
     "en": "You can dictate for up to ten minutes instead of 45 seconds, and a long dictation is written up while you speak, so the text is there moments after you stop.",
     "de": "Sie können bis zu zehn Minuten statt 45 Sekunden diktieren. Bei längeren Diktaten wird der Text bereits während des Sprechens transkribiert und ist kurz nach dem Ende verfügbar."
   },
@@ -13530,6 +13586,10 @@
   {
     "en": "You can import an Outlook archive (.pst or .ost, up to 25 GB) into a project's files, and every email becomes a folder with its attachments and a note holding its sender, recipients, date and text. Piloti can then find and cite your correspondence; your administrator switches the import on.",
     "de": "Sie können ein Outlook-Archiv (.pst oder .ost, bis zu 25 GB) in die Dateien eines Projekts importieren. Dabei wird jede E-Mail zu einem Ordner mit ihren Anhängen und einer Notiz mit Absender, Empfängern, Datum und Text. Piloti kann Ihre Korrespondenz anschließend finden und zitieren; Ihre Administratorin oder Ihr Administrator schaltet den Import ein."
+  },
+  {
+    "en": "You can invite several colleagues to your office at once. Separate the addresses with commas, or paste them from your mail program.",
+    "de": "Sie können mehrere Kolleginnen und Kollegen gleichzeitig in Ihr Büro einladen. Trennen Sie die Adressen durch Kommas oder fügen Sie sie aus Ihrem E-Mail-Programm ein."
   },
   {
     "en": "You can mention a colleague in an Anmerkung the way you mention someone in the chat: type „@“ in a new Anmerkung or in its thread and pick the person, whose name then shows as the chat's chip. They find it in their Postfach, where the quote shows the names as the same chips, and as a notification on their devices, which opens the Prüfansicht right at that Anmerkung, and they can answer from there.",

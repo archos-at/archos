@@ -5431,7 +5431,9 @@
   ],
   "organization-colleague-invite": [
     "{ invitation: Invitation }",
-    "Invitation = { id: string; email: string; expiresAt: string; projects: Project[]; roleSlug: string | null }",
+    "Invitation = {",
+    "  id: string; email: string; expired: boolean; expiresAt: string; projects: Project[]; roleSlug: string | null;",
+    "}",
     "Project = {",
     "  id: string; name: string;",
     "  roleSlug: \"project-admin\" | \"project-contributor\" | \"project-editor\" | \"project-viewer\";",
@@ -5511,11 +5513,19 @@
     "{",
     "  invitations: Invitation[]; projects: { id: string; name: string }[]; roles: { name: string; slug: string }[];",
     "}",
-    "Invitation = { id: string; email: string; expiresAt: string; projects: Project[]; roleSlug: string | null }",
+    "Invitation = {",
+    "  id: string; email: string; expired: boolean; expiresAt: string; projects: Project[]; roleSlug: string | null;",
+    "}",
     "Project = {",
     "  id: string; name: string;",
     "  roleSlug: \"project-admin\" | \"project-contributor\" | \"project-editor\" | \"project-viewer\";",
     "}"
+  ],
+  "organization-invitation-resend": [
+    "{ id: string }"
+  ],
+  "organization-invitation-withdraw": [
+    "{ id: string }"
   ],
   "organization-llm-credential-create": [
     "{ credential: LlmCredentialView }",
@@ -10577,10 +10587,12 @@
     "  serverName: string;",
     "}",
     "FolderToLink = {",
-    "  files: number | null; folder: string; likely: LikelyProject[];",
+    "  files: number | null; folder: string; holds: number | null; likely: LikelyProject[];",
     "  linkedTo: { projectId: string; projectName: string }[]; modified: string | null; name: string;",
     "}",
-    "LikelyProject = { projectId: string; projectName: string; score: number }"
+    "LikelyProject = {",
+    "  because: \"name\" | \"number\"; projectId: string; projectName: string; score: number; sure: boolean;",
+    "}"
   ],
   "server-folder-link": [
     "{ folders: LinkedFolder[] }",
@@ -11515,7 +11527,7 @@
   ],
   "workspace-search#ConversationHit": [
     "ConversationHit = {",
-    "  id: string; excerpt: string | null; kind: \"conversation\"; projectId: string | null;",
+    "  id: string; excerpt: string | null; kind: \"conversation\"; messageId: string | null; projectId: string | null;",
     "  projectName: string | null; title: string; updatedAt: string;",
     "}"
   ],

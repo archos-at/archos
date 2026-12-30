@@ -198,6 +198,7 @@ export function useDocumentActionMenu({
       select: t('actions.select'),
       download: t('actions.download'),
       downloadPdf: t('actions.downloadPdf'),
+      print: filesT('actions.print'),
       rename: t('actions.rename'),
       move: t('actions.move'),
       moveIntoPage: pagesT('own.moveInto'),
@@ -253,6 +254,7 @@ export function useDocumentActionMenu({
       : undefined,
     onDownload: () => void fetching.download(),
     onDownloadPdf: () => void fetching.downloadPdf(),
+    onPrint: () => void documentActions.print(),
     onRename: () => {
       remember()
       setRenameOpen(true)

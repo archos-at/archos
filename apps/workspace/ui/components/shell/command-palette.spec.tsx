@@ -10,6 +10,8 @@ import type { SearchBody, SearchResponse } from '@/lib/search/search-wire'
 import { SEARCH_FIXTURE_RESPONSE } from '@/app/dev/_fixtures/search'
 import type { FileItem } from '@/features/documents/file-types'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
+import { PRODUCT_NAME } from '@/lib/brand'
+import { askHref } from '@/shared/navigation/ask-href'
 import { CadWayIn } from './cad-way-in'
 import { useLayoutStore } from '@/features/layout/store'
 import { useOfferNewPageInFiles, useOfferNewPageInOwnFiles, useOfferNewPageInProject, type NewPage } from '@/hooks/use-new-page-offer'
@@ -480,14 +482,44 @@ describe('CommandPalette: the workspace search', () => {
     if (typed === 'Büro') expect(names.some((name) => name.startsWith('Bürobibliothek'))).toBe(true)
   })
 
-  it('always has a row chosen: a hit the next words no longer find hands over to the search page', async () => {
+  it('always has a row chosen: a hit the next words no longer find hands over to a question in the chat', async () => {
     render(palette())
     await userEvent.type(field(), 'Fluchtweg')
     await screen.findByTestId('palette-group-document')
     await waitFor(() => expect(chosen()).toMatch(/^Brandschutzkonzept/))
     server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })))
     await userEvent.type(field(), 'zz')
-    await waitFor(() => expect(chosen()).toMatch(/^Suche mit Filtern öffnen/))
+    await waitFor(() => expect(chosen()).toBe(`${PRODUCT_NAME} fragen: „Fluchtwegzz“`))
+  })
+
+  it.each([
+    ['the project’s chat', true, PROJECT],
+    ['the personal chat', false, null],
+  ])('carries words nothing was found for into %s on Enter, also held', async (_, insideProject, projectId) => {
+    server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })))
+    render(insideProject ? inProject() : palette())
+    typeWithoutPause('Dachneigung prüfen')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(push).toHaveBeenCalledWith(askHref(projectId, 'Dachneigung prüfen')))
+    expect(push).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers the question below the hits, and never in place of one', async () => {
+    render(palette())
+    await userEvent.type(field(), 'Fluchtweg')
+    await screen.findByTestId('palette-group-document')
+    await waitFor(() => expect(chosen()).toMatch(/^Brandschutzkonzept/))
+    const names = screen.getAllByRole('option').map((option) => option.textContent ?? '')
+    expect(names.findIndex((name) => name.startsWith(`${PRODUCT_NAME} fragen`))).toBeGreaterThan(names.findIndex((name) => name.startsWith('Brandschutzkonzept')))
+  })
+
+  it('does not put a question first where only one kind was searched', async () => {
+    server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })))
+    render(palette())
+    await userEvent.click(screen.getByTestId('palette-kind-chats'))
+    await userEvent.type(field(), 'Dachneigung')
+    await waitFor(() => expect(screen.getByTestId('palette-search-status')).toHaveTextContent(/gefunden/))
+    expect(chosen()).not.toContain(`${PRODUCT_NAME} fragen`)
   })
 
   it.each(['Abm', 'Design', 'umschalten'])('never signs out or switches the theme for a part of the name: „%s“ and Enter, also held', async (typed) => {

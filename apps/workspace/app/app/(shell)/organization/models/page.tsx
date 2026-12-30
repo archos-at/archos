@@ -1,16 +1,22 @@
 import type { JSX } from 'react'
+import { type Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Cpu, KeyRound } from 'lucide-react'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { canManageModels } from '@/lib/authz/organizations'
 import { FEATURE_FLAGS, isFeatureEnabled, isModelSettingsEnabled } from '@/lib/authz/feature-flags'
-import { NoAccessCard } from '@/components/settings/no-access-card'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
 import { getTranslations } from '@/i18n/server'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { ModelConfigCard } from '../model-config-card'
 import { LlmCredentialsCard } from '../llm-credentials-card'
+import { noOfficeAccess } from '../no-office-access'
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations(organizationCopy)
+  return { title: t('sections.models.title') }
+}
 
 export default async function OrganizationModelsPage(): Promise<JSX.Element> {
   return withPageSession(async (session) => {
@@ -55,9 +61,7 @@ export default async function OrganizationModelsPage(): Promise<JSX.Element> {
           </Card>
         )}
 
-        {!models && !byok && (
-          <NoAccessCard title={t('notAdmin.title')} description={t('notAdmin.description')} />
-        )}
+        {!models && !byok && (await noOfficeAccess(session))}
       </div>
     )
   })

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor, within } from '@/test-utils'
+import { act, render, screen, waitFor, within } from '@/test-utils'
 
 const api = vi.hoisted(() => ({
   listFileServers: vi.fn(),
@@ -41,6 +41,7 @@ import { serverHref } from '@/shared/navigation/server-href'
 import { ARCHIVE_FOLDERS, linkedFolder, listing, PLANS, PLANS_PARTLY_FILED, PROJECT_FOLDERS, serverFixture, serversFixture, SHARED_FOLDERS } from '../fixtures'
 import type { PdfViewerDialog } from '@/features/knowledge/file-preview'
 import { useLinkedFolders } from '../hooks/use-linked-folders'
+import { forgetLikelyFolders } from '../hooks/use-likely-folder'
 import { forgetListings } from '../lib/listings'
 import type { ServerPlace } from '../lib/place'
 import { FoundOnServer } from './found-on-server'
@@ -80,7 +81,9 @@ beforeEach(() => {
   vi.clearAllMocks()
   window.localStorage.clear()
   forgetListings()
+  forgetLikelyFolders()
   nav.search = ''
+  api.listFileServers.mockResolvedValue(serversFixture())
   api.findServerFile.mockResolvedValue(null)
   api.copyOfServerFile.mockResolvedValue(null)
   api.listServerFiles.mockResolvedValue(listing(PLANS))
@@ -118,6 +121,43 @@ describe('among the project’s files', () => {
   ])('says on the folder what keeps it away', (trouble, words) => {
     files({ ...PLACE, folders: [linkedFolder(trouble)] })
     expect(within(screen.getByTestId('server-folder')).getByText(words)).toBeVisible()
+  })
+
+  const onServer = (projekte = PROJECT_FOLDERS) => {
+    api.listFileServers.mockResolvedValue(serversFixture(serverFixture()))
+    api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
+      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? projekte : ARCHIVE_FOLDERS })
+    )
+  }
+
+  it('names the folder that fits, links it with one press, and takes that back with another', async () => {
+    onServer()
+    api.linkServerFolder.mockResolvedValue({ folders: [linkedFolder()] })
+    api.unlinkServerFolder.mockResolvedValue({ folders: [] })
+    files({ ...ADMIN, folders: [] })
+    expect(await screen.findByTestId('server-folder-offer')).toHaveTextContent('“2024_017 Lindengasse” on SRV-BUERO looks like the folder of this project. Assign it, and everyone in the project can look into it.')
+    expect(api.linkServerFolder).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByTestId('server-folder-offer-take'))
+    expect(api.linkServerFolder).toHaveBeenCalledExactlyOnceWith(PROJECT, { serverId: 'server-1', folder: 'Projekte/2024_017 Lindengasse' })
+    expect(await screen.findByTestId('server-folder')).toBeVisible()
+    const [, options] = vi.mocked(toast.success).mock.calls.at(-1) as unknown as [string, { action: { label: string; onClick: () => void } }]
+    expect(options.action.label).toBe('Undo')
+    act(() => options.action.onClick())
+    await waitFor(() => expect(screen.queryByTestId('server-folder')).toBeNull())
+    expect(api.unlinkServerFolder).toHaveBeenCalledExactlyOnceWith(PROJECT, { serverId: 'server-1', folder: 'Projekte/2024_017 Lindengasse' })
+  })
+
+  it('names none that another project has, or where two fit as well', async () => {
+    const [fits] = PROJECT_FOLDERS
+    onServer([{ ...fits, linkedTo: [{ projectId: 'other', projectName: 'Other' }] }, { ...fits, folder: 'Projekte/A' }, { ...fits, folder: 'Projekte/B' }])
+    files({ ...ADMIN, folders: [] })
+    expect(await screen.findByTestId('server-folder-offer')).toHaveTextContent('Which folder on SRV-BUERO belongs to this project?')
+    expect(screen.queryByTestId('server-folder-offer-take')).toBeNull()
+  })
+
+  it('asks the server nothing for a member', () => {
+    files({ ...PLACE, folders: [] })
+    expect(api.listFileServers).not.toHaveBeenCalled()
   })
 
   it('links the likely folder first, and says who will see it', async () => {

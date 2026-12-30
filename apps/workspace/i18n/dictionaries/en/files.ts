@@ -12,7 +12,7 @@ export const files = {
     orDragAndDrop: ' or drag and drop',
     maxSize: 'Up to {size} per file',
     accepts: 'Accepts: {types}',
-    dropAnywhere: 'Or drop files anywhere on this page.',
+    dropAnywhere: 'Or drop files on this page, or copy them and paste them here.',
     maxSizeShort: 'max. {size} per file',
     mailArchives: 'An Outlook archive (.pst, .ost) is imported as mail threads, its attachments into folders.',
   },
@@ -529,7 +529,7 @@ export const files = {
   },
   browser: {
     folderEmptyTitle: 'This folder is empty',
-    folderEmptyDescription: 'Write a page here, or upload documents. You can also drop them anywhere here.',
+    folderEmptyDescription: 'Write a page here, or upload documents. You can also drop them here, or copy and paste them.',
     folderEmptyDescriptionTouch: 'Write a page here, or upload documents.',
     searchTitle: 'Search: “{query}”',
     within: {
@@ -820,6 +820,7 @@ export const files = {
     dropToUpload: 'Drop files to upload to this project',
     dropUnsupported: 'Some files are not a supported type',
     dropInto: 'Drop into “{name}”',
+    pastedPicture: 'Pasted picture {when}',
     dropRefusedHere: 'Read only: you can’t drop files here.',
     dropRefusedFolder: '“{name}” is read only: nothing can be dropped there.',
     dropQueued: 'The dropped files will upload as soon as the current upload has finished.',
@@ -1008,6 +1009,7 @@ export const files = {
     menuLabel: 'File actions',
     download: 'Download',
     downloadPdf: 'Download as PDF',
+    print: 'Print',
     open: 'Open',
     ask: 'Ask about this',
     select: 'Select',
@@ -1026,6 +1028,10 @@ export const files = {
     copyOriginPath: 'Copy origin path',
     rename: 'Rename…',
     delete: 'Delete…',
+  },
+  print: {
+    preparing: 'Opening “{name}” for printing …',
+    failed: '“{name}” could not be opened for printing. Download the file and print it from there.',
   },
   rename: {
     title: 'Rename document',
@@ -1339,9 +1345,10 @@ export const files = {
       "Your office's list of sensitive data could not be loaded. Nothing was uploaded. Please try again.",
     validation: {
       duplicateInBatch: '“{name}” is in this selection more than once',
-      invalidType: '“{name}” is not a supported file type. Accepted: {accepted}',
+      invalidType: '“{name}” is not a supported file type',
+      accepted: 'You can upload {types}.',
       fileTooLarge: '“{name}” is {size} — the limit is {limit}',
-      fileEmpty: '“{name}” is empty (0 bytes). Upload it again.',
+      fileEmpty: '“{name}” is empty (0 bytes)',
       totalSizeExceeded:
         'That would come to {total}; only {available} of the {limit} limit is free',
       totalSizeExceededFirst: '{total} is over the {limit} limit',
@@ -1351,7 +1358,8 @@ export const files = {
     },
     someUploadsFailed:
       '{failed} of {total} documents could not be uploaded. First reason: {reason}',
-    uploadingSkipped: '{skipped, plural, one {# file was} other {# files were}} not uploaded: {summary}',
+    uploadingSkipped:
+      '{skipped, plural, one {One file was not uploaded:} other {# files were not uploaded:}}\n{summary}',
     quarantinedReplace:
       '“{name}” would replace a file that is held back and waits in quarantine for review. Once someone allows it through or deletes it, you can upload the new one.',
     nameTaken: 'Another document already has the name “{name}”. Rename the file and upload it again.',

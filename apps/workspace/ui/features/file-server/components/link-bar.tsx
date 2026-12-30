@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
+import type { FolderLink } from '@/lib/file-server/folder-links'
 import { askHref } from '@/shared/navigation/ask-href'
 import type { Linking } from '../hooks/use-linking'
 import { isExisting, projectsToMake, type ExistingProject, type LinkToMake } from '../lib/matching'
@@ -50,9 +51,10 @@ export interface Ready {
   /** Of what was linked, the project whose folder was worked on last. */
   project: ExistingProject
   others: number
+  links: readonly FolderLink[]
 }
 
-export function ReadyBar({ ready: { project, others } }: { ready: Ready }): JSX.Element {
+export function ReadyBar({ ready: { project, others }, undoing, onUndo }: { ready: Ready; undoing: boolean; onUndo: () => void }): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { count } = useNumberFormats(useLocale().locale)
   const next = useRef<HTMLAnchorElement>(null)
@@ -66,6 +68,9 @@ export function ReadyBar({ ready: { project, others } }: { ready: Ready }): JSX.
           {others > 0 && <span className="text-muted-foreground"> {t('matching.readyToo', { count: others, formatted: count(others) })}</span>}
         </span>
       </p>
+      <BusyButton type="button" variant="ghost" className="shrink-0" busy={undoing} busyLabel={t('matching.undoing')} onClick={onUndo} data-attr="file-server-link-undo" data-testid="file-server-link-undo">
+        {t('matching.undo')}
+      </BusyButton>
       <Button asChild className="shrink-0" data-attr="file-server-first-question" data-testid="file-server-first-question">
         <Link ref={next} href={askHref(project.id, t('matching.firstQuestion'))}>
           {t('matching.askFirst')}

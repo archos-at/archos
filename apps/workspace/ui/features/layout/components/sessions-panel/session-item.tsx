@@ -12,6 +12,8 @@ import { Input } from '@/components/ui/input'
 import { Item, ItemMedia } from '@/components/ui/item'
 import { motion, motionQuick } from '@/components/motion'
 import { cn } from '@/lib/utils'
+import { termSegments } from '@/lib/text/term-segments'
+import { MatchedSegments } from '@/features/search'
 import { formatAbsoluteTime, formatRelativeTime, formatTimeOfDay } from '@/lib/format'
 import { useLocale, useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
@@ -26,6 +28,9 @@ interface SessionItemProps {
   session: Session
   isSelected: boolean
   showRelativeTime?: boolean
+  /** The words of the chat that a search found, quoted under its title. */
+  excerpt?: string
+  query?: string
   onSelect?: (sessionId: string) => void
   onDelete?: (sessionId: string) => void
   onRename?: (sessionId: string, newTitle: string) => void
@@ -36,6 +41,8 @@ export const SessionItem = forwardRef<HTMLLIElement, SessionItemProps>(function 
     session,
     isSelected,
     showRelativeTime = false,
+    excerpt,
+    query = '',
     onSelect,
     onDelete,
     onRename,
@@ -153,7 +160,7 @@ export const SessionItem = forwardRef<HTMLLIElement, SessionItemProps>(function 
       asChild
       className={cn(
         'relative min-h-11 gap-3',
-        showResearchChip ? 'items-start' : 'items-center',
+        showResearchChip || excerpt ? 'items-start' : 'items-center',
         'cursor-pointer',
         isSelected
           ? 'bg-selected ring-border ring-1 ring-inset hover:bg-selected'
@@ -197,7 +204,7 @@ export const SessionItem = forwardRef<HTMLLIElement, SessionItemProps>(function 
               aria-hidden
               className={cn(
                 'border-border bg-card rounded-full border',
-                showResearchChip && 'mt-0.5'
+                (showResearchChip || excerpt) && 'mt-0.5'
               )}
             >
               <SessionStatusIcon session={session} />
@@ -236,6 +243,12 @@ export const SessionItem = forwardRef<HTMLLIElement, SessionItemProps>(function 
                   </span>
                 )}
               </span>
+
+              {excerpt && (
+                <span className="text-muted-foreground line-clamp-2 text-xs leading-5 break-words" data-testid="session-excerpt">
+                  <MatchedSegments segments={termSegments(excerpt, query)} testId="session-excerpt-match" />
+                </span>
+              )}
 
               {/* FB-10: a calm "Deep Research" badge marks sessions that carry a
                   research run. It lives on its own line so it never swaps with

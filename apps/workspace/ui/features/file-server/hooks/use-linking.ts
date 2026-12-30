@@ -1,8 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { linkServerFolders } from '@/adapters/api/file-server-client'
+import { linkServerFolders, unlinkServerFolder } from '@/adapters/api/file-server-client'
 import { createProject, listProjects } from '@/adapters/api/projects-client'
+import type { FolderLink } from '@/lib/file-server/folder-links'
 import { inTurns } from './use-folders-to-link'
 import { isExisting, projectsToMake, type ExistingProject, type LinkToMake } from '../lib/matching'
 
@@ -21,6 +22,7 @@ export interface Linking {
   running: boolean
   failed: ReadonlyMap<string, LinkFailure>
   link: (links: readonly LinkToMake[]) => Promise<LinkingResult>
+  undo: (links: readonly FolderLink[]) => Promise<ReadonlySet<string>>
 }
 
 const NOTHING: ReadonlyMap<string, LinkFailure> = new Map()
@@ -63,5 +65,11 @@ export function useLinking(serverId: string): Linking {
     setRunning(false)
     return { linked, failed: left, made }
   }
-  return { running, making, failed, link }
+  const undo = async (links: readonly FolderLink[]): Promise<ReadonlySet<string>> => {
+    setRunning(true)
+    const left = await inTurns(links, ({ projectId, folder }) => unlinkServerFolder(projectId, { serverId, folder }).then(() => null, () => folder))
+    setRunning(false)
+    return new Set(left.filter((folder) => folder !== null))
+  }
+  return { running, making, failed, link, undo }
 }

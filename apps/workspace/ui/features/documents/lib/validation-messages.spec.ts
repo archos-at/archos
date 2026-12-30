@@ -64,7 +64,7 @@ describe('summarizeValidation', () => {
     const summary = summarizeValidation(result, t)
     expect(summary).toContain('„c.dwg“')
     expect(summary).not.toContain('„d.dwg“')
-    expect(summary).toMatch(/und 2 weitere$/)
+    expect(summary).toMatch(/\nund 2 weitere\nMöglich sind PDF, DOCX\.$/)
   })
 
   it('says how much room is left when the session is already crowded', () => {

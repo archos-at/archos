@@ -1,12 +1,14 @@
+'use client'
+
 import type { JSX } from 'react'
 import { PageLoadingStatus } from '@/components/ui/page-loading-status'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ShellContent } from '@/components/shell'
-import { getTranslations } from '@/i18n/server'
+import { useTranslations } from '@/i18n'
 import { profileCopy } from '@/i18n/namespaces/profile'
 
-export default async function ProfileLoading(): Promise<JSX.Element> {
-  const t = await getTranslations(profileCopy)
+export default function ProfileLoading(): JSX.Element {
+  const t = useTranslations(profileCopy)
   return (
     <ShellContent data-titled-above="" aria-busy="true">
       <PageLoadingStatus>{t('loading')}</PageLoadingStatus>

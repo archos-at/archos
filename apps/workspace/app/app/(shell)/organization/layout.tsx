@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { type Metadata } from 'next'
 import { withPageSession } from '@/lib/auth/require-auth'
 import {
   canManageMembers,
@@ -10,11 +11,18 @@ import {
 import { isCadConnectorEnabled, isConnectorsEnabled, isFileServerEnabled, isModelSettingsEnabled } from '@/lib/authz/feature-flags'
 import { BackLink, ShellContent } from '@/components/shell'
 import { getTranslations } from '@/i18n/server'
+import { navCopy } from '@/i18n/namespaces/nav'
+import { PRODUCT_NAME } from '@/lib/brand'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import {
   OrganizationNav,
   type OrganizationSectionKey,
 } from '@/features/organization/components/organization-nav'
+
+export async function generateMetadata(): Promise<Metadata> {
+  const area = (await getTranslations(navCopy))('userMenu.organization')
+  return { title: { default: area, template: `%s · ${area} — ${PRODUCT_NAME}` } }
+}
 
 export default async function OrganizationLayout({
   children,

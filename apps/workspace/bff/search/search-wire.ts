@@ -268,6 +268,8 @@ export interface ConversationHit {
   id: string
   title: string
   excerpt: string | null
+  /** The message the excerpt quotes, where a link to the hit lands. */
+  messageId: string | null
   projectId: string | null
   projectName: string | null
   updatedAt: string

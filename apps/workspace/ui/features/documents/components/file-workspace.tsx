@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlertCircle } from 'lucide-react'
+import { toast } from 'sonner'
 import { Arrival } from '@/components/motion/height-arrival'
 import { cn } from '@/lib/utils'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -23,12 +24,12 @@ import { useFileWorkspaceUploads } from '../hooks/use-file-workspace-uploads'
 import { useFileWorkspaceDrop } from '../hooks/use-file-workspace-drop'
 import { useFileWorkspaceView } from '../hooks/use-file-workspace-view'
 import { useCompletionToast } from '../hooks/use-completion-toast'
-import { useErrorToast } from '../hooks/use-error-toast'
-import { useDocumentsStore } from '../store'
 import { useDocumentSelection } from '../hooks/use-document-selection'
 import { useAdvancedEntries } from '../hooks/use-advanced-entries'
+import { rovingItems } from '../hooks/use-roving-focus'
 import { useLevelScroll } from '../hooks/use-level-scroll'
 import { useUndoShortcut } from '../hooks/use-undo-shortcut'
+import { namedWhenPasted, usePasteFiles } from '../hooks/use-paste-files'
 import { usePasteShortcut } from '../hooks/use-paste-shortcut'
 import { useZipDownload, ZipDownloadContext } from '../hooks/use-zip-download'
 import { NewPageContext } from '../hooks/use-new-page'
@@ -187,8 +188,6 @@ function ShelfListing({
   const newPage = addsPages && writableHere ? newPageInFolders : undefined
   useOfferNewPageInFiles(newPage ?? null)
   useCompletionToast(paneFiles, shelf)
-  const errorToasts = useDocumentsStore((s) => s.errorToasts)
-  useErrorToast(errorToasts ? error : null)
   const {
     activeUploads,
     filing,
@@ -299,6 +298,7 @@ function ShelfListing({
         onChange: search.setQuery,
         onSubmit: search.run,
         onClear: search.clear,
+        onStepIn: () => rovingItems(levelScrollRef.current)[0]?.focus(),
         placeholder: t(SEARCH_PLACEHOLDER[shelf.source]),
         within: within.offered && !tree.error && (search.query.trim() !== '' || within.within === 'folder') ? <SearchWithinSwitch value={within.within} onChange={within.choose} /> : undefined,
       }}
@@ -381,6 +381,11 @@ function ShelfListing({
   const zip = useZipDownload(shelf)
   const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder: picking.dropInFolder, moveItems: picking.moveItems, copyItems, reloadSummary, downloadZip: zip.downloadDocuments, binMany: picking.binMany, mayWriteFolder: picking.mayWriteFolder, mayChange, mayCopy: true, pagesOnly: picking.pagesOnly })
   usePasteShortcut(group.hasClipboard && mayChange && !searchingNow ? () => group.paste(selectedFolderId) : undefined)
+  const pasteFiles = (files: File[]): void => {
+    if (writableHere) handleUpload(namedWhenPasted(files, (when) => t('workspace.pastedPicture', { when })))
+    else toast.error(t('workspace.dropRefusedHere'))
+  }
+  usePasteFiles(canManage && !searchingNow && !sliceOpen && channel.openId === null ? pasteFiles : undefined)
   const { createFolder } = tree
   const folderCreate = useMemo<FolderCreate | null>(
     () => (canManage && !tree.error ? { create: (name, parentId) => createFolder(name, parentId ?? undefined), mayCreateIn: access.mayWriteAt } : null),

@@ -11,34 +11,47 @@ import { PresentRows } from '@/components/motion/presence-list'
 import { useAppForm } from '@/components/form'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FieldError } from '@/components/ui/field'
-import { Item, ItemContent, ItemDescription, ItemList, ItemTitle } from '@/components/ui/item'
+import { ItemList } from '@/components/ui/item'
 import { LoadError } from '@/components/ui/load-error'
 import { SectionLabel } from '@/components/ui/section-label'
-import { useLocale, useTranslations } from '@/i18n'
+import { useTranslations } from '@/i18n'
 import { membersCopy } from '@/i18n/namespaces/members'
 import { organizationCopy } from '@/i18n/namespaces/organization'
-import { formatDate } from '@/lib/format'
-import { PROJECT_MEMBER_ROLES } from '@/lib/projects/participants-client'
+import { DEFAULT_PROJECT_MEMBER_ROLE, PROJECT_MEMBER_ROLES } from '@/lib/projects/participants-client'
+import { invitationAddresses, isAddress, MAX_INVITATIONS_AT_ONCE } from '../lib/invitation-addresses'
 import { officeRoleName } from '../lib/office-role-name'
+import { OpenInvitation } from './open-invitation'
 import {
   DEFAULT_INVITATION_ROLE,
   type InvitationList,
+  type InvitationRefusal,
 } from '@/lib/organizations/invitation-wire'
 
 const NO_PROJECT = 'none'
-const LEAST_ROLE_THAT_CAN_ASK = 'project-contributor'
-const NEW_INVITATION = { email: '', roleSlug: DEFAULT_INVITATION_ROLE, projectId: NO_PROJECT, projectRole: LEAST_ROLE_THAT_CAN_ASK }
+const NEW_INVITATION = { email: '', roleSlug: DEFAULT_INVITATION_ROLE, projectId: NO_PROJECT, projectRole: DEFAULT_PROJECT_MEMBER_ROLE }
+
+interface Refused {
+  email: string
+  reason: InvitationRefusal | 'failed'
+}
 
 export function InviteColleagues({ defaultEmail = '' }: { defaultEmail?: string }): JSX.Element {
   const t = useTranslations(organizationCopy)
   const tMembers = useTranslations(membersCopy)
-  const { locale } = useLocale()
   const [list, setList] = useState<InvitationList | null>(null)
   const [failed, setFailed] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [refused, setRefused] = useState<Refused[]>([])
 
   const schema = z.object({
-    email: z.string().trim().pipe(z.email(t('invite.emailInvalid'))),
+    email: z.string().superRefine((text, context) => {
+      const addresses = invitationAddresses(text)
+      const wrong = addresses.find((address) => !isAddress(address))
+      if (addresses.length === 0) context.addIssue({ code: 'custom', message: t('invite.emailMissing') })
+      else if (wrong) context.addIssue({ code: 'custom', message: t('invite.emailInvalid', { address: wrong }) })
+      else if (addresses.length > MAX_INVITATIONS_AT_ONCE) {
+        context.addIssue({ code: 'custom', message: t('invite.emailTooMany', { count: MAX_INVITATIONS_AT_ONCE }) })
+      }
+    }),
     roleSlug: z.string().min(1, t('invite.roleMissing')),
     projectId: z.string(),
     projectRole: z.enum(PROJECT_MEMBER_ROLES),
@@ -47,18 +60,27 @@ export function InviteColleagues({ defaultEmail = '' }: { defaultEmail?: string 
     defaultValues: { ...NEW_INVITATION, email: defaultEmail } as z.input<typeof schema>,
     validators: { onChange: schema },
     onSubmit: async ({ value, formApi }) => {
-      setError(null)
-      try {
-        const { projectId, projectRole } = value
-        const project = projectId === NO_PROJECT ? undefined : { id: projectId, roleSlug: projectRole }
-        const { email, projects } = await sendInvitation({ email: value.email.trim(), roleSlug: value.roleSlug, project })
-        if (project && projects.length === 0) toast.warning(t('invite.sentWithoutProject', { email }))
-        else toast.success(t('invite.sent', { email }))
-        formApi.reset(NEW_INVITATION as z.input<typeof schema>)
-        await load()
-      } catch (cause) {
-        setError(t(`invite.errors.${invitationRefusalOf(cause)}`))
+      setRefused([])
+      const { projectId, projectRole, roleSlug } = value
+      const project = projectId === NO_PROJECT ? undefined : { id: projectId, roleSlug: projectRole }
+      const invited: string[] = []
+      const withoutProject: string[] = []
+      const failed: Refused[] = []
+      for (const email of invitationAddresses(value.email)) {
+        try {
+          const { projects } = await sendInvitation({ email, roleSlug, project })
+          if (project && projects.length === 0) withoutProject.push(email)
+          else invited.push(email)
+        } catch (cause) {
+          failed.push({ email, reason: invitationRefusalOf(cause) })
+        }
       }
+      if (invited.length > 0) toast.success(t('invite.sent', { count: invited.length, email: invited[0] ?? '' }))
+      if (withoutProject.length > 0) toast.warning(t('invite.sentWithoutProject', { email: withoutProject.join(', ') }))
+      if (failed.length === 0) formApi.reset(NEW_INVITATION as z.input<typeof schema>)
+      else formApi.setFieldValue('email', failed.map(({ email }) => email).join(', '))
+      setRefused(failed)
+      await load()
     },
   })
 
@@ -105,7 +127,9 @@ export function InviteColleagues({ defaultEmail = '' }: { defaultEmail?: string 
                 <field.TextField
                   label={t('invite.email')}
                   placeholder={t('invite.emailPlaceholder')}
-                  type="email"
+                  type="text"
+                  inputMode="email"
+                  description={t('invite.emailHint')}
                   autoComplete="off"
                   containerClassName="flex-1"
                 />
@@ -156,7 +180,15 @@ export function InviteColleagues({ defaultEmail = '' }: { defaultEmail?: string 
             </div>
           )}
           <Arrival>
-            {error && <FieldError>{error}</FieldError>}
+            {refused.length > 0 && (
+              <FieldError>
+                {refused.map(({ email, reason }) => (
+                  <span key={email} className="block">
+                    {t('invite.refusedLine', { email, reason: t(`invite.errors.${reason}`) })}
+                  </span>
+                ))}
+              </FieldError>
+            )}
           </Arrival>
           <div className="flex justify-end">
             <form.AppForm>
@@ -176,22 +208,13 @@ export function InviteColleagues({ defaultEmail = '' }: { defaultEmail?: string 
               </SectionLabel>
               <ItemList as="ul">
                 <PresentRows>
-                  {invitations.map(({ id, email, roleSlug, expiresAt, projects: opening }) => (
-                    <Item as="li" key={id} data-testid="open-invitation">
-                      <ItemContent>
-                        <ItemTitle className="truncate">{email}</ItemTitle>
-                        <ItemDescription>
-                          {t('invite.openLine', { role: officeRoleName(roleSlug, t, roles.find(({ slug }) => slug === roleSlug)?.name), date: formatDate(expiresAt, locale) })}
-                        </ItemDescription>
-                        {opening.length > 0 && (
-                          <ItemDescription className="break-words whitespace-normal">
-                            {t('invite.openProjects', {
-                              projects: opening.map((project) => `${project.name} (${tMembers(`roles.${project.roleSlug}`)})`).join(', '),
-                            })}
-                          </ItemDescription>
-                        )}
-                      </ItemContent>
-                    </Item>
+                  {invitations.map((invitation) => (
+                    <OpenInvitation
+                      key={invitation.id}
+                      invitation={invitation}
+                      roleName={officeRoleName(invitation.roleSlug, t, roles.find(({ slug }) => slug === invitation.roleSlug)?.name)}
+                      onChanged={load}
+                    />
                   ))}
                 </PresentRows>
               </ItemList>

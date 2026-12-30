@@ -2,8 +2,7 @@
 
 import { useMemo, useRef, useState, type JSX } from 'react'
 import { ArrowLeft, Check, ChevronRight, Folder } from 'lucide-react'
-import { toast } from 'sonner'
-import { linkServerFolder, listFileServers } from '@/adapters/api/file-server-client'
+import { listFileServers } from '@/adapters/api/file-server-client'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
@@ -20,11 +19,12 @@ import type { FileServerView, FolderToLink, LinkedFolder } from '@/lib/file-serv
 import { CLAUSE_JOIN, formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useFoldersToLink } from '../hooks/use-folders-to-link'
+import { useLinkFolder } from '../hooks/use-link-folder'
 import { useLoaded } from '../hooks/use-loaded'
-import { lastStep } from '../lib/address'
+import { lastStep, pathSteps } from '../lib/address'
 import { FoldersMissing } from './folders-missing'
 import { matchesEveryWord } from '@/shared/utils/every-word'
-import { likelyFor } from '../lib/matching'
+import { likelyFor, onlySorts } from '../lib/matching'
 
 export interface LinkFolderDialogProps {
   projectId: string
@@ -76,7 +76,8 @@ function Folders({ server, projectId, linked, onLinked, onClose }: FoldersProps)
   const t = useTranslations(fileServerCopy)
   const [trail, setTrail] = useState<readonly string[]>([])
   const [query, setQuery] = useState('')
-  const [busy, setBusy] = useState<string | null>(null)
+  const linking = useLinkFolder(projectId, onLinked)
+  const { busy } = linking
   const list = useRef<HTMLDivElement>(null)
   const place = trail.at(-1) ?? ''
   const { data, problem, reload } = useFoldersToLink(server.id, place, server.connected)
@@ -87,17 +88,8 @@ function Folders({ server, projectId, linked, onLinked, onClose }: FoldersProps)
     setQuery('')
     list.current?.focus()
   }
-  const link = async ({ folder, name }: FolderToLink): Promise<void> => {
-    setBusy(folder)
-    try {
-      const { folders } = await linkServerFolder(projectId, { serverId: server.id, folder })
-      onLinked(folders)
-      toast.success(t('linking.done', { name }))
-      onClose()
-    } catch {
-      toast.error(t('linking.failed'))
-      setBusy(null)
-    }
+  const link = async (folder: FolderToLink): Promise<void> => {
+    if (await linking.link(server.id, folder)) onClose()
   }
   const row = (folder: FolderToLink, first = false): JSX.Element => (
     <FolderRow
@@ -122,7 +114,7 @@ function Folders({ server, projectId, linked, onLinked, onClose }: FoldersProps)
     )
   }
   const suggested = query.trim() === '' ? likely : []
-  const groups = data.groups.map(({ within, folders }) => ({ within, folders: folders.filter((folder) => !suggested.includes(folder) && matchesEveryWord([folder.name], query)) })).filter(({ folders }) => folders.length > 0)
+  const groups = data.groups.map(({ within, folders }) => ({ within, folders: folders.filter((folder) => !suggested.includes(folder) && (!onlySorts(folder) || query.trim() !== '') && matchesEveryWord([folder.name], query)) })).filter(({ folders }) => folders.length > 0)
   return (
     <>
       <SearchField className="flex-none" value={query} onChange={setQuery} label={t('linking.search')} placeholder={t('linking.search')} clearLabel={t('matching.clearSearch')} />
@@ -187,7 +179,10 @@ function FolderRow({ folder, first, state, blocked, projectId, onOpen, onLink }:
   const { locale } = useLocale()
   const { count } = useNumberFormats(locale)
   const elsewhere = folder.linkedTo.filter((project) => project.projectId !== projectId).map(({ projectName }) => projectName)
+  const way = pathSteps(folder.folder).slice(1, -1).join(' / ')
   const facts = [
+    way,
+    folder.holds !== null && t('matching.holds', { count: folder.holds, formatted: count(folder.holds) }),
     folder.files !== null && t('place.items', { count: folder.files, formatted: count(folder.files) }),
     folder.modified && t('matching.changed', { when: formatRelativeTime(folder.modified, locale) }),
     elsewhere.length > 0 && t(elsewhere.length > 1 ? 'linking.linkedElsewhereMore' : 'linking.linkedElsewhere', { project: elsewhere[0], count: elsewhere.length - 1 }),

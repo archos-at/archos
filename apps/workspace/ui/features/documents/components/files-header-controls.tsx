@@ -27,6 +27,7 @@ export interface FilesHeaderControlsProps {
     onChange: (value: string) => void
     onSubmit: () => void
     onClear: () => void
+    onStepIn?: () => void
     placeholder?: string
     within?: ReactNode
   }
@@ -74,6 +75,7 @@ export function FilesHeaderControls({
       onChange={search.onChange}
       onSubmit={search.onSubmit}
       onClear={search.onClear}
+      onStepIn={search.onStepIn}
       placeholder={!phone && search.placeholder ? search.placeholder : t('browser.searchPlaceholder')}
       searchLabel={t('browser.searchLabel')}
       resetLabel={t('browser.resetSearch')}

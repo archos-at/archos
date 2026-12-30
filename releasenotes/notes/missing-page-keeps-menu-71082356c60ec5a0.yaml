@@ -1,0 +1,9 @@
+---
+# area: general
+# date: 2026-12-30
+improvements:
+  - >
+    A page that is gone or cannot be shown now keeps the menu, so you carry on
+    from there, and offers the search for what you were after.
+  - >
+    Every page names its browser tab, so several open tabs can be told apart.
