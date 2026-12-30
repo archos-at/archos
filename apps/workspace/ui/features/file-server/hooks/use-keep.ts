@@ -138,7 +138,7 @@ export function useKeep(projectId: string): AskingKeep {
 
   const start = async (what: Pick<StartKeepRun, 'paths' | 'folder'>, entries: ReadonlyMap<string, ServerEntry>, into?: ChosenFolder): Promise<void> => {
     try {
-      const { id } = await store.start({ ...what, sameName: 'ask', ...(into ? { folderId: into.folderId } : {}) })
+      const { id } = await store.startCopy({ ...what, sameName: 'ask', ...(into ? { folderId: into.folderId } : {}) })
       setStarted((now) => [...now, { id, entries, folder: what.folder ?? null }])
     } catch {
       toast.error(t('place.keepFailed'))

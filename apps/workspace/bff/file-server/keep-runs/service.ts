@@ -30,7 +30,7 @@ interface Below {
   complete: boolean
 }
 
-async function filesBelow(session: AuthorizedSession, projectId: string, folder: string, signal?: AbortSignal): Promise<Below> {
+async function filesBelowFolder(session: AuthorizedSession, projectId: string, folder: string, signal?: AbortSignal): Promise<Below> {
   const files: Listed[] = []
   let unopened = 0
   let offset: number | null = 0
@@ -47,14 +47,14 @@ const isMissing = ({ in_project: copy }: Listed): boolean => !copy || copy.newer
 
 /** What copying a whole folder would bring into the project, before anybody says yes to it. */
 export async function keepPlanFor(session: AuthorizedSession, projectId: string, folder: string, signal?: AbortSignal): Promise<KeepPlan> {
-  const { files, unopened, complete } = await filesBelow(session, projectId, folder, signal)
+  const { files, unopened, complete } = await filesBelowFolder(session, projectId, folder, signal)
   const missing = files.filter(isMissing)
   return { files: missing.length, bytes: missing.reduce((sum, { size = 0 }) => sum + size, 0), alreadyThere: files.length - missing.length, unopened, complete, most: KEEP_RUN_MAX }
 }
 
-async function itemsOf(session: AuthorizedSession, projectId: string, { paths, folder }: StartKeepRun): Promise<KeepItem[]> {
+async function keepItemsAsked(session: AuthorizedSession, projectId: string, { paths, folder }: StartKeepRun): Promise<KeepItem[]> {
   if (paths) return [...new Set(paths)].map((path) => ({ path }))
-  const { files, complete } = await filesBelow(session, projectId, folder ?? '')
+  const { files, complete } = await filesBelowFolder(session, projectId, folder ?? '')
   const missing = files.filter(isMissing)
   if (missing.length > KEEP_RUN_MAX || !complete) {
     throw new UnprocessableError(`This folder holds ${complete ? '' : 'more than '}${missing.length} files that are not in the project. One copy takes at most ${KEEP_RUN_MAX}: name a folder in it.`, { reason: 'too_many', files: missing.length, most: KEEP_RUN_MAX })
@@ -85,7 +85,7 @@ export const keepRunView = (run: FileServerKeepRun, after = 0): KeepRunView => (
 
 const ownerIn = ({ organizationId, userId }: AuthorizedSession, projectId: string) => ({ organizationId, userId, projectId })
 
-async function enqueue(session: AuthorizedSession, run: FileServerKeepRun): Promise<void> {
+async function enqueueKeepRun(session: AuthorizedSession, run: FileServerKeepRun): Promise<void> {
   const payload: KeepRunPayload = { runId: run.id, requester: requesterOf(session) }
   try {
     await enqueueJob({ kind: 'keep_server_files', organizationId: session.organizationId, payload, priority: BFF_JOB_PRIORITY.interactive, jobId: run.jobId ?? undefined })
@@ -98,7 +98,7 @@ async function enqueue(session: AuthorizedSession, run: FileServerKeepRun): Prom
 export async function startKeepRun(session: AuthorizedSession, projectId: string, asked: StartKeepRun): Promise<KeepRunView> {
   await requireMounted(session, projectId)
   await requireFolderWrite(session, projectId, [asked.folderId ?? null])
-  const items = await itemsOf(session, projectId, asked)
+  const items = await keepItemsAsked(session, projectId, asked)
   await forgetOldKeepRuns(ownerIn(session, projectId))
   const run = await insertKeepRun({
     organizationId: session.organizationId,
@@ -112,7 +112,7 @@ export async function startKeepRun(session: AuthorizedSession, projectId: string
     items,
     jobId: randomUUID(),
   })
-  await enqueue(session, run)
+  await enqueueKeepRun(session, run)
   return keepRunView(run)
 }
 
@@ -165,7 +165,7 @@ export async function continueKeepRun(session: AuthorizedSession, projectId: str
   const patch: RunPatch<FileServerKeepRun> = again > 0 ? { ...next, status: 'copying', problem: null, awaySince: null, finishedAt: null, jobId: randomUUID() } : next
   const going = await updateKeepRun(session.organizationId, run.id, KEEP_RUN_LIFECYCLE.sourcesOf('continue'), patch, { cursor: run.cursor })
   if (!going) throw new ConflictError('This copy is still running.', { reason: 'busy' })
-  if (again > 0) await enqueue(session, going)
+  if (again > 0) await enqueueKeepRun(session, going)
   return keepRunView(going)
 }
 

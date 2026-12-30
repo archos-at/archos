@@ -105,7 +105,7 @@ describe('a copy of many files', () => {
     api.listKeepRuns.mockReturnValue(new Promise((resolve) => (answer = resolve)))
     api.startKeepRun.mockResolvedValue(copyRun({ total: 20 }))
     render(<CopyRuns projectId={PROJECT} />)
-    await copyRunsOf(PROJECT).start({ folder: '/server/L' })
+    await copyRunsOf(PROJECT).startCopy({ folder: '/server/L' })
     answer({ runs: [] })
     expect(await screen.findByTestId('copy-run')).toHaveTextContent('0 of 20 files copied')
   })

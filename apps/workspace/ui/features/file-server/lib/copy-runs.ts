@@ -28,16 +28,16 @@ export class CopyRuns {
     }
   }
 
-  async start(asked: StartKeepRun): Promise<KeepRunView> {
-    return this.put(await startKeepRun(this.projectId, asked))
+  async startCopy(asked: StartKeepRun): Promise<KeepRunView> {
+    return this.keepRun(await startKeepRun(this.projectId, asked))
   }
 
   async goOn(runId: string, asked: ContinueKeepRun = {}): Promise<void> {
-    this.put(await continueKeepRun(this.projectId, runId, asked))
+    this.keepRun(await continueKeepRun(this.projectId, runId, asked))
   }
 
   async stop(runId: string): Promise<void> {
-    this.put(await stopKeepRun(this.projectId, runId))
+    this.keepRun(await stopKeepRun(this.projectId, runId))
   }
 
   async forget(runId: string): Promise<void> {
@@ -56,7 +56,7 @@ export class CopyRuns {
     if (runs.some(isKeepRunWorking) && this.listeners.size > 0 && !this.following) this.timer ??= setTimeout(() => void this.follow(), LOOK_EVERY_MS)
   }
 
-  private put(run: KeepRunView): KeepRunView {
+  private keepRun(run: KeepRunView): KeepRunView {
     const known = this.runs.some(({ id }) => id === run.id)
     this.show(known ? this.runs.map((one) => (one.id === run.id ? run : one)) : [run, ...this.runs])
     return run
@@ -80,14 +80,14 @@ export class CopyRuns {
     this.timer = null
     this.following = true
     const before = this.runs.filter(isKeepRunWorking)
-    const now = await Promise.all(before.map((run) => this.read(run).catch((error: unknown) => (error instanceof ApiRequestError && error.status === GONE ? null : run))))
+    const now = await Promise.all(before.map((run) => this.readOn(run).catch((error: unknown) => (error instanceof ApiRequestError && error.status === GONE ? null : run))))
     this.following = false
     const newer = new Map(before.map((run, at) => [run, now[at]]))
     this.show(this.runs.flatMap((run) => (newer.has(run) ? (newer.get(run) ?? []) : run)))
     if (now.some((run) => run !== null && !isKeepRunWorking(run))) notifyDocumentsChanged()
   }
 
-  private async read({ id, files }: KeepRunView): Promise<KeepRunView> {
+  private async readOn({ id, files }: KeepRunView): Promise<KeepRunView> {
     const run = await readKeepRun(this.projectId, id, files.length)
     return run.done < files.length ? readKeepRun(this.projectId, id, 0) : { ...run, files: [...files, ...run.files] }
   }

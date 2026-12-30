@@ -139,22 +139,22 @@ export async function copyOfServerFile(projectId: string, path: string, signal?:
 export const fileIntoProject = (projectId: string, keep: KeepRequest): Promise<KeptFiles> =>
   read(`${projectPath(projectId)}/server-files/keep`, { method: 'POST', body: keep })
 
-const keepRunsPath = (projectId: string, runId?: string): string => `${projectPath(projectId)}/server-files/keep-runs${runId ? `/${encodeURIComponent(runId)}` : ''}`
+const keepRunPath = (projectId: string, runId: string): string => `${projectPath(projectId)}/server-files/keep-runs/${encodeURIComponent(runId)}`
 
 export const askKeepPlan = (projectId: string, folder: string): Promise<KeepPlan> => read(`${projectPath(projectId)}/server-files/keep-plan?${new URLSearchParams({ folder }).toString()}`)
 
-export const listKeepRuns = (projectId: string): Promise<{ runs: KeepRunView[] }> => read(keepRunsPath(projectId))
+export const listKeepRuns = (projectId: string): Promise<{ runs: KeepRunView[] }> => read(`${projectPath(projectId)}/server-files/keep-runs`)
 
-export const startKeepRun = (projectId: string, asked: StartKeepRun): Promise<KeepRunView> => read(keepRunsPath(projectId), { method: 'POST', body: asked })
+export const startKeepRun = (projectId: string, asked: StartKeepRun): Promise<KeepRunView> => read(`${projectPath(projectId)}/server-files/keep-runs`, { method: 'POST', body: asked })
 
-export const readKeepRun = (projectId: string, runId: string, after: number): Promise<KeepRunView> => read(`${keepRunsPath(projectId, runId)}?${new URLSearchParams({ after: String(after) }).toString()}`)
+export const readKeepRun = (projectId: string, runId: string, after: number): Promise<KeepRunView> => read(`${keepRunPath(projectId, runId)}?${new URLSearchParams({ after: String(after) }).toString()}`)
 
-export const continueKeepRun = (projectId: string, runId: string, asked: ContinueKeepRun): Promise<KeepRunView> => read(`${keepRunsPath(projectId, runId)}/continue`, { method: 'POST', body: asked })
+export const continueKeepRun = (projectId: string, runId: string, asked: ContinueKeepRun): Promise<KeepRunView> => read(`${keepRunPath(projectId, runId)}/continue`, { method: 'POST', body: asked })
 
-export const stopKeepRun = (projectId: string, runId: string): Promise<KeepRunView> => read(`${keepRunsPath(projectId, runId)}/stop`, { method: 'POST' })
+export const stopKeepRun = (projectId: string, runId: string): Promise<KeepRunView> => read(`${keepRunPath(projectId, runId)}/stop`, { method: 'POST' })
 
 export async function forgetKeepRun(projectId: string, runId: string): Promise<void> {
-  await request(keepRunsPath(projectId, runId), { method: 'DELETE' })
+  await request(keepRunPath(projectId, runId), { method: 'DELETE' })
 }
 
 export const askFilingPlace = (projectId: string, folder: string, signal?: AbortSignal): Promise<FiledIn> =>
