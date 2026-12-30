@@ -3220,6 +3220,10 @@
     "de": "Nach einer Bewertung mit dem Daumen nach unten können Sie jetzt angeben, was eine gute Antwort hätte enthalten sollen, zum Beispiel den Wert und die Richtlinie, aus der er stammt. Das Feld ist optional."
   },
   {
+    "en": "After an upload the setup no longer goes back to “No documents yet” when the files are already in the project.",
+    "de": "Nach einem Upload springt das Setup nicht mehr auf „Noch keine Dokumente“ zurück, wenn die Dateien bereits im Projekt vorhanden sind."
+  },
+  {
     "en": "After an upload, the start of a project offers up to three short buttons with a question about your own documents. One click puts the whole question into the message field.",
     "de": "Nach einem Upload werden beim Projektstart bis zu drei kurze Fragen zu Ihren eigenen Dokumenten als Buttons angezeigt. Ein Klick übernimmt die vollständige Frage in das Nachrichtenfeld."
   },
@@ -8804,6 +8808,10 @@
     "de": "Beim Einrichten einer neuen Automation wird jetzt ein neuer Chat geöffnet. Bisher konnte der zuletzt im Projekt verwendete Chat geöffnet und die Anfrage dorthin gesendet werden."
   },
   {
+    "en": "Setting up a project tells you in the same window which files it did not take, instead of behind it.",
+    "de": "Beim Anlegen eines Projekts sehen Sie im selben Fenster, welche Dateien nicht übernommen wurden, statt in einem Fenster dahinter."
+  },
+  {
     "en": "Setting up a recommended template opens its form at once. Before, the list of automations flashed up first.",
     "de": "Beim Einrichten einer empfohlenen Vorlage öffnet sich jetzt sofort das zugehörige Formular, statt dass zuerst kurz die Liste der Automatisierungen angezeigt wird."
   },
@@ -10186,6 +10194,10 @@
   {
     "en": "The first setup step asks where the project stands (in planning, filed, approved or closed) and then only that stage's dates, each of which may be answered with „I don't know“. The law that applies is then read on the right day, without questions that do not fit the project.",
     "de": "Im ersten Einrichtungsschritt geben Sie an, wo das Projekt steht (in Planung, eingereicht, genehmigt oder abgeschlossen). Danach werden nur die Daten für diese Phase abgefragt; bei jedem Datum können Sie „Weiß ich nicht“ angeben. Anschließend wird das geltende Recht zum richtigen Stichtag herangezogen – ohne Fragen, die nicht zum Projekt passen."
+  },
+  {
+    "en": "The first step of the setup says that single files can be dropped too, not only a whole project folder.",
+    "de": "Im ersten Schritt des Setups steht, dass auch einzelne Dateien abgelegt werden können, nicht nur ein ganzer Projektordner."
   },
   {
     "en": "The first tab in Dateien is now called „Ordner“, and inside a folder the page's title is the folder's name, with how many items it holds beside it. The line above the title shows the way there, each step one click back up, and on a phone it names the folder above.",
