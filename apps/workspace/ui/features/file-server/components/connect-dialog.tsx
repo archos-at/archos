@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type JSX } from 'react'
 import { Check, ChevronDown, Link, Mail } from 'lucide-react'
 import { toast } from 'sonner'
 import { listFileServers } from '@/adapters/api/file-server-client'
@@ -18,9 +18,9 @@ import { useLoaded } from '../hooks/use-loaded'
 import { useOfficeEvents } from '../hooks/use-office-events'
 import { hostsReached, listed } from '../lib/hosts'
 import { kindsOffered, likelyServer, type ServerKind } from '../lib/installer'
+import { openMail } from '../lib/mail'
 import { knownServers, newlyConnected } from '../lib/new-server'
 import { CopyLine } from './copy-line'
-import { DownloadButton } from './download-button'
 import { OtherWays } from './other-ways'
 
 const ASK_EVERY_MS = 3_000
@@ -65,15 +65,10 @@ export function ConnectDialog({ open, before, onClose, onConnected, onArrived }:
       >
         <DialogHeader>
           <DialogTitle>{t('connect.title')}</DialogTitle>
-          <DialogDescription>{t('connect.description')}</DialogDescription>
+          <DialogDescription>{t('connect.someone.hint')}</DialogDescription>
         </DialogHeader>
         <Invite onTaken={setTaken} />
-        {likely?.href && (
-          <Way title={t('connect.here.title')} hint={t('connect.here.hint')}>
-            <DownloadButton second installer={likely} onTaken={() => setTaken('program')} />
-          </Way>
-        )}
-        <ForTheirIt offer={before} above={likely?.href ? likely.system : undefined} onTaken={setTaken} />
+        <AtTheServer offer={before} likely={likely?.system} onTaken={setTaken} />
         <Waiting
           before={before}
           taken={taken}
@@ -91,24 +86,6 @@ export function ConnectDialog({ open, before, onClose, onConnected, onArrived }:
   )
 }
 
-function Way({ title, hint, children }: { title: string; hint: string; children: ReactNode }): JSX.Element {
-  return (
-    <section className="flex flex-col gap-3 text-sm">
-      <div className="flex flex-col gap-0.5">
-        <h3 className="font-medium">{title}</h3>
-        <p className="text-muted-foreground text-pretty">{hint}</p>
-      </div>
-      {children}
-    </section>
-  )
-}
-
-function openMail(subject: string, body: string): void {
-  const mail = document.createElement('a')
-  mail.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
-  mail.click()
-}
-
 function Invite({ onTaken }: { onTaken: (what: Taken) => void }): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { link, busy, copy, make } = useInvitationLink()
@@ -122,11 +99,11 @@ function Invite({ onTaken }: { onTaken: (what: Taken) => void }): JSX.Element {
   const write = async (): Promise<void> => {
     const made = await make()
     if (made === null) return void toast.error(t('connect.someone.notMade'))
-    openMail(t('connect.someone.mail.subject'), t('connect.someone.mail.body', { link: made }))
+    openMail({ subject: t('connect.someone.mail.subject'), body: t('connect.someone.mail.body', { link: made }) })
     onTaken('mail')
   }
   return (
-    <Way title={t('connect.someone.title')} hint={t('connect.someone.hint')}>
+    <section className="flex flex-col gap-3">
       <div className="flex gap-2 max-sm:flex-col">
         <Button type="button" size="lg" className="flex-1" disabled={busy} onClick={() => void press()} data-attr="file-server-invitation-copy" data-testid="file-server-invitation-copy">
           <ReceiptGlyph done={done}>
@@ -140,14 +117,20 @@ function Invite({ onTaken }: { onTaken: (what: Taken) => void }): JSX.Element {
         </Button>
       </div>
       {link && <CopyLine text={link} label={t('connect.someone.copy')} copied={t('connect.commandCopied')} onCopied={() => onTaken('link')} data-attr="file-server-invitation-line-copy" />}
-    </Way>
+    </section>
   )
 }
 
-function ForTheirIt({ offer, above, onTaken }: { offer: FileServersView; above?: ServerKind; onTaken: (what: Taken) => void }): JSX.Element {
+interface AtTheServerProps {
+  offer: FileServersView
+  likely?: ServerKind
+  onTaken: (what: Taken) => void
+}
+
+function AtTheServer({ offer, likely, onTaken }: AtTheServerProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   return (
-    <Collapsible defaultOpen={!above} className="flex flex-col gap-4">
+    <Collapsible className="flex flex-col gap-4">
       <CollapsibleTrigger asChild>
         <Button type="button" variant="ghost" size="sm" className="text-muted-foreground group -my-2 self-center" data-attr="file-server-other-way" data-testid="file-server-other-way">
           {t('connect.otherWay')}
@@ -155,21 +138,21 @@ function ForTheirIt({ offer, above, onTaken }: { offer: FileServersView; above?:
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <Systems offer={offer} above={above} onTaken={onTaken} />
+        <Systems offer={offer} likely={likely} onTaken={onTaken} />
       </CollapsibleContent>
     </Collapsible>
   )
 }
 
 /** Mounted once it is opened: the code in its line is made only then. */
-function Systems({ offer, above, onTaken }: { offer: FileServersView; above?: ServerKind; onTaken: (what: Taken) => void }): JSX.Element {
+function Systems({ offer, likely, onTaken }: AtTheServerProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { locale } = useLocale()
-  const [kind, setKind] = useState<ServerKind>(above ?? kindsOffered(offer)[0])
+  const [kind, setKind] = useState<ServerKind>(likely ?? kindsOffered(offer)[0])
   const { code, failed, retry } = useConnectCode()
   return (
     <div className="flex flex-col gap-4">
-      <OtherWays offer={offer} kind={kind} onKind={setKind} code={code} shownAbove={above} onRetry={failed ? retry : null} onTaken={onTaken} />
+      <OtherWays offer={offer} kind={kind} onKind={setKind} code={code} onRetry={failed ? retry : null} onTaken={onTaken} />
       <p className="text-meta text-muted-foreground text-pretty" data-testid="file-server-for-it">
         {t('connect.ports', { hosts: listed(hostsReached(window.location.origin, offer, kind), locale) })}
       </p>

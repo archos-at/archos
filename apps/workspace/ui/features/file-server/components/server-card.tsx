@@ -12,6 +12,7 @@ import type { FileServerView } from '@/lib/file-server/wire'
 import { CLAUSE_JOIN, formatMomentNamingToday } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { minutesLeft, readingPercent, readingStage, type ReadingSeen } from '../lib/reading'
+import { AskIt } from './ask-it'
 import { DisconnectDialog } from './disconnect-dialog'
 import { RemoveServerDialog } from './remove-server-dialog'
 import { UpdateLine } from './update-line'
@@ -50,14 +51,14 @@ export function ServerCard({ server, onConnect, onDisconnected, onRemoved }: Ser
               <Facts server={server} />
               <UpdateLine update={server.update} onDownload={onConnect} />
               {folders.length === 0 ? (
-                <p className="text-meta text-pretty">{t('server.chooseFolders')}</p>
+                <p className="text-meta text-pretty">{t('server.chooseFolders')} <AskIt server={server} about="folders" /></p>
               ) : (
-                !going && <p className="text-meta text-muted-foreground text-pretty">{t('server.whatIsShared')}</p>
+                !going && <p className="text-meta text-muted-foreground text-pretty">{t('server.whatIsShared')} <AskIt server={server} about="folders" /></p>
               )}
             </>
           ) : (
             <p className="text-meta text-muted-foreground text-pretty" data-testid="file-server-away-hint">
-              {t(signedOff ? 'server.signedOffHint' : 'server.awayHint')}
+              {t(signedOff ? 'server.signedOffHint' : 'server.awayHint')} {!signedOff && <AskIt server={server} about="away" />}
             </p>
           )}
           {signedOff && onConnect && (
@@ -70,7 +71,9 @@ export function ServerCard({ server, onConnect, onDisconnected, onRemoved }: Ser
               problem && (
                 <p key={folder} className="text-meta flex items-start gap-1.5 text-pretty">
                   <TriangleAlert className="text-warning mt-0.5 size-3.5 shrink-0" aria-hidden />
-                  {t(problem === 'unreachable' ? 'server.folderUnreachable' : 'server.folderTrouble', { folder })} {t('server.folderCheck')}
+                  <span>
+                    {t(problem === 'unreachable' ? 'server.folderUnreachable' : 'server.folderTrouble', { folder })} {t('server.folderCheck')} <AskIt server={server} about="folder" folder={folder} />
+                  </span>
                 </p>
               )
           )}

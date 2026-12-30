@@ -64,15 +64,15 @@ describe('before a server is connected', () => {
     expect(api.createServerCode).not.toHaveBeenCalled()
   })
 
-  it('is one download, with no code to carry over, and gives way to the folders once the server is there', async () => {
+  it('has the download one press away for whoever is at the server, and gives way to the folders once the server is there', async () => {
     show(serversFixture())
     await userEvent.click(screen.getByTestId('file-server-connect-start'))
     const window = await screen.findByRole('dialog')
+    await userEvent.click(within(window).getByTestId('file-server-other-way'))
     expect(within(window).getByTestId('file-server-download')).toHaveAttribute('href', '/api/file-server/installer/windows')
     expect(within(window).getByTestId('file-server-waiting')).toBeEmptyDOMElement()
     fireEvent.click(within(window).getByTestId('file-server-download'))
     expect(within(window).getByTestId('file-server-waiting')).toHaveTextContent('Now open the downloaded file. You can close this window.')
-    expect(api.createServerCode).not.toHaveBeenCalled()
 
     api.listFileServers.mockResolvedValue(serversFixture(serverFixture({ connectedAt: ago(0) })))
     await officeChanged()
@@ -81,13 +81,14 @@ describe('before a server is connected', () => {
     expect(screen.getByTestId('file-server-matching')).toHaveFocus()
   })
 
-  it('puts the link before the download, for whoever sits at their own desk', async () => {
+  it('starts with one way that fits everybody, and asks nobody where they sit', async () => {
     show(serversFixture())
     await userEvent.click(screen.getByTestId('file-server-connect-start'))
-    const link = await screen.findByTestId('file-server-invitation-copy')
-    const download = screen.getByTestId('file-server-download')
-    expect(link.compareDocumentPosition(download) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect([link, download].map(({ classList }) => classList.contains('bg-primary'))).toEqual([true, false])
+    expect(await screen.findByTestId('file-server-invitation-copy')).toHaveClass('bg-primary')
+    const window = screen.getByRole('dialog')
+    expect(window).toHaveTextContent(/Open the link on the server that holds your plans, or send it to your IT/)
+    expect(within(window).queryByRole('heading', { level: 3 })).toBeNull()
+    expect(within(window).queryByTestId('file-server-download')).toBeNull()
   })
 
   it('has a link for whoever looks after the server, one however often it is copied', async () => {
@@ -282,6 +283,38 @@ describe('a connected server', () => {
     show(serversFixture(serverFixture({ update: updateFixture('by_hand') })))
     await userEvent.click(screen.getByTestId('file-server-update-download'))
     expect(await screen.findByRole('dialog')).toBeVisible()
+  })
+
+  describe('what only somebody at the server can do', () => {
+    const opened: string[] = []
+    const mailOf = async (button: string): Promise<URLSearchParams> => {
+      await userEvent.click(screen.getByTestId(button))
+      return new URL(opened.at(-1)!).searchParams
+    }
+    beforeEach(() => {
+      opened.length = 0
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+        opened.push(this.href)
+      })
+    })
+    afterEach(() => vi.restoreAllMocks())
+
+    it('is asked for in an e-mail that names the server and what it shares so far', async () => {
+      show(serversFixture(serverFixture({ reading: null })))
+      const mail = await mailOf('file-server-ask-it-folders')
+      expect(mail.get('subject')).toContain('SRV-BUERO')
+      expect(mail.get('body')).toContain('So far: Projekte, Archiv\nWanted: ')
+      expect(mail.get('body')).not.toContain('NAS')
+    })
+
+    it('is asked for of a server that is away or cannot read a folder, and the text can be copied', async () => {
+      show(serversFixture(serverFixture({ connected: false }), serverFixture({ id: 'server-2', name: 'NAS', platform: 'linux', folders: [{ name: 'Archiv', saves: false, problem: 'unreachable' }] })))
+      expect((await mailOf('file-server-ask-it-away')).get('subject')).toMatch(/cannot reach the server SRV-BUERO/)
+      expect((await mailOf('file-server-ask-it-folder')).get('subject')).toMatch(/cannot read Archiv on NAS/)
+      const { action } = vi.mocked(toast.success).mock.lastCall![1] as unknown as { action: { onClick: () => void } }
+      action.onClick()
+      await waitFor(async () => expect(await navigator.clipboard.readText()).toContain('cannot read the folder Archiv'))
+    })
   })
 
   it('says what to do when it shares nothing yet', () => {
