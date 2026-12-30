@@ -3,9 +3,8 @@
 # date: 2026-12-30
 fixes:
   - >
-    A chat you return to after weeks goes on where it stopped: ARCHOS again
-    knows what was asked and answered in it, and its earlier sources stay
-    citable.
+    A chat you return to after a pause goes on where it stopped: ARCHOS again
+    knows what was asked and answered in it, even weeks later.
 incident:
   - >
     Deleting a project left the agent's working copy of its chats in place for
