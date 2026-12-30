@@ -362,6 +362,20 @@ async def test_a_page_over_the_segment_bound_is_refused_with_the_count(store: St
     assert "holds more than 20 line segments" in text and "not measured" in text
 
 
+@pytest.mark.parametrize(("page", "noted"), [(1, [(FILE, "too_large")]), (99, [])])
+async def test_too_much_text_is_noted_and_a_page_that_does_not_exist_is_not(
+    store: StandIn, monkeypatch, page: int, noted: list[tuple[str, str]]
+) -> None:
+    from knowledge_layer.sheet import reader
+
+    monkeypatch.setattr(reader, "MAX_CHARACTERS_PER_PAGE", 1)
+
+    with collecting_facts() as facts:
+        await _run(operation="sheet", page=page)
+
+    assert facts.file_access == noted
+
+
 async def test_an_oversized_file_is_refused_before_it_is_read(store: StandIn, monkeypatch) -> None:
     monkeypatch.setattr(sheet_source, "MAX_PDF_BYTES", 32)
 

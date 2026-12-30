@@ -175,6 +175,7 @@ def _read_sheet(data: bytes, page: int, file_name: str) -> Sheet:
     from knowledge_layer.sheet.figures import group_figures
     from knowledge_layer.sheet.figures import overstruck_glyphs
     from knowledge_layer.sheet.reader import SheetTooLarge
+    from knowledge_layer.sheet.reader import TextTooLarge
     from knowledge_layer.sheet.reader import read_sheet
 
     try:
@@ -186,6 +187,8 @@ def _read_sheet(data: bytes, page: int, file_name: str) -> Sheet:
             "it is not measured. Ask for the sheet to be plotted with less detail, or read it with look."
         ) from exc
     except ValueError as exc:
+        if isinstance(exc, TextTooLarge):
+            note_unopened(file_name, "too_large")
         raise SheetUnavailableError(f"'{file_name}': {exc}.") from exc
     except Exception as exc:  # noqa: BLE001 - any reader fault is one sentence to the model
         note_unopened(file_name, "unread")
