@@ -1900,6 +1900,10 @@
     "de": "Ein passwortgeschütztes PDF fordert zur Eingabe des Passworts auf, statt einen Fehler auszugeben. Lässt sich ein PDF nicht öffnen, können Sie es erneut versuchen oder im Browser öffnen."
   },
   {
+    "en": "A person you add to a project starts as a contributor, who can ask ARCHOS, instead of a viewer. You can still choose another role before you add them.",
+    "de": "Eine Person, die Sie einem Projekt hinzufügen, ist zunächst Contributor und kann ARCHOS fragen, statt Viewer zu sein. Sie können vor dem Hinzufügen weiterhin eine andere Rolle auswählen."
+  },
+  {
     "en": "A phone photo taken in portrait format now appears upright, and Piloti reads it upright too.",
     "de": "Ein im Hochformat aufgenommenes Handyfoto erscheint jetzt aufrecht, und Piloti liest es ebenfalls aufrecht ein."
   },
@@ -3830,6 +3834,10 @@
   {
     "en": "An invitation is sent in the language named for it, and otherwise in the language of the office. Until now the office language always won.",
     "de": "Eine Einladung wird in der dafür festgelegten Sprache versendet, andernfalls in der Sprache des Büros. Bisher hatte immer die Bürosprache Vorrang."
+  },
+  {
+    "en": "An invitation nobody has accepted can be sent again or withdrawn right in the list. One that has run out stays there for 30 days, and sending it again keeps its role and its projects.",
+    "de": "Eine Einladung, die noch niemand angenommen hat, können Sie direkt in der Liste erneut senden oder zurückziehen. Eine abgelaufene bleibt 30 Tage dort; beim erneuten Senden bleiben ihre Rolle und Projekte erhalten."
   },
   {
     "en": "An office can now give the files ARCHOS makes its own look, with its colours, fonts, logo and templates, and give a project a client's look of its own. So far this is done by asking an assistant, ARCHOS or your own; admins hold the new permission \"Manage design systems\", and project admins choose a project's look.",
@@ -13578,6 +13586,10 @@
   {
     "en": "You can import an Outlook archive (.pst or .ost, up to 25 GB) into a project's files, and every email becomes a folder with its attachments and a note holding its sender, recipients, date and text. Piloti can then find and cite your correspondence; your administrator switches the import on.",
     "de": "Sie können ein Outlook-Archiv (.pst oder .ost, bis zu 25 GB) in die Dateien eines Projekts importieren. Dabei wird jede E-Mail zu einem Ordner mit ihren Anhängen und einer Notiz mit Absender, Empfängern, Datum und Text. Piloti kann Ihre Korrespondenz anschließend finden und zitieren; Ihre Administratorin oder Ihr Administrator schaltet den Import ein."
+  },
+  {
+    "en": "You can invite several colleagues to your office at once. Separate the addresses with commas, or paste them from your mail program.",
+    "de": "Sie können mehrere Kolleginnen und Kollegen gleichzeitig in Ihr Büro einladen. Trennen Sie die Adressen durch Kommas oder fügen Sie sie aus Ihrem E-Mail-Programm ein."
   },
   {
     "en": "You can mention a colleague in an Anmerkung the way you mention someone in the chat: type „@“ in a new Anmerkung or in its thread and pick the person, whose name then shows as the chat's chip. They find it in their Postfach, where the quote shows the names as the same chips, and as a notification on their devices, which opens the Prüfansicht right at that Anmerkung, and they can answer from there.",
