@@ -2,7 +2,6 @@ import type { JSX } from 'react'
 import Link from 'next/link'
 import { Laptop } from 'lucide-react'
 
-import { NoAccessCard } from '@/components/settings/no-access-card'
 import { CAD_PLACES } from '@/components/shell/cad-places'
 import { HorizontalScroll } from '@/components/ui/horizontal-scroll'
 import { PageHeader } from '@/components/ui/page-header'
@@ -22,6 +21,7 @@ import {
 import { getTranslations } from '@/i18n/server'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { organizationCopy } from '@/i18n/namespaces/organization'
+import { noOfficeAccess } from '../no-office-access'
 
 export default async function OrganizationAccessPage(): Promise<JSX.Element> {
   return withPageSession(async (session) => {
@@ -36,7 +36,7 @@ export default async function OrganizationAccessPage(): Promise<JSX.Element> {
       return (
         <div className="flex flex-col gap-6">
           {header}
-          <NoAccessCard title={t('access.notAllowed.title')} description={t('access.notAllowed.description')} />
+          {await noOfficeAccess(session, 'access.notAllowed')}
         </div>
       )
     }
