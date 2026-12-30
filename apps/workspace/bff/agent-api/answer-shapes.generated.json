@@ -3900,13 +3900,23 @@
     "{ documentId: string; ingest: \"failed\" | \"held\" | \"queued\" | \"unchanged\"; lifecycle: \"active\" }"
   ],
   "document-upload": [
-    "{",
+    "UploadDocumentResult | Row",
+    "UploadDocumentResult = {",
     "  documentId: string; existingDocumentId?: string; filename: string; replaced?: boolean;",
     "  revisionOfIgnored?: \"archived\" | \"different_collection\" | \"different_shelf\" | \"unavailable\";",
     "  skipped?: boolean; staleDraft?: { versionId: string; versionNumber: number };",
     "  status: \"cancelled\" | \"completed\" | \"failed\" | \"pending\" | \"processing\" | \"quarantined\" | (2 more values);",
     "  unchanged?: boolean; versionId?: string;",
-    "}"
+    "}",
+    "Row = {",
+    "  documentId: string; existingDocumentId?: string; filename: string; mayBelongTo: OtherProject;",
+    "  replaced?: boolean;",
+    "  revisionOfIgnored?: \"archived\" | \"different_collection\" | \"different_shelf\" | \"unavailable\";",
+    "  skipped?: boolean; staleDraft?: { versionId: string; versionNumber: number };",
+    "  status: \"cancelled\" | \"completed\" | \"failed\" | \"pending\" | \"processing\" | \"quarantined\" | (2 more values);",
+    "  unchanged?: boolean; versionId?: string;",
+    "}",
+    "OtherProject = { projectId: string; projectName: string }"
   ],
   "document-upload-link": [
     "{ curl: string; expiresAt: string; put: Put; stagedFileId: string; then: Then }",

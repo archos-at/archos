@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-30
+features:
+  - >
+    When the name of an uploaded file begins with the number of another project
+    you may file in, the upload panel says so. One press moves it there, and you
+    can undo that.

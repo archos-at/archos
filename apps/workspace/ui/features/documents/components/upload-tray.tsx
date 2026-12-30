@@ -35,6 +35,9 @@ import { cn } from '@/lib/utils'
 import { FilingSuggestionSlot, useFilingHighlighted } from './filing-suggestion'
 import { FilingViewBar } from './filing-bar'
 import { HIGHLIGHT_OUTLINE_INSET } from '@/components/ui/highlight'
+import type { MoveToPlace } from '../hooks/use-copy-run'
+import { useElsewhere } from '../hooks/use-elsewhere'
+import { ElsewhereBar } from './elsewhere-bar'
 import { RowAction } from './upload-tray/row-action'
 import { TrackBar } from './upload-tray/track-bar'
 import { TrayGlyph } from './upload-tray/tray-glyph'
@@ -46,6 +49,7 @@ interface UploadTrayProps {
   onCancelAll?: () => void /* abort everything still in flight */
   onDismiss?: (ids: string[]) => void
   onOpenDocument?: (documentId: string) => void
+  onMoveElsewhere?: MoveToPlace
   className?: string /* its plane where it lies: in Dateien a sheet on the column (`UPLOAD_TRAY_SHEET`) */
 }
 
@@ -53,7 +57,7 @@ const SUCCESS_LINGER_MS = 6_000
 
 const ROW_NAME_TAIL = 20
 
-export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, onOpenDocument, className }: UploadTrayProps) {
+export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, onOpenDocument, onMoveElsewhere, className }: UploadTrayProps) {
   const foldTransition = useMotionToken(motionBase)
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
@@ -95,7 +99,8 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
   useEffect(() => {
     dismissAllRef.current = dismissAll
   }, [dismissAll])
-  const canRetire = isQuietSuccess && dismissAll !== undefined && !isHeld
+  const elsewhere = useElsewhere(files, onMoveElsewhere, onDismiss)
+  const canRetire = isQuietSuccess && elsewhere.groups.length === 0 && dismissAll !== undefined && !isHeld
   useEffect(() => {
     if (!canRetire) return
     const timer = setTimeout(() => dismissAllRef.current?.(), SUCCESS_LINGER_MS)
@@ -212,6 +217,7 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
       {/* Where the agent would file the batch, one line per target folder. Not
           inside the fold: collapsing the rows does not answer the question. */}
       <FilingViewBar documentIds={documentIds} minFiles={1} className="px-4 pb-1 pt-2.5" />
+      <ElsewhereBar {...elsewhere} className="px-4 pb-2 pt-2.5" />
 
       <AnimatePresence initial={false}>
         {isExpanded && (
