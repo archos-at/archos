@@ -10720,6 +10720,10 @@
     "de": "In der Büroübersicht wird ein Gedankenstrich angezeigt, wenn die Anzahl der Mitglieder, offenen Einladungen oder Domains nicht ausgelesen werden konnte; bisher wurde 0 oder „keine“ angezeigt."
   },
   {
+    "en": "The office server's page says whether its program is up to date. If a new version did not arrive or did not run, it says why, what to do, and that the one before keeps working.",
+    "de": "Auf der Seite des Büroservers sehen Sie, ob das Programm auf dem neuesten Stand ist. Ist eine neue Version nicht angekommen oder nicht gestartet, erfahren Sie dort warum, was zu tun ist und dass die vorherige Version weiterhin funktioniert."
+  },
+  {
     "en": "The office's Archicad page and the AI settings now open the provider line with what it means for your office, such as „Die KI-Anbieter behalten nichts von Ihrem Büro“. The page also says how long copied versions stay and that they stay in the project when someone leaves.",
     "de": "Die Archicad-Seite Ihres Büros und die KI-Einstellungen zeigen jetzt bei der Anbieterzeile an, was sie für Ihr Büro bedeutet, etwa „Die KI-Anbieter behalten nichts von Ihrem Büro“. Die Seite gibt außerdem an, wie lange kopierte Versionen aufbewahrt werden und dass sie im Projekt bleiben, wenn jemand das Büro verlässt."
   },
