@@ -26,6 +26,20 @@ describe('compareKeyAction', () => {
     expect(compareKeyAction({ key: 'l', metaKey: true })).toBeNull()
   })
 
+  it('steps through the changes with J and K', () => {
+    expect(compareKeyAction({ key: 'j' })).toEqual({ type: 'change', delta: 1 })
+    expect(compareKeyAction({ key: 'K', shiftKey: true })).toEqual({ type: 'change', delta: -1 })
+    expect(compareKeyAction({ key: 'j', ctrlKey: true })).toBeNull()
+  })
+
+  it('zooms with plus and minus, and fits with 0 as in the other viewers', () => {
+    expect(compareKeyAction({ key: '+' })).toEqual({ type: 'zoom', direction: 1 })
+    expect(compareKeyAction({ key: '-' })).toEqual({ type: 'zoom', direction: -1 })
+    expect(compareKeyAction({ key: '0' })).toEqual({ type: 'fit' })
+    expect(compareKeyAction({ key: '0', metaKey: true })).toEqual({ type: 'fit' })
+    expect(compareKeyAction({ key: '+', metaKey: true })).toBeNull()
+  })
+
   it('leaves everything else, and every chord, to the browser', () => {
     expect(compareKeyAction({ key: '4' })).toBeNull()
     expect(compareKeyAction({ key: 'Escape' })).toBeNull()

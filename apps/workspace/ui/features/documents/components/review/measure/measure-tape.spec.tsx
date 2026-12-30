@@ -507,6 +507,16 @@ describe('the measure layer', () => {
     expect(tape.add).not.toHaveBeenCalled()
   })
 
+  it('copies the value as it stands on the sheet and keeps the measurement', async () => {
+    const user = userEvent.setup()
+    const tape = measured({ doubtful: true })
+    layer(tape, { annotations: [], canAnnotate: false })
+    await user.click(screen.getByTestId('measure-copy'))
+    expect(await navigator.clipboard.readText()).toBe('≈ 3,004 m')
+    expect(screen.getByTestId('measure-copy')).toHaveAccessibleName('Kopiert')
+    expect(tape.clear).not.toHaveBeenCalled()
+  })
+
   it('discards the measurement with ✕, and offers no Anmerkung to someone who cannot write one', () => {
     const tape = measured()
     layer(tape, { annotations: [], canAnnotate: false })

@@ -53,6 +53,7 @@ import {
 } from './lib/pages'
 import {
   centeredScroll,
+  changeBeside,
   groupByPage,
   mergeAnswers,
   numberRegions,
@@ -305,6 +306,10 @@ export function RevisionCompare({
     reveal.current = regionSelector(number)
     setRevealRequest((request) => request + 1)
   }
+  const stepChange = (delta: 1 | -1): void => {
+    const next = changeBeside(numbered, { pinned: activeRegion.pinned, page: current }, delta)
+    if (next !== null) showRegion(next)
+  }
   const showFinding = (key: string, page: number): void => {
     setChangesOpen(false)
     activeRegion.pin(null)
@@ -364,11 +369,14 @@ export function RevisionCompare({
     const action = compareKeyAction(event)
     if (!action || (changesOpen && action.type !== 'changes')) return
     event.preventDefault()
-    if (action.type === 'mode') {
-      if (byPointer.current) contentRef.current?.focus({ preventScroll: true })
-      changeView(action.mode)
+    if (byPointer.current && (action.type === 'mode' || action.type === 'change' || action.type === 'zoom' || action.type === 'fit')) {
+      contentRef.current?.focus({ preventScroll: true })
     }
+    if (action.type === 'mode') changeView(action.mode)
     else if (action.type === 'changes') toggleChanges()
+    else if (action.type === 'change') stepChange(action.delta)
+    else if (action.type === 'zoom') zoomBy(nextZoom(zoom, action.direction))
+    else if (action.type === 'fit') zoomBy(FIT_ZOOM)
     else if (action.type === 'edge') goToPage(action.edge === 'first' ? 1 : span.count)
     else goToPage(current + action.delta)
   }
@@ -587,6 +595,7 @@ export function RevisionCompare({
               current={current}
               activeRegion={activeRegion}
               onShow={showRegion}
+              onStep={stepChange}
               loadingPage={loadingPage}
               error={markError}
               onRetry={() => askedPage !== null && markPage(askedPage)}

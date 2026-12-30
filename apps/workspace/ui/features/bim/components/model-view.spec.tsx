@@ -8,6 +8,7 @@ import type { AnnotationView } from '@/lib/annotations/types'
 import { EMPTY_COMPONENTS } from '@/lib/annotations/viewpoint-wire'
 import type { BimViewerElement } from '../lib/model-index'
 import { dropModelView, handModelView } from '../lib/model-view-handoff'
+import type { Measured } from '../lib/viewer-measure'
 import type { ViewerHover } from './ifc-viewer-canvas-contract'
 import { ModelDetailsRows } from './model-details-rows'
 import type { ModelAdvancedSheetProps } from './model-advanced-sheet'
@@ -42,8 +43,15 @@ vi.mock('./ifc-viewer-canvas', () => ({
     fitNonce?: number
     newerSourceUrl?: string | null
     onNewerShown?: () => void
+    measurements?: readonly Measured[]
+    onMeasure?: (measured: Measured) => void
+    onMeasureTakenBack?: (id: string | null) => void
+    measureUndoNonce?: number
   }) => {
-    const { onStatus, onBounds } = props
+    const { onStatus, onBounds, onMeasureTakenBack, measureUndoNonce = 0 } = props
+    useEffect(() => {
+      if (measureUndoNonce > 0) onMeasureTakenBack?.(null)
+    }, [measureUndoNonce, onMeasureTakenBack])
     const [mountedVeiled] = useState(() => props.className?.includes('opacity-0') === true)
     useEffect(() => {
       const reported = setTimeout(() => onBounds?.({ minMetres: -3, maxMetres: 9 }), 0)
@@ -58,6 +66,18 @@ vi.mock('./ifc-viewer-canvas', () => ({
         <button type="button" data-testid="draw-newer" data-url={props.newerSourceUrl ?? ''} onClick={() => props.onNewerShown?.()} />
         <button type="button" data-testid="rest-on-wall" onClick={() => props.onHover?.({ element: WALL, x: 40, y: 30 })} />
         <button type="button" data-testid="leave-canvas" onClick={() => props.onHover?.(null)} />
+        <button
+          type="button"
+          data-testid="measure-length"
+          onClick={() => {
+            const length = (props.measurements?.length ?? 0) + 1
+            props.onMeasure?.({
+              id: `length-${length}`,
+              from: { point: { x: 0, y: 0, z: 0 }, snap: 'vertex' },
+              to: { point: { x: length, y: 0, z: 0 }, snap: 'vertex' },
+            })
+          }}
+        />
         <button type="button" data-testid="click-wall" onClick={() => props.onSelect?.(WALL)} />
         <button
           type="button"
@@ -315,6 +335,20 @@ describe('ModelView — the bar', () => {
 
     act(() => void controller.measureKey('m'))
     expect(measure).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('takes the last measurement back and keeps the others', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+    await user.click(screen.getByTestId('model-tool-measure'))
+    await user.click(screen.getByTestId('measure-length'))
+    await user.click(screen.getByTestId('measure-length'))
+    expect(controller.viewport.measure.measurements.map(({ id }) => id)).toEqual(['length-1', 'length-2'])
+    await user.click(screen.getByTestId('model-measure-take-back'))
+    expect(controller.viewport.measure.measurements.map(({ id }) => id)).toEqual(['length-1'])
+    await user.click(screen.getByTestId('model-measure-take-back'))
+    expect(screen.queryByTestId('model-measure-take-back')).not.toBeInTheDocument()
   })
 
   it('cuts the building with Section in 3D and lifts the cut again', async () => {

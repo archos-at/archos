@@ -1,0 +1,19 @@
+---
+# area: collaboration
+# date: 2026-12-30
+features:
+  - >
+    An open point from a chat can now be read in full, answered, handed to a
+    colleague and closed from your inbox. Marking it done there closes the
+    point itself, and you can undo it.
+improvements:
+  - >
+    You can correct the wording of an open point and find closed ones again
+    under a filter of their own. Closing one brings you straight back to the
+    list, with the option to undo.
+  - >
+    An overdue point says since when, and the start of a project tells you how
+    many of your points are overdue.
+  - >
+    The list of keyboard shortcuts now names the ones for replying, putting
+    off and bringing back an inbox item.

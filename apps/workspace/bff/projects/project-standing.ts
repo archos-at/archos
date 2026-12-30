@@ -1,5 +1,5 @@
 import 'server-only'
-import { countProjectAnnotations } from '@/lib/annotations/project-repository'
+import { countProjectAnnotations, type DueRange } from '@/lib/annotations/project-repository'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { lastProjectActivityByUser } from '@/lib/conversations/repository'
@@ -8,6 +8,8 @@ import type { DocumentReader } from '@/lib/documents/document-reader'
 import { listProjectDocumentsAddedSince, type DocumentListRow } from '@/lib/documents/repository'
 import { projectShelf } from '@/lib/documents/shelf'
 import { loadRevisionLinks } from '@/lib/documents/revision-links-loader'
+import { calendarDayIn } from '@/lib/format'
+import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { countProjectIssues } from '@/lib/project-issues/repository'
 import type { ProjectStanding } from './project-standing-types'
 import { projectOverviewReader } from './overview-reader'
@@ -30,15 +32,23 @@ async function withoutReplaced(
   }
 }
 
-export async function getProjectStanding(session: AuthorizedSession, projectId: string): Promise<ProjectStanding> {
+export async function getProjectStanding(session: AuthorizedSession, projectId: string, now: Date = new Date()): Promise<ProjectStanding> {
   await requireProjectAccess(session, projectId, 'project:view')
   const { organizationId, userId } = session
-  const [sees, activity] = await Promise.all([
+  const [sees, activity, timeZone] = await Promise.all([
     projectOverviewReader(session, projectId),
     lastProjectActivityByUser(organizationId, userId, [projectId]),
+    officeTimeZone(organizationId),
   ])
+  const pointsOf = async (due: DueRange | null): Promise<number> => {
+    const [onDocuments, handedOver] = await Promise.all([
+      countProjectAnnotations(organizationId, [projectShelf(projectId)], { ...sees, statuses: ['open'], assigneeUserId: userId, due }),
+      countProjectIssues(organizationId, [projectId], { assigneeUserId: userId, due }),
+    ])
+    return onDocuments + handedOver
+  }
   const lastHere = activity[projectId]
-  const [added, onDocuments, handedOver] = await Promise.all([
+  const [added, yourPoints, yourOverduePoints] = await Promise.all([
     lastHere === undefined
       ? []
       : listProjectDocumentsAddedSince(projectId, organizationId, {
@@ -47,14 +57,15 @@ export async function getProjectStanding(session: AuthorizedSession, projectId: 
           notBy: userId,
           limit: NEW_DOCUMENTS_READ,
         }),
-    countProjectAnnotations(organizationId, [projectShelf(projectId)], { ...sees, statuses: ['open'], assigneeUserId: userId }),
-    countProjectIssues(organizationId, [projectId], { assigneeUserId: userId }),
+    pointsOf(null),
+    pointsOf({ before: calendarDayIn(timeZone, now) }),
   ])
   const current = await withoutReplaced(session, added, sees.reader)
   return {
     projectId,
     newDocuments: current.slice(0, NEW_DOCUMENTS_NAMED).map((row) => ({ id: row.id, name: documentTitle(row) })),
     moreNew: current.length > NEW_DOCUMENTS_NAMED,
-    yourPoints: onDocuments + handedOver,
+    yourPoints,
+    yourOverduePoints,
   }
 }

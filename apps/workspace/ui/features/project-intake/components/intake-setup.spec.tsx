@@ -2,6 +2,7 @@ import type { JSX } from 'react'
 import { render, screen, waitFor } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { INTAKE_WAITING } from '@/app/dev/_fixtures/project-intake'
+import type { ProjectIntakeClient } from '@/lib/project-intake/client'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { useIntake } from '../hooks/use-intake'
 import { IntakeSetupSession } from './intake-setup'
@@ -36,8 +37,9 @@ const decision = {
   kind: 'folder',
 }
 
-function Setup({ projectClosed = false }: { projectClosed?: boolean }): JSX.Element {
-  const intake = useIntake({ projectId: 'p1', initial: INITIAL })
+function Setup({ projectClosed = false, get }: { projectClosed?: boolean; get?: ProjectIntakeClient['get'] }): JSX.Element {
+  const client = get && ({ get } as ProjectIntakeClient)
+  const intake = useIntake({ projectId: 'p1', initial: INITIAL, client })
   return <IntakeSetupSession intake={intake} projectId="p1" collectionName="proj_1" projectClosed={projectClosed} />
 }
 
@@ -98,6 +100,22 @@ describe('IntakeSetupSession', () => {
         expect(screen.getByTestId('upload-tray-track')).toHaveAttribute('aria-valuenow', '40')
       }
     )
+
+    it('says on the step itself which file was refused', () => {
+      uploads({ error: '„tool.exe“ is not supported', clearError: vi.fn() })
+      render(<Setup />)
+      expect(screen.getByRole('main')).toHaveTextContent('„tool.exe“ is not supported')
+    })
+
+    it('asks what the project holds as soon as the files are up, also when nothing is left to read', async () => {
+      const get = vi.fn(async () => INITIAL)
+      uploads({ trackedFiles: [sent], isUploading: true })
+      const { rerender } = render(<Setup get={get} />)
+      expect(get).not.toHaveBeenCalled()
+      uploads({ trackedFiles: [{ ...sent, status: 'success' }], isUploading: false })
+      rerender(<Setup get={get} />)
+      await waitFor(() => expect(get).toHaveBeenCalled())
+    })
 
     it('asks where a dropped folder goes on the step it was dropped on', () => {
       window.history.replaceState(null, '', '/app/projects/p1/setup?setup=reading')

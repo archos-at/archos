@@ -1,13 +1,14 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import Link from 'next/link'
 import { ClipboardList } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { FolderUploadDialog } from '@/features/documents/components/folder-upload-dialog'
-import { NameConflictDialog } from '@/features/documents'
+import { NameConflictDialog, UploadProblemAlert } from '@/features/documents'
 import { UploadTray } from '@/features/documents/components/upload-tray'
 import { uploadPhase } from '@/features/documents/upload-phase'
 import { useFilingSuggestions } from '@/features/documents/hooks/use-filing-suggestions'
@@ -63,15 +64,22 @@ export function IntakeSetupSession({
   onAsk,
 }: IntakeSetupSessionProps): JSX.Element {
   const { view, watch, refresh } = intake
+  const catchUp = useCallback(() => {
+    watch()
+    void refresh()
+  }, [refresh, watch])
   const { send, shelfUpload, upload, droppedFolder } = useIntakeUpload({
     projectId,
     collectionName,
     dropKey: projectClosed ? null : dropKey,
-    onSettled: () => {
-      watch()
-      void refresh()
-    },
+    onSettled: catchUp,
   })
+  const wasUploading = useRef(false)
+  useEffect(() => {
+    const arrived = wasUploading.current && !upload.isUploading
+    wasUploading.current = upload.isUploading
+    if (arrived) catchUp()
+  }, [catchUp, upload.isUploading])
   const filingQuery = useMemo(() => ({ projectId }), [projectId])
   const filing = useFilingSuggestions({
     query: filingQuery,
@@ -121,6 +129,7 @@ export function IntakeSetupSession({
       }
       arrival={arrivalOf(files)}
     >
+      <Arrival>{upload.error && <UploadProblemAlert message={upload.error} onDismiss={upload.clearError} framed />}</Arrival>
       <FolderUploadDialog
         open={shelfUpload.decision.open}
         onOpenChange={shelfUpload.decision.setOpen}

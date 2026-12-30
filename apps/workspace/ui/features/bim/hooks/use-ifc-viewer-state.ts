@@ -45,6 +45,8 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     measurements,
     onMeasure,
     onMeasurePending,
+    onMeasureTakenBack,
+    measureUndoNonce = 0,
     walking = false,
     captureNonce = 0,
     onCapture,
@@ -116,6 +118,8 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
   onMeasureRef.current = onMeasure
   const onMeasurePendingRef = useRef(onMeasurePending)
   onMeasurePendingRef.current = onMeasurePending
+  const onMeasureTakenBackRef = useRef(onMeasureTakenBack)
+  onMeasureTakenBackRef.current = onMeasureTakenBack
   const measuringRef = useRef(measuring)
   measuringRef.current = measuring
   const onWalkStandRef = useRef(props.onWalkStand)
@@ -207,6 +211,8 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     onBoundsRef,
     onMeasureRef,
     onMeasurePendingRef,
+    onMeasureTakenBackRef,
+    measureUndoNonce,
     measuringRef,
     onWalkStandRef,
     onCaptureRef,

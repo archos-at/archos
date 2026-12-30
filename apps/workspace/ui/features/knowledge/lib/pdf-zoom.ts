@@ -123,6 +123,12 @@ export function viewerKeyAction(
   }
 }
 
+/** What a key pressed beside the pages, in the same window, still does to them: arrows, and paging inside another list, stay where they were pressed. */
+export function reachesPagesFromOutside(action: ViewerKeyAction, options: { key: string; aroundPages: boolean }): boolean {
+  if (action.kind !== 'page') return true
+  return options.aroundPages && !options.key.startsWith('Arrow')
+}
+
 export function pageWidthWithin(options: { targetWidth: number; pageWidth: number | null; zoom: number }): number {
   const { targetWidth, pageWidth, zoom } = options
   if (!pageWidth || pageWidth <= 0) return targetWidth

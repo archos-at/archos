@@ -543,23 +543,50 @@ describe('listInbox — where a request on a mark may be answered (answerIn)', (
     expect((await listInbox(wakes)).items[0]!.answerIn).toBe('row')
   })
 
-  it('lets an answer from the row address the agent only where events wake it, and only where the row answers', async () => {
+  it('lets an answer from the row address the agent only where events wake it, and only on a document', async () => {
     vi.mocked(repository.listInboxItems).mockResolvedValue([
       onMark({ id: 'writer' }),
       onMark({ id: 'reader', resourceId: 'doc_r', groupKey: 'g_r' }),
+      onMark({ id: 'issue', resourceType: 'project', resourceId: 'p_w', groupKey: 'g_i' }),
     ])
 
     const off = await listInbox(session)
     expect(off.items.map((item) => [item.id, item.pilotiWakes])).toEqual([
       ['writer', false],
       ['reader', false],
+      ['issue', false],
     ])
 
     const on = await listInbox(makeSession({ featureFlags: ['collaboration', 'agent-thread-replies'] }))
     expect(on.items.map((item) => [item.id, item.pilotiWakes])).toEqual([
       ['writer', true],
       ['reader', false],
+      ['issue', false],
     ])
+  })
+
+  it('offers the row on an open point from a chat to a reader who may write in its project', async () => {
+    const onIssue = (overrides: Partial<InboxItem>) => onMark({ resourceType: 'project', resourceId: 'p_w', anchorId: 'issue_1', ...overrides })
+    vi.mocked(requireProjectAccess).mockImplementation(async (_session, projectId, permission) => {
+      if (projectId !== 'p_w' && permission !== undefined && permission !== 'project:view') throw new NotFoundError()
+      return {} as never
+    })
+    vi.mocked(repository.listInboxItems).mockResolvedValue([
+      onIssue({ id: 'writer' }),
+      onIssue({ id: 'reader', resourceId: 'p_r', groupKey: 'g_r' }),
+      onIssue({ id: 'news', type: 'annotation.activity', actionable: false, groupKey: 'g_n' }),
+      onIssue({ id: 'decision', type: 'decision.confirm_requested', groupKey: 'g_d' }),
+    ])
+
+    const { items } = await listInbox(session)
+
+    expect(items.map((item) => [item.id, item.answerIn])).toEqual([
+      ['writer', 'row'],
+      ['reader', null],
+      ['news', null],
+      ['decision', null],
+    ])
+    expect(canWriteDocument).not.toHaveBeenCalled()
   })
 
   it('asks nothing for a row that is no request on a mark, and offers nothing on an unreachable one', async () => {

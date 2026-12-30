@@ -26377,16 +26377,17 @@
             "required": false,
             "schema": {
               "default": "open",
-              "description": "`open` is the default; `proposed` waits for a person to accept; `all-live` is both; `all` adds the resolved and dismissed ones.",
+              "description": "`open` is the default; `proposed` waits for a person to accept; `all-live` is both; `closed` is the resolved and dismissed ones; `all` is everything.",
               "type": "string",
               "enum": [
                 "open",
                 "proposed",
                 "all-live",
+                "closed",
                 "all"
               ]
             },
-            "description": "`open` is the default; `proposed` waits for a person to accept; `all-live` is both; `all` adds the resolved and dismissed ones."
+            "description": "`open` is the default; `proposed` waits for a person to accept; `all-live` is both; `closed` is the resolved and dismissed ones; `all` is everything."
           },
           {
             "name": "assignee",
