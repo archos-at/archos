@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
+import { useEffect, useState, type JSX, type ReactNode } from 'react'
+import dynamic from 'next/dynamic'
 import { Button } from '@/components/ui/button'
 import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
 import { useTranslations } from '@/i18n'
@@ -8,13 +9,10 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { readGuestSession } from '@/lib/guest-review/client'
 import type { GuestSessionView } from '@/lib/guest-review/wire'
-import { DocumentReviewMode } from '../document-review'
-import { useDocumentReview } from '../../../hooks/use-document-review'
-import { useReadOnReturn } from '../../../hooks/use-read-on-return'
-import { firstItemOpened, firstWaitingOn, rememberFirstItemOpened } from '../../../lib/guest-review/first-visit'
-import { installGuestFetch } from '../../../lib/guest-review/guest-routes'
-import { guestInbox, quietRoomTransport } from '../../../lib/guest-review/quiet-stand-ins'
-import { GuestAccessProvider } from './guest-access'
+
+const loadReview = () => import('./guest-review').then((module) => module.GuestReview)
+
+const GuestReview = dynamic(loadReview, { ssr: false, loading: () => <Opening /> })
 
 type PageState = { kind: 'opening' } | { kind: 'closed' } | { kind: 'unread' } | { kind: 'open'; session: GuestSessionView }
 
@@ -27,6 +25,7 @@ export function GuestReviewPage({ refused }: { refused: boolean }): JSX.Element 
   useEffect(() => {
     if (refused) return
     let live = true
+    void loadReview().catch(() => undefined)
     readGuestSession()
       .then((session) => live && setState(session ? { kind: 'open', session } : { kind: 'closed' }))
       .catch(() => live && setState({ kind: 'unread' }))
@@ -35,20 +34,11 @@ export function GuestReviewPage({ refused }: { refused: boolean }): JSX.Element 
     }
   }, [refused, attempt])
 
-  if (state.kind === 'open') {
-    return (
-      <GuestAccessProvider session={state.session}>
-        <GuestFetch documentId={state.session.document.id}>
-          <GuestReview session={state.session} />
-        </GuestFetch>
-      </GuestAccessProvider>
-    )
-  }
+  if (state.kind === 'open') return <GuestReview session={state.session} />
+  if (state.kind === 'opening') return <Opening />
   return (
-    <main id="main-content" className="flex min-h-dvh items-center justify-center px-4" data-testid="guest-review-page">
-      {state.kind === 'opening' ? (
-        <p className="text-muted-foreground text-sm">{t('review.guest.opening')}</p>
-      ) : state.kind === 'unread' ? (
+    <GuestPlace>
+      {state.kind === 'unread' ? (
         <div className="max-w-sm text-center" data-testid="guest-review-unread">
           <h1 className={PAGE_TITLE_CLASS}>{t('review.guest.unreadTitle')}</h1>
           <Button
@@ -70,63 +60,23 @@ export function GuestReviewPage({ refused }: { refused: boolean }): JSX.Element 
           <p className="text-muted-foreground mt-2 text-sm">{t('review.guest.closedBody')}</p>
         </div>
       )}
+    </GuestPlace>
+  )
+}
+
+function GuestPlace({ children }: { children: ReactNode }): JSX.Element {
+  return (
+    <main id="main-content" className="flex min-h-dvh items-center justify-center px-4" data-testid="guest-review-page">
+      {children}
     </main>
   )
 }
 
-function GuestFetch({ documentId, children }: { documentId: string; children: ReactNode }): JSX.Element | null {
-  const [installed, setInstalled] = useState(false)
-  useLayoutEffect(() => {
-    const restore = installGuestFetch(documentId)
-    setInstalled(true)
-    return () => {
-      setInstalled(false)
-      restore()
-    }
-  }, [documentId])
-  return installed ? <>{children}</> : null
-}
-
-/** The review is all a guest's page holds, so closing it leaves them where they are. */
-const STAYS_OPEN = (): void => {}
-
-function GuestReview({ session }: { session: GuestSessionView }): JSX.Element {
-  const transport = useMemo(quietRoomTransport, [])
-  const review = useDocumentReview(session.document.id, {
-    enabled: true,
-    transport,
-    inbox: guestInbox,
-    viewerUserId: session.guest.id,
-    revision: null,
-  })
-  const focusRequest = useFirstVisitFocus(review)
-  useReadOnReturn(true, review.room.status, review.round.reload)
-
+function Opening(): JSX.Element {
+  const t = useTranslations(filesCopy)
   return (
-    <DocumentReviewMode
-      open
-      onOpenChange={STAYS_OPEN}
-      review={review}
-      documentName={session.document.name}
-      picture={session.document.picture}
-      canPickAssignee={false}
-      focusRequest={focusRequest}
-      popoutHref={null}
-      protocolFiling={null}
-      projectId={null}
-    />
+    <GuestPlace>
+      <p className="text-muted-foreground text-sm">{t('review.guest.opening')}</p>
+    </GuestPlace>
   )
-}
-
-/** The first time a guest comes in, the item waiting on them opens by itself (v10); the key opens once on its own. */
-function useFirstVisitFocus(review: ReturnType<typeof useDocumentReview>): { annotationId: string; key: number } | null {
-  const [request, setRequest] = useState<{ annotationId: string; key: number } | null>(null)
-  const reviewId = review.round.review?.id ?? null
-  const waiting = firstWaitingOn(review.annotations, review.me)
-  useEffect(() => {
-    if (!reviewId || !waiting || request || firstItemOpened(reviewId)) return
-    rememberFirstItemOpened(reviewId)
-    setRequest({ annotationId: waiting.id, key: Date.now() })
-  }, [reviewId, waiting, request])
-  return request
 }

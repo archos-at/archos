@@ -1,6 +1,6 @@
 import type { JSX } from 'react'
 import { type Metadata } from 'next'
-import { ConnectByLink } from '@/features/file-server'
+import { ConnectByLink } from '@/features/file-server/components/connect-by-link'
 import { getTranslations } from '@/i18n/server'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 

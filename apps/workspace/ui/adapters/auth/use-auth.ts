@@ -6,7 +6,6 @@ import { useAuth as useAuthKit, useAccessToken } from '@workos-inc/authkit-nextj
 import { useAppConfig } from '@/shared/context'
 import { resetPosthog } from '@/lib/analytics/posthog'
 import { forgetThisDevice } from '@/lib/push/browser'
-import { pushClient } from '@/lib/push/client'
 import { useSessionAbsence } from './session-standing'
 import type { AuthContext } from './types'
 
@@ -18,6 +17,13 @@ const DEFAULT_USER = {
   name: 'Default User',
   email: null,
   image: null,
+}
+
+const loadPushClient = async () => (await import('@/lib/push/client')).pushClient
+
+const serverDevices = {
+  listDevices: async () => (await loadPushClient()).listDevices(),
+  removeDevice: async (id: string) => (await loadPushClient()).removeDevice(id),
 }
 
 export const useAuth = (): AuthContext => {
@@ -46,7 +52,7 @@ export const useAuth = (): AuthContext => {
     if (!authRequired) return
     announceSignOut()
     resetPosthog()
-    await forgetThisDevice(pushClient, { serverWithinMs: 1500 })
+    await forgetThisDevice(serverDevices, { serverWithinMs: 1500 })
     await authKitSignOut({ returnTo: '/' })
   }, [authRequired, authKitSignOut])
 
