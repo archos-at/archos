@@ -1300,6 +1300,10 @@
     "de": "Ein Ordner auf dem Büroserver zeigt jetzt das Datum der neuesten darin enthaltenen Datei an – unabhängig davon, wie tief sie verschachtelt ist."
   },
   {
+    "en": "A folder on the office server that holds many projects, such as “Projekte”, is no longer offered as the folder of one project. If you choose it anyway, ARCHOS first says what would be opened and who could read it.",
+    "de": "Ein Ordner auf dem Büroserver, der viele Projekte enthält, etwa „Projekte“, wird nicht mehr als Projektordner angeboten. Wenn Sie ihn trotzdem auswählen, zeigt ARCHOS zuerst an, was geöffnet würde und wer es lesen könnte."
+  },
+  {
     "en": "A folder shows its number only once it has been counted, not 0 before that.",
     "de": "Ein Ordner zeigt seine Nummer erst an, wenn er gezählt wurde, und nicht schon vorher als 0."
   },
@@ -4994,6 +4998,10 @@
   {
     "en": "Copying a folder or many files from the office server into a project now goes on when you close the page, takes up to 5,000 files at a time and can be undone. If it stops, the project says why and copies the rest with one press.",
     "de": "Das Kopieren eines Ordners oder vieler Dateien vom Büroserver in ein Projekt läuft jetzt auch nach dem Schließen der Seite weiter, umfasst bis zu 5.000 Dateien auf einmal und lässt sich rückgängig machen. Wird der Vorgang unterbrochen, zeigt das Projekt den Grund an und kopiert die übrigen Dateien mit einem Klick."
+  },
+  {
+    "en": "Copying from your office server asks less: files go to the matching folder and a plan the project already holds becomes its next revision, and one click undoes it. When a newer state of a file you copied appears on the server, you get a message in your inbox.",
+    "de": "Das Kopieren von Ihrem Büroserver erfordert weniger Aufwand: Dateien landen im passenden Ordner, und ein Plan, der bereits im Projekt liegt, wird zur nächsten Revision – mit einem Klick machen Sie das rückgängig. Wenn auf dem Server ein neuerer Stand einer kopierten Datei verfügbar ist, erhalten Sie eine Nachricht in Ihrem Posteingang."
   },
   {
     "en": "Copying your own message and removing an attached source were impossible on a touch device. Both controls only appeared when a mouse hovered over them, which a phone cannot do, so they were invisible on every tablet and phone.",
@@ -10598,6 +10606,10 @@
   {
     "en": "The list of keyboard shortcuts now names the ones for replying, putting off and bringing back an inbox item.",
     "de": "Die Liste der Tastenkombinationen nennt jetzt die Kürzel zum Antworten, Zurückstellen und Zurückholen eines Inbox-Eintrags."
+  },
+  {
+    "en": "The list of linked folders now points out a link that also opens the folders of other projects.",
+    "de": "Die Liste der verknüpften Ordner hebt jetzt einen Link hervor, über den sich auch die Ordner anderer Projekte öffnen lassen."
   },
   {
     "en": "The list of names a folder upload asks about shows every file with its whole path, wraps long names instead of cutting them, and „Kopieren“ copies all the paths at once.",
