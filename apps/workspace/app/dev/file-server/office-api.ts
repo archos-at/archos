@@ -8,8 +8,13 @@ import { answerDocument, contentOnServer, FOLDERS, onDay } from './project-files
 import type { FiledIn, FileServersView, FileServerView, FolderToLink, KeptFile, LinkedFolder, LinkFolderRequest, NewerOnServer } from '@/lib/file-server/wire'
 
 export const OFFICE_STATES = ['none', 'connecting', 'code-error', 'no-download', 'only-line', 'connected', 'many', 'make-error', 'read', 'away', 'signed-off', 'folder-away', 'update-stuck', 'update-failed', 'update-by-hand', 'several', 'linked', 'open-links', 'no-projects', 'link-error', 'loading', 'error'] as const
+<<<<<<< HEAD
 export const PROJECT_STATES = ['files', 'files-two', 'files-offer', 'files-no-server', 'files-member', 'files-ask-member', 'files-away', 'files-missing', 'files-renamed', 'files-fresh', 'details'] as const
 export const FOLDER_STATES = ['folder', 'folder-reader', 'folder-loading', 'folder-empty', 'folder-server-away', 'folder-disk-away', 'folder-not-shared', 'folder-gone', 'folder-error', 'folder-unopened', 'folder-long', 'folder-copying', 'folder-copy-waits', 'folder-copy-stopped', 'folder-copied', 'keep-some'] as const
+=======
+export const PROJECT_STATES = ['files', 'files-two', 'files-offer', 'files-asked', 'files-no-server', 'files-member', 'files-ask-member', 'files-away', 'files-missing', 'files-renamed', 'files-fresh', 'details'] as const
+export const FOLDER_STATES = ['folder', 'folder-reader', 'folder-loading', 'folder-empty', 'folder-server-away', 'folder-disk-away', 'folder-not-shared', 'folder-gone', 'folder-error', 'folder-unopened', 'folder-long', 'keep-some'] as const
+>>>>>>> origin/develop
 export const LINK_STATES = ['invited', 'invited-refused', 'invited-unread', 'invited-failed'] as const
 export const STATES = [...OFFICE_STATES, ...LINK_STATES, ...PROJECT_STATES, ...FOLDER_STATES] as const
 export type State = (typeof STATES)[number]
@@ -41,7 +46,7 @@ const serversIn = (state: State): FileServerView[] => {
 const second = linkedFolder({ path: '/server/2014_006 Lindengasse Dachausbau', name: '2014_006 Lindengasse Dachausbau', folder: 'Archiv/2014_006 Lindengasse Dachausbau', serverId: 'server-2', serverName: 'NAS-ARCHIV' })
 
 const linkedIn = (state: State): LinkedFolder[] => {
-  if (state === 'files-offer' || state === 'files-ask-member' || state === 'files-no-server') return []
+  if (['files-offer', 'files-asked', 'files-ask-member', 'files-no-server'].includes(state)) return []
   if (state === 'files-away' || state === 'folder-server-away') return [linkedFolder({ connected: false, awaySince: LAST_EVENING }), second]
   if (state === 'folder-disk-away') return [linkedFolder({ problem: 'unreachable' })]
   if (state === 'folder-not-shared') return [linkedFolder({ problem: 'not_shared' })]
@@ -244,6 +249,10 @@ export function answer({ pathname, searchParams }: URL, method: string, body: un
   if (pathname === DOCUMENT_BIN_RUNS_PATH) return json(binRun((body as { documentIds: string[] }).documentIds))
   if (pathname === '/api/file-server/invitation') return invitation()
   if (pathname === '/api/projects') return method === 'POST' ? makeProject((body as { name: string }).name) : json(office.projects)
+  if (method === 'DELETE' && pathname.startsWith('/api/projects/')) {
+    office.projects = office.projects.filter(({ id }) => pathname !== `/api/projects/${id}`)
+    return json({ status: 'pending' })
+  }
   const [, withdrawn] = INVITATION_OF_OFFICE.exec(pathname) ?? []
   if (withdrawn) {
     office.office = { ...office.office, invitations: office.office.invitations.filter(({ id }) => id !== withdrawn) }

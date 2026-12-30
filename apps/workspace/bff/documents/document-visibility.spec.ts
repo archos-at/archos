@@ -64,6 +64,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
 
   'lib/documents/placement-repository.ts#listPlacementRows':
     "Placement moves every document whose folder's access changed into the right collection, held ones too, or a held file stays in a collection readers it should not have can search once it passes.",
+  'lib/projects/project-to-delete.ts#requireEmptyProject':
+    'Whether a project holds any document, held ones too: one that waits for review keeps the project from being deleted as empty. Yes or no, no row leaves it.',
   'lib/projects/folder-bin-repository.ts#listDocumentIdsInFolders': 'The Papierkorb moves a folder with every document in it.',
   'lib/projects/subpage-bin-repository.ts#listLivingSubpages':
     'Deleting a page takes the pages inside it along, held ones too; `lib/projects/subpage-bin.ts` asks for each whether the person may delete it. Ids only.',

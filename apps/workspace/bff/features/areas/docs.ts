@@ -29,8 +29,13 @@ export const DOCS = {
     visits: ['/app/organization/file-server', '/app/projects/[id]/files/server/[[...place]]'],
     opens: '/app/projects/[id]/files',
     clicks: [
+<<<<<<< HEAD
       'file-server-connect-start', 'file-server-download', 'file-server-invitation-copy', 'file-server-invitation-withdraw', 'file-server-offer', 'file-server-link-all', 'file-server-first-question', 'server-folder-link-take', 'server-folder-open', 'server-folder-ask',
       'server-entry-folder-open', 'server-entry-file-open', 'server-file-download', 'server-file-keep', 'server-file-keep-newer', 'server-viewer-keep', 'server-origin-take', 'server-origin-ask', 'server-selection-keep', 'server-select-rest', 'copy-run-stop', 'copy-run-rest', 'copy-run-names', 'copy-run-undo',
+=======
+      'file-server-connect-start', 'file-server-download', 'file-server-invitation-copy', 'file-server-invitation-withdraw', 'file-server-project-make', 'file-server-link-all', 'file-server-first-question', 'server-folder-link-take', 'server-folder-open', 'server-folder-ask',
+      'server-entry-folder-open', 'server-entry-file-open', 'server-file-download', 'server-file-keep', 'server-file-keep-newer', 'server-viewer-keep', 'server-origin-take', 'server-origin-ask', 'server-selection-keep',
+>>>>>>> origin/develop
     ],
     operations: [
       'server-files-keep', 'server-files-keep-plan', 'server-files-keep-run-start', 'server-files-keep-run-get', 'server-files-keep-runs-get', 'server-files-keep-run-continue', 'server-files-keep-run-stop', 'server-file-save', 'server-file-get', 'server-folders-get', 'server-folder-choices', 'server-folder-link', 'server-folder-unlink', 'server-folder-request',

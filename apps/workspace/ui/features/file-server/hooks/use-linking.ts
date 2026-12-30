@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { linkServerFolders, unlinkServerFolder } from '@/adapters/api/file-server-client'
 import { createProject, listProjects } from '@/adapters/api/projects-client'
+import { deleteEmptyProject } from '@/adapters/api/project-lifecycle-client'
 import type { FolderLink } from '@/lib/file-server/folder-links'
 import { inTurns } from './use-folders-to-link'
 import { isExisting, projectsToMake, type ExistingProject, type LinkToMake } from '../lib/matching'
@@ -14,6 +15,13 @@ export interface LinkingResult {
   failed: ReadonlyMap<string, LinkFailure>
   /** The projects that were made, also for folders that could then not be linked. */
   made: ReadonlyMap<string, ExistingProject>
+  created: readonly ExistingProject[]
+}
+
+export interface Undone {
+  stillLinked: ReadonlySet<string>
+  deleted: number
+  kept: number
 }
 
 export interface Linking {
@@ -22,7 +30,7 @@ export interface Linking {
   running: boolean
   failed: ReadonlyMap<string, LinkFailure>
   link: (links: readonly LinkToMake[]) => Promise<LinkingResult>
-  undo: (links: readonly FolderLink[]) => Promise<ReadonlySet<string>>
+  undo: (what: { links: readonly FolderLink[]; created: readonly ExistingProject[] }) => Promise<Undone>
 }
 
 const NOTHING: ReadonlyMap<string, LinkFailure> = new Map()
@@ -30,18 +38,21 @@ const NOTHING: ReadonlyMap<string, LinkFailure> = new Map()
 const MADE_AT_ONCE = 3
 
 /** Looked for by name first: one made by an earlier try whose answer was lost is taken, not made again. */
-async function makeProjects(names: readonly string[], onMade: (made: number) => void): Promise<Map<string, ExistingProject>> {
+async function makeProjects(names: readonly string[], onMade: (made: number) => void): Promise<Pick<LinkingResult, 'made' | 'created'>> {
   const made = new Map<string, ExistingProject>()
-  if (names.length === 0) return made
+  const created: ExistingProject[] = []
+  if (names.length === 0) return { made, created }
   onMade(0)
   const there = new Map((await listProjects()).map((project) => [project.name, project]))
   const make = async (name: string): Promise<void> => {
-    const project = there.get(name) ?? (await createProject(name).catch(() => null))
+    const known = there.get(name)
+    const project = known ?? (await createProject(name).catch(() => null))
     if (project) made.set(name, { id: project.id, name })
+    if (project && !known) created.push({ id: project.id, name })
     onMade(made.size)
   }
   await inTurns(names, make, MADE_AT_ONCE)
-  return made
+  return { made, created }
 }
 
 export function useLinking(serverId: string): Linking {
@@ -53,7 +64,7 @@ export function useLinking(serverId: string): Linking {
     setRunning(true)
     setFailed(NOTHING)
     const names = projectsToMake(links)
-    const made = await makeProjects(names, (count) => setMaking({ made: count, of: names.length })).catch(() => new Map<string, ExistingProject>())
+    const { made, created } = await makeProjects(names, (count) => setMaking({ made: count, of: names.length })).catch(() => ({ made: new Map<string, ExistingProject>(), created: [] }))
     setMaking(null)
     const wanted = new Map(links.map(({ folder, project }) => [folder, isExisting(project) ? project : made.get(project.name)]))
     const ready = [...wanted].flatMap(([folder, project]) => (project ? [{ folder, project }] : []))
@@ -63,13 +74,17 @@ export function useLinking(serverId: string): Linking {
     const left = new Map([...wanted].flatMap(([folder, project]): [string, LinkFailure][] => (linked.has(folder) ? [] : [[folder, project ? 'link' : 'project']])))
     setFailed(left)
     setRunning(false)
-    return { linked, failed: left, made }
+    return { linked, failed: left, made, created }
   }
-  const undo = async (links: readonly FolderLink[]): Promise<ReadonlySet<string>> => {
+  const undo: Linking['undo'] = async ({ links, created }) => {
     setRunning(true)
-    const left = await inTurns(links, ({ projectId, folder }) => unlinkServerFolder(projectId, { serverId, folder }).then(() => null, () => folder))
+    const unlinked = await inTurns(links, ({ projectId, folder }) => unlinkServerFolder(projectId, { serverId, folder }).then(() => null, () => ({ projectId, folder })))
+    const left = unlinked.filter((link) => link !== null)
+    const free = created.filter(({ id }) => !left.some(({ projectId }) => projectId === id))
+    const gone = await inTurns(free, ({ id, name }) => deleteEmptyProject(id, name).then(() => true, () => false), MADE_AT_ONCE)
     setRunning(false)
-    return new Set(left.filter((folder) => folder !== null))
+    const deleted = gone.filter(Boolean).length
+    return { stillLinked: new Set(left.map(({ folder }) => folder)), deleted, kept: free.length - deleted }
   }
   return { running, making, failed, link, undo }
 }

@@ -59,7 +59,7 @@ const latestVersion = vi.hoisted(() => vi.fn(async (): Promise<string | null> =>
 vi.mock('./release', async (original) => ({ ...(await original<object>()), openInstaller, latestVersion }))
 vi.mock('@/lib/sharing/directory', async (original) => ({
   ...(await original<object>()),
-  resolvePeople: async (_office: string, asked: readonly string[]) => new Map(asked.filter((userId) => userId === 'user_admin').map((userId) => [userId, { userId, name: 'Paula Berger', email: null, profilePictureUrl: null }])),
+  resolvePeople: async (_office: string, asked: readonly string[]) => new Map(asked.filter((userId) => userId === 'user_admin' || userId === 'user_anna').map((userId) => [userId, { userId, name: userId === 'user_admin' ? 'Paula Berger' : 'Anna Huber', email: null, profilePictureUrl: null }])),
 }))
 
 vi.mock('@/lib/organizations/members-holding', () => ({ activeMembersHolding: async () => ['user_admin', 'user_paul'] }))
@@ -486,10 +486,18 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(await inList()).toEqual([{ connected: true, signedOff: false, links: 1 }])
     })
 
+    it('lets a project made by mistake go only while nobody has anything in it, also what the administrator cannot see', async () => {
+      const mayGo = () => withTenant({ organizationId: ORG, userId: ADMIN.userId }, async () => (await import('@/lib/projects/project-to-delete')).requireEmptyProject(ADMIN, projectId))
+      await expect(mayGo()).resolves.toBeUndefined()
+      await execute(sql`INSERT INTO conversations (id, organization_id, created_by, title, project_id, visibility) VALUES (${`s_mistake_${Date.now()}`}, ${ORG}, ${ANNA.userId}, 'Honorar', ${projectId}, 'private')`)
+      expect(await reasonOf(mayGo())).toBe('project-not-empty')
+    })
+
     describe('asking for a project’s folder', () => {
       const asked = async (session: AuthorizedSession, project = projectId) => withTenant({ organizationId: session.organizationId, userId: session.userId }, async () => (await import('./folder-request')).askForFolder(session, project))
       const state = async (session: AuthorizedSession) => withTenant({ organizationId: session.organizationId, userId: session.userId }, async () => (await import('./folder-request')).folderRequestOf(session, projectId))
       const told = () => execute<{ who: string; type: string; subject: string; by: string; open: boolean }>(sql`SELECT recipient_user_id AS who, type, payload->>'subject' AS subject, actor_user_id AS by, resolved_at IS NULL AS open FROM inbox_items ORDER BY created_at, recipient_user_id`)
+      const waiting = async (session: AuthorizedSession) => withTenant({ organizationId: session.organizationId, userId: session.userId }, async () => (await (await import('./folder-request')).folderAskers(session, projectId)).length)
       const request = (open: boolean) => ({ who: ADMIN.userId, type: 'file_server.folder_requested', subject: 'Lindengasse 12', by: ANNA.userId, open })
 
       it('tells the administrators of the project once, and whoever asked when the folder is there', async () => {
@@ -499,6 +507,7 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
         expect(await asked(BEN)).toEqual({ asked: true })
         expect(await state(BEN)).toEqual({ asked: true })
         expect(await told()).toEqual([request(true)])
+        expect([await waiting(ADMIN), await waiting(BEN)], 'only who can link it learns who waits').toEqual([1, 0])
         await connection.linkFolder(ADMIN, projectId, { serverId, folder: LINDENGASSE })
         expect(await told()).toEqual([request(false), { who: ANNA.userId, type: 'file_server.project_folder_linked', subject: 'Lindengasse 12', by: ADMIN.userId, open: true }])
         expect(await state(ANNA)).toBeNull()

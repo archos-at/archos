@@ -44,6 +44,17 @@ describe('the project a folder probably belongs to', () => {
     expect(sure('2024_017 Pfarrhof', '2024-017 Lindengasse 12')).toBe(false)
   })
 
+  it('is the job in the same house, also where one name shortens a word of the other, and never next door', () => {
+    const [attic, house] = ['Dachgeschoßausbau Lindengasse 12', 'Wohnhaus Lindengasse']
+    const at = (folder: string) => likelyProjects(folder, [attic, house].map((name) => ({ id: name, name })))
+    expect(at('2025_008 Lindengasse 12 Dachausbau').map(({ projectName, sure }) => [projectName, sure])).toEqual([[attic, false], [house, false]])
+    expect(at('2025_008 Lindengasse 12 Dachausbau')[0].score).toBeGreaterThan(0.8)
+    expect(likelyProjects('Mühlgasse', [{ id: 'a', name: 'Mühlfeldgasse' }])[0]?.score ?? 0).toBeLessThan(0.5)
+    expect(at('Lindengasse 14 Dachausbau').map(({ projectName }) => projectName)).not.toContain(attic)
+    expect(at('Lindengasse 12-14')[0].projectName).toBe(attic)
+    expect(at('Lindengasse Angebot Nachbar').find(({ projectName }) => projectName === attic)?.score ?? 0).toBeLessThan(0.5)
+  })
+
   it('is told with a score from 0 to 1, the likeliest first', () => {
     const scores = likelyProjects('2024_017 Lindengasse 12', PROJECTS).map(({ score }) => score)
     expect(scores[0]).toBeGreaterThan(0.95)
