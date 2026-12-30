@@ -69,7 +69,7 @@ export function retiredMeasuresNamed(text: string): string[] {
   return [...text.matchAll(RETIRED_MEASURES)].map(([name]) => `\`${name}\` is no measure: a door has openingWidth and passageWidth`)
 }
 
-const ROUND_BUDGET = /\bround budget\b|\bbudget is rounds\b|\bnumber of rounds\b|\bcosts? (?:a|one) round\b/gi
+const ROUND_BUDGET = /\bround budget\b|\bbudget is rounds\b|(?<!\bno (?:fixed )?)\bnumber of rounds\b|\bcosts? (?:a|one) round\b|\bcosts one, however many calls\b/gi
 
 export function roundBudgetsClaimed(text: string): string[] {
   return [...text.matchAll(ROUND_BUDGET)].map(([claim]) => `${claim}: a turn is bounded by tool calls and input tokens, not by rounds, and each round says what is left`)
@@ -122,6 +122,8 @@ describe('the input a skill may show', () => {
 describe('the budget a skill may claim', () => {
   it('fails a budget of rounds and lets asking in one round stand', () => {
     expect(roundBudgetsClaimed('## The budget is rounds\n\nAfter a fixed number of rounds it stops. Fetching it costs a round.')).toHaveLength(3)
+    expect(roundBudgetsClaimed('A round is everything sent at once and costs one, however many calls it holds.')).toHaveLength(1)
+    expect(roundBudgetsClaimed('There is no fixed number of rounds.')).toEqual([])
     expect(roundBudgetsClaimed('Look at the plan in the same round as the measurement, and round only at the end.')).toEqual([])
   })
 })
