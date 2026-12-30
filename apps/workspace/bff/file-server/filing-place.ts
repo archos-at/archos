@@ -38,7 +38,6 @@ export function shareBeginning(one: string, other: string): boolean {
   return short.length >= LETTERS_THAT_MEAN_A_FOLDER && long.startsWith(short)
 }
 
-/** The one folder that could be meant by a step of the server. What it is called says more than its number: „04_Ausführung“ is „02 Ausführungsplanung“ and not „04 Fotos“. */
 export function folderLike<One extends Pick<Folder, 'name'>>(step: string, among: readonly One[]): { folder: One; because: 'name' | 'number' } | null {
   const named = among.filter(({ name }) => shareBeginning(step, name))
   if (named.length > 0) return named.length === 1 ? { folder: named[0], because: 'name' } : null
@@ -115,8 +114,7 @@ export function filingPlaces(session: AuthorizedSession, projectId: string, mean
     return like && writable(closest) ? { folderId: closest.id, path: closest.path, because: like.because } : undefined
   }
 
-  /** Whether the project has a folder of its own at the top, one that no copy brought along from the server. */
-  const hasOwnFolders = async ({ mounted }: MountPlace<Mounted>): Promise<boolean> => {
+  const hasFoldersNoCopyBrought = async ({ mounted }: MountPlace<Mounted>): Promise<boolean> => {
     const brought = new Set((await copiesNow()).flatMap((kept) => {
       const [first, ...rest] = placeIn([mounted], kept)?.below.split('/') ?? []
       return rest.length > 0 ? [folderMatchKey(first)] : []
@@ -134,7 +132,7 @@ export function filingPlaces(session: AuthorizedSession, projectId: string, mean
     const path = joined(base?.path ?? '', ...missing)
     if (folderPathRefusal(path)) return TOP_LEVEL
     const alike = await alikeOf(way)
-    const startsTree = !base && (await hasOwnFolders(place))
+    const startsTree = !base && (await hasFoldersNoCopyBrought(place))
     return { folderId: base?.id ?? null, path, isNew: true, ...(startsTree ? { startsTree } : {}), ...(alike ? { alike } : {}) }
   }
 

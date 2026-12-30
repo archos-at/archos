@@ -195,9 +195,7 @@ export interface FiledIn {
 }
 
 export interface FilingPlace extends FiledIn {
-  /** A folder of the project that is likely meant, and what tells so. */
   alike?: { folderId: string; path: string; because: 'name' | 'number' }
-  /** The new folder would lie at the top, beside folders the project made for itself. */
   startsTree?: boolean
 }
 

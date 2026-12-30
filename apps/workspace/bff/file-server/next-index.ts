@@ -37,7 +37,6 @@ export interface SamePlan {
   other: number
 }
 
-/** The indexes of two names of one plan. One name may say more in front, as „LG12_AP_EG_Grundriss_Index_C“ does of „EG_Grundriss_Index_C“. */
 export function samePlan(name: string, other: string): SamePlan | null {
   const [one, two] = [read(name), read(other)]
   if (one.index < 0 || two.index < 0) return null
@@ -46,7 +45,6 @@ export function samePlan(name: string, other: string): SamePlan | null {
   return isSame ? { own: one.index, other: two.index } : null
 }
 
-/** The word any other name of the same plan has too. */
 export const lastWordOf = (name: string): string => read(name).sheet.replace(EXTENSION, '').split(' ').at(-1) ?? ''
 
 /** Of the files beside one, the same sheet with the highest later index, and saved later: „105_B“ beside „105_A“. */
