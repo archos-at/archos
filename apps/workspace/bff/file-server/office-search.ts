@@ -68,7 +68,6 @@ interface Listed {
   not_answered?: unknown[]
 }
 
-/** Files by name in every project of this person that has folders on the office’s server, asked project by project with the access each one has. */
 export async function searchOfficeServer(session: AuthorizedSession, { text, projectIds, limit }: OfficeSearchRequest, signal?: AbortSignal): Promise<OfficeServerAnswer> {
   requireFileServer(session)
   const wanted = projectIds && new Set(projectIds)

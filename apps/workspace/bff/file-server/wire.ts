@@ -385,7 +385,6 @@ export interface OfficeServerHit {
   in_project?: InProject
 }
 
-/** `away`: its server or folder could not be reached. `late`: there was no answer in time. */
 export interface UnsearchedProject {
   projectId: string
   projectName: string
@@ -393,9 +392,7 @@ export interface UnsearchedProject {
 }
 
 export interface OfficeServerAnswer {
-  /** Projects of this person with folders on the office’s server. */
   projects: number
-  /** The newest first. */
   hits: OfficeServerHit[]
   total: number
   unsearched: UnsearchedProject[]

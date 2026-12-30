@@ -945,7 +945,7 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
         access.unseen.add(projectId)
         expect((await search(ANNA, 's-101')).hits.map((hit) => hit.projectId)).toEqual([seestadt])
         expect(await search(ANNA, 's-101', { projectIds: [projectId] })).toEqual({ projects: 0, hits: [], total: 0, unsearched: [] })
-        await execute(sql`UPDATE projects SET status = 'closed' WHERE id = ${seestadt}`)
+        await execute(sql`UPDATE projects SET status = 'closed', closed_outcome = 'completed', ended_on = now() WHERE id = ${seestadt}`)
         access.closed = true
         expect(await search(ANNA, 's-101')).toEqual({ projects: 0, hits: [], total: 0, unsearched: [] })
         const searched = program.answered.filter(({ arguments: asked }) => 'name_contains' in asked).map(({ arguments: { folder } }) => folder)

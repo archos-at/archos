@@ -145,7 +145,6 @@ const idIn = (real: string, asked: boolean | undefined): { id?: string } => {
 interface Row extends WalkedFile {
   kind: 'folder' | 'file'
   files: number | null
-  /** When the newest file below was changed, among those that were looked at. */
   newest: number
   allDated: boolean
   linked: boolean
@@ -153,10 +152,8 @@ interface Row extends WalkedFile {
 
 const AHEAD_MS = 24 * 60 * 60_000
 
-/** 0 for a date that is still to come: no work was done then, and it would keep its folder at the top. */
 const workedOn = (identity: Identity | null, now: number): number => (identity && identity.mtimeMs <= now + AHEAD_MS ? changedAt(identity) : 0)
 
-/** A folder’s own date only moves with the names directly in it. The work is in the files below, and their newest date counts. */
 function folderDate({ real, files, newest, allDated }: Row, own: Identity, texts: TextsToRead): number {
   if (files !== null && allDated) return newest || changedAt(own)
   const before = texts.newestBelow(real)

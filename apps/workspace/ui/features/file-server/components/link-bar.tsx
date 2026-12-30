@@ -28,9 +28,7 @@ const NAMED_UNSEEN = 3
 /** Says exactly what the press does: how many projects are made, and how many folders go to one that is there. */
 interface LinkBarProps {
   links: readonly LinkToMake[]
-  /** Of these, the folders no row on the screen shows. */
   unseen: readonly string[]
-  /** Null where no search hides them. */
   onShowAll: (() => void) | null
   linking: Linking
   onLink: () => void

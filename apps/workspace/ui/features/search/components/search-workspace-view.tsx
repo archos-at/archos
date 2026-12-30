@@ -17,6 +17,7 @@ import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useLocale, useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
+import { PRODUCT_NAME } from '@/lib/brand'
 import type { SearchView } from '@/lib/search/saved-search-wire'
 import { SEARCH_KINDS, type DocumentHit, type SearchFacetDimension, type SearchHit, type SearchKind, type SearchResponse } from '@/lib/search/search-wire'
 import { clearFilters } from '../lib/active-filters'
@@ -529,7 +530,7 @@ export function SearchWorkspaceView({
       ) : !anyHits ? (
         <EmptyState
           icon={!contentFailed && building + stillReading > 0 ? Hourglass : SearchX}
-          title={contentFailed ? t('contentFailed.title') : building + stillReading > 0 ? t('empty.readingTitle') : t('empty.title')}
+          title={contentFailed ? t('contentFailed.title') : building + stillReading > 0 ? t('empty.readingTitle') : beside ? t('empty.titleBeside', { productName: PRODUCT_NAME }) : t('empty.title')}
           description={emptyDescription}
           action={emptyActions.length > 0 ? <EmptyActions>{emptyActions}</EmptyActions> : undefined}
           variant="bare"

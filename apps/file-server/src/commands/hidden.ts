@@ -25,7 +25,6 @@ export function whereabouts(name: string, all: readonly NamesBelow[]): string {
 
 export interface Proof {
   said: string
-  /** Names that do lie there and may have been meant, when no folder has this one. */
   near: string[]
 }
 

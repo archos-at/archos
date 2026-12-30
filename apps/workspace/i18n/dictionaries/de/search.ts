@@ -48,6 +48,7 @@ export const search: typeof en.search = {
   errorHint: 'Begriffe und Filter bleiben erhalten. Bitte gleich noch einmal versuchen.',
   retry: 'Erneut versuchen',
   empty: {
+    titleBeside: 'In {productName} nichts gefunden',
     title: 'Nichts gefunden',
     description: 'Andere Begriffe versuchen oder nur den Anfang der Plannummer: „EP“ findet EP-03 und EP-05.',
     tip: {
@@ -81,8 +82,8 @@ export const search: typeof en.search = {
     hits: 'Die Suche im Inhalt antwortet gerade nicht. Gezeigt wird nur, was nach Namen und Angaben passt.',
   },
   onServer: {
-    narrowed: 'Auf dem Büroserver wurde nicht gesucht: Dort gelten diese Filter nicht.',
-    search: 'Ohne Filter auch dort suchen',
+    narrowed: 'Auf dem Büroserver wurde hier nicht gesucht: Filter und Planliste gelten dort nicht.',
+    search: 'Auch dort suchen',
   },
   stillReading: {
     short: '{count, plural, one {eine Datei wird noch gelesen} other {# Dateien werden noch gelesen}}',

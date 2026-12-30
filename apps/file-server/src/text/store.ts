@@ -28,7 +28,6 @@ export interface Version {
   modified: number
 }
 
-/** A folder and the newest date of all files below it, as the last look through the disk found it. */
 export type FolderDate = [path: string, newest: number]
 
 interface Row {

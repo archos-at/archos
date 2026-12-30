@@ -121,7 +121,6 @@ export function linksToMake(folders: readonly FolderToLink[], choices: Choices):
 
 export const isSearched = (folder: FolderToLink, choices: Choices, query: string): boolean => matchesEveryWord([folder.folder, chosenProject(folder, choices)?.name], query)
 
-/** Folders the press takes along although no row on the screen says so: the search hides them, or they lie in another folder. */
 export function outOfSight(links: readonly LinkToMake[], folders: readonly FolderToLink[], choices: Choices, query: string): string[] {
   const seen = new Set(folders.filter((folder) => isSearched(folder, choices, query)).map(({ folder }) => folder))
   return links.map(({ folder }) => folder).filter((folder) => !seen.has(folder))

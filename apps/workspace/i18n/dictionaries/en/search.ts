@@ -46,6 +46,7 @@ export const search = {
   errorHint: 'Your words and filters are kept. Try again in a moment.',
   retry: 'Try again',
   empty: {
+    titleBeside: 'Nothing found in {productName}',
     title: 'Nothing found',
     description: 'Try other words, or only the start of a drawing number: “EP” finds EP-03 and EP-05.',
     tip: {
@@ -79,8 +80,8 @@ export const search = {
     hits: 'The search inside documents is not answering right now. Only matches by name and details are shown.',
   },
   onServer: {
-    narrowed: 'The office server was not searched: these filters do not apply there.',
-    search: 'Search there too, without filters',
+    narrowed: 'The office server was not searched here: filters and the register do not apply there.',
+    search: 'Search there too',
   },
   stillReading: {
     short: '{count, plural, one {one file is still being read} other {# files are still being read}}',
