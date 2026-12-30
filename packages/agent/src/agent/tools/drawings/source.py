@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from agent import project_context
 from agent.common.file_access import note_opened
+from agent.common.file_access import note_unopened
 from agent.common.file_access import noting_unopened
 from agent.common.stored_file import MISSING_FILE_MESSAGE
 from agent.common.stored_file import UNCHECKED_REASONS
@@ -90,6 +91,7 @@ async def load_site(document: str, building_layers: tuple[str, ...] = ()) -> Loa
     except SiteUnavailableError as exc:
         return str(exc)
     except TimeoutError:
+        note_unopened(resolved.file_name, "read_failed")
         return f"'{resolved.file_name}' takes too long to read; ask for an extract of the area in question."
     note_collections_read([resolved.collection])
     note_opened(resolved.file_name)
@@ -121,6 +123,7 @@ def _parse(stored: StoredFile, cache_key: _CacheKey, file_name: str, building_la
     try:
         site = build_site(read_dxf(data), building_layers)
     except UnreadableDrawingError as exc:
+        note_unopened(file_name, "unread")
         raise SiteUnavailableError(f"'{file_name}' could not be read as DXF. Ask for it to be exported again.") from exc
     _remember(cache_key, site, len(data))
     return site

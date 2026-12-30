@@ -354,7 +354,10 @@ async def test_a_page_over_the_segment_bound_is_refused_with_the_count(store: St
 
     monkeypatch.setattr(reader, "MAX_SEGMENTS_PER_PAGE", 20)
 
-    text = await _run(operation="sheet")
+    with collecting_facts() as facts:
+        text = await _run(operation="sheet")
+
+    assert facts.file_access == [(FILE, "too_large")]
 
     assert "holds more than 20 line segments" in text and "not measured" in text
 

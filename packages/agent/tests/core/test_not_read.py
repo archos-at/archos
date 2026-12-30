@@ -41,12 +41,13 @@ def test_a_file_that_would_not_open_is_named_with_its_reason():
     ]
 
 
-def test_a_file_that_opened_on_a_later_try_was_read():
-    assert files_not_read([_tried(("Statik.pdf", "not_reached")), _tried(("Statik.pdf", ""))], []) is None
+@pytest.mark.parametrize("tries", [("not_reached", ""), ("", "too_large")])
+def test_a_file_that_opened_on_any_try_was_read(tries):
+    assert files_not_read([_tried(("Statik.pdf", reason)) for reason in tries], []) is None
 
 
 def test_the_last_refusal_counts():
-    tried = [_tried(("Statik.pdf", "")), _tried(("Statik.pdf", "missing"))]
+    tried = [_tried(("Statik.pdf", "not_reached")), _tried(("Statik.pdf", "missing"))]
     assert files_not_read(tried, []) == [{"file_name": "Statik.pdf", "reason": "missing"}]
 
 

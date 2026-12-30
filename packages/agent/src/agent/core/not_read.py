@@ -17,11 +17,12 @@ def _key(name: str) -> str:
 
 
 def _unopened(messages: Iterable[Any], still_reading: Iterable[str]) -> dict[str, dict[str, Any]]:
-    """What the last try at each file came to: one that opened later in the turn was read after all."""
+    """The last refusal of each file no try opened: one a look read is not unread because it could not be measured."""
     tries = [(name, "still_reading") for name in still_reading]
     tries += [tried for message in messages for tried in file_access_of(message)]
-    last = {_key(name): {"file_name": name, "reason": reason} for name, reason in tries if name}
-    return {key: file for key, file in last.items() if file["reason"]}
+    opened = {_key(name) for name, reason in tries if not reason}
+    refused = {_key(name): {"file_name": name, "reason": reason} for name, reason in tries if name and reason}
+    return {key: file for key, file in refused.items() if key not in opened}
 
 
 def _value(doc: Any, name: str) -> Any:

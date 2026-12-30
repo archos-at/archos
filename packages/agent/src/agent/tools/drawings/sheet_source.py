@@ -10,6 +10,7 @@ from typing import Any
 
 from agent import project_context
 from agent.common.file_access import note_opened
+from agent.common.file_access import note_unopened
 from agent.common.file_access import noting_unopened
 from agent.common.stored_file import MISSING_FILE_MESSAGE
 from agent.common.stored_file import UNCHECKED_REASONS
@@ -106,6 +107,7 @@ async def load_resolved_sheet(resolved: Resolved, page: int) -> LoadedSheet | st
     except SheetUnavailableError as exc:
         return str(exc)
     except TimeoutError:
+        note_unopened(resolved.file_name, "read_failed")
         return f"Page {page} of '{resolved.file_name}' takes too long to read; try again shortly."
     note_collections_read([resolved.collection])
     note_opened(resolved.file_name)
@@ -178,6 +180,7 @@ def _read_sheet(data: bytes, page: int, file_name: str) -> Sheet:
     try:
         plain = read_sheet(data, page)
     except SheetTooLarge as exc:
+        note_unopened(file_name, "too_large")
         raise SheetUnavailableError(
             f"Page {page} of '{file_name}' holds more than {exc.segments:,} line segments, more than one page may: "
             "it is not measured. Ask for the sheet to be plotted with less detail, or read it with look."
@@ -185,6 +188,7 @@ def _read_sheet(data: bytes, page: int, file_name: str) -> Sheet:
     except ValueError as exc:
         raise SheetUnavailableError(f"'{file_name}': {exc}.") from exc
     except Exception as exc:  # noqa: BLE001 - any reader fault is one sentence to the model
+        note_unopened(file_name, "unread")
         raise SheetUnavailableError(f"Page {page} of '{file_name}' could not be read as a PDF page.") from exc
     return sheet_from_plain(plain, group_figures(plain["characters"]), overstruck_glyphs(plain["characters"]))
 

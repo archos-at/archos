@@ -344,13 +344,15 @@ async def _uploaded_image(
         )
     image_bytes = await _read(stored, limits.timeout, file_name)
     if image_bytes is None:
+        note_unopened(file_name, "read_failed")
         return f"[{tool}] Could not fetch the stored bytes for '{file_name}' from the file service."
     note_collections_read([collection])
-    note_opened(file_name)
     describe = partial(_image_text, file_name, collection)
     result = await _raster_view(image_bytes, region, limits, describe, f"the image '{file_name}'", tool)
     if not isinstance(result, View):
+        note_unopened(file_name, "unread")
         return result
+    note_opened(file_name)
     return replace(result, version_id=stored.version_id, version=SourceVersion.of(stored.served))
 
 
@@ -373,6 +375,7 @@ async def _page(
         logger.warning("look: no picture of %s page %d: %s", file_name, page_number, pictured)
         if isinstance(pictured, file_service.FileServiceRefusedError) and pictured.no_such_file:
             return f"[{tool}] '{file_name}' has no page {page_number} to show."
+        note_unopened(file_name, "read_failed")
         return (
             f"[{tool}] Could not fetch the picture of page {page_number} of '{file_name}' from the file "
             "service; try again shortly."
