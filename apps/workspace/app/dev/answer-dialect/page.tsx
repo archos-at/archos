@@ -256,6 +256,27 @@ const BLOCKS: { title: string; note: string; source: string }[] = [
 :::`,
   },
   {
+    title: ':::check — eine Prüfung je Bauteil',
+    note: 'Eine Antwort trägt so viele Blöcke, wie sie braucht; jeder bleibt, was er ist.',
+    source: `:::check[Trennwände]
+| Anforderung | Ist | Soll | Stand |
+|---|---|---|---|
+| Feuerwiderstand | REI 90 | REI 90 | erfüllt |
+:::
+
+:::check[Decken]
+| Anforderung | Ist | Soll | Stand |
+|---|---|---|---|
+| Feuerwiderstand | REI 60 | REI 90 | nicht erfüllt |
+:::
+
+:::check[Fluchtweg]
+| Anforderung | Ist | Soll | Stand |
+|---|---|---|---|
+| Länge bis zum Ausgang | 38 m | ≤ 40 m | erfüllt |
+:::`,
+  },
+  {
     title: ':::procedure — ein Verfahren',
     note: 'Jeder Punkt ist ein Schritt; **fett** ist die Frist, :current der Schritt, an dem das Projekt steht, ein :::details darin öffnet auf Klick.',
     source: `:::procedure

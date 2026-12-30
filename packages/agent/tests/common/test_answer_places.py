@@ -62,11 +62,11 @@ def test_an_answer_names_at_most_twelve_places():
 class TestTheDialectKeepsOnlyNamedPlaces:
     def test_a_place_and_its_mention_again_stay_as_written(self):
         text = "Die Tür :place[A]{page=2 x=0.1 y=0.2 w=0.05 h=0.1} ist T30; :place[A] hat keinen Schließer."
-        result = validate_dialect(text, "direct")
+        result = validate_dialect(text)
         assert result.text == text and result.repairs == []
 
     def test_a_letter_with_no_place_is_left_as_its_letter(self):
-        result = validate_dialect("Siehe :place[C] und :place[D]{page=1 x=3 y=0.1}.", "direct")
+        result = validate_dialect("Siehe :place[C] und :place[D]{page=1 x=3 y=0.1}.")
         assert result.text == "Siehe C und D."
         assert [repair["repair"] for repair in result.repairs] == ["place_unread", "place_unread"]
 
