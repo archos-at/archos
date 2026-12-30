@@ -5884,6 +5884,10 @@
     "de": "Ordner verschwinden nicht mehr aus der Ordnerliste, wenn Sie einen Ordner erstellen oder umbenennen oder die Verbindung kurz unterbrochen wird."
   },
   {
+    "en": "Folders on the office server become projects one by one, where you choose it, and no longer all at once. Undoing also deletes the new projects, as long as nothing is in them.",
+    "de": "Ordner auf dem Büroserver werden nicht mehr alle auf einmal, sondern einzeln durch Ihre Auswahl zu Projekten. Beim Rückgängigmachen werden die neuen Projekte ebenfalls gelöscht, sofern sie leer sind."
+  },
+  {
     "en": "Folders open in one step, without grey placeholders flashing in between when the content is there quickly. The message field stays where it is when you send the first message, and the inbox and the project briefing no longer show two different placeholders one after the other.",
     "de": "Ordner öffnen sich in einem Schritt, ohne dass dazwischen graue Platzhalter aufblitzen, wenn die Inhalte schnell verfügbar sind. Das Nachrichtenfeld bleibt beim Senden der ersten Nachricht an seiner Stelle, und Posteingang und Projektbriefing zeigen nicht mehr nacheinander zwei verschiedene Platzhalter an."
   },
@@ -9096,6 +9100,10 @@
     "de": "Vorschläge und die ausgelesene Zeile benennen auf Englisch und Deutsch, was gezählt wurde, z. B. „WCs“ oder „Türen“, und bieten niemals „Sonstiges“ an."
   },
   {
+    "en": "Suggestions for folders look at the house number, and no longer ask about projects that already have their folder.",
+    "de": "Ordner-Vorschläge berücksichtigen die Hausnummer und fragen nicht mehr nach Projekten, für die bereits ein Ordner vorhanden ist."
+  },
+  {
     "en": "Switching a chat to temporary changes the button, the composer and the line under it in place, and nothing else on the page moves. On a new chat the choice waits for the first message, so no empty chat appears under „Letzte Chats“.",
     "de": "Beim Wechsel eines Chats zu „temporär“ ändern sich Schaltfläche, Eingabebereich und die Zeile darunter direkt an Ort und Stelle; sonst bleibt die Seite unverändert. In einem neuen Chat wird die Auswahl erst mit der ersten Nachricht wirksam, sodass unter „Letzte Chats“ kein leerer Chat erscheint."
   },
@@ -12158,6 +12166,10 @@
   {
     "en": "When a colleague answers or closes many of your Anmerkungen at once, your devices get one notification that counts them, such as „15 Neuigkeiten zu Anmerkungen“, instead of one per Anmerkung. The Postfach still lists each.",
     "de": "Wenn jemand aus Ihrem Team viele Ihrer Anmerkungen auf einmal beantwortet oder schließt, erhalten Ihre Geräte eine zusammenfassende Benachrichtigung, etwa „15 Neuigkeiten zu Anmerkungen“, statt einer Benachrichtigung pro Anmerkung. Im Postfach werden weiterhin alle einzeln angezeigt."
+  },
+  {
+    "en": "When a colleague asks for a project's folder, the project says who is waiting, with the likely and the latest folders first.",
+    "de": "Wenn ein Kollege nach dem Ordner eines Projekts fragt, sehen Sie, wer darauf wartet – die wahrscheinlichsten und neuesten Ordner werden zuerst angezeigt."
   },
   {
     "en": "When a computer in the office connects with an older version of the Archicad add-on, the administrators get a message in their inbox, once per computer and version, with the version it runs and the newer one to send to IT.",

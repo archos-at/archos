@@ -32,8 +32,6 @@ DIRECTIVE_BLOCKS: tuple[str, ...] = (
     "subsumption",
 )
 
-PRIMARY_BLOCKS: frozenset[str] = frozenset(DIRECTIVE_BLOCKS) - {"details"}
-
 DIRECTIVE_MARKERS: dict[str, str] = {"current": "aktuell", "applies": "trifft zu", "recommended": "empfohlen"}
 
 MARKER_PARENTS: dict[str, str] = {"current": "procedure", "applies": "cases", "recommended": "compare"}
@@ -47,14 +45,6 @@ PROJECT_KEYS: dict[str, str] = {
     "state": "federal_state",
     "storeys": "storeys_above_ground",
     "gross_floor_area_m2": "gfa_above_ground",
-}
-
-BUDGET: dict[str, tuple[int, int]] = {
-    "direct": (0, 0),
-    "handoff": (0, 0),
-    "ruling": (1, 0),
-    "walkthrough": (2, 1),
-    "work": (1, 0),
 }
 
 MAX_DIRECTIVE_DEPTH = 4
@@ -195,7 +185,7 @@ def _refused_sketches(
     return checks
 
 
-def _unwrap_set(blocks: Sequence[_Block], kind: str | None, repairs: list[dict[str, str]]) -> set[int]:
+def _unwrap_set(blocks: Sequence[_Block], repairs: list[dict[str, str]]) -> set[int]:
     unwrap: set[int] = set()
     for index, block in enumerate(blocks):
         if block.bounded:
@@ -204,20 +194,6 @@ def _unwrap_set(blocks: Sequence[_Block], kind: str | None, repairs: list[dict[s
         elif block.name not in DIRECTIVE_BLOCKS:
             unwrap.add(index)
             repairs.append({"repair": "unwrap_unknown", "name": block.name})
-    budget = BUDGET.get(kind or "")
-    if budget is None:
-        return unwrap
-    allowed = budget[0]
-    kept = 0
-    for index, block in enumerate(blocks):
-        if index in unwrap:
-            continue
-        if allowed == 0 or block.name in PRIMARY_BLOCKS:
-            if allowed and kept < allowed:
-                kept += 1
-                continue
-            unwrap.add(index)
-            repairs.append({"repair": "unwrap_over_budget", "name": block.name})
     return unwrap
 
 
@@ -269,7 +245,7 @@ def _cases_keys(blocks: Sequence[_Block], unwrap: set[int], repairs: list[dict[s
             repairs.append({"repair": "cases_by_unknown", "name": by.group(1)})
 
 
-def validate_dialect(text: str, kind: str | None) -> DialectResult:
+def validate_dialect(text: str) -> DialectResult:
     if ":" not in text and "```" not in text and "~~~" not in text:
         return DialectResult(text)
     lines = text.split("\n")
@@ -279,10 +255,7 @@ def validate_dialect(text: str, kind: str | None) -> DialectResult:
         census["diagrams"] = diagrams
     repairs: list[dict[str, str]] = []
     sketches = _refused_sketches(lines, sketch_fences, repairs)
-    unwrap = _unwrap_set(blocks, kind, repairs)
-    budget = BUDGET.get(kind or "")
-    if budget is not None and diagrams > budget[1]:
-        repairs.append({"repair": "diagrams_over_budget", "name": "excalidraw" if sketches else "mermaid"})
+    unwrap = _unwrap_set(blocks, repairs)
     _cases_keys(blocks, unwrap, repairs)
     around = _enclosing(blocks, unwrap, len(lines))
     places = frozenset(place.letter for place in answer_places(text))
