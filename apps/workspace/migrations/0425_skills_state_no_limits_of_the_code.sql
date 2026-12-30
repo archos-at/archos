@@ -84,8 +84,8 @@ all.$n1$),
   in: Archivo (clear, technical), IBM Plex Sans (open, exact), Source Serif 4 (calm,
   bookish), EB Garamond (classic). Take the one closest to theirs.$o35$, $n35$confirm: leave `embed` false until they do. Without a usable file, name one of the
   families that come with the product in `family`, and its files and licence are put
-  in: `describe-operation` of `design-system-change` lists them at `design`. Take the
-  one closest to theirs.$n35$),
+  in: `describe-operation` of `design-system-get`, variant `check`, lists them at
+  `design`. Take the one closest to theirs.$n35$),
       ('office-look', 'SKILL.md', $o36$- **Design language.** `language` in `design` says how this office designs, in seven
   choices. Set all of them, read off what you saw in their file and not off what you
   would choose:
@@ -101,8 +101,10 @@ all.$n1$),
   | `logo` | `top-left`, `top-right`, `bottom-left`, `bottom-right`; the page number takes the other side |
 $o36$, $n36$- **Design language.** `language` in `design` says how this office designs, in the
   choices the same description lists. Set all of them, read off what you saw in their
-  file and not off what you would choose. `accent` is the one job of the colour, and
-  the page number takes the side the `logo` leaves.
+  file and not off what you would choose. `align` is the title of a document, slide or
+  sheet; `accent` the one job of the colour; `tables: head` a head row filled with the
+  accent; `figures: plain` no ground and no box; the page number takes the side the
+  `logo` leaves.
 $n36$),
       ('detail-model-match', 'SKILL.md', $o37$One run may ask Archicad about 50 times, which is enough for some seven details: give the names in `later` to the next run as `only`.$o37$, $n37$One run has time for a few details only: give the names in `later` to the next run as `only`.$n37$),
       ('detail-model-match', 'SKILL.md', $o38$- Differences up to `room`, 3 mm, are not listed.$o38$, $n38$- Differences up to `room`, in mm, are not listed.$n38$),
