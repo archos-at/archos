@@ -345,13 +345,17 @@ export const organization = {
   },
   invite: {
     title: 'Invite colleagues',
-    description: 'They get a mail with a link and are in your office once they have signed in. After that, open projects to them in the project settings under “Members”.',
+    description: 'They get a mail with a link and are in your office once they have signed in. Choose a project and it opens to them right away. You can add more in the project settings under “Members”.',
     email: 'Email address',
     emailPlaceholder: 'name@your-office.com',
     emailInvalid: 'Enter a valid email address.',
     role: 'Role in the office',
     rolePlaceholder: 'Choose a role',
     roleMissing: 'Choose a role.',
+    project: 'Project',
+    noProject: 'No project yet',
+    projectRole: 'Role in the project',
+    projectOpens: 'Opens as soon as they join.',
     roles: {
       member: 'Member',
       admin: 'Admin',
@@ -365,6 +369,8 @@ export const organization = {
     sent: 'Invitation sent to {email}.',
     open: 'Invited, not joined yet',
     openLine: '{role} · valid until {date}',
+    openProjects: 'Opens on joining: {projects}',
+    sentWithoutProject: 'Invitation sent to {email}, but the project could not be added to it. Add them to the project once they have joined.',
     errors: {
       'already-member': 'This person is already in your office.',
       'already-invited': 'There is already an open invitation for this address.',

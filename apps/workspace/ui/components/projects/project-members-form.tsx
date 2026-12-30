@@ -488,7 +488,15 @@ export function ProjectMembersForm({
             <Arrival>
               {inviteError && <FieldError>{inviteError}</FieldError>}
             </Arrival>
-            <Arrival>{stranger && <InviteToOffice key={stranger} email={stranger} />}</Arrival>
+            <Arrival>
+              {stranger && (
+                <inviteForm.Subscribe selector={(state) => state.values.roleSlug}>
+                  {(roleSlug) => (
+                    <InviteToOffice key={`${stranger} ${roleSlug}`} email={stranger} projectId={projectId} roleSlug={roleSlug} />
+                  )}
+                </inviteForm.Subscribe>
+              )}
+            </Arrival>
 
             <div className="flex justify-end">
               <inviteForm.AppForm>

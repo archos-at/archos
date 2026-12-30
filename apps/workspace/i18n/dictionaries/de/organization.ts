@@ -354,13 +354,17 @@ export const organization: typeof en.organization = {
   },
   invite: {
     title: 'Kolleginnen und Kollegen einladen',
-    description: 'Die Person bekommt eine Mail mit einem Link und ist nach der Anmeldung in Ihrem Büro. Projekte öffnen Sie ihr danach in den Projekteinstellungen unter „Mitglieder“.',
+    description: 'Die Person bekommt eine Mail mit einem Link und ist nach der Anmeldung in Ihrem Büro. Wählen Sie ein Projekt, dann ist es ihr gleich offen. Weitere öffnen Sie in den Projekteinstellungen unter „Mitglieder“.',
     email: 'E-Mail-Adresse',
     emailPlaceholder: 'name@ihr-buero.at',
     emailInvalid: 'Geben Sie eine gültige E-Mail-Adresse ein.',
     role: 'Rolle im Büro',
     rolePlaceholder: 'Rolle wählen',
     roleMissing: 'Wählen Sie eine Rolle.',
+    project: 'Projekt',
+    noProject: 'Noch kein Projekt',
+    projectRole: 'Rolle im Projekt',
+    projectOpens: 'Öffnet sich, sobald die Person beigetreten ist.',
     roles: {
       member: 'Mitglied',
       admin: 'Administrator',
@@ -374,6 +378,8 @@ export const organization: typeof en.organization = {
     sent: 'Einladung an {email} gesendet.',
     open: 'Eingeladen, noch nicht beigetreten',
     openLine: '{role} · gültig bis {date}',
+    openProjects: 'Öffnet sich beim Beitritt: {projects}',
+    sentWithoutProject: 'Einladung an {email} gesendet, das Projekt ließ sich aber nicht hinzufügen. Fügen Sie die Person dem Projekt nach dem Beitritt hinzu.',
     errors: {
       'already-member': 'Diese Person ist schon in Ihrem Büro.',
       'already-invited': 'An diese Adresse ist schon eine Einladung offen.',

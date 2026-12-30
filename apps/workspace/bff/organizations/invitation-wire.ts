@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { locales } from '@/i18n/config'
+import { PROJECT_MEMBER_ROLES } from '@/lib/projects/participants-client'
 
 export const DEFAULT_INVITATION_ROLE = 'member'
 
@@ -8,6 +9,11 @@ export const inviteSchema = z
     email: z.string().trim().toLowerCase().pipe(z.email()),
     roleSlug: z.string().trim().min(1).max(100).default(DEFAULT_INVITATION_ROLE),
     locale: z.enum(locales).optional().describe('The language of the mail; the office’s own when left out.'),
+    project: z
+      .object({ id: z.uuid(), roleSlug: z.enum(PROJECT_MEMBER_ROLES) })
+      .strict()
+      .optional()
+      .describe('A project that opens to them with this role as soon as they join.'),
   })
   .strict()
 export type InviteInput = z.infer<typeof inviteSchema>
@@ -20,6 +26,8 @@ export const invitationSchema = z.object({
   email: z.string(),
   roleSlug: z.string().nullable(),
   expiresAt: z.string(),
+  /** What opens when they join, as far as the reader may see the project. */
+  projects: z.array(z.object({ id: z.string(), name: z.string(), roleSlug: z.enum(PROJECT_MEMBER_ROLES) })),
 })
 export type OrganizationInvitation = z.infer<typeof invitationSchema>
 
@@ -27,5 +35,7 @@ export const invitationListSchema = z.object({
   invitations: z.array(invitationSchema),
   /** The roles the reader may give, by slug; nobody gives more than they hold. */
   roles: z.array(z.object({ slug: z.string(), name: z.string() })),
+  /** The projects the reader may give roles in. */
+  projects: z.array(z.object({ id: z.string(), name: z.string() })),
 })
 export type InvitationList = z.infer<typeof invitationListSchema>

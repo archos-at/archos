@@ -73,7 +73,7 @@ describe('ProjectMembersForm', () => {
   test('an address outside the office is offered an invitation by who may send one', async () => {
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
       init?.method === 'POST'
-        ? { ok: true, status: 201, json: async () => ({ invitation: { id: 'inv_1', email: 'maria@studio.at', roleSlug: 'member', expiresAt: '2027-01-01T00:00:00.000Z' } }) }
+        ? { ok: true, status: 201, json: async () => ({ invitation: { id: 'inv_1', email: 'maria@studio.at', roleSlug: 'member', expiresAt: '2027-01-01T00:00:00.000Z', projects: [] } }) }
         : { ok: true, json: async () => ({ members }) }
     )
     vi.stubGlobal('fetch', fetchMock)
@@ -85,7 +85,9 @@ describe('ProjectMembersForm', () => {
     await user.click(await screen.findByRole('button', { name: 'Invite to the office' }))
     expect(await screen.findByTestId('office-invitation-sent')).toHaveTextContent('Invitation sent to maria@studio.at')
     const sent = fetchMock.mock.calls.find(([url]) => url === '/api/organization/invitations')
-    expect(JSON.parse(String(sent?.[1]?.body))).toMatchObject({ email: 'maria@studio.at' })
+    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({
+      email: 'maria@studio.at', project: { id: 'p1', roleSlug: 'project-viewer' },
+    })
   })
 
   test('suggests the org roster on focus, members without access first', async () => {
