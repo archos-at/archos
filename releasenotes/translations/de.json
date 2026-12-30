@@ -6152,6 +6152,10 @@
     "de": "Wenn jemand eine Seite löscht, die Sie geöffnet haben, sehen Sie das sofort und können sie von dort aus wiederherstellen."
   },
   {
+    "en": "If somebody ends the connection at the server itself, the page says so. You connect it again there, and every folder keeps its project.",
+    "de": "Wenn jemand die Verbindung direkt am Server trennt, wird das auf der Seite angezeigt. Dort können Sie die Verbindung wiederherstellen, und jeder Ordner behält sein Projekt."
+  },
+  {
     "en": "If the confirmations of a model check cannot be loaded, the panel says so and lets you try again. Until now confirmed requirements looked as if nobody had confirmed them.",
     "de": "Wenn sich die Bestätigungen einer Modellprüfung nicht laden lassen, weist das Panel darauf hin und lässt Sie es erneut versuchen. Bisher wirkten bestätigte Anforderungen, als hätte sie niemand bestätigt."
   },
@@ -10900,6 +10904,10 @@
     "de": "Die Produktbilder auf der Website bewegen sich jetzt, sehen aus wie die App und reagieren, wenn Sie auf eine Änderung, eine Quelle oder einen Ort im Plan klicken. Sie können sogar eine eigene Notiz auf einem Grundriss hinterlassen."
   },
   {
+    "en": "The program on the server names what keeps it from connecting and how to solve it. It also lists which files and texts left the server.",
+    "de": "Das Programm auf dem Server nennt die Ursache der Verbindungsprobleme und wie Sie diese beheben. Außerdem listet es auf, welche Dateien und Texte den Server verlassen haben."
+  },
+  {
     "en": "The project brief no longer loses answers when it fails to load, when a colleague saved in the meantime or when you remove a building, and a note that could not be saved stays in the editor.",
     "de": "Der Projektbrief verliert keine Antworten mehr, wenn er nicht geladen werden kann, ein Kollege inzwischen gespeichert hat oder Sie ein Gebäude entfernen. Eine Notiz, die nicht gespeichert werden konnte, bleibt im Editor."
   },
@@ -13488,6 +13496,10 @@
     "de": "Beim Schneiden des Modells wird jede Komponente in der Farbe dargestellt, die den größten Teil ihrer Oberfläche bedeckt. So wird ein blaues Sofa nicht mehr weiß und eine Holztür nicht mehr wegen ihres Griffs dunkel."
   },
   {
+    "en": "While the office server is still reading your files, its page says how long that takes and that you need not wait. Your inbox tells you when it is done.",
+    "de": "Während der Büroserver Ihre Dateien noch einliest, zeigt die Seite an, wie lange das dauert und dass Sie nicht warten müssen. Ihr Posteingang informiert Sie, sobald alles erledigt ist."
+  },
+  {
     "en": "While the sidebar loads your recent chats, grey placeholder rows stand in for them, and the rows are a little taller and easier to read. The list no longer appears late or out of nowhere.",
     "de": "Während die Seitenleiste Ihre letzten Chats lädt, erscheinen graue Platzhalterzeilen, die etwas höher und besser lesbar sind. Die Liste erscheint nicht mehr verspätet oder plötzlich."
   },
@@ -13594,6 +13606,10 @@
   {
     "en": "Working with ARCHOS from Claude, Cursor or another assistant, you can get the same questions there as a card. An assistant that draws no cards asks in its reply.",
     "de": "Wenn Sie mit ARCHOS über Claude, Cursor oder einen anderen Assistenten arbeiten, erhalten Sie dieselben Fragen dort als Karte. Assistenten, die keine Karten anzeigen, stellen die Fragen in ihrer Antwort."
+  },
+  {
+    "en": "Write the e-mail to whoever looks after your office server with one click. It holds the link and says what the program does and what stays on the server.",
+    "de": "Mit einem Klick verfassen Sie die E-Mail an die für Ihren Büroserver zuständige Person. Sie enthält den Link und erklärt, was das Programm macht und was auf dem Server bleibt."
   },
   {
     "en": "Writing in an annotation's thread or answering it from your inbox no longer zooms the page in on an iPhone or iPad. Sending, saving or cancelling puts the keyboard focus back on the button you started from.",
@@ -13806,6 +13822,10 @@
   {
     "en": "Your conversation about a document you renamed carries the name you gave it.",
     "de": "Ihre Unterhaltung über ein Dokument, das Sie umbenannt haben, trägt den von Ihnen vergebenen Namen."
+  },
+  {
+    "en": "Your inbox tells the office's administrators when the office server has not answered for a while. The message goes away by itself once the server is back.",
+    "de": "Der Posteingang informiert die Administratoren Ihres Büros, wenn der Büroserver längere Zeit nicht antwortet. Die Nachricht verschwindet automatisch, sobald der Server wieder erreichbar ist."
   },
   {
     "en": "Your letterhead keeps its header, footer and page when ARCHOS writes a Word file on it, and your logo appears in every file.",
