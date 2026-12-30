@@ -57,6 +57,8 @@ export const INBOX_ITEM_TYPES = [
   'file_server.connected_by_link',
   'file_server.away',
   'file_server.read_through',
+  'file_server.folder_requested',
+  'file_server.project_folder_linked',
   'decision.confirm_requested',
   'decision.answered',
 ] as const

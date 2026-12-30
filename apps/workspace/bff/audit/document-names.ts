@@ -20,6 +20,7 @@ export const UNRESTRICTED_NAME_ACTIONS: Partial<Record<AuditAction, string>> = {
   'cad.device.ended': 'the network name of a computer; it is filed nowhere',
   'file_server.connected': 'the network name of the office’s server; it is filed nowhere',
   'file_server.disconnected': 'the network name of the office’s server; it is filed nowhere',
+  'file_server.removed': 'the network name of the office’s server; it is filed nowhere',
   'project.created': 'a project name; projects are not folder-restricted',
   'project.deleted': 'a project name; projects are not folder-restricted',
   'project.closed': 'a project name; projects are not folder-restricted',

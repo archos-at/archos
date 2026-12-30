@@ -6,6 +6,7 @@ import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
 import {
   markItemsInertAnchoredOn,
   markItemsInertForSubjectRow,
+  openAskersOfGroup,
   openRecipientsOfGroup,
   reopenItemsAnchoredOn,
   resolveInboxItemsForTargets,
@@ -22,6 +23,10 @@ import {
 
 export async function openRecipientsOf(organizationId: string, groupKey: string): Promise<string[]> {
   return openRecipientsOfGroup(organizationId, groupKey)
+}
+
+export async function openAskersOf(organizationId: string, groupKey: string): Promise<string[]> {
+  return openAskersOfGroup(organizationId, groupKey)
 }
 
 export async function resolveInboxItemsFor(

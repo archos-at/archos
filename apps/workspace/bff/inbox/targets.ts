@@ -130,7 +130,7 @@ const projectTarget: InboxTargetDescriptor = {
           const folder = anchor && !anchor.startsWith('import:') ? anchor : null
           return `/app/projects/${resourceId}/files${folder ? `?folder=${encodeURIComponent(folder)}` : ''}`
         }
-        if (context.itemType === 'agent.proposal_waiting') return `/app/projects/${resourceId}/files`
+        if (context.itemType === 'agent.proposal_waiting' || context.itemType.startsWith('file_server.')) return `/app/projects/${resourceId}/files`
         if (context.itemType.startsWith('office_shelf.')) {
           const folder = context.folderId?.trim()
           return `/app/projects/${resourceId}/files${folder ? `?folder=${encodeURIComponent(folder)}` : ''}`

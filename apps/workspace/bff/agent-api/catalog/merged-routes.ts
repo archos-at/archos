@@ -371,6 +371,7 @@ export const MERGED_ROUTES = {
     add: 'assignment-add',
     remove: 'assignment-remove',
     remind: 'inbox-waiting-on-remind',
+    'ask-server-folder': 'server-folder-request',
   },
   'inbox-get': {
     list: 'inbox-list',

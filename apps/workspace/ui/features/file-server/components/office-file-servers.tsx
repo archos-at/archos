@@ -72,7 +72,8 @@ export function OfficeFileServers({ initial = null }: { initial?: FileServersVie
               key={server.id}
               server={server}
               onConnect={connect}
-              onGone={() => {
+              onDisconnected={reload}
+              onRemoved={() => {
                 replace({ ...data, servers: data.servers.filter(({ id }) => id !== server.id) })
                 root.current?.focus()
                 void reload()

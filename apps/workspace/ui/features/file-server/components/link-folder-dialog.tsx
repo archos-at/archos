@@ -111,7 +111,7 @@ function Folders({ server, projectId, linked, replaces, onLinked, onClose }: Fol
     if (server.connected) return <LoadError title={t('matching.loadError')} onRetry={reload} />
     return (
       <p role="status" className="text-muted-foreground text-sm text-pretty">
-        {t('matching.away', { name: server.name })}
+        {t(server.signedOff ? 'matching.signedOff' : 'matching.away', { name: server.name })}
       </p>
     )
   }

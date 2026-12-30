@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
   listFileServers: vi.fn(),
   createServerCode: vi.fn(),
   disconnectFileServer: vi.fn(),
+  removeFileServer: vi.fn(),
   withdrawInvitation: vi.fn(),
   listFoldersToLink: vi.fn(),
   linkServerFolders: vi.fn(),
@@ -47,6 +48,7 @@ beforeEach(() => {
   api.linkServerFolders.mockImplementation((_server: string, links: FolderLink[]) => Promise.resolve({ linked: links, failed: [] }))
   api.unlinkServerFolder.mockResolvedValue({ folders: [] })
   api.disconnectFileServer.mockResolvedValue(undefined)
+  api.removeFileServer.mockResolvedValue(undefined)
   api.withdrawInvitation.mockResolvedValue(undefined)
   api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
     Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? PROJECT_FOLDERS : path === 'Archiv' ? ARCHIVE_FOLDERS : [] })
@@ -237,11 +239,11 @@ describe('a connected server', () => {
     expect(screen.getByTestId('file-server-link')).toHaveTextContent('Wohnhaus Lindengasse')
   })
 
-  it('says that somebody ended the connection at the server, and connects it again without losing the links', async () => {
+  it('says that a server is disconnected, and connects it again without losing the links', async () => {
     const ended = serverFixture({ connected: false, signedOff: true, links: [linked] })
     show(serversFixture(ended))
-    expect(screen.getByTestId('file-server-state')).toHaveTextContent('Disconnected at the server')
-    expect(screen.getByTestId('file-server-away-hint')).toHaveTextContent('The folders keep their projects')
+    expect(screen.getByTestId('file-server-state')).toHaveTextContent('Disconnected, last connected')
+    expect(screen.getByTestId('file-server-away-hint')).toHaveTextContent('they keep their projects')
     expect(screen.getByTestId('file-server-disconnect')).toHaveTextContent('Remove')
     await userEvent.click(screen.getByTestId('file-server-connect-again'))
     expect(await screen.findByTestId('file-server-invitation-copy')).toBeVisible()
@@ -262,14 +264,29 @@ describe('a connected server', () => {
     expect(screen.getByTestId('file-server')).toHaveTextContent('Open the program on the server and choose the folders')
   })
 
-  it('is cut off only after a second yes', async () => {
-    show(serversFixture(serverFixture({ links: [linked] })))
+  it('is disconnected only after a second yes, and stays in the list with its folders', async () => {
+    const server = serverFixture({ links: [linked] })
+    show(serversFixture(server))
     await userEvent.click(screen.getByTestId('file-server-disconnect'))
     const window = await screen.findByRole('dialog')
+    expect(window).toHaveTextContent('1 folder keeps its project')
     expect(api.disconnectFileServer).not.toHaveBeenCalled()
-    api.listFileServers.mockResolvedValue(serversFixture())
+    api.listFileServers.mockResolvedValue(serversFixture({ ...server, connected: false, signedOff: true }))
     await userEvent.click(within(window).getByRole('button', { name: 'Disconnect' }))
-    expect(api.disconnectFileServer).toHaveBeenCalledWith('server-1')
+    expect(api.disconnectFileServer).toHaveBeenCalledExactlyOnceWith('server-1')
+    expect(await screen.findByTestId('file-server-connect-again')).toBeVisible()
+    expect(api.removeFileServer).not.toHaveBeenCalled()
+  })
+
+  it('is removed only once it is disconnected, and says what is forgotten with it', async () => {
+    show(serversFixture(serverFixture({ connected: false, signedOff: true, links: [linked] })))
+    await userEvent.click(screen.getByTestId('file-server-disconnect'))
+    const window = await screen.findByRole('dialog', { name: 'Remove SRV-BUERO?' })
+    expect(window).toHaveTextContent('It is forgotten which project its folder belongs to.')
+    api.listFileServers.mockResolvedValue(serversFixture())
+    await userEvent.click(within(window).getByRole('button', { name: 'Remove' }))
+    expect(api.removeFileServer).toHaveBeenCalledExactlyOnceWith('server-1')
+    expect(api.disconnectFileServer).not.toHaveBeenCalled()
     expect(await screen.findByText(/^Your plans are on the office server/)).toBeVisible()
   })
 })

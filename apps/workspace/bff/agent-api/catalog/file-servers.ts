@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
-import { invitationParams, keepRequestSchema, linkFolderRequestSchema, linkRequestSchema, saveRequestSchema, serverPathSchema } from '@/lib/file-server/wire'
+import { disconnectQuerySchema, invitationParams, keepRequestSchema, linkFolderRequestSchema, linkRequestSchema, saveRequestSchema, serverPathSchema } from '@/lib/file-server/wire'
 import type { AgentOperation } from '../operation'
 
 const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
@@ -124,6 +124,20 @@ export const fileServerOperations = [
     load: () => import('@/app/api/projects/[id]/server-folders/route'),
   },
   {
+    name: 'server-folder-request',
+    domain: 'folders',
+    summary: 'Ask the office’s administrators to link this project’s folder on the server',
+    description:
+      'For somebody who may not link: the administrators who may open the project are told in their inbox that its folder on the office’s server is missing, ' +
+      'and whoever asked is told once it is there. Links nothing itself. Refused with `nobody_to_ask` when no administrator may open the project. No body.',
+    method: 'POST',
+    path: '/api/projects/[id]/server-folders/request',
+    params: projectParams,
+    feature: FEATURE_FLAGS.fileServer,
+    idempotent: true,
+    load: () => import('@/app/api/projects/[id]/server-folders/request/route'),
+  },
+  {
     name: 'server-folder-unlink',
     domain: 'folders',
     summary: 'Unlink a folder of the office’s server from a project',
@@ -174,11 +188,14 @@ export const fileServerOperations = [
     domain: 'organization',
     summary: 'Disconnect one of the office’s file servers',
     description:
-      'The server’s access is dead at once and every project loses its folders on it. Nothing on the server changes, and copies in projects ' +
-      'stay. It comes back only when an administrator connects it anew and links its folders again. Needs an administrator of the office.',
+      'The server’s access is dead at once: nobody sees its folders until an administrator connects the same machine again, and then every ' +
+      'folder is back in its project. Nothing on the server changes, and copies in projects stay. For a server that never comes back ' +
+      '`forgetFolders: true` also takes it off the list and forgets which project each of its folders belongs to: only when the person says so. ' +
+      'Needs an administrator of the office.',
     method: 'DELETE',
     path: '/api/organization/file-servers/[serverId]',
     params: serverParams,
+    query: disconnectQuerySchema,
     feature: FEATURE_FLAGS.fileServer,
     sensitivity: 'access',
     idempotent: true,

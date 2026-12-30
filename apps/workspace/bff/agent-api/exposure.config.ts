@@ -411,6 +411,7 @@ export const EXPOSURE = {
   'people-list#assignees': OFFERED,
   'assignment-change#remove': OFFERED,
   'assignment-change#remind': OFFERED,
+  'assignment-change#ask-server-folder': OFFERED,
   'conversation-get#awaiting': OFFERED,
   'people-list#mention-candidates': OFFERED,
   'inbox-change#archive-all': withheld('ui-state', 'empties the person\'s inbox, open requests included; an agent doing it hides from them what waits on them'),

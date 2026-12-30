@@ -549,6 +549,16 @@ export const collaboration: typeof en.collaboration = {
         title: '{subject} ist fertig gelesen',
         body: 'Jede lesbare Datei wird jetzt auch nach ihrem Inhalt gefunden, nicht nur nach dem Namen. Stellen Sie eine Frage in einem Projekt, dem ein Ordner zugeordnet ist.',
       },
+      fileServerFolderRequested: {
+        title: '{actor} hätte gern den Serverordner für „{subject}“',
+        titleRedacted: '{actor} hätte gern einen Serverordner für ein Projekt',
+        body: 'Ordnen Sie ihn in den Dateien des Projekts zu. Danach können alle im Projekt hineinsehen.',
+      },
+      fileServerProjectFolderLinked: {
+        title: '{actor} hat „{subject}“ einen Serverordner zugeordnet',
+        titleRedacted: '{actor} hat einem Projekt einen Serverordner zugeordnet',
+        body: 'Sie hatten darum gebeten. Er liegt jetzt bei den Dateien des Projekts.',
+      },
       storageQuotaWarning: {
         title: 'Der Speicherplatz Ihrer Organisation wird knapp',
         body: '{subject} des Speicherkontingents sind belegt. Sobald es voll ist, schlagen Uploads fehl – löschen Sie nicht mehr benötigte Dokumente oder bitten Sie den Betreiber Ihrer {productName}-Installation, das Kontingent zu erhöhen.',

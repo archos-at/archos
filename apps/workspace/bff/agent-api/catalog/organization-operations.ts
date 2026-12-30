@@ -94,7 +94,7 @@ export const organizationChange = mergeOperations({
     '`cad-updates` chooses when the office’s computers take a new version of the Archicad connection, or says yes to one; needs org:settings:manage. ' +
     '`cad-reports` chooses what those computers report on how the connection is used (`level` on, errors or off); needs org:settings:manage.',
   valueText: {
-    'file-server-end': '`file-server-end` disconnects a file server (`serverId` from organization-get `view: file-servers`); every project loses its folders on it.',
+    'file-server-end': '`file-server-end` disconnects a file server (`serverId` from organization-get `view: file-servers`); its folders keep their projects for when it is connected again, unless `forgetFolders` is true.',
     'file-server-link-end': '`file-server-link-end` withdraws a link that could still connect a file server (`invitationId` from the same view).',
     'invitation-resend': '`invitation-resend` mails an invitation to the office again (`id` from people-list `of: invitations`); an expired one is replaced by a new one with the same role and projects.',
     'invitation-withdraw': '`invitation-withdraw` ends such an invitation, so its link stops working.',

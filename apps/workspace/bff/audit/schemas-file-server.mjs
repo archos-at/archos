@@ -16,6 +16,10 @@ export const FILE_SERVER_AUDIT_SCHEMAS = /** @type {const} */ ({
     targets: [{ type: 'file_server' }],
     metadata: { because: 'string', name: 'string', platform: 'string' },
   },
+  'file_server.removed': {
+    targets: [{ type: 'file_server' }],
+    metadata: { name: 'string', platform: 'string' },
+  },
   'file_server.folder_linked': {
     targets: [{ type: 'project' }, { type: 'file_server' }],
     metadata: { folder: 'string', nameWithheld: 'boolean' },

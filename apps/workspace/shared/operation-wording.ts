@@ -20,6 +20,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'server-folder-choices': { step: 'documents', phrase: 'serverFoldersRead', card: null },
   'server-folder-link': { step: 'documents', phrase: 'serverFolderLink', card: 'operation_proposal', destructive: true },
   'server-folders-get': { step: 'documents', phrase: 'serverFoldersRead', card: null },
+  'server-folder-request': { step: 'documents', phrase: 'serverFolderRequest', card: 'operation_proposal' },
   'server-folder-unlink': { step: 'documents', phrase: 'serverFolderUnlink', card: 'operation_proposal', destructive: true },
   'annotation-batch-create': { step: 'annotations', phrase: 'annotationsSet', card: 'canvas_activity' },
   'annotation-create': { step: 'annotations', phrase: 'annotationsSet', card: 'canvas_activity' },

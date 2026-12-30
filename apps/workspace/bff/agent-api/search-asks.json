@@ -57,6 +57,14 @@
         "jemanden an eine offene Zuweisung erinnern"
       ]
     },
+    "assignment-change#ask-server-folder": {
+      "en": [
+        "ask an administrator to link the project's server folder"
+      ],
+      "de": [
+        "die Administration bitten, den Serverordner zu verknüpfen"
+      ]
+    },
     "base-knowledge-change#bulk": {
       "en": [
         "check or move many base knowledge entries at once"

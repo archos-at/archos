@@ -1,0 +1,13 @@
+---
+# area: documents
+# date: 2026-12-30
+features:
+  - >
+    If you miss your project's folder from the office server, you can now ask
+    your administrators with one click. You get a notice as soon as the folder
+    is there.
+improvements:
+  - >
+    Disconnecting an office server no longer forgets which folder belongs to
+    which project: connect the same machine again and everything is as before.
+    Only "Remove", for a server that is not coming back, forgets it.

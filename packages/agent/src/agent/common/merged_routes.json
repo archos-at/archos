@@ -34,7 +34,8 @@
       "routes": {
         "add": "assignment-add",
         "remove": "assignment-remove",
-        "remind": "inbox-waiting-on-remind"
+        "remind": "inbox-waiting-on-remind",
+        "ask-server-folder": "server-folder-request"
       }
     },
     "base-knowledge-change": {
@@ -2068,6 +2069,11 @@
     },
     "server-folder-link": {
       "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "server-folder-request": {
       "renamed": {
         "projectId": "params.id"
       }
@@ -4211,6 +4217,9 @@
     "file-server-disconnect": {
       "params": [
         "serverId"
+      ],
+      "query": [
+        "forgetFolders"
       ]
     },
     "file-server-invitation-withdraw": {

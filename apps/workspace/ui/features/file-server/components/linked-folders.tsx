@@ -3,6 +3,9 @@
 import { useState, type JSX, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Ellipsis, Folder, Plus, Server, TriangleAlert, Unlink, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { ApiRequestError } from '@/adapters/api/api-error'
+import { askForServerFolder } from '@/adapters/api/file-server-client'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -12,7 +15,7 @@ import { FileGrid, FolderName, readStored, writeStored } from '@/features/docume
 import { useMounted } from '@/hooks/use-mounted'
 import { useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
-import type { LinkedFolder } from '@/lib/file-server/wire'
+import type { FolderRequest, LinkedFolder } from '@/lib/file-server/wire'
 import { CLAUSE_JOIN } from '@/lib/format'
 import { serverHref } from '@/shared/navigation/server-href'
 import { useAhead } from '../hooks/use-ahead'
@@ -69,6 +72,7 @@ export function LinkedFolders({ projectId, projectName, place, now: { folders, r
       )
     }
     if (place.mayConnect) return <ConnectOffer />
+    if (place.request) return <AskOffer projectId={projectId} initial={place.request} />
     return mayLink && place.serverName ? <LinkOffer projectId={projectId} serverName={place.serverName} onChoose={link} onLinked={replace} /> : null
   }
 
@@ -128,6 +132,33 @@ function OpenOffer({ projectId, serverName, onChoose, onLinked, onDismiss }: Lin
   )
 }
 
+function AskOffer({ projectId, initial }: { projectId: string; initial: FolderRequest }): JSX.Element | null {
+  const t = useTranslations(fileServerCopy)
+  const { shown, dismiss } = useOffer(`file-server.ask.dismissed:${projectId}`)
+  const [{ asked }, setRequest] = useState(initial)
+  const [asking, setAsking] = useState(false)
+  const ask = async (): Promise<void> => {
+    setAsking(true)
+    try {
+      setRequest(await askForServerFolder(projectId))
+    } catch (error) {
+      toast.error(t(error instanceof ApiRequestError && error.reason === 'nobody_to_ask' ? 'place.nobodyToAsk' : 'place.askFailed'))
+    } finally {
+      setAsking(false)
+    }
+  }
+  if (!shown) return null
+  return (
+    <OfferPanel text={t(asked ? 'place.asked' : 'place.askOffer')} onDismiss={dismiss}>
+      {!asked && (
+        <Button type="button" size="sm" variant="secondary" loading={asking} onClick={() => void ask()} data-attr="server-folder-ask" data-testid="server-folder-ask">
+          {t('place.askAdministrator')}
+        </Button>
+      )}
+    </OfferPanel>
+  )
+}
+
 function ConnectOffer(): JSX.Element | null {
   const t = useTranslations(fileServerCopy)
   const { shown, dismiss } = useOffer('file-server.connect-offer.dismissed')
@@ -150,7 +181,7 @@ function OfferPanel({ text, onDismiss, children }: { text: string; onDismiss: ()
       <div className="flex min-w-0 items-center gap-2 pl-2">
         <Server className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-          <p className="min-w-0 flex-1 basis-60 text-pretty [overflow-wrap:anywhere]">{text}</p>
+          <p className="min-w-0 flex-1 basis-60 text-pretty [overflow-wrap:anywhere]" role="status">{text}</p>
           <div className="flex shrink-0 items-center gap-3">{children}</div>
         </div>
         <Button

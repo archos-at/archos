@@ -476,6 +476,50 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(await inList()).toEqual([{ connected: true, signedOff: false, links: 1 }])
     })
 
+    describe('asking for a project’s folder', () => {
+      const asked = async (session: AuthorizedSession, project = projectId) => withTenant({ organizationId: session.organizationId, userId: session.userId }, async () => (await import('./folder-request')).askForFolder(session, project))
+      const state = async (session: AuthorizedSession) => withTenant({ organizationId: session.organizationId, userId: session.userId }, async () => (await import('./folder-request')).folderRequestOf(session, projectId))
+      const told = () => execute<{ who: string; type: string; subject: string; by: string; open: boolean }>(sql`SELECT recipient_user_id AS who, type, payload->>'subject' AS subject, actor_user_id AS by, resolved_at IS NULL AS open FROM inbox_items ORDER BY created_at, recipient_user_id`)
+      const request = (open: boolean) => ({ who: ADMIN.userId, type: 'file_server.folder_requested', subject: 'Lindengasse 12', by: ANNA.userId, open })
+
+      it('tells the administrators of the project once, and whoever asked when the folder is there', async () => {
+        const { serverId } = await connected()
+        expect(await state(ANNA)).toEqual({ asked: false })
+        expect(await asked(ANNA)).toEqual({ asked: true })
+        expect(await asked(BEN)).toEqual({ asked: true })
+        expect(await state(BEN)).toEqual({ asked: true })
+        expect(await told()).toEqual([request(true)])
+        await connection.linkFolder(ADMIN, projectId, { serverId, folder: LINDENGASSE })
+        expect(await told()).toEqual([request(false), { who: ANNA.userId, type: 'file_server.project_folder_linked', subject: 'Lindengasse 12', by: ADMIN.userId, open: true }])
+        expect(await state(ANNA)).toBeNull()
+      })
+
+      it('asks nobody who may not open the project, and says so', async () => {
+        await connected()
+        access.strangers.add(ADMIN.userId)
+        expect(await reasonOf(asked(ANNA))).toBe('nobody_to_ask')
+        expect(await told()).toEqual([])
+      })
+
+      it('has nothing to ask for without a server, for who may link, or in a closed project', async () => {
+        expect(await reasonOf(asked(ANNA))).toBe('nothing_to_ask')
+        const { serverId } = await connected()
+        expect(await state(ADMIN)).toBeNull()
+        access.closed = true
+        expect(await state(ANNA)).toBeNull()
+        access.closed = false
+        await connection.disconnectFileServer(ADMIN, serverId)
+        expect(await reasonOf(asked(ANNA))).toBe('nothing_to_ask')
+      })
+
+      it('is not for strangers to the project or another office', async () => {
+        await connected()
+        access.strangers.add(BEN.userId)
+        expect((await refusalOf(asked(BEN))).status).toBe(404)
+        expect(await told()).toEqual([])
+      })
+    })
+
     describe('what the inbox says of a server', () => {
       const notices = () =>
         execute<{ who: string; type: string; server: string; open: boolean }>(
@@ -522,6 +566,15 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
         const { program: other } = await linked(program.machine)
         await other.stop()
         await awayFor(24 * 31)
+        await sweep()
+        await service.linkedFolders(ANNA, projectId)
+        expect(await notices()).toEqual([])
+      })
+
+      it('says nothing of a server an administrator disconnected', async () => {
+        const { serverId } = await linked()
+        await connection.disconnectFileServer(ADMIN, serverId)
+        await awayFor(25)
         await sweep()
         await service.linkedFolders(ANNA, projectId)
         expect(await notices()).toEqual([])
@@ -630,6 +683,7 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(await reasonOf(connection.browseForLinking(ADMIN, 'SRV-BUERO'))).toBe('unknown_server')
       expect(await reasonOf(connection.linkFolders(ADMIN, 'SRV-BUERO', [{ projectId, folder: LINDENGASSE }], REQUEST()))).toBe('unknown_server')
       expect(await reasonOf(connection.disconnectFileServer(ADMIN, 'SRV-BUERO'))).toBe('unknown_server')
+      expect(await reasonOf(connection.removeFileServer(ADMIN, 'SRV-BUERO'))).toBe('unknown_server')
     })
 
     it('links many at once with one question for the folders that lie side by side, and says of each other why not', async () => {
@@ -688,12 +742,31 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(await service.browseServer(ANNA, projectId, { how: 'read', path: entries[0].path })).toMatchObject({ files: [{ text: [{ text: 'Grundriss' }] }] })
     })
 
-    it('ends with the server: links, waiting calls and its access', async () => {
+    it('ends its access and waiting calls when an administrator disconnects it, and its folders are back when it is', async () => {
       const { program, serverId } = await linked()
       program.before = () => new Promise(() => undefined)
       const asked = reasonOf(service.browseServer(ANNA, projectId, { how: 'list', path: '/server/2024_017 Lindengasse' }))
       await vi.waitFor(async () => expect(await waitingCalls()).toBe(1))
+      expect((await refusalOf(connection.disconnectFileServer(ANNA, serverId))).status).toBe(403)
       await connection.disconnectFileServer(ADMIN, serverId)
+      expect(await asked).toBe('server_away')
+      expect((await program.syncing()).status).toBe(401)
+      await connection.disconnectFileServer(ADMIN, serverId)
+      expect(await service.linkedFolders(ANNA, projectId)).toMatchObject([{ connected: false, folder: LINDENGASSE }])
+      expect(await reasonOf(service.browseServer(ANNA, projectId, { how: 'list', path: '/server/2024_017 Lindengasse' }))).toBe('server_away')
+      expect((await connection.listFileServers(ADMIN)).servers).toMatchObject([{ signedOff: true, links: [{ folder: LINDENGASSE }] }])
+      programs.length = 0
+      const again = new FakeProgram(send, 'SRV-BUERO', program.machine)
+      await again.connect((await connection.createConnectCode(ADMIN)).code)
+      expect(await service.linkedFolders(ANNA, projectId)).toMatchObject([{ serverId, connected: true, folder: LINDENGASSE }])
+    })
+
+    it('goes with its links, waiting calls and access when an administrator removes it', async () => {
+      const { program, serverId } = await linked()
+      program.before = () => new Promise(() => undefined)
+      const asked = reasonOf(service.browseServer(ANNA, projectId, { how: 'list', path: '/server/2024_017 Lindengasse' }))
+      await vi.waitFor(async () => expect(await waitingCalls()).toBe(1))
+      await connection.removeFileServer(ADMIN, serverId)
       expect(await asked).toBe('disconnected')
       expect((await program.syncing()).status).toBe(401)
       expect(await service.linkedFolders(ANNA, projectId)).toEqual([])
@@ -1189,7 +1262,7 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
     it('files it anew once the document was deleted, and knows it again after the server was connected anew', async () => {
       const { program, serverId } = await linked()
       const [first] = await keep(ANNA, SECTION)
-      await connection.disconnectFileServer(ADMIN, serverId)
+      await connection.removeFileServer(ADMIN, serverId)
       await linked(program.machine)
       expect(await keep(ANNA, SECTION)).toMatchObject([{ status: 'already_there', documentId: first.documentId }])
       await execute(sql`DELETE FROM documents WHERE id = ${first.documentId}`)
@@ -1614,6 +1687,7 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       const other = { ...ADMIN, organizationId: `${ORG}_other` }
       expect((await connection.listFileServers(other)).servers).toEqual([])
       expect((await refusalOf(connection.disconnectFileServer(other, serverId))).status).toBe(404)
+      expect((await refusalOf(connection.removeFileServer(other, serverId))).status).toBe(404)
       expect(await reasonOf(service.browseServer(other, projectId, { how: 'list', path: '/server/' }))).toBe('no_linked_folder')
       const theirs = await newProject('Fremd', other.organizationId)
       expect((await refusalOf(connection.linkFolder(other, theirs, { serverId, folder: LINDENGASSE }))).status).toBe(404)

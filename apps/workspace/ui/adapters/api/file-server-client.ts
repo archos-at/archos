@@ -4,6 +4,7 @@ import type {
   FileServerCode,
   FileServerInvitation,
   FileServersView,
+  FolderRequest,
   FoldersToLink,
   InProject,
   KeepRequest,
@@ -81,11 +82,17 @@ export async function disconnectFileServer(serverId: string): Promise<void> {
   await request(`${SERVERS_PATH}/${encodeURIComponent(serverId)}`, { method: 'DELETE' })
 }
 
+export async function removeFileServer(serverId: string): Promise<void> {
+  await request(`${SERVERS_PATH}/${encodeURIComponent(serverId)}?forgetFolders=true`, { method: 'DELETE' })
+}
+
 export const listFoldersToLink = (serverId: string, path: string, signal?: AbortSignal): Promise<FoldersToLink> =>
   read(`${SERVERS_PATH}/${encodeURIComponent(serverId)}/folders?${new URLSearchParams({ path }).toString()}`, { signal })
 
 export const listLinkedFolders = (projectId: string, signal?: AbortSignal): Promise<ProjectFolders> =>
   read(`${projectPath(projectId)}/server-folders`, { signal })
+
+export const askForServerFolder = (projectId: string): Promise<FolderRequest> => read(`${projectPath(projectId)}/server-folders/request`, { method: 'POST' })
 
 export const linkServerFolder = (projectId: string, link: LinkFolderRequest): Promise<LinkedFolders> =>
   read(`${projectPath(projectId)}/server-folders`, { method: 'PUT', body: link })

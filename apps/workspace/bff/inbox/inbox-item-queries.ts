@@ -117,6 +117,14 @@ export async function openRecipientsOfGroup(
   return rows.map((row) => row.recipientUserId)
 }
 
+export async function openAskersOfGroup(organizationId: string, groupKey: string): Promise<string[]> {
+  const rows = await getDb()
+    .selectDistinct({ askedBy: inboxItems.askedBy })
+    .from(inboxItems)
+    .where(and(eq(inboxItems.organizationId, organizationId), eq(inboxItems.groupKey, groupKey), isNotNull(inboxItems.askedBy), isNull(inboxItems.resolvedAt), isNull(inboxItems.inertAt)))
+  return rows.flatMap(({ askedBy }) => askedBy ?? [])
+}
+
 export interface InboxCursor {
   micros: string
   id: string

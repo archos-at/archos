@@ -158,7 +158,7 @@ function Matching({ server, supplied, onChanged }: { server: FileServerView; sup
       <LoadError title={t('matching.loadError')} onRetry={listed.reload} />
     ) : (
       <p className="text-muted-foreground py-6 text-sm text-pretty" role="status" data-testid="file-server-matching-away">
-        {t('matching.away', { name: server.name })}
+        {t(server.signedOff ? 'matching.signedOff' : 'matching.away', { name: server.name })}
       </p>
     )
   }

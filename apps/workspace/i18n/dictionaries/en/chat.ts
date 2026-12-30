@@ -1589,6 +1589,7 @@ export const chat = {
         serverFilesKeep: { doing: 'Copies files from the office server into the project', done: 'Files copied from the office server into the project', name: 'Copy files from the office server into the project' },
         serverFoldersRead: { doing: 'Reads the folders on the office server', done: 'Folders on the office server read', name: 'Read the folders on the office server' },
         serverFolderLink: { doing: 'Assigns a folder from the office server to the project', done: 'Folder from the office server assigned to the project', name: 'Assign a folder from the office server to the project' },
+        serverFolderRequest: { doing: 'Asks the administrators for the server folder', done: 'Administrators asked for the server folder', name: 'Ask the administrators for the server folder' },
         serverFolderUnlink: { doing: 'Takes a folder of the office server out of the project', done: 'Folder of the office server taken out of the project', name: 'Take a folder of the office server out of the project' },
         computersRead: { doing: 'Reads the connected computers', done: 'Connected computers read', name: 'Read the connected computers' },
         computerEnd: { doing: 'Ends the connection of the computer', done: 'Connection of the computer ended', name: 'End the connection of the computer' },
