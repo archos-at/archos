@@ -11784,6 +11784,85 @@
         }
       }
     },
+    "/api/search/office-server": {
+      "post": {
+        "operationId": "server-files-search",
+        "summary": "Find files on the office’s server by name, over every project",
+        "description": "Files on the office’s own server whose name, together with that of their project, holds every word of `text`, over all projects the person may open, or `projectIds`: the newest first, each with its project and the `/server/…` path files-browse and document-get `view: server-file` take there. `unsearched` names the projects whose server did not answer: say so. Only folders linked to a project are there. What stands inside files: files-browse `how: grep`, one project at a time.",
+        "tags": [
+          "documents"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400,
+                    "description": "Words of the file’s name, in any order; every one has to be in it or in the name of its project. Case, accents and two-letter umlauts do not matter."
+                  },
+                  "projectIds": {
+                    "description": "Only these projects, from project-list. Left out: every project the person may open.",
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "limit": {
+                    "default": 50,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Find files on the office’s server by name, over every project",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/session/documents/upload": {
       "post": {
         "operationId": "session-document-upload",

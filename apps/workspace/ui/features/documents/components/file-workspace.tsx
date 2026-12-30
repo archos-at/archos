@@ -115,13 +115,13 @@ export function FileWorkspace(props: FileWorkspaceProps) {
   const search = useShelfSearchMode()
   const within = useSearchWithin()
   if (!search.active) return <ShelfListing {...props} />
-  const { shelf, renderHeader } = props
+  const { shelf, renderHeader, beside } = props
   const leading = within.offered ? <SearchWithinSwitch value={within.within} onChange={within.choose} /> : undefined
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="shelf-search">
       {renderHeader(<ShelfSearchBack onClose={search.close} label={SEARCH_BACK[shelf.source]} />, { count: null })}
       <div className="min-h-0 flex-1">
-        <SearchWorkspace surface={searchSurface(shelf, search.folderId)} leading={leading} currentUserId={shelf.currentUserId} inset autoFocus />
+        <SearchWorkspace surface={searchSurface(shelf, search.folderId)} leading={leading} currentUserId={shelf.currentUserId} inset autoFocus onServer={beside?.search} />
       </div>
     </div>
   )

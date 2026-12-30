@@ -80,6 +80,10 @@ export const search: typeof en.search = {
     empty: 'Durchsucht sind nur Namen und Angaben, dort passt nichts. Im Inhalt der Dateien kann trotzdem etwas stehen.',
     hits: 'Die Suche im Inhalt antwortet gerade nicht. Gezeigt wird nur, was nach Namen und Angaben passt.',
   },
+  onServer: {
+    narrowed: 'Auf dem Büroserver wurde nicht gesucht: Dort gelten diese Filter nicht.',
+    search: 'Ohne Filter auch dort suchen',
+  },
   stillReading: {
     short: '{count, plural, one {eine Datei wird noch gelesen} other {# Dateien werden noch gelesen}}',
     none: '{count, plural, one {Eine Datei wird noch gelesen. Ihr Inhalt ist auffindbar, sobald sie fertig ist.} other {# Dateien werden noch gelesen. Ihr Inhalt ist auffindbar, sobald sie fertig sind.}}',
@@ -370,6 +374,9 @@ export const search: typeof en.search = {
     hints: { move: 'bewegen', open: 'einfügen', close: 'schließen' },
   },
   palette: {
+    searchServer: 'Auf dem Büroserver suchen',
+    allAndServer: 'Alle Treffer öffnen und auf dem Büroserver suchen',
+    notOnServer: 'Auf dem Büroserver wurde hier noch nicht gesucht.',
     allResults: 'Alle Treffer mit Filtern öffnen',
     allResultsCount: '{count, plural, one {Den einen Treffer mit Filtern öffnen} other {Alle # Treffer mit Filtern öffnen}}',
     continueInSearch: 'Suche mit Filtern öffnen',

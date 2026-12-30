@@ -10692,6 +10692,15 @@
     "}",
     "FiledIn = { folderId: string | null; isNew: boolean; path: string }"
   ],
+  "server-files-search": [
+    "{ hits: OfficeServerHit[]; projects: number; total: number; unsearched: UnsearchedProject[] }",
+    "OfficeServerHit = {",
+    "  in_project?: InProject; modified?: string; path: string; projectId: string; projectName: string;",
+    "  size?: number;",
+    "}",
+    "UnsearchedProject = { because: \"away\" | \"late\"; projectId: string; projectName: string }",
+    "InProject = { differs?: boolean; document_id: string; newer: boolean }"
+  ],
   "server-folder-choices": [
     "{",
     "  complete: boolean; folders: FolderToLink[]; missing: string[]; path: string; serverId: string;",
@@ -11597,7 +11606,7 @@
   "workspace-search": [
     "{",
     "  building: string[]; contentFailed?: boolean; contentPartial: boolean; days?: Day; facets: Facet | null;",
-    "  planNumbersKnown?: boolean;",
+    "  planNumbersKnown?: boolean; projectsOnServer?: number;",
     "  scope: { folderId?: string; kind: \"office_shelf\" } | { folderId?: string; kind: \"personal\" } | { folderId?: string; kind: \"project\"; projectId: string } | (1 more shapes);",
     "  sections: Section; setAside: SetAside; stillReading: number | null; suggestion?: string;",
     "  understood?: SearchUnderstood; withoutDetails: number | null;",

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
-import { disconnectQuerySchema, invitationParams, keepRequestSchema, linkFolderRequestSchema, linkRequestSchema, saveRequestSchema, serverPathSchema } from '@/lib/file-server/wire'
+import { disconnectQuerySchema, invitationParams, keepRequestSchema, linkFolderRequestSchema, linkRequestSchema, officeSearchSchema, saveRequestSchema, serverPathSchema } from '@/lib/file-server/wire'
 import { continueKeepRunSchema, keepPlanQuery, keepRunQuery, startKeepRunSchema } from '@/lib/file-server/keep-runs/types'
 import type { AgentOperation } from '../operation'
 
@@ -178,6 +178,23 @@ export const fileServerOperations = [
     binaryResponse: ['application/octet-stream', 'application/pdf', 'image/*'],
     examples: [{ params: { id: PROJECT }, query: { path: SECTION } }],
     load: () => import('@/app/api/projects/[id]/server-files/content/route'),
+  },
+  {
+    name: 'server-files-search',
+    domain: 'documents',
+    summary: 'Find files on the office’s server by name, over every project',
+    description:
+      'Files on the office’s own server whose name, together with that of their project, holds every word of `text`, over all projects the person may open, or `projectIds`: the newest first, each with its project ' +
+      'and the `/server/…` path files-browse and document-get `view: server-file` take there. `unsearched` names the projects whose server did not answer: say so. ' +
+      'Only folders linked to a project are there. What stands inside files: files-browse `how: grep`, one project at a time.',
+    method: 'POST',
+    path: '/api/search/office-server',
+    body: officeSearchSchema,
+    readOnly: true,
+    spansProjects: 'always',
+    feature: FEATURE_FLAGS.fileServer,
+    examples: [{ body: { text: 'Brandschutz' } }],
+    load: () => import('@/app/api/search/office-server/route'),
   },
   {
     name: 'server-folders-get',

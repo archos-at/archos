@@ -21,7 +21,7 @@ import { useFoldersToLink } from '../hooks/use-folders-to-link'
 import { useLinking } from '../hooks/use-linking'
 import { useLoaded } from '../hooks/use-loaded'
 import { lastStep } from '../lib/address'
-import { isLinked, isMatchView, latestOf, linksToMake, MATCH_VIEWS, onlySorts, withLinks, type Choices, type ExistingProject, type MatchView, type ProjectChoice } from '../lib/matching'
+import { isLinked, isMatchView, latestOf, linksToMake, MATCH_VIEWS, onlySorts, outOfSight, withLinks, type Choices, type ExistingProject, type MatchView, type ProjectChoice } from '../lib/matching'
 import { FoldersMissing } from './folders-missing'
 import { LinkBar, ReadyBar, type Ready } from './link-bar'
 import { LinkedList } from './linked-list'
@@ -195,7 +195,7 @@ function Matching({ server, supplied, onChanged }: { server: FileServerView; sup
       <div ref={list} tabIndex={-1} className="@container outline-none!" aria-busy={listed.loading && !listed.data}>
         {body()}
       </div>
-      {view === 'open' && listed.data && links.length > 0 && <LinkBar links={links} linking={linking} onLink={() => void linkThem()} />}
+      {view === 'open' && listed.data && links.length > 0 && <LinkBar links={links} unseen={outOfSight(links, folders, choices, query)} onShowAll={query.trim() ? () => setQuery('') : null} linking={linking} onLink={() => void linkThem()} />}
       {ready && links.length === 0 && <ReadyBar ready={ready} undoing={linking.running} onUndo={() => void undo(ready)} />}
     </>
   )

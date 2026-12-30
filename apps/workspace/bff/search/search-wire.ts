@@ -370,6 +370,8 @@ export interface SearchResponse {
   contentFailed?: boolean
   understood?: SearchUnderstood
   days?: DayRangeFilters
+  /** Projects in reach whose folders lie on the office’s server too. That was not searched here. */
+  projectsOnServer?: number
 }
 
 export const searchExportQuerySchema = searchScopeQuerySchema.extend({

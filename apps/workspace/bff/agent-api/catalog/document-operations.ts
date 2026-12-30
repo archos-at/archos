@@ -115,6 +115,7 @@ export const documentFind = mergeOperations({
   valueText: {
     quotes:
       '`quotes` checks that `quotes` stand word for word in their documents, and on which page: do it before you answer from the person’s documents.',
+    'on-server': '`on-server` finds files on the office’s own server by the words in their name (`text`), over every project the person may open; workspace-search does not look there.',
   },
   discriminator: 'mode',
   variants: routesNamed(ROUTES, MERGED_ROUTES['document-find']),

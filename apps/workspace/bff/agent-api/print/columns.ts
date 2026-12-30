@@ -351,6 +351,9 @@ const search: Chosen = (body) => {
       ...(typeof body.stillReading === 'number' && body.stillReading > 0
         ? [`${body.stillReading} documents are still being read: only their names were searched.`]
         : []),
+      ...(typeof body.projectsOnServer === 'number' && body.projectsOnServer > 0
+        ? [`The office’s own server was not searched: ${body.projectsOnServer} of these projects have folders there. document-find \`mode: on-server\` finds files there by name.`]
+        : []),
       ...daysMeant(body.days),
       ...nearestSpelling(body),
       ...(body.contentFailed === true

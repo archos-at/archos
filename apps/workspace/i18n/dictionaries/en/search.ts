@@ -78,6 +78,10 @@ export const search = {
     empty: 'Only names and details were searched, and none match. The files themselves may still hold something.',
     hits: 'The search inside documents is not answering right now. Only matches by name and details are shown.',
   },
+  onServer: {
+    narrowed: 'The office server was not searched: these filters do not apply there.',
+    search: 'Search there too, without filters',
+  },
   stillReading: {
     short: '{count, plural, one {one file is still being read} other {# files are still being read}}',
     none: '{count, plural, one {One file is still being read. What it says can be found once it is done.} other {# files are still being read. What they say can be found once they are done.}}',
@@ -368,6 +372,9 @@ export const search = {
     hints: { move: 'move', open: 'insert', close: 'close' },
   },
   palette: {
+    searchServer: 'Search the office server',
+    allAndServer: 'Open all results and search the office server',
+    notOnServer: 'The office server has not been searched here yet.',
     allResults: 'Open all results with filters',
     allResultsCount: '{count, plural, one {Open the one result with filters} other {Open all # results with filters}}',
     continueInSearch: 'Open search with filters',
