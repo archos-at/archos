@@ -12,16 +12,13 @@ export const fileServer = {
   connectAnother: 'Connect another server',
   connect: {
     title: 'Connect office server',
-    description: 'The program goes on the server that holds your plans.',
-    here: { title: 'You are at the server right now', hint: 'This page is open there, not at your desk.' },
     someone: {
-      title: 'You are at your desk',
       mail: {
         write: 'Write e-mail',
         subject: 'Connect the office server to {productName}',
         body: 'Hello,\n\nplease open this link on the server that holds our plans:\n{link}\n\nThere you download a small program and choose which folders {productName} may see. The files stay on the server. They are never changed, moved or deleted. No port has to be open, and you need no account.\n\nThe link works for seven days and connects one server. The page also says what the program reads and what leaves the server.\n\nThank you',
       },
-      hint: 'Send the link to your IT, or open it at the server yourself. It needs no account there, works for seven days and connects one server.',
+      hint: 'Open the link on the server that holds your plans, or send it to your IT. It needs no account there, works for seven days and connects one server.',
       copy: 'Copy link',
       copied: 'Link copied',
       notMade: 'The link could not be created. Please try again.',
@@ -38,7 +35,7 @@ export const fileServer = {
       macos: 'The Mac opens the app only after you have allowed it in System Settings under “Privacy & Security”.',
     },
     byLine: 'Not possible? Connect with one line or a code',
-    otherWay: 'For IT: other systems, command line',
+    otherWay: 'Connect without a link',
     system: 'Operating system of the server',
     systems: { windows: 'Windows', macos: 'Mac', linux: 'Linux', nas: 'NAS' },
     pasteHint: {
@@ -180,6 +177,27 @@ export const fileServer = {
     version: 'Version {version}',
     disconnect: 'Disconnect',
     disconnectNamed: 'Disconnect {name}',
+  },
+  askIt: {
+    write: 'Write an e-mail to IT',
+    ready: 'The e-mail is ready to send.',
+    notOpened: 'If no mail program opened, copy the text.',
+    copy: 'Copy text',
+    copied: 'The text is copied.',
+    none: 'none yet',
+    nas: ' On a NAS the folders are in the text of the container, under volumes.',
+    folders: {
+      subject: '{productName} on {server}: other folders',
+      body: 'Hello,\n\nplease open the program {productName} on the server {server} and change which folders it may see.{nas}\n\nSo far: {folders}\nWanted: \n\nThe files themselves are not changed, moved or deleted.\n\nThank you',
+    },
+    folder: {
+      subject: '{productName} cannot read {folder} on {server}',
+      body: 'Hello,\n\n{productName} cannot read the folder {folder} on the server {server} at the moment. Please check there whether the drive is there and the program {productName} may open it. The program names the cause.\n\nThank you',
+    },
+    away: {
+      subject: '{productName} cannot reach the server {server}',
+      body: 'Hello,\n\n{productName} cannot reach the server {server}, which last answered: {since}. Please check whether it is switched on and online. Then open the program {productName} there: it names the cause and what to do.\n\nNothing is lost on the server, and {productName} carries on by itself as soon as it answers.\n\nThank you',
+    },
   },
   update: {
     current: 'Version {version}, up to date',

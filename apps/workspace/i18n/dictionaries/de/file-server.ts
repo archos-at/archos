@@ -14,16 +14,13 @@ export const fileServer: typeof en.fileServer = {
   connectAnother: 'Weiteren Server verbinden',
   connect: {
     title: 'Büroserver verbinden',
-    description: 'Das Programm kommt auf den Server, auf dem Ihre Pläne liegen.',
-    here: { title: 'Sie sind gerade am Server', hint: 'Diese Seite ist dort offen, nicht an Ihrem Arbeitsplatz.' },
     someone: {
-      title: 'Sie sitzen an Ihrem Arbeitsplatz',
       mail: {
         write: 'E-Mail schreiben',
         subject: 'Büroserver mit {productName} verbinden',
         body: 'Hallo,\n\nbitte öffnen Sie diesen Link auf dem Server, auf dem unsere Pläne liegen:\n{link}\n\nDort laden Sie ein kleines Programm und wählen, welche Ordner {productName} sehen darf. Die Dateien bleiben auf dem Server. Sie werden nie geändert, verschoben oder gelöscht. Es muss kein Port offen sein, und Sie brauchen kein Konto.\n\nDer Link gilt sieben Tage und verbindet einen Server. Auf der Seite steht auch, was das Programm liest und was den Server verlässt.\n\nVielen Dank',
       },
-      hint: 'Schicken Sie den Link Ihrer IT, oder öffnen Sie ihn selbst am Server. Er braucht dort kein Konto, gilt sieben Tage und verbindet einen Server.',
+      hint: 'Öffnen Sie den Link auf dem Server, auf dem Ihre Pläne liegen, oder schicken Sie ihn Ihrer IT. Er braucht dort kein Konto, gilt sieben Tage und verbindet einen Server.',
       copy: 'Link kopieren',
       copied: 'Link kopiert',
       notMade: 'Der Link konnte nicht erstellt werden. Bitte versuchen Sie es noch einmal.',
@@ -40,7 +37,7 @@ export const fileServer: typeof en.fileServer = {
       macos: 'Der Mac öffnet die App erst, wenn Sie sie in den Systemeinstellungen unter „Datenschutz & Sicherheit“ erlaubt haben.',
     },
     byLine: 'Geht das nicht? Mit einer Zeile oder einem Code verbinden',
-    otherWay: 'Für die IT: andere Systeme, Befehlszeile',
+    otherWay: 'Ohne Link verbinden',
     system: 'Betriebssystem des Servers',
     systems: { windows: 'Windows', macos: 'Mac', linux: 'Linux', nas: 'NAS' },
     pasteHint: {
@@ -182,6 +179,27 @@ export const fileServer: typeof en.fileServer = {
     version: 'Version {version}',
     disconnect: 'Trennen',
     disconnectNamed: '{name} trennen',
+  },
+  askIt: {
+    write: 'E-Mail an die IT schreiben',
+    ready: 'Die E-Mail ist vorbereitet.',
+    notOpened: 'Hat sich kein Mailprogramm geöffnet, kopieren Sie den Text.',
+    copy: 'Text kopieren',
+    copied: 'Der Text ist kopiert.',
+    none: 'noch keiner',
+    nas: ' Auf einem NAS stehen die Ordner im Text des Containers unter volumes.',
+    folders: {
+      subject: '{productName} auf {server}: andere Ordner',
+      body: 'Hallo,\n\nbitte öffnen Sie auf dem Server {server} das Programm {productName} und ändern Sie, welche Ordner es sehen darf.{nas}\n\nBisher: {folders}\nGewünscht: \n\nDie Dateien selbst werden dabei nicht geändert, verschoben oder gelöscht.\n\nVielen Dank',
+    },
+    folder: {
+      subject: '{productName} kann {folder} auf {server} nicht lesen',
+      body: 'Hallo,\n\n{productName} kann den Ordner {folder} auf dem Server {server} gerade nicht lesen. Bitte prüfen Sie dort, ob das Laufwerk da ist und das Programm {productName} es öffnen darf. Das Programm nennt die Ursache.\n\nVielen Dank',
+    },
+    away: {
+      subject: '{productName} erreicht den Server {server} nicht',
+      body: 'Hallo,\n\n{productName} erreicht den Server {server} nicht, zuletzt hat er geantwortet: {since}. Bitte prüfen Sie, ob er eingeschaltet und online ist. Öffnen Sie dann dort das Programm {productName}: Es nennt die Ursache und was zu tun ist.\n\nAuf dem Server geht nichts verloren, und {productName} macht von selbst weiter, sobald er wieder antwortet.\n\nVielen Dank',
+    },
   },
   update: {
     current: 'Version {version}, aktuell',

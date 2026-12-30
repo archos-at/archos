@@ -9,7 +9,6 @@ import { DOCUMENT_HEADER_WORD } from '@/components/ui/document-frame'
 import { documentFilesHref } from '@/features/documents'
 import { useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
-import { cn } from '@/lib/utils'
 import type { Standing } from '../lib/keeping'
 
 /** Files what is shown into the project, or leads to the copy it has. */
@@ -21,7 +20,8 @@ export function StandingAction({ projectId, name, standing: { inProject, running
         type="button"
         variant={inProject ? 'default' : 'secondary'}
         size="sm"
-        className={cn(DOCUMENT_HEADER_WORD, '@max-md:[&>span]:sr-only')}
+        className={DOCUMENT_HEADER_WORD}
+        labelClassName="@max-md:sr-only"
         icon={<FolderInput aria-hidden />}
         busy={running}
         busyLabel={t('place.keeping')}
