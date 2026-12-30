@@ -1,22 +1,27 @@
-// @disk-inputs: i18n/namespaces/**
-import { readdirSync, readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import activeLocaleLoader from './active-locale-loader.cjs'
 
-const activeLocaleLoader = createRequire(import.meta.url)('./active-locale-loader.cjs')
-const DIR = join(process.cwd(), 'i18n/namespaces')
-const inBrowser = (file, source) => activeLocaleLoader.call({ resourcePath: file }, source)
+const inBrowser = (source) => activeLocaleLoader.call({ resourcePath: 'the namespace' }, source)
 
-describe('the namespaces as the browser gets them', () => {
-  it.each(readdirSync(DIR))('%s imports neither language up front', (file) => {
-    const code = inBrowser(file, readFileSync(join(DIR, file), 'utf8'))
-    expect(code).not.toMatch(/^import .*dictionaries/m)
-    expect(code).toMatch(/en: \(\) => import\('\.\.\/dictionaries\/en\/[\w-]+'\)/)
-    expect(code).toMatch(/de: \(\) => import\('\.\.\/dictionaries\/de\/[\w-]+'\)/)
+const CHAT = `import { chat as en } from '../dictionaries/en/chat'
+import { chat as de } from '../dictionaries/de/chat'
+import { defineNamespace } from '../namespace'
+
+export const chatCopy = defineNamespace('chat', { en, de })
+`
+
+describe('a namespace as the browser gets it', () => {
+  it('loads each language by itself, neither up front', () => {
+    expect(inBrowser(CHAT)).toBe(`import { defineLoadedNamespace } from '../loaded-namespace'
+
+export const chatCopy = await defineLoadedNamespace('chat', {
+  en: () => import('../dictionaries/en/chat').then((module) => module.chat),
+  de: () => import('../dictionaries/de/chat').then((module) => module.chat),
+})
+`)
   })
 
-  it('refuses a namespace of another shape instead of shipping both languages', () => {
-    expect(() => inBrowser('odd.ts', "import { chat } from '../dictionaries/en/chat'\nexport const chatCopy = chat\n")).toThrow('odd.ts')
+  it('is refused in another shape instead of shipping both languages', () => {
+    expect(() => inBrowser("import { chat } from '../dictionaries/en/chat'\nexport const chatCopy = chat\n")).toThrow('the namespace')
   })
 })
