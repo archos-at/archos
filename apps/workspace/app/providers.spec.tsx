@@ -9,9 +9,6 @@ import { Providers } from './providers'
 const layoutState = {
   theme: 'dark',
   setTheme: vi.fn(),
-  fetchDataSources: vi.fn(),
-  availableDataSources: [] as Array<{ id: string }>,
-  setEnabledDataSources: vi.fn(),
 }
 
 type ThemeListener = (state: { theme: string }, prev: { theme: string }) => void
@@ -20,14 +17,6 @@ const turnTheme = (theme: string): void => {
   const prev = { theme: layoutState.theme }
   layoutState.theme = theme
   themeListeners.forEach((listener) => listener({ theme }, prev))
-}
-
-const chatState = {
-  currentConversation: null as { id: string; enabledDataSourceIds?: string[] } | null,
-  reconnectToActiveJob: vi.fn(),
-  cleanupOrphanedStartingBanners: vi.fn(),
-  isDeepResearchStreaming: false,
-  loadServerConversations: vi.fn(),
 }
 
 const authKitProps = vi.fn()
@@ -66,7 +55,7 @@ vi.mock('@/lib/analytics/posthog', () => ({
   isPosthogEnabled: vi.fn(() => true),
 }))
 
-vi.mock('@/features/layout', () => ({
+vi.mock('@/features/layout/store', () => ({
   useLayoutStore: Object.assign(
     (selector: (state: typeof layoutState) => unknown) => selector(layoutState),
     {
@@ -82,15 +71,6 @@ vi.mock('@/features/layout', () => ({
 vi.mock('@/lib/user-preferences/client', () => ({
   fetchUserPreferences: vi.fn(async () => ({})),
   patchUserPreferences: vi.fn(async () => true),
-}))
-
-vi.mock('@/features/chat/store', () => ({
-  useChatStore: Object.assign(
-    (selector: (state: typeof chatState) => unknown) => selector(chatState),
-    {
-      getState: () => chatState,
-    }
-  ),
 }))
 
 const baseConfig: AppConfig = {
@@ -209,29 +189,6 @@ describe('Providers', () => {
 
       expect(layoutState.theme).toBe('dark')
       expect(patchUserPreferences).toHaveBeenCalledExactlyOnceWith({ theme: 'dark' })
-    })
-  })
-
-  describe('the sources of the open chat, once the source list is there', () => {
-    afterEach(() => {
-      layoutState.availableDataSources = []
-      chatState.currentConversation = null
-    })
-
-    test.each([
-      ['its own selection', ['ris'], ['ris']],
-      ['every source, when it saved an empty one', [], ['ris', 'web_search']],
-    ])('are %s', (_which, saved, asked) => {
-      layoutState.availableDataSources = [{ id: 'ris' }, { id: 'web_search' }]
-      chatState.currentConversation = { id: 's_open', enabledDataSourceIds: saved }
-
-      render(
-        <Providers config={baseConfig} locale="en">
-          <div>content</div>
-        </Providers>
-      )
-
-      expect(layoutState.setEnabledDataSources).toHaveBeenCalledWith(asked)
     })
   })
 

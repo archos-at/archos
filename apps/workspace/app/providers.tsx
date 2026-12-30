@@ -10,12 +10,8 @@ import { Toaster } from '@/components/ui/sonner'
 import { SignedOutDialog } from '@/components/shell/signed-out-dialog'
 import { pageHoldsTypedText } from '@/shared/session/typed-text'
 import { AppConfigProvider, type AppConfig, useAppConfig } from '@/shared/context'
-import { useLayoutStore } from '@/features/layout'
-import { useChatStore } from '@/features/chat/store'
-import { useUnsavedChats } from '@/features/chat/hooks/use-unsaved-chats'
-import { sourcesOfConversation } from '@/features/chat/lib/conversation-sources'
-import { useUnsentPages } from '@/features/documents/pages/hooks/use-unsent-pages'
-import type { ThemeMode } from '@/features/layout'
+import { useLayoutStore } from '@/features/layout/store'
+import type { ThemeMode } from '@/features/layout/types'
 import { I18nProvider, useLocale, type Locale } from '@/i18n'
 import { THEME_COLOR } from './theme-boot'
 import type { InitialAuth } from './initial-auth'
@@ -109,34 +105,6 @@ const useThemeEffect = (theme: ThemeMode): void => {
   }, [theme])
 }
 
-const useDataSourcesInit = (): void => {
-  const fetchDataSources = useLayoutStore((state) => state.fetchDataSources)
-  const availableDataSources = useLayoutStore((state) => state.availableDataSources)
-
-  useEffect(() => {
-    if (availableDataSources === null) {
-      void fetchDataSources()
-    }
-  }, [fetchDataSources, availableDataSources])
-}
-
-const useDataSourceSessionRestore = (): void => {
-  const availableDataSources = useLayoutStore((state) => state.availableDataSources)
-  const setEnabledDataSources = useLayoutStore((state) => state.setEnabledDataSources)
-  const conversationId = useChatStore((state) => state.currentConversation?.id)
-  const restoredRef = useRef(false)
-
-  useEffect(() => {
-    if (restoredRef.current || !availableDataSources) return
-
-    const conversation = useChatStore.getState().currentConversation
-    if (!conversation) return
-
-    setEnabledDataSources(sourcesOfConversation(conversation, availableDataSources))
-    restoredRef.current = true
-  }, [availableDataSources, conversationId, setEnabledDataSources])
-}
-
 const useThemePreferenceSync = (): void => {
   const setTheme = useLayoutStore((state) => state.setTheme)
 
@@ -169,21 +137,7 @@ const ThemeWrapper = ({ children }: { children: ReactNode }): ReactNode => {
 
   useThemePreferenceSync()
 
-  useDataSourcesInit()
-
-  useDataSourceSessionRestore()
-
   return <>{children}</>
-}
-
-const useConversationsInit = (): void => {
-  const loadedRef = useRef(false)
-
-  useEffect(() => {
-    if (loadedRef.current) return
-    loadedRef.current = true
-    void useChatStore.getState().loadServerConversations()
-  }, [])
 }
 
 const LayerSteps = (): null => {
@@ -196,14 +150,6 @@ const reloadIntoSignIn = (): void => {
 }
 
 export const Providers = ({ children, config, locale, initialAuth }: ProvidersProps): ReactNode => {
-  const content = (
-    <ThemeWrapper>
-      <ConversationsHydrator>
-        {children}
-      </ConversationsHydrator>
-    </ThemeWrapper>
-  )
-
   return (
     <AppConfigProvider config={config}>
       <I18nProvider initialLocale={locale}>
@@ -217,7 +163,7 @@ export const Providers = ({ children, config, locale, initialAuth }: ProvidersPr
             <TooltipProvider>
               <PostHogIdentitySync />
               <LayerSteps />
-              {content}
+              <ThemeWrapper>{children}</ThemeWrapper>
             </TooltipProvider>
             <Toaster />
             <SignedOutDialog />
@@ -227,11 +173,4 @@ export const Providers = ({ children, config, locale, initialAuth }: ProvidersPr
       </I18nProvider>
     </AppConfigProvider>
   )
-}
-
-const ConversationsHydrator = ({ children }: { children: ReactNode }): ReactNode => {
-  useConversationsInit()
-  useUnsavedChats()
-  useUnsentPages()
-  return <>{children}</>
 }

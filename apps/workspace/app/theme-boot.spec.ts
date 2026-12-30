@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { useLayoutStore } from '@/features/layout/store'
-import type { ThemeMode } from '@/features/layout'
+import type { ThemeMode } from '@/features/layout/types'
 import { THEME_BOOT_SCRIPT } from './theme-boot'
 
 const runBootScript = (): void => {

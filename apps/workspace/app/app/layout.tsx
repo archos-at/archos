@@ -9,7 +9,7 @@ import { isAuthRequired } from '@/lib/auth/auth-required'
 import { PushLifecycle } from '@/features/notifications/components/push-lifecycle'
 import { InboxPushOffer } from '@/features/notifications/components/inbox-push-offer'
 import { getPushConfig } from '@/lib/push/service'
-
+import { WorkspaceData } from '../workspace-data'
 
 interface AppLayoutProps {
   children: ReactNode
@@ -53,6 +53,7 @@ export default async function AppLayout({ children }: AppLayoutProps): Promise<J
         {children}
         {shortcuts}
         {notifications}
+        <WorkspaceData />
       </>
     )
   })
