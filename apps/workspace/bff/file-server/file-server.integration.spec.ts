@@ -1708,6 +1708,26 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(below.filedIn).toMatchObject({ path: '02 Ausführungsplanung/alt', isNew: true })
     })
 
+    it('is the deeper folder of that very name rather than a like one above it, and a whole folder stays together', async () => {
+      const { program } = await linked()
+      const permit = await newFolder('01 Einreichung')
+      const reports = await newFolder('03 Gutachten')
+      for (const path of ['Gutachten/Brandschutz.pdf', 'Gutachten/alt/Schall.pdf', 'Formulare/Ansuchen.pdf']) program.write(`${LINDENGASSE}/03_Einreichung/${path}`, path)
+      const from = '/server/2024_017 Lindengasse/03_Einreichung'
+      const filed = async (...paths: string[]) => (await keep(ANNA, ...paths.map((path) => `${from}/${path}`))).map(({ filedIn }) => filedIn?.folderId)
+      expect(await look(`${from}/Gutachten`)).toEqual({ folderId: reports, path: '03 Gutachten', isNew: false })
+      const { keeperOf } = await import('./keep-service')
+      const wholeOf = async (folder: string) => {
+        const copy = await withTenant(ANNA, () => keeperOf(ANNA, projectId, undefined, folder))
+        return (await withTenant(ANNA, () => copy({ path: `${from}/Gutachten/alt/Schall.pdf` }, 'ask'))).filedIn?.path
+      }
+      expect(await filed('Gutachten/Brandschutz.pdf', 'Formulare/Ansuchen.pdf')).toEqual([reports, permit])
+      await execute(sql`DELETE FROM documents`)
+      expect(await wholeOf(`${from}/Gutachten`)).toBe('03 Gutachten/alt')
+      await execute(sql`DELETE FROM documents`)
+      expect(await wholeOf(from)).toBe('01 Einreichung/Gutachten/alt')
+    })
+
     it('says when a copy would start a folder of its own beside those the project made for itself', async () => {
       const { program } = await linked()
       const own = await newFolder('01 Einreichung')

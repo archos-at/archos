@@ -61,6 +61,14 @@ export function wayInProject(steps: readonly string[], folders: readonly Folder[
   return { base, missing: [] }
 }
 
+export function wayByDeeperName(steps: readonly string[], folders: readonly Folder[], among: { from: number; until: number }): Way | null {
+  for (let at = Math.min(among.until, steps.length) - 1; at >= Math.max(among.from, 1); at -= 1) {
+    const way = wayInProject(steps.slice(at), folders, null, folderNamed)
+    if (way.base) return way
+  }
+  return null
+}
+
 const writable = (folder: Folder | null | undefined): folder is Folder => folder?.access === 'write'
 const existing = ({ id, path }: Folder): FiledIn => ({ folderId: id, path, isNew: false })
 
@@ -77,7 +85,7 @@ export interface MeantFolder {
 }
 
 /** Files of the server go where people already put the copies from the same folder, else into the folder of the project that has its name. */
-export function filingPlaces(session: AuthorizedSession, projectId: string, { meant, keepsFolders = false }: { meant?: MeantFolder; keepsFolders?: boolean } = {}): FilingPlaces {
+export function filingPlaces(session: AuthorizedSession, projectId: string, { meant, whole = null }: { meant?: MeantFolder; whole?: { depth: number } | null } = {}): FilingPlaces {
   let folders: Promise<ProjectFolderRow[]> | null = null
   let copies: Promise<FileServerKeptFile[]> | null = null
   const foldersNow = () => (folders ??= listProjectFolders(projectId, session))
@@ -106,7 +114,9 @@ export function filingPlaces(session: AuthorizedSession, projectId: string, { me
       }
       const like = wayInProject(steps, known)
       if (like.base?.id === way.base?.id || !writable(like.base)) return way
-      return keepsFolders ? like : { base: like.base, missing: [] }
+      const deeper = wayByDeeperName(steps, known, { from: steps.length - like.missing.length, until: whole?.depth ?? steps.length })
+      const { base, missing } = deeper && writable(deeper.base) ? deeper : like
+      return { base, missing: whole ? missing : [] }
     }
     return { base: folderNamed(lastNameOf(mounted.folder), known.filter(({ parentId }) => !parentId)), missing: [] }
   }
