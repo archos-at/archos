@@ -3640,6 +3640,10 @@
     "de": "Eine Antwort, die während eines Updates von {productName} eingegangen ist, fehlt beim erneuten Öffnen des Chats nicht mehr."
   },
   {
+    "en": "An answer that checks several things in several tables now shows every one of them as a check. Until now the later ones, or in a short answer all of them, turned into plain tables.",
+    "de": "Eine Antwort, die mehrere Punkte in mehreren Tabellen überprüft, zeigt jetzt jeden davon als Häkchen an. Bisher wurden die späteren Punkte – oder bei einer kurzen Antwort alle – als einfache Tabellen angezeigt."
+  },
+  {
     "en": "An answer that cites several points of one guideline from the same page now lists each source at its own point. Before, every source from that page showed the first point, for example \"Pkt. 11.2.2\" for the rows on 11.2.3 and 11.2.4.",
     "de": "Eine Antwort, die mehrere Punkte einer Richtlinie auf derselben Seite zitiert, führt nun jede Quelle beim jeweiligen Punkt an. Bisher wurde bei allen Quellen von dieser Seite der erste Punkt angezeigt, z. B. „Pkt. 11.2.2“ für die Zeilen zu 11.2.3 und 11.2.4."
   },
