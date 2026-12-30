@@ -1,0 +1,14 @@
+# area: administration
+# date: 2026-12-30
+features:
+  - >
+    Büroserver: Unter „Was ARCHOS behält“ steht am Server, beim Trennen und auf der Seite des Links genau, was bleibt, wie lange, und was von selbst gelöscht wird.
+  - >
+    Die Startseite führt Administratoren zum Büroserver, solange keiner verbunden ist oder noch kein Ordner zu einem Projekt gehört.
+improvements:
+  - >
+    Ein Link zum Verbinden sagt nach dem Verbinden, dass schon ein Server verbunden wurde und nichts mehr zu tun ist.
+  - >
+    Auf einem Linux-Rechner ist Linux gleich ausgewählt. Wer nicht mit dem Terminal arbeitet, schickt die Seite mit einer fertigen E-Mail an die IT.
+  - >
+    Die Liste der Dateien, die in einem Zug vom Büroserver kopiert wurden, wird immer nach einer Woche gelöscht.

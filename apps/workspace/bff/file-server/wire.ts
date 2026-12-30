@@ -303,6 +303,9 @@ export interface FileServerInvitation extends FileServerOffer {
   expiresAt: string
 }
 
+/** Why a link that held once says nothing more: a server was connected with it. */
+export const LINK_USED = 'link_used'
+
 export interface OpenInvitation {
   id: string
   madeBy: string | null

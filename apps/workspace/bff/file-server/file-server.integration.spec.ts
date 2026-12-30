@@ -56,7 +56,8 @@ vi.mock('@/lib/upload-screening/quarantine-reviewers', async (original) => ({
 }))
 const openInstaller = vi.hoisted(() => vi.fn())
 const latestVersion = vi.hoisted(() => vi.fn(async (): Promise<string | null> => null))
-vi.mock('./release', async (original) => ({ ...(await original<object>()), openInstaller, latestVersion }))
+const currentOffer = vi.hoisted(() => vi.fn(async (): Promise<import('./wire').FileServerOffer> => ({ installers: [], containerImage: null })))
+vi.mock('./release', async (original) => ({ ...(await original<object>()), openInstaller, latestVersion, currentOffer }))
 vi.mock('@/lib/sharing/directory', async (original) => ({
   ...(await original<object>()),
   resolvePeople: async (_office: string, asked: readonly string[]) => new Map(asked.filter((userId) => userId === 'user_admin' || userId === 'user_anna').map((userId) => [userId, { userId, name: userId === 'user_admin' ? 'Paula Berger' : 'Anna Huber', email: null, profilePictureUrl: null }])),
@@ -236,6 +237,23 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
 
   afterAll(() => vi.unstubAllEnvs())
 
+  describe('the next step on the start page', () => {
+    const next = async (session = ADMIN) => (await import('./start-offer')).nextFileServerStep(session)
+
+    it('leads an administrator to connecting, then to the folders, and nobody else', async () => {
+      expect(await next()).toBeNull()
+      currentOffer.mockResolvedValue({ installers: [], containerImage: 'registry.example/file-server' })
+      expect([await next(), await next(ANNA)]).toEqual([{ step: 'connect' }, null])
+      await connection.createConnectCode(ADMIN, { asLink: true })
+      expect(await next()).toBeNull()
+      const { serverId } = await linked()
+      expect(await next()).toBeNull()
+      await execute(sql`DELETE FROM file_server_links`)
+      expect([await next(), await next(ANNA)]).toEqual([{ step: 'link', serverId, serverName: expect.any(String) }, null])
+      currentOffer.mockResolvedValue({ installers: [], containerImage: null })
+    })
+  })
+
   describe('connecting', () => {
     it('takes a code once, however it is typed, and keeps neither the code nor the token', async () => {
       const program = new FakeProgram(send)
@@ -337,8 +355,10 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
         }
         expect(await minutesLeft()).toHaveLength(1)
         expect((await new FakeProgram(send).connect(code)).status).toBe(200)
-        expect((await invited(code)).status).toBe(401)
+        const used = await invited(code)
+        expect([used.status, JSON.stringify(await used.json())]).toEqual([409, expect.stringContaining('link_used')])
         expect(ledBack(await download(code))).toEqual(REFUSED)
+        expect((await new FakeProgram(send).connect(code)).status).toBe(401)
       })
 
       it('tells a stranger nothing, and everybody with a code that does not hold the same', async () => {
@@ -1396,6 +1416,24 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       const { files } = await toItsEnd(id)
       expect(files.map(({ filedIn }) => filedIn?.path).toSorted()).toEqual(['02 Ausführungsplanung', '02 Ausführungsplanung/_alt'])
       expect((await foldersNow()).map(({ name }) => name).toSorted()).toEqual(['02 Ausführungsplanung', '_alt'])
+    })
+
+    it('forgets the list of what was copied after a week, whoever started it, and never one that still copies', async () => {
+      await many()
+      const { sweepAbandoned } = await import('./call-repository')
+      const { id } = await runs.startKeepRun(ANNA, projectId, { folder: ALL })
+      const listed = async () => (await runs.listKeepRuns(ANNA, projectId)).runs.map((run) => run.id)
+      const age = (days: number) => execute(sql`UPDATE file_server_keep_runs SET updated_at = now() - make_interval(days => ${days})`)
+      await age(8)
+      await sweepAbandoned(new Date())
+      expect(await listed()).toEqual([id])
+      await runs.stopKeepRun(ANNA, projectId, id)
+      await age(6)
+      await sweepAbandoned(new Date())
+      expect(await listed()).toEqual([id])
+      await age(8)
+      await sweepAbandoned(new Date())
+      expect(await execute(sql`SELECT id FROM file_server_keep_runs`)).toEqual([])
     })
 
     it('is stopped by the person who started it and seen by nobody else', async () => {

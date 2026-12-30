@@ -5,12 +5,13 @@ import type { FolderLink, LinkedAtOnce } from '@/lib/file-server/folder-links'
 import { DOCUMENT_BIN_RUNS_PATH } from '@/lib/projects/document-bin-runs/client'
 import type { DocumentBinRunView } from '@/lib/projects/document-bin-runs/types'
 import { answerDocument, contentOnServer, FOLDERS, onDay } from './project-files'
-import type { FilingPlace, FileServersView, FileServerView, FolderToLink, KeptFile, LinkedFolder, LinkFolderRequest, NewerOnServer } from '@/lib/file-server/wire'
+import { LINK_USED, type FilingPlace } from '@/lib/file-server/wire'
+import type { FileServersView, FileServerView, FolderToLink, KeptFile, LinkedFolder, LinkFolderRequest, NewerOnServer } from '@/lib/file-server/wire'
 
 export const OFFICE_STATES = ['none', 'connecting', 'code-error', 'no-download', 'only-line', 'connected', 'many', 'make-error', 'read', 'away', 'signed-off', 'folder-away', 'update-stuck', 'update-failed', 'update-by-hand', 'several', 'linked', 'open-links', 'no-projects', 'link-error', 'loading', 'error'] as const
 export const PROJECT_STATES = ['files', 'files-two', 'files-offer', 'files-asked', 'files-no-server', 'files-member', 'files-ask-member', 'files-away', 'files-missing', 'files-renamed', 'files-fresh', 'files-next-index', 'details'] as const
 export const FOLDER_STATES = ['folder', 'folder-reader', 'folder-loading', 'folder-empty', 'folder-server-away', 'folder-disk-away', 'folder-not-shared', 'folder-gone', 'folder-error', 'folder-unopened', 'folder-long', 'folder-copying', 'folder-copy-waits', 'folder-copy-stopped', 'folder-copied', 'folder-alike', 'keep-some'] as const
-export const LINK_STATES = ['invited', 'invited-refused', 'invited-unread', 'invited-failed'] as const
+export const LINK_STATES = ['invited', 'invited-refused', 'invited-used', 'invited-unread', 'invited-failed'] as const
 export const STATES = [...OFFICE_STATES, ...LINK_STATES, ...PROJECT_STATES, ...FOLDER_STATES] as const
 export type State = (typeof STATES)[number]
 
@@ -242,6 +243,7 @@ const OF_PROJECT = /^\/api\/projects\/([^/]+)\/server-(folders|folders\/request|
 
 function invitation(): Response {
   if (office.state === 'invited-refused') return json({ error: 'Used up' }, 401)
+  if (office.state === 'invited-used') return refusal(LINK_USED, 409)
   if (office.state === 'invited-unread') return json({ error: 'Internal error' }, 500)
   return json(INVITATION)
 }
