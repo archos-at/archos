@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo } from 'react'
-import { useLocale, useTranslations } from '@/i18n'
+import { messagesInAnyLocale, useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { CLAUSE_JOIN, formatCount } from '@/lib/format'
 import type { CadMeasuredFrom } from '@/lib/cad/read-wire'
@@ -12,8 +12,8 @@ import { fieldWordOf, isGuessed, isPlace, isSurface, measureOf, type Measure } f
 import { formatPair, type ValueWords } from '../lib/values'
 import { useToldFields } from './told-fields'
 
-const KNOWN_FIELDS = new Set(Object.keys(cadCopy.messages.en.fields))
-const KNOWN_TYPES = new Set(Object.keys(cadCopy.messages.en.types))
+const KNOWN_FIELDS = new Set(Object.keys(messagesInAnyLocale(cadCopy).fields))
+const KNOWN_TYPES = new Set(Object.keys(messagesInAnyLocale(cadCopy).types))
 
 export interface ElementWords {
   /** A place is told by how far it went, with nothing before. */

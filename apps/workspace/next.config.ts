@@ -71,6 +71,14 @@ export const nextConfig: NextConfig = {
   },
 
   turbopack: {
+    // A key with a slash in it matches nothing on a .ts file, so the path is a condition (Next.js 16.5.3).
+    rules: {
+      '*.ts': {
+        condition: { all: ['browser', { path: /^i18n\/namespaces\/[a-z-]+\.ts$/ }] },
+        loaders: ['./scripts/active-locale-loader.cjs'],
+        type: 'typescript',
+      },
+    },
     resolveAlias: {
       'laz-perf': './bff/bim/laz-perf-stub.ts',
       'laz-perf/lib/web/laz-perf.wasm?url': './bff/bim/laz-perf-stub.ts',

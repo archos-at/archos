@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-12-30
+improvements:
+  - >
+    The workspace loads its texts only in the language you use. The
+    other one is fetched when you switch.
