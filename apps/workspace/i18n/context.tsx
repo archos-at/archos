@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -16,6 +17,7 @@ import {
   localeNames,
   type Locale,
 } from './config'
+import { loadLocale } from './loaded-namespace'
 import { translatorFor, type Namespace } from './namespace'
 import type { Translator } from './translate'
 import { patchUserPreferences } from '@/lib/user-preferences/client'
@@ -45,12 +47,20 @@ export function I18nProvider({ initialLocale, children }: I18nProviderProps): Re
     writeLocaleCookie(locale)
   }, [locale])
 
+  const wanted = useRef(initialLocale)
   const setLocale = useCallback((next: Locale): void => {
-    setLocaleState(next)
-    if (typeof document !== 'undefined') {
+    wanted.current = next
+    void patchUserPreferences({ locale: next })
+    const show = (): void => {
+      if (wanted.current !== next) return
+      setLocaleState(next)
       document.documentElement.lang = next
     }
-    void patchUserPreferences({ locale: next })
+    const loading = loadLocale(next)
+    if (!loading) return show()
+    // Saved already, so the reload that a failed chunk causes comes back in the new language.
+    writeLocaleCookie(next)
+    void loading.then(show)
   }, [])
 
   const value = useMemo<I18nContextValue>(

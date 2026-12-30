@@ -71,6 +71,12 @@ export const nextConfig: NextConfig = {
   },
 
   turbopack: {
+    rules: {
+      'i18n/namespaces/*.ts': {
+        condition: 'browser',
+        loaders: ['./scripts/active-locale-loader.cjs'],
+      },
+    },
     resolveAlias: {
       'laz-perf': './bff/bim/laz-perf-stub.ts',
       'laz-perf/lib/web/laz-perf.wasm?url': './bff/bim/laz-perf-stub.ts',

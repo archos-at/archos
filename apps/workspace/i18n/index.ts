@@ -17,5 +17,5 @@ export {
 
 export type { Translator, TranslationVars } from './translate'
 export type { Dictionary } from './dictionaries'
-export { namespaceRoot, translatorFor, type Namespace } from './namespace'
+export { messagesInAnyLocale, namespaceRoot, translatorFor, type Namespace } from './namespace'
 export { getStoreTranslator, getActiveLocale } from './store-translator'

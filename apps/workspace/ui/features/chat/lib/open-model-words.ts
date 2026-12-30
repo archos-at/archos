@@ -1,4 +1,4 @@
-import type { Translator } from '@/i18n'
+import { messagesInAnyLocale, type Translator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { ChatMessage } from '../types'
 import type { StoredAction } from '@/lib/conversations/message-provenance'
@@ -10,7 +10,7 @@ const SELECTION = 'selected'
 const CLEARED = 'clear'
 const COMMANDS = 'commands'
 
-const KNOWN_TYPES = new Set(Object.keys(chatCopy.messages.en.thinking.work.openModel.types))
+const KNOWN_TYPES = new Set(Object.keys(messagesInAnyLocale(chatCopy).thinking.work.openModel.types))
 
 export const isOpenModelCall = (action: Pick<StoredAction, 'verb' | 'target'>): boolean =>
   action.verb === 'workspace' && (action.target?.startsWith('cad-') ?? false)
@@ -21,7 +21,7 @@ export const asItTurnedOut = (action: StoredAction): StoredAction =>
     ? { ...action, status: 'empty' }
     : action
 
-const WEIGHED = new Set(Object.keys(chatCopy.messages.en.thinking.work.openModel.weighing))
+const WEIGHED = new Set(Object.keys(messagesInAnyLocale(chatCopy).thinking.work.openModel.weighing))
 
 export function openModelWeighing(t: Translator, action: StoredAction): string | null {
   if (!isOpenModelCall(action) || asItTurnedOut(action).status !== 'ok') return null

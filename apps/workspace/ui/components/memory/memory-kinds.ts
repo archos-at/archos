@@ -1,10 +1,10 @@
 'use client'
 
 import { useMemo } from 'react'
-import { useTranslations } from '@/i18n'
+import { messagesInAnyLocale, useTranslations } from '@/i18n'
 import { memoryNotesCopy } from '@/i18n/namespaces/memory-notes'
 
-const KNOWN_KINDS = new Set(Object.keys(memoryNotesCopy.messages.en.kinds))
+const KNOWN_KINDS = new Set(Object.keys(messagesInAnyLocale(memoryNotesCopy).kinds))
 
 export interface MemoryKindLabels {
   kind: (kind: string) => string
