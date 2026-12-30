@@ -101,6 +101,12 @@ export function withLinks(folders: readonly FolderToLink[], links: FileServerVie
   }))
 }
 
+type Link = FileServerView['links'][number]
+
+export const alsoOpened = ({ folder, projectId }: Link, links: readonly Link[]): string[] => [
+  ...new Set(links.filter((other) => other.projectId !== projectId && other.folder.startsWith(`${folder}/`)).map(({ projectName }) => projectName)),
+]
+
 /** A shared folder that holds the projects is opened; one that is a project itself, or was linked as a whole, stands as it is. */
 export const holdsProjects = (shared: FolderToLink): boolean => !isLinked(shared) && suggestedProject(shared) === null
 

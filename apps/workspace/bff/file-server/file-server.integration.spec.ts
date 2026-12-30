@@ -723,8 +723,34 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       ])
       expect(folders.find(({ name }) => name === '004 Seestadt')?.likely).toMatchObject([{ projectId: old, because: 'number' }])
       program.answered.length = 0
-      await connection.linkFolder(ADMIN, projectId, { serverId, folder: 'Projekte/2024' })
+      await connection.linkFolder(ADMIN, projectId, { serverId, folder: 'Projekte/2024', confirmed: true })
       expect((await connection.browseForLinking(ADMIN, serverId, 'Projekte')).folders.map(({ name }) => name), 'what is linked as a whole stands as it is').not.toContain('021 Kogler')
+    })
+
+    it('opens a folder that holds many projects only after a yes that knows what is opened', async () => {
+      const program = new FakeProgram(send)
+      programs.push(program)
+      program.folders = [{ name: 'Büro', saves: true, problem: null }]
+      for (const path of ['Projekte/2024-07 Lindengasse 12', 'Projekte/2025-02 Schulzubau', 'Projekte/2023-11 Dachausbau', 'Projekte/_Archiv/2019-01 Altbau', 'Vorlagen/Briefe']) program.write(`Büro/${path}/a.pdf`, 'x')
+      await program.connect((await connection.createConnectCode(ADMIN)).code)
+      program.start()
+      const [{ id: serverId }] = (await connection.listFileServers(ADMIN)).servers
+      const { folders } = await connection.browseForLinking(ADMIN, serverId, 'Büro')
+      expect(folders.filter(({ holds }) => holds !== null).map(({ folder, holds, likely }) => [folder, holds, likely])).toEqual([['Büro/Projekte', 4, []]])
+      expect(folders.map(({ folder }) => folder)).toContain('Büro/Projekte/2024-07 Lindengasse 12')
+
+      for (const folder of ['Büro', 'Büro/Projekte']) {
+        const refusal = await refusalOf(connection.linkFolder(ADMIN, projectId, { serverId, folder }))
+        expect(refusal).toMatchObject({ status: 409, details: { reason: 'holds_projects', folder } })
+        expect((refusal.details as { names: string[] }).names).toContain('2024-07 Lindengasse 12')
+        const { linked: made, failed } = await connection.linkFolders(ADMIN, serverId, [{ projectId, folder }], REQUEST())
+        expect({ made, failed }).toMatchObject({ made: [], failed: [{ projectId, folder, reason: 'holds_projects', held: { folders: folder === 'Büro' ? 5 : 4 } }] })
+      }
+      expect(await service.linkedFolders(ADMIN, projectId)).toEqual([])
+
+      expect(await connection.linkFolder(ADMIN, projectId, { serverId, folder: 'Büro/Projekte/2024-07 Lindengasse 12' })).toHaveLength(1)
+      expect((await connection.linkFolders(ADMIN, serverId, [{ projectId, folder: 'Büro/Vorlagen' }], REQUEST())).failed).toEqual([])
+      expect((await connection.linkFolders(ADMIN, serverId, [{ projectId, folder: 'Büro/Projekte', confirmed: true }], REQUEST())).linked).toEqual([{ projectId, folder: 'Büro/Projekte' }])
     })
 
     it('links a folder that is there, once, and only for administrators', async () => {

@@ -23,6 +23,7 @@ import { useLinkFolder } from '../hooks/use-link-folder'
 import { useLoaded } from '../hooks/use-loaded'
 import { lastStep, pathSteps } from '../lib/address'
 import { FoldersMissing } from './folders-missing'
+import { WholeFolderDialog } from './whole-folder-dialog'
 import { matchesEveryWord } from '@/shared/utils/every-word'
 import { changedLast, likelyFor, onlySorts } from '../lib/matching'
 
@@ -65,20 +66,20 @@ export function LinkFolderDialog({ projectName, open, onClose, ...rest }: LinkFo
               </SelectContent>
             </Select>
           )}
-          {server ? <Folders key={server.id} server={server} onClose={onClose} {...rest} /> : problem ? <LoadError title={t('loadError')} onRetry={reload} /> : <LoadingRows />}
+          {server ? <Folders key={server.id} server={server} projectName={projectName} onClose={onClose} {...rest} /> : problem ? <LoadError title={t('loadError')} onRetry={reload} /> : <LoadingRows />}
         </div>
       </DialogContent>
     </Dialog>
   )
 }
 
-type FoldersProps = Pick<LinkFolderDialogProps, 'projectId' | 'linked' | 'replaces' | 'onLinked' | 'onClose'> & { server: FileServerView }
+type FoldersProps = Pick<LinkFolderDialogProps, 'projectId' | 'projectName' | 'linked' | 'replaces' | 'onLinked' | 'onClose'> & { server: FileServerView }
 
-function Folders({ server, projectId, linked, replaces, onLinked, onClose }: FoldersProps): JSX.Element {
+function Folders({ server, projectId, projectName, linked, replaces, onLinked, onClose }: FoldersProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const [trail, setTrail] = useState<readonly string[]>([])
   const [query, setQuery] = useState('')
-  const linking = useLinkFolder(projectId, onLinked)
+  const linking = useLinkFolder({ id: projectId, name: projectName }, onLinked)
   const { busy } = linking
   const list = useRef<HTMLDivElement>(null)
   const place = trail.at(-1) ?? ''
@@ -91,7 +92,9 @@ function Folders({ server, projectId, linked, replaces, onLinked, onClose }: Fol
     list.current?.focus()
   }
   const link = async (folder: FolderToLink): Promise<void> => {
-    if (await linking.link(server.id, folder, replaces?.serverId === server.id ? replaces.folder : undefined)) onClose()
+    const done = await linking.link(server.id, folder, replaces?.serverId === server.id ? replaces.folder : undefined)
+    if (done === 'linked') onClose()
+    if (done === 'look-inside') goTo([...trail, folder.folder])
   }
   const row = (folder: FolderToLink, first = false): JSX.Element => (
     <FolderRow
@@ -172,6 +175,7 @@ function Folders({ server, projectId, linked, replaces, onLinked, onClose }: Fol
         )}
         <FoldersMissing listed={data} />
       </div>
+      <WholeFolderDialog asking={linking.whole} />
     </>
   )
 }

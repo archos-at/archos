@@ -37,7 +37,7 @@ export const onOfficeServer = list(
 export const serverFolderChoices = list(
   'folders',
   'folders',
-  [column('folder'), column('files'), dayColumn('changed', 'modified'), column('linked to', 'linkedTo', ({ linkedTo }) => projectsOf(linkedTo)), column('probably of', 'likely', likely)],
+  [column('folder'), column('files'), column('folders of several projects in it', 'holds'), dayColumn('changed', 'modified'), column('linked to', 'linkedTo', ({ linkedTo }) => projectsOf(linkedTo)), column('probably of', 'likely', likely)],
   (body) => ({ ...(body.complete === false ? { notes: ['Not every folder is listed.'] } : {}), aside: ['name', 'path'] }),
 )
 
