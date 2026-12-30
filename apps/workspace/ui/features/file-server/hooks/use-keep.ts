@@ -12,7 +12,7 @@ import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import { isKeepRunWorking, type StartKeepRun } from '@/lib/file-server/keep-runs/types'
 import type { FilingPlace, KeptFile } from '@/lib/file-server/wire'
 import { folderOf, lastStep, stepsBelowMount } from '../lib/address'
-import { byStatus, copiedHref, COPIED_AT_ONCE, isHeavy, keptInTurn, mayUndoAll, newCopies, type ChosenFolder, type Filed, type Keeping } from '../lib/keeping'
+import { byStatus, copiedHref, COPIED_AT_ONCE, isHeavy, keptInTurn, mayUndoAll, newCopies, notCopied, type ChosenFolder, type Filed, type Keeping } from '../lib/keeping'
 import { takeBack } from '../lib/take-back'
 import { useCopyRuns } from './use-copy-runs'
 import { useTellCopied } from './use-tell-copied'
@@ -140,8 +140,14 @@ export function useKeep(projectId: string): AskingKeep {
     const settled = files.filter(({ status }) => status !== 'name_taken')
     if (taken.length === 0) return settled
     const answer = await conflicts.ask({ operation: 'copy', folderName: into?.label ?? t('place.files'), rows: taken })
+    const follows = new Map(files.flatMap(({ path, conflict }) => (conflict?.samePlan && answer?.get(path) === 'replace' ? [[path, conflict.existingDocumentId] as const] : [])))
+    for (const [path, documentId] of follows) {
+      const followed = await fileIntoProject(projectId, { paths: [path], documentId, ...where }).then((sent) => sent.files, () => [notCopied(path)])
+      told(followed)
+      settled.push(...followed)
+    }
     for (const sameName of CHOICES) {
-      const chosen = taken.filter(({ key }) => answer?.get(key) === sameName).map(({ key }) => key)
+      const chosen = taken.filter(({ key }) => answer?.get(key) === sameName && !follows.has(key)).map(({ key }) => key)
       settled.push(...(await copy(chosen, sameName)))
     }
     return settled

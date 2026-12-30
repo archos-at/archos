@@ -42,9 +42,9 @@ describe('the next index of a sheet beside it', () => {
 
 describe('one plan under two names', () => {
   it.each([
-    ['LG12_AP_EG_Grundriss_Index_C.pdf', 'EG_Grundriss_Index_C.pdf', { own: 3, other: 3 }],
-    ['EG_Grundriss_Index_B.pdf', 'LG12_AP_EG_Grundriss_Index_C.pdf', { own: 2, other: 3 }],
-    ['S-101_D.pdf', 'S-101_C.pdf', { own: 4, other: 3 }],
+    ['LG12_AP_EG_Grundriss_Index_C.pdf', 'EG_Grundriss_Index_C.pdf', { own: 3, other: 3, isSameSheet: false }],
+    ['EG_Grundriss_Index_B.pdf', 'LG12_AP_EG_Grundriss_Index_C.pdf', { own: 2, other: 3, isSameSheet: false }],
+    ['S-101_D.pdf', 'S-101_C.pdf', { own: 4, other: 3, isSameSheet: true }],
     ['LG12_AP_EG_Grundriss_Index_C.pdf', 'OG_Grundriss_Index_C.pdf', null],
     ['LG12_AP_EG_Grundriss_Index_C.pdf', 'Grundriss_Index_C.pdf', null],
     ['LG12_AP_EG_Grundriss_Index_C.pdf', 'EG_Grundriss_Index_C.dwg', null],

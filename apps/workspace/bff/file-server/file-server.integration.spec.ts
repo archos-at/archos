@@ -1410,28 +1410,60 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
         return documentId!
       }
 
-      it.each(['EG_Grundriss_Index_C.pdf', 'EG_Grundriss_Index_B.pdf'])('makes it the new revision of %s without asking, where that lies, and names both', async (held) => {
+      const answered = async (index: string, documentId: string, folderId?: string | null) =>
+        (await service.keepServerFiles(ANNA, projectId, { paths: [`${FROM}/LG12_AP_EG_Grundriss_Index_${index}.pdf`], documentId, folderId }, REQUEST())).files
+
+      it.each(['EG_Grundriss_Index_C.pdf', 'EG_Grundriss_Index_B.pdf', 'LG12_AP_EG_Grundriss_Index_B.pdf', 'LG12_AP_EG_Grundriss_Index_C.pdf'])('asks before it becomes the new revision of %s, and files nothing', async (held) => {
         const documentId = await heldByHand(held, 'vom Büro hochgeladen')
-        expect(await say('C', 'ask')).toMatchObject([{ status: 'new_version', name: 'LG12_AP_EG_Grundriss_Index_C.pdf', filedIn: { folderId: null, isNew: false }, follows: { documentId, name: held } }])
-        expect(await documentsNow()).toHaveLength(2)
-        expect(await foldersNow()).toEqual([])
+        expect(await say('C', 'ask')).toMatchObject([{ status: 'name_taken', documentId: null, conflict: { existingDocumentId: documentId, existingName: held, samePlan: true } }])
+        expect(await documentsNow()).toHaveLength(1)
       })
 
-      it('files it as the later state of that plan, where that plan lies, and tells of the next index from then on', async () => {
-        await heldByHand('EG_Grundriss_Index_C.pdf', 'vom Büro hochgeladen')
-        const [filed] = await say('C', 'replace')
-        expect(filed).toMatchObject({ status: 'new_version', name: 'LG12_AP_EG_Grundriss_Index_C.pdf' })
-        expect(await folderOf(filed.documentId)).toBeNull()
+      it.each([undefined, 'replace', 'keep_both'] as const)('never replaces another discipline’s sheet by itself, told %s, into a folder of its own or not', async (sameName) => {
+        const services = '/server/2024_017 Lindengasse/Haustechnik/LG12_HKLS_EG_Grundriss_Index_C.pdf'
+        const architects = await heldByHand('EG_Grundriss_Index_C.pdf', 'Grundriss der Architektin')
+        programs.at(-1)!.write(`${LINDENGASSE}/Haustechnik/LG12_HKLS_EG_Grundriss_Index_C.pdf`, 'Heizung, Lüftung, Sanitär')
+        const [filed] = (await service.keepServerFiles(ANNA, projectId, { paths: [services], sameName, folderId: sameName ? await newFolder('HKLS') : undefined }, REQUEST())).files
+        expect(filed).toMatchObject({ status: 'kept', reason: expect.stringContaining(architects) })
+        expect(filed.follows).toBeUndefined()
         expect(await documentsNow()).toHaveLength(2)
+      })
+
+      it('files it as the later state of the plan the person named, where that lies, and tells of the next index from then on', async () => {
+        const documentId = await heldByHand('EG_Grundriss_Index_C.pdf', 'vom Büro hochgeladen')
+        const [filed] = await answered('C', documentId)
+        expect(filed).toMatchObject({ status: 'new_version', name: 'LG12_AP_EG_Grundriss_Index_C.pdf', filedIn: { folderId: null, isNew: false }, follows: { documentId, name: 'EG_Grundriss_Index_C.pdf' } })
+        expect(await documentsNow()).toHaveLength(2)
+        expect(await foldersNow()).toEqual([])
         expect(await say('C', 'ask')).toMatchObject([{ status: 'already_there', documentId: filed.documentId }])
         programs.at(-1)!.write(`${LINDENGASSE}/04_Ausführung/Pläne/LG12_AP_EG_Grundriss_Index_D.pdf`, 'Index D', '2027-01-04T08:00:00.000Z')
         expect((await originNow(ANNA, filed.documentId!)).standing).toMatchObject({ likely: { path: `${FROM}/LG12_AP_EG_Grundriss_Index_D.pdf`, newer: true } })
       })
 
-      it('lays it beside when told to, and says so', async () => {
-        await heldByHand('EG_Grundriss_Index_C.pdf', 'vom Büro hochgeladen')
-        expect(await say('C', 'keep_both')).toMatchObject([{ status: 'kept', reason: expect.stringContaining('EG_Grundriss_Index_C.pdf') }])
-        expect(await documentsNow()).toHaveLength(2)
+      it('remembers that both were kept: neither the same file nor its next index asks again', async () => {
+        await heldByHand('EG_Grundriss_Index_B.pdf', 'vom Büro hochgeladen')
+        const [beside] = await say('B', 'keep_both')
+        expect(beside.status).toBe('kept')
+        expect(await say('B', 'ask')).toMatchObject([{ status: 'already_there', documentId: beside.documentId }])
+        await allChecked()
+        expect(await say('C', 'ask')).toMatchObject([{ status: 'kept' }])
+      })
+
+      it('copies many without replacing one, and in the background only what the person said of each', async () => {
+        const runs = asRequests(await import('./keep-runs/service'), ({ organizationId, userId }, run) => withTenant({ organizationId, userId }, run))
+        const job = await import('./keep-runs/job')
+        const documentId = await heldByHand('EG_Grundriss_Index_B.pdf', 'vom Büro hochgeladen')
+        const path = `${FROM}/LG12_AP_EG_Grundriss_Index_C.pdf`
+        const ended = async (id: string) => {
+          while (!(await job.runKeepServerFilesSlice(ANNA, { runId: id, requester: { userId: ANNA.userId, email: ANNA.email } })).done);
+          return (await runs.getKeepRun(ANNA, projectId, id, 0)).files
+        }
+        const asking = await runs.startKeepRun(ANNA, projectId, { paths: [path], sameName: 'ask' })
+        expect(await ended(asking.id)).toMatchObject([{ status: 'name_taken', conflict: { existingDocumentId: documentId, samePlan: true } }])
+        await runs.continueKeepRun(ANNA, projectId, asking.id, { choices: [{ path, choice: 'replace' }] })
+        expect(await ended(asking.id)).toMatchObject([{ status: 'new_version', follows: { documentId } }])
+        const replacing = await runs.startKeepRun(ANNA, projectId, { folder: FROM, sameName: 'replace' })
+        for (const file of await ended(replacing.id)) expect(file).toMatchObject({ status: 'kept' })
       })
 
       it('knows the same content for the same plan, and leaves an earlier index and another sheet alone', async () => {
@@ -1670,7 +1702,7 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       program.write(`${LINDENGASSE}/04_Ausführung/Details/D_1.pdf`, 'Detail')
       const { keeperOf } = await import('./keep-service')
       const whole = await withTenant(ANNA, () => keeperOf(ANNA, projectId, undefined, '/server/2024_017 Lindengasse/04_Ausführung'))
-      expect((await withTenant(ANNA, () => whole('/server/2024_017 Lindengasse/04_Ausführung/Details/D_1.pdf', 'ask'))).filedIn).toMatchObject({ path: '02 Ausführungsplanung/Details', isNew: true })
+      expect((await withTenant(ANNA, () => whole({ path: '/server/2024_017 Lindengasse/04_Ausführung/Details/D_1.pdf' }, 'ask'))).filedIn).toMatchObject({ path: '02 Ausführungsplanung/Details', isNew: true })
       const [beside, below] = await keep(ANNA, `${from}/AP_2.pdf`, `${from}/alt/AP_0.pdf`)
       expect(beside.filedIn).toEqual({ folderId: planning, path: '02 Ausführungsplanung', isNew: false })
       expect(below.filedIn).toMatchObject({ path: '02 Ausführungsplanung/alt', isNew: true })
@@ -1906,7 +1938,7 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(await originNow(ANNA, kept!)).toMatchObject({ origin: { path: `${LINDENGASSE}/Protokoll 14.pdf` }, standing: null, away: true })
     })
 
-    it('is told of the later index and of what is merely called alike, wherever they lie and whatever else their names say', async () => {
+    it('is told of the later index of the very same name, and shown what is merely called alike, wherever they lie and whatever else their names say', async () => {
       const { program } = await linked()
       const at = (name: string) => `/server/2024_017 Lindengasse/04_Ausführung/${name}`
       const write = (name: string, modified: string) => program.write(`${LINDENGASSE}/04_Ausführung/${name}`, name, modified)
@@ -1919,10 +1951,11 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
         origin: null,
         standing: null,
         alike: [
-          { path: at('LG12_AP_EG_Grundriss_Index_D.pdf'), modified: '2026-12-20T08:00:00.000Z', newer: true },
+          { path: at('LG12_AP_EG_Grundriss_Index_D.pdf'), modified: '2026-12-20T08:00:00.000Z', newer: false },
           { path: at('LG12_AP_EG_Grundriss_Index_C.pdf'), modified: '2026-12-19T08:00:00.000Z', newer: false },
         ],
       })
+      expect((await originNow(ANNA, await uploaded('LG12_AP_EG_Grundriss_Index_A.pdf', 'A'))).alike?.[0]).toEqual({ path: at('LG12_AP_EG_Grundriss_Index_D.pdf'), modified: '2026-12-20T08:00:00.000Z', newer: true })
       expect((await originNow(ANNA, await uploaded('EG_Elektro.pdf', 'E'))).alike).toEqual([{ path: at('LG12_ELT_EG_Elektroplan.pdf'), modified: '2026-12-01T08:00:00.000Z', newer: false }])
       expect(await originNow(ANNA, await uploaded('Lageplan.pdf', 'L'))).toEqual({ origin: null, standing: null })
     })

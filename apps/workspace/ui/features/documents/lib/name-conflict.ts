@@ -66,7 +66,7 @@ export function uploadConflictRow(file: { key: string; path: string; name: strin
     ...file,
     existingName: nameWithoutMarkdownEnding(conflict.existingName),
     within: 'folder',
-    choice: conflict.samePlan && !conflict.choices ? 'replace' : 'keep_both',
+    choice: 'keep_both',
     keepBothAs: conflict.suggestedName,
     ...(conflict.choices ? { choices: conflict.choices } : {}),
     ...(conflict.samePlan ? { samePlan: true } : {}),

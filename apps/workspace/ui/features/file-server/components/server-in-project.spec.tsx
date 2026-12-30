@@ -549,14 +549,38 @@ describe('in a folder of the server', () => {
     await waitFor(() => expect(api.fileIntoProject).toHaveBeenCalledExactlyOnceWith(PROJECT, { paths: [EG], sameName: 'ask', folderId: 'f-permit' }))
   })
 
-  it('says which plan of the project the copy follows now, and takes it back', async () => {
-    api.fileIntoProject.mockResolvedValue({ files: [kept(EG, { status: 'new_version', name: 'EG.pdf', follows: { documentId: 'document-7', name: 'Grundriss_EG_Index_C.pdf' } })] })
+  const similar = { name: 'EG.pdf', existingName: 'Grundriss_EG_Index_C.pdf', existingDocumentId: 'document-7', suggestedName: 'EG.pdf', samePlan: true }
+
+  it('keeps both where the project has a file of a similar name, unless the person says otherwise', async () => {
+    api.fileIntoProject.mockImplementation((_project: string, { sameName }: { sameName: string }) =>
+      Promise.resolve({ files: [sameName === 'ask' ? { ...kept(EG), status: 'name_taken', documentId: null, conflict: similar } : kept(EG)] })
+    )
+    browse(AT)
+    await screen.findByTestId('server-entries')
+    await chooses(rowOf(EG), 'Copy into the project')
+    const question = await screen.findByRole('dialog')
+    expect(within(question).getByRole('radio', { name: 'Keep both' })).toBeChecked()
+    await userEvent.click(within(question).getByTestId('name-conflict-confirm'))
+    await waitFor(() => expect(api.fileIntoProject).toHaveBeenLastCalledWith(PROJECT, { paths: [EG], sameName: 'keep_both' }))
+    expect(api.fileIntoProject).toHaveBeenCalledTimes(2)
+  })
+
+  it('names the one document the copy shall follow, says so, and takes it back', async () => {
+    api.fileIntoProject.mockImplementation((_project: string, { documentId }: { documentId?: string }) =>
+      Promise.resolve({
+        files: [documentId ? kept(EG, { status: 'new_version', name: 'EG.pdf', follows: { documentId, name: 'Grundriss_EG_Index_C.pdf' } }) : { ...kept(EG), status: 'name_taken', documentId: null, conflict: similar }],
+      })
+    )
     bin.startDocumentBinRun.mockResolvedValue({ id: 'run', status: 'binned', binned: ['document-1'] })
     browse(AT)
     await screen.findByTestId('server-entries')
     await chooses(rowOf(EG), 'Copy into the project')
+    const question = await screen.findByRole('dialog')
+    await userEvent.click(within(question).getByRole('radio', { name: 'New revision' }))
+    await userEvent.click(within(question).getByTestId('name-conflict-confirm'))
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('EG.pdf is now the new revision of “Grundriss_EG_Index_C.pdf” in the project.', expect.anything()))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(api.fileIntoProject).toHaveBeenLastCalledWith(PROJECT, { paths: [EG], documentId: 'document-7' })
+    expect(api.fileIntoProject).toHaveBeenCalledTimes(2)
     const { action } = vi.mocked(toast.success).mock.calls[0][1] as { action: { label: string; onClick: () => void } }
     act(() => action.onClick())
     await waitFor(() => expect(bin.startDocumentBinRun).toHaveBeenCalledExactlyOnceWith(['document-1']))

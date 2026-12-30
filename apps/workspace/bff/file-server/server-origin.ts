@@ -68,11 +68,11 @@ async function alikeOn(session: AuthorizedSession, { filename }: Document, proje
   const ranked = files
     .map((file) => {
       const same = samePlan(lastNameOf(file.path), filename)
-      return { file, ahead: same ? same.own - same.other : 0 }
+      return { file, ahead: same ? same.own - same.other : 0, isSameSheet: same?.isSameSheet ?? false }
     })
     .filter(({ ahead }) => ahead >= 0)
     .toSorted((one, other) => other.ahead - one.ahead || other.file.modified.getTime() - one.file.modified.getTime())
-  const alike = ranked.slice(0, ALIKE_AT_MOST).map(({ file, ahead }, at) => ({ path: pathOf(file.place), modified: file.modified.toISOString(), newer: at === 0 && ahead > 0 }))
+  const alike = ranked.slice(0, ALIKE_AT_MOST).map(({ file, ahead, isSameSheet }, at) => ({ path: pathOf(file.place), modified: file.modified.toISOString(), newer: at === 0 && ahead > 0 && isSameSheet }))
   return alike.length > 0 ? { alike } : {}
 }
 

@@ -20,6 +20,7 @@ export type SameName = (typeof SAME_NAME)[number]
 
 export interface KeepItem {
   path: string
+  documentId?: string
   sameName?: SameName
 }
 
@@ -27,7 +28,7 @@ export const STOPPED_BY_PERSON = 'by_person'
 
 const intoFolder = {
   folderId: z.uuid().nullish().describe('The folder of the project the new copies go into, null for its top level. With `folder`, it stands for that folder of the server, and the folders in it are made below. Left out, each goes into the folder that matches its place on the server.'),
-  sameName: z.enum(SAME_NAME).optional().describe('Where another file of that name is in the folder, or the project holds the same plan under another name: `keep_both` files this one beside it and is what happens unasked, `replace` makes it the next version, `ask` files nothing and answers `name_taken`, for the continuation of the run to settle.'),
+  sameName: z.enum(SAME_NAME).optional().describe('Where another file of that name is in the folder: `keep_both` files this one beside it and is what happens unasked, `replace` makes it the next version, `ask` files nothing and answers `name_taken`, for the continuation of the run to settle. What the project holds under a similar name is never replaced by this: `ask` asks, else both stay.'),
 }
 
 export const startKeepRunSchema = z
