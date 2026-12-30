@@ -188,6 +188,7 @@ export const organization = {
       title: 'You cannot manage people here',
       description:
         'Managing people and roles needs the “Manage people and roles” permission. An organization admin can grant it.',
+      askNamed: 'People and roles are managed here by {names}. Ask there if somebody should join or get another role.',
     },
   },
   customRoles: {
@@ -327,7 +328,7 @@ export const organization = {
     label: 'Standing instructions',
     placeholder:
       'e.g. Lead with the verdict, then the reasoning. Assume Vienna when no federal state is named. Always append a list of deficiencies to a review.',
-    hint: 'Standing preferences on form, focus and workflow. They never override {productName}’s own rules and never supply a normative value — an OIB requirement comes from the guideline, never from this box.',
+    hint: 'For the form, focus and order of answers. {productName} always takes rules and their values from the guideline, never from this box.',
     remaining: '{used} of {max} characters',
     overCap: '{over} characters over. Shorten the text before saving.',
     save: 'Save instructions',
@@ -422,6 +423,7 @@ export const organization = {
     title: 'You need admin access',
     description:
       'Only organization admins can manage the organization. Ask an admin if you need access.',
+    askNamed: 'Only people who manage the office see this page. If you need access, ask {names}.',
   },
   models: {
     title: 'Models in use',
