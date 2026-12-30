@@ -2837,7 +2837,7 @@
     "}",
     "Conflict2 = {",
     "  choices?: (\"keep_both\" | \"replace\" | \"skip\")[]; existingDocumentId: string; existingName: string;",
-    "  folderId: string | null; name: string; reason: \"name_conflict\"; suggestedName: string;",
+    "  folderId: string | null; name: string; reason: \"name_conflict\"; samePlan?: boolean; suggestedName: string;",
     "}"
   ],
   "document-copy-run-resolve": [
@@ -2860,7 +2860,7 @@
     "}",
     "Conflict2 = {",
     "  choices?: (\"keep_both\" | \"replace\" | \"skip\")[]; existingDocumentId: string; existingName: string;",
-    "  folderId: string | null; name: string; reason: \"name_conflict\"; suggestedName: string;",
+    "  folderId: string | null; name: string; reason: \"name_conflict\"; samePlan?: boolean; suggestedName: string;",
     "}"
   ],
   "document-copy-run-start": [
@@ -2883,7 +2883,7 @@
     "}",
     "Conflict2 = {",
     "  choices?: (\"keep_both\" | \"replace\" | \"skip\")[]; existingDocumentId: string; existingName: string;",
-    "  folderId: string | null; name: string; reason: \"name_conflict\"; suggestedName: string;",
+    "  folderId: string | null; name: string; reason: \"name_conflict\"; samePlan?: boolean; suggestedName: string;",
     "}"
   ],
   "document-copy-run-undo": [
@@ -2906,7 +2906,7 @@
     "}",
     "Conflict2 = {",
     "  choices?: (\"keep_both\" | \"replace\" | \"skip\")[]; existingDocumentId: string; existingName: string;",
-    "  folderId: string | null; name: string; reason: \"name_conflict\"; suggestedName: string;",
+    "  folderId: string | null; name: string; reason: \"name_conflict\"; samePlan?: boolean; suggestedName: string;",
     "}"
   ],
   "document-delete": [
@@ -3319,7 +3319,7 @@
     "Returned = { id: string; kind: \"document\" | \"folder\" }",
     "Conflict2 = {",
     "  choices?: (\"keep_both\" | \"replace\" | \"skip\")[]; existingDocumentId: string; existingName: string;",
-    "  folderId: string | null; name: string; reason: \"name_conflict\"; suggestedName: string;",
+    "  folderId: string | null; name: string; reason: \"name_conflict\"; samePlan?: boolean; suggestedName: string;",
     "}"
   ],
   "document-move-run-resolve": [
@@ -3341,7 +3341,7 @@
     "Returned = { id: string; kind: \"document\" | \"folder\" }",
     "Conflict2 = {",
     "  choices?: (\"keep_both\" | \"replace\" | \"skip\")[]; existingDocumentId: string; existingName: string;",
-    "  folderId: string | null; name: string; reason: \"name_conflict\"; suggestedName: string;",
+    "  folderId: string | null; name: string; reason: \"name_conflict\"; samePlan?: boolean; suggestedName: string;",
     "}"
   ],
   "document-move-run-start": [
@@ -3363,7 +3363,7 @@
     "Returned = { id: string; kind: \"document\" | \"folder\" }",
     "Conflict2 = {",
     "  choices?: (\"keep_both\" | \"replace\" | \"skip\")[]; existingDocumentId: string; existingName: string;",
-    "  folderId: string | null; name: string; reason: \"name_conflict\"; suggestedName: string;",
+    "  folderId: string | null; name: string; reason: \"name_conflict\"; samePlan?: boolean; suggestedName: string;",
     "}"
   ],
   "document-move-run-undo": [
@@ -3385,7 +3385,7 @@
     "Returned = { id: string; kind: \"document\" | \"folder\" }",
     "Conflict2 = {",
     "  choices?: (\"keep_both\" | \"replace\" | \"skip\")[]; existingDocumentId: string; existingName: string;",
-    "  folderId: string | null; name: string; reason: \"name_conflict\"; suggestedName: string;",
+    "  folderId: string | null; name: string; reason: \"name_conflict\"; samePlan?: boolean; suggestedName: string;",
     "}"
   ],
   "document-name-match": [
@@ -9630,7 +9630,7 @@
   "proposal-apply#Conflict": [
     "Conflict = {",
     "  existingDocumentId: string; existingName: string; folderId: string | null; name: string;",
-    "  reason: \"name_conflict\"; suggestedName: string;",
+    "  reason: \"name_conflict\"; samePlan?: boolean; suggestedName: string;",
     "}"
   ],
   "proposal-apply#Input": [
@@ -9741,7 +9741,7 @@
   "proposal-dismiss#Conflict": [
     "Conflict = {",
     "  existingDocumentId: string; existingName: string; folderId: string | null; name: string;",
-    "  reason: \"name_conflict\"; suggestedName: string;",
+    "  reason: \"name_conflict\"; samePlan?: boolean; suggestedName: string;",
     "}"
   ],
   "proposal-dismiss#Input": [
@@ -9849,7 +9849,7 @@
   "proposal-get#Conflict": [
     "Conflict = {",
     "  existingDocumentId: string; existingName: string; folderId: string | null; name: string;",
-    "  reason: \"name_conflict\"; suggestedName: string;",
+    "  reason: \"name_conflict\"; samePlan?: boolean; suggestedName: string;",
     "}"
   ],
   "proposal-get#Input": [
@@ -9961,7 +9961,7 @@
   "proposal-list#Conflict": [
     "Conflict = {",
     "  existingDocumentId: string; existingName: string; folderId: string | null; name: string;",
-    "  reason: \"name_conflict\"; suggestedName: string;",
+    "  reason: \"name_conflict\"; samePlan?: boolean; suggestedName: string;",
     "}"
   ],
   "proposal-list#Input": [
@@ -10594,7 +10594,7 @@
     "}",
     "Conflict = {",
     "  choices?: (\"keep_both\" | \"replace\" | \"skip\")[]; existingDocumentId: string; existingName: string;",
-    "  folderId: string | null; name: string; reason: \"name_conflict\"; suggestedName: string;",
+    "  folderId: string | null; name: string; reason: \"name_conflict\"; samePlan?: boolean; suggestedName: string;",
     "}",
     "FiledIn = { folderId: string | null; isNew: boolean; path: string }"
   ],
@@ -10615,7 +10615,7 @@
     "}",
     "Conflict = {",
     "  choices?: (\"keep_both\" | \"replace\" | \"skip\")[]; existingDocumentId: string; existingName: string;",
-    "  folderId: string | null; name: string; reason: \"name_conflict\"; suggestedName: string;",
+    "  folderId: string | null; name: string; reason: \"name_conflict\"; samePlan?: boolean; suggestedName: string;",
     "}",
     "FiledIn = { folderId: string | null; isNew: boolean; path: string }"
   ],
@@ -10633,7 +10633,7 @@
     "}",
     "Conflict = {",
     "  choices?: (\"keep_both\" | \"replace\" | \"skip\")[]; existingDocumentId: string; existingName: string;",
-    "  folderId: string | null; name: string; reason: \"name_conflict\"; suggestedName: string;",
+    "  folderId: string | null; name: string; reason: \"name_conflict\"; samePlan?: boolean; suggestedName: string;",
     "}",
     "FiledIn = { folderId: string | null; isNew: boolean; path: string }"
   ],
@@ -10651,7 +10651,7 @@
     "}",
     "Conflict = {",
     "  choices?: (\"keep_both\" | \"replace\" | \"skip\")[]; existingDocumentId: string; existingName: string;",
-    "  folderId: string | null; name: string; reason: \"name_conflict\"; suggestedName: string;",
+    "  folderId: string | null; name: string; reason: \"name_conflict\"; samePlan?: boolean; suggestedName: string;",
     "}",
     "FiledIn = { folderId: string | null; isNew: boolean; path: string }"
   ],
@@ -10669,7 +10669,7 @@
     "}",
     "Conflict = {",
     "  choices?: (\"keep_both\" | \"replace\" | \"skip\")[]; existingDocumentId: string; existingName: string;",
-    "  folderId: string | null; name: string; reason: \"name_conflict\"; suggestedName: string;",
+    "  folderId: string | null; name: string; reason: \"name_conflict\"; samePlan?: boolean; suggestedName: string;",
     "}",
     "FiledIn = { folderId: string | null; isNew: boolean; path: string }"
   ],
@@ -10688,7 +10688,7 @@
     "}",
     "Conflict = {",
     "  choices?: (\"keep_both\" | \"replace\" | \"skip\")[]; existingDocumentId: string; existingName: string;",
-    "  folderId: string | null; name: string; reason: \"name_conflict\"; suggestedName: string;",
+    "  folderId: string | null; name: string; reason: \"name_conflict\"; samePlan?: boolean; suggestedName: string;",
     "}",
     "FiledIn = { folderId: string | null; isNew: boolean; path: string }"
   ],

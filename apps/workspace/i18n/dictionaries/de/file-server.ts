@@ -344,7 +344,7 @@ export const fileServer: typeof en.fileServer = {
       person: 'Sie haben das Kopieren angehalten.',
       other: 'Das Kopieren wurde unterbrochen.',
     },
-    taken: '{count, plural, one {Im Projekt liegt eine andere Datei, die so heißt wie eine davon.} other {Im Projekt liegen andere Dateien, die so heißen wie # davon.}}',
+    taken: '{count, plural, one {Eine davon hat das Projekt schon, mit demselben Namen oder als denselben Plan.} other {# davon hat das Projekt schon, mit demselben Namen oder als denselben Plan.}}',
     decide: 'Entscheiden',
     rest: '{count, plural, one {Die letzte kopieren} other {Die übrigen {formatted} kopieren}}',
     again: '{count, plural, one {Eine noch einmal versuchen} other {{formatted} noch einmal versuchen}}',
@@ -421,7 +421,7 @@ export const fileServer: typeof en.fileServer = {
       top: 'In der obersten Ebene des Projekts.',
       several: 'In {count} Ordnern, wie auf dem Server.',
     },
-    serverUnchanged: 'Auf dem Server hat sich nichts geändert.',
+    serverUnchanged: 'Auf dem Server hat sich nichts geändert. Kommt dort ein neuerer Stand, sagt es Ihnen die Ablage.',
     sameAs: '{count, plural, one {Dieselbe Datei lag schon im Projekt, als „{name}“.} other {# davon lagen schon unter anderem Namen im Projekt.}}',
     otherFolder: 'Anderer Ordner …',
     keepElsewhere: 'In einen anderen Ordner kopieren …',
@@ -433,8 +433,14 @@ export const fileServer: typeof en.fileServer = {
     folderFarTooMany: 'In „{name}“ liegen mehr als {formatted} Dateien, auf einmal lassen sich bis zu {most} kopieren. Öffnen Sie ihn und kopieren Sie die Ordner darin nacheinander.',
     alike: {
       title: 'In den Ordner „{folder}“?',
-      description: 'Er hat dieselbe Nummer wie „{name}“ auf dem Server. Ihre Wahl gilt ab jetzt immer.',
-      new: 'Neuer Ordner „{name}“',
+      because: {
+        name: 'Er heißt ähnlich wie „{name}“ auf dem Server. Ihre Wahl gilt ab jetzt immer.',
+        number: 'Er hat dieselbe Nummer wie „{name}“ auf dem Server. Ihre Wahl gilt ab jetzt immer.',
+      },
+      none: 'Neuen Ordner „{folder}“ anlegen?',
+      noneDescription: 'Im Projekt passt noch kein Ordner zu „{name}“ auf dem Server. Ihre Wahl gilt ab jetzt immer.',
+      new: 'Neuer Ordner',
+      make: 'Ordner anlegen',
       existing: 'Diesen Ordner nehmen',
     },
     heavy: {
@@ -513,7 +519,7 @@ export const fileServer: typeof en.fileServer = {
     unlinkFailed: 'Der Ordner gehört noch zum Projekt. Bitte versuchen Sie es noch einmal.',
   },
   outdated: {
-    line: '{count, plural, one {Auf dem Büroserver liegt ein neuerer Stand von {name}.} other {Auf dem Büroserver liegen neuere Stände von # Kopien.}}',
+    line: '{count, plural, one {Auf dem Büroserver liegt ein neuerer Stand von {name}, vom {modified}.} other {Auf dem Büroserver liegen neuere Stände von # Kopien, zum Beispiel {next}.}}',
     lineNext: 'Auf dem Büroserver liegt {next}, der nächste Index von {name}.',
     open: 'Aktualisieren',
     title: 'Kopien aktualisieren',

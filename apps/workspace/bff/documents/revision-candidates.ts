@@ -52,7 +52,7 @@ async function narrowedRows(
   return [...byId.values()]
 }
 
-async function isReplaced(row: RevisionSeriesRow): Promise<boolean> {
+export async function isReplaced(row: RevisionSeriesRow): Promise<boolean> {
   const ref = collectionFileRef(row)
   const names = ref ? await readRevisionLinkNames(ref) : null
   return Boolean(names?.supersededBy)

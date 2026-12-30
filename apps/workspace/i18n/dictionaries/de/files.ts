@@ -1214,6 +1214,15 @@ export const files: typeof en.files = {
     copyFailed: 'Nicht kopiert',
     copyAria: '{count, plural, one {Den Pfad kopieren} other {Alle # Pfade kopieren, einen je Zeile}}',
     choiceFor: 'Was mit „{name}“ geschieht',
+    samePlan: {
+      replace: 'Neue Fassung',
+      keepBoth: 'Daneben legen',
+      beside: 'Liegt dann neben „{name}“ im Projekt.',
+      title: '{count, plural, one {Im Projekt liegt schon ein Stand dieser Datei} other {Im Projekt liegen schon Stände von # dieser Dateien}}',
+      description: 'Er heißt dort etwas anders. Wählen Sie, ob die Kopie seine neue Fassung wird oder daneben liegt.',
+      mixedTitle: 'Das Projekt hat {count} dieser Dateien schon',
+      mixedDescription: 'Sie heißen gleich, oder ein Stand davon liegt unter anderem Namen dort. Wählen Sie für jede, was geschieht; ersetzt wird nichts ohne Sie.',
+    },
     keepBothAs: 'Beide behalten, diese als „{name}“',
     outcome: {
       uploadReplace: 'Wird neue Fassung von „{name}“; die bisherige bleibt lesbar.',

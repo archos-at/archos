@@ -1200,6 +1200,15 @@ export const files = {
     copyFailed: 'Not copied',
     copyAria: '{count, plural, one {Copy the path} other {Copy all # paths, one per line}}',
     choiceFor: 'What happens to “{name}”',
+    samePlan: {
+      replace: 'New revision',
+      keepBoth: 'Put beside it',
+      beside: 'Then lies beside “{name}” in the project.',
+      title: '{count, plural, one {The project already has a state of this file} other {The project already has states of # of these files}}',
+      description: 'It has a slightly different name there. Choose whether the copy becomes its new revision or lies beside it.',
+      mixedTitle: 'The project already has {count} of these files',
+      mixedDescription: 'They have the same name, or a state of them lies there under another one. Choose for each what happens; nothing is replaced without your say.',
+    },
     keepBothAs: 'Keep both, this one as “{name}”',
     outcome: {
       uploadReplace: 'Becomes a new revision of “{name}”; the previous one stays readable.',

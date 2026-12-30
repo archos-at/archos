@@ -27,6 +27,8 @@ import { askIn, followingFolders, FolderMoved } from './follow-folder'
 import { keptBefore, noteSeen, pathKeyOf, recordKept, releaseHold, renewHold, takeHold } from './kept-repository'
 import { keepTopic, wake } from './live'
 import { folded, joined, lastNameOf, mountPath, parentOf, placeOf, spelled, type MountPlace } from './mount'
+import { samePlan } from './next-index'
+import { planConflict, planInProject } from './plan-in-project'
 import { asLogged, requireMounted, requireReachable, type Mounted } from './reach'
 import { isAsKept } from './standing'
 import { fetchFile, fileAt, type SentFile } from './transfer'
@@ -121,6 +123,13 @@ async function sameContentInProject({ session, projectId }: Keeping, sent: SentF
   return { named: named.find(({ contentHash }) => contentHash === hash) ?? null, otherwise: alike[0] ?? null }
 }
 
+const isOneState = (name: string, other: string): boolean => {
+  const same = samePlan(name, other)
+  return same !== null && same.own === same.other
+}
+
+const besidePlan = (filename: string): string => `The project also has this plan as “${filename}”. Both are there now, side by side. Tell the person, and which of them is meant.`
+
 /** The next index of a sheet has a name of its own and keeps it, as a sheet uploaded by hand does. */
 const isAnotherName = ({ kept, document }: Known, { name }: SentFile): boolean => ![document.filename, ...(kept ? [lastNameOf(kept.path)] : [])].some((known) => folded(known) === folded(name))
 
@@ -212,13 +221,27 @@ async function keepHeld(keeping: Keeping, asked: MountPlace<Mounted>, pathKey: s
       await remember(named.id, null)
       return said('already_there', named.id, named.filename, 'The same file was already in the project.')
     }
+    if (otherwise && isOneState(sent.name, otherwise.filename)) {
+      await remember(otherwise.id, null)
+      return said('already_there', otherwise.id, otherwise.filename, `The project already has this plan, with the same content, as “${otherwise.filename}”.`)
+    }
+    const into = keeping.folderId === undefined ? await keeping.places.look(place) : { folderId: keeping.folderId, isNew: false }
+    const plan = await planInProject(session, projectId, sent.name, into.isNew ? undefined : into.folderId)
+    const conflict = plan && (await planConflict(session, projectId, plan, sent.name))
+    if (conflict && keeping.sameName === 'ask') return { status: 'name_taken', documentId: null, name: sent.name, conflict }
+    if (plan && keeping.sameName === 'replace' && !conflict?.choices) {
+      const sameFilename = folded(plan.row.filename) === folded(sent.name)
+      const result = await upload(keeping, sent, { folderId: plan.row.folderId, ...(sameFilename ? { onConflict: { replaces: plan.row.id } } : { revisionOf: plan.row.id, onConflict: 'keep_both' }) })
+      await remember(result.documentId, result.versionId ?? null)
+      return said('new_version', result.documentId, result.filename)
+    }
     const filed = await fileNew(keeping, place, sent, `file-server:${pathKey}:${earlier[0]?.documentId ?? 'first'}`)
     if ('conflict' in filed) return { status: 'name_taken', documentId: null, name: sent.name, conflict: filed.conflict }
     const { result, filedIn, reason } = filed
     await remember(result.documentId, result.versionId ?? null)
     if (result.unchanged || result.replaced) return said(result.unchanged ? 'already_there' : 'new_version', result.documentId, result.filename, reason)
     return {
-      ...said('kept', result.documentId, result.filename, reason),
+      ...said('kept', result.documentId, result.filename, reason ?? (plan ? besidePlan(plan.row.filename) : undefined)),
       ...(filedIn ? { filedIn } : {}),
       ...(otherwise ? { sameAs: { documentId: otherwise.id, name: otherwise.filename } } : {}),
     }
