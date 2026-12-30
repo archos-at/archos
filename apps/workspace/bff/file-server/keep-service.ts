@@ -298,9 +298,10 @@ export async function keepServerFiles(session: AuthorizedSession, projectId: str
 export async function keeperOf(session: AuthorizedSession, projectId: string, folderId: string | null | undefined, wholeFolder: string | null = null): Promise<(item: KeepItem, otherwise: KeepRequest['sameName']) => Promise<KeptFile>> {
   const mounted = await requireMounted(session, projectId)
   await requireFolderWrite(session, projectId, [folderId ?? null])
-  const place = folderId !== undefined && wholeFolder !== null ? placeOf(wholeFolder, mounted) : null
-  const meant: MeantFolder | undefined = place && place !== 'root' ? { place, folderId: folderId ?? null } : undefined
-  const together = { session, projectId, folderId: meant ? undefined : folderId, places: filingPlaces(session, projectId, { meant, keepsFolders: wholeFolder !== null }), listings: new Map() }
+  const place = wholeFolder === null ? null : placeOf(wholeFolder, mounted)
+  const whole = wholeFolder === null ? null : { depth: place && place !== 'root' ? place.below.split('/').filter(Boolean).length : 0 }
+  const meant: MeantFolder | undefined = folderId !== undefined && place && place !== 'root' ? { place, folderId: folderId ?? null } : undefined
+  const together = { session, projectId, folderId: meant ? undefined : folderId, places: filingPlaces(session, projectId, { meant, whole }), listings: new Map() }
   return ({ path, sameName, documentId = null }, otherwise) => keepOne({ ...together, documentId, sameName: sameName ?? otherwise }, path)
 }
 
