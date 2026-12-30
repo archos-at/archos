@@ -81,7 +81,7 @@ function servers(method: string, asLink = false): Response | Promise<Response> {
 }
 
 const HELD: ReadonlyMap<string, FolderToLink[]> = new Map([
-  ['', SHARED_FOLDERS.map((shared) => ({ ...shared, likely: [{ projectId: PROJECT.id, projectName: PROJECT.name, score: 0.3 }] }))],
+  ['', SHARED_FOLDERS.map((shared) => ({ ...shared, likely: [{ projectId: PROJECT.id, projectName: PROJECT.name, score: 0.3, because: 'name' as const, sure: false }] }))],
   ['Projekte', PROJECT_FOLDERS],
   ['Archiv', ARCHIVE_FOLDERS],
 ])
@@ -96,7 +96,7 @@ function toLink(serverId: string, path: string): Response {
   const folders = (isBusyOffice(office.state) && path === 'Projekte' ? MANY_FOLDERS : (HELD.get(path) ?? inside(path)))
     .filter((folder) => path !== '' || names.has(folder.name))
     .map((folder) => (office.state === 'no-projects' ? { ...folder, likely: [] } : folder))
-  return json({ serverId, serverName: server.name, path, complete: true, folders })
+  return json({ serverId, serverName: server.name, path, missing: [], complete: true, folders })
 }
 
 const cannotBeLinked = (folder: string): boolean => office.state === 'link-error' && folder.includes('Mühlgasse')

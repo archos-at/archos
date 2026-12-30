@@ -519,6 +519,29 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(await list(['Personal'])).toMatchObject({ missing: ['Personal'], complete: true })
     })
 
+    it('lists the projects that lie in years and archives, without opening one after the other', async () => {
+      const { program, serverId } = await connected()
+      const old = await newProject('2019-004 Seestadt')
+      for (const path of ['2024/021 Kogler', '2024/022 Zubau', 'Archiv/2019/004 Seestadt', 'Archiv/2018/011 Haslau', 'Vorlagen/Briefe']) program.write(`Projekte/${path}/a.pdf`, 'x')
+      const { folders } = await connection.browseForLinking(ADMIN, serverId, 'Projekte')
+      expect(folders.map(({ folder, holds }) => [folder.slice('Projekte/'.length), holds])).toEqual([
+        ['2024_017 Lindengasse', null],
+        ['2024', 2],
+        ['2024/021 Kogler', null],
+        ['2024/022 Zubau', null],
+        ['Archiv', 2],
+        ['Archiv/2019', 1],
+        ['Archiv/2019/004 Seestadt', null],
+        ['Archiv/2018', 1],
+        ['Archiv/2018/011 Haslau', null],
+        ['Vorlagen', null],
+      ])
+      expect(folders.find(({ name }) => name === '004 Seestadt')?.likely).toMatchObject([{ projectId: old, because: 'number' }])
+      program.answered.length = 0
+      await connection.linkFolder(ADMIN, projectId, { serverId, folder: 'Projekte/2024' })
+      expect((await connection.browseForLinking(ADMIN, serverId, 'Projekte')).folders.map(({ name }) => name), 'what is linked as a whole stands as it is').not.toContain('021 Kogler')
+    })
+
     it('links a folder that is there, once, and only for administrators', async () => {
       const { serverId } = await connected()
       const link = { serverId, folder: LINDENGASSE }

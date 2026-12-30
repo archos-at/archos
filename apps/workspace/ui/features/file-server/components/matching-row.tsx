@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { ArrowRight, ChevronRight, Folder, X } from 'lucide-react'
+import { ArrowRight, ChevronRight, Folder, TriangleAlert, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { ROW_HAIRLINE, ROW_REVEAL } from '@/components/ui/row-hairline'
@@ -10,13 +10,17 @@ import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import type { FileServerView, FolderToLink } from '@/lib/file-server/wire'
 import { CLAUSE_JOIN, formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { useNumberFormats } from '@/hooks/use-number-formats'
 import { lastStep } from '../lib/address'
 import type { LinkFailure } from '../hooks/use-linking'
-import type { ExistingProject, ProjectChoice } from '../lib/matching'
+import { possibleProject, reasonFor, type ExistingProject, type ProjectChoice } from '../lib/matching'
 import { ProjectPicker } from './project-picker'
 
 /** The folder and its project share one line, so that a row reads as one sentence. */
 const ROW = cn(ROW_HAIRLINE, 'group/row grid gap-x-6 gap-y-1 py-2.5 [--row-text:1.875rem] @xl:grid-cols-2 @xl:items-start @3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]')
+
+/** What is said about a project stands under its name, as a folder's facts stand under the folder. */
+const UNDER_PROJECT = 'basis-full -mt-1.5 pb-1.5 pl-[22px] @max-xl:pl-8'
 
 interface FolderSideProps {
   children: ReactNode
@@ -35,7 +39,7 @@ const FolderSide = ({ children, facts }: FolderSideProps): JSX.Element => (
 
 export interface MatchingRowProps {
   folder: FolderToLink
-  /** The shared folder it lies in, where there are several. */
+  /** The folders it lies in. */
   within: string | null
   chosen: ProjectChoice | null
   failed: LinkFailure | undefined
@@ -47,8 +51,12 @@ export interface MatchingRowProps {
 export function MatchingRow({ folder, within, chosen, failed, projects, onChoose, onOpen }: MatchingRowProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { locale } = useLocale()
+  const { count } = useNumberFormats(locale)
+  const possible = chosen || failed ? null : possibleProject(folder)
+  const because = chosen && reasonFor(folder, chosen.id)
   const facts = [
     within,
+    folder.holds !== null && t('matching.holds', { count: folder.holds, formatted: count(folder.holds) }),
     folder.modified && t('matching.changed', { when: formatRelativeTime(folder.modified, locale) }),
   ].filter(Boolean)
   return (
@@ -76,8 +84,22 @@ export function MatchingRow({ folder, within, chosen, failed, projects, onChoose
           <ChevronRight className={cn('text-muted-foreground size-3.5 shrink-0', ROW_REVEAL)} aria-hidden />
         </button>
       </FolderSide>
-      <div className="flex min-w-0 @max-xl:pl-5 @xl:-my-1.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 @max-xl:pl-5 @xl:-my-1.5">
         <ProjectPicker folder={folder} chosen={chosen} projects={projects} onChoose={onChoose} />
+        {possible && (
+          <div className={UNDER_PROJECT}>
+            <Button type="button" variant="inline" className="touch-target text-meta max-w-full min-w-0 text-left [overflow-wrap:anywhere]" onClick={() => onChoose(possible)} data-attr="file-server-project-possible" data-testid="file-server-project-possible">
+              {t('matching.possible', { project: possible.name })}
+            </Button>
+          </div>
+        )}
+        {because && <p className={cn(UNDER_PROJECT, 'text-meta text-muted-foreground')}>{t(`matching.because.${because}`)}</p>}
+        {chosen && folder.holds !== null && (
+          <p role="status" className={cn(UNDER_PROJECT, 'text-meta text-muted-foreground flex items-start gap-1 text-pretty')}>
+            <TriangleAlert className="text-warning mt-0.5 size-3 shrink-0" aria-hidden />
+            {t('matching.holdsAll', { count: folder.holds, formatted: count(folder.holds) })}
+          </p>
+        )}
       </div>
     </li>
   )

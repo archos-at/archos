@@ -1,0 +1,15 @@
+---
+# area: documents
+# date: 2026-12-30
+improvements:
+  - >
+    When you assign folders of your office server to projects, only a folder
+    with the project's own number or exact name is chosen for you, with the
+    reason beside it; a folder that is merely similar is asked about, never
+    ticked.
+  - >
+    Projects sorted into year or archive folders are found where they lie, and
+    one press on Undo takes back everything you just assigned.
+  - >
+    A project without a folder names the folder on the server that looks like
+    its own, and an administrator assigns it there with one press.

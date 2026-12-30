@@ -9,6 +9,7 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import type { FileServer } from '@/lib/db/schema/file-servers'
 import { listProjects, projectsHolding } from '@/lib/projects/service'
 import { resolvePeople } from '@/lib/sharing/directory'
+import { inPool } from '@/lib/utils/in-pool'
 import { ask } from './ask'
 import { openCallsOf } from './call-repository'
 import { CODE_LIFETIME_MS, codeHashOf, LINK_LIFETIME_MS, mintCode } from './credential'
@@ -20,6 +21,7 @@ import { callTopic, serverTopic, tellOffice, wake } from './live'
 import { folded, joined, lastNameOf, parentOf, spelled, stepsOf } from './mount'
 import { linkedFolderOf, mountedIn, requireFileServer, shareOf } from './reach'
 import { lookSoon } from './recognise'
+import { carriesProjectNumber, isYear, sortsProjects } from './project-folders'
 import { currentOffer, openInstaller, withCodeInName } from './release'
 import { deleteLinkToConnect, deleteServer, findServer, insertCode, isConnected, listServers, openLinks } from './server-repository'
 import { FILE_SERVER_LIMITS, fileServerParams, invitationParams, type CodeRequest, type FileServerCode, type FileServersView, type FileServerView, type FoldersToLink, type FolderToLink, type LinkedFolder, type LinkRequest, type OpenInvitation } from './wire'
@@ -150,7 +152,8 @@ function folderToLink(serverId: string, folder: string, facts: { files?: number;
     files: facts.files ?? null,
     modified: facts.modified ?? null,
     linkedTo: links.filter((link) => link.serverId === serverId && folded(link.folder) === folded(folder)).map(({ project }) => ({ projectId: project.id, projectName: project.name })),
-    likely: likelyProjects(lastNameOf(folder), projects),
+    likely: likelyProjects(lastNameOf(folder), projects, stepsOf(parentOf(folder)) ?? []),
+    holds: null,
   }
 }
 
@@ -162,6 +165,49 @@ function placeOnServer(server: FileServer, folder: string): { folder: string } {
   return { folder: joined(share.name, ...steps.slice(1)) }
 }
 
+interface Listing {
+  session: AuthorizedSession
+  server: FileServer
+  sight: Sight
+  signal?: AbortSignal
+  /** How many more folders are looked into for the projects they may hold. */
+  left: number
+}
+
+const LOOKED_INTO_AT_MOST = 24
+const LOOKED_INTO_AT_ONCE = 6
+const LEVELS_OF_SORTING = 3
+const LIKELY_ENOUGH = 0.5
+
+async function foldersIn({ session, server, sight, signal }: Listing, folder: string): Promise<{ folders: FolderToLink[]; unopened: string[]; complete: boolean }> {
+  const { result } = await ask(session, server, { tool: 'list', arguments: { folder, limit: FILE_SERVER_LIMITS.rows }, timeoutMs: LISTING_MS }, signal)
+  const folders = result.entries.filter(({ kind }) => kind === 'folder').map((entry) => folderToLink(server.id, joined(folder, entry.path), entry, sight))
+  return { folders, unopened: result.unopened ?? [], complete: result.next_offset == null }
+}
+
+const mayHoldProjects = ({ name, linkedTo, likely, files }: FolderToLink): boolean =>
+  files !== 0 && linkedTo.length === 0 && !carriesProjectNumber(name) && !likely.some(({ score }) => score >= LIKELY_ENOUGH)
+
+/** An office sorts its projects by year or into an archive. The projects in such a folder are listed right after it, so that nobody has to open one after the other. */
+async function withSortedOut(listing: Listing, folders: readonly FolderToLink[], level = 1): Promise<FolderToLink[]> {
+  const candidates = level > LEVELS_OF_SORTING ? [] : folders.filter(mayHoldProjects).toSorted((one, other) => Number(isYear(other.name)) - Number(isYear(one.name)))
+  const chosen = candidates.slice(0, listing.left)
+  listing.left -= chosen.length
+  const opened = await inPool(chosen, LOOKED_INTO_AT_ONCE, async (sorting) => {
+    const inside = await foldersIn(listing, sorting.folder).catch((error: unknown) => {
+      if (error instanceof ApiError) return null
+      throw error
+    })
+    return inside && sortsProjects(sorting.name, inside.folders.map(({ name }) => name)) ? { sorting, inside: inside.folders } : null
+  })
+  const held = new Map<FolderToLink, FolderToLink[]>()
+  for (const one of opened) if (one) held.set(one.sorting, await withSortedOut(listing, one.inside, level + 1))
+  return folders.flatMap((folder) => {
+    const inside = held.get(folder)
+    return inside ? [{ ...folder, likely: [], holds: inside.filter(({ holds }) => holds === null).length }, ...inside] : [folder]
+  })
+}
+
 export async function browseForLinking(session: AuthorizedSession, serverId: string, path = '', signal?: AbortSignal): Promise<FoldersToLink> {
   requireAdministrator(session)
   const server = await requireServerOf(session, serverId)
@@ -169,11 +215,11 @@ export async function browseForLinking(session: AuthorizedSession, serverId: str
   const about = { serverId, serverName: server.name }
   if (path === '') return { ...about, path: '', folders: server.folders.map(({ name }) => folderToLink(serverId, name, {}, sight)), missing: [], complete: true }
   const { folder } = placeOnServer(server, path)
-  const { result } = await ask(session, server, { tool: 'list', arguments: { folder, limit: FILE_SERVER_LIMITS.rows }, timeoutMs: LISTING_MS }, signal)
-  const folders = result.entries.filter(({ kind }) => kind === 'folder').map((entry) => folderToLink(serverId, joined(folder, entry.path), entry, sight))
+  const listing: Listing = { session, server, sight, signal, left: LOOKED_INTO_AT_MOST }
+  const { folders, unopened, complete } = await foldersIn(listing, folder)
   const listed = new Set(folders.map(({ name }) => name))
-  const missing = (result.unopened ?? []).filter((path) => stepsOf(path, server.platform)?.length === 1 && !listed.has(path))
-  return { ...about, path: folder, folders, missing, complete: result.next_offset == null }
+  const missing = unopened.filter((path) => stepsOf(path, server.platform)?.length === 1 && !listed.has(path))
+  return { ...about, path: folder, folders: carriesProjectNumber(lastNameOf(folder)) ? folders : await withSortedOut(listing, folders), missing, complete }
 }
 
 async function requireLinking(session: AuthorizedSession, projectId: string): Promise<void> {
