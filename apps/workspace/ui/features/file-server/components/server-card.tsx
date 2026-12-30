@@ -16,6 +16,7 @@ import { AskIt } from './ask-it'
 import { DisconnectDialog } from './disconnect-dialog'
 import { RemoveServerDialog } from './remove-server-dialog'
 import { UpdateLine } from './update-line'
+import { WhatIsKept } from './what-is-kept'
 
 export interface ServerCardProps {
   server: FileServerView
@@ -85,6 +86,7 @@ export function ServerCard({ server, onConnect, onDisconnected, onRemoved }: Ser
               <p className="text-meta text-muted-foreground text-pretty">{t('server.readingHere')}</p>
             </>
           )}
+          <WhatIsKept className="mt-1" />
         </div>
         <Button type="button" variant="ghost" size="sm" className="text-muted-foreground absolute top-2.5 right-2.5 max-sm:top-1" onClick={() => setAsking(signedOff ? 'remove' : 'disconnect')} aria-label={t(signedOff ? 'server.removeNamed' : 'server.disconnectNamed', { name })} data-attr="file-server-disconnect" data-testid="file-server-disconnect">
           {t(signedOff ? 'server.remove' : 'server.disconnect')}

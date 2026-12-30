@@ -34,10 +34,8 @@ export async function forgetKeepRun(owner: Owner, runId: string): Promise<boolea
   return gone.length > 0
 }
 
-export async function forgetOldKeepRuns(owner: Owner): Promise<void> {
-  await withTenant({ organizationId: owner.organizationId }, () =>
-    getDb()
-      .delete(fileServerKeepRuns)
-      .where(and(ownIn(owner), inArray(fileServerKeepRuns.status, [...ENDED]), lt(fileServerKeepRuns.updatedAt, sql`now() - make_interval(days => ${KEPT_DAYS})`)))
-  )
-}
+/** Runs inside the platform sweep, over every office. What each run copied stands in its list by name. */
+export const forgetOldKeepRuns = (): Promise<unknown> =>
+  getDb()
+    .delete(fileServerKeepRuns)
+    .where(and(inArray(fileServerKeepRuns.status, [...ENDED]), lt(fileServerKeepRuns.updatedAt, sql`now() - make_interval(days => ${KEPT_DAYS})`)))

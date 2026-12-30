@@ -1,11 +1,13 @@
 'use client'
 
-import { useState, useSyncExternalStore, type JSX, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type JSX, type ReactNode } from 'react'
 import Link from 'next/link'
+import { Check, Mail } from 'lucide-react'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import { readInvitation } from '@/adapters/api/file-server-client'
 import { Logo } from '@/components/brand/logo'
 import { Arrival } from '@/components/motion/height-arrival'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { LoadError } from '@/components/ui/load-error'
 import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
@@ -13,13 +15,15 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { OPERATOR } from '@/lib/brand'
-import type { FileServerInvitation } from '@/lib/file-server/wire'
+import { LINK_USED, type FileServerInvitation } from '@/lib/file-server/wire'
 import { formatAbsoluteTime } from '@/lib/format'
 import { codeInFragment } from '@/shared/navigation/connect-server-href'
 import { useLoaded } from '../hooks/use-loaded'
 import { kindsOffered, likelyServer, type ServerKind } from '../lib/installer'
 import { hostsReached, listed } from '../lib/hosts'
+import { openMail } from '../lib/mail'
 import { OtherWays } from './other-ways'
+import { KeptList } from './what-is-kept'
 
 function onFragment(changed: () => void): () => void {
   window.addEventListener('hashchange', changed)
@@ -68,9 +72,46 @@ function Refused({ incomplete = false }: { incomplete?: boolean }): JSX.Element 
   )
 }
 
+function Done(): JSX.Element {
+  const t = useTranslations(fileServerCopy)
+  return (
+    <Panel>
+      <div className="flex flex-col gap-2" role="status" data-testid="connect-by-link-done">
+        <h1 className={PAGE_TITLE_CLASS}>
+          <Check className="text-success mr-2 inline size-6 align-[-0.15em]" aria-hidden />
+          {t('connect.invited.doneTitle')}
+        </h1>
+        <p className="text-muted-foreground text-sm text-pretty">{t('connect.invited.done')}</p>
+      </div>
+    </Panel>
+  )
+}
+
+const LOOK_AGAIN_AFTER_MS = 30_000
+
+function useOnReturn(look: () => Promise<void>): void {
+  const looked = useRef(0)
+  useEffect(() => {
+    looked.current = Date.now()
+    const returned = (): void => {
+      if (document.visibilityState !== 'visible' || Date.now() - looked.current < LOOK_AGAIN_AFTER_MS) return
+      looked.current = Date.now()
+      void look()
+    }
+    window.addEventListener('focus', returned)
+    document.addEventListener('visibilitychange', returned)
+    return () => {
+      window.removeEventListener('focus', returned)
+      document.removeEventListener('visibilitychange', returned)
+    }
+  }, [look])
+}
+
 function Invited({ code, downloadFailed }: { code: string; downloadFailed: boolean }): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { data, problem, reload } = useLoaded(code, (signal) => readInvitation(code, signal))
+  useOnReturn(reload)
+  if (problem instanceof ApiRequestError && problem.reason === LINK_USED) return <Done />
   if (data) return <Invitation code={code} offer={data} downloadFailed={downloadFailed} />
   if (problem instanceof ApiRequestError && problem.status === 401) return <Refused />
   if (!problem) return <Checking />
@@ -111,6 +152,7 @@ function Invitation({ code, offer, downloadFailed }: { code: string; offer: File
             </p>
           )}
         </Arrival>
+        {lead === 'line' && <HandOn office={organizationName} />}
         {kind && <OtherWays offer={offer} kind={kind} onKind={setKind} code={code} downloadsWithCode downloadFailed={downloadFailed} onTaken={(what) => setOpens(what === 'program')} />}
         <p role="status" className="text-sm text-pretty empty:hidden" data-testid="connect-by-link-said">
           {opens && t('connect.taken.program')}
@@ -121,6 +163,20 @@ function Invitation({ code, offer, downloadFailed }: { code: string; offer: File
       </Panel>
       {kind && <Facts kind={kind} hosts={listed(hostsReached(window.location.origin, offer, kind), locale)} />}
     </>
+  )
+}
+
+function HandOn({ office }: { office: string }): JSX.Element {
+  const t = useTranslations(fileServerCopy)
+  const write = (): void => openMail({ subject: t('connect.invited.handOn.subject', { office }), body: t('connect.invited.handOn.body', { link: window.location.href }) })
+  return (
+    <div className="flex flex-col items-start gap-3" data-testid="connect-by-link-hand-on">
+      <p className="text-sm text-pretty">{t('connect.invited.handOn.hint')}</p>
+      <Button type="button" variant="secondary" onClick={write} data-attr="file-server-hand-on" data-testid="file-server-hand-on">
+        <Mail aria-hidden />
+        {t('connect.invited.handOn.write')}
+      </Button>
+    </div>
   )
 }
 
@@ -141,6 +197,7 @@ function Facts({ kind, hosts }: { kind: ServerKind; hosts: string }): JSX.Elemen
         <Typed>{said(`log.${kind}`)}</Typed>
       </>,
     ],
+    ['keeps', <KeptList key="keeps" />],
     ['network', said(`network.${runs}`, { hosts })],
     ['account', said(`account.${kind}`)],
     [

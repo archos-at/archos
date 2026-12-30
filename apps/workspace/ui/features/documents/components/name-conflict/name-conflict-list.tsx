@@ -62,7 +62,7 @@ export function NameConflictList({ rows, operation, onChoose, disabled = false }
         ) : (
           <span />
         )}
-        <CopyPathsButton paths={rows.map((row) => row.path)} testId="name-conflict-copy" />
+        {(operation !== 'copy' || rows.length > 1) && <CopyPathsButton paths={rows.map((row) => row.path)} testId="name-conflict-copy" />}
       </div>
       <ul className="divide-y">
         {rows.map((row) => (

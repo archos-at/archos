@@ -14,6 +14,7 @@ export const fileServerCodes = pgTable(
     createdBy: text('created_by').notNull(),
     createdAt: at('created_at').notNull().defaultNow(),
     expiresAt: at('expires_at').notNull(),
+    usedAt: at('used_at'),
   },
   (table) => ({ personIdx: index('idx_file_server_codes_person').on(table.organizationId, table.createdBy) })
 )
