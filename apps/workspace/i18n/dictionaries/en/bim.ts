@@ -439,6 +439,7 @@ export const bim = {
       second: 'Click the next point · the first point closes an area · Esc ends',
       firstTouch: 'Tap the first point',
       secondTouch: 'Tap the next point · the first closes an area · Measure ends',
+      takeBack: 'Undo last',
       clear: 'Clear measurements',
       count: '{count} measurements',
       countOne: '1 measurement',

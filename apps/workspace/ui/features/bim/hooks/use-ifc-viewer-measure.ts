@@ -1,6 +1,6 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { MeasureOverlay } from '../lib/measure-overlay'
-import { MEASURE_SNAP_OPTIONS, stepChain, type MeasureAnchor, type MeasureSnapKind } from '../lib/viewer-measure'
+import { MEASURE_SNAP_OPTIONS, measurementId, stepChain, type MeasureAnchor, type MeasureSnapKind } from '../lib/viewer-measure'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
 
@@ -16,7 +16,9 @@ export function useIfcViewerMeasure(viewer: IfcViewerState & IfcViewerFrame) {
     locale,
     measurements,
     measuring,
+    measureUndoNonce,
     onMeasurePendingRef,
+    onMeasureTakenBackRef,
     onMeasureRef,
     overlayLabelsRef,
     overlayRef,
@@ -128,7 +130,27 @@ export function useIfcViewerMeasure(viewer: IfcViewerState & IfcViewerFrame) {
 
   const endMeasureChain = useCallback(() => settleChain(null), [settleChain])
 
+  /** Back by one click: the last point of the chain with its length, or once no chain is open the last measurement. */
+  const takeBackMeasure = useCallback(() => {
+    const chain = chainRef.current
+    if (!chain) {
+      onMeasureTakenBackRef.current?.(null)
+      return
+    }
+    const [before, last] = chain.slice(-2)
+    if (before && last) onMeasureTakenBackRef.current?.(measurementId(before.point, last.point))
+    settleChain(chain.length > 1 ? chain.slice(0, -1) : null)
+  }, [settleChain])
+
+  const undoneRef = useRef(measureUndoNonce)
+  useEffect(() => {
+    if (measureUndoNonce === undoneRef.current) return
+    undoneRef.current = measureUndoNonce
+    takeBackMeasure()
+  }, [measureUndoNonce, takeBackMeasure])
+
   return {
+    takeBackMeasure,
     measureAt,
     seedMeasureCursor,
     placeMeasureAnchor,

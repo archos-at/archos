@@ -443,6 +443,7 @@ export const bim: typeof en.bim = {
       second: 'Nächsten Punkt anklicken · der erste Punkt schließt die Fläche · Esc beendet',
       firstTouch: 'Ersten Punkt antippen',
       secondTouch: 'Nächsten Punkt antippen · der erste schließt die Fläche · „Messen“ beendet',
+      takeBack: 'Letzte zurücknehmen',
       clear: 'Messungen löschen',
       count: '{count} Messungen',
       countOne: '1 Messung',

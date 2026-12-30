@@ -119,6 +119,21 @@ function MeasureBeside({ model, touch }: { model: ModelViewController; touch: bo
             size="sm"
             variant="ghost"
             className="h-7 px-2 text-xs"
+            aria-keyshortcuts="Backspace"
+            data-attr="model-measure-take-back"
+            data-testid="model-measure-take-back"
+            onClick={() => {
+              viewport.measure.takeBack()
+              model.focusViewport()
+            }}
+          >
+            {t('viewer.measure.takeBack')}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs"
             data-attr="model-measure-clear"
             onClick={() => {
               viewport.measure.clear()
