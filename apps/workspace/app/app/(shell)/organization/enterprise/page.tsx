@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { type Metadata } from 'next'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { isOrgAdmin } from '@/lib/authz/organizations'
 import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
@@ -8,6 +9,11 @@ import { organizationCopy } from '@/i18n/namespaces/organization'
 import { OrgWidgets } from '../org-widgets'
 import { OrgReingestFailedCard } from '../org-reingest-failed-card'
 import { noOfficeAccess } from '../no-office-access'
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations(organizationCopy)
+  return { title: t('sections.enterprise.title') }
+}
 
 export default async function OrganizationEnterprisePage(): Promise<JSX.Element> {
   return withPageSession(async (session) => {

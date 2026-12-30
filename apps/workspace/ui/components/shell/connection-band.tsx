@@ -12,7 +12,7 @@ import { SIGN_IN_BESIDE_THE_PAGE } from '@/shared/session/sign-in-beside'
 import { ConnectionPresenceIndicator, type ShownPresence } from './connection-presence-indicator'
 
 const APPEARANCE = {
-  band: 'h-7 justify-center px-4 pointer-coarse:h-11',
+  band: 'h-9 justify-center px-1',
   line: 'h-6 justify-start px-1',
   rail: 'min-h-9 flex-col items-start justify-center gap-2 px-3 py-2.5',
 } as const
@@ -45,7 +45,7 @@ export function ConnectionBand({
         className
       )}
     >
-      <ConnectionPresenceIndicator presence={presence} compact={compact} iconSlot={appearance === 'rail'} />
+      <ConnectionPresenceIndicator presence={presence} compact={compact} label={appearance !== 'rail' && presence === 'offline' ? t('offlineKeepsOpen') : undefined} iconSlot={appearance === 'rail'} />
       {/* While the server does not answer, a way to ask now rather than at the
           next interval. Offline has none: the browser says when the network
           is back, and the page then checks by itself. */}

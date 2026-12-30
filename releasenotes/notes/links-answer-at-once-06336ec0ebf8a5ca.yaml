@@ -1,0 +1,8 @@
+---
+# area: general
+# date: 2026-12-30
+improvements:
+  - >
+    Pages open at once on a slow connection too: a press on a link shows the
+    new page straight away, where the old one used to stand still for up to a
+    second and a half, above all on the phone.
