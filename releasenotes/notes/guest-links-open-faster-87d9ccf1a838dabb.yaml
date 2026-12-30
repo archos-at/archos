@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-12-30
+improvements:
+  - >
+    A guest link to a review and the pages around signing in open
+    faster: they no longer load the rest of the workspace first.
