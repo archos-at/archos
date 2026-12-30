@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useEffect, useState, type CSSProperties, type JSX, type ReactNode } from 'react'
+import { memo, useEffect, useState, type CSSProperties, type JSX, type MouseEventHandler, type ReactNode } from 'react'
 import Image from 'next/image'
 import { useSeenOnce } from '@/hooks/use-seen-once'
 import { isOptimizerEligible } from '@/lib/images/optimizable'
@@ -151,6 +151,7 @@ export interface FileCardProps {
   file: FileItem
   isSelected: boolean
   onSelect: () => void
+  onAuxClick?: MouseEventHandler<HTMLButtonElement>
   locale: string
   match?: { snippet: string; page: number | null; query?: string | null }
   source?: 'project' | 'office' | null
@@ -170,6 +171,7 @@ export const FileCard = memo(function FileCard({
   file,
   isSelected,
   onSelect,
+  onAuxClick,
   locale,
   match,
   source,
@@ -230,6 +232,7 @@ export const FileCard = memo(function FileCard({
         type="button"
         {...roving}
         onClick={onSelect}
+        onAuxClick={onAuxClick}
         aria-current={isSelected && !selection ? 'true' : undefined}
         aria-pressed={selection ? selection.checked : undefined}
         aria-label={ariaLabel}

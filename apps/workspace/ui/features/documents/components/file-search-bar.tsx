@@ -9,6 +9,8 @@ interface FileSearchFieldProps {
   onChange: (value: string) => void
   onSubmit: () => void
   onClear: () => void
+  /** The arrow down leaves the field for the first of what is listed under it. */
+  onStepIn?: () => void
   placeholder: string
   searchLabel: string
   resetLabel: string
@@ -24,6 +26,7 @@ export function FileSearchField({
   onChange,
   onSubmit,
   onClear,
+  onStepIn,
   placeholder,
   searchLabel,
   resetLabel,
@@ -49,6 +52,11 @@ export function FileSearchField({
         clearLabel={resetLabel}
         size={size}
         onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' && onStepIn && !event.defaultPrevented) {
+            event.preventDefault()
+            onStepIn()
+            return
+          }
           if (event.key !== 'Escape' || event.defaultPrevented || value === '') return
           event.preventDefault()
           event.stopPropagation()

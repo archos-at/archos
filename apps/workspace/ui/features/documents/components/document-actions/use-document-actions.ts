@@ -11,6 +11,8 @@ import { pagesCopy } from '@/i18n/namespaces/pages'
 import { DOCUMENT_SCOPE_COPY, type DocumentScope } from './document-scope'
 import { formatDate } from '@/lib/format'
 import { startDocumentDownload } from '@/lib/documents/download'
+import { printFile } from '@/lib/documents/print'
+import { documentFileUrl } from '@/lib/documents/urls'
 import { downloadFetched } from '@/lib/browser-download'
 import { changeDocuments, notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import { composeDocumentName, documentDisplayName, type NamedDocument, nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
@@ -68,6 +70,7 @@ export interface DocumentActions {
   remove: () => Promise<boolean>
   download: () => Promise<void>
   downloadPdf: () => Promise<void>
+  print: () => Promise<void>
   reingest: () => Promise<string | null>
   cancel: () => Promise<boolean>
   isMoving: boolean
@@ -92,10 +95,12 @@ function removal(erases: boolean, documentId: string): [string, RequestInit] {
   return erases ? [document, { method: 'DELETE' }] : [`${document}/bin`, { method: 'POST' }]
 }
 
+const pageRenditionUrl = (documentId: string): string => `/api/documents/${encodeURIComponent(documentId)}/page/rendition`
+
 /** A page leaves the workspace as its reader sees it; how it is stored is nobody's file format. */
 async function downloadPage(documentId: string, name: string): Promise<boolean> {
   await typedTextSaved(documentId).catch(() => undefined)
-  return (await downloadFetched(`/api/documents/${encodeURIComponent(documentId)}/page/rendition`, `${name}.pdf`)).saved
+  return (await downloadFetched(pageRenditionUrl(documentId), `${name}.pdf`)).saved
 }
 
 async function binnedAs(res: Response): Promise<DocumentBinResult | null> {
@@ -244,6 +249,14 @@ export function useDocumentActions({
     }
   }, [document.id, name])
 
+  const print = useCallback(async (): Promise<void> => {
+    const preparing = toast.loading(tFiles('print.preparing', { name }))
+    if (isPage) await typedTextSaved(document.id).catch(() => undefined)
+    const opened = await printFile(isPage ? pageRenditionUrl(document.id) : documentFileUrl(document.id))
+    toast.dismiss(preparing)
+    if (!opened) toast.error(tFiles('print.failed', { name }))
+  }, [document.id, name, isPage, tFiles])
+
   const reingest = useCallback(async (): Promise<string | null> => {
     setIsReingesting(true)
     try {
@@ -382,6 +395,7 @@ export function useDocumentActions({
     remove,
     download,
     downloadPdf,
+    print,
     reingest,
     cancel,
     move,

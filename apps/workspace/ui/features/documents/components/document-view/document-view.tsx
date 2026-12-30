@@ -22,6 +22,8 @@ import { ViewHeader } from './view-header'
 import { ViewPlan } from './view-plan'
 import { useViewRound } from './view-round'
 import { useFileMenu } from './use-file-menu'
+import { usePrintKey } from '../../hooks/use-print-key'
+import { isPrintable } from '../../lib/printable'
 import { ViewDownloadFailure, ViewStatus } from './view-status'
 
 export type { DocumentViewProps } from './document-view-props'
@@ -51,6 +53,7 @@ function VersionView({ placeLabel, cameFrom, steps, onStep, ref, ...props }: Doc
   const round = useViewRound(state)
   const fileMenu = useFileMenu(state, round.menuEntries)
   const { plan, frame, stepBack } = state
+  usePrintKey(root, !state.opensAsPage && isPrintable(state.file) ? () => void state.actions.print() : undefined)
   useImperativeHandle(ref, () => ({ stepBack }), [stepBack])
   return (
     <div

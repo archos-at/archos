@@ -43,12 +43,12 @@ interface UploadProblemAlertProps {
 export function UploadProblemAlert({ message, onDismiss, framed = false }: UploadProblemAlertProps): JSX.Element {
   const t = useTranslations(filesCopy)
   return (
-    <div className={cn(framed ? 'pb-6 lg:pr-10' : 'border-b px-4 py-3', 'animate-in fade-in-0 duration-base ease-out motion-reduce:animate-none')}>
+    <div className={cn(framed ? 'pb-6 lg:pr-10' : 'border-b px-4 py-3 md:px-8', 'animate-in fade-in-0 duration-base ease-out motion-reduce:animate-none')}>
       <Alert variant="destructive">
         <AlertCircle className="size-4" />
         <AlertTitle>{t('workspace.uploadProblem')}</AlertTitle>
         <AlertDescription>
-          {message}
+          <p className="whitespace-pre-line">{message}</p>
           <UploadAnywayButton className="flex" />
         </AlertDescription>
         <Button

@@ -6,6 +6,7 @@ import { Check, Folder, FolderOpen } from 'lucide-react'
 import { SearchField } from '@/components/ui/search-field'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { namesHold } from '@/lib/search/name-match'
 import { cn } from '@/lib/utils'
 import type { FolderDestination } from '../lib/folder-path-label'
 import { FolderCreateContext, NewFolderButton, NewFolderForm } from './folder-picker-create'
@@ -30,9 +31,8 @@ export function matching(
   destinations: readonly FolderDestination[],
   query: string
 ): readonly FolderDestination[] {
-  const needle = query.trim().toLocaleLowerCase()
-  if (needle === '') return destinations
-  return destinations.filter(({ label }) => label.toLocaleLowerCase().includes(needle))
+  if (query.trim() === '') return destinations
+  return destinations.filter(({ label }) => namesHold([label], query))
 }
 
 export function FolderPickerList({
@@ -76,7 +76,7 @@ export function FolderPickerList({
   }
   const searching = query.trim() !== ''
   const showRoot =
-    !searching || allFiles.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
+    !searching || namesHold([allFiles], query)
 
   return (
     <div className="flex flex-col gap-3" data-testid="folder-picker-body">
