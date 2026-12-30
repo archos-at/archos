@@ -16,9 +16,9 @@ import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import { isKeepRunWorking, STOPPED_BY_PERSON, type KeepRunView } from '@/lib/file-server/keep-runs/types'
 import { useCopyRuns } from '../hooks/use-copy-runs'
 import { useTellCopied } from '../hooks/use-tell-copied'
-import { filesHref, lastStep, stepsBelowMount } from '../lib/address'
+import { lastStep, stepsBelowMount } from '../lib/address'
 import type { CopyRuns as Store } from '../lib/copy-runs'
-import { byStatus, problemWord } from '../lib/keeping'
+import { byStatus, copiedHref, mayUndoAll, newCopies, problemWord } from '../lib/keeping'
 import { takeBack } from '../lib/take-back'
 
 export interface CopyRunsProps {
@@ -95,7 +95,8 @@ function Ended({ projectId, onFiles, run, store }: RunProps & Required<CopyRunsP
   const { say, describe } = useTellCopied()
   const { busy, act } = useAct()
   const conflicts = useNameConflictPrompt()
-  const { kept, new_version: updated } = byStatus(run.files)
+  const { kept: plain, new_version: updated } = byStatus(run.files)
+  const kept = newCopies(run.files)
   const taken = run.files.flatMap(({ path, conflict }) => (conflict ? [uploadConflictRow({ key: path, path: stepsBelowMount(path).join('/'), name: conflict.name }, conflict)] : []))
   const why = whyNot(run)
   const told = say(run.files)
@@ -134,14 +135,14 @@ function Ended({ projectId, onFiles, run, store }: RunProps & Required<CopyRunsP
               {t('run.decide')}
             </SuggestionButton>
           )}
-          {!onFiles && kept.length + updated.length > 0 && (
-            <SuggestionButton variant="secondary" onClick={() => router.push(filesHref(projectId))} data-attr="copy-run-show">
+          {!onFiles && plain.length + updated.length > 0 && (
+            <SuggestionButton variant="secondary" onClick={() => router.push(copiedHref(projectId, run.files, run.folderId))} data-attr="copy-run-show">
               {t('place.show')}
             </SuggestionButton>
           )}
           {kept.length > 0 && (
             <SuggestionButton variant="ghost" disabled={busy} onClick={() => act(undo)} data-attr="copy-run-undo" data-testid="copy-run-undo">
-              {updated.length > 0 ? t('run.undoNew', { count: kept.length, formatted: count(kept.length) }) : t('place.undo')}
+              {!mayUndoAll(run.files) ? t('run.undoNew', { count: kept.length, formatted: count(kept.length) }) : t('place.undo')}
             </SuggestionButton>
           )}
           <Button type="button" variant="ghost" size="icon-sm" className="touch-target size-7" disabled={busy} onClick={() => act(() => store.forget(run.id))} aria-label={t('run.close')} data-attr="copy-run-close" data-testid="copy-run-close">

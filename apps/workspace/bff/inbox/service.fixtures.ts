@@ -80,6 +80,7 @@ export const ALL_TYPES = [
   'file_server.connected_by_link',
   'file_server.away',
   'file_server.read_through',
+  'file_server.newer_state',
   'file_server.folder_requested',
   'file_server.project_folder_linked',
   'decision.confirm_requested',
@@ -138,6 +139,7 @@ export const OPERATIONAL_TYPES = [
   'file_server.connected_by_link',
   'file_server.away',
   'file_server.read_through',
+  'file_server.newer_state',
   'file_server.folder_requested',
   'file_server.project_folder_linked',
 ] as const satisfies readonly InboxItemType[]

@@ -75,6 +75,12 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
     gate: 'operational',
     push: { category: 'office', urgency: 'normal' },
   },
+  'file_server.newer_state': {
+    actionable: false,
+    grouping: 'per-anchor',
+    gate: 'operational',
+    push: { category: 'results', urgency: 'normal' },
+  },
   'file_server.folder_requested': {
     actionable: true,
     grouping: 'per-anchor',

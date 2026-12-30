@@ -91,6 +91,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/upload-batches/repository.ts#forgetEmptyUploadBatch': 'Takes back a batch only while no row at all names it, held ones included. No row leaves.',
   'lib/upload-batches/repository.ts#latestBatchDocumentAt':
     'The upload sweep: when the last row came into an unsealed batch, held or not. A timestamp only.',
+  'lib/file-server/newer-notices.ts#keepersNow':
+    'The sweep for newer states on file servers: only who created a recognised copy. Each then looks through their own session, which applies the reader.',
 }
 
 const AT_HOME_IN_A_PROJECT =

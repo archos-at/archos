@@ -7,6 +7,7 @@ vi.mock('./client', () => ({ files: { states: vi.fn() } }))
 vi.mock('../documents/repository/lookup', () => ({ findDocumentInOrg: vi.fn() }))
 vi.mock('../documents/shelf-live', () => ({ publishShelfChanged: vi.fn() }))
 vi.mock('../documents/revision-service', () => ({ linkChosenRevision: vi.fn().mockResolvedValue(false) }))
+vi.mock('../documents/revision-link-names', () => ({ refreshRevisionLinkNames: vi.fn().mockResolvedValue(true) }))
 vi.mock('../search/facets-projector', () => ({ projectReadings: vi.fn().mockResolvedValue(1) }))
 vi.mock('../jobs-queue/enqueue', () => ({ enqueueJobIfAbsent: vi.fn().mockResolvedValue(true) }))
 vi.mock('../jobs-queue/repository', () => ({ clearDeadJob: vi.fn().mockResolvedValue(undefined) }))
@@ -18,6 +19,7 @@ vi.mock('./learned-records', () => ({
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { findDocumentInOrg } from '../documents/repository/lookup'
 import { publishShelfChanged } from '../documents/shelf-live'
+import { refreshRevisionLinkNames } from '../documents/revision-link-names'
 import { linkChosenRevision } from '../documents/revision-service'
 import { enqueueJobIfAbsent } from '../jobs-queue/enqueue'
 import { clearDeadJob } from '../jobs-queue/repository'
@@ -81,6 +83,18 @@ describe('reading_settled', () => {
 
     expect(projectReadings).toHaveBeenCalledTimes(2)
     expect(vi.mocked(linkChosenRevision).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(projectReadings).mock.invocationCallOrder[1])
+  })
+
+  it('tells the open pages again once the Fassung is linked, with the links read afresh, so the older sheet leaves the list by itself', async () => {
+    vi.mocked(files.states).mockResolvedValue([filesDocument('doc-1', searchable())])
+    vi.mocked(findDocumentInOrg).mockResolvedValue(makeDocument({ id: 'doc-1', status: 'completed', scope: 'project', projectId: 'proj-1' }))
+    vi.mocked(linkChosenRevision).mockResolvedValueOnce(true)
+
+    await runReadingSettled('org_1', { documentId: 'doc-1' }, ATTEMPT)
+
+    const [linked, reread] = [linkChosenRevision, refreshRevisionLinkNames].map((step) => vi.mocked(step).mock.invocationCallOrder[0])
+    expect(linked).toBeLessThan(reread)
+    expect(reread).toBeLessThan(vi.mocked(publishShelfChanged).mock.invocationCallOrder[1])
   })
 
   it('tells the open pages of the shelf once what the file says is stored, and not before', async () => {

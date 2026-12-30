@@ -132,6 +132,7 @@ export const fileServerKeptFiles = pgTable(
     sha256: text('sha256').notNull(),
     keptBy: text('kept_by').notNull(),
     keptAt: at('kept_at').notNull().defaultNow(),
+    toldNewer: at('told_newer'),
   },
   (table) => ({
     project: foreignKey({ name: 'file_server_kept_files_project_fk', columns: [table.projectId, table.organizationId], foreignColumns: [projects.id, projects.organizationId] }).onDelete('cascade'),

@@ -1,6 +1,7 @@
 import type { ServerEntry } from '@/adapters/api/file-server-client'
 import type { InProject, KeptFile, KeptStatus } from '@/lib/file-server/wire'
-import { lastStep } from './address'
+import { documentFilesHref } from '@/features/documents'
+import { filesFolderHref, filesHref, lastStep } from './address'
 
 export type KeptByStatus = Record<Exclude<KeptStatus, 'name_taken'>, readonly KeptFile[]>
 
@@ -9,21 +10,21 @@ export const byStatus = (files: readonly KeptFile[]): KeptByStatus => {
   return { kept: of('kept'), new_version: of('new_version'), already_there: of('already_there'), failed: of('failed') }
 }
 
-const SENTENCES = [
-  ['kept', 'place.kept'],
-  ['new_version', 'place.keptNewer'],
-  ['already_there', 'place.keptAlready'],
-  ['failed', 'place.keptFailed'],
-] as const satisfies readonly (readonly [keyof KeptByStatus, string])[]
+export const newCopies = (files: readonly KeptFile[]): KeptFile[] => files.filter(({ status, follows }) => status === 'kept' || follows !== undefined)
+export const mayUndoAll = (files: readonly KeptFile[]): boolean => newCopies(files).length > 0 && !files.some(({ status, follows }) => status === 'new_version' && !follows)
 
-export type KeptSentence = (typeof SENTENCES)[number][1]
+export type KeptSentence = 'place.kept' | 'place.keptNext' | 'place.keptNewer' | 'place.keptAlready' | 'place.keptFailed'
 
-export function toldOf(files: readonly KeptFile[], say: (sentence: KeptSentence, about: { count: number; name: string }) => string): string {
-  const parted = byStatus(files)
-  return SENTENCES.flatMap(([status, sentence]) => {
-    const some = parted[status]
-    return some.length > 0 ? [say(sentence, { count: some.length, name: some[0].name })] : []
-  }).join(' ')
+export function toldOf(files: readonly KeptFile[], say: (sentence: KeptSentence, about: { count: number; name: string; older: string }) => string): string {
+  const { kept, new_version: later, already_there: known, failed } = byStatus(files)
+  const parted: [KeptSentence, readonly KeptFile[]][] = [
+    ['place.kept', kept],
+    ['place.keptNext', later.filter(({ follows }) => follows)],
+    ['place.keptNewer', later.filter(({ follows }) => !follows)],
+    ['place.keptAlready', known],
+    ['place.keptFailed', failed],
+  ]
+  return parted.flatMap(([sentence, some]) => (some.length > 0 ? [say(sentence, { count: some.length, name: some[0].name, older: some[0].follows?.name ?? '' })] : [])).join(' ')
 }
 
 export const COPIED_AT_ONCE = 10
@@ -50,7 +51,7 @@ export const isHeavy = ({ files, bytes }: { files: number; bytes: number }): boo
 export type Whereabouts = { at: 'top' } | { at: 'folder' | 'newFolder'; folder: string } | { at: 'several'; count: number }
 
 export function whereaboutsOf(files: readonly KeptFile[], chosen?: string): Whereabouts | null {
-  const kept = byStatus(files).kept
+  const kept = newCopies(files)
   if (kept.length === 0) return null
   if (chosen !== undefined) return { at: 'folder', folder: chosen }
   const places = new Map(kept.flatMap(({ filedIn }) => (filedIn ? [[filedIn.path, filedIn] as const] : [])))
@@ -58,6 +59,14 @@ export function whereaboutsOf(files: readonly KeptFile[], chosen?: string): Wher
   const [only] = places.values()
   if (!only) return null
   return only.folderId === null ? { at: 'top' } : { at: only.isNew ? 'newFolder' : 'folder', folder: only.path }
+}
+
+export function copiedHref(projectId: string, files: readonly KeptFile[], chosen?: string | null): string {
+  const there = files.flatMap(({ documentId }) => documentId ?? [])
+  if (there.length === 1) return documentFilesHref(projectId, there[0])
+  const folders = chosen === undefined ? new Set(files.flatMap(({ filedIn }) => (filedIn ? [filedIn.folderId] : []))) : new Set([chosen])
+  const [only] = folders
+  return folders.size === 1 && only ? filesFolderHref(projectId, only) : filesHref(projectId)
 }
 
 const PROBLEMS = {

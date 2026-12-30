@@ -187,7 +187,7 @@ function browse({ path, name_contains: words, depth = 1, offset = 0, limit = 200
 
 const destinationOf = (folder: string): FilingPlace => {
   const name = folder.split('/').at(-1) ?? ''
-  if (office.state === 'folder-alike') return { folderId: null, path: '04_Ausführung/Pläne', isNew: true, startsTree: true, alike: { folderId: 'f-plans', path: '02 Ausführungsplanung', because: 'name' } }
+  if (office.state === 'folder-alike') return { folderId: null, path: '02 Pläne', isNew: true, startsTree: true, alike: { folderId: 'f-plans', path: '02 Ausführungsplanung' } }
   if (office.state === 'folder-new-tree') return { folderId: null, path: '04_Ausführung/Pläne', isNew: true, startsTree: true }
   const known = FOLDERS.find((one) => one.name === name.replace(/^\d+ /, ''))
   return known ? { folderId: known.id, path: known.name, isNew: false } : folder.split('/').length > 3 ? { folderId: null, path: name, isNew: true } : { folderId: null, path: '', isNew: false }
@@ -205,10 +205,10 @@ const newer = (): NewerOnServer[] =>
 
 const binRun = (documentIds: string[]): Partial<DocumentBinRunView> => ({ id: 'bin-run', status: 'binned', total: documentIds.length, done: documentIds.length, binned: documentIds, refused: [], restored: [], restoreFailed: [], restorableUntil: null, subpages: 0, folders: { binned: [], refused: [], restored: [], restoreFailed: [] } })
 
-function keep(paths: readonly string[], folderId?: string | null, sameName?: string): Promise<Response> {
+function keep(paths: readonly string[], folderId?: string | null): Promise<Response> {
   const files = paths.map((path, at): KeptFile => {
     const name = path.split('/').at(-1) ?? path
-    if (office.state === 'folder-same-plan' && sameName === 'ask') return { path, status: 'name_taken', documentId: null, name, conflict: { reason: 'name_conflict', name, folderId: null, existingDocumentId: 'document-1', existingName: name.split('_').slice(1).join('_'), suggestedName: name, samePlan: true } }
+    if (office.state === 'folder-same-plan') return { path, status: 'new_version', documentId: `document-${at}`, name, filedIn: { folderId: 'f-plans', path: '02 Ausführungsplanung', isNew: false }, follows: { documentId: 'document-old', name: name.split('_').slice(1).join('_') } }
     if (office.state === 'keep-some' && at % 3 === 2) return { path, status: 'failed', documentId: null, name, reason: 'too large', problem: 'too_large' }
     return { path, status: office.state === 'keep-some' && at % 3 === 1 ? 'new_version' : 'kept', documentId: `document-${at}`, name, ...(folderId === undefined ? { filedIn: { ...destinationOf(path.slice(0, path.lastIndexOf('/'))), folderId: 'f-new' } } : {}) }
   })
@@ -293,7 +293,7 @@ export function answer({ pathname, searchParams }: URL, method: string, body: un
   if (act === 'folders') return method === 'GET' ? json({ folders: office.folders }) : link(projectId, method, body as LinkFolderRequest)
   if (act === 'folders/request') return json({ asked: true })
   if (act === 'files/browse') return browse(body as Parameters<typeof browse>[0])
-  if (act === 'files/keep') return keep((body as { paths: string[] }).paths, (body as { folderId?: string | null }).folderId, (body as { sameName?: string }).sameName)
+  if (act === 'files/keep') return keep((body as { paths: string[] }).paths, (body as { folderId?: string | null }).folderId)
   if (act === 'files/destination') return json(destinationOf(searchParams.get('folder') ?? ''))
   if (act === 'files/newer') return json({ documents: newer() })
   return contentOnServer(searchParams.get('path') ?? '')

@@ -192,7 +192,7 @@ export const KEEP_PATHS = 50
 export const KEEP_RUN_MAX = 5000
 export const SAME_NAME = ['keep_both', 'replace', 'ask'] as const
 export const keepRequestSchema = z.object({ paths: z.array(serverPathSchema).min(1).max(KEEP_PATHS), folderId: z.uuid().nullish().describe('The folder of the project a new copy goes into, null for its top level. Left out, it goes into the folder that matches its place on the server, made where the project has none.'), documentId: z.uuid().nullish().describe('Only with one path: the document of the project this file becomes the next version of.'),
-  sameName: z.enum(SAME_NAME).optional().describe('What to do where another file of that name is in the folder, or the project holds the same plan under another name (`conflict.samePlan`): `keep_both` files this one beside it and is what happens unasked, `replace` makes it the next version of that document, `ask` files nothing and answers `name_taken` with the `conflict`.') })
+  sameName: z.enum(SAME_NAME).optional().describe('What to do where another file of that name is in the folder: `keep_both` files this one beside it and is what happens unasked, `replace` makes it the next version of that document, `ask` files nothing and answers `name_taken` with the `conflict`. Where the project holds the same plan under another name, this one becomes its new revision (`follows`), and only `keep_both` files it beside.') })
 export type KeepRequest = z.infer<typeof keepRequestSchema>
 
 export interface FiledIn {
@@ -202,7 +202,7 @@ export interface FiledIn {
 }
 
 export interface FilingPlace extends FiledIn {
-  alike?: { folderId: string; path: string; because: 'name' | 'number' }
+  alike?: { folderId: string; path: string }
   startsTree?: boolean
 }
 
@@ -217,6 +217,7 @@ export interface KeptFile {
   conflict?: NameConflict
   filedIn?: FiledIn
   sameAs?: { documentId: string; name: string }
+  follows?: { documentId: string; name: string }
 }
 export interface KeptFiles {
   files: KeptFile[]
@@ -386,6 +387,8 @@ export interface ServerStanding {
 export interface OriginNow {
   origin: ServerOrigin | null
   standing: ServerStanding | null
+  away?: true
+  alike?: { path: string; modified: string; newer: boolean }[]
 }
 
 export interface OfficeServerHit {

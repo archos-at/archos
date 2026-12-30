@@ -38,22 +38,23 @@ export function shareBeginning(one: string, other: string): boolean {
   return short.length >= LETTERS_THAT_MEAN_A_FOLDER && long.startsWith(short)
 }
 
-export function folderLike<One extends Pick<Folder, 'name'>>(step: string, among: readonly One[]): { folder: One; because: 'name' | 'number' } | null {
-  const named = among.filter(({ name }) => shareBeginning(step, name))
-  if (named.length > 0) return named.length === 1 ? { folder: named[0], because: 'name' } : null
-  const numbered = among.filter(({ name }) => shareNumber(step, name))
-  return numbered.length === 1 ? { folder: numbered[0], because: 'number' } : null
-}
+const onlyOne = <One>(some: readonly One[]): One | null => (some.length === 1 ? some[0] : null)
+
+type FolderMatch = <One extends Pick<Folder, 'name'>>(step: string, among: readonly One[]) => One | null
+
+export const folderNamedOrLike: FolderMatch = (step, among) => folderNamed(step, among) ?? onlyOne(among.filter(({ name }) => shareBeginning(step, name)))
+
+export const folderNumbered: FolderMatch = (step, among) => (among.some(({ name }) => shareBeginning(step, name)) ? null : onlyOne(among.filter(({ name }) => shareNumber(step, name))))
 
 interface Way {
   base: Folder | null
   missing: string[]
 }
 
-export function wayInProject(steps: readonly string[], folders: readonly Folder[], from: Folder | null = null): Way {
+export function wayInProject(steps: readonly string[], folders: readonly Folder[], from: Folder | null = null, match: FolderMatch = folderNamedOrLike): Way {
   let base = from
   for (const [at, step] of steps.entries()) {
-    const next: Folder | null = folderNamed(step, folders.filter(({ parentId }) => (parentId ?? null) === (base?.id ?? null)))
+    const next: Folder | null = match(step, folders.filter(({ parentId }) => (parentId ?? null) === (base?.id ?? null)))
     if (!next) return { base, missing: steps.slice(at) }
     base = next
   }
@@ -64,6 +65,7 @@ const writable = (folder: Folder | null | undefined): folder is Folder => folder
 const existing = ({ id, path }: Folder): FiledIn => ({ folderId: id, path, isNew: false })
 
 export interface FilingPlaces {
+  at: (folderId: string | null) => Promise<FiledIn>
   look: (place: MountPlace<Mounted>) => Promise<FilingPlace>
   /** The same, with the folders that were missing. */
   open: (place: MountPlace<Mounted>) => Promise<FiledIn>
@@ -75,7 +77,7 @@ export interface MeantFolder {
 }
 
 /** Files of the server go where people already put the copies from the same folder, else into the folder of the project that has its name. */
-export function filingPlaces(session: AuthorizedSession, projectId: string, meant?: MeantFolder): FilingPlaces {
+export function filingPlaces(session: AuthorizedSession, projectId: string, { meant, keepsFolders = false }: { meant?: MeantFolder; keepsFolders?: boolean } = {}): FilingPlaces {
   let folders: Promise<ProjectFolderRow[]> | null = null
   let copies: Promise<FileServerKeptFile[]> | null = null
   const foldersNow = () => (folders ??= listProjectFolders(projectId, session))
@@ -97,21 +99,23 @@ export function filingPlaces(session: AuthorizedSession, projectId: string, mean
     const known = await foldersNow()
     if (meant) return wayInProject(steps.slice(meant.place.below.split('/').filter(Boolean).length), known, known.find(({ id }) => id === meant.folderId) ?? null)
     if (steps.length > 0) {
-      const way = wayInProject(steps, known)
+      const way = wayInProject(steps, known, null, folderNamed)
       for (let deep = 1; deep < way.missing.length; deep += 1) {
         const learned = await whereCopiesLie({ mounted, below: joined(...steps.slice(0, -deep), 'file') })
         if (learned) return wayInProject(steps.slice(-deep), known, learned)
       }
-      return way
+      const like = wayInProject(steps, known)
+      if (like.base?.id === way.base?.id || !writable(like.base)) return way
+      return keepsFolders ? like : { base: like.base, missing: [] }
     }
     return { base: folderNamed(lastNameOf(mounted.folder), known.filter(({ parentId }) => !parentId)), missing: [] }
   }
 
   const alikeOf = async ({ base, missing: [first, ...rest] }: Way): Promise<FilingPlace['alike']> => {
     const known = await foldersNow()
-    const like = folderLike(first, known.filter(({ parentId }) => (parentId ?? null) === (base?.id ?? null)))
-    const closest = like && wayInProject(rest, known, like.folder).base
-    return like && writable(closest) ? { folderId: closest.id, path: closest.path, because: like.because } : undefined
+    const like = folderNumbered(first, known.filter(({ parentId }) => (parentId ?? null) === (base?.id ?? null)))
+    const closest = like && wayInProject(rest, known, like).base
+    return like && writable(closest) ? { folderId: closest.id, path: closest.path } : undefined
   }
 
   const hasFoldersNoCopyBrought = async ({ mounted }: MountPlace<Mounted>): Promise<boolean> => {
@@ -147,6 +151,10 @@ export function filingPlaces(session: AuthorizedSession, projectId: string, mean
   }
 
   return {
+    at: async (folderId) => {
+      const folder = (await foldersNow()).find(({ id }) => id === folderId)
+      return folder ? existing(folder) : TOP_LEVEL
+    },
     look,
     open: (place) => {
       const key = JSON.stringify([place.mounted.server.id, place.mounted.folder, folded(parentOf(place.below))])

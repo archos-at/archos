@@ -37,11 +37,13 @@ const inParts = (path: string): JSX.Element[] =>
 const ICONS: Record<ServerStanding['state'], LucideIcon> = { same: Check, newer: History, behind: Check, differs: FileDiff, gone: CircleDashed }
 
 /** Says in one line how a document stands to the file on the office's own server, and leads to where that lies. */
-export function ServerOriginSection({ origin, standing, linked, taking, take, projectId, documentName, mayTake, mayHaveSuccessor, className }: ServerOriginSectionProps): JSX.Element | null {
+export function ServerOriginSection({ origin, standing, away, alike = [], linked, taking, take, projectId, documentName, mayTake, mayHaveSuccessor, className }: ServerOriginSectionProps): JSX.Element | null {
   const t = useTranslations(fileServerCopy)
   const { locale } = useLocale()
-  const asks = linked && mayHaveSuccessor && standing?.state !== 'newer' && !standing?.likely
-  if (!origin && !asks) return null
+  const wonders = linked && mayHaveSuccessor && standing?.state !== 'newer' && !standing?.likely
+  const shownAlike = wonders && !origin ? alike : []
+  const asks = wonders && !away && shownAlike.length === 0
+  if (!origin && !wonders) return null
   const day = (moment: string): string => formatDate(moment, locale)
   const { likely = null } = standing ?? {}
   const state = standing && (standing.state === 'gone' || !likely) ? standing.state : 'known'
@@ -83,6 +85,26 @@ export function ServerOriginSection({ origin, standing, linked, taking, take, pr
                 </>
               )}
             </div>
+          </div>
+        )}
+        {wonders && away && (
+          <p role="status" className="text-muted-foreground p-3 text-pretty" data-testid="server-origin-away">
+            {t('origin.away')}
+          </p>
+        )}
+        {shownAlike.length > 0 && (
+          <div className="flex flex-col items-start gap-1.5 p-3" data-testid="server-origin-alike">
+            <p className="font-medium text-pretty">{t(shownAlike[0].newer ? 'origin.alikeNewer' : 'origin.alike')}</p>
+            {shownAlike.map(({ path, modified }) => (
+              <Link key={path} href={serverHref(projectId, path)} title={path} className={cn('text-muted-foreground hover:text-foreground rounded-inline [overflow-wrap:anywhere] tabular-nums underline-offset-2 hover:underline', FOCUS_RING)} data-attr="server-origin-alike">
+                {t('origin.alikeFile', { name: nameOf(path), modified: day(modified) })}
+              </Link>
+            ))}
+            {shownAlike[0].newer && mayTake && (
+              <BusyButton type="button" size="sm" variant="secondary" className="mt-1" busy={taking} busyLabel={t('origin.taking')} onClick={() => void take(shownAlike[0].path)} data-attr="server-origin-take" data-testid="server-origin-take">
+                {t('origin.takeLikely')}
+              </BusyButton>
+            )}
           </div>
         )}
         {asks && (
