@@ -13060,6 +13060,10 @@
     "de": "Wenn Sie Ihren eigenen KI-Assistenten mit dem Workspace verbinden, schlagen die Einrichtungsschritte jetzt den Servernamen „workspace“ vor. Bereits verbundene Assistenten behalten den von Ihnen vergebenen Namen und müssen nicht geändert werden."
   },
   {
+    "en": "When you copy a file from the office server, ARCHOS asks before it starts a new folder beside your own, and tells you when the project already holds that plan under another name. You decide whether the copy becomes its new revision or lies beside it.",
+    "de": "Wenn Sie eine Datei vom Büroserver kopieren, fragt ARCHOS Sie, bevor es neben Ihrem eigenen Ordner einen neuen anlegt, und informiert Sie, wenn das Projekt diesen Plan bereits unter einem anderen Namen enthält. Sie entscheiden, ob die Kopie als neue Revision übernommen oder daneben abgelegt wird."
+  },
+  {
     "en": "When you copy a folder and choose what happens to a file whose name is taken, the file now stays in the copied folder. Until now it landed beside it, or replaced another file there.",
     "de": "Wenn Sie beim Kopieren eines Ordners festlegen, was mit einer Datei passiert, deren Name bereits vergeben ist, bleibt diese Datei jetzt im kopierten Ordner. Bisher wurde sie daneben abgelegt oder ersetzte dort eine andere Datei."
   },
