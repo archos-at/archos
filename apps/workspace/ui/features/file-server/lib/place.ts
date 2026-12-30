@@ -24,7 +24,8 @@ export function troubleOf(problem: unknown): PlaceTrouble | null {
   return GONE.has(problem.reason) || problem.status === 404 ? 'gone' : 'other'
 }
 
-export const isAway = ({ connected, problem }: LinkedFolder): boolean => !connected || problem !== null
+export const isMissing = ({ connected, problem }: LinkedFolder): boolean => connected && problem === 'missing'
+export const isAway = (folder: LinkedFolder): boolean => !folder.connected || (folder.problem !== null && !isMissing(folder))
 
 export const linkOf = (path: string, folders: readonly LinkedFolder[]): LinkedFolder | null =>
   folders.find((folder) => path === folder.path || path.startsWith(`${folder.path}/`)) ?? null

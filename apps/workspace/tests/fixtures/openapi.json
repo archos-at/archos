@@ -15784,7 +15784,7 @@
       "put": {
         "operationId": "server-folder-link",
         "summary": "Link a folder of the office’s server to a project",
-        "description": "Everybody who may open the project, and the agent for them, can then look into this folder of the office’s server and all below it. `folder` comes from folder-list `view: server-choices`. A project can have several. Only an administrator of the office links. Answers the project’s folders.",
+        "description": "Everybody who may open the project, and the agent for them, can then look into this folder of the office’s server and all below it. `folder` comes from folder-list `view: server-choices`. A project can have several. A folder that is renamed or moved on the server is followed by itself; one shown with the problem `missing` was not found, and `replaces` names it when this folder is the same one. Only an administrator of the office links. Answers the project’s folders.",
         "tags": [
           "folders"
         ],
@@ -15813,6 +15813,11 @@
                     "format": "uuid"
                   },
                   "folder": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "replaces": {
+                    "description": "A linked folder of this project that is not to be found any more, and is this one now: its address and the origin of copied files stay.",
                     "type": "string",
                     "maxLength": 4000
                   }

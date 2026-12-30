@@ -19,9 +19,10 @@ import { contentHashOf } from '@/lib/storage/admission'
 import { getEffectiveMaxUploadBytes } from '@/lib/storage/upload-limit'
 import { inPool } from '@/lib/utils/in-pool'
 import { maxIfcBytesFrom } from '@/shared/config/request-body-limit'
-import { ask, forgetSent } from './ask'
+import { forgetSent } from './ask'
 import { badQuestion, reasonOf, unknownPlace } from './errors'
 import { filingPlaces, type FilingPlaces } from './filing-place'
+import { askIn, followingFolders, FolderMoved } from './follow-folder'
 import { keptBefore, noteSeen, pathKeyOf, recordKept, releaseHold, renewHold, takeHold } from './kept-repository'
 import { keepTopic, wake } from './live'
 import { folded, joined, lastNameOf, mountPath, parentOf, placeOf, spelled, type MountPlace } from './mount'
@@ -58,15 +59,16 @@ function listingOf({ session, request, listings }: Keeping, { mounted, below }: 
   const key = JSON.stringify([mounted.name, parent])
   const known = listings.get(key)
   if (known) return known
-  const asked = ask(
+  const asked = askIn(
     session,
-    mounted.server,
-    { tool: 'list', arguments: { folder: mounted.folder, ...(parent ? { path: parent } : {}), limit: FILE_SERVER_LIMITS.rows }, timeoutMs: LISTING_MS },
+    mounted,
+    { tool: 'list', arguments: { ...(parent ? { path: parent } : {}), limit: FILE_SERVER_LIMITS.rows }, timeoutMs: LISTING_MS },
     request.signal
   )
     .then(({ result }) => result.entries)
     .catch((error: unknown) => {
       if (error instanceof ApiError) return []
+      listings.delete(key)
       throw error
     })
   listings.set(key, asked)
@@ -157,6 +159,7 @@ async function fileNew(keeping: Keeping, place: MountPlace<Mounted>, sent: SentF
 async function stillLinked({ session, projectId }: Keeping, { mounted, below }: MountPlace<Mounted>): Promise<MountPlace<Mounted>> {
   const linked = await requireMounted(session, projectId)
   const same = linked.find(({ server, folder }) => server.id === mounted.server.id && folder === mounted.folder)
+  if (!same && linked.some(({ server, name }) => server.id === mounted.server.id && name === mounted.name)) throw new FolderMoved()
   if (!same) throw unknownPlace(mountPath(mounted.name, below), linked.map(({ name }) => name))
   return { mounted: same, below }
 }
@@ -242,15 +245,18 @@ async function alone<T>(keeping: Keeping, pathKey: string, run: () => Promise<T>
   }
 }
 
-async function keepOne(keeping: Keeping, mounted: readonly Mounted[], path: string): Promise<KeptFile> {
+async function keepOne(keeping: Keeping, path: string): Promise<KeptFile> {
   const failed = (reason: string, problem: string): KeptFile => ({ path, status: 'failed', documentId: null, name: lastNameOf(path), reason, problem })
   if (keeping.request.signal.aborted) return failed('This file was not started, because nobody waited any more.', 'not_started')
   try {
-    const place = fileAt(path, mounted)
-    requireReachable(place.mounted)
-    await assertUploadTypeAllowed(keeping.session, lastNameOf(place.below), keeping.projectId)
-    const pathKey = pathKeyOf(place.mounted.server, joined(place.mounted.folder, place.below))
-    return { path, ...(await alone(keeping, pathKey, () => keepHeld(keeping, place, pathKey))) }
+    const { result } = await followingFolders(keeping.session, keeping.projectId, async (mounted) => {
+      const place = fileAt(path, mounted)
+      requireReachable(place.mounted)
+      await assertUploadTypeAllowed(keeping.session, lastNameOf(place.below), keeping.projectId)
+      const pathKey = pathKeyOf(place.mounted.server, joined(place.mounted.folder, place.below))
+      return alone(keeping, pathKey, () => keepHeld(keeping, place, pathKey))
+    })
+    return { path, ...result }
   } catch (error) {
     if (error instanceof ApiError) return failed(error.message, reasonOf(error))
     console.error('[file-server] a file could not be kept:', error)
@@ -260,10 +266,10 @@ async function keepOne(keeping: Keeping, mounted: readonly Mounted[], path: stri
 
 export async function keepServerFiles(session: AuthorizedSession, projectId: string, { paths, folderId, documentId = null, sameName }: KeepRequest, request: Request): Promise<KeptFiles> {
   if (documentId && paths.length > 1) throw badQuestion('One document has one next version: send `documentId` with a single path.')
-  const mounted = await requireMounted(session, projectId)
+  await requireMounted(session, projectId)
   await requireFolderWrite(session, projectId, [folderId ?? null])
   const keeping: Keeping = { session, projectId, folderId, places: filingPlaces(session, projectId), documentId, sameName, request, listings: new Map() }
-  return { files: await inPool([...new Set(paths)], AT_ONCE, (path) => keepOne(keeping, mounted, path)) }
+  return { files: await inPool([...new Set(paths)], AT_ONCE, (path) => keepOne(keeping, path)) }
 }
 
 export async function filingPlaceFor(session: AuthorizedSession, projectId: string, folder: string): Promise<FiledIn> {

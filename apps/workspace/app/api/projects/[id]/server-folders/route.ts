@@ -2,7 +2,7 @@ import { apiRoute, parseJsonBody } from '@/lib/api/handler'
 import { can } from '@/lib/authz/decide'
 import { linkFolder, unlinkFolder } from '@/lib/file-server/connection-service'
 import { linkedFolders } from '@/lib/file-server/service'
-import { linkRequestSchema, type ProjectFolders } from '@/lib/file-server/wire'
+import { linkFolderRequestSchema, linkRequestSchema, type ProjectFolders } from '@/lib/file-server/wire'
 
 type Params = { id: string }
 
@@ -13,7 +13,7 @@ export const GET = apiRoute<Params>(async ({ session, params }): Promise<Project
   authz: { enforcedBy: 'linkedFolders (file-server flag + requireProjectAccess project:view)' },
 })
 
-export const PUT = apiRoute<Params>(async ({ session, params, request }) => ({ folders: await linkFolder(session, params.id, await parseJsonBody(request, linkRequestSchema), request) }), {
+export const PUT = apiRoute<Params>(async ({ session, params, request }) => ({ folders: await linkFolder(session, params.id, await parseJsonBody(request, linkFolderRequestSchema), request) }), {
   authz: { enforcedBy: 'linkFolder (file-server flag + office administrator + requireProjectAccess project:view)' },
 })
 

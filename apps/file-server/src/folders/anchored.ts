@@ -3,6 +3,7 @@
  * (see LICENSE and NOTICE). Changed: only reads and the one creation this program has, run in a
  * helper process of their own, and files are handed on by identity instead of by descriptor.
  */
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -82,6 +83,19 @@ export function statInPlace(real: string): fs.Stats {
   const name = path.basename(real)
   if (name === '') return fs.lstatSync(real)
   return inDirectory(path.dirname(real), (at) => fs.lstatSync(at(name)))
+}
+
+/** The same for a folder however it is renamed or moved on its disk, and another one for whatever takes its place. Null where the disk does not say when a folder was made: its number alone is given out again. */
+export function folderIdOf(real: string): string | null {
+  const lasting = (stats: fs.BigIntStats): string | null =>
+    stats.isDirectory() && stats.ino > 0n && stats.birthtimeNs > 0n ? createHash('sha256').update(`${stats.ino}:${stats.birthtimeNs}`).digest('hex').slice(0, 32) : null
+  try {
+    const name = path.basename(real)
+    if (name === '') return lasting(fs.lstatSync(real, { bigint: true }))
+    return inDirectory(path.dirname(real), (at) => lasting(fs.lstatSync(at(name), { bigint: true })))
+  } catch {
+    return null
+  }
 }
 
 const READ_FLAGS = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0)

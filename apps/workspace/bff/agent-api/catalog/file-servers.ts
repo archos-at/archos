@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
-import { invitationParams, keepRequestSchema, linkRequestSchema, saveRequestSchema, serverPathSchema } from '@/lib/file-server/wire'
+import { invitationParams, keepRequestSchema, linkFolderRequestSchema, linkRequestSchema, saveRequestSchema, serverPathSchema } from '@/lib/file-server/wire'
 import type { AgentOperation } from '../operation'
 
 const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
@@ -113,11 +113,11 @@ export const fileServerOperations = [
     summary: 'Link a folder of the office’s server to a project',
     description:
       'Everybody who may open the project, and the agent for them, can then look into this folder of the office’s server and all below it. ' +
-      '`folder` comes from folder-list `view: server-choices`. A project can have several. Only an administrator of the office links. Answers the project’s folders.',
+      '`folder` comes from folder-list `view: server-choices`. A project can have several. A folder that is renamed or moved on the server is followed by itself; one shown with the problem `missing` was not found, and `replaces` names it when this folder is the same one. Only an administrator of the office links. Answers the project’s folders.',
     method: 'PUT',
     path: '/api/projects/[id]/server-folders',
     params: projectParams,
-    body: linkRequestSchema,
+    body: linkFolderRequestSchema,
     feature: FEATURE_FLAGS.fileServer,
     sensitivity: 'access',
     examples: [{ params: { id: PROJECT }, body: { serverId: SERVER, folder: 'Projekte/2024_017 Lindengasse' } }],

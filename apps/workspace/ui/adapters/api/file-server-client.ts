@@ -11,6 +11,7 @@ import type {
   KeptFiles,
   LinkedFolders,
   ProjectFolders,
+  LinkFolderRequest,
   LinkRequest,
   NewerOnServer,
   OriginNow,
@@ -87,7 +88,7 @@ export const listFoldersToLink = (serverId: string, path: string, signal?: Abort
 export const listLinkedFolders = (projectId: string, signal?: AbortSignal): Promise<ProjectFolders> =>
   read(`${projectPath(projectId)}/server-folders`, { signal })
 
-export const linkServerFolder = (projectId: string, link: LinkRequest): Promise<LinkedFolders> =>
+export const linkServerFolder = (projectId: string, link: LinkFolderRequest): Promise<LinkedFolders> =>
   read(`${projectPath(projectId)}/server-folders`, { method: 'PUT', body: link })
 
 export const linkServerFolders = (serverId: string, links: readonly FolderLink[]): Promise<LinkedAtOnce> =>

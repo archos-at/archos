@@ -29,7 +29,7 @@ import type { FileServersView } from '@/lib/file-server/wire'
 import { ago, ARCHIVE_FOLDERS, folderToLink, MANY_FOLDERS, openInvitation, PROJECT_FOLDERS, PROJECTS, serverFixture, serversFixture, SHARED_FOLDERS } from '../fixtures'
 import { OfficeFileServers } from './office-file-servers'
 
-const linked = { folder: PROJECT_FOLDERS[0].folder, projectId: PROJECTS[0].id, projectName: PROJECTS[0].name }
+const linked = { folder: PROJECT_FOLDERS[0].folder, projectId: PROJECTS[0].id, projectName: PROJECTS[0].name, missing: false }
 const rowOf = (folder: string): HTMLElement => screen.getAllByTestId('file-server-folder').find((row) => row.dataset.folder === folder)!
 const officeChanged = (): Promise<void> => act(async () => void (await Promise.all(office.changed.map((changed) => changed()))))
 
@@ -276,7 +276,7 @@ describe('a connected server', () => {
 
 describe('matching folders and projects', () => {
   it('takes a folder out of its project only after a second yes', async () => {
-    const other = { folder: PROJECT_FOLDERS[1].folder, projectId: PROJECTS[1].id, projectName: PROJECTS[1].name }
+    const other = { folder: PROJECT_FOLDERS[1].folder, projectId: PROJECTS[1].id, projectName: PROJECTS[1].name, missing: false }
     show(serversFixture(serverFixture({ links: [linked, other] })))
     await userEvent.click(screen.getByTestId('file-server-view-linked'))
     const takeOut = screen.getByRole('button', { name: 'Take 2024_017 Lindengasse out of Wohnhaus Lindengasse' })
@@ -303,7 +303,7 @@ describe('matching folders and projects', () => {
     expect(within(rowOf('Projekte/2025_011 KIGA 1210')).getByTestId('file-server-project-choose')).toHaveTextContent('Choose project')
     const projectName = (id: string): string => PROJECTS.find((project) => project.id === id)!.name
     api.linkServerFolders.mockImplementation((_server: string, links: FolderLink[]) => {
-      api.listFileServers.mockResolvedValue(serversFixture(serverFixture({ links: links.map((link) => ({ ...link, projectName: projectName(link.projectId) })) })))
+      api.listFileServers.mockResolvedValue(serversFixture(serverFixture({ links: links.map((link) => ({ ...link, projectName: projectName(link.projectId), missing: false })) })))
       return Promise.resolve({ linked: links, failed: [] })
     })
     await userEvent.click(all)
@@ -329,7 +329,7 @@ describe('matching folders and projects', () => {
     expect(rowOf('Projekte/2022_041 Lände')).toHaveTextContent('similar name')
     expect(all).toHaveTextContent('Assign 4 folders')
     api.linkServerFolders.mockImplementation((_server: string, links: FolderLink[]) => {
-      api.listFileServers.mockResolvedValue(serversFixture(serverFixture({ links: links.map((link) => ({ ...link, projectName: link.projectId })) })))
+      api.listFileServers.mockResolvedValue(serversFixture(serverFixture({ links: links.map((link) => ({ ...link, projectName: link.projectId, missing: false })) })))
       return Promise.resolve({ linked: links, failed: [] })
     })
     await userEvent.click(all)
