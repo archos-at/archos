@@ -2997,6 +2997,13 @@
       "when": 1798655400000,
       "tag": "0427_file_server_told_newer",
       "breakpoints": true
+    },
+    {
+      "idx": 428,
+      "version": "7",
+      "when": 1798656400000,
+      "tag": "0428_skills_state_no_limits_of_the_code",
+      "breakpoints": true
     }
   ]
 }
