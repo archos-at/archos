@@ -148,7 +148,7 @@ export async function listProjectIssues(
       .select(issueColumns)
       .from(projectIssues)
       .where(issuesOf(organizationId, projectIds, filter))
-      .orderBy(sql`${projectIssues.dueOn} ASC NULLS LAST`, desc(projectIssues.number), asc(projectIssues.id))
+      .orderBy(sql`${projectIssues.closedAt} DESC NULLS FIRST`, sql`${projectIssues.dueOn} ASC NULLS LAST`, desc(projectIssues.number), asc(projectIssues.id))
       .limit(MAX_OPEN_PROJECT_ISSUES)
   )
   return rows.map(inProject)

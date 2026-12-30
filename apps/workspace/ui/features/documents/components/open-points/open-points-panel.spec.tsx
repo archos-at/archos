@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn() }) }))
 vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
 const nav = vi.hoisted(() => ({ params: new URLSearchParams(), replace: vi.fn() }))
 vi.mock('next/navigation', () => ({
@@ -297,8 +297,103 @@ describe('OpenPointsPanel', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/projects/proj_1/issues/i1/replies', expect.objectContaining({ body: JSON.stringify({ body: 'Die zum Hof.' }) }))
 
     await user.click(screen.getByTestId('issue-resolve'))
-    expect(await screen.findByTestId('issue-reopen')).toBeInTheDocument()
+    await vi.waitFor(() => expect(screen.queryByTestId('issue-dialog')).not.toBeInTheDocument())
     expect(fetchMock).toHaveBeenCalledWith('/api/projects/proj_1/issues/i1', expect.objectContaining({ body: JSON.stringify({ status: 'resolved', expectedStatus: 'open' }) }))
+
+    const [announced, options] = vi.mocked(toast).mock.calls.at(-1)!
+    expect(announced).toBe('Point resolved.')
+    ;(options!.action as unknown as { onClick: () => void }).onClick()
+    await vi.waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith('/api/projects/proj_1/issues/i1', expect.objectContaining({ body: JSON.stringify({ status: 'open', expectedStatus: 'resolved' }) }))
+    )
+  })
+
+  const openIssue = async (issue: Record<string, unknown>, canChange = true) => {
+    let body = String(issue.body)
+    fetchMock.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') {
+        const sent = JSON.parse(String(init.body)) as { body?: string; status?: string }
+        body = sent.body ?? body
+        return answer({ issue: { ...issue, body, status: sent.status ?? issue.status } })
+      }
+      if (path.endsWith('/issues/i1')) return answer({ issue, canChange, replies: [], answer: null, answerWithheld: false, chat: null })
+      return answer(path.includes('/assignees') ? { people: [], nextCursor: null } : { marks: [], issues: [issue], nextCursor: null })
+    })
+    const user = userEvent.setup()
+    show({ marks: [], issues: [issue as never], nextCursor: null })
+    await user.click(screen.getByTestId('issue-row'))
+    await screen.findByTestId('issue-body')
+    return user
+  }
+
+  it('corrects the wording of a point in its dialog, and asks before unsaved words are lost', async () => {
+    const user = await openIssue(ISSUE)
+    await user.click(screen.getByRole('button', { name: 'Edit text' }))
+    const field = screen.getByTestId('issue-body-field')
+    expect(field).toHaveValue('Fluchtweg zu lang')
+    await user.clear(field)
+    expect(screen.getByTestId('issue-body-save')).toBeDisabled()
+    await user.type(field, 'Fluchtweg um 3 m kürzen')
+    await user.keyboard('{Escape}')
+    await user.click(await screen.findByRole('button', { name: 'Keep editing' }))
+    await user.click(screen.getByTestId('issue-body-save'))
+
+    expect(await screen.findByTestId('issue-body')).toHaveTextContent('Fluchtweg um 3 m kürzen')
+    expect(fetchMock).toHaveBeenCalledWith('/api/projects/proj_1/issues/i1', expect.objectContaining({ body: JSON.stringify({ body: 'Fluchtweg um 3 m kürzen', expectedStatus: 'open' }) }))
+    await user.keyboard('{Escape}')
+    await vi.waitFor(() => expect(screen.queryByTestId('issue-dialog')).not.toBeInTheDocument())
+  })
+
+  it.each([
+    ['a reader who may not change it', ISSUE, false],
+    ['a closed one', { ...ISSUE, status: 'resolved', closedAt: ISSUE.createdAt, closedByName: 'Bert' }, true],
+  ])('offers no new wording to %s', async (_case, issue, canChange) => {
+    await openIssue(issue, canChange)
+    expect(screen.queryByTestId('issue-body-edit')).not.toBeInTheDocument()
+  })
+
+  it('finds the closed ones again, says who closed them and when, and exports no list of open points from them', async () => {
+    const closed = { ...ISSUE, status: 'resolved' as const, dueOn: '2026-01-05', closedAt: '2026-12-22T10:00:00.000Z', closedByName: 'Bert' }
+    fetchMock.mockImplementation(async (path: string) => answer(path.includes('status=closed') ? { marks: [], issues: [closed], nextCursor: null } : PAGE))
+    const user = userEvent.setup()
+    show()
+    await user.click(screen.getByTestId('open-points-due-overdue'))
+    await user.click(screen.getByTestId('open-points-closed'))
+
+    expect(await screen.findByTestId('issue-row')).toHaveTextContent('Resolved by Bert on Dec 22, 2026')
+    expect(screen.getByTestId('issue-row')).not.toHaveTextContent('overdue')
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/issues?projectId=proj_1&status=closed', { method: 'GET' })
+    expect(screen.queryByTestId('open-points-export')).not.toBeInTheDocument()
+
+    await user.click(screen.getByTestId('open-points-all'))
+    expect(await screen.findAllByTestId('open-point-row')).toHaveLength(3)
+    expect(screen.getByTestId('open-points-export')).toBeInTheDocument()
+  })
+
+  it('keeps showing the chosen filter when a point is brought back after the filter changed', async () => {
+    const user = await openIssue(ISSUE)
+    await user.click(screen.getByTestId('issue-dismiss'))
+    await vi.waitFor(() => expect(screen.queryByTestId('issue-dialog')).not.toBeInTheDocument())
+    await user.click(screen.getByTestId('open-points-closed'))
+    fetchMock.mockClear()
+    const [announced, options] = vi.mocked(toast).mock.calls.at(-1)!
+    expect(announced).toBe('Point dismissed.')
+    ;(options!.action as unknown as { onClick: () => void }).onClick()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/issues?projectId=proj_1&status=closed', { method: 'GET' })
+  })
+
+  it('opens on the closed ones from a kept link', async () => {
+    nav.params = new URLSearchParams('status=closed')
+    fetchMock.mockImplementation(async () => answer({ marks: [], nextCursor: null }))
+    show(null)
+    expect(await screen.findByText('Nothing closed yet')).toBeInTheDocument()
+  })
+
+  it('says since when a point is overdue, from a chat and on a document', () => {
+    show({ marks: [mark({ dueOn: '2025-03-04' })], issues: [{ ...ISSUE, dueOn: '2025-03-05' }], nextCursor: null })
+    expect(screen.getByTestId('issue-row')).toHaveTextContent(/overdue since .*5.*2025/)
+    expect(screen.getByTestId('open-point-row')).toHaveTextContent(/overdue since .*4.*2025/)
   })
 
   it('does not call it all clear while decisions wait', () => {

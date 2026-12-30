@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils'
 import { useInboxList } from '../hooks/use-inbox'
 import { useInboxKeys } from '../hooks/use-inbox-keys'
 import { finishesAtSource, useInboxMoves } from '../hooks/use-inbox-moves'
+import { ISSUE_CLIENT, type InboxIssueClient } from '../hooks/use-inbox-issue'
 import { MARK_CLIENT, type InboxMarkClient } from '../hooks/use-mark-answer'
 import { useSteadyInbox } from '../hooks/use-steady-inbox'
 import { useWaitingOn } from '../hooks/use-waiting-on'
@@ -49,9 +50,10 @@ export interface InboxWorkspaceProps {
   offer?: ReactNode
   rules?: ReactNode
   markClient?: InboxMarkClient
+  issueClient?: InboxIssueClient
 }
 
-export function InboxWorkspace({ viewerId = null, offer = null, rules = null, markClient = MARK_CLIENT }: InboxWorkspaceProps): JSX.Element {
+export function InboxWorkspace({ viewerId = null, offer = null, rules = null, markClient = MARK_CLIENT, issueClient = ISSUE_CLIENT }: InboxWorkspaceProps): JSX.Element {
   const t = useTranslations(collaborationCopy)
   const router = useRouter()
   const pathname = usePathname() ?? '/app/inbox'
@@ -71,8 +73,8 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
   const deskRead = !deskLoading && !requests.error && (shelf !== null || !news.error)
   const steady = useSteadyInbox({ requests, news, arriving: uploads ?? NO_UPLOADS }, { ready: deskRead, onScreen: !(onePane && openId) })
   const arriving = steady.arriving
-  const requestMoves = useInboxMoves(requests, markClient)
-  const newsMoves = useInboxMoves(news, markClient)
+  const requestMoves = useInboxMoves(requests, markClient, issueClient)
+  const newsMoves = useInboxMoves(news, markClient, issueClient)
   const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set())
   const [laterOpen, setLaterOpen] = useState(false)
 
@@ -345,6 +347,7 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
             item={picked}
             viewerId={viewerId}
             markClient={markClient}
+            issueClient={issueClient}
             moves={moves}
             steps={<InboxSteps items={steps} open={picked} onPick={pick} />}
             happened={matter && matter.requests.length > 0 ? matter.news.filter((item) => item.id !== picked.id) : []}
