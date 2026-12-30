@@ -61,9 +61,10 @@ export async function requireMounted(session: AuthorizedSession, projectId: stri
   return mounted
 }
 
-function problemOf({ share }: Mounted): FolderProblem | null {
+function problemOf({ share, missingSince }: Mounted): FolderProblem | null {
   if (share === null) return 'not_shared'
-  return share.problem === null ? null : 'unreachable'
+  if (share.problem !== null) return 'unreachable'
+  return missingSince ? 'missing' : null
 }
 
 export function linkedFolderOf(mounted: Mounted, now = new Date()): LinkedFolder {

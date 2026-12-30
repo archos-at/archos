@@ -52,6 +52,8 @@ export const fileServerLinks = pgTable(
     projectId: uuid('project_id').notNull(),
     serverId: uuid('server_id').notNull(),
     folder: text('folder').notNull(),
+    folderId: text('folder_id'),
+    missingSince: at('missing_since'),
     /** What it is called under `/server/`. */
     name: text('name').notNull(),
     organizationId: text('organization_id').notNull(),

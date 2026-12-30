@@ -185,6 +185,30 @@ describe('among the project’s files', () => {
     expect(await screen.findByTestId('server-folder')).toHaveTextContent('2024_017 Lindengasse')
   })
 
+  it('says that a folder was not found, still opens it, and lets an administrator show where it is now', async () => {
+    const lost = linkedFolder({ problem: 'missing' })
+    const { unmount } = files({ ...PLACE, folders: [lost] })
+    expect(screen.getByTestId('server-folder')).toHaveTextContent('not found on the server any more')
+    expect(screen.getByRole('link', { name: 'Open folder 2024_017 Lindengasse' })).toBeVisible()
+    expect(screen.queryByTestId('server-folder-find')).toBeNull()
+    unmount()
+
+    api.listFileServers.mockResolvedValue(serversFixture(serverFixture()))
+    api.listFoldersToLink.mockImplementation((_server: string, path: string) => Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? PROJECT_FOLDERS : ARCHIVE_FOLDERS, missing: [], complete: true }))
+    api.linkServerFolder.mockResolvedValue({ folders: [linkedFolder({ folder: PROJECT_FOLDERS[1].folder })] })
+    files({ ...ADMIN, folders: [lost] })
+    await userEvent.click(screen.getByTestId('server-folder-find'))
+    expect(await screen.findByRole('dialog', { name: 'Where is “2024_017 Lindengasse” now?' })).toBeVisible()
+    await userEvent.click((await screen.findAllByTestId('server-folder-link-take'))[0])
+    await waitFor(() => expect(api.linkServerFolder).toHaveBeenCalled())
+    expect(api.linkServerFolder.mock.calls[0][1]).toMatchObject({ replaces: lost.folder })
+  })
+
+  it('shows what a folder is called on the server where that is not its name here', () => {
+    files({ ...PLACE, folders: [linkedFolder({ folder: 'Projekte/2024_017 Lindengasse 12' })] })
+    expect(screen.getByTestId('server-folder')).toHaveTextContent('now “2024_017 Lindengasse 12” on the server')
+  })
+
   it('unlinks after a second yes', async () => {
     api.unlinkServerFolder.mockResolvedValue({ folders: [] })
     files(ADMIN)

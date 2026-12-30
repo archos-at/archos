@@ -32,6 +32,7 @@ export class FakeProgram {
   token = ''
   version = '0.1.0'
   knowsFingerprints = true
+  knowsFolders = true
   /** Runs before a call is answered; what it returns is answered instead. */
   before: (call: FileServerCallRequest) => Promise<CallResult | void> = async () => undefined
   sentAs: (bytes: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer> = (bytes) => bytes
@@ -47,6 +48,26 @@ export class FakeProgram {
 
   write(path: string, text: string, modified = '2026-11-20T08:00:00.000Z'): this {
     this.disk.set(path, { bytes: new TextEncoder().encode(text) as Uint8Array<ArrayBuffer>, modified })
+    return this
+  }
+
+  private readonly ids = new Map<string, string>()
+
+  private idOf(folder: string): string {
+    const id = this.ids.get(folder) ?? sha256(Buffer.from(`${this.machine} ${this.ids.size}`)).slice(0, 32)
+    this.ids.set(folder, id)
+    return id
+  }
+
+  rename(from: string, to: string): this {
+    const now = (at: string): string => (at === from || at.startsWith(`${from}/`) ? `${to}${at.slice(from.length)}` : at)
+    const moved = <Value>(entries: Map<string, Value>): void => {
+      const all = [...entries].map(([at, value]) => [now(at), value] as const)
+      entries.clear()
+      for (const [at, value] of all) entries.set(at, value)
+    }
+    moved(this.disk)
+    moved(this.ids)
     return this
   }
 
@@ -129,17 +150,23 @@ export class FakeProgram {
 
   private readonly tools: Record<FileServerCallRequest['name'], (asked: Json, callId: string) => Json | Promise<Json>> = {
     list: (asked) => {
+      if (asked.id !== undefined && this.knowsFolders) {
+        const at = [...this.ids].find(([folder, id]) => id === asked.id && [...this.disk.keys()].some((at) => at.startsWith(`${folder}/`)) && folder.startsWith(`${String(asked.folder)}/`))?.[0]
+        const entries = at ? [{ path: at.slice(String(asked.folder).length + 1), kind: 'folder', id: asked.id }] : []
+        return { entries, total: entries.length, complete: true }
+      }
+      const withId = (path: string) => (asked.with_ids && this.knowsFolders ? { id: this.idOf(below(String(asked.folder), path)) } : {})
       const all = this.inside(String(asked.folder), asked.path)
       const start = asked.path ? `${String(asked.path)}/` : ''
       const wantsFiles = asked.name_contains !== undefined
       const files = all.filter(({ path }) => (wantsFiles ? path.toLowerCase().includes(String(asked.name_contains).toLowerCase()) : !path.slice(start.length).includes('/')))
       const folders = wantsFiles ? [] : [...new Set(all.map(({ path }) => path.slice(start.length)).filter((path) => path.includes('/')).map((path) => path.split('/')[0]))]
       const entries = [
-        ...folders.map((name) => ({ path: `${start}${name}`, kind: 'folder', files: all.filter(({ path }) => path.startsWith(`${start}${name}/`)).length })),
+        ...folders.map((name) => ({ path: `${start}${name}`, kind: 'folder', files: all.filter(({ path }) => path.startsWith(`${start}${name}/`)).length, ...withId(`${start}${name}`) })),
         ...files.map((file) => ({ ...file, kind: 'file' })),
       ]
       const { shown, ...page } = this.page(entries, asked)
-      return { entries: shown, ...page }
+      return { entries: shown, ...withId(String(asked.path ?? '')), ...page }
     },
     glob: (asked) => {
       const pattern = String(asked.pattern)
@@ -156,13 +183,14 @@ export class FakeProgram {
       const { shown, ...page } = this.page(holds.map((file) => ({ ...file, count: 1, pages: [1], ...linesOf(file.path) })), asked)
       return { files: shown, ...page, searched: all.length, without_text: { count: 1, paths: ['Scan 1972.pdf'] }, not_read_yet: { count: 0, paths: [] } }
     },
-    read: (asked) => ({
+    read: (asked) => this.inside(String(asked.folder), undefined) && ({
       files: (asked.paths as string[]).map((path) => {
         const file = this.disk.get(below(String(asked.folder), path))
         return file ? { path, size: file.bytes.length, modified: file.modified, pages: 1, text: [{ page: 1, text: new TextDecoder().decode(file.bytes) }], cut: false } : { path, problem: 'not_found' }
       }),
     }),
     send: async (asked, callId) => {
+      this.inside(String(asked.folder), undefined)
       const { path } = asked
       const file = this.disk.get(below(String(asked.folder), path))
       if (!file) return { path, problem: 'not_found' }

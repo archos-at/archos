@@ -42,7 +42,7 @@ export interface MatchingCardProps {
 export function MatchingCard({ ref, servers, picked, onPick, onChanged }: MatchingCardProps): JSX.Element | null {
   const t = useTranslations(fileServerCopy)
   const server = servers.find(({ id }) => id === picked) ?? servers[0]
-  const supplied = useMemo(() => new Set(servers.flatMap(({ links }) => links.map(({ projectId }) => projectId))), [servers])
+  const supplied = useMemo(() => new Set(servers.flatMap(({ links }) => links.filter(({ missing }) => !missing).map(({ projectId }) => projectId))), [servers])
   if (!server) return null
   return (
     <Card ref={ref} tabIndex={-1} className="outline-none!" data-testid="file-server-matching">

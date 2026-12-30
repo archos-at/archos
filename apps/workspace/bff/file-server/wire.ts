@@ -102,6 +102,7 @@ export type CallResult = z.infer<typeof callResultSchema>
 const page = { offset: count.optional(), limit: z.number().int().min(1).max(FILE_SERVER_LIMITS.rows).optional() }
 const path = z.string().max(PATH_CHARACTERS)
 const day = z.union([z.string().date(), moment])
+const folderId = z.string().max(200)
 const nameOrder = z.enum(['name', 'newest']).optional()
 
 export const toolInputSchemas = {
@@ -111,6 +112,8 @@ export const toolInputSchemas = {
     depth: z.number().int().min(1).max(20).optional(),
     name_contains: z.string().max(400).optional(),
     changed_since: day.optional(),
+    with_ids: z.boolean().optional(),
+    id: folderId.optional(),
     sort: nameOrder,
     ...page,
   }),
@@ -142,7 +145,8 @@ const rows = { total: count, complete: z.boolean(), next_offset: count.nullish()
 
 export const toolResultSchemas = {
   list: z.looseObject({
-    entries: z.array(z.looseObject({ ...located, kind: z.enum(['folder', 'file']), files: count.optional() })),
+    entries: z.array(z.looseObject({ ...located, kind: z.enum(['folder', 'file']), files: count.optional(), id: folderId.optional() })),
+    id: folderId.optional(),
     ...rows,
   }),
   glob: z.looseObject({ files: z.array(z.looseObject(located)), ...rows }),
@@ -208,14 +212,16 @@ export interface SavedFile {
 }
 
 const FOLDER_BYTES = 2000
-export const linkRequestSchema = z.object({
-  serverId: z.uuid(),
-  folder: z.string().max(PATH_CHARACTERS).refine(holdsAName, 'Name a folder.').refine((folder) => new TextEncoder().encode(folder).length <= FOLDER_BYTES, 'The folder’s path is too long.'),
-})
+const linkedFolder = z.string().max(PATH_CHARACTERS).refine(holdsAName, 'Name a folder.').refine((folder) => new TextEncoder().encode(folder).length <= FOLDER_BYTES, 'The folder’s path is too long.')
+export const linkRequestSchema = z.object({ serverId: z.uuid(), folder: linkedFolder })
 export type LinkRequest = z.infer<typeof linkRequestSchema>
+export const linkFolderRequestSchema = linkRequestSchema.extend({
+  replaces: linkedFolder.optional().describe('A linked folder of this project that is not to be found any more, and is this one now: its address and the origin of copied files stay.'),
+})
+export type LinkFolderRequest = z.infer<typeof linkFolderRequestSchema>
 
-/** `unreachable`: the disk or drive behind the shared folder is away. `not_shared`: the office no longer shares it on the server. */
-export type FolderProblem = 'unreachable' | 'not_shared'
+/** `unreachable`: the disk or drive behind the shared folder is away. `not_shared`: the office no longer shares it on the server. `missing`: it is not where it was, nor anywhere else the program looks. */
+export type FolderProblem = 'unreachable' | 'not_shared' | 'missing'
 
 export interface LinkedFolder {
   path: string
@@ -251,7 +257,7 @@ export interface FileServerView {
   folders: SharedFolder[]
   reading: ReadingProgress | null
   update: ServerUpdate | null
-  links: { projectId: string; projectName: string; folder: string }[]
+  links: { projectId: string; projectName: string; folder: string; missing: boolean }[]
 }
 
 export interface FileServerInstaller {

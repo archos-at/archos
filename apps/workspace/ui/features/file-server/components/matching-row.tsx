@@ -117,7 +117,19 @@ export function LinkedRow({ link, told, onUnlink }: LinkedRowProps): JSX.Element
   const above = link.folder.slice(0, -name.length - 1)
   return (
     <li className={ROW} data-testid="file-server-link">
-      <FolderSide facts={told && above && <p className="text-meta text-muted-foreground truncate">{above}</p>}>
+      <FolderSide
+        facts={
+          <>
+            {told && above && <p className="text-meta text-muted-foreground truncate">{above}</p>}
+            {link.missing && (
+              <p className="text-meta text-muted-foreground flex items-start gap-1">
+                <TriangleAlert className="text-warning mt-0.5 size-3 shrink-0" aria-hidden />
+                {t('place.missingShort')}
+              </p>
+            )}
+          </>
+        }
+      >
         <p className="text-name [overflow-wrap:anywhere]">{name}</p>
       </FolderSide>
       <div className="flex min-w-0 items-center gap-2 @max-xl:pl-7.5 @xl:items-start">

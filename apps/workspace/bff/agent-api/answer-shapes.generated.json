@@ -4404,12 +4404,12 @@
     "}",
     "OpenInvitation = { id: string; expiresAt: string; madeBy: string | null }",
     "FileServerView = {",
-    "  id: string; connected: boolean; connectedAt: string; folders: Folder[]; lastSeenAt: string;",
-    "  links: { folder: string; projectId: string; projectName: string }[]; name: string;",
-    "  platform: \"linux\" | \"macos\" | \"windows\"; reading: Reading | null; signedOff: boolean;",
+    "  id: string; connected: boolean; connectedAt: string; folders: Folder[]; lastSeenAt: string; links: Link[];",
+    "  name: string; platform: \"linux\" | \"macos\" | \"windows\"; reading: Reading | null; signedOff: boolean;",
     "  update: ServerUpdate | null; version: string;",
     "}",
     "Folder = { name: string; problem: string | null; saves: boolean }",
+    "Link = { folder: string; missing: boolean; projectId: string; projectName: string }",
     "Reading = { files: number; read: number; waiting: number; withoutText: number }",
     "ServerUpdate = {",
     "  host: string | null; problem: string | null; state: \"by_hand\" | \"coming\" | \"current\" | \"failed\" | \"stuck\";",
@@ -10603,21 +10603,24 @@
     "{ folders: LinkedFolder[] }",
     "LinkedFolder = {",
     "  awaySince: string | null; connected: boolean; folder: string; linkedAt: string; name: string; path: string;",
-    "  problem: \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string; serverName: string;",
+    "  problem: \"missing\" | \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string;",
+    "  serverName: string;",
     "}"
   ],
   "server-folder-unlink": [
     "{ folders: LinkedFolder[] }",
     "LinkedFolder = {",
     "  awaySince: string | null; connected: boolean; folder: string; linkedAt: string; name: string; path: string;",
-    "  problem: \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string; serverName: string;",
+    "  problem: \"missing\" | \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string;",
+    "  serverName: string;",
     "}"
   ],
   "server-folders-get": [
     "{ folders: LinkedFolder[]; mayKeep: boolean }",
     "LinkedFolder = {",
     "  awaySince: string | null; connected: boolean; folder: string; linkedAt: string; name: string; path: string;",
-    "  problem: \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string; serverName: string;",
+    "  problem: \"missing\" | \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string;",
+    "  serverName: string;",
     "}"
   ],
   "session-document-delete": [
