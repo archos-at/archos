@@ -69,6 +69,12 @@ export function retiredMeasuresNamed(text: string): string[] {
   return [...text.matchAll(RETIRED_MEASURES)].map(([name]) => `\`${name}\` is no measure: a door has openingWidth and passageWidth`)
 }
 
+const ROUND_BUDGET = /\bround budget\b|\bbudget is rounds\b|\bnumber of rounds\b|\bcosts? (?:a|one) round\b/gi
+
+export function roundBudgetsClaimed(text: string): string[] {
+  return [...text.matchAll(ROUND_BUDGET)].map(([claim]) => `${claim}: a turn is bounded by tool calls and input tokens, not by rounds, and each round says what is left`)
+}
+
 const RUN_FOLDER = /\/workspace\/([\w-]+)\//g
 const FOLDERS_IN_A_RUN: ReadonlySet<string> = new Set(['design', 'in', 'skills'])
 
@@ -113,6 +119,13 @@ describe('the input a skill may show', () => {
   })
 })
 
+describe('the budget a skill may claim', () => {
+  it('fails a budget of rounds and lets asking in one round stand', () => {
+    expect(roundBudgetsClaimed('## The budget is rounds\n\nAfter a fixed number of rounds it stops. Fetching it costs a round.')).toHaveLength(3)
+    expect(roundBudgetsClaimed('Look at the plan in the same round as the measurement, and round only at the end.')).toEqual([])
+  })
+})
+
 describe('the folder a skill may send a file to', () => {
   it('lets the folders of a run and a file beside them stand, and fails any other', () => {
     expect(foldersNoRunHolds('Read `/workspace/in/a.dxf`, `/workspace/design/README.md` and `/workspace/skills/docx/x.js`, write `/workspace/<name>.dxf`.')).toEqual([])
@@ -129,7 +142,7 @@ describe.skipIf(!url)('the platform skills as the door serves them, against live
     vi.unstubAllEnvs()
   })
 
-  it('name no tool the door does not serve, no retired measure and no folder a run lacks, and show every input flat', async () => {
+  it('name no tool the door does not serve, no retired measure, no budget of rounds and no folder a run lacks, and show every input flat', async () => {
     const { withPlatformAccess } = await import('@/lib/db/tenant-context')
     const { getDb, closeDb } = await import('@/lib/db')
     const { platformSkillFiles, platformSkills } = await import('@/lib/db/schema/platform-skills')
@@ -145,7 +158,7 @@ describe.skipIf(!url)('the platform skills as the door serves them, against live
       expect(rows.length).toBeGreaterThan(0)
       const said = (row: (typeof rows)[number], problemsOf: (text: string) => string[]) =>
         problemsOf(Buffer.from(row.content).toString('utf8')).map((problem) => `${row.skill}/${row.path}: ${problem}`)
-      const found = rows.flatMap((row) => [...said(row, toolNamesNotServable), ...said(row, callToolsNamed), ...said(row, retiredMeasuresNamed), ...(row.path.endsWith('.md') ? [...said(row, nestedInputsShown), ...said(row, foldersNoRunHolds)] : [])])
+      const found = rows.flatMap((row) => [...said(row, toolNamesNotServable), ...said(row, callToolsNamed), ...said(row, retiredMeasuresNamed), ...said(row, roundBudgetsClaimed), ...(row.path.endsWith('.md') ? [...said(row, nestedInputsShown), ...said(row, foldersNoRunHolds)] : [])])
       expect(found).toEqual([])
     } finally {
       await closeDb()
