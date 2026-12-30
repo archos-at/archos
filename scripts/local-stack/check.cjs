@@ -88,7 +88,7 @@ async function paper(browser) {
 }
 
 async function leaveTheTour(page) {
-  const welcomeTour = page.getByRole('dialog').filter({ hasText: /\d+ of \d+/ })
+  const welcomeTour = page.locator('[role=dialog]:not([data-testid=file-preview-host])').filter({ hasText: /\d+ of \d+/ })
   await page.addLocatorHandler(welcomeTour, () => welcomeTour.getByRole('button').first().click())
 }
 
