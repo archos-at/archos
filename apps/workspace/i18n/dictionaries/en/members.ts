@@ -41,11 +41,11 @@ export const members = {
     noSuggestions: 'No organization members match. New teammates must join the organization first.',
     noSuggestionsInvite: 'Not in the office yet? Type the full email address and you can invite them.',
     office: {
-      offer: '{email} is not in your office yet.',
+      offer: '{email} is not in your office yet. Once they join, this project opens to them as {role}.',
       send: 'Invite to the office',
       sending: 'Sending',
       sent: 'Invitation sent to {email}. Once they have joined, give them a role in this project here.',
-      alreadyInvited: '{email} is already invited but has not joined yet.',
+      opens: '{email} is invited. Once they join, this project opens to them as {role}.',
     },
     roleLabel: 'Role',
     submit: 'Add member',

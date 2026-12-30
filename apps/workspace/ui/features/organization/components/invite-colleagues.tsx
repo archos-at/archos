@@ -15,16 +15,23 @@ import { Item, ItemContent, ItemDescription, ItemList, ItemTitle } from '@/compo
 import { LoadError } from '@/components/ui/load-error'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useLocale, useTranslations } from '@/i18n'
+import { membersCopy } from '@/i18n/namespaces/members'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { formatDate } from '@/lib/format'
+import { PROJECT_MEMBER_ROLES } from '@/lib/projects/participants-client'
 import { officeRoleName } from '../lib/office-role-name'
 import {
   DEFAULT_INVITATION_ROLE,
   type InvitationList,
 } from '@/lib/organizations/invitation-wire'
 
+const NO_PROJECT = 'none'
+const LEAST_ROLE_THAT_CAN_ASK = 'project-contributor'
+const NEW_INVITATION = { email: '', roleSlug: DEFAULT_INVITATION_ROLE, projectId: NO_PROJECT, projectRole: LEAST_ROLE_THAT_CAN_ASK }
+
 export function InviteColleagues({ defaultEmail = '' }: { defaultEmail?: string }): JSX.Element {
   const t = useTranslations(organizationCopy)
+  const tMembers = useTranslations(membersCopy)
   const { locale } = useLocale()
   const [list, setList] = useState<InvitationList | null>(null)
   const [failed, setFailed] = useState(false)
@@ -33,16 +40,21 @@ export function InviteColleagues({ defaultEmail = '' }: { defaultEmail?: string 
   const schema = z.object({
     email: z.string().trim().pipe(z.email(t('invite.emailInvalid'))),
     roleSlug: z.string().min(1, t('invite.roleMissing')),
+    projectId: z.string(),
+    projectRole: z.enum(PROJECT_MEMBER_ROLES),
   })
   const form = useAppForm({
-    defaultValues: { email: defaultEmail, roleSlug: DEFAULT_INVITATION_ROLE },
+    defaultValues: { ...NEW_INVITATION, email: defaultEmail } as z.input<typeof schema>,
     validators: { onChange: schema },
     onSubmit: async ({ value, formApi }) => {
       setError(null)
       try {
-        const { email } = await sendInvitation({ email: value.email.trim(), roleSlug: value.roleSlug })
-        toast.success(t('invite.sent', { email }))
-        formApi.reset({ email: '', roleSlug: DEFAULT_INVITATION_ROLE })
+        const { projectId, projectRole } = value
+        const project = projectId === NO_PROJECT ? undefined : { id: projectId, roleSlug: projectRole }
+        const { email, projects } = await sendInvitation({ email: value.email.trim(), roleSlug: value.roleSlug, project })
+        if (project && projects.length === 0) toast.warning(t('invite.sentWithoutProject', { email }))
+        else toast.success(t('invite.sent', { email }))
+        formApi.reset(NEW_INVITATION as z.input<typeof schema>)
         await load()
       } catch (cause) {
         setError(t(`invite.errors.${invitationRefusalOf(cause)}`))
@@ -67,6 +79,7 @@ export function InviteColleagues({ defaultEmail = '' }: { defaultEmail?: string 
 
   const roles = list?.roles ?? [{ slug: DEFAULT_INVITATION_ROLE, name: DEFAULT_INVITATION_ROLE }]
   const invitations = list?.invitations ?? []
+  const projects = list?.projects ?? []
 
   return (
     <Card data-testid="invite-colleagues">
@@ -110,6 +123,38 @@ export function InviteColleagues({ defaultEmail = '' }: { defaultEmail?: string 
               )}
             </form.AppField>
           </div>
+          {projects.length > 0 && (
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+              <form.AppField name="projectId">
+                {(field) => (
+                  <field.SelectField
+                    label={t('invite.project')}
+                    description={field.state.value === NO_PROJECT ? undefined : t('invite.projectOpens')}
+                    options={[{ value: NO_PROJECT, label: t('invite.noProject') }, ...projects.map(({ id, name }) => ({ value: id, label: name }))]}
+                    containerClassName="min-w-0 flex-1"
+                    triggerClassName="w-full"
+                  />
+                )}
+              </form.AppField>
+              <form.Subscribe selector={(state) => state.values.projectId !== NO_PROJECT}>
+                {(chosen) =>
+                  chosen && (
+                    <form.AppField name="projectRole">
+                      {(field) => (
+                        <field.SelectField
+                          label={t('invite.projectRole')}
+                          description={tMembers(`roleDescriptions.${field.state.value}`)}
+                          options={PROJECT_MEMBER_ROLES.map((role) => ({ value: role, label: tMembers(`roles.${role}`) }))}
+                          containerClassName="sm:w-56"
+                          triggerClassName="w-full"
+                        />
+                      )}
+                    </form.AppField>
+                  )
+                }
+              </form.Subscribe>
+            </div>
+          )}
           <Arrival>
             {error && <FieldError>{error}</FieldError>}
           </Arrival>
@@ -131,13 +176,20 @@ export function InviteColleagues({ defaultEmail = '' }: { defaultEmail?: string 
               </SectionLabel>
               <ItemList as="ul">
                 <PresentRows>
-                  {invitations.map(({ id, email, roleSlug, expiresAt }) => (
+                  {invitations.map(({ id, email, roleSlug, expiresAt, projects: opening }) => (
                     <Item as="li" key={id} data-testid="open-invitation">
                       <ItemContent>
                         <ItemTitle className="truncate">{email}</ItemTitle>
                         <ItemDescription>
                           {t('invite.openLine', { role: officeRoleName(roleSlug, t, roles.find(({ slug }) => slug === roleSlug)?.name), date: formatDate(expiresAt, locale) })}
                         </ItemDescription>
+                        {opening.length > 0 && (
+                          <ItemDescription className="break-words whitespace-normal">
+                            {t('invite.openProjects', {
+                              projects: opening.map((project) => `${project.name} (${tMembers(`roles.${project.roleSlug}`)})`).join(', '),
+                            })}
+                          </ItemDescription>
+                        )}
                       </ItemContent>
                     </Item>
                   ))}
