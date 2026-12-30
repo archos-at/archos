@@ -996,6 +996,10 @@
     "de": "Über eine Datei, die in Quarantäne wartet, lässt sich keine andere hochladen, auch nicht von ihrem Uploader, sodass die zurückgehaltene Fassung nie Teil des Verlaufs wird. Löschen Sie zuerst die Datei in Quarantäne oder lassen Sie sie freigeben."
   },
   {
+    "en": "A file copied from the office server goes to the project folder that has the name of its own folder, not to one that only resembles the folder above it.",
+    "de": "Eine vom Büroserver kopierte Datei landet im Projektordner, der den Namen ihres eigenen Ordners trägt, und nicht in einem, dessen Name nur dem übergeordneten Ordner ähnelt."
+  },
+  {
     "en": "A file copied from the office server never takes the place of a file with a similar name by itself. ARCHOS asks, and both stay unless you choose the new revision.",
     "de": "Eine vom Büroserver kopierte Datei ersetzt niemals automatisch eine Datei mit ähnlichem Namen. ARCHOS fragt nach, und beide bleiben erhalten, bis Sie die neue Revision auswählen."
   },
