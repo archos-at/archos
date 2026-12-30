@@ -1296,6 +1296,10 @@
     "de": "Ein Ordner in der Bürobibliothek mit mehr als 500 Dateien zeigt alle darin enthaltenen Normen an, nicht nur die ersten 500."
   },
   {
+    "en": "A folder on the office server now shows the date of the newest file in it, however deep that file lies.",
+    "de": "Ein Ordner auf dem Büroserver zeigt jetzt das Datum der neuesten darin enthaltenen Datei an – unabhängig davon, wie tief sie verschachtelt ist."
+  },
+  {
     "en": "A folder shows its number only once it has been counted, not 0 before that.",
     "de": "Ein Ordner zeigt seine Nummer erst an, wenn er gezählt wurde, und nicht schon vorher als 0."
   },
@@ -6066,6 +6070,10 @@
   {
     "en": "Help in ARCHOS now has a page for every use case and every feature your office has, with what it is for and how to do it. You find it in the menu under your name and in the search.",
     "de": "Die Hilfe in ARCHOS bietet jetzt eine Seite zu jedem Anwendungsfall und jeder Funktion in Ihrem Büro – mit Informationen dazu, wofür sie gedacht sind und wie Sie sie nutzen. Sie finden sie im Menü unter Ihrem Namen und über die Suche."
+  },
+  {
+    "en": "Hiding a folder that does not exist no longer sounds like a success: the program says that there is no such folder and offers the similar one.",
+    "de": "Das Ausblenden eines Ordners, der nicht existiert, wird nicht mehr als Erfolg gemeldet: Das Programm teilt mit, dass es diesen Ordner nicht gibt, und schlägt einen ähnlichen Ordner vor."
   },
   {
     "en": "Hits that only say something similar now come last, under „Nur sinngemäß ähnlich“, and the count names them apart. When there is no file of a type, the search says so in plain words.",
@@ -11248,6 +11256,10 @@
     "de": "Die Suche findet jetzt dieselben Dokumente, egal ob Sie Flächenwidmung oder Flaechenwidmung eingeben, und die Einstellung „nur aktuelle“ berücksichtigt alle passenden Dokumente, statt ältere Uploads auszuschließen."
   },
   {
+    "en": "The search over the whole office now finds files on the office server by name, in every folder linked to a project you can open, and names the projects whose server did not answer. When filters leave the server out, the search says so.",
+    "de": "Die büroweite Suche findet jetzt Dateien auf dem Büroserver anhand ihres Namens in allen Ordnern, die mit einem Projekt verknüpft sind, das Sie öffnen können, und nennt die Projekte, bei denen der Server nicht geantwortet hat. Wenn Filter den Server ausschließen, weist die Suche darauf hin."
+  },
+  {
     "en": "The search reads what you type: *.ifc or „IFC-Dateien“ lists every IFC file, EP-0* finds names like it, words in quotes are found exactly as written, a minus before a word leaves out what says it, projekt:Holzbau keeps to one project and „von Thomas“ to what Thomas uploaded. What it read stands under the field as a chip you can take away.",
     "de": "Die Suche erkennt Ihre Eingabe: *.ifc oder „IFC-Dateien“ listet alle IFC-Dateien auf, EP-0* findet ähnliche Namen, Wörter in Anführungszeichen werden exakt so gefunden, ein Minus vor einem Wort schließt Treffer mit diesem Wort aus, projekt:Holzbau beschränkt die Suche auf ein Projekt und „von Thomas“ auf Dateien, die Thomas hochgeladen hat. Was die Suche erkannt hat, erscheint unter dem Feld als Chip, den Sie entfernen können."
   },
@@ -13134,6 +13146,10 @@
   {
     "en": "When you link a newer Fassung of a drawing, the change summary now reads the scale and plan number that each sheet's title block prints, and no longer says a scale is missing when the sheet shows one. A plan read from its text now counts as a drawing in the document's reading status, as it does in the sheet list.",
     "de": "Wenn Sie eine neuere Fassung einer Zeichnung verknüpfen, zeigt die Änderungsübersicht nun den Maßstab und die Plannummer an, die im Schriftfeld jedes Blatts angegeben sind, und meldet nicht mehr, dass ein Maßstab fehlt, wenn das Blatt einen ausweist. Ein aus dem Text ausgelesener Plan wird im Lesestatus des Dokuments nun als Zeichnung gezählt, wie bereits in der Blattliste."
+  },
+  {
+    "en": "When you link folders to projects while a search is on, the page names the folders that will be linked although the search hides them.",
+    "de": "Wenn Sie bei aktiver Suche Ordner mit Projekten verknüpfen, zeigt die Seite die Namen der zu verknüpfenden Ordner an, auch wenn diese durch die Suche ausgeblendet sind."
   },
   {
     "en": "When you mention Piloti in an annotation's thread, or hand an open annotation to Piloti, your inbox tells you when it is done or when it has a question for you. Taking an annotation back from Piloti stops the work.",
