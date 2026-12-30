@@ -1612,6 +1612,10 @@
     "de": "Eine Nachricht, die darauf wartet, dass die zugehörige Datei gelesen wird, bleibt in ihrem Chat, wenn Sie einen anderen öffnen. Sie wird gesendet, sobald Sie zurückkehren und die Datei gelesen wurde. Was Sie inzwischen eingegeben haben, bleibt im Eingabefeld."
   },
   {
+    "en": "A middle click opens a file in a new tab, as it already did for folders.",
+    "de": "Ein Klick mit der mittleren Maustaste öffnet eine Datei in einem neuen Tab, wie das bei Ordnern bereits der Fall ist."
+  },
+  {
     "en": "A missing chat permission now names Piloti, not an internal research step. The last step of the derivation (Herleitung) shows how far the reading got, not an assessment of the answer.",
     "de": "Eine fehlende Chat-Berechtigung nennt jetzt Piloti statt eines internen Rechercheschritts. Der letzte Schritt der Herleitung zeigt, wie weit das Lesen gekommen ist, nicht eine Bewertung der Antwort."
   },
@@ -1838,6 +1842,10 @@
   {
     "en": "A page shows the pages inside it and those beside it, so you can move between them without going back to the files.",
     "de": "Eine Seite zeigt die darin enthaltenen und danebenliegenden Seiten, sodass Sie zwischen ihnen wechseln können, ohne zu den Dateien zurückzukehren."
+  },
+  {
+    "en": "A page that is gone or cannot be shown now keeps the menu, so you carry on from there, and offers the search for what you were after.",
+    "de": "Eine nicht mehr verfügbare oder derzeit nicht anzeigbare Seite behält das Menü bei, damit Sie von dort aus weitermachen können, und bietet eine Suche nach dem, wonach Sie gesucht haben."
   },
   {
     "en": "A page that lies in another page says so, in Files and in the path at the top, where the other page is a link.",
@@ -2082,6 +2090,10 @@
   {
     "en": "A project with several buildings on one site can now be set up that way: in the last step of the project setup you add each building, name it, or remove it again. The escape level, the Gebäudeklasse and the open questions are then kept for each building on its own.",
     "de": "Ein Projekt mit mehreren Gebäuden auf einem Grundstück lässt sich jetzt entsprechend anlegen: Im letzten Schritt der Projekteinrichtung fügen Sie jedes Gebäude hinzu, benennen es oder entfernen es wieder. Das Fluchtniveau, die Gebäudeklasse und die offenen Fragen werden anschließend für jedes Gebäude separat geführt."
+  },
+  {
+    "en": "A project without a folder names the folder on the server that looks like its own, and an administrator assigns it there with one press.",
+    "de": "Ein Projekt ohne Ordner nennt den Ordner auf dem Server, der seinem eigenen ähnelt, und ein Administrator weist es ihm mit einem Klick zu."
   },
   {
     "en": "A project you set up yourself now keeps the country and Bundesland it was created with. Before, they were dropped and the first question asked for the Land again; an agent creating a project through the agent door hit the same gap.",
@@ -2610,6 +2622,10 @@
   {
     "en": "A setback you try \"on every side\" in the site plan now holds at every neighbour. Until now a side that had its own distance kept it.",
     "de": "Ein Abstand, den Sie im Lageplan „auf jeder Seite“ festlegen, gilt jetzt bei allen Nachbarn. Bisher blieb der eigene Abstand einer Seite bestehen."
+  },
+  {
+    "en": "A settings page you may not open now names the colleagues who can give you access.",
+    "de": "Eine Einstellungsseite, die Sie derzeit möglicherweise nicht öffnen können, nennt die Kolleginnen und Kollegen, die Ihnen Zugriff gewähren können."
   },
   {
     "en": "A shared chat no longer says that only you see it when the office has collaboration switched off.",
@@ -5572,6 +5588,10 @@
     "de": "Jede Seite in einem Projekt öffnet sich jetzt auf dieselbe Weise: mit dem Projektnamen, dem Seitentitel, den Tabs und einer Linie, die mit dem darunterliegenden Inhalt bündig abschließt. Die Büroablage sieht aus und funktioniert wie die Dateien eines Projekts: Der geöffnete Ordner wird oben angezeigt, und Sie können zur übergeordneten Ebene zurückkehren."
   },
   {
+    "en": "Every page names its browser tab, so several open tabs can be told apart.",
+    "de": "Jede Seite hat einen eigenen Browser-Tab-Titel, damit Sie mehrere geöffnete Tabs unterscheiden können."
+  },
+  {
     "en": "Every project in the picker and in the overview's list now has a gear to its project settings. You no longer have to open a project first to reach them.",
     "de": "Jedes Projekt in der Projektauswahl und in der Liste der Übersicht hat jetzt ein Zahnrad, über das Sie direkt zu den Projekteinstellungen gelangen. Sie müssen ein Projekt nicht mehr zuerst öffnen, um diese aufzurufen."
   },
@@ -6682,6 +6702,10 @@
   {
     "en": "In the list view folders are rows of the file table, under the same column headings, and every row has the same height. Dates line up on the left.",
     "de": "In der Listenansicht werden Ordner als Zeilen in der Dateitabelle unter denselben Spaltenüberschriften angezeigt, und alle Zeilen sind gleich hoch. Datumsangaben stehen links."
+  },
+  {
+    "en": "In the overview of your office, the number of members and of open invitations leads to the page where you manage them.",
+    "de": "In der Übersicht Ihres Büros gelangen Sie über die Anzahl der Mitglieder und offenen Einladungen zu der Seite, auf der Sie diese verwalten."
   },
   {
     "en": "In the project intake, Back, Next and Save now stand at one place on every step. If an answer is still missing, Next takes you to that question.",
@@ -7880,8 +7904,16 @@
     "de": "PDF-Seiten werden originalgetreuer dargestellt, vor allem Verläufe, Schraffuren aus sich wiederholenden Mustern und dünne gestrichelte Linien."
   },
   {
+    "en": "Pages open at once on a slow connection too: a press on a link shows the new page straight away, where the old one used to stand still for up to a second and a half, above all on the phone.",
+    "de": "Auch bei langsamer Verbindung öffnen sich Seiten sofort: Ein Tipp auf einen Link zeigt die neue Seite direkt an, während die alte bisher bis zu eineinhalb Sekunden lang stehen blieb – vor allem am Smartphone."
+  },
+  {
     "en": "Passages of the OIB Begriffsbestimmungen and of the cited standards no longer name their place with letters a scan made of the OIB logo, such as „Oia -Richtlinien\".",
     "de": "Textstellen aus den OIB Begriffsbestimmungen und den zitierten Normen werden nicht mehr mit Buchstaben bezeichnet, die beim Scannen des OIB-Logos entstehen, wie etwa „Oia-Richtlinien“."
+  },
+  {
+    "en": "Paste a screenshot or copied files into the open folder with Ctrl+V.",
+    "de": "Fügen Sie einen Screenshot oder kopierte Dateien mit Strg+V in den geöffneten Ordner ein."
   },
   {
     "en": "Pausing, closing and reopening are offered from the project's overview menu and from the notice at the top of a paused or closed project, and the project switcher no longer lists every closed project of the office.",
@@ -8280,6 +8312,10 @@
     "de": "Vorschauen von unter Windows gespeicherten Tabellen und Textdateien zeigen Eurozeichen, Gedankenstriche und typografische Anführungszeichen wieder an, statt sie leer zu lassen."
   },
   {
+    "en": "Print a drawing, picture or document straight from its menu, or with Ctrl+P while it is open.",
+    "de": "Drucken Sie eine Zeichnung, ein Bild oder ein Dokument direkt über das Menü oder mit Strg+P, während es geöffnet ist."
+  },
+  {
     "en": "Product screenshots load in a size that fits the screen, so pages open faster on phones.",
     "de": "Produkt-Screenshots werden in einer an den Bildschirm angepassten Größe geladen, sodass Seiten auf Smartphones schneller laden."
   },
@@ -8326,6 +8362,10 @@
   {
     "en": "Projects keep the building class they already had while the law at their site cannot be read, and a project with no location recorded is again treated as being in your office's home region until you confirm or change it.",
     "de": "Projekte behalten ihre bisherige Gebäudeklasse bei, solange die am Standort geltenden Vorschriften nicht ausgelesen werden können, und ein Projekt ohne erfassten Standort wird wieder der Heimatregion Ihres Büros zugeordnet, bis Sie den Standort bestätigen oder ändern."
+  },
+  {
+    "en": "Projects sorted into year or archive folders are found where they lie, and one press on Undo takes back everything you just assigned.",
+    "de": "Projekte in Jahres- oder Archivordnern werden dort gefunden, wo sie abgelegt sind, und ein Klick auf „Rückgängig“ macht alle gerade vorgenommenen Zuordnungen rückgängig."
   },
   {
     "en": "Proposed marks {productName} left earlier stay on their documents, to take over or dismiss, and their inbox entries still open them.",
@@ -11124,6 +11164,10 @@
     "de": "Die Suche in „Dateien“ sitzt jetzt in der Kopfzeile, neben dem Ansichtsumschalter, dem Filter Alle / Meine / Nicht zugewiesen und Hochladen. Die Dokumente beginnen eine Zeile höher, und es gibt nur noch eine Suche auf der Seite statt zwei."
   },
   {
+    "en": "The search in your files finds a name whatever order you type its words in: \"floor plan ground\" finds \"Ground_Floor_Plan.pdf\". The arrow down takes you from the search field into the results.",
+    "de": "Die Suche in Ihren Dateien findet Dateinamen unabhängig davon, in welcher Reihenfolge Sie die Wörter eingeben: „Ground_Floor_Plan.pdf“ wird auch bei der Suche nach „floor plan ground“ gefunden. Mit der Pfeiltaste nach unten gelangen Sie vom Suchfeld zu den Ergebnissen."
+  },
+  {
     "en": "The search now finds the same documents whether you type Flächenwidmung or Flaechenwidmung, and \"current only\" keeps every matching document instead of dropping older uploads.",
     "de": "Die Suche findet jetzt dieselben Dokumente, egal ob Sie Flächenwidmung oder Flaechenwidmung eingeben, und die Einstellung „nur aktuelle“ berücksichtigt alle passenden Dokumente, statt ältere Uploads auszuschließen."
   },
@@ -12424,6 +12468,10 @@
     "de": "Sobald alles gelesen ist, was ein Upload gebracht hat, meldet es Ihr Postfach – mit einer Zusammenfassung, was angekommen ist, wo es abgelegt wurde, was jede Datei ist und was zurückgehalten wurde oder fehlgeschlagen ist. Die Projekteinstellungen listen jeden Upload mit seinem Ergebnis und der Person, die ihn hochgeladen hat."
   },
   {
+    "en": "When files cannot be uploaded, you now read one line per file with the reason, and the possible file types once.",
+    "de": "Wenn Dateien nicht hochgeladen werden können, sehen Sie jetzt pro Datei eine Zeile mit dem Grund und die möglichen Dateitypen nur einmal."
+  },
+  {
     "en": "When installing ARCHOS in Archicad fails, the installer now tells ARCHOS how it ended and why, as far as your office's IT allows, also on a computer that was never connected, so we can help without asking you for the installer's log. This report carries no name, no office and no path or name of the computer.",
     "de": "Wenn die Installation von ARCHOS in Archicad fehlschlägt, übermittelt der Installer ARCHOS jetzt, wie sie ausgegangen ist und warum – soweit es die IT Ihres Büros zulässt, auch von einem Computer, der bisher nie verbunden war. So können wir Ihnen helfen, ohne Sie nach dem Installationsprotokoll des Installers fragen zu müssen. Dieser Bericht enthält weder Angaben zu Ihrem Namen oder Büro noch einen Pfad oder Computernamen."
   },
@@ -12700,6 +12748,10 @@
     "de": "Wenn sich die Bildschirmtastatur öffnet, macht die App jetzt Platz für sie, statt das Eingabefeld zu verdecken – so sehen Sie, was Sie eingeben."
   },
   {
+    "en": "When the phone loses its connection, a line under the bar says so without covering the page, and tells you that what is open stays.",
+    "de": "Verliert das Telefon die Verbindung, weist eine Zeile unter der Leiste darauf hin, ohne die Seite zu verdecken, und informiert Sie, dass die aktuelle Ansicht geöffnet bleibt."
+  },
+  {
     "en": "When the project's files cannot be loaded for the room list comparison, the dialog offers \"Try again\" instead of a dead end. How the check was made now folds away under \"How this was checked\", while what it could not read stays in view.",
     "de": "Wenn die Projektdateien für den Raumlistenvergleich nicht geladen werden können, bietet der Dialog „Erneut versuchen“, statt in einer Sackgasse zu enden. Die Beschreibung der Prüfung lässt sich jetzt unter „So wurde geprüft“ einklappen, während weiterhin sichtbar bleibt, was nicht gelesen werden konnte."
   },
@@ -12710,6 +12762,10 @@
   {
     "en": "When the search field over a project's files finds nothing because of a typo, it offers the spelling that does find a file or a folder.",
     "de": "Wenn das Suchfeld für die Dateien eines Projekts aufgrund eines Tippfehlers keine Treffer findet, schlägt es die Schreibweise vor, mit der sich eine Datei oder ein Ordner finden lässt."
+  },
+  {
+    "en": "When the search finds nothing, press Enter to put your words to ARCHOS: they stand ready in the chat of the project you are in, and you send them. The same line stands below the results whenever you search.",
+    "de": "Wenn die Suche keine Treffer liefert, drücken Sie Enter, um ARCHOS eine Nachricht zu senden: Sie wird im Chat des aktuellen Projekts eingefügt und von Ihnen gesendet. Dieselbe Zeile erscheint bei jeder Suche unter den Ergebnissen."
   },
   {
     "en": "When the search inside documents does not answer, ARCHOS says so, shows what it found by name and offers to try again. It used to read as if nothing had been found.",
@@ -12862,6 +12918,10 @@
   {
     "en": "When you ask {productName} how many Steckdosen, Türen or WCs a plan shows, the answer now says what a count can miss, such as a legend sample it left out or symbols drawn turned or on top of each other.",
     "de": "Wenn Sie {productName} fragen, wie viele Steckdosen, Türen oder WCs ein Plan zeigt, weist die Antwort jetzt auch darauf hin, was bei der Zählung übersehen werden kann – etwa ein nicht mitgezähltes Symbol in der Legende oder gedrehte bzw. überlagerte Symbole."
+  },
+  {
+    "en": "When you assign folders of your office server to projects, only a folder with the project's own number or exact name is chosen for you, with the reason beside it; a folder that is merely similar is asked about, never ticked.",
+    "de": "Wenn Sie Ordner Ihres Büroservers Projekten zuweisen, wird nur ein Ordner mit der Projektnummer oder dem exakten Projektnamen vorausgewählt und der Grund daneben angezeigt; bei einem lediglich ähnlichen Ordner werden Sie gefragt, er wird nie angehakt."
   },
   {
     "en": "When you choose the project for an open Archicad model, you can now switch to another of your offices right there. If Archicad is still connected to the office you left, the window offers to connect it to the new one.",
@@ -13858,6 +13918,10 @@
   {
     "en": "Your profile names every part installed with Archicad, including the connection program in the background and the one that looks for new versions.",
     "de": "Ihr Profil führt alle mit Archicad installierten Komponenten auf, einschließlich des im Hintergrund laufenden Verbindungsprogramms und des Programms, das nach neuen Versionen sucht."
+  },
+  {
+    "en": "Your profile no longer explains at length how to connect your own assistant while that is switched off for your office.",
+    "de": "Ihr Profil erklärt nicht mehr ausführlich, wie Sie Ihren eigenen Assistenten verbinden, wenn dieser für Ihr Büro deaktiviert ist."
   },
   {
     "en": "Your project's Ablage now has a place for decisions: write down in one sentence what was decided, sort it into folders, and attach the files or pages it rests on. A decision holds once whoever made it has confirmed it, and one that was replaced can still be found.",
