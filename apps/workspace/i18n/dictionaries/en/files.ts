@@ -1419,7 +1419,7 @@ export const files = {
       'You don’t have to enter anything, {productName} assigns types on its own. For these, only you can: open the document and choose “Assign”.',
     show: 'Show',
     missingTitle: 'What {productName} is still missing',
-    missingLead: 'From the project details, {productName} expects these documents and does not know them yet:',
+    missingLead: 'From the project profile, {productName} expects these documents and does not know them yet:',
     missingMore: '+{count} more',
     missingHint:
       'If one of them is already here, {productName} just doesn’t know which file it is, and will call it missing in answers. Read does not mean matched to its role.',

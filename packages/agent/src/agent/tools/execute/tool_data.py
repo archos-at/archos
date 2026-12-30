@@ -33,7 +33,7 @@ CUT_VALUE = "execute-value"
 FETCHED_DIR = "fetched/"
 
 WORKSPACE_ABOUT: dict[str, str] = {
-    "project-profile-get": "Projektprofil",
+    "project-profile-get": "Steckbrief",
     "project-get": "Projektdaten",
     "project-overview-get": "Projektübersicht",
 }

@@ -616,7 +616,7 @@ export const collaboration = {
         title: '{productName} finished “{subject}”',
         body: 'Open it to see the result.',
         variants: {
-          not_filed: { body: 'The result could not be filed as a document. Open the task’s thread to read it.' },
+          not_filed: { body: 'The result could not be filed as a document. Open the automation’s thread to read it.' },
         },
       },
       mailImportCompleted: {
@@ -730,7 +730,7 @@ export const collaboration = {
           create_folder: { title: '{productName} suggests a new folder' },
           assign: { title: '{productName} suggests an assignment' },
           memory: { title: '{productName} would like to remember a note' },
-          project_profile: { title: '{productName} suggests a change to the project context' },
+          project_profile: { title: '{productName} suggests a change to the project profile' },
           operation: {
             title: '{productName} suggests an action',
             body: 'You decide whether it runs. Nothing changes until then.',

@@ -8,7 +8,7 @@ export const projects = {
   list: {
     heading: 'Projects',
     description:
-      'Every building project in one workspace: documents, members, tasks, research and chat, with Office library and building law at hand.',
+      'Every building project in one workspace: documents, members, automations, research and chat, with Office library and building law at hand.',
     loading: 'Loading projects…',
     searchPlaceholder: 'Name, place or client…',
     searchAria: 'Search projects by name, address or client',
@@ -53,7 +53,7 @@ export const projects = {
     loading: 'Loading…',
   },
   projectRecord: {
-    heading: 'Project record',
+    heading: 'Project profile',
     dialogDescription: 'Where, when and with whom. This stays once the project is closed.',
     done: 'Done',
     address: 'Address',
@@ -93,7 +93,7 @@ export const projects = {
     editPerson: 'Edit {name}',
     remove: 'Remove {name}',
     removeTitle: 'Remove this person?',
-    removeDescription: '{name} and every detail about them will be deleted from the project record for good.',
+    removeDescription: '{name} and every detail about them will be deleted from the project profile for good.',
     removeConfirm: 'Remove for good',
     removed: 'Person removed.',
     saved: 'Saved.',
@@ -101,8 +101,8 @@ export const projects = {
     closing: {
       heading: 'Who was involved',
       description:
-        'Check who worked on the project and add whoever was involved without a {productName} account. Once closed, the record is read-only.',
-      loadFailed: 'The project record could not be loaded. You can still close the project.',
+        'Check who worked on the project and add whoever was involved without a {productName} account. Once closed, the project profile is read-only.',
+      loadFailed: 'The project profile could not be loaded. You can still close the project.',
     },
   },
   cleanup: {
@@ -147,12 +147,12 @@ export const projects = {
       endedIn: 'Completed {month}.',
       closedOn: 'Closed in {productName} on {date}.',
       cancelled: 'It was not realized.',
-      body: 'Files, folders, the brief and project memory can no longer be changed. You can still ask about it in chat.',
+      body: 'Files, folders, the project profile and project memory can no longer be changed. You can still ask about it in chat.',
       outsider:
         'You can see this project because closed projects are readable by the whole office. Folders with their own access list stay hidden from you.',
       pausedTitle: 'Paused project',
       pausedOn: 'Paused since {date}.',
-      pausedBody: 'Everything stays editable. Scheduled tasks run again once it is resumed.',
+      pausedBody: 'Everything stays editable. Scheduled automations run again once it is resumed.',
     },
     card: {
       heading: 'Project status',
@@ -199,9 +199,9 @@ export const projects = {
       },
       changes: {
         heading: 'What changes',
-        readOnly: 'Files, folders, the brief and project memory become read-only.',
+        readOnly: 'Files, folders, the project profile and project memory become read-only.',
         office: 'Everyone in the office can read the project and ask about it, including its shared chats and everything quoted in them. Folders with their own access list stay restricted.',
-        stops: 'Scheduled tasks stop running.',
+        stops: 'Scheduled automations stop running.',
         reopen: 'You can reopen it at any time.',
       },
     },
@@ -211,13 +211,13 @@ export const projects = {
       fingerprint: {
         heading: 'How {productName} finds it again',
         description:
-          '{productName} finds comparable projects by these facts, and your office finds this one under “Similar projects”. Add missing ones in the brief.',
+          '{productName} finds comparable projects by these facts, and your office finds this one under “Similar projects”. Add missing ones in the project profile.',
         missing: '{count, plural, one {# fact missing} other {# facts missing}}',
         complete: 'Complete',
         open: 'open',
         notApplicable: 'does not apply',
-        derivedOpen: 'open (not set in the brief)',
-        edit: 'Add in the brief',
+        derivedOpen: 'open (not set in the project profile)',
+        edit: 'Add in the project profile',
         suggested: 'Suggestion from the documents',
         accept: 'Accept',
         labels: {
@@ -454,18 +454,18 @@ export const projects = {
     },
     errors: {
       loadFailed: 'We could not load the project questions.',
-      saveConflict: 'This brief was changed elsewhere. Please refresh and try again.',
-      saveClosed: "This project is closed and can only be read. Reopen it to change the brief.",
-      saveForbidden: "You do not have permission to change this project's brief. Ask someone with edit rights to make the change.",
-      saveFailed: 'We could not save the project brief. Please try again.',
+      saveConflict: 'This project profile was changed elsewhere. Please refresh and try again.',
+      saveClosed: "This project is closed and can only be read. Reopen it to change the project profile.",
+      saveForbidden: "You do not have permission to change this project's profile. Ask someone with edit rights to make the change.",
+      saveFailed: 'We could not save the project profile. Please try again.',
     },
     conflictReload: 'Refresh',
-    conflictMerged: 'This brief was changed in the meantime. The new answers are filled in; check them before saving.',
+    conflictMerged: 'This project profile was changed in the meantime. The new answers are filled in; check them before saving.',
     draftSaved: 'Draft saved on this device',
     salvage: {
       partial:
-        'Parts of the existing project brief could not be loaded and will be replaced when you save.',
-      full: 'The existing project brief could not be loaded. Anything you enter here will replace it when you save.',
+        'Parts of the existing project profile could not be loaded and will be replaced when you save.',
+      full: 'The existing project profile could not be loaded. Anything you enter here will replace it when you save.',
     },
     moduleName: 'Module {module}',
     moduleNav: 'Modules',
@@ -551,12 +551,12 @@ export const projects = {
       add: 'Add building',
     },
     derived: {
-      badge: 'from the brief',
+      badge: 'from the project profile',
     },
     classification: {
-      title: 'What this brief is for',
+      title: 'What this project profile is for',
       description:
-        'The building class is confirmed here when you know it. If it is still open, {productName} asks in chat before an answer that hangs on it. The brief is the working basis for which rules apply and which points are still open.',
+        'The building class is confirmed here when you know it. If it is still open, {productName} asks in chat before an answer that hangs on it. The project profile is the working basis for which rules apply and which points are still open.',
     },
     consistency: {
       checking: 'Checking your answers…',
@@ -662,8 +662,8 @@ export const projects = {
       forbidden: "You don't have permission to rename this project.",
     },
     brief: {
-      heading: 'Project Brief',
-      edit: 'Edit brief',
+      heading: 'Project profile',
+      edit: 'Edit project profile',
       summaryGenerate: 'Generate summary',
       summaryRegenerate: 'Regenerate',
       summaryGenerating: 'Generating…',
@@ -677,25 +677,25 @@ export const projects = {
       summaryUnavailableLlm: 'No AI service is configured — please contact an administrator.',
       captured: '{answered} of {total} captured',
       focus: 'Focus',
-      startedNoDetailsBefore: 'The brief has been started but no details are captured yet. ',
-      completeBrief: 'Complete the brief',
+      startedNoDetailsBefore: 'The project profile has been started but no details are captured yet. ',
+      completeBrief: 'Complete the project profile',
       startedNoDetailsAfter: ' so {productName} can ground its answers.',
       missingHeading: "{productName} still doesn't know",
       assumptionsHeading: 'Suggested by {productName} — confirm to make it a project fact',
       assumptionConfirm: 'Confirm',
       assumptionDismiss: 'Dismiss',
-      assumptionError: 'Could not update the brief. Please try again.',
-      assumptionForbidden: "You don't have permission to update the brief.",
-      assumptionConflict: 'This brief was changed elsewhere. Please refresh and try again.',
+      assumptionError: 'Could not update the project profile. Please try again.',
+      assumptionForbidden: "You don't have permission to update the project profile.",
+      assumptionConflict: 'This project profile was changed elsewhere. Please refresh and try again.',
       provenance: {
         onboarding: 'Captured in the intake wizard',
         user_confirmed: 'Confirmed by you',
         admin_edit: 'Edited by an admin',
       },
-      emptyTitle: 'Set up the project brief',
+      emptyTitle: 'Set up the project profile',
       emptyDescription:
-        "Tell {productName} about this building — use, class, storeys and goals. A complete brief lets {productName} ground every answer in your project's real context.",
-      emptyAction: 'Set up project context',
+        "Tell {productName} about this building — use, class, storeys and goals. A complete project profile lets {productName} ground every answer in your project's real context.",
+      emptyAction: 'Set up the project profile',
     },
     stats: {
       files: 'Files',

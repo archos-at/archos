@@ -66,7 +66,7 @@ export function AnswerCardSections({ proposalsReady }: { proposalsReady: boolean
               {
                 type: 'project_profile_patch',
                 proposal_id: DEMO.profileOpen,
-                title: 'Projektkontext aktualisieren: Wärmeversorgung und Fluchtniveau',
+                title: 'Steckbrief aktualisieren: Wärmeversorgung und Fluchtniveau',
                 rationale: 'Sie haben im Gespräch eine Wärmepumpe und ein oberstes Fluchtniveau von 25 m genannt.',
                 patch: [
                   { op: 'add', path: '/facts/heat_supply@bldg1', value: 'heat_pump' },

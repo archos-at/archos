@@ -29,7 +29,7 @@ export const whatsNew: typeof en.whatsNew = {
     'building-law': 'Baurecht & Normen',
     bim: 'Gebäudemodelle',
     collaboration: 'Zusammenarbeit',
-    tasks: 'Aufgaben & Recherche',
+    tasks: 'Automatisierung & Recherche',
     'office-knowledge': 'Bürowissen',
     administration: 'Verwaltung',
     agents: 'Eigene Agenten',

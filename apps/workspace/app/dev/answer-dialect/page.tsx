@@ -207,7 +207,7 @@ Gemessen vom entferntesten Aufenthaltsraum bis zum Stiegenhaus, entlang der Gang
 |---|---|---|---|
 | Planer | Brandwand an Achse C in die Einreichpläne aufnehmen | vor Einreichung | [2] |
 | Brandschutzplaner | Brandschutzkonzept auf Stand 4 bringen | vor Einreichung | [1] |
-| Bauwerber | Bruttogrundfläche im Projektprofil ergänzen | — | — |
+| Bauwerber | Bruttogrundfläche im Steckbrief ergänzen | — | — |
 :::`
 
 const NOT_REGULATED_META: AnswerMeta = {

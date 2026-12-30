@@ -117,7 +117,7 @@ describe('ProjectProfilePatchCard', () => {
     await waitFor(() => expect(posts).toHaveLength(1))
     expect(posts[0].url).toBe('/api/projects/proj-1/profile/patches')
     expect(posts[0].body).toEqual({ patch })
-    expect(await screen.findByText('Project brief updated.')).toBeInTheDocument()
+    expect(await screen.findByText('Project profile updated.')).toBeInTheDocument()
   })
 
   it('names the conversation its message belongs to, so the server can refuse a confined one (ADR-0087)', async () => {
@@ -177,7 +177,7 @@ describe('ProjectProfilePatchCard', () => {
     await user.click(screen.getByRole('button', { name: 'Accept' }))
 
     await waitFor(() => expect(posts).toHaveLength(1))
-    expect(await screen.findByText('Project brief updated.')).toBeInTheDocument()
+    expect(await screen.findByText('Project profile updated.')).toBeInTheDocument()
     expect(setCardDecision).toHaveBeenCalledWith('msg-1', 'project_profile_patch-0', 'accepted')
   })
 
@@ -209,7 +209,7 @@ describe('ProjectProfilePatchCard', () => {
     stubFetch()
     render(<ProjectProfilePatchCard {...ownedProps} />)
 
-    expect(screen.getByText('Project brief updated.')).toBeInTheDocument()
+    expect(screen.getByText('Project profile updated.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
   })
 

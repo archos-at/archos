@@ -5,7 +5,7 @@ export const references: typeof en.references = {
   basis: {
     title: 'Verglichen nach',
     fact: '{label}: {value}',
-    missing: 'Im Briefing fehlt noch: {facts}.',
+    missing: 'Im Steckbrief fehlt noch: {facts}.',
   },
   empty: {
     title: 'Noch keine abgeschlossenen Projekte im Büro.',

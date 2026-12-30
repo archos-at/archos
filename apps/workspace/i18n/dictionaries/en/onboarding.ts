@@ -166,11 +166,11 @@ export const onboarding = {
       },
       projectSettings: {
         title: 'Switch projects, set this one up',
-        body: 'The project name opens the list of your projects. The cog beside a project leads to its settings: invite the people involved, adjust the key facts.',
+        body: 'The project name opens the list of your projects. The cog beside a project leads to its settings: invite the people involved, adjust the project profile.',
       },
       projectSettingsPhone: {
-        title: 'People and key facts',
-        body: 'Under “Project settings” in the menu you see where this project stands. Invite the people involved and adjust the key facts there.',
+        title: 'People and project profile',
+        body: 'Under “Project settings” in the menu you see where this project stands. Invite the people involved and adjust the project profile there.',
       },
     },
   },

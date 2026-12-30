@@ -3657,7 +3657,7 @@
           "type": "string"
         },
         "title": {
-          "description": "Short action title, e.g. \"Projektkontext aktualisieren: Fluchtniveau\"",
+          "description": "Short action title, e.g. \"Steckbrief aktualisieren: Fluchtniveau\"",
           "title": "Title",
           "type": "string"
         },

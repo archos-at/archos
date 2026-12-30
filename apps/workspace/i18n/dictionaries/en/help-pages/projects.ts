@@ -30,7 +30,7 @@ export const projects = {
     ask: 'Tell me what is still missing in this project’s setup and fill in what the documents say.',
   },
   settings: {
-    summary: 'Keep a project’s name, briefing and status up to date and see similar projects.',
+    summary: 'Keep a project’s name, profile and status up to date and see similar projects.',
     when: [
       'The client has renamed the scheme.',
       'A project is on hold because financing is still open.',
@@ -38,7 +38,7 @@ export const projects = {
     ],
     steps: [
       'In the project, open [[nav.sections.settings]] in the side bar.',
-      'There you see the name, briefing and similar projects and open what you want to change.',
+      'There you see the name, profile and similar projects and open what you want to change.',
       'If you may change the status, you find [[projects.lifecycle.card.pause]] and [[projects.lifecycle.card.close]] further down.',
     ],
   },

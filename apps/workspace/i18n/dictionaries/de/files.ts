@@ -1437,7 +1437,7 @@ export const files: typeof en.files = {
       'Sie müssen nichts eintragen, {productName} ordnet selbst ein. Bei diesen hilft nur Ihre Angabe: Öffnen Sie das Dokument und wählen Sie „Zuordnen“.',
     show: 'Anzeigen',
     missingTitle: 'Was {productName} noch fehlt',
-    missingLead: 'Nach den Projektangaben erwartet {productName} diese Unterlagen und kennt sie noch nicht:',
+    missingLead: 'Nach dem Steckbrief erwartet {productName} diese Unterlagen und kennt sie noch nicht:',
     missingMore: '+{count} weitere',
     missingHint:
       'Liegt eine davon schon hier, weiß {productName} nur nicht, welche Datei es ist, und meldet sie in Antworten als fehlend. Gelesen heißt nicht, dass {productName} sie einer Rolle des Projekts zuordnen kann.',

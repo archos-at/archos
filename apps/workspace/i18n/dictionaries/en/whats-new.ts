@@ -27,7 +27,7 @@ export const whatsNew = {
     'building-law': 'Building law and norms',
     bim: 'Building models',
     collaboration: 'Working as a team',
-    tasks: 'Tasks and research',
+    tasks: 'Automation and research',
     'office-knowledge': 'What the office knows',
     administration: 'Administration',
     agents: 'Your own agents',

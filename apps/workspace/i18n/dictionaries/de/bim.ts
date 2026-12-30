@@ -10,10 +10,10 @@ export const bim: typeof en.bim = {
     revisions: 'Fassungen',
     complianceNeedsProject: 'Nur im Projekt verfügbar',
     complianceNeedsProjectDescription:
-      'Welche Anforderungen gelten, hängt am Standort und an den Projektdaten. Öffnen Sie das Modell in einem Projekt, um die Werte zu sehen und beurteilen zu lassen. Struktur, Mengen und Fassungen stehen hier vollständig zur Verfügung.',
+      'Welche Anforderungen gelten, hängt am Standort und an den Angaben im Steckbrief. Öffnen Sie das Modell in einem Projekt, um die Werte zu sehen und beurteilen zu lassen. Struktur, Mengen und Fassungen stehen hier vollständig zur Verfügung.',
   },
   ask: {
-    profile: 'Übernimm die aus dem Modell {model} ableitbaren Projektangaben in die Projektdaten.',
+    profile: 'Übernimm die aus dem Modell {model} ableitbaren Projektangaben in den Steckbrief.',
     check:
       'Beurteile das Modell {model}: Welche Anforderungen gelten hier für Treppen, Türen, Raumhöhen, Feuerwiderstand, U-Werte und Schallschutz, und sind sie erfüllt? Nenne zu jedem Urteil die Stelle und zeig die beurteilten Bauteile im Modell.',
   },
@@ -284,7 +284,7 @@ export const bim: typeof en.bim = {
   profile: {
     title: 'Projektangaben aus dem Modell',
     description:
-      'Abgeleitet aus den Höhenlagen der Geschoße und der Raumnutzung. Vorschläge, keine Messwerte — die Übernahme in das Projekt-Briefing bestätigen Sie im Chat.',
+      'Abgeleitet aus den Höhenlagen der Geschoße und der Raumnutzung. Vorschläge, keine Messwerte — die Übernahme in den Steckbrief bestätigen Sie im Chat.',
     ask: 'Über den Assistenten übernehmen',
     empty: 'Aus diesem Modell lassen sich keine Projektangaben ableiten.',
     failed: 'Die Projektangaben konnten nicht abgeleitet werden.',
