@@ -7,6 +7,7 @@ import { nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import type { CopyTarget } from '@/lib/projects/document-copy-runs/types'
 import { type DocumentHit, type SearchScopeQuery, type SearchShelf } from '@/lib/search/search-wire'
 import { storedDocumentIn } from '../../open-linked'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 const PAUSE_MS = 150
 const PAGES_ASKED = 12
@@ -78,11 +79,7 @@ async function findPages(query: string, scopes: readonly SearchScopeQuery[], nea
   return { query, pages: inOrder(hits.filter((hit) => hit.isPage), query).slice(0, PAGES_ASKED).map(choiceOf), failed: answers.every(({ status }) => status === 'rejected') }
 }
 
-const holds = (title: string, query: string): boolean =>
-  query
-    .toLocaleLowerCase()
-    .split(/\s+/)
-    .every((word) => title.toLocaleLowerCase().includes(word))
+const holds = (title: string, query: string): boolean => matchesEveryWord([title], query)
 
 /** The pages a person can pick from: the ones last opened, then what the search finds. An answer to an earlier question is never shown for this one. */
 export function usePageChoices(typed: string, { nearProjectId = null, shelf, except }: PagesOffered): PageChoices {

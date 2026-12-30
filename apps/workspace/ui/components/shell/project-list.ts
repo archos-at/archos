@@ -1,10 +1,12 @@
 import type { ProjectStatus } from '@/lib/projects/project-status'
-import { foldDiacritics } from '@/lib/text/latinize'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 export interface ProjectSwitcherProject {
   id: string
   name: string
   status?: ProjectStatus
+  place?: string | null
+  searchText?: string
 }
 
 export function switchableProjects(
@@ -26,8 +28,10 @@ export type SwitcherSections =
     }
   | { kind: 'search'; matches: ProjectSwitcherProject[] }
 
-function fold(value: string): string {
-  return foldDiacritics(value).toLowerCase()
+function projectsFound(projects: readonly ProjectSwitcherProject[], query: string): ProjectSwitcherProject[] {
+  const named = projects.filter(({ name }) => matchesEveryWord([name], query))
+  const known = projects.filter(({ name, searchText }) => !matchesEveryWord([name], query) && matchesEveryWord([name, searchText], query))
+  return [...named, ...known]
 }
 
 /** `projects` arrive in the overview's order; the ones this browser opened last move to the front. The shortlist
@@ -39,11 +43,10 @@ export function switcherSections(
   query: string
 ): SwitcherSections {
   const offered = switchableProjects(projects, currentId)
-  const needle = fold(query.trim())
-  if (needle) {
+  if (query.trim() !== '') {
     return {
       kind: 'search',
-      matches: offered.filter((project) => fold(project.name).includes(needle)),
+      matches: projectsFound(offered, query),
     }
   }
   const byId = new Map(offered.map((project) => [project.id, project]))

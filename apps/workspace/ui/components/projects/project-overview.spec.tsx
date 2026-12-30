@@ -8,8 +8,9 @@ import { ProjectOverview } from './project-overview'
 
 let pathname = '/app/projects/p1/files'
 const refresh = vi.fn()
+const push = vi.fn()
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh }),
+  useRouter: () => ({ replace: vi.fn(), push, refresh }),
   usePathname: () => pathname,
 }))
 vi.mock('./create-project-form', () => ({ CreateProjectForm: () => <div data-testid="create-project-form" /> }))
@@ -53,6 +54,18 @@ describe('the project overview that replaces the start page', () => {
       'Open Dachausbau Kaiserstraße',
     ])
     expect(cards().map((card) => card.getAttribute('data-status'))).toEqual(['active', 'active', 'paused', 'closed'])
+  })
+
+  test('Enter in the search opens the first project found, and nothing while nothing is searched', async () => {
+    const user = userEvent.setup()
+    const onOpen = vi.fn()
+    show({ onOpen })
+    await user.click(screen.getByRole('textbox'))
+    await user.keyboard('{Enter}')
+    expect(push).not.toHaveBeenCalled()
+    await user.keyboard('laende{Enter}')
+    expect(push).toHaveBeenCalledExactlyOnceWith('/app/projects/p2/files')
+    expect(onOpen).toHaveBeenCalledTimes(1)
   })
 
   test('marks the project the person is in', () => {

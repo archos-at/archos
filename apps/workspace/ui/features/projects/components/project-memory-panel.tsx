@@ -6,7 +6,7 @@ import type { JSX } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Brain, Plus, Users } from 'lucide-react'
-import { MemoryListSkeleton } from '@/components/memory/memory-note-parts'
+import { MemoryListSkeleton, useNoteEscape } from '@/components/memory/memory-note-parts'
 import { TopicPicker } from '@/components/memory/topic-picker'
 import type { MemoryTopicCount } from '@/lib/memory-topics/topic'
 import {
@@ -174,6 +174,8 @@ export function ProjectMemoryPanel({
     setAddTopic(null)
   }
 
+  const addEscape = useNoteEscape(addContent.trim() !== '', closeAdd)
+
   const submitAdd = async () => {
     const content = addContent.trim()
     if (!content) return
@@ -302,12 +304,8 @@ export function ProjectMemoryPanel({
                   id="memory-add-content"
                   value={addContent}
                   onChange={(event) => setAddContent(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Escape') {
-                      event.preventDefault()
-                      closeAdd()
-                    }
-                  }}
+                  onKeyDown={addEscape.onKeyDown}
+                  onCommit={addBusy ? undefined : () => void submitAdd()}
                   placeholder={t('memory.addPlaceholder')}
                   rows={2}
                   autoFocus
@@ -341,6 +339,7 @@ export function ProjectMemoryPanel({
                   {t('memory.add')}
                 </Button>
               </div>
+              {addEscape.question}
             </RaisedCardBody>
           </RaisedCard>
         )}

@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { useMemo, useState, useTransition } from 'react'
+import { useMemo, useState, useTransition, type RefObject } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { Search } from 'lucide-react'
 import { RisoPrint } from '@/components/brand/riso-print'
@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils'
 import { CreateProjectDialog } from './create-project-dialog'
 import { ProjectActivity, ProjectOpenLink, ProjectSettingsLink } from './project-atoms'
 import { getProjectStatus } from './project-status'
+import { switchProjectHref } from '@/components/shell/project-switch-target'
 
 export interface ProjectOverviewProps {
   projects: OverviewProject[]
@@ -29,6 +30,9 @@ export interface ProjectOverviewProps {
   autoOpenCreate?: boolean
   officeCountry?: string | null
   closeAction?: ReactNode
+  searchRef?: RefObject<HTMLInputElement | null>
+  /** Enter in the search opens the first project, which a window around the list closes on. */
+  onOpen?: () => void
   /** What scrolls with the projects under the standing title and search (the office's „Kürzlich gelöscht“). */
   after?: ReactNode
 }
@@ -42,10 +46,13 @@ export function ProjectOverview({
   autoOpenCreate = false,
   officeCountry,
   closeAction,
+  searchRef,
+  onOpen,
   after,
 }: ProjectOverviewProps): JSX.Element {
   const t = useTranslations(projectsCopy)
-  const currentId = projectIdFromPathname(usePathname() ?? '')
+  const pathname = usePathname() ?? ''
+  const currentId = projectIdFromPathname(pathname)
   const router = useRouter()
   const [reading, startReading] = useTransition()
   const [query, setQuery] = useState('')
@@ -82,6 +89,13 @@ export function ProjectOverview({
             placeholder={t('portfolio.searchPlaceholder')}
             label={t('list.searchAria')}
             clearLabel={t('list.searchReset')}
+            inputRef={searchRef}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing || !needle || !shown[0]) return
+              event.preventDefault()
+              onOpen?.()
+              router.push(switchProjectHref(pathname, '', shown[0].id))
+            }}
             className="w-full"
           />
         )}

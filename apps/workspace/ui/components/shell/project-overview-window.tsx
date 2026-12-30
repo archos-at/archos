@@ -17,6 +17,7 @@ import { lastPlace } from './last-place'
 import { useProjectOverview } from './project-overview-entry'
 import { useShellOverlays } from './shell-overlays'
 import { isPlainClick } from '@/shared/utils/plain-click'
+import { isCoarsePointer } from '@/components/ui/overlay-focus'
 
 export interface ProjectOverviewWindowProps {
   projects: OverviewProject[]
@@ -70,14 +71,24 @@ export function ProjectOverviewWindow({
     [onItsOwnPage, projects, router, setAsked]
   )
 
+  const closeOnOpened = useCallback(() => {
+    setAsked(false)
+    setDrawerOpen(false)
+  }, [setAsked, setDrawerOpen])
+
   const closeOnLink = useCallback(
     (event: MouseEvent) => {
-      if (!isPlainClick(event) || !(event.target as Element).closest('a[href]')) return
-      setAsked(false)
-      setDrawerOpen(false)
+      if (isPlainClick(event) && (event.target as Element).closest('a[href]')) closeOnOpened()
     },
-    [setAsked, setDrawerOpen]
+    [closeOnOpened]
   )
+
+  const search = useRef<HTMLInputElement>(null)
+  const startInSearch = (event: Event): void => {
+    if (create || isCoarsePointer() || !search.current) return
+    event.preventDefault()
+    search.current.focus()
+  }
 
   const handleCloseAutoFocus = useCallback((event: Event) => {
     event.preventDefault()
@@ -91,6 +102,7 @@ export function ProjectOverviewWindow({
       <DialogContent
         instant={summon === 'keyboard' || (open && !asked)}
         showCloseButton={false}
+        onOpenAutoFocus={startInSearch}
         onCloseAutoFocus={handleCloseAutoFocus}
         onClickCapture={closeOnLink}
         data-testid="project-overview-window"
@@ -105,6 +117,8 @@ export function ProjectOverviewWindow({
           autoOpenCreate={create}
           officeCountry={officeCountry}
           closeAction={<PageSheetClose label={tCommon('actions.close')} />}
+          searchRef={search}
+          onOpen={closeOnOpened}
           after={after}
         />
       </DialogContent>

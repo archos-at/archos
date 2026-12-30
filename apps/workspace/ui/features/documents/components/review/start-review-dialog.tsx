@@ -18,6 +18,7 @@ import { localCalendarDay } from '@/lib/format'
 import type { FileAssignee } from '../../file-types'
 import { useDocumentAssignees } from '../../hooks/use-document-assignees'
 import type { ReviewRound } from '../../hooks/use-review-round'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 export interface RoundPerson {
   personId: string
@@ -81,12 +82,11 @@ export function StartReviewDialog({
   }, [open, editing, round.review, me])
 
   const matches = useMemo(() => {
-    const words = query.trim().toLocaleLowerCase()
-    if (!words) return []
+    if (query.trim() === '') return []
     const taken = new Set(people.map((person) => person.personId))
     return assignees
       .filter((candidate: FileAssignee) => !taken.has(candidate.userId))
-      .filter((candidate) => `${candidate.name ?? ''} ${candidate.email ?? ''}`.toLocaleLowerCase().includes(words))
+      .filter((candidate) => matchesEveryWord([candidate.name, candidate.email], query))
       .slice(0, 6)
   }, [assignees, people, query])
 

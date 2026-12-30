@@ -13,6 +13,7 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { ORG_INSTRUCTIONS_MAX_CHARS } from '@/lib/org-instructions/constants'
 import { cn } from '@/lib/utils'
+import { useLeaveGuard } from '@/components/ui/use-leave-guard'
 
 interface OrgInstructionsFormProps {
   initialInstructions: string | null
@@ -31,6 +32,7 @@ export const OrgInstructionsForm: FC<OrgInstructionsFormProps> = ({ initialInstr
   const remaining = ORG_INSTRUCTIONS_MAX_CHARS - text.length
   const overCap = remaining < 0
   const isDirty = text.trim() !== baseline.trim()
+  const leaving = useLeaveGuard(isDirty)
 
   const submit = useCallback(
     async (next: string) => {
@@ -67,6 +69,7 @@ export const OrgInstructionsForm: FC<OrgInstructionsFormProps> = ({ initialInstr
           aria-describedby="org-instructions-counter"
           placeholder={t('instructions.placeholder')}
           onChange={(event) => setText(event.target.value)}
+          onCommit={saving || overCap || !isDirty ? undefined : () => void submit(text)}
         />
         <FieldDescription>{t('instructions.hint')}</FieldDescription>
         <p
@@ -126,6 +129,7 @@ export const OrgInstructionsForm: FC<OrgInstructionsFormProps> = ({ initialInstr
           setConfirmingClear(false)
         }}
       />
+      {leaving}
     </FieldGroup>
   )
 }

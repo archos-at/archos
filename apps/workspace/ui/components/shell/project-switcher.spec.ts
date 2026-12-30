@@ -34,3 +34,28 @@ describe('switcherSections', () => {
     expect(listed(SHORTLIST_SLOTS + 2)).toEqual([5, 2])
   })
 })
+
+describe('the search of the switcher', () => {
+  const found = (query: string): string[] => {
+    const sections = switcherSections(
+      [
+        { id: 'school', name: 'Volksschule', searchText: 'volksschule\nlindengasse 12, 1070 wien\nstadt wien' },
+        { id: 'house', name: 'Wohnhaus Lindengasse', searchText: 'wohnhaus lindengasse\nfamilie müller' },
+      ],
+      undefined,
+      [],
+      query
+    )
+    return sections.kind === 'search' ? sections.matches.map(({ id }) => id) : []
+  }
+
+  it('takes the words in any order and an umlaut as it is typed', () => {
+    expect(found('lindengasse wohnhaus')).toEqual(['house'])
+    expect(found('mueller')).toEqual(['house'])
+  })
+
+  it('finds a project by its street, after the ones that are called so', () => {
+    expect(found('lindengasse')).toEqual(['house', 'school'])
+    expect(found('1070')).toEqual(['school'])
+  })
+})

@@ -17,6 +17,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { membersCopy } from '@/i18n/namespaces/members'
 import { assignPerson, listAssignmentCandidates, releasePerson } from '@/lib/assignments/client'
 import type { FileAssignee } from './project-file-workspace'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 export function AssignPopover({
   documentId,
@@ -75,15 +76,7 @@ export function AssignPopover({
     }
   }, [open, documentId, attempt, access])
 
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    return people.filter((person) => {
-      if (!needle) return true
-      const name = (person.name || '').toLowerCase()
-      const email = (person.email || '').toLowerCase()
-      return name.includes(needle) || email.includes(needle)
-    })
-  }, [people, query])
+  const filtered = useMemo(() => people.filter((person) => matchesEveryWord([person.name, person.email], query)), [people, query])
 
   const [failedWrite, setFailedWrite] = useState<{
     kind: 'assign' | 'unassign'

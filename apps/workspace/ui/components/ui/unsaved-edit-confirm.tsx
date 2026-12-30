@@ -1,25 +1,32 @@
 'use client'
 
-import type { JSX } from 'react'
-import { useState } from 'react'
+import type { FormEvent, JSX } from 'react'
+import { useRef, useState } from 'react'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
+
+export interface UnsavedEditGuard {
+  /** Answers false when it kept the window open to ask first. */
+  onOpenChange: (open: boolean) => boolean
+  question: JSX.Element
+}
 
 export function useUnsavedEditGuard({
   dirty,
   onOpenChange,
 }: {
-  dirty: boolean
+  dirty: boolean | (() => boolean)
   onOpenChange: (open: boolean) => void
-}): { onOpenChange: (open: boolean) => void; question: JSX.Element } {
+}): UnsavedEditGuard {
   const [asking, setAsking] = useState(false)
-  const guarded = (next: boolean): void => {
-    if (next || !dirty) {
+  const guarded = (next: boolean): boolean => {
+    if (next || !(typeof dirty === 'function' ? dirty() : dirty)) {
       onOpenChange(next)
-      return
+      return true
     }
     setAsking(true)
+    return false
   }
   return {
     onOpenChange: guarded,
@@ -33,6 +40,28 @@ export function useUnsavedEditGuard({
         }}
       />
     ),
+  }
+}
+
+type TextField = HTMLInputElement | HTMLTextAreaElement
+
+const isTextField = (target: EventTarget): target is TextField =>
+  target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && target.getAttribute('enterkeyhint') !== 'search' && !['checkbox', 'radio', 'file', 'range'].includes(target.type))
+
+const textIn = (field: Element): string => (isTextField(field) ? field.value : (field.textContent ?? ''))
+
+/** A window's own „Cancel“ is meant and does not ask, so it calls the caller's `onOpenChange`, not the guarded one. */
+export function useTypedTextGuard(onOpenChange: (open: boolean) => void): UnsavedEditGuard & { onInputCapture: (event: FormEvent) => void } {
+  const typedIn = useRef(new Set<Element>())
+  const guard = useUnsavedEditGuard({
+    dirty: () => [...typedIn.current].some((field) => field.isConnected && textIn(field).trim() !== ''),
+    onOpenChange,
+  })
+  return {
+    ...guard,
+    onInputCapture: ({ target }) => {
+      if (isTextField(target) || (target instanceof HTMLElement && target.isContentEditable)) typedIn.current.add(target)
+    },
   }
 }
 

@@ -17,6 +17,7 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { FOLDER_DESCRIPTION_MAX_LENGTH, normalizeFolderDescription } from '@/lib/projects/folders'
 import type { FolderItem } from '../file-types'
+import { useUnsavedEditGuard } from '@/components/ui/unsaved-edit-confirm'
 
 export interface FolderDescriptionDialogProps {
   folder: FolderItem | null
@@ -47,48 +48,51 @@ export function FolderDescriptionDialog({ folder, onOpenChange, onSave }: Folder
     if (ok) onOpenChange(false)
   }
 
+  const guard = useUnsavedEditGuard({ dirty: !unchanged, onOpenChange })
+
   return (
-    <Dialog open={folder !== null} onOpenChange={(next) => (saving ? undefined : onOpenChange(next))}>
-      <DialogContent className="max-w-md" showCloseButton={false} data-testid="folder-description-dialog">
-        <DialogHeader>
-          <DialogTitle>{t('folders.description.title', { name: folder?.name ?? '' })}</DialogTitle>
-          <DialogDescription>{t('folders.description.hint')}</DialogDescription>
-        </DialogHeader>
-        <Textarea
-          autoFocus
-          rows={3}
-          value={text}
-          disabled={saving}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void commit()
-          }}
-          placeholder={t('folders.description.placeholder')}
-          aria-label={t('folders.description.label')}
-          aria-invalid={tooLong || undefined}
-          data-testid="folder-description-input"
-        />
-        <p className={tooLong ? 'text-destructive text-xs' : 'text-muted-foreground text-xs tabular-nums'}>
-          {tooLong
-            ? t('folders.description.tooLong', { max: FOLDER_DESCRIPTION_MAX_LENGTH })
-            : t('folders.description.count', { count: normalized?.length ?? 0, max: FOLDER_DESCRIPTION_MAX_LENGTH })}
-        </p>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
-            {t('rename.cancel')}
-          </Button>
-          <Button
-            type="button"
-            onClick={() => void commit()}
-            loading={saving}
-            disabled={tooLong || unchanged}
-            data-testid="folder-description-save"
-          >
-            {t('folders.description.save')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={folder !== null} onOpenChange={(next) => void (saving || guard.onOpenChange(next))}>
+        <DialogContent className="max-w-md" showCloseButton={false} data-testid="folder-description-dialog">
+          <DialogHeader>
+            <DialogTitle>{t('folders.description.title', { name: folder?.name ?? '' })}</DialogTitle>
+            <DialogDescription>{t('folders.description.hint')}</DialogDescription>
+          </DialogHeader>
+          <Textarea
+            autoFocus
+            rows={3}
+            value={text}
+            disabled={saving}
+            onChange={(event) => setText(event.target.value)}
+            onCommit={() => void commit()}
+            placeholder={t('folders.description.placeholder')}
+            aria-label={t('folders.description.label')}
+            aria-invalid={tooLong || undefined}
+            data-testid="folder-description-input"
+          />
+          <p className={tooLong ? 'text-destructive text-xs' : 'text-muted-foreground text-xs tabular-nums'}>
+            {tooLong
+              ? t('folders.description.tooLong', { max: FOLDER_DESCRIPTION_MAX_LENGTH })
+              : t('folders.description.count', { count: normalized?.length ?? 0, max: FOLDER_DESCRIPTION_MAX_LENGTH })}
+          </p>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
+              {t('rename.cancel')}
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void commit()}
+              loading={saving}
+              disabled={tooLong || unchanged}
+              data-testid="folder-description-save"
+            >
+              {t('folders.description.save')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {guard.question}
+    </>
   )
 }
 

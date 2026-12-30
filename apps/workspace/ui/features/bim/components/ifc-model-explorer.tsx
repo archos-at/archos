@@ -22,6 +22,7 @@ import {
   shortIfcType,
   type BimViewerElement,
 } from '../lib/model-index'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 interface StatProps {
   label: string
@@ -341,16 +342,11 @@ export function IfcElementTable({
   }, [elements])
 
   const filtered = useMemo(() => {
-    const needle = search.trim().toLowerCase()
+    const globalId = search.trim().toLowerCase()
     return elements.filter((element) => {
       if (storeyFilter && (element.storeyName ?? '') !== storeyFilter) return false
       if (typeFilter && element.ifcType !== typeFilter) return false
-      if (!needle) return true
-      return (
-        (element.name ?? '').toLowerCase().includes(needle) ||
-        (element.tag ?? '').toLowerCase().includes(needle) ||
-        element.globalId.toLowerCase() === needle
-      )
+      return matchesEveryWord([element.name, element.tag], search) || element.globalId.toLowerCase() === globalId
     })
   }, [elements, search, storeyFilter, typeFilter])
 

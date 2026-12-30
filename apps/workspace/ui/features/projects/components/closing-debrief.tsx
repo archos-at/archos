@@ -350,6 +350,7 @@ export function ClosingDebrief({ projectId, profile, canWriteMemory }: ClosingDe
               maxLength={2000}
               placeholder={t('lifecycle.debrief.lesson.placeholder')}
               onChange={(event) => setLesson(event.target.value)}
+              onCommit={busy !== null || !lesson.trim() ? undefined : () => void record()}
             />
             <Button variant="secondary" size="sm" disabled={busy !== null || !lesson.trim()} onClick={() => void record()}>
               {t('lifecycle.debrief.lesson.add')}

@@ -25,6 +25,7 @@ import { ProcedureRows } from './procedure-rows'
 import { saveFacts, type SaveOutcome } from './save-facts'
 import { useRegisterSite } from './use-register-site'
 import { FactRow, StepCard } from './step-card'
+import { useTypedTextGuard } from '@/components/ui/unsaved-edit-confirm'
 
 export interface DialogFactsSectionProps {
   view: IntakeView
@@ -90,6 +91,7 @@ export function DialogFactsSection({
     facts.address && facts.registerAddressId ? { label: facts.address, addressId: facts.registerAddressId, referenceDate: facts.registerDate } : null
   )
   const [editing, setEditing] = useState(false)
+  const guard = useTypedTextGuard(setEditing)
   const status = useStatusText(view, project, peopleRecord)
   const place = [...new Set([facts.municipality, facts.federalState].filter(Boolean))].join(' · ')
 
@@ -161,8 +163,8 @@ export function DialogFactsSection({
         </FactRow>
       </dl>
 
-      <Sheet open={editing} onOpenChange={setEditing}>
-        <SheetContent closeLabel={t('facts.cancel')} data-testid="project-step-facts-sheet">
+      <Sheet open={editing} onOpenChange={guard.onOpenChange}>
+        <SheetContent onInputCapture={guard.onInputCapture} closeLabel={t('facts.cancel')} data-testid="project-step-facts-sheet">
           <SheetHeader>
             <SheetTitle>{t('facts.editTitle')}</SheetTitle>
             <SheetDescription>{t('facts.editDescription')}</SheetDescription>
@@ -187,6 +189,7 @@ export function DialogFactsSection({
           </p>
         </SheetContent>
       </Sheet>
+      {guard.question}
     </StepCard>
   )
 }

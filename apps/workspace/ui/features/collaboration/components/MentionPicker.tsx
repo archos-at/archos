@@ -29,6 +29,7 @@ import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import type { MentionCandidate } from '@/lib/mentions/types'
 import { cn } from '@/lib/utils'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 export interface MentionPickerHandle {
   move: (delta: number) => void
@@ -108,7 +109,8 @@ function rankOf(candidate: MentionCandidate, query: string, agentLabel: string):
     if (best === null || rank < best) best = rank
   }
   if (best !== null) return best
-  return fold(candidate.person.email ?? '').includes(needle) ? RANK.emailOnly : null
+  if (matchesEveryWord(names, query)) return RANK.inName
+  return matchesEveryWord([...names, candidate.person.email], query) ? RANK.emailOnly : null
 }
 
 export function filterMentionCandidates(
