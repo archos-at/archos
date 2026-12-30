@@ -45,6 +45,7 @@ describe('the section list of an answer', () => {
       await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Abschnitt 3' }))
 
       await vi.waitFor(() => expect(scrolled).toEqual(['abschnitt-3']))
+      expect(screen.getByRole('heading', { name: 'Abschnitt 3' }).style.scrollMarginTop).toContain('--chat-toolbar-clear')
       expect(screen.queryByRole('dialog')).toBeNull()
     } finally {
       Element.prototype.scrollIntoView = original

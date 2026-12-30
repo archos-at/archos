@@ -7,10 +7,25 @@ const HIGHLIGHT_MS = 2600
 
 const ANCHOR_PREFIX = '#message-'
 
+const threads = new Set<(messageId: string, conversationId: string | null) => void>()
+
 export function messageIdFromHash(hash: string | null | undefined): string | null {
   if (!hash || !hash.startsWith(ANCHOR_PREFIX)) return null
   const id = decodeURIComponent(hash.slice(ANCHOR_PREFIX.length))
   return id.length > 0 ? id : null
+}
+
+/** Scrolls the open chat to a message, as a link to it does. */
+export function goToMessage(messageId: string, conversationId: string): void {
+  for (const go of threads) go(messageId, conversationId)
+}
+
+/** A route change within the open chat page fires no hashchange, so whoever pushes such a link says so here. */
+export function goToLinkedMessage(href: string): void {
+  const link = new URL(href, window.location.origin)
+  const messageId = messageIdFromHash(link.hash)
+  const conversationId = link.searchParams.get('session')
+  if (messageId && conversationId) goToMessage(messageId, conversationId)
 }
 
 export interface MessageAnchorOptions {
@@ -58,17 +73,23 @@ export function useMessageAnchor(
   const [hashTick, setHashTick] = useState(0)
 
   useEffect(() => {
-    const onHashChange = () => {
-      const target = messageIdFromHash(window.location.hash)
-      if (!target) return
+    const goTo = (target: string, inConversation: string | null) => {
       pendingRef.current = target
-      boundRef.current = shownRef.current
+      boundRef.current = inConversation
       missedInRef.current = undefined
       blockingRef.current = true
       setHashTick((tick) => tick + 1)
     }
+    const onHashChange = () => {
+      const target = messageIdFromHash(window.location.hash)
+      if (target) goTo(target, shownRef.current)
+    }
+    threads.add(goTo)
     window.addEventListener('hashchange', onHashChange)
-    return () => window.removeEventListener('hashchange', onHashChange)
+    return () => {
+      threads.delete(goTo)
+      window.removeEventListener('hashchange', onHashChange)
+    }
   }, [])
 
   useEffect(() => {

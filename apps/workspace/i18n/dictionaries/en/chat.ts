@@ -2773,6 +2773,7 @@ export const chat = {
     clear: 'Remove the selected part',
     inMessage: 'About:',
   },
+  askAgain: 'Edit and ask again',
   copyMessage: {
     copy: 'Copy message',
     copied: 'Copied',

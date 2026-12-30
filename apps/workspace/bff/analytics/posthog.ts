@@ -177,13 +177,17 @@ export const buildSessionRecordingOptions = (sampleRate: number): SessionRecordi
   sampleRate,
 })
 
+/** The tab of a chat carries the chat's title, which is made from what the person asked. */
+const isChatPath = (path: unknown): boolean => typeof path === 'string' && /\/chat\/?$/.test(path)
+
 export const scrubEvent: BeforeSendFn = (capture) => {
   if (!capture) return capture
   if (isControlFlowExceptionEvent(capture.event, capture.properties)) return null
   if (isOpaqueScriptErrorEvent(capture.event, capture.properties)) return null
   const program = cadProgramAround()
   if (program && !keptInsideCadProgram(capture.event, program.telemetry)) return null
-  const shown = withoutModelNames(program ? withoutPageTitle(capture.properties) : capture.properties)
+  const namesContent = program !== null || isChatPath(capture.properties.$pathname)
+  const shown = withoutModelNames(namesContent ? withoutPageTitle(capture.properties) : capture.properties)
   const properties =
     capture.event === '$snapshot'
       ? Object.fromEntries(

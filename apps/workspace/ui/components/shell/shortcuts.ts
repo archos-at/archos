@@ -240,6 +240,12 @@ export function shortcutSections(flags: ShortcutFlags): ShortcutSection[] {
           icon: WrapText,
         },
         {
+          id: 'recallQuestion',
+          label: shortcutLabel('recallQuestion'),
+          keys: [chord('↑')],
+          icon: Pencil,
+        },
+        {
           id: 'mention',
           label: shortcutLabel('mention'),
           keys: [chord('@')],

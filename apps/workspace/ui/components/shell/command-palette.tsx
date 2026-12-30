@@ -10,6 +10,7 @@ import { DialogClose } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
 import { GlyphSwap } from '@/components/motion/swap'
 import { TextSwap } from '@/components/motion/text-swap'
+import { goToLinkedMessage } from '@/features/collaboration/hooks/use-message-anchor'
 import { useLayoutStore } from '@/features/layout/store'
 import {
   PALETTE_ALL_RESULTS_VALUE,
@@ -303,6 +304,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
       opening(href)
       closeForChoice()
       router.push(withSearchOrigin(href, window.location))
+      goToLinkedMessage(href)
     },
     [remember, response, opening, closeForChoice, router],
   )
