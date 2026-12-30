@@ -679,6 +679,9 @@ jobs:
         run: task local:up
       - name: Open every page; the usual flags also read a file and chat, all flags also ask from another agent
         run: task local:check -- ${{ matrix.flags }}
+      - name: No route loads more script up front than its budget
+        if: matrix.flags == 'usual'
+        run: task workspace:first-load
       - name: The stack's logs
         if: failure()
         run: for log in "$LOCAL_STACK_DIR"/logs/*.log; do echo "::group::$log"; tail -n 150 "$log"; echo "::endgroup::"; done
