@@ -56,7 +56,7 @@ import { LinkedFolders } from './linked-folders'
 import { ServerFolderPage } from './server-folder-page'
 
 const PROJECT = 'lindengasse'
-const PLACE: ServerPlace = { folders: [linkedFolder()], mayLink: false, mayKeep: true, serverName: null, mayConnect: false, request: null }
+const PLACE: ServerPlace = { folders: [linkedFolder()], mayLink: false, mayKeep: true, serverName: null, mayConnect: false, request: null, askedBy: [] }
 const ADMIN: ServerPlace = { ...PLACE, mayLink: true, serverName: 'SRV-BUERO' }
 const AT = '/server/2024_017 Lindengasse/02 Pläne'
 const EG = `${AT}/EP_Grundriss_EG_1-100_Index-C.pdf`
@@ -166,6 +166,16 @@ describe('among the project’s files', () => {
       Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? projekte : ARCHIVE_FOLDERS })
     )
   }
+
+  it('asks about the folder that may fit, and says who waits for it even where the offer was put away', async () => {
+    onServer(PROJECT_FOLDERS.map((folder) => ({ ...folder, likely: folder.likely.map((one) => ({ ...one, score: 0.6, sure: false })) })))
+    const { unmount } = files({ ...ADMIN, folders: [] })
+    expect(await screen.findByTestId('server-folder-offer')).toHaveTextContent('Is “2024_017 Lindengasse” on SRV-BUERO the folder of this project?')
+    await userEvent.click(screen.getByTestId('server-folder-offer-dismiss'))
+    unmount()
+    files({ ...ADMIN, folders: [], askedBy: ['Lukas Steiner', 'Mira Hofer'] })
+    expect(await screen.findByTestId('server-folder-offer')).toHaveTextContent('Lukas Steiner and one more person are waiting for the folder of this project.')
+  })
 
   it('names the folder that fits, links it with one press, and takes that back with another', async () => {
     onServer()

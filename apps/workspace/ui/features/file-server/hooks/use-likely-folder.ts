@@ -2,13 +2,14 @@
 
 import { listFileServers, listFoldersToLink } from '@/adapters/api/file-server-client'
 import type { FileServerView, FolderToLink } from '@/lib/file-server/wire'
-import { suggestedFor } from '../lib/matching'
+import { possibleFor, suggestedFor } from '../lib/matching'
 import { listGroups } from './use-folders-to-link'
 import { useLoaded } from './use-loaded'
 
 export interface LikelyFolder {
   server: Pick<FileServerView, 'id' | 'name'>
   folder: FolderToLink
+  sure: boolean
 }
 
 const STILL_TRUE_MS = 5 * 60_000
@@ -27,13 +28,16 @@ async function lookFor(projectId: string, signal: AbortSignal): Promise<LikelyFo
     })
   )
   const all = listed.flat()
-  const folder = suggestedFor(projectId, all.map((one) => one.folder))
-  const likely = all.find((one) => one.folder === folder) ?? null
+  const folders = all.map((one) => one.folder)
+  const certain = suggestedFor(projectId, folders)
+  const folder = certain ?? possibleFor(projectId, folders)
+  const one = all.find((listedOne) => listedOne.folder === folder)
+  const likely = one ? { ...one, sure: certain !== null } : null
   found.set(projectId, { likely, at: Date.now() })
   return likely
 }
 
-/** The one folder on the office's servers that is this project's by all its name tells. Only an administrator can ask. */
+/** The one folder on the office's servers that is this project's, for certain or worth asking. Only an administrator can ask. */
 export function useLikelyFolder(projectId: string): { likely: LikelyFolder | null; looking: boolean } {
   const { data, loading } = useLoaded(`likely:${projectId}`, async (signal) => ({ likely: await lookFor(projectId, signal) }))
   return { likely: data?.likely ?? null, looking: loading && data === null }

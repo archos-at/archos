@@ -24,7 +24,7 @@ import { useLoaded } from '../hooks/use-loaded'
 import { lastStep, pathSteps } from '../lib/address'
 import { FoldersMissing } from './folders-missing'
 import { matchesEveryWord } from '@/shared/utils/every-word'
-import { likelyFor, onlySorts } from '../lib/matching'
+import { changedLast, likelyFor, onlySorts } from '../lib/matching'
 
 export interface LinkFolderDialogProps {
   projectId: string
@@ -116,7 +116,9 @@ function Folders({ server, projectId, linked, replaces, onLinked, onClose }: Fol
     )
   }
   const suggested = query.trim() === '' ? likely : []
-  const groups = data.groups.map(({ within, folders }) => ({ within, folders: folders.filter((folder) => !suggested.includes(folder) && (!onlySorts(folder) || query.trim() !== '') && matchesEveryWord([folder.name], query)) })).filter(({ folders }) => folders.length > 0)
+  const latest = query.trim() === '' ? changedLast(data.groups.flatMap(({ folders }) => folders).filter((folder) => !likely.includes(folder) && folder.linkedTo.length === 0)) : []
+  const onTop = new Set([...suggested, ...latest])
+  const groups = data.groups.map(({ within, folders }) => ({ within, folders: folders.filter((folder) => !onTop.has(folder) && (!onlySorts(folder) || query.trim() !== '') && matchesEveryWord([folder.name], query)) })).filter(({ folders }) => folders.length > 0)
   return (
     <>
       <SearchField className="flex-none" value={query} onChange={setQuery} label={t('linking.search')} placeholder={t('linking.search')} clearLabel={t('matching.clearSearch')} />
@@ -145,6 +147,14 @@ function Folders({ server, projectId, linked, replaces, onLinked, onClose }: Fol
             <ul>{suggested.map((folder, at) => row(folder, at === 0))}</ul>
           </section>
         )}
+        {latest.length > 0 && (
+          <section aria-label={t('linking.latest')} data-testid="server-folder-latest">
+            <SectionLabel as="h3" className="px-0">
+              {t('linking.latest')}
+            </SectionLabel>
+            <ul>{latest.map((folder) => row(folder))}</ul>
+          </section>
+        )}
         {groups.map(({ within, folders }) => (
           <section key={within?.folder ?? ''} aria-label={within?.name ?? t('matching.list')}>
             {within && (
@@ -155,7 +165,7 @@ function Folders({ server, projectId, linked, replaces, onLinked, onClose }: Fol
             <ul>{folders.map((folder) => row(folder))}</ul>
           </section>
         ))}
-        {groups.length === 0 && suggested.length === 0 && (
+        {groups.length === 0 && onTop.size === 0 && (
           <p role="status" className="text-muted-foreground py-4 text-sm">
             {t(query.trim() ? 'linking.none' : 'matching.empty.folder')}
           </p>

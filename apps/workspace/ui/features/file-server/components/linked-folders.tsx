@@ -13,7 +13,8 @@ import { SuggestionPanel } from '@/components/ui/suggestion-panel'
 import { WhileOpen } from '@/components/ui/while-open'
 import { FileGrid, FolderName, readStored, writeStored } from '@/features/documents'
 import { useMounted } from '@/hooks/use-mounted'
-import { useTranslations } from '@/i18n'
+import { useNumberFormats } from '@/hooks/use-number-formats'
+import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import type { FolderRequest, LinkedFolder } from '@/lib/file-server/wire'
 import { CLAUSE_JOIN } from '@/lib/format'
@@ -73,7 +74,7 @@ export function LinkedFolders({ projectId, projectName, place, now: { folders, r
     }
     if (place.mayConnect) return <ConnectOffer />
     if (place.request) return <AskOffer projectId={projectId} initial={place.request} />
-    return mayLink && place.serverName ? <LinkOffer projectId={projectId} serverName={place.serverName} onChoose={link} onLinked={replace} /> : null
+    return mayLink && place.serverName ? <LinkOffer projectId={projectId} serverName={place.serverName} askedBy={place.askedBy} onChoose={link} onLinked={replace} /> : null
   }
 
   return (
@@ -102,24 +103,28 @@ function useOffer(dismissedAs: string): { shown: boolean; dismiss: () => void } 
 }
 
 function LinkOffer(props: LinkOfferProps): JSX.Element | null {
-  const { shown, dismiss } = useOffer(dismissedKey(props.projectId))
+  const { shown, dismiss } = useOffer([dismissedKey(props.projectId), ...props.askedBy].join(':'))
   return shown ? <OpenOffer {...props} onDismiss={dismiss} /> : null
 }
 
 interface LinkOfferProps {
   projectId: string
   serverName: string
+  askedBy: readonly string[]
   onChoose: () => void
   onLinked: (now: readonly LinkedFolder[]) => void
 }
 
-function OpenOffer({ projectId, serverName, onChoose, onLinked, onDismiss }: LinkOfferProps & { onDismiss: () => void }): JSX.Element | null {
+function OpenOffer({ projectId, serverName, askedBy, onChoose, onLinked, onDismiss }: LinkOfferProps & { onDismiss: () => void }): JSX.Element | null {
   const t = useTranslations(fileServerCopy)
+  const { count } = useNumberFormats(useLocale().locale)
   const { likely, looking } = useLikelyFolder(projectId)
   const { busy, link } = useLinkFolder(projectId, onLinked)
   if (looking) return null
+  const asked = askedBy.length > 0 && t(askedBy.length > 1 ? 'place.askedByMore' : 'place.askedBy', { name: askedBy[0], count: askedBy.length - 1, formatted: count(askedBy.length - 1) })
+  const offer = likely ? t(likely.sure ? 'place.offerLikely' : 'place.offerPossible', { folder: likely.folder.name, name: likely.server.name }) : t('place.offer', { name: serverName })
   return (
-    <OfferPanel text={likely ? t('place.offerLikely', { folder: likely.folder.name, name: likely.server.name }) : t('place.offer', { name: serverName })} onDismiss={onDismiss}>
+    <OfferPanel text={[asked, offer].filter(Boolean).join(' ')} onDismiss={onDismiss}>
       {likely && (
         <Button type="button" size="sm" variant="secondary" loading={busy !== null} onClick={() => void link(likely.server.id, likely.folder)} title={likely.folder.folder} data-attr="server-folder-offer-take" data-testid="server-folder-offer-take">
           {t('place.offerTake')}

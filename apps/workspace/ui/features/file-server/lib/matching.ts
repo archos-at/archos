@@ -88,9 +88,14 @@ export function withLinks(folders: readonly FolderToLink[], links: FileServerVie
     const [first, second] = (claims.get(projectId) ?? []).toSorted((one, other) => other - one)
     return score === first && second !== first
   }
+  const hasItsFolder = (projectId: string): boolean => (claims.get(projectId) ?? []).some((score) => isBest(projectId, score))
+  const known = (folder: FolderToLink): FolderToLink['likely'] =>
+    folder.likely
+      .map((one) => ({ ...one, sure: one.sure && !supplied.has(one.projectId) && isBest(one.projectId, one.score) }))
+      .filter(({ projectId, because, sure }) => sure || because === 'number' || !(supplied.has(projectId) || hasItsFolder(projectId)))
   return folders.map((folder) => ({
     ...folder,
-    likely: folder.likely.map((one) => ({ ...one, sure: one.sure && !supplied.has(one.projectId) && isBest(one.projectId, one.score) })),
+    likely: known(folder),
     linkedTo: links.filter((link) => link.folder === folder.folder).map(({ projectId, projectName }) => ({ projectId, projectName })),
   }))
 }
@@ -120,6 +125,18 @@ export function suggestedFor(projectId: string, folders: readonly FolderToLink[]
   const [first, second] = folders.filter((folder) => !isLinked(folder) && !onlySorts(folder) && suggestedProject(folder)?.id === projectId).sort((one, other) => scoreOf(other) - scoreOf(one))
   return first && (!second || scoreOf(first) > scoreOf(second)) ? first : null
 }
+
+/** The folder worth asking about, where nothing makes it certain: it fits this project better than any other. */
+export function possibleFor(projectId: string, folders: readonly FolderToLink[]): FolderToLink | null {
+  const [first, second] = likelyFor(projectId, folders.filter((folder) => !isLinked(folder) && !onlySorts(folder)))
+  const scoreOf = (folder: FolderToLink | undefined): number => folder?.likely.find((one) => one.projectId === projectId)?.score ?? 0
+  return first && possibleProject(first)?.id === projectId && scoreOf(first) > scoreOf(second) ? first : null
+}
+
+const LATEST = 5
+
+export const changedLast = (folders: readonly FolderToLink[]): FolderToLink[] =>
+  folders.filter((folder) => !onlySorts(folder) && folder.modified !== null).toSorted((one, other) => changedAt(other) - changedAt(one)).slice(0, LATEST)
 
 export function likelyFor(projectId: string, folders: readonly FolderToLink[]): FolderToLink[] {
   const scoreOf = ({ likely }: FolderToLink): number => likely.find((one) => one.projectId === projectId)?.score ?? 0

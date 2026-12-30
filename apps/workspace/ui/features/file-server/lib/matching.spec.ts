@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FolderToLink } from '@/lib/file-server/wire'
-import { chosenProject, holdsProjects, linksToMake, openFolders, possibleProject, projectFrom, projectsToMake, suggestedProject, withLinks } from './matching'
+import { changedLast, chosenProject, holdsProjects, linksToMake, openFolders, possibleFor, possibleProject, projectFrom, projectsToMake, suggestedProject, withLinks } from './matching'
 
 const folder = (name: string, more: Partial<FolderToLink> = {}): FolderToLink => ({
   folder: `Projekte/${name}`,
@@ -39,6 +39,23 @@ describe('the suggestion', () => {
     expect(possibleProject(folder('A', { likely: [likely('a', 0.4)] }))).toBeNull()
   })
 
+  it('asks no more about a project that has its folder, unless a number says so', () => {
+    const [own, alike] = [folder('A', { likely: [likely('a', 0.9)] }), folder('B', { likely: [likely('a', 0.6)] })]
+    const asked = (folders: FolderToLink[], links: Parameters<typeof withLinks>[1] = []) => withLinks(folders, links).map((one) => possibleProject(one)?.id ?? null)
+    expect(asked([alike])).toEqual(['a'])
+    expect(asked([own, alike]), 'the other one is certain').toEqual([null, null])
+    expect(asked([alike], [{ folder: 'L', projectId: 'a', projectName: 'A', missing: false }])).toEqual([null])
+    expect(asked([folder('C', { likely: [{ ...likely('a', 0.8), because: 'number', sure: false }] })], [{ folder: 'L', projectId: 'a', projectName: 'A', missing: false }])).toEqual(['a'])
+  })
+
+  it('names the one folder worth asking about to its project, not one that fits another better', () => {
+    const [better, worse, others] = [folder('A', { likely: [likely('a', 0.7)] }), folder('B', { likely: [likely('a', 0.55)] }), folder('C', { likely: [likely('b', 0.74), likely('a', 0.5)] })]
+    expect(possibleFor('a', [worse, others, better])).toBe(better)
+    expect(possibleFor('a', [better, { ...better, folder: 'Archiv/A' }])).toBeNull()
+    expect(possibleFor('a', [better, folder('D', { likely: [likely('b', 0.74), likely('a', 0.72)] })])).toBeNull()
+    expect(possibleFor('a', [{ ...better, linkedTo: [{ projectId: 'z', projectName: 'Z' }] }])).toBeNull()
+  })
+
   it('is missing where two are equally likely or none is likely enough', () => {
     expect(suggestedProject(folder('A', { likely: [likely('a', 0.8), likely('b', 0.8)] }))).toBeNull()
     expect(suggestedProject(folder('A', { likely: [likely('a', 0.3)] }))).toBeNull()
@@ -73,6 +90,11 @@ describe('the views', () => {
     const { others, lately } = openFolders([books, old, never, recent, today], NOW)
     expect(others).toEqual([today, recent, old, never, books])
     expect(lately).toEqual([today, recent])
+  })
+
+  it('have at most five that changed last, and none that only sorts', () => {
+    const many = [1, 2, 3, 4, 5, 6].map((days) => folder(`F${days}`, { modified: daysAgo(days) }))
+    expect(changedLast([folder('2024', { holds: 3, modified: daysAgo(0) }), folder('Leer'), ...many.toReversed()])).toEqual(many.slice(0, 5))
   })
 
   it('take names without numbers for projects where the office has no numbers', () => {
