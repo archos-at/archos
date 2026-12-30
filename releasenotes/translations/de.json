@@ -2256,6 +2256,10 @@
     "de": "Eine Frage, zu der die Quellen nichts ergeben, erhält jetzt statt einer Fehlermeldung eine entsprechend gekennzeichnete Antwort ohne Urteil."
   },
   {
+    "en": "A question you already sent goes back into the field with the pencil under it, so you can change it and ask again. In an empty field, the up arrow brings back your last question.",
+    "de": "Eine bereits gesendete Frage erscheint wieder im Eingabefeld mit einem Stiftsymbol darunter, sodass Sie sie ändern und erneut stellen können. In einem leeren Feld ruft der Pfeil nach oben Ihre letzte Frage wieder ab."
+  },
+  {
     "en": "A question you answered in the browser no longer stays open in the ARCHOS window in Archicad. The same chat in two windows now follows along by itself.",
     "de": "Eine im Browser beantwortete Frage bleibt im ARCHOS-Fenster in Archicad nicht mehr geöffnet. Derselbe Chat wird jetzt in beiden Fenstern automatisch synchron gehalten."
   },
@@ -4932,6 +4936,10 @@
     "de": "Kopieren Sie mit einem Klick eine im Plan gemessene Länge oder Fläche."
   },
   {
+    "en": "Copying a file from \"My files\" into a project, or from a project into \"My files\", works again, and so does copying or moving several files within \"My files\". Until now such a copy or move ended with nothing done.",
+    "de": "Das Kopieren einer Datei aus „Meine Dateien“ in ein Projekt oder aus einem Projekt nach „Meine Dateien“ funktioniert wieder. Auch mehrere Dateien lassen sich innerhalb von „Meine Dateien“ wieder kopieren oder verschieben. Bisher blieb der Vorgang ohne Ergebnis."
+  },
+  {
     "en": "Copying your own message and removing an attached source were impossible on a touch device. Both controls only appeared when a mouse hovered over them, which a phone cannot do, so they were invisible on every tablet and phone.",
     "de": "Das Kopieren Ihrer eigenen Nachricht und das Entfernen einer angehängten Quelle sind auf Touch-Geräten nicht möglich. Beide Steuerelemente werden nur angezeigt, wenn Sie mit der Maus darüberfahren, was auf einem Smartphone nicht möglich ist – daher sind sie auf allen Tablets und Smartphones unsichtbar."
   },
@@ -6914,6 +6922,10 @@
   {
     "en": "Long answers and long tables now appear without slowing down. Before, each new line took longer to process, and one long reply could hold up other chats while it was being written.",
     "de": "Lange Antworten und lange Tabellen erscheinen jetzt ohne Verzögerung. Bisher wurde jede neue Zeile langsamer verarbeitet, und eine lange Antwort konnte andere Chats aufhalten, während sie entstand."
+  },
+  {
+    "en": "Long answers now list their sections on the computer as well, so you can jump to the one you need.",
+    "de": "Lange Antworten zeigen ihre Abschnitte jetzt auch am Computer an, damit Sie direkt zum gewünschten Abschnitt springen können."
   },
   {
     "en": "Long deep research reports can be downloaded as PDF again. If an export still fails, the message gives the reason.",
@@ -9776,6 +9788,10 @@
     "de": "Der Blog-Feed ist wieder unter den alten Adressen (/rss.xml und /en/rss.xml) verfügbar, sodass bestehende Abonnements weiterhin funktionieren."
   },
   {
+    "en": "The browser tab names the open chat and tells you when its answer is ready while you work in another tab.",
+    "de": "Der Browser-Tab zeigt den Namen des geöffneten Chats an und informiert Sie, sobald die Antwort bereit ist, während Sie in einem anderen Tab arbeiten."
+  },
+  {
     "en": "The budget warning in the chat now tells members who cannot change the limit that an admin can raise it, not only once the budget is spent.",
     "de": "Die Budgetwarnung im Chat informiert Mitglieder, die das Limit nicht ändern können, jetzt darüber, dass ein Admin es erhöhen kann – auch bevor das Budget aufgebraucht ist."
   },
@@ -11090,6 +11106,10 @@
   {
     "en": "The search has a magnifier at the top of the sidebar, and the window behind it and behind Ctrl+K is now the search first: it finds files, chats and projects across the whole office, narrowed to one kind if you like, and shows what you opened from it last. The general entries stay under it; the list of projects and of the current project's sections is gone.",
     "de": "Die Suche hat eine Lupe oben in der Seitenleiste, und das Fenster dahinter und hinter Strg+K ist jetzt zuerst die Suche: Sie findet Dateien, Chats und Projekte im ganzen Büro, auf Wunsch nur eine Art davon, und zeigt, was Sie zuletzt von dort geöffnet haben. Die allgemeinen Einträge stehen weiter darunter; die Liste der Projekte und der Bereiche des aktuellen Projekts entfällt."
+  },
+  {
+    "en": "The search in All chats now also finds words said inside a chat, not only in its title, and shows the sentence. Opening the result takes you straight to that message, from the general search too.",
+    "de": "Die Suche unter „Alle Chats“ findet jetzt auch Wörter innerhalb eines Chats, nicht nur im Titel, und zeigt den Satz an. Wenn Sie ein Ergebnis öffnen, gelangen Sie direkt zu dieser Nachricht – auch über die allgemeine Suche."
   },
   {
     "en": "The search in Dateien now sits in the header, next to the view switcher, the Alle / Meine / Nicht zugewiesen filter and Hochladen. The documents start a row higher, and there is one search on the page instead of two.",
