@@ -5,10 +5,10 @@ import type { FolderLink, LinkedAtOnce } from '@/lib/file-server/folder-links'
 import { DOCUMENT_BIN_RUNS_PATH } from '@/lib/projects/document-bin-runs/client'
 import type { DocumentBinRunView } from '@/lib/projects/document-bin-runs/types'
 import { answerDocument, contentOnServer, FOLDERS, onDay } from './project-files'
-import { LINK_USED, type FilingPlace } from '@/lib/file-server/wire'
+import { HOLDS_PROJECTS, LINK_USED, type FilingPlace } from '@/lib/file-server/wire'
 import type { FileServersView, FileServerView, FolderToLink, KeptFile, LinkedFolder, LinkFolderRequest, NewerOnServer } from '@/lib/file-server/wire'
 
-export const OFFICE_STATES = ['none', 'connecting', 'code-error', 'no-download', 'only-line', 'connected', 'many', 'make-error', 'read', 'away', 'signed-off', 'folder-away', 'update-stuck', 'update-failed', 'update-by-hand', 'several', 'linked', 'open-links', 'no-projects', 'link-error', 'loading', 'error'] as const
+export const OFFICE_STATES = ['none', 'connecting', 'code-error', 'no-download', 'only-line', 'connected', 'many', 'make-error', 'read', 'away', 'signed-off', 'folder-away', 'update-stuck', 'update-failed', 'update-by-hand', 'several', 'linked', 'linked-wide', 'whole-office', 'open-links', 'no-projects', 'link-error', 'loading', 'error'] as const
 export const PROJECT_STATES = ['files', 'files-two', 'files-offer', 'files-asked', 'files-no-server', 'files-member', 'files-ask-member', 'files-away', 'files-missing', 'files-renamed', 'files-fresh', 'files-next-index', 'details'] as const
 export const FOLDER_STATES = ['folder', 'folder-reader', 'folder-loading', 'folder-empty', 'folder-server-away', 'folder-disk-away', 'folder-not-shared', 'folder-gone', 'folder-error', 'folder-unopened', 'folder-long', 'folder-copying', 'folder-copy-waits', 'folder-copy-stopped', 'folder-copied', 'folder-alike', 'folder-new-tree', 'folder-same-plan', 'keep-some'] as const
 export const LINK_STATES = ['invited', 'invited-refused', 'invited-used', 'invited-unread', 'invited-failed'] as const
@@ -36,6 +36,8 @@ const serversIn = (state: State): FileServerView[] => {
   if (state === 'update-by-hand') return [serverFixture({ platform: 'linux', update: updateFixture('by_hand') })]
   if (state === 'several') return [serverFixture(), archive]
   if (state === 'linked') return [serverFixture({ links: [linkAt(0, 0), { ...linkAt(1, 1), missing: true }, linkAt(2, 2)] })]
+  if (state === 'whole-office') return [serverFixture({ folders: [{ name: 'Büro', saves: true, problem: null }], links: [linkAt(0, 0), linkAt(1, 1), linkAt(2, 2)].map((link) => ({ ...link, folder: `Büro/${link.folder}` })) })]
+  if (state === 'linked-wide') return [serverFixture({ links: [linkAt(0, 0), linkAt(1, 1), { ...linkAt(2, 2), folder: 'Projekte' }] })]
   return [serverFixture()]
 }
 
@@ -87,7 +89,10 @@ export function stage(state: State): void {
 }
 
 const json = (body: unknown, status = 200): Response => Response.json(body, { status })
-const refusal = (reason: string, status: number): Response => json({ error: 'Refused', details: { reason } }, status)
+const refusal = (reason: string, status: number, details = {}): Response => json({ error: 'Refused', details: { reason, ...details } }, status)
+const HELD_THERE = { folders: 48, files: 41_020, names: PROJECT_FOLDERS.slice(0, 3).map(({ name }) => name) }
+const IN_PROJECT = ['Jakob Huber', 'Clara Steiner', 'Bernd Kogler', 'Miriam Lang', 'Paul Wurm', 'Eva Prieler']
+const isWhole = (folder: string): boolean => folder.split('/').at(-1) === 'Projekte'
 const never = (): Promise<Response> => new Promise(() => undefined)
 const later = (body: unknown, ms: number): Promise<Response> => new Promise((resolve) => setTimeout(() => resolve(json(body)), ms))
 
@@ -106,9 +111,10 @@ function servers(method: string, asLink = false): Response | Promise<Response> {
 }
 
 const HELD: ReadonlyMap<string, FolderToLink[]> = new Map([
-  ['', SHARED_FOLDERS.map((shared) => ({ ...shared, likely: [{ projectId: PROJECT.id, projectName: PROJECT.name, score: 0.3, because: 'name' as const, sure: false }] }))],
+  ['', [...SHARED_FOLDERS, folderToLink('Büro')].map((shared) => ({ ...shared, likely: [{ projectId: PROJECT.id, projectName: PROJECT.name, score: 0.3, because: 'name' as const, sure: false }] }))],
   ['Projekte', PROJECT_FOLDERS],
   ['Archiv', ARCHIVE_FOLDERS],
+  ['Büro', [folderToLink('Büro/Projekte', { files: 41_020, modified: ago(3), holds: 48 }), ...PROJECT_FOLDERS.map((one) => ({ ...one, folder: `Büro/${one.folder}` })), folderToLink('Büro/Vorlagen', { files: 84 })]],
 ])
 
 const inside = (path: string): FolderToLink[] => (path.endsWith('Lindengasse') ? PROJECT_TOP.filter(({ kind }) => kind === 'folder').map((one) => folderToLink(`${path}/${one.path.split('/').at(-1)}`, { files: one.files, modified: one.modified })) : [])
@@ -134,13 +140,15 @@ function makeProject(name: string): Promise<Response> | Response {
 }
 
 function linkMany(serverId: string, links: readonly FolderLink[]): Promise<Response> {
-  const linked = links.filter(({ folder }) => !cannotBeLinked(folder))
-  for (const { projectId, folder } of linked) void link(projectId, 'PUT', { serverId, folder })
+  const linked = links.filter(({ folder, confirmed }) => !cannotBeLinked(folder) && (confirmed || !isWhole(folder)))
+  for (const { projectId, folder } of linked) void link(projectId, 'PUT', { serverId, folder, confirmed: true })
   const failed = links.filter(({ folder }) => cannotBeLinked(folder)).map((one) => ({ ...one, reason: 'folder_gone' }))
-  return later({ linked, failed } satisfies LinkedAtOnce, 350)
+  const whole = links.filter((one) => !linked.includes(one) && isWhole(one.folder)).map((one) => ({ ...one, reason: HOLDS_PROJECTS, held: HELD_THERE }))
+  return later({ linked, failed: [...failed, ...whole] } satisfies LinkedAtOnce, 350)
 }
 
-function link(projectId: string, method: string, { serverId, folder, replaces }: LinkFolderRequest): Response | Promise<Response> {
+function link(projectId: string, method: string, { serverId, folder, replaces, confirmed }: LinkFolderRequest): Response | Promise<Response> {
+  if (method === 'PUT' && isWhole(folder) && !confirmed) return refusal(HOLDS_PROJECTS, 409, HELD_THERE)
   if (cannotBeLinked(folder)) return json({ error: 'Internal error' }, 500)
   const projectName = office.projects.find(({ id }) => id === projectId)?.name ?? ''
   const without = (all: FileServerView['links']) => all.filter((one) => one.folder !== folder || one.projectId !== projectId)
@@ -254,6 +262,7 @@ export function answer({ pathname, searchParams }: URL, method: string, body: un
   if (pathname === DOCUMENT_BIN_RUNS_PATH) return json(binRun((body as { documentIds: string[] }).documentIds))
   if (pathname === '/api/file-server/invitation') return invitation()
   if (pathname === '/api/projects') return method === 'POST' ? makeProject((body as { name: string }).name) : json(office.projects)
+  if (pathname.endsWith('/members')) return json({ members: IN_PROJECT.map((name) => ({ userId: name, name, email: null, profilePictureUrl: null, role: 'project-editor' })), nextCursor: null })
   if (method === 'DELETE' && pathname.startsWith('/api/projects/')) {
     office.projects = office.projects.filter(({ id }) => pathname !== `/api/projects/${id}`)
     return json({ status: 'pending' })

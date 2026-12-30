@@ -245,6 +245,7 @@ export const linkRequestSchema = z.object({ serverId: z.uuid(), folder: linkedFo
 export type LinkRequest = z.infer<typeof linkRequestSchema>
 export const linkFolderRequestSchema = linkRequestSchema.extend({
   replaces: linkedFolder.optional().describe('A linked folder of this project that is not to be found any more, and is this one now: its address and the origin of copied files stay.'),
+  confirmed: z.literal(true).optional().describe('The person knows that this folder holds many projects, what they are, and that everybody in this project will be able to read all of them, and said yes. Only after a refusal with `holds_projects`.'),
 })
 export type LinkFolderRequest = z.infer<typeof linkFolderRequestSchema>
 
@@ -350,6 +351,14 @@ export interface FolderToLink {
   linkedTo: { projectId: string; projectName: string }[]
   likely: LikelyProject[]
   holds: number | null
+}
+
+export const HOLDS_PROJECTS = 'holds_projects'
+
+export interface HeldProjects {
+  folders: number
+  files: number | null
+  names: string[]
 }
 
 /** On a file row of `/server/`: the document of the project this file was filed as. `newer` only where that is certain, `differs` where the row alone does not say that both are the same. */

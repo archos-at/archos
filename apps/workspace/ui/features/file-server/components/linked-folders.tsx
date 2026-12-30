@@ -19,7 +19,7 @@ import { CLAUSE_JOIN } from '@/lib/format'
 import { serverHref } from '@/shared/navigation/server-href'
 import { useAhead } from '../hooks/use-ahead'
 import type { FoldersNow } from '../hooks/use-linked-folders'
-import { useLikelyFolder } from '../hooks/use-likely-folder'
+import { useLikelyFolder, type LikelyFolder } from '../hooks/use-likely-folder'
 import { useLinkFolder } from '../hooks/use-link-folder'
 import { useOffer } from '../hooks/use-offer'
 import { FILE_SERVER_SETTINGS, lastStep, pathSteps } from '../lib/address'
@@ -28,6 +28,7 @@ import { isAway, isMissing, type ServerPlace } from '../lib/place'
 import { LinkFolderDialog } from './link-folder-dialog'
 import { OfferPanel } from './offer-panel'
 import { UnlinkDialog } from './unlink-dialog'
+import { WholeFolderDialog } from './whole-folder-dialog'
 
 /** A project's folder is told by its number and its name together, so a tile holds both. */
 const WHOLE_NAMES = '[grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))] md:[grid-template-columns:repeat(auto-fill,minmax(320px,1fr))] phone:gap-y-0'
@@ -72,7 +73,7 @@ export function LinkedFolders({ projectId, projectName, place, now: { folders, r
     }
     if (place.mayConnect) return <ConnectOffer />
     if (place.request) return <AskOffer projectId={projectId} initial={place.request} />
-    return mayLink && place.serverName ? <LinkOffer projectId={projectId} serverName={place.serverName} askedBy={place.askedBy} onChoose={link} onLinked={replace} /> : null
+    return mayLink && place.serverName ? <LinkOffer projectId={projectId} projectName={projectName} serverName={place.serverName} askedBy={place.askedBy} onChoose={link} onLinked={replace} /> : null
   }
 
   return (
@@ -97,30 +98,35 @@ function LinkOffer(props: LinkOfferProps): JSX.Element | null {
 
 interface LinkOfferProps {
   projectId: string
+  projectName: string
   serverName: string
   askedBy: readonly string[]
   onChoose: () => void
   onLinked: (now: readonly LinkedFolder[]) => void
 }
 
-function OpenOffer({ projectId, serverName, askedBy, onChoose, onLinked, onDismiss }: LinkOfferProps & { onDismiss: () => void }): JSX.Element | null {
+function OpenOffer({ projectId, projectName, serverName, askedBy, onChoose, onLinked, onDismiss }: LinkOfferProps & { onDismiss: () => void }): JSX.Element | null {
   const t = useTranslations(fileServerCopy)
   const { count } = useNumberFormats(useLocale().locale)
   const { likely, looking } = useLikelyFolder(projectId)
-  const { busy, link } = useLinkFolder(projectId, onLinked)
+  const { busy, link, whole } = useLinkFolder({ id: projectId, name: projectName }, onLinked)
   if (looking) return null
   const asked = askedBy.length > 0 && t(askedBy.length > 1 ? 'place.askedByMore' : 'place.askedBy', { name: askedBy[0], count: askedBy.length - 1, formatted: count(askedBy.length - 1) })
   const offer = likely ? t(likely.sure ? 'place.offerLikely' : 'place.offerPossible', { folder: likely.folder.name, name: likely.server.name }) : t('place.offer', { name: serverName })
+  const take = async ({ server, folder }: LikelyFolder): Promise<void> => {
+    if ((await link(server.id, folder)) === 'look-inside') onChoose()
+  }
   return (
     <OfferPanel text={[asked, offer].filter(Boolean).join(' ')} onDismiss={onDismiss}>
       {likely && (
-        <Button type="button" size="sm" variant="secondary" loading={busy !== null} onClick={() => void link(likely.server.id, likely.folder)} title={likely.folder.folder} data-attr="server-folder-offer-take" data-testid="server-folder-offer-take">
+        <Button type="button" size="sm" variant="secondary" loading={busy !== null} onClick={() => void take(likely)} title={likely.folder.folder} data-attr="server-folder-offer-take" data-testid="server-folder-offer-take">
           {t('place.offerTake')}
         </Button>
       )}
       <Button type="button" variant="inline" className="touch-target" onClick={onChoose} data-attr="server-folder-link" data-testid="server-folder-link">
         {t(likely ? 'place.offerOther' : 'place.link')}
       </Button>
+      <WholeFolderDialog asking={whole} />
     </OfferPanel>
   )
 }
