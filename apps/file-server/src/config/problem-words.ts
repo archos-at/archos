@@ -126,3 +126,7 @@ const english: Record<ProblemKind, Say> = {
 const dictionaries = { de: german, en: english }
 
 export const wordsFor = ({ kind, details }: Pick<Problem, 'kind' | 'details'>, language: Language): Words => dictionaries[language][kind](details)
+
+/** What another version of the program wrote down may be of a kind this one has no words for. */
+export const wordsForReported = ({ kind, details }: { kind: string; details: Record<string, string> }, language: Language): Words | null =>
+  Object.hasOwn(dictionaries[language], kind) ? wordsFor({ kind: kind as ProblemKind, details }, language) : null

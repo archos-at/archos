@@ -4,10 +4,11 @@ import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { nodeHere, nodeLicense } from './node-binaries.mjs'
+import { PINNED_IN } from './pinned-in.mjs'
 
 export const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const FONT = 'fonts/GeneralSans-Variable.woff2'
-const CONTRACT = resolve(APP, '../../contracts/file-server-release.json')
+const CONTRACT = resolve(APP, '../..', PINNED_IN.program)
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'))
 
 export const baseVersion = () => readJson(join(APP, 'package.json')).version

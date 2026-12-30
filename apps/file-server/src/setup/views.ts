@@ -1,9 +1,10 @@
 import type { Connection } from '../config/config.ts'
 import type { Language } from '../config/language.ts'
-import { type Words, wordsFor } from '../config/problem-words.ts'
+import { type Words, wordsFor, wordsForReported } from '../config/problem-words.ts'
 import { Problem } from '../config/problem.ts'
 import { PRODUCT_NAME } from '../config/product.ts'
 import type { OnMac } from '../install/index.ts'
+import { type Looked, onOneVisibleLine } from '../link/record.ts'
 import type { Status } from '../link/status.ts'
 import type { FolderPage, Place } from './disks.ts'
 import { html, Markup } from './html.ts'
@@ -150,6 +151,8 @@ export interface Doing {
   overdue: boolean
 }
 
+const reported = ({ language }: Look, status: Status | null): Words | null => (status?.problem ? wordsForReported(status.problem, language) : null)
+
 const AGAIN = html`<span data-again hidden></span>`
 
 /** How the program is doing. The page asks for this part again and again, as long as something may still change. */
@@ -159,13 +162,18 @@ function arrived(look: Look, { connection, status, service, overdue }: Doing & {
   const words = look.words.done
   const running = status !== null && status.state !== 'not_connected' && status.state !== 'config'
   const away = status?.state === 'away' ? look.words.manage.states.away() : null
-  const closed = status?.folders.filter(({ problem }) => problem !== null).map(({ name }) => name) ?? []
+  const fault = reported(look, status) ?? (away && { title: away.title, hint: away.lead })
   const settled = running && !away && status.reading?.waiting === 0
   const { wholeMachine, onMac } = service
-  const closedHint = onMac ? wordsFor(new Problem('volume_closed', { program: onMac.program }), look.language).hint : words.unreachableHint
   return html`<h1>${words.title(connection.organizationName)}</h1><p class="lead">${!running ? (overdue ? words.silent : words.starting) : wholeMachine ? words.service : words.servicePerson}</p>
-${running && !wholeMachine && onMac && html`<p class="small gap">${words.inTerminal} <kbd>${onMac.forEverybody}</kbd></p>`}${away && faultNotice({ title: away.title, hint: away.lead })}${closed.length > 0 && faultNotice({ title: words.unreachable(closed), hint: closedHint })}
+${running && !wholeMachine && onMac && html`<p class="small gap">${words.inTerminal} <kbd>${onMac.forEverybody}</kbd></p>`}${fault && faultNotice(fault)}${closedFolders(look, status, onMac)}
 ${running && !away && progress(look, status)}${!settled && AGAIN}`
+}
+
+function closedFolders({ words: { done: words }, language }: Look, status: Status | null, onMac?: OnMac): Markup | null {
+  const closed = status?.folders.filter(({ problem }) => problem !== null).map(({ name }) => name) ?? []
+  if (closed.length === 0) return null
+  return faultNotice({ title: words.unreachable(closed), hint: onMac ? wordsFor(new Problem('volume_closed', { program: onMac.program }), language).hint : words.unreachableHint })
 }
 
 function progress({ words: { done: words } }: Look, { reading }: Status): Markup {
@@ -173,7 +181,7 @@ function progress({ words: { done: words } }: Look, { reading }: Status): Markup
   const { files, waiting } = reading
   if (files === 0) return html`<div class="reading"><p>${words.empty}</p></div>`
   if (waiting === 0) return html`<div class="reading"><p class="done-reading">${words.read(files)}</p><p>${words.readingHere}</p></div>`
-  return html`<div class="reading"><progress max="${files}" value="${files - waiting}"></progress><p>${words.reading(files - waiting, files)}</p><p>${words.readingHere}</p></div>`
+  return html`<div class="reading"><progress max="${files}" value="${files - waiting}"></progress><p>${words.reading(files - waiting, files)}</p><p>${words.noWait}</p><p>${words.readingHere}</p></div>`
 }
 
 export interface DonePage extends Doing {
@@ -197,8 +205,11 @@ export const matchingPage = ({ workspace }: Connection): string => `${workspace}
 function managed(look: Look, { connection, status }: Doing): Markup {
   const words = look.words.manage
   const state = status?.state === 'connected' || status?.state === 'away' || status?.state === 'revoked' || status?.state === 'connecting' ? status.state : 'still'
-  const { title, lead } = words.states[state](connection.organizationName)
-  return html`<h1>${title}</h1><p class="lead">${lead}</p>${state === 'still' && html`<div class="gap">${form('service', html`<button class="button" data-busy="${words.starting}">${words.start}</button>`)}</div>`}
+  const fault = reported(look, status)
+  const usual = words.states[state](connection.organizationName)
+  const { title, lead } = fault ? { title: fault.title, lead: fault.hint } : usual
+  return html`<h1>${title}</h1><p class="lead">${lead}</p>${fault && state === 'away' && html`<p class="small gap muted">${words.keepsTrying}</p>`}
+${state === 'connected' && status && html`${closedFolders(look, status)}${progress(look, status)}`}${state === 'still' && html`<div class="gap">${form('service', html`<button class="button" data-busy="${words.starting}">${words.start}</button>`)}</div>`}
 ${state === 'revoked' && html`<p class="gap"><a class="button" href="/code">${words.reconnect}</a></p>`}${AGAIN}`
 }
 
@@ -221,9 +232,26 @@ ${form(
     'folders',
     html`${onEnter('save')}<h2>${words.folders}</h2>${folderList(look, folders, saved && words.saved)}
 <h2>${words.hidden}</h2><p>${hidden.length > 0 ? hidden.join(', ') : html`<span class="muted">${words.noneHidden}</span>`}</p><p><a class="text" href="/hidden">${words.changeHidden}</a></p>
-<p class="settled"><a class="text" href="/disconnect">${words.disconnect}</a><a class="text" href="/remove">${words.remove}</a></p>
+<p class="settled"><a class="text" href="/looked">${words.looked}</a><a class="text" href="/disconnect">${words.disconnect}</a><a class="text" href="/remove">${words.remove}</a></p>
 <div class="bar" data-changed hidden><button class="button" name="do" value="save" data-busy="…">${words.save}</button></div>`,
   )}</main>`)
+}
+
+const LEFT: ReadonlySet<Looked['did']> = new Set(['read', 'sent'])
+const leaves = ({ did, files }: Looked): boolean => LEFT.has(did) || (files ?? []).length > 0
+
+export function lookedPage(look: Look, looks: readonly Looked[]): string {
+  const words = look.words.looked
+  const row = ({ at, did, place, below, wording, files }: Looked): Markup => {
+    const named = did === 'sent' || did === 'saved' ? [place] : (files ?? []).map((file) => `${place}/${file}`)
+    const where = named.length > 0 ? named : [[place, below].filter(Boolean).join('/')]
+    const how = [words.did[did === 'searched' && named.length > 0 ? 'quoted' : did], wording !== undefined && words.wording(onOneVisibleLine(wording))].filter(Boolean).join(' ')
+    return html`<li class="look">${where.map((path) => html`<p>${onOneVisibleLine(path)}</p>`)}<p class="note">${words.moment(at)} · ${how}</p></li>`
+  }
+  const list = (some: readonly Looked[], none: string): Markup => (some.length > 0 ? html`<ul class="list">${some.map(row)}</ul>` : html`<p class="muted">${none}</p>`)
+  const body = html`<h2>${words.left}</h2>${list(looks.filter(leaves), words.noneLeft)}
+<h2>${words.looks}</h2><p class="note">${words.looksHint}</p>${list(looks.filter((one) => !leaves(one)), words.none)}<div class="bar"><a class="text" href="/">${words.back}</a></div>`
+  return page(look, { title: words.title, lead: words.lead, body })
 }
 
 export function disconnectPage(look: Look): string {

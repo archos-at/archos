@@ -121,6 +121,8 @@ describe('the page of a link to connect the office’s server', () => {
   it('has a Windows command that ends where the account for fewer rights goes', async () => {
     open(`#code=${CODE}`)
     expect(within(await screen.findByTestId('connect-by-link-facts')).getByText(/put “-Account OFFICE\\name” before the last bracket/)).toBeVisible()
+    expect(screen.queryByText(/-Code 7K3QD/)).toBeNull()
+    await userEvent.click(screen.getByTestId('file-server-by-line'))
     const command = screen.getByText(/-Code 7K3QD-M9XTB-4RWHZ-P2VCE/)
     expect(command.textContent).toMatch(/ -File .+ -Code [^ ]+ -Workspace [^ }]+ }$/)
   })
@@ -130,6 +132,8 @@ describe('the page of a link to connect the office’s server', () => {
     await screen.findByTestId('file-server-download')
     for (const kind of ['windows', 'macos', 'linux', 'nas']) {
       await userEvent.click(screen.getByTestId(`file-server-kind-${kind}`))
+      const folded = screen.queryByTestId('file-server-by-line')
+      if (folded?.dataset.state === 'closed') await userEvent.click(folded)
       const showing = [...document.querySelectorAll('main *')].filter((one) => [...one.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.includes(CODE)))
       expect(showing.length, kind).toBeGreaterThan(0)
       for (const one of showing) expect(one.closest('.ph-no-capture'), kind).not.toBeNull()
@@ -146,5 +150,6 @@ describe('the page of a link to connect the office’s server', () => {
   it('says so when a download led back here', async () => {
     open(`#code=${CODE}`, true)
     expect(await screen.findByTestId('connect-by-link-failed')).toHaveTextContent('could not be downloaded just now')
+    expect(screen.getByText(/-Code 7K3QD/), 'the line it names is there').toBeVisible()
   })
 })

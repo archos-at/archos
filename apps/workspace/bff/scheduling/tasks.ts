@@ -12,6 +12,7 @@ import { sweepCadCalls } from '@/lib/cad/sweep'
 import { sweepLeaversDevices } from '@/lib/cad/device-ending'
 import { sweepCadStates } from '@/lib/cad/states/state-sweep'
 import { sweepAbandoned } from '@/lib/file-server/call-repository'
+import { sweepOutages } from '@/lib/file-server/standing-notices'
 
 // Engine v0.114.2, 2026-11-11: crons honour a `CRON_TZ=<IANA zone> ` prefix (orchestrator.integration.spec.ts).
 const FIRES_PER_ORGANIZATION = 5
@@ -111,6 +112,14 @@ const SWEEPS: SweepSpec[] = [
       'deletes, for every organization, the questions to its file server whose asker is gone, with their answers, and the connection ' +
       'codes and holds past their time; nothing of them is read, and the files they brought are upload links with their own sweep',
     run: () => sweepAbandoned(new Date()),
+  },
+  {
+    name: 'file-server-outages',
+    cron: '19 * * * *',
+    reason:
+      'lists the file servers of every organization that projects depend on and that have not answered for a day; the ' +
+      'administrators of each are told once an outage, inside their own organization',
+    run: () => sweepOutages(new Date()),
   },
   {
     name: 'cad-state-sweep',

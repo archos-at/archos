@@ -24,6 +24,7 @@ import { lookSoon } from './recognise'
 import { carriesProjectNumber, isYear, sortsProjects } from './project-folders'
 import { currentOffer, openInstaller, withCodeInName } from './release'
 import { deleteLinkToConnect, deleteServer, findServer, insertCode, isConnected, listServers, openLinks } from './server-repository'
+import { outageOver } from './standing-notices'
 import { FILE_SERVER_LIMITS, fileServerParams, invitationParams, type CodeRequest, type FileServerCode, type FileServersView, type FileServerView, type FoldersToLink, type FolderToLink, type LinkedFolder, type LinkRequest, type OpenInvitation } from './wire'
 
 const LISTING_MS = 40_000
@@ -59,6 +60,7 @@ function serverView(server: FileServer, links: readonly OfficeLink[], now: Date)
     platform,
     version,
     connected: isConnected(server, now),
+    signedOff: server.credentialSelector === null,
     connectedAt: connectedAt.toISOString(),
     lastSeenAt: lastSeenAt.toISOString(),
     folders,
@@ -129,6 +131,7 @@ export async function disconnectFileServer(session: AuthorizedSession, serverId:
   if (!server) throw unknownServer()
   await Promise.all([serverTopic(serverId), ...waiting.map(callTopic)].map(wake))
   await tellOffice(organizationId)
+  await outageOver(server)
   await recordAuditEvent({
     organizationId,
     actor: { userId: session.userId, email: session.email },
