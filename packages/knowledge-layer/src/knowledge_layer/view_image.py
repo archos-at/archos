@@ -229,6 +229,7 @@ async def _read(stored: StoredFile, timeout: float, what: str) -> bytes | None:
     try:
         return await _off_loop(timeout, partial(read_stored_file, stored, MAX_STORED_BYTES, timeout=timeout))
     except Exception as e:  # noqa: BLE001 - fail-open contract
+        note_unopened(what, e.reason if isinstance(e, StoredFileUnavailable) else "read_failed")
         logger.warning("look: the file service gave no bytes of %s: %s", what, e)
         return None
 
@@ -344,7 +345,6 @@ async def _uploaded_image(
         )
     image_bytes = await _read(stored, limits.timeout, file_name)
     if image_bytes is None:
-        note_unopened(file_name, "read_failed")
         return f"[{tool}] Could not fetch the stored bytes for '{file_name}' from the file service."
     note_collections_read([collection])
     describe = partial(_image_text, file_name, collection)
