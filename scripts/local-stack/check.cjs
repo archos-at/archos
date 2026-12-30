@@ -207,6 +207,32 @@ async function chatIsAnswered(context) {
   step('a question typed in the chat is answered there')
 }
 
+async function languageCanBeSwitched(context) {
+  const page = await context.newPage()
+  watch(page, (problem) => problems.push(`switching the language: ${problem}`))
+  await leaveTheTour(page)
+  const speaks = async (lang, title) => {
+    await page.locator(`html[lang=${lang}]`).waitFor({ state: 'attached', timeout: STEP_MS })
+    await page.getByText(title, { exact: true }).first().waitFor({ timeout: STEP_MS })
+  }
+  const choose = async (label, language) => {
+    const saved = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/preferences'), { timeout: STEP_MS })
+    await page.getByRole('combobox', { name: label }).click()
+    await page.getByRole('option', { name: language }).click()
+    await saved
+  }
+  await page.goto(`${origin}/app/profile`, { waitUntil: 'load', timeout: STEP_MS })
+  await choose('Interface language', 'Deutsch')
+  await speaks('de', 'Herleitung')
+  await page.reload({ waitUntil: 'load', timeout: STEP_MS })
+  await speaks('de', 'Herleitung')
+  await settled(page)
+  await choose('Sprache der Oberfläche', 'English')
+  await speaks('en', 'Reasoning trace')
+  await page.close()
+  step('the language switches at once, both ways, and stays after a reload')
+}
+
 async function captureWhatIsOnTheScreen(browser) {
   fs.mkdirSync(out, { recursive: true })
   const pages = browser.contexts().flatMap((context) => context.pages())
@@ -225,6 +251,7 @@ async function theUsualOfficeWorks(browser) {
   await call(usual, 'DELETE', `/api/projects/${id}`, { data: { confirmName: name } })
   if (standInModel) await chatIsAnswered(usual)
   else step('not checked: the text of an answer, since a real model writes it')
+  await languageCanBeSwitched(usual)
   step(`pages with the flags every office has: ${await walk(usual, sampleProject)}`)
 }
 
