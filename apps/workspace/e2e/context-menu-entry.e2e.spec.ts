@@ -24,6 +24,7 @@ describe('a context menu on its way in', () => {
 
   it.each(Object.entries(PRESSES))('stays open with no entry under the pointer at any moment, %s', async (_, press) => {
     const page = await openHarness(browser, files, { viewport: VIEWPORT })
+    await page.getByTestId('ground').waitFor()
     await page.mouse.move(press.x, press.y)
     await page.mouse.down({ button: 'right' })
     const under = await page.getByRole('menu').evaluate((menu, { x, y }) => {

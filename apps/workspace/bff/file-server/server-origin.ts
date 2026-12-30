@@ -78,15 +78,18 @@ async function lyingElsewhere(session: AuthorizedSession, known: Known, place: M
   const { files, complete } = await filesNamed(session, mounted, [lastNameOf(kept.path)], signal)
   const named = await unclaimed(session, kept.projectId, files, document.id)
   const moved = await identicalAmong(session, named, [...contentOf(document), { size: kept.size, sha256: kept.sha256 }], { kept, atMost: COMPARED_PER_OPENING, signal })
+  const next = place && (await nextIndexOf(session, kept.projectId, place, kept.modifiedAt, signal))
   if (!moved) {
     const later = laterAmong(named, { modified: kept.modifiedAt })
+    if (!later && next) return { origin: originView(kept, place), standing: { state: 'gone', modified: null, likely: likelyIn(next, true) } }
     const newer = later !== null && stateOf(known, { ...later, sha256: null }) === 'newer'
     return { origin: originView(kept, place), standing: place && { state: 'gone', modified: null, likely: likelyIn(later, newer) } }
   }
   const state = stateOf(known, moved)
   const later = laterAmong(named, moved)
+  const likely = later === null && state === 'same' ? likelyIn(next, next !== null) : likelyIn(later)
   const origin = originView({ ...kept, serverName: moved.place.mounted.server.name, path: moved.path }, moved.place)
-  return { origin, standing: state && isCertain(state, later, complete) ? { state, modified: moved.modified.toISOString(), likely: likelyIn(later) } : null }
+  return { origin, standing: state && isCertain(state, later ?? next, complete) ? { state, modified: moved.modified.toISOString(), likely } : null }
 }
 
 /** The next index of a sheet lies beside it under a name of its own: the file at the old place stays as it was. */

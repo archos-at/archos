@@ -292,7 +292,7 @@ describe('FileListView — the plan’s Index and who has it', () => {
   })
 
   it('says on that line too that the office’s server has something newer', () => {
-    const newer = new Map([['S-101_D.pdf', { documentId: 'S-101_D.pdf', path: '/server/Lindengasse/S-101_E.pdf', modified: '2026-12-21T08:00:00.000Z' }]])
+    const newer = new Map([['S-101_D.pdf', { documentId: 'S-101_D.pdf', name: 'S-101_D.pdf', path: '/server/Lindengasse/S-101_E.pdf', modified: '2026-12-21T08:00:00.000Z', isNextIndex: true }]])
     render(
       <NewerOnServerProvider newer={newer}>
         <FileListView files={[doc('S-101_D.pdf'), doc('S-102_A.pdf')]} selectedFileId={null} onSelectFile={vi.fn()} />

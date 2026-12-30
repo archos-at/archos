@@ -10578,13 +10578,15 @@
   "server-files-keep": [
     "{ files: KeptFile[] }",
     "KeptFile = {",
-    "  conflict?: Conflict; documentId: string | null; name: string; path: string; reason?: string;",
+    "  conflict?: Conflict; documentId: string | null; filedIn?: FiledIn; name: string; path: string;",
+    "  problem?: string; reason?: string; sameAs?: { documentId: string; name: string };",
     "  status: \"already_there\" | \"failed\" | \"kept\" | \"name_taken\" | \"new_version\";",
     "}",
     "Conflict = {",
     "  choices?: (\"keep_both\" | \"replace\" | \"skip\")[]; existingDocumentId: string; existingName: string;",
     "  folderId: string | null; name: string; reason: \"name_conflict\"; suggestedName: string;",
-    "}"
+    "}",
+    "FiledIn = { folderId: string | null; isNew: boolean; path: string }"
   ],
   "server-folder-choices": [
     "{",

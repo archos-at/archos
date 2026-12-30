@@ -2,7 +2,7 @@
 
 import type { JSX, KeyboardEvent, MouseEvent } from 'react'
 import Link from 'next/link'
-import { Check, Download, Ellipsis, Folder, FolderInput } from 'lucide-react'
+import { Check, Download, Ellipsis, Folder, FolderInput, FolderTree } from 'lucide-react'
 import { serverFileHref, type ServerEntry } from '@/adapters/api/file-server-client'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
@@ -16,7 +16,7 @@ import { documentFilesHref, FileExtChip } from '@/features/documents'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
-import { KEEP_PATHS } from '@/lib/file-server/wire'
+import { KEEP_IN_ONE_GO } from '@/lib/file-server/wire'
 import { CLAUSE_JOIN, formatBytes, formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { isPlainClick } from '@/shared/utils/plain-click'
@@ -39,7 +39,6 @@ export interface ServerEntriesProps {
   foundIn: string | null
   label: string
   entries: readonly ServerEntry[]
-  /** Null where the person may not file anything into the project. */
   keeping: Keeping | null
   /** Null where files are only looked at and filed one by one. */
   selection: { paths: ReadonlySet<string>; change: (paths: ReadonlySet<string>) => void } | null
@@ -53,7 +52,7 @@ export function ServerEntries({ projectId, foundIn, label, entries, keeping, sel
   const t = useTranslations(fileServerCopy)
   const files = entries.filter(({ kind }) => kind === 'file').map(({ path }) => path)
   const selection = files.length > 0 ? offered : null
-  const selectable = files.slice(0, KEEP_PATHS)
+  const selectable = files.slice(0, KEEP_IN_ONE_GO)
   const all = selection !== null && selectable.length > 0 && selectable.every((path) => selection.paths.has(path))
   const toggle = (path: string): void => {
     const next = new Set(selection?.paths)
@@ -90,7 +89,7 @@ export function ServerEntries({ projectId, foundIn, label, entries, keeping, sel
         <TableBody>
           {entries.map((entry) =>
             entry.kind === 'folder' ? (
-              <FolderEntry key={entry.path} projectId={projectId} entry={entry} selecting={selection !== null} onOpen={() => onOpenFolder?.(entry.path)} onRest={() => onRestOnFolder?.(entry.path)} />
+              <FolderEntry key={entry.path} projectId={projectId} entry={entry} selecting={selection !== null} copying={keeping?.running.has(entry.path) ?? false} onCopy={keeping && (() => void keeping.keepFolder(entry.path))} onOpen={() => onOpenFolder?.(entry.path)} onRest={() => onRestOnFolder?.(entry.path)} />
             ) : (
               <FileEntry
                 key={entry.path}
@@ -98,7 +97,7 @@ export function ServerEntries({ projectId, foundIn, label, entries, keeping, sel
                 entry={entry}
                 foundIn={foundIn}
                 standing={standingOf(entry, keeping)}
-                choice={selection && { some: selection.paths.size > 0, checked: selection.paths.has(entry.path), full: selection.paths.size >= KEEP_PATHS, toggle: () => toggle(entry.path) }}
+                choice={selection && { some: selection.paths.size > 0, checked: selection.paths.has(entry.path), full: selection.paths.size >= KEEP_IN_ONE_GO, toggle: () => toggle(entry.path) }}
                 onOpen={() => onOpenFile(entry.path)}
                 onDownload={() => onDownload(entry.path)}
               />
@@ -130,11 +129,14 @@ interface FolderEntryProps {
   projectId: string
   entry: ServerEntry
   selecting: boolean
+  copying: boolean
+  /** Null where the person may not file anything into the project. */
+  onCopy: (() => void) | null
   onOpen: () => void
   onRest: () => void
 }
 
-function FolderEntry({ projectId, entry, selecting, onOpen, onRest }: FolderEntryProps): JSX.Element {
+function FolderEntry({ projectId, entry, selecting, copying, onCopy, onOpen, onRest }: FolderEntryProps): JSX.Element {
   const ahead = useAhead(onRest)
   const t = useTranslations(fileServerCopy)
   const { locale } = useLocale()
@@ -169,7 +171,20 @@ function FolderEntry({ projectId, entry, selecting, onOpen, onRest }: FolderEntr
       <TableCell className={cn(CELL, SIZE_CELL)}>{items}</TableCell>
       <TableCell className={cn(CELL, DATE_CELL)}>{entry.modified && <TimeAgo date={entry.modified} locale={locale} />}</TableCell>
       <TableCell className={STANDING_CELL} />
-      <TableCell className={ACTIONS_CELL} />
+      <TableCell className={ACTIONS_CELL}>
+        {onCopy && (
+          <ActionMenu
+            mode="dropdown"
+            subject={name}
+            entries={[{ type: 'item', id: 'keep', label: t('place.keepFolder'), icon: FolderInput, onSelect: onCopy, attr: 'server-folder-keep' }]}
+            trigger={
+              <Button variant="ghost" size="icon-sm" className="text-muted-foreground" loading={copying} aria-label={t('place.folderMenu', { name })} data-attr="server-entry-folder-menu" data-testid="server-entry-folder-menu">
+                {!copying && <Ellipsis aria-hidden />}
+              </Button>
+            }
+          />
+        )}
+      </TableCell>
     </TableRow>
   )
 }
@@ -191,7 +206,7 @@ function FileEntry({ projectId, entry, foundIn, standing, choice, onOpen, onDown
   const size = formatBytes(entry.size, locale)
   const way = foundIn === null ? null : wayTo(entry.path, foundIn)
   const here = opensHere(entry.path)
-  const { inProject, running, failed, keep } = standing
+  const { inProject, running, problem, keep, keepElsewhere } = standing
   const documentHref = inProject && documentFilesHref(projectId, inProject.document_id)
   const state = inProject && t(inProject.newer ? 'place.older' : 'place.inProject')
   const checked = choice?.checked ?? false
@@ -209,9 +224,9 @@ function FileEntry({ projectId, entry, foundIn, standing, choice, onOpen, onDown
             <MiddleTruncate text={name} className="text-name" />
             <Facts className="hidden @xl:block" facts={[way]} />
             <Facts className="@xl:hidden" facts={[state, way, size, entry.modified ? formatRelativeTime(entry.modified, locale) : null]} />
-            {failed && (
+            {problem && (
               <span role="alert" className="text-meta text-destructive block">
-                {t('place.fileFailed')}
+                {t(`place.problems.${problem}`)}
               </span>
             )}
           </span>
@@ -248,6 +263,7 @@ function FileEntry({ projectId, entry, foundIn, standing, choice, onOpen, onDown
           subject={name}
           entries={[
             ...(keep ? [{ type: 'item' as const, id: 'keep', label: t(inProject ? 'place.newer' : 'place.keep'), icon: FolderInput, onSelect: keep, attr: 'server-file-keep' }] : []),
+            ...(keepElsewhere ? [{ type: 'item' as const, id: 'keep-elsewhere', label: t('place.keepElsewhere'), icon: FolderTree, onSelect: keepElsewhere, attr: 'server-file-keep-elsewhere' }] : []),
             ...(documentHref ? [{ type: 'item' as const, id: 'in-project', label: t('place.openCopy'), icon: Check, href: documentHref, attr: 'server-file-in-project' }] : []),
             { type: 'item', id: 'download', label: t('place.download'), icon: Download, onSelect: onDownload, attr: 'server-file-download' },
           ]}
