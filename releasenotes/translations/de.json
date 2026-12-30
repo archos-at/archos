@@ -12804,6 +12804,10 @@
     "de": "Wenn die Namensprüfung Ihres Büros den Namen eines neuen Mail-Threads blockiert, führt Sie die Meldung jetzt zurück zur Mail. Dort sehen Sie das beanstandete Wort und können den Namen freigeben."
   },
   {
+    "en": "When the name of an uploaded file begins with the number of another project you may file in, the upload panel says so. One press moves it there, and you can undo that.",
+    "de": "Wenn der Name einer hochgeladenen Datei mit der Nummer eines anderen Projekts beginnt, in dem Sie sie ablegen können, weist das Upload-Panel darauf hin. Mit einem Klick verschieben Sie die Datei dorthin und können dies rückgängig machen."
+  },
+  {
     "en": "When the office server has the next revision of a copied plan, one press on the files page brings it into the project. If the project already has a folder with the same number as the one on the server, ARCHOS asks once which folder to use.",
     "de": "Sobald auf dem Büroserver die nächste Revision eines kopierten Plans verfügbar ist, übernehmen Sie sie mit einem Klick auf der Dateiseite ins Projekt. Gibt es im Projekt bereits einen Ordner mit derselben Nummer wie auf dem Server, fragt ARCHOS einmalig, welchen Ordner Sie verwenden möchten."
   },
