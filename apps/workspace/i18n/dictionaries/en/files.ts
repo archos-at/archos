@@ -1351,7 +1351,7 @@ export const files = {
     },
     someUploadsFailed:
       '{failed} of {total} documents could not be uploaded. First reason: {reason}',
-    uploadingSkipped: 'Uploading {uploading} {fileLabel}, skipped {skipped} ({summary})',
+    uploadingSkipped: '{skipped, plural, one {# file was} other {# files were}} not uploaded: {summary}',
     quarantinedReplace:
       '“{name}” would replace a file that is held back and waits in quarantine for review. Once someone allows it through or deletes it, you can upload the new one.',
     nameTaken: 'Another document already has the name “{name}”. Rename the file and upload it again.',
@@ -1361,8 +1361,6 @@ export const files = {
     cannotRetryServerFile: 'Cannot retry server-loaded files. Please upload the file again.',
     imageVlmUnavailable:
       'Images cannot be uploaded here: this deployment has no image recognition set up.',
-    fileSingular: 'file',
-    filePlural: 'files',
   },
   brief: {
     scopeFolder: 'in this folder',

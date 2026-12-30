@@ -116,7 +116,7 @@ export function validateFileUpload(
         file,
         code: 'INVALID_TYPE',
         ...(refusal.reason ? { reason: refusal.reason } : {}),
-        params: { name: file.name, accepted: config.acceptedTypes },
+        params: { name: file.name, accepted: config.acceptedTypes.split(',').join(', ') },
       })
       continue
     }
