@@ -103,8 +103,12 @@ describe('/api/auth/callback', () => {
       expect(setCookie).toHaveBeenCalledWith('last_place', '/app/projects/p1/chat', { path: '/app', sameSite: 'lax' })
     })
 
-    it('is signed in all the same when no project opened, or none could be', async () => {
+    it('is signed in all the same when no project opened', async () => {
       await signIn('org_1')
+      expect(setCookie).not.toHaveBeenCalled()
+    })
+
+    it('is signed in all the same when the projects could not be read', async () => {
       vi.spyOn(console, 'warn').mockImplementation(() => undefined)
       joinInvitedProjects.mockRejectedValueOnce(new Error('workos down'))
       await signIn('org_1')

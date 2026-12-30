@@ -71,9 +71,11 @@ describe('ProjectMembersForm', () => {
   })
 
   test('an address outside the office is offered an invitation by who may send one', async () => {
+    let answer = (): void => undefined
+    const answered = new Promise<void>((resolve) => { answer = resolve })
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
       init?.method === 'POST'
-        ? { ok: true, status: 201, json: async () => ({ invitation: { id: 'inv_1', email: 'maria@studio.at', roleSlug: 'member', expiresAt: '2027-01-01T00:00:00.000Z', projects: [] } }) }
+        ? (await answered, { ok: true, status: 201, json: async () => ({ invitation: { id: 'inv_1', email: 'maria@studio.at', roleSlug: 'member', expiresAt: '2027-01-01T00:00:00.000Z', projects: [] } }) })
         : { ok: true, json: async () => ({ members }) }
     )
     vi.stubGlobal('fetch', fetchMock)
@@ -83,7 +85,11 @@ describe('ProjectMembersForm', () => {
     await user.type(await screen.findByLabelText('Member'), 'maria@studio.at')
     await user.click(screen.getByRole('button', { name: 'Add member' }))
     await user.click(await screen.findByRole('button', { name: 'Invite to the office' }))
+    expect(screen.getByLabelText('Member')).toBeDisabled()
+    expect(screen.getByLabelText('Role')).toBeDisabled()
+    answer()
     expect(await screen.findByTestId('office-invitation-sent')).toHaveTextContent('Invitation sent to maria@studio.at')
+    expect(screen.getByLabelText('Role')).toBeEnabled()
     const sent = fetchMock.mock.calls.find(([url]) => url === '/api/organization/invitations')
     expect(JSON.parse(String(sent?.[1]?.body))).toEqual({
       email: 'maria@studio.at', project: { id: 'p1', roleSlug: 'project-viewer' },

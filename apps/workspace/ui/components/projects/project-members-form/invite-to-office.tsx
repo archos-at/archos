@@ -16,20 +16,24 @@ interface InviteToOfficeProps {
   email: string
   projectId: string
   roleSlug: ProjectRole
+  onSending: (sending: boolean) => void
 }
 
-export function InviteToOffice({ email, projectId, roleSlug }: InviteToOfficeProps): JSX.Element {
+export function InviteToOffice({ email, projectId, roleSlug, onSending }: InviteToOfficeProps): JSX.Element {
   const t = useTranslations(membersCopy)
   const tOffice = useTranslations(organizationCopy)
   const [state, setState] = useState<'offered' | 'sending' | 'opens' | 'sent' | InvitationRefusal | 'failed'>('offered')
 
   const send = async (): Promise<void> => {
     setState('sending')
+    onSending(true)
     try {
       const { projects } = await sendInvitation({ email, project: { id: projectId, roleSlug } })
       setState(projects.some(({ id }) => id === projectId) ? 'opens' : 'sent')
     } catch (error) {
       setState(invitationRefusalOf(error))
+    } finally {
+      onSending(false)
     }
   }
 

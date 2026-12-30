@@ -14,7 +14,7 @@ vi.mock('@/lib/workos/client', () => ({ getWorkOS: () => ({ userManagement: { li
 vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: seams.inviter }))
 vi.mock('@/lib/authz/project-membership', () => ({
   lookupSubjectMembership: seams.membership,
-  userHoldsProjectPermissionStrict: seams.opensAlready,
+  roleOpensProjectStrict: seams.opensAlready,
 }))
 vi.mock('@/lib/projects/members-service', () => ({ setProjectMemberRole: seams.setProjectMemberRole }))
 vi.mock('@/lib/organizations/invitation-projects-repository', () => ({
@@ -55,6 +55,12 @@ describe('a person who joined by an invitation', () => {
     expect(await joinInvitedProjects(MARIA)).toEqual(['p1'])
     expect(seams.setProjectMemberRole).not.toHaveBeenCalled()
     expect(seams.deleteInvitedProject).toHaveBeenCalledOnce()
+  })
+
+  it('starts in the project although the served invitation could not be forgotten', async () => {
+    seams.listInvitedProjects.mockResolvedValue([row('p1'), row('p2')])
+    seams.deleteInvitedProject.mockRejectedValueOnce(new Error('database down'))
+    expect(await joinInvitedProjects(MARIA)).toEqual(['p1', 'p2'])
   })
 
   it.each([

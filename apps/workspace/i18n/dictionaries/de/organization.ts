@@ -375,7 +375,7 @@ export const organization: typeof en.organization = {
       'org-user-admin': 'Personen und Rollen',
     },
     submit: 'Einladung senden',
-    sent: 'Einladung an {email} gesendet.',
+    sent: '{email} ist eingeladen.',
     open: 'Eingeladen, noch nicht beigetreten',
     openLine: '{role} · gültig bis {date}',
     openProjects: 'Öffnet sich beim Beitritt: {projects}',
@@ -383,6 +383,7 @@ export const organization: typeof en.organization = {
     errors: {
       'already-member': 'Diese Person ist schon in Ihrem Büro.',
       'already-invited': 'An diese Adresse ist schon eine Einladung offen.',
+      'invited-with-another-role': 'Diese Adresse ist schon mit einer anderen Rolle im Büro eingeladen. Wählen Sie diese Rolle, um das Projekt hinzuzufügen.',
       'unknown-role': 'Diese Rolle gibt es in Ihrem Büro nicht mehr. Laden Sie die Seite neu.',
       'role-exceeds-own': 'Sie können nur Rollen vergeben, deren Rechte Sie selbst haben.',
       failed: 'Die Einladung wurde nicht gesendet. Bitte versuchen Sie es erneut.',

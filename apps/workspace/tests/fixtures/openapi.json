@@ -47938,7 +47938,7 @@
                     "type": "string"
                   },
                   "roleSlug": {
-                    "default": "member",
+                    "description": "The role in the office; member when left out.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 100

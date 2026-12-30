@@ -7,7 +7,7 @@ export const DEFAULT_INVITATION_ROLE = 'member'
 export const inviteSchema = z
   .object({
     email: z.string().trim().toLowerCase().pipe(z.email()),
-    roleSlug: z.string().trim().min(1).max(100).default(DEFAULT_INVITATION_ROLE),
+    roleSlug: z.string().trim().min(1).max(100).optional().describe(`The role in the office; ${DEFAULT_INVITATION_ROLE} when left out.`),
     locale: z.enum(locales).optional().describe('The language of the mail; the office’s own when left out.'),
     project: z
       .object({ id: z.uuid(), roleSlug: z.enum(PROJECT_MEMBER_ROLES) })
@@ -18,7 +18,7 @@ export const inviteSchema = z
   .strict()
 export type InviteInput = z.infer<typeof inviteSchema>
 
-export const INVITATION_REFUSALS = ['already-member', 'already-invited', 'unknown-role', 'role-exceeds-own'] as const
+export const INVITATION_REFUSALS = ['already-member', 'already-invited', 'invited-with-another-role', 'unknown-role', 'role-exceeds-own'] as const
 export type InvitationRefusal = (typeof INVITATION_REFUSALS)[number]
 
 export const invitationSchema = z.object({

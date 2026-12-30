@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 const refusedWith = async (status: number, reason?: string) => {
   vi.stubGlobal('fetch', async () => Response.json({ error: 'refused', details: { reason } }, { status }))
-  render(<InviteToOffice email="maria@studio.at" projectId="p1" roleSlug="project-editor" />)
+  render(<InviteToOffice email="maria@studio.at" projectId="p1" roleSlug="project-editor" onSending={vi.fn()} />)
   await userEvent.click(screen.getByRole('button', { name: 'Invite to the office' }))
 }
 
@@ -19,7 +19,7 @@ describe('an invitation from a project', () => {
     const invitation = { id: 'inv_1', email: 'maria@studio.at', roleSlug: 'member', expiresAt: '2027-01-01T00:00:00Z', projects }
     const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ invitation }, { status: 201 }))
     vi.stubGlobal('fetch', fetch)
-    render(<InviteToOffice email="maria@studio.at" projectId="p1" roleSlug="project-editor" />)
+    render(<InviteToOffice email="maria@studio.at" projectId="p1" roleSlug="project-editor" onSending={vi.fn()} />)
     await userEvent.click(screen.getByRole('button', { name: 'Invite to the office' }))
     expect(await screen.findByTestId('office-invitation-sent')).toHaveTextContent(text)
     expect(JSON.parse(String(fetch.mock.calls[0]![1].body))).toEqual({

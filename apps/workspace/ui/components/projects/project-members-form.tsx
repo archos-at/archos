@@ -95,6 +95,7 @@ export function ProjectMembersForm({
   const [loadFailed, setLoadFailed] = useState(false)
   const [inviteError, setInviteError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  const [inviting, setInviting] = useState(false)
   const [stranger, setStranger] = useState<string | null>(null)
   const [pendingConfirm, setPendingConfirm] = useState<PendingRoleConfirm | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -461,7 +462,7 @@ export function ProjectMembersForm({
             }}
             className="flex flex-col gap-4"
           >
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+            <fieldset disabled={inviting} className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start">
               <inviteForm.AppField name="email">
                 {() => (
                   <MemberSuggestField
@@ -483,7 +484,7 @@ export function ProjectMembersForm({
                   />
                 )}
               </inviteForm.AppField>
-            </div>
+            </fieldset>
 
             <Arrival>
               {inviteError && <FieldError>{inviteError}</FieldError>}
@@ -492,7 +493,7 @@ export function ProjectMembersForm({
               {stranger && (
                 <inviteForm.Subscribe selector={(state) => state.values.roleSlug}>
                   {(roleSlug) => (
-                    <InviteToOffice key={`${stranger} ${roleSlug}`} email={stranger} projectId={projectId} roleSlug={roleSlug} />
+                    <InviteToOffice key={`${stranger} ${roleSlug}`} email={stranger} projectId={projectId} roleSlug={roleSlug} onSending={setInviting} />
                   )}
                 </inviteForm.Subscribe>
               )}

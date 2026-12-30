@@ -1,7 +1,8 @@
 import 'server-only'
 import { ApiError } from '@/lib/api/errors'
 import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
-import { lookupSubjectMembership, userHoldsProjectPermissionStrict } from '@/lib/authz/project-membership'
+import { lookupSubjectMembership, roleOpensProjectStrict } from '@/lib/authz/project-membership'
+import { bestEffort } from '@/lib/best-effort'
 import type { InvitationProjectRow } from '@/lib/db/schema/invitation-projects'
 import { withTenant } from '@/lib/db/tenant-context'
 import { deleteInvitedProject, listInvitedProjects } from '@/lib/organizations/invitation-projects-repository'
@@ -22,7 +23,7 @@ const isFinalRefusal = (error: unknown): boolean => error instanceof ApiError &&
 
 /** Gives the role as the person who invited, so it takes the rights they have now, not those they had then. */
 async function openProject({ organizationId, userId }: Joiner, { projectId, roleSlug, invitedBy }: InvitationProjectRow): Promise<boolean> {
-  if (await userHoldsProjectPermissionStrict({ organizationId }, projectId, userId, 'project:view')) return true
+  if (await roleOpensProjectStrict({ organizationId }, projectId, userId)) return true
   const [inviter, membership] = await Promise.all([
     resolvePinnedRequesterSessionStrict({ organizationId, userId: invitedBy, email: null }),
     lookupSubjectMembership(organizationId, userId),
@@ -52,7 +53,7 @@ export async function joinInvitedProjects(joiner: Joiner): Promise<string[]> {
         console.warn(`[invited-projects] project ${row.projectId} could not be opened to ${joiner.userId}:`, error)
         if (!isFinalRefusal(error)) continue
       }
-      await deleteInvitedProject(row)
+      await bestEffort('forgetting an invitation that was served', () => deleteInvitedProject(row))
     }
     return joined
   })

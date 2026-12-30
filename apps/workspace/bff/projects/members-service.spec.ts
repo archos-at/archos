@@ -4,7 +4,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConflictError } from '@/lib/api/errors'
 
-vi.mock('@/lib/authz/projects', () => ({
+vi.mock('@/lib/authz/projects', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/authz/projects')>()),
   requireProjectAccess: vi.fn().mockResolvedValue({ role: 'project-admin' }),
 }))
 
@@ -433,6 +434,16 @@ describe('the grant ceiling: members:manage staffs a project, it does not promot
       expect(refusal).toBeInstanceOf(ForbiddenError)
       expect((refusal as ForbiddenError).details).toEqual({ reason: 'role-exceeds-own' })
     }
+    expect(writes).toEqual([])
+  })
+
+  it('says to try again when the permissions of the caller cannot be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    grants.effectiveResourcePermissions.mockRejectedValue(new Error('workos 503'))
+    stubAssignments([admin('ra_1', 'om_admin')])
+    await expect(
+      setProjectMemberRole(session, 'p1', { organizationMembershipId: 'om_new', roleSlug: 'project-viewer' }, request)
+    ).rejects.toMatchObject({ status: 503 })
     expect(writes).toEqual([])
   })
 

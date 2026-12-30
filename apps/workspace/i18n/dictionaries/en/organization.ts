@@ -366,7 +366,7 @@ export const organization = {
       'org-user-admin': 'People and roles',
     },
     submit: 'Send invitation',
-    sent: 'Invitation sent to {email}.',
+    sent: '{email} is invited.',
     open: 'Invited, not joined yet',
     openLine: '{role} · valid until {date}',
     openProjects: 'Opens on joining: {projects}',
@@ -374,6 +374,7 @@ export const organization = {
     errors: {
       'already-member': 'This person is already in your office.',
       'already-invited': 'There is already an open invitation for this address.',
+      'invited-with-another-role': 'This address is already invited with another role in the office. Choose that role to add the project.',
       'unknown-role': 'Your office no longer has this role. Reload the page.',
       'role-exceeds-own': 'You can only give a role whose permissions you hold yourself.',
       failed: 'The invitation was not sent. Try again.',

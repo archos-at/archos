@@ -11,7 +11,7 @@ import { listProjectNamesInOrg } from '@/lib/projects/repository'
 import { listProjects, projectsHolding } from '@/lib/projects/service'
 import { getWorkOS } from '@/lib/workos/client'
 import { listInvitedProjects, saveInvitedProject } from './invitation-projects-repository'
-import type { InvitationList, InvitationRefusal, InviteInput, OrganizationInvitation } from './invitation-wire'
+import { DEFAULT_INVITATION_ROLE, type InvitationList, type InvitationRefusal, type InviteInput, type OrganizationInvitation } from './invitation-wire'
 import { getOrgSettings } from './service'
 
 type WorkosInvitation = Awaited<ReturnType<ReturnType<typeof getWorkOS>['userManagement']['getInvitation']>>
@@ -69,6 +69,7 @@ async function openOnJoining(
 ): Promise<OrganizationInvitation> {
   const { organizationId, userId } = session
   const { id: projectId, roleSlug } = project
+  const name = (await listProjectNamesInOrg(organizationId, [projectId])).get(projectId) ?? ''
   await saveInvitedProject({ organizationId, invitationId: invitation.id, projectId, roleSlug, invitedBy: userId })
   await recordAuditEvent({
     organizationId,
@@ -79,18 +80,18 @@ async function openOnJoining(
     metadata: { invitationId: invitation.id, roleSlug },
     request,
   })
-  const name = (await listProjectNamesInOrg(organizationId, [projectId])).get(projectId) ?? ''
   return toInvitation(invitation, [{ id: projectId, name, roleSlug }])
 }
 
 /** With a project, an invitation that is already open gains it; no second mail goes out. */
 export async function inviteToOrganization(
   session: AuthorizedSession,
-  { email, roleSlug, locale, project }: InviteInput,
+  { email, roleSlug: chosenRole, locale, project }: InviteInput,
   request: Request
 ): Promise<OrganizationInvitation> {
   requireMemberManager(session)
   const { organizationId, userId } = session
+  const roleSlug = chosenRole ?? DEFAULT_INVITATION_ROLE
   const role = (await listOrganizationRoles(session)).find((candidate) => candidate.slug === roleSlug)
   if (!role) throw new BadRequestError('This office has no such role.', refusal('unknown-role'))
   if (!within(session, role.permissions)) {
@@ -106,6 +107,9 @@ export async function inviteToOrganization(
     getOrgSettings(organizationId),
   ])
   if (known.data.length > 0) throw new ConflictError('This person is already in the office.', refusal('already-member'))
+  if (pending[0] && project && chosenRole && pending[0].roleSlug !== chosenRole) {
+    throw new ConflictError('This person is already invited with another role in the office.', refusal('invited-with-another-role'))
+  }
   if (pending[0] && project) return openOnJoining(session, pending[0], project, request)
   if (pending.length > 0) throw new ConflictError('This person already has an open invitation.', refusal('already-invited'))
 

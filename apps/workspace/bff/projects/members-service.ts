@@ -1,12 +1,12 @@
 import type { ProjectMemberRoleSlug } from './participants-client'
 import 'server-only'
 import { getWorkOS } from '@/lib/workos/client'
-import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
+import { projectPermissions, requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
 import { findRoleSpec, PROJECT_PERMISSION_SPECS } from '@/lib/authz/catalog'
 import { rolePermissions } from '@/lib/authz/org-role-permissions'
 import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { rolesOfMembership } from '@/lib/authz/project-membership'
-import { effectiveResourcePermissions, forgetResourceGrants } from '@/lib/authz/resource-check'
+import { forgetResourceGrants } from '@/lib/authz/resource-check'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { pageOfList, type OffsetPage } from '@/lib/api/offset-page'
@@ -77,15 +77,7 @@ async function assertWithinCeiling(
   roleSlugs: readonly string[]
 ): Promise<void> {
   if (roleSlugs.length === 0 || hasPermission(session, ORG_PERMISSIONS.projectsAdminister)) return
-  const held = await effectiveResourcePermissions(
-    {
-      organizationMembershipId: session.organizationMembershipId,
-      organizationId: session.organizationId,
-      resourceExternalId: projectId,
-      resourceTypeSlug: 'project',
-    },
-    { strict: true }
-  )
+  const held = await projectPermissions(session, projectId, true)
   const beyond = roleSlugs.filter((roleSlug) => permissionsOfRole(roleSlug).some((permission) => !held.has(permission)))
   if (beyond.length > 0) {
     throw new ForbiddenError(
