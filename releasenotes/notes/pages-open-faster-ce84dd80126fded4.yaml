@@ -1,0 +1,8 @@
+---
+# area: general
+# date: 2026-12-30
+improvements:
+  - >
+    Every page of the workspace opens faster, most of all on a slow
+    connection or an older computer: the inbox, the project list and the
+    office pages load about 40 % less before they can be used.

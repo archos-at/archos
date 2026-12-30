@@ -2,6 +2,11 @@
   "name": "workspace",
   "version": "0.1.0",
   "private": true,
+  "sideEffects": [
+    "**/*.css",
+    "./app/dev/**",
+    "./ui/features/diagrams/sketch/excalidraw-assets.ts"
+  ],
   "scripts": {
     "dev": "concurrently --kill-others --names \",next\" \"bun run dev:proxy\" \"bun run dev:next\"",
     "dev:proxy": "node server.js",
