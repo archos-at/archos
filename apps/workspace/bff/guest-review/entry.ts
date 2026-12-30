@@ -2,7 +2,7 @@ import 'server-only'
 import { clientOf } from '@/lib/api/client-address'
 import { GUEST_LINK_CLIENT_LIMIT, GUEST_LINK_LIMIT } from '@/lib/limits/catalog'
 import { enforceLimit } from '@/lib/limits/enforce'
-import { openLink, requireGuestSigningSecret } from './access'
+import { openLink, requireGuestSigningKeys } from './access'
 import { touchLink } from './repository'
 import {
   GUEST_SESSION_SECONDS,
@@ -29,7 +29,7 @@ function redirect(location: string, cookie: string): Response {
 
 /** Every bad token, whatever is wrong with it, gets the same answer (ADR-0214). */
 export async function enterByLink(request: Request, token: string, now: Date = new Date()): Promise<Response> {
-  const secret = requireGuestSigningSecret()
+  const { current: key } = requireGuestSigningKeys()
   await enforceLimit(GUEST_LINK_CLIENT_LIMIT, clientOf(request))
   await enforceLimit(GUEST_LINK_LIMIT, 'deployment')
   const secure = cookieIsSecure(request)
@@ -37,6 +37,6 @@ export async function enterByLink(request: Request, token: string, now: Date = n
   if (!guest) return redirect(GUEST_PAGE_REFUSED, clearedGuestSessionCookie(secure))
   await touchLink(guest.organizationId, guest.link.id, now)
   const endsAt = Math.min(now.getTime() + GUEST_SESSION_SECONDS * 1000, guest.link.expiresAt.getTime())
-  const value = signGuestSession({ organizationId: guest.organizationId, linkId: guest.link.id, exp: Math.floor(endsAt / 1000) }, secret)
+  const value = signGuestSession({ organizationId: guest.organizationId, linkId: guest.link.id, exp: Math.floor(endsAt / 1000) }, key)
   return redirect(GUEST_PAGE, guestSessionCookie(value, (endsAt - now.getTime()) / 1000, secure))
 }

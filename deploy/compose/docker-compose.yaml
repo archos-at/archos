@@ -622,6 +622,9 @@ services:
       - APP_DATABASE_URL=${APP_DATABASE_URL:-${GRID_APP_DATABASE_URL:-postgresql://app_rw:${APP_RUNTIME_PASSWORD:-grid_app_rw_dev}@pgbouncer:5432/app}}
       # Shared service token for the internal memory endpoint (must match chat)
       - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:-${GRID_INTERNAL_API_TOKEN:-grid-internal-dev-token}}
+      - INTERNAL_AUTH_STAGE=${INTERNAL_AUTH_STAGE:-accept}
+      - BFF_SIGNING_KEY=${BFF_SIGNING_KEY:-}
+      - BFF_ACCEPTED_SIGNING_KEY=${BFF_ACCEPTED_SIGNING_KEY:-}
       # Every byte an office stores, and every reading of it, goes through the file service.
       - FILES_URL=${FILES_URL:-http://files:8700}
       - FILES_SIGNING_KEY=${FILES_SIGNING_KEY:-MC4CAQAwBQYDK2VwBCIEIEhvwr5ggytrutlZNh+va/OOlMaooDinOXzjRjPNw2Xr}  # pragma: allowlist secret (local compose default)

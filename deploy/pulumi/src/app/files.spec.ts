@@ -309,6 +309,13 @@ describe("files", () => {
     expect(Object.keys(callerEnv).filter(checks).sort()).toEqual(["api", "frontend"]);
   });
 
+  it("leaves the keys the BFF alone signs with to the BFF's own tiers", async () => {
+    const own = ["BFF_SIGNING_KEY", "BFF_ACCEPTED_SIGNING_KEY"];
+    const holds = (vars: EnvVar[]) => vars.some((e) => own.includes(e.name) || own.includes(e.valueFrom?.secretKeyRef?.key ?? ""));
+    expect(Object.keys(callerEnv).filter((tier) => holds(callerEnv[tier])).sort()).toEqual(["bff-jobs", "frontend"]);
+    expect(holds(env)).toBe(false);
+  });
+
   it("accepts the tokens of a second signing key beside the signing key's while a rotation is staged", async () => {
     const { derivedEd25519Key, ed25519KeyPair } = await import("../config/signing-keys");
     const current = derivedEd25519Key(pulumi.output("pg-secret"), "files-caller");

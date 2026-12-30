@@ -2,6 +2,7 @@
  * @vitest-environment node
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { expectKeysToRoll } from '@/lib/signing-keys.fixtures'
 import {
   IMAGE_URL_WINDOW_SECONDS,
   buildDocumentImageUrl,
@@ -29,6 +30,13 @@ describe('signed document image URLs', () => {
   function withSecret(secret = DEFAULT_TEST_SECRET) {
     vi.stubEnv('INTERNAL_API_TOKEN', secret)
   }
+
+  it('outlive the move to a key of their own and a rotation of that key, and end with the key they were signed with', async () => {
+    await expectKeysToRoll(
+      () => buildDocumentImageUrl(ORG, USER, DOC, 'original', { nowMs: NOW })!,
+      (url) => verifyDocumentImageUrl(DOC, paramsOf(url), NOW).ok,
+    )
+  })
 
   it('mints a root-relative path — the optimizer only treats those as local', () => {
     withSecret()

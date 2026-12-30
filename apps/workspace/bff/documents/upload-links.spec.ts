@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const stageFile = vi.hoisted(() => vi.fn())
 const forgetFile = vi.hoisted(() => vi.fn())
@@ -53,6 +53,7 @@ vi.mock('@/lib/app-origin', () => ({ appOriginOf: () => 'https://app.example.tes
 
 import { FilesRefusal } from '@/lib/files/client'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { expectKeysToRoll } from '@/lib/signing-keys.fixtures'
 import { createHmac } from 'node:crypto'
 import {
   forgetLinkedUpload,
@@ -91,7 +92,22 @@ beforeEach(() => {
   })
 })
 
+afterEach(() => vi.unstubAllEnvs())
+
 describe('an upload link token', () => {
+  it('outlives the move to a key of its own and a rotation of that key, and ends with the key it was signed with', async () => {
+    await expectKeysToRoll(
+      () => uploadLinkToken(claims),
+      (token) => {
+        try {
+          return verifyUploadLinkToken(FILE_ID, token, NOW).fileId === FILE_ID
+        } catch {
+          return false
+        }
+      },
+    )
+  })
+
   it('reads back the claims it was made with', () => {
     expect(verifyUploadLinkToken(FILE_ID, uploadLinkToken(claims), NOW)).toEqual(claims)
   })

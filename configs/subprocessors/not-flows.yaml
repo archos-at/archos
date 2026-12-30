@@ -142,6 +142,8 @@ env:
   BOOTSTRAP_LOCK_KEY: a constant's name (an advisory lock), not a variable
   CMS_DRAFTING_API_KEY: a key for our own website CMS
   CMS_REVALIDATE_TOKEN: a token between our own website and CMS
+  BFF_ACCEPTED_SIGNING_KEY: a second key our own BFF reads its own signatures with during a rotation
+  BFF_SIGNING_KEY: the key our own BFF signs its guest sessions, confirmations, upload links and image links with
   CMS_SOCIAL_HANDOFF_API_KEY: a key for our own website CMS
   CORPUS_EXPORT_TOKEN: a token our own internal route checks
   DEFAULT_ACCOUNT_KEY: a constant's name, not a variable

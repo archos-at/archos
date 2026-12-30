@@ -1,13 +1,15 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { isDevEnvironment } from '@/lib/internal-auth'
+import type { SigningKey, SigningKeys } from '@/lib/signing-keys'
 
 export const GUEST_COOKIE = 'review_guest'
 export const GUEST_COOKIE_PATH = '/api/guest'
 export const GUEST_SESSION_SECONDS = 12 * 60 * 60
 
 const SIGNATURE_DOMAIN = 'guest-session:v1'
-const VERSION = 'v1'
+const SHARED_TOKEN_VERSION = 'v1'
+const KEY_ID_VERSION = 'v2'
 
 export interface GuestSessionClaims {
   organizationId: string
@@ -19,22 +21,33 @@ const claimsSchema = z
   .object({ o: z.string().min(1).max(128), l: z.guid(), e: z.number().int().positive() })
   .strict()
 
-function signature(payload: string, secret: string): Buffer {
-  return createHmac('sha256', secret).update(`${SIGNATURE_DOMAIN}:${payload}`, 'utf8').digest()
+function signature(payload: string, key: SigningKey): Buffer {
+  return createHmac('sha256', key.secret).update(`${SIGNATURE_DOMAIN}:${payload}`, 'utf8').digest()
 }
 
-export function signGuestSession(claims: GuestSessionClaims, secret: string): string {
+export function signGuestSession(claims: GuestSessionClaims, key: SigningKey): string {
   const payload = Buffer.from(JSON.stringify({ o: claims.organizationId, l: claims.linkId, e: claims.exp }), 'utf8').toString(
     'base64url'
   )
-  return `${VERSION}.${payload}.${signature(payload, secret).toString('base64url')}`
+  const head = key.id === null ? SHARED_TOKEN_VERSION : `${KEY_ID_VERSION}.${key.id}`
+  return `${head}.${payload}.${signature(payload, key).toString('base64url')}`
 }
 
-export function readGuestSession(value: string | null | undefined, secret: string, nowMs: number = Date.now()): GuestSessionClaims | null {
+function signedParts(value: string): { keyId: string | null; payload: string; signed: string } | null {
+  const [version, ...parts] = value.split('.')
+  const keyId = version === KEY_ID_VERSION ? parts.shift() : version === SHARED_TOKEN_VERSION ? null : undefined
+  const [payload, signed, ...rest] = parts
+  if (keyId === undefined || !payload || !signed || rest.length > 0) return null
+  return { keyId, payload, signed }
+}
+
+export function readGuestSession(value: string | null | undefined, keys: SigningKeys, nowMs: number = Date.now()): GuestSessionClaims | null {
   if (!value || value.length > 1024) return null
-  const [version, payload, signed, ...rest] = value.split('.')
-  if (version !== VERSION || !payload || !signed || rest.length > 0) return null
-  const expected = signature(payload, secret)
+  const parts = signedParts(value)
+  const key = parts && keys.find(parts.keyId)
+  if (!key) return null
+  const { payload, signed } = parts
+  const expected = signature(payload, key)
   const presented = Buffer.from(signed, 'base64url')
   if (presented.length !== expected.length || !timingSafeEqual(presented, expected)) return null
   let raw: unknown
