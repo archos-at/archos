@@ -7,6 +7,7 @@ import { moveDocumentToFolder, type MoveDocumentInput, type MoveDocumentOutcomeR
 import { FOLDER_NAME_TAKEN } from '@/lib/documents/shelf-folders'
 import type { DocumentMoveRunPayload, JobSliceResult } from '@/lib/jobs-queue/types'
 import { IFC_IN_RESTRICTED_FOLDER } from '@/lib/projects/folder-bin-codes'
+import { asRunRequester, shelfOfRun } from '@/lib/projects/run-requester'
 import { sliceOf } from '@/lib/projects/run-slice'
 import { findDocumentMoveRun, updateDocumentMoveRun } from './repository'
 import type { MoveConflict, MovedItem, MoveItem, MoveRefusal, MoveRefusalReason } from './types'
@@ -143,12 +144,29 @@ async function ownWorkingRun(
   return run && run.status === status && run.requestedBy === session.userId ? run : null
 }
 
-export async function runMoveItemsSlice(
+async function workRun(
+  session: AuthorizedSession,
+  payload: DocumentMoveRunPayload,
+  status: 'moving' | 'returning',
+  slice: (session: AuthorizedSession, run: DocumentMoveRun, payload: DocumentMoveRunPayload) => Promise<JobSliceResult<DocumentMoveRunPayload>>
+): Promise<JobSliceResult<DocumentMoveRunPayload>> {
+  const run = await ownWorkingRun(session, payload.runId, status)
+  if (!run) return { done: true, payload }
+  return asRunRequester(session, [shelfOfRun(run)], () => slice(session, run, payload))
+}
+
+export function runMoveItemsSlice(
   session: AuthorizedSession,
   payload: DocumentMoveRunPayload
 ): Promise<JobSliceResult<DocumentMoveRunPayload>> {
-  const run = await ownWorkingRun(session, payload.runId, 'moving')
-  if (!run) return { done: true, payload }
+  return workRun(session, payload, 'moving', moveSlice)
+}
+
+async function moveSlice(
+  session: AuthorizedSession,
+  run: DocumentMoveRun,
+  payload: DocumentMoveRunPayload
+): Promise<JobSliceResult<DocumentMoveRunPayload>> {
   const moved = [...run.moved]
   const refusals: MoveRefusal[] = [...run.refusals]
   const conflicts: MoveConflict[] = [...run.conflicts]
@@ -182,12 +200,18 @@ export async function runMoveItemsSlice(
   return { done: finished || !saved, payload }
 }
 
-export async function runReturnMovedItemsSlice(
+export function runReturnMovedItemsSlice(
   session: AuthorizedSession,
   payload: DocumentMoveRunPayload
 ): Promise<JobSliceResult<DocumentMoveRunPayload>> {
-  const run = await ownWorkingRun(session, payload.runId, 'returning')
-  if (!run) return { done: true, payload }
+  return workRun(session, payload, 'returning', returnSlice)
+}
+
+async function returnSlice(
+  session: AuthorizedSession,
+  run: DocumentMoveRun,
+  payload: DocumentMoveRunPayload
+): Promise<JobSliceResult<DocumentMoveRunPayload>> {
   const returned = [...run.returned]
   const returnFailures: MoveRefusal[] = [...run.returnFailures]
   const placeIn = new Set<string>()
