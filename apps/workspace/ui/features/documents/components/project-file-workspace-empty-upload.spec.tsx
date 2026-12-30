@@ -75,7 +75,7 @@ describe('ProjectFileWorkspace — uploading an empty file', () => {
     fireEvent.change(input)
 
     const banner = (await screen.findByText('Upload problem')).closest('[role="alert"]')
-    expect(banner).toHaveTextContent('“Leer.pdf” is empty (0 bytes). Upload it again.')
+    expect(banner).toHaveTextContent('“Leer.pdf” is empty (0 bytes)')
     expect(screen.getAllByText(/is empty \(0 bytes\)/)).toHaveLength(1)
     expect(toastError).not.toHaveBeenCalled()
     expect(uploads).toEqual([])

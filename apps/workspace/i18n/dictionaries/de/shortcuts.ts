@@ -4,7 +4,9 @@ export const shortcuts: typeof en.shortcuts = {
   palette: {
     title: 'Suche',
     description: 'Dateien, Chats und Projekte im ganzen Büro finden und öffnen.',
-    placeholder: 'Dateien, Chats und Projekte finden …',
+    placeholder: 'Dateien, Chats, Projekte …',
+    ask: '{productName} fragen: „{text}“',
+    askHeading: 'Im Chat weiter',
     general: 'Allgemein',
     goTo: 'Wechseln zu',
     toggleTheme: 'Design umschalten',

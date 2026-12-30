@@ -82,7 +82,7 @@ function servers(method: string, asLink = false): Response | Promise<Response> {
 }
 
 const HELD: ReadonlyMap<string, FolderToLink[]> = new Map([
-  ['', SHARED_FOLDERS.map((shared) => ({ ...shared, likely: [{ projectId: PROJECT.id, projectName: PROJECT.name, score: 0.3 }] }))],
+  ['', SHARED_FOLDERS.map((shared) => ({ ...shared, likely: [{ projectId: PROJECT.id, projectName: PROJECT.name, score: 0.3, because: 'name' as const, sure: false }] }))],
   ['Projekte', PROJECT_FOLDERS],
   ['Archiv', ARCHIVE_FOLDERS],
 ])

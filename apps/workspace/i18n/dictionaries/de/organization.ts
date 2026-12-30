@@ -192,6 +192,7 @@ export const organization: typeof en.organization = {
       title: 'Sie können hier keine Personen verwalten',
       description:
         'Für die Verwaltung von Personen und Rollen wird die Berechtigung „Personen und Rollen verwalten“ benötigt. Ein Organisations-Admin kann sie vergeben.',
+      askNamed: 'Personen und Rollen verwaltet hier {names}. Wenden Sie sich dorthin, wenn jemand dazukommen oder eine andere Rolle bekommen soll.',
     },
   },
   customRoles: {
@@ -336,7 +337,7 @@ export const organization: typeof en.organization = {
     label: 'Stehende Anweisungen',
     placeholder:
       'z. B. Antworten zuerst mit dem Ergebnis, dann mit der Begründung. Standardmäßig Wien annehmen, wenn kein Bundesland genannt ist. Bei Prüfaufträgen immer eine Mängelliste anhängen.',
-    hint: 'Stehende Vorlieben zu Form, Fokus und Ablauf. Sie setzen {productName}s eigene Regeln nie außer Kraft und liefern nie einen normativen Wert — eine OIB-Anforderung stammt aus der Richtlinie, nie aus diesem Feld.',
+    hint: 'Für Form, Schwerpunkt und Ablauf der Antworten. Vorschriften und deren Werte nimmt {productName} immer aus der Richtlinie, nie aus diesem Feld.',
     remaining: '{used} von {max} Zeichen',
     overCap: '{over} Zeichen zu viel. Bitte kürzen Sie den Text, bevor Sie speichern.',
     save: 'Anweisungen speichern',
@@ -431,6 +432,7 @@ export const organization: typeof en.organization = {
     title: 'Sie benötigen Administratorrechte',
     description:
       'Nur Organisations-Administratoren können die Organisation verwalten. Wenden Sie sich an einen Administrator, wenn Sie Zugriff benötigen.',
+    askNamed: 'Diese Seite sieht nur, wer das Büro verwaltet. Wenn Sie Zugriff brauchen, fragen Sie {names}.',
   },
   models: {
     title: 'Verwendete Modelle',

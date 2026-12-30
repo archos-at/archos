@@ -501,7 +501,7 @@ export function ProjectMembersForm({
 
             <div className="flex justify-end">
               <inviteForm.AppForm>
-                <inviteForm.SubmitButton>{t('invite.submit')}</inviteForm.SubmitButton>
+                <inviteForm.SubmitButton disabled={inviting}>{t('invite.submit')}</inviteForm.SubmitButton>
               </inviteForm.AppForm>
             </div>
           </form>

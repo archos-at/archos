@@ -291,6 +291,8 @@ export interface LikelyProject {
   projectId: string
   projectName: string
   score: number
+  because: 'number' | 'name'
+  sure: boolean
 }
 
 export interface FolderToLink {
@@ -300,6 +302,7 @@ export interface FolderToLink {
   modified: string | null
   linkedTo: { projectId: string; projectName: string }[]
   likely: LikelyProject[]
+  holds: number | null
 }
 
 /** On a file row of `/server/`: the document of the project this file was filed as. `newer` only where that is certain, `differs` where the row alone does not say that both are the same. */

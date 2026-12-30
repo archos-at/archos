@@ -87,6 +87,7 @@ describe('ProjectMembersForm', () => {
     await user.click(await screen.findByRole('button', { name: 'Invite to the office' }))
     expect(screen.getByLabelText('Member')).toBeDisabled()
     expect(screen.getByLabelText('Role')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add member' })).toBeDisabled()
     answer()
     expect(await screen.findByTestId('office-invitation-sent')).toHaveTextContent('Invitation sent to maria@studio.at')
     expect(screen.getByLabelText('Role')).toBeEnabled()

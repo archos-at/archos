@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { type Metadata } from 'next'
 import Link from 'next/link'
 import { Brain, Building2, Cable, UserRound } from 'lucide-react'
 import { withPageSession } from '@/lib/auth/require-auth'
@@ -39,6 +40,11 @@ const humanizeRoleSlug = (slug: string): string =>
 
 const roleLabel = (slug: string, t: Translator): string =>
   KNOWN_ROLE_SLUGS.has(slug) ? t(`account.roles.${slug}`) : humanizeRoleSlug(slug)
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations(profileCopy)
+  return { title: t('title') }
+}
 
 export default async function ProfilePage(): Promise<JSX.Element> {
   return withPageSession(async (session) => {

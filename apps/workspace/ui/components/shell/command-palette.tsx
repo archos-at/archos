@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { Building2, Cable, CircleHelp, FolderKanban, LogOut, Moon, NotebookText, Plus, Sun, UserRound } from 'lucide-react'
+import { Building2, Cable, CircleHelp, FolderKanban, LogOut, Moon, NotebookText, Plus, SquarePen, Sun, UserRound } from 'lucide-react'
 
 import { useAuth } from '@/adapters/auth/use-auth'
 import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
@@ -43,6 +43,7 @@ import { useTranslations } from '@/i18n'
 import { OWN_CONNECTORS_PAGE } from '@/lib/connectors/pages'
 import { goToLinkedMessage } from '@/shared/utils/message-link'
 import { cn } from '@/lib/utils'
+import { askHref } from '@/shared/navigation/ask-href'
 import { HELP_PATH } from '@/lib/features/help-paths'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
@@ -127,7 +128,13 @@ interface PaletteEntry {
   attr?: string
 }
 
-const entryValue = (entry: PaletteEntry): string => `entry-${entry.key}`
+const entryValue = (entry: Pick<PaletteEntry, 'key'>): string => `entry-${entry.key}`
+
+const ASK_KEY = 'ask'
+const PALETTE_ASK_VALUE = entryValue({ key: ASK_KEY })
+
+/** What the palette selected by itself, which a better answer may take over. */
+const selectedByPalette = (value: string): boolean => value === PALETTE_ALL_RESULTS_VALUE || value === PALETTE_ASK_VALUE || isPaletteHitValue(value)
 
 export function CommandPalette({ open, instant = true, onOpenChange, authRequired, showConnectors = false, destinations = [], projectId = null }: CommandPaletteProps) {
   const router = useRouter()
@@ -237,6 +244,9 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
         ]
       : []
 
+  const ask: PaletteEntry[] =
+    words === '' ? [] : [{ key: ASK_KEY, label: t('ask', { text: words }), icon: SquarePen, run: () => router.push(askHref(projectId, words)), attr: 'palette-ask' }]
+
   const pathname = usePathname()
   const reachable = destinations.flatMap((target): (PaletteEntry & { href: string })[] => {
     const href = target.href(projectId)
@@ -277,8 +287,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     if (!firstHit) return
     setSelected((current) =>
       current === '' ||
-      current === PALETTE_ALL_RESULTS_VALUE ||
-      (isPaletteHitValue(current) && !(movedByReader.current && answerHits.includes(current)))
+      (selectedByPalette(current) && !(movedByReader.current && (current === PALETTE_ASK_VALUE || answerHits.includes(current))))
         ? firstHit
         : current,
     )
@@ -290,10 +299,21 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
 
   const suggestion = answeredEmpty && !search.failed ? (search.response?.suggestion ?? null) : null
   const contentFailed = answeredEmpty && search.response?.contentFailed === true
-  const fallbackValue = fallback ? entryValue(fallback) : suggestion ? PALETTE_SUGGESTION_VALUE : contentFailed ? PALETTE_RETRY_VALUE : null
+  const onlyOlder = firstHit === null && Object.values(search.response?.sections ?? {}).some((section) => section.olderHidden)
+  const nothingNamed = byName.length + places.length + offered.length === 0
+  const nothingLeftToSearch = answeredEmpty && nothingNamed && !search.failed && !contentFailed && !onlyOlder && kind === 'all'
+  const fallbackValue = fallback
+    ? entryValue(fallback)
+    : suggestion
+      ? PALETTE_SUGGESTION_VALUE
+      : contentFailed
+        ? PALETTE_RETRY_VALUE
+        : nothingLeftToSearch
+          ? PALETTE_ASK_VALUE
+          : null
   React.useEffect(() => {
     if (!answeredEmpty || search.failed) return
-    setSelected((current) => (current === PALETTE_ALL_RESULTS_VALUE || isPaletteHitValue(current) ? (fallbackValue ?? PALETTE_ALL_RESULTS_VALUE) : current))
+    setSelected((current) => (selectedByPalette(current) ? (fallbackValue ?? PALETTE_ALL_RESULTS_VALUE) : current))
   }, [answeredEmpty, search.failed, fallbackValue])
 
   const { opening, response } = search
@@ -308,7 +328,6 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     },
     [remember, response, opening, closeForChoice, router],
   )
-  const onlyOlder = firstHit === null && Object.values(search.response?.sections ?? {}).some((section) => section.olderHidden)
   const allHref = searchPageHref(words, null, asked.kinds ?? null, onlyOlder, projectId)
   const awaitingAnswer = words !== '' && !search.failed && (search.loading || search.answered !== words)
   const [heldEnter, setHeldEnter] = React.useState<string | null>(null)
@@ -322,8 +341,9 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     setHeldEnter(null)
     if (!firstHit && fallback) runCommand(fallback.run)
     else if (!firstHit && suggestion) setQuery(suggestion)
+    else if (!firstHit && nothingLeftToSearch) runCommand(() => router.push(askHref(projectId, words)))
     else openSearchHref(firstHit ? paletteHitHref(firstHit) : allHref)
-  }, [heldEnter, words, search.failed, awaitingAnswer, firstHit, fallback, suggestion, runCommand, openSearchHref, allHref])
+  }, [heldEnter, words, search.failed, awaitingAnswer, firstHit, fallback, suggestion, nothingLeftToSearch, runCommand, openSearchHref, allHref, router, projectId])
   const onFieldKeyDown = React.useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -337,7 +357,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
         openSearchHref(allHref)
         return
       }
-      if (!chord && awaitingAnswer && !movedByReader.current && (selected === PALETTE_ALL_RESULTS_VALUE || isPaletteHitValue(selected))) {
+      if (!chord && awaitingAnswer && !movedByReader.current && selectedByPalette(selected)) {
         event.preventDefault()
         setHeldEnter(words)
       }
@@ -483,6 +503,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
         )}
       >
         {group(t('goTo'), byName, 'palette-named')}
+        {nothingLeftToSearch ? group(t('askHeading'), ask) : null}
         {words ? (
           <PaletteSearchResults
             text={query}
@@ -502,7 +523,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
         )}
         {group(t('goTo'), places, 'palette-places')}
         {words === '' && (recent.entries.length > 0 || places.length > 0) && <div className="bg-border -mx-1 h-px" aria-hidden />}
-        {group(t('general'), [...offered, ...named])}
+        {group(t('general'), [...offered, ...(nothingLeftToSearch ? [] : ask), ...named])}
       </CommandList>
     </CommandDialog>
   )

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FolderToLink } from '@/lib/file-server/wire'
-import { chosenProject, holdsProjects, linksToMake, openFolders, projectFrom, projectsToMake, suggestedProject, withLinks } from './matching'
+import { chosenProject, holdsProjects, linksToMake, openFolders, possibleProject, projectFrom, projectsToMake, suggestedProject, withLinks } from './matching'
 
 const folder = (name: string, more: Partial<FolderToLink> = {}): FolderToLink => ({
   folder: `Projekte/${name}`,
@@ -9,22 +9,34 @@ const folder = (name: string, more: Partial<FolderToLink> = {}): FolderToLink =>
   modified: null,
   linkedTo: [],
   likely: [],
+  holds: null,
   ...more,
 })
 const NOW = Date.parse('2026-12-28T12:00:00Z')
 const daysAgo = (days: number): string => new Date(NOW - days * 24 * 3_600_000).toISOString()
-const likely = (projectId: string, score: number): FolderToLink['likely'][number] => ({ projectId, projectName: `Projekt ${projectId}`, score })
+const likely = (projectId: string, score: number): FolderToLink['likely'][number] => ({ projectId, projectName: `Projekt ${projectId}`, score, because: 'name', sure: score >= 0.75 })
 
 describe('the suggestion', () => {
   it('is the likeliest project, in whatever order they come', () => {
-    expect(suggestedProject(folder('A', { likely: [likely('b', 0.6), likely('a', 0.9)] }))?.id).toBe('a')
+    expect(suggestedProject(folder('A', { likely: [likely('b', 0.8), likely('a', 0.9)] }))?.id).toBe('a')
   })
 
-  it('is none for a project that has its folder, unless both carry the same number', () => {
-    const links = [{ folder: 'L', projectId: 'a', projectName: 'A' }] as never
-    const suggestion = (score: number) => suggestedProject(withLinks([folder('A', { likely: [likely('a', score)] })], links)[0])
-    expect(suggestion(0.7)).toBeNull()
-    expect(suggestion(0.9)?.id).toBe('a')
+  it('is one folder for each project: none where it has one or two fit as well, else the better one', () => {
+    const suggested = (scores: number[], links: Parameters<typeof withLinks>[1] = []) =>
+      withLinks(scores.map((score, at) => folder(`${at}`, { likely: [likely('a', score)] })), links).map((one) => suggestedProject(one)?.id ?? null)
+    expect(suggested([0.9])).toEqual(['a'])
+    expect(suggested([0.9], [{ folder: 'L', projectId: 'a', projectName: 'A' }])).toEqual([null])
+    expect(suggested([0.9, 0.9])).toEqual([null, null])
+    expect(suggested([0.8, 0.9])).toEqual([null, 'a'])
+  })
+
+  it('is only a question where a name is merely alike', () => {
+    const alike = folder('2014_006 Lindengasse Dachausbau', { likely: [likely('a', 0.56)] })
+    expect(suggestedProject(alike)).toBeNull()
+    expect(linksToMake([alike], new Map())).toEqual([])
+    expect(possibleProject(alike)?.id).toBe('a')
+    expect(possibleProject(folder('A', { likely: [likely('a', 0.9)] }))).toBeNull()
+    expect(possibleProject(folder('A', { likely: [likely('a', 0.4)] }))).toBeNull()
   })
 
   it('is missing where two are equally likely or none is likely enough', () => {
@@ -46,7 +58,13 @@ describe('the views', () => {
   const unknown = folder('U')
 
   it('leave the linked out, and part those without a suggestion from the rest', () => {
-    expect(openFolders([linked, suggested, unknown], NOW)).toEqual({ suggested: [suggested], others: [unknown], lately: [] })
+    expect(openFolders([linked, suggested, unknown], NOW)).toEqual({ suggested: [suggested], others: [unknown], lately: [], sorting: [] })
+  })
+
+  it('keep a year or an archive apart, whose projects are listed themselves', () => {
+    const year = folder('2024', { holds: 12, modified: daysAgo(1) })
+    const views = openFolders([year, unknown], NOW)
+    expect([views.others, views.sorting]).toEqual([[unknown], [year]])
   })
 
   it('have what was worked on last on top, and what is no project below', () => {

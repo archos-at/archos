@@ -1900,6 +1900,10 @@
     "de": "Ein passwortgeschütztes PDF fordert zur Eingabe des Passworts auf, statt einen Fehler auszugeben. Lässt sich ein PDF nicht öffnen, können Sie es erneut versuchen oder im Browser öffnen."
   },
   {
+    "en": "A person you add to a project starts as a contributor, who can ask ARCHOS, instead of a viewer. You can still choose another role before you add them.",
+    "de": "Eine Person, die Sie einem Projekt hinzufügen, ist zunächst Contributor und kann ARCHOS fragen, statt Viewer zu sein. Sie können vor dem Hinzufügen weiterhin eine andere Rolle auswählen."
+  },
+  {
     "en": "A phone photo taken in portrait format now appears upright, and Piloti reads it upright too.",
     "de": "Ein im Hochformat aufgenommenes Handyfoto erscheint jetzt aufrecht, und Piloti liest es ebenfalls aufrecht ein."
   },
@@ -2254,6 +2258,10 @@
   {
     "en": "A question whose sources turned up nothing now gets an answer marked as such, without a verdict, instead of an error message.",
     "de": "Eine Frage, zu der die Quellen nichts ergeben, erhält jetzt statt einer Fehlermeldung eine entsprechend gekennzeichnete Antwort ohne Urteil."
+  },
+  {
+    "en": "A question you already sent goes back into the field with the pencil under it, so you can change it and ask again. In an empty field, the up arrow brings back your last question.",
+    "de": "Eine bereits gesendete Frage erscheint wieder im Eingabefeld mit einem Stiftsymbol darunter, sodass Sie sie ändern und erneut stellen können. In einem leeren Feld ruft der Pfeil nach oben Ihre letzte Frage wieder ab."
   },
   {
     "en": "A question you answered in the browser no longer stays open in the ARCHOS window in Archicad. The same chat in two windows now follows along by itself.",
@@ -3828,6 +3836,10 @@
     "de": "Eine Einladung wird in der dafür festgelegten Sprache versendet, andernfalls in der Sprache des Büros. Bisher hatte immer die Bürosprache Vorrang."
   },
   {
+    "en": "An invitation nobody has accepted can be sent again or withdrawn right in the list. One that has run out stays there for 30 days, and sending it again keeps its role and its projects.",
+    "de": "Eine Einladung, die noch niemand angenommen hat, können Sie direkt in der Liste erneut senden oder zurückziehen. Eine abgelaufene bleibt 30 Tage dort; beim erneuten Senden bleiben ihre Rolle und Projekte erhalten."
+  },
+  {
     "en": "An office can now give the files ARCHOS makes its own look, with its colours, fonts, logo and templates, and give a project a client's look of its own. So far this is done by asking an assistant, ARCHOS or your own; admins hold the new permission \"Manage design systems\", and project admins choose a project's look.",
     "de": "Ein Büro kann den von ARCHOS erstellten Dateien jetzt mit eigenen Farben, Schriftarten, Logo und Vorlagen ein eigenes Erscheinungsbild geben und Projekten ein eigenes Erscheinungsbild im Stil des jeweiligen Kunden verleihen. Bisher erledigt das eine Assistenzkraft von ARCHOS oder aus dem eigenen Büro. Admins verfügen über die neue Berechtigung „Manage design systems“, und Projekt-Admins wählen das Erscheinungsbild eines Projekts."
   },
@@ -4930,6 +4942,10 @@
   {
     "en": "Copy a length or an area you measured on a plan with one click.",
     "de": "Kopieren Sie mit einem Klick eine im Plan gemessene Länge oder Fläche."
+  },
+  {
+    "en": "Copying a file from \"My files\" into a project, or from a project into \"My files\", works again, and so does copying or moving several files within \"My files\". Until now such a copy or move ended with nothing done.",
+    "de": "Das Kopieren einer Datei aus „Meine Dateien“ in ein Projekt oder aus einem Projekt nach „Meine Dateien“ funktioniert wieder. Auch mehrere Dateien lassen sich innerhalb von „Meine Dateien“ wieder kopieren oder verschieben. Bisher blieb der Vorgang ohne Ergebnis."
   },
   {
     "en": "Copying your own message and removing an attached source were impossible on a touch device. Both controls only appeared when a mouse hovered over them, which a phone cannot do, so they were invisible on every tablet and phone.",
@@ -6914,6 +6930,10 @@
   {
     "en": "Long answers and long tables now appear without slowing down. Before, each new line took longer to process, and one long reply could hold up other chats while it was being written.",
     "de": "Lange Antworten und lange Tabellen erscheinen jetzt ohne Verzögerung. Bisher wurde jede neue Zeile langsamer verarbeitet, und eine lange Antwort konnte andere Chats aufhalten, während sie entstand."
+  },
+  {
+    "en": "Long answers now list their sections on the computer as well, so you can jump to the one you need.",
+    "de": "Lange Antworten zeigen ihre Abschnitte jetzt auch am Computer an, damit Sie direkt zum gewünschten Abschnitt springen können."
   },
   {
     "en": "Long deep research reports can be downloaded as PDF again. If an export still fails, the message gives the reason.",
@@ -9776,6 +9796,10 @@
     "de": "Der Blog-Feed ist wieder unter den alten Adressen (/rss.xml und /en/rss.xml) verfügbar, sodass bestehende Abonnements weiterhin funktionieren."
   },
   {
+    "en": "The browser tab names the open chat and tells you when its answer is ready while you work in another tab.",
+    "de": "Der Browser-Tab zeigt den Namen des geöffneten Chats an und informiert Sie, sobald die Antwort bereit ist, während Sie in einem anderen Tab arbeiten."
+  },
+  {
     "en": "The budget warning in the chat now tells members who cannot change the limit that an admin can raise it, not only once the budget is spent.",
     "de": "Die Budgetwarnung im Chat informiert Mitglieder, die das Limit nicht ändern können, jetzt darüber, dass ein Admin es erhöhen kann – auch bevor das Budget aufgebraucht ist."
   },
@@ -11090,6 +11114,10 @@
   {
     "en": "The search has a magnifier at the top of the sidebar, and the window behind it and behind Ctrl+K is now the search first: it finds files, chats and projects across the whole office, narrowed to one kind if you like, and shows what you opened from it last. The general entries stay under it; the list of projects and of the current project's sections is gone.",
     "de": "Die Suche hat eine Lupe oben in der Seitenleiste, und das Fenster dahinter und hinter Strg+K ist jetzt zuerst die Suche: Sie findet Dateien, Chats und Projekte im ganzen Büro, auf Wunsch nur eine Art davon, und zeigt, was Sie zuletzt von dort geöffnet haben. Die allgemeinen Einträge stehen weiter darunter; die Liste der Projekte und der Bereiche des aktuellen Projekts entfällt."
+  },
+  {
+    "en": "The search in All chats now also finds words said inside a chat, not only in its title, and shows the sentence. Opening the result takes you straight to that message, from the general search too.",
+    "de": "Die Suche unter „Alle Chats“ findet jetzt auch Wörter innerhalb eines Chats, nicht nur im Titel, und zeigt den Satz an. Wenn Sie ein Ergebnis öffnen, gelangen Sie direkt zu dieser Nachricht – auch über die allgemeine Suche."
   },
   {
     "en": "The search in Dateien now sits in the header, next to the view switcher, the Alle / Meine / Nicht zugewiesen filter and Hochladen. The documents start a row higher, and there is one search on the page instead of two.",
@@ -13558,6 +13586,10 @@
   {
     "en": "You can import an Outlook archive (.pst or .ost, up to 25 GB) into a project's files, and every email becomes a folder with its attachments and a note holding its sender, recipients, date and text. Piloti can then find and cite your correspondence; your administrator switches the import on.",
     "de": "Sie können ein Outlook-Archiv (.pst oder .ost, bis zu 25 GB) in die Dateien eines Projekts importieren. Dabei wird jede E-Mail zu einem Ordner mit ihren Anhängen und einer Notiz mit Absender, Empfängern, Datum und Text. Piloti kann Ihre Korrespondenz anschließend finden und zitieren; Ihre Administratorin oder Ihr Administrator schaltet den Import ein."
+  },
+  {
+    "en": "You can invite several colleagues to your office at once. Separate the addresses with commas, or paste them from your mail program.",
+    "de": "Sie können mehrere Kolleginnen und Kollegen gleichzeitig in Ihr Büro einladen. Trennen Sie die Adressen durch Kommas oder fügen Sie sie aus Ihrem E-Mail-Programm ein."
   },
   {
     "en": "You can mention a colleague in an Anmerkung the way you mention someone in the chat: type „@“ in a new Anmerkung or in its thread and pick the person, whose name then shows as the chat's chip. They find it in their Postfach, where the quote shows the names as the same chips, and as a notification on their devices, which opens the Prüfansicht right at that Anmerkung, and they can answer from there.",

@@ -65,6 +65,7 @@ export const folderToLink = (folder: string, more: Partial<FolderToLink> = {}): 
   modified: ago(30),
   linkedTo: [],
   likely: [],
+  holds: null,
   ...more,
 })
 
@@ -72,6 +73,8 @@ const likely = (id: string, score: number): FolderToLink['likely'][number] => ({
   projectId: id,
   projectName: PROJECTS.find((project) => project.id === id)?.name ?? id,
   score,
+  because: score >= 0.75 ? 'number' : 'name',
+  sure: score >= 0.75,
 })
 
 export const PROJECT_FOLDERS: FolderToLink[] = [

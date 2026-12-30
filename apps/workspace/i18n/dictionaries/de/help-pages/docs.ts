@@ -296,6 +296,7 @@ export const docs: typeof en.helpPages.features.docs = {
     steps: [
       'Wählen Sie im Menü einer Datei [[files.actions.download]].',
       'Für Word- und ähnliche Dateien gibt es dort auch [[files.actions.downloadPdf]].',
+      'Mit [[files.actions.print]] geht ein Plan direkt zum Drucker, bei geöffneter Datei auch mit Strg+P.',
       'Mehrere Dateien markieren Sie und wählen [[files.zipDownload.action]].',
     ],
   },

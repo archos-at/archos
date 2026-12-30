@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@/test-utils'
+import { fireEvent, render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { FileListView } from './file-list-view'
 import { NewerOnServerProvider } from './newer-on-server'
@@ -45,6 +45,16 @@ const NEWEST = { at: '2026-06-03T11:22:00Z', by: 'Anna Berger' }
 const copyOf = (copying: ModelCopying): ModelCopy => ({ name: 'Haus', standing: { newest: NEWEST, copying, answers: { kind: 'newest' } } })
 
 describe('FileListView', () => {
+  it('opens a file in a new tab on a middle click, and leaves the list where it is', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const onSelectFile = vi.fn()
+    renderList([doc('Plan_1.pdf', { folderId: 'f-1' })], { onSelectFile })
+    fireEvent(screen.getByTestId('file-list-row'), new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }))
+    expect(open).toHaveBeenCalledWith(expect.stringMatching(/folder=f-1&doc=Plan_1\.pdf/), '_blank', expect.anything())
+    expect(onSelectFile).not.toHaveBeenCalled()
+    open.mockRestore()
+  })
+
   it('shows the newest first without being asked', () => {
     renderList()
     expect(rowNames()).toEqual(['Plan_10.pdf', 'Plan_2.pdf', 'Plan_1.pdf'])

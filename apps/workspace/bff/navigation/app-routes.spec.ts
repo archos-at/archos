@@ -14,6 +14,9 @@ const isPrivateFolder = (segment: string): boolean => segment.startsWith('_')
 
 const isParallelSlot = (segment: string): boolean => segment.startsWith('@')
 
+/** Answers every address nobody serves with the missing page, so it is no place to go. */
+const isCatchAll = (segment: string): boolean => segment.startsWith('[...')
+
 const isDefaultFile = (name: string): boolean => /^default\.(tsx|ts|jsx|js)$/.test(name)
 
 const answersAnAddress = (name: string): boolean => /^(page|route)\.(tsx|ts|jsx|js)$/.test(name)
@@ -21,7 +24,7 @@ const answersAnAddress = (name: string): boolean => /^(page|route)\.(tsx|ts|jsx|
 function collectRouteUrls(dir: string, url: string, into: string[]): void {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      if (isPrivateFolder(entry.name) || isParallelSlot(entry.name)) continue
+      if (isPrivateFolder(entry.name) || isParallelSlot(entry.name) || isCatchAll(entry.name)) continue
       const nextUrl = isRouteGroup(entry.name) ? url : `${url}/${entry.name}`
       collectRouteUrls(join(dir, entry.name), nextUrl, into)
     } else if (answersAnAddress(entry.name)) {

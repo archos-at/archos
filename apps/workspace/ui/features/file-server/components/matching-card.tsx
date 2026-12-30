@@ -21,7 +21,7 @@ import { useFoldersToLink } from '../hooks/use-folders-to-link'
 import { useLinking } from '../hooks/use-linking'
 import { useLoaded } from '../hooks/use-loaded'
 import { lastStep } from '../lib/address'
-import { isLinked, isMatchView, latestOf, linksToMake, MATCH_VIEWS, withLinks, type Choices, type ExistingProject, type MatchView, type ProjectChoice } from '../lib/matching'
+import { isLinked, isMatchView, latestOf, linksToMake, MATCH_VIEWS, onlySorts, withLinks, type Choices, type ExistingProject, type MatchView, type ProjectChoice } from '../lib/matching'
 import { FoldersMissing } from './folders-missing'
 import { LinkBar, ReadyBar, type Ready } from './link-bar'
 import { LinkedList } from './linked-list'
@@ -42,6 +42,7 @@ export interface MatchingCardProps {
 export function MatchingCard({ ref, servers, picked, onPick, onChanged }: MatchingCardProps): JSX.Element | null {
   const t = useTranslations(fileServerCopy)
   const server = servers.find(({ id }) => id === picked) ?? servers[0]
+  const supplied = useMemo(() => new Set(servers.flatMap(({ links }) => links.map(({ projectId }) => projectId))), [servers])
   if (!server) return null
   return (
     <Card ref={ref} tabIndex={-1} className="outline-none!" data-testid="file-server-matching">
@@ -64,13 +65,13 @@ export function MatchingCard({ ref, servers, picked, onPick, onChanged }: Matchi
             </SelectContent>
           </Select>
         )}
-        <Matching key={server.id} server={server} onChanged={onChanged} />
+        <Matching key={server.id} server={server} supplied={supplied} onChanged={onChanged} />
       </CardContent>
     </Card>
   )
 }
 
-function Matching({ server, onChanged }: { server: FileServerView; onChanged: () => Promise<void> }): JSX.Element {
+function Matching({ server, supplied, onChanged }: { server: FileServerView; supplied: ReadonlySet<string>; onChanged: () => Promise<void> }): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { count } = useNumberFormats(useLocale().locale)
   const [trail, setTrail] = useState<readonly string[]>([])
@@ -87,9 +88,9 @@ function Matching({ server, onChanged }: { server: FileServerView; onChanged: ()
   const projects = useLoaded('projects', (signal) => listProjects({ signal }))
   const linking = useLinking(server.id)
 
-  const folders = useMemo(() => withLinks((listed.data?.groups ?? []).flatMap((group) => group.folders), server.links), [listed.data, server.links])
+  const folders = useMemo(() => withLinks((listed.data?.groups ?? []).flatMap((group) => group.folders), server.links, supplied), [listed.data, server.links, supplied])
   const links = useMemo(() => linksToMake(folders, choices).slice(0, LINKS_AT_ONCE), [folders, choices])
-  const counts: Record<MatchView, number> = { open: folders.filter((folder) => !isLinked(folder)).length, linked: server.links.length }
+  const counts: Record<MatchView, number> = { open: folders.filter((folder) => !isLinked(folder) && !onlySorts(folder)).length, linked: server.links.length }
 
   const choose = (some: readonly FolderToLink[], choice: (folder: FolderToLink) => ProjectChoice | null | undefined): void =>
     setChoices((now) => {
@@ -115,9 +116,21 @@ function Matching({ server, onChanged }: { server: FileServerView; onChanged: ()
     const latest = latestOf(folders.filter(({ folder }) => linked.has(folder)))
     const project = latest && linked.get(latest.folder)
     setMade(new Set(linked.keys()))
-    if (project && failed.size === 0 && folders.every((folder) => isLinked(folder) || linked.has(folder.folder))) setView('linked')
-    setReady(project ? { project, others: new Set([...linked.values()].map(({ id }) => id)).size - 1 } : null)
+    if (project && failed.size === 0 && folders.every((folder) => isLinked(folder) || onlySorts(folder) || linked.has(folder.folder))) setView('linked')
+    setReady(project ? { project, others: new Set([...linked.values()].map(({ id }) => id)).size - 1, links: [...linked].map(([folder, { id }]) => ({ folder, projectId: id })) } : null)
     if (failed.size > 0) toast.error(linked.size === 0 ? t('matching.allFailed') : t('matching.someFailed', { count: failed.size, formatted: count(failed.size) }))
+  }
+
+  const undo = async (made: Ready): Promise<void> => {
+    const left = await linking.undo(made.links)
+    await onChanged()
+    setChoices((now) => new Map([...now, ...made.links.filter(({ folder }) => !left.has(folder)).map(({ folder }) => [folder, null] as const)]))
+    setMade(new Set())
+    setView('open')
+    setReady(null)
+    list.current?.focus()
+    if (left.size > 0) toast.error(t('matching.undoFailed', { count: left.size, formatted: count(left.size) }))
+    else toast.success(t('matching.undone', { count: made.links.length, formatted: count(made.links.length) }))
   }
 
   const body = (): JSX.Element => {
@@ -187,7 +200,7 @@ function Matching({ server, onChanged }: { server: FileServerView; onChanged: ()
         {body()}
       </div>
       {view === 'open' && listed.data && links.length > 0 && <LinkBar links={links} linking={linking} onLink={() => void linkThem()} />}
-      {ready && links.length === 0 && <ReadyBar ready={ready} />}
+      {ready && links.length === 0 && <ReadyBar ready={ready} undoing={linking.running} onUndo={() => void undo(ready)} />}
     </>
   )
 }

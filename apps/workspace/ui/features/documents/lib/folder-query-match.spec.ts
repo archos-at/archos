@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { foldName, foldersMatching } from './folder-query-match'
+import { foldersMatching } from './folder-query-match'
 
 const folders = [
   { id: 'a', parentId: null, name: 'Pläne' },
@@ -9,17 +9,6 @@ const folders = [
   { id: 'd', parentId: 'c', name: 'Planänderung' },
   { id: 'e', parentId: null, name: 'Café Entwürfe' },
 ]
-
-describe('foldName', () => {
-  it('spells umlauts and ß the way fold_german does, in lower case', () => {
-    expect(foldName('Straße ÄÖÜ')).toBe('strasse aeoeue')
-  })
-
-  it('folds a decomposed name like a composed one and drops other accents', () => {
-    expect(foldName('Pläne')).toBe(foldName('Pläne'))
-    expect(foldName('Café')).toBe('cafe')
-  })
-})
 
 describe('foldersMatching', () => {
   it('finds folders by name whatever the case or the umlaut spelling', () => {

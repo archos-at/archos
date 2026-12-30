@@ -14,6 +14,7 @@ import { captureCopy } from '@/i18n/namespaces/capture'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { formatBytes } from '@/lib/format'
+import { fileTypeNames } from '@/shared/config/file-upload'
 import { useAppConfig } from '@/shared/context'
 import { withZipAccepted } from '../lib/zip-types'
 import { withMailArchivesAccepted } from '../lib/mail-archive'
@@ -169,11 +170,7 @@ export function ProjectUppyUpload({
     </>
   )
 
-  const typesLabel = acceptedTypes
-    .split(',')
-    .map((ext) => ext.trim().replace(/^\./, '').toUpperCase())
-    .filter(Boolean)
-    .join(', ')
+  const typesLabel = fileTypeNames(acceptedTypes)
 
   const trigger = (
     <Button

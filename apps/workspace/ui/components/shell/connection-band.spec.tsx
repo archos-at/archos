@@ -43,3 +43,12 @@ it.each(['band', 'line', 'rail'] as const)('keeps saying in the %s that the pers
   expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
   unmount()
 })
+
+it('says in the narrow band what stays usable without a connection, and in the rail only that there is none', () => {
+  presence = 'offline'
+  const { unmount } = render(<ConnectionBand appearance="band" />)
+  expect(screen.getByRole('status')).toHaveTextContent('No connection. What is open stays.')
+  unmount()
+  render(<ConnectionBand appearance="rail" />)
+  expect(screen.getByRole('status')).not.toHaveTextContent('What is open stays')
+})

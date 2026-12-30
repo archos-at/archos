@@ -149,30 +149,30 @@ export function ConnectAgentCard({ state, guideHref }: ConnectAgentCardProps): J
               </div>
               <p className="text-muted-foreground text-xs">{t('steps.signIn')}</p>
             </section>
+
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+              <section className="flex flex-col gap-2">
+                <SectionLabel as="h3">{t('can.title')}</SectionLabel>
+                <p className="text-muted-foreground text-sm">{t('can.intro')}</p>
+                <Bullets group="can" keys={CAN_KEYS} />
+              </section>
+              <section className="flex flex-col gap-2">
+                <SectionLabel as="h3">{t('stays.title')}</SectionLabel>
+                <Bullets group="stays" keys={STAYS_KEYS} />
+              </section>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Button asChild variant="secondary" size="sm">
+                <a href={guideHref} target="_blank" rel="noreferrer">
+                  <BookOpen aria-hidden />
+                  {t('guide')}
+                </a>
+              </Button>
+              <span className="text-muted-foreground text-xs">{t('guideHint')}</span>
+            </div>
           </>
         )}
-
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-          <section className="flex flex-col gap-2">
-            <SectionLabel as="h3">{t('can.title')}</SectionLabel>
-            <p className="text-muted-foreground text-sm">{t('can.intro')}</p>
-            <Bullets group="can" keys={CAN_KEYS} />
-          </section>
-          <section className="flex flex-col gap-2">
-            <SectionLabel as="h3">{t('stays.title')}</SectionLabel>
-            <Bullets group="stays" keys={STAYS_KEYS} />
-          </section>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <Button asChild variant="secondary" size="sm">
-            <a href={guideHref} target="_blank" rel="noreferrer">
-              <BookOpen aria-hidden />
-              {t('guide')}
-            </a>
-          </Button>
-          <span className="text-muted-foreground text-xs">{t('guideHint')}</span>
-        </div>
       </CardContent>
     </Card>
   )
