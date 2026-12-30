@@ -9,7 +9,7 @@ import { forgetSent } from './ask'
 import { damagedOnTheWay, notSent, onlyAFile, unknownPlace } from './errors'
 import { askIn, followingFolders } from './follow-folder'
 import { joined, lastNameOf, mountPath, placeOf, type MountPlace } from './mount'
-import { asLogged, requireMounted, requireReachable, type Mounted } from './reach'
+import { asLogged, requireReachable, type Mounted } from './reach'
 
 const LONGEST_MS = 10 * 60_000
 const UNKNOWN_TYPE = 'application/octet-stream'
@@ -70,11 +70,13 @@ export async function fetchFile(session: AuthorizedSession, { mounted, below }: 
   }
 }
 
-const fetchFrom = (session: AuthorizedSession, projectId: string, path: string, signal?: AbortSignal): Promise<{ place: MountPlace<Mounted>; sent: SentFile }> =>
-  followingFolders(async () => {
-    const place = fileAt(path, await requireMounted(session, projectId))
+async function fetchFrom(session: AuthorizedSession, projectId: string, path: string, signal?: AbortSignal): Promise<{ place: MountPlace<Mounted>; sent: SentFile }> {
+  const { result } = await followingFolders(session, projectId, async (mounted) => {
+    const place = fileAt(path, mounted)
     return { place, sent: await fetchFile(session, place, requestBodyLimitBytes(), signal) }
   })
+  return result
+}
 
 async function orForget<T>(session: AuthorizedSession, fileId: string, run: () => Promise<T>): Promise<T> {
   try {

@@ -246,12 +246,12 @@ async function keepOne(keeping: Keeping, mounted: readonly Mounted[], path: stri
   }
 }
 
-export const keepServerFiles = (session: AuthorizedSession, projectId: string, asked: KeepRequest, request: Request): Promise<KeptFiles> => followingFolders(() => keepFiles(session, projectId, asked, request))
-
-async function keepFiles(session: AuthorizedSession, projectId: string, { paths, folderId = null, documentId = null, sameName }: KeepRequest, request: Request): Promise<KeptFiles> {
+export async function keepServerFiles(session: AuthorizedSession, projectId: string, { paths, folderId = null, documentId = null, sameName }: KeepRequest, request: Request): Promise<KeptFiles> {
   if (documentId && paths.length > 1) throw badQuestion('One document has one next version: send `documentId` with a single path.')
-  const mounted = await requireMounted(session, projectId)
-  await requireFolderWrite(session, projectId, [folderId])
-  const keeping: Keeping = { session, projectId, folderId, documentId, sameName, request, listings: new Map() }
-  return { files: await inPool([...new Set(paths)], AT_ONCE, (path) => keepOne(keeping, mounted, path)) }
+  const { result: files } = await followingFolders(session, projectId, async (mounted) => {
+    await requireFolderWrite(session, projectId, [folderId])
+    const keeping: Keeping = { session, projectId, folderId, documentId, sameName, request, listings: new Map() }
+    return inPool([...new Set(paths)], AT_ONCE, (path) => keepOne(keeping, mounted, path))
+  })
+  return { files }
 }

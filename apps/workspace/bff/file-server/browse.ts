@@ -9,7 +9,7 @@ import { withInProject } from './in-project'
 import { mergedRows, type Part } from './merged-rows'
 import { mountPath, placeOf, type MountPlace } from './mount'
 import { browsingOf, pathsAsked, requireFewPaths, toolArguments } from './question'
-import { asLogged, linkedFolderOf, requireMounted, requireReachable, type Mounted } from './reach'
+import { asLogged, linkedFolderOf, requireReachable, type Mounted } from './reach'
 import { FILE_SERVER_LIMITS, SERVER_MOUNT, type ToolResult } from './wire'
 
 type Searching = 'list' | 'glob' | 'grep'
@@ -155,22 +155,17 @@ const quotedIn = (rows: readonly Row[], mounted: readonly Mounted[]) =>
   })
 
 /** One question about a project’s folders on the office’s server. Answers records with `/server/…` paths; a server given less time answers with what it has by then. */
-export const browseServer = (session: AuthorizedSession, projectId: string, question: ServerQuestion, signal?: AbortSignal, withinMs?: number): Promise<Row> =>
-  followingFolders(() => browse(session, projectId, question, signal, withinMs))
-
-async function browse(session: AuthorizedSession, projectId: string, question: ServerQuestion, signal?: AbortSignal, withinMs?: number): Promise<Row> {
+export async function browseServer(session: AuthorizedSession, projectId: string, question: ServerQuestion, signal?: AbortSignal, withinMs?: number): Promise<Row> {
   const patience = { signal, withinMs }
-  const mounted = await requireMounted(session, projectId)
   const how = browsingOf(question.how)
   const asked = toolArguments(how, question)
   const paths = pathsAsked(question)
-  if (how === 'read') {
-    const answer = await readFiles(session, mounted, paths, asked, patience)
-    await recordServerFileAccess(session, quotedIn(answer.files, mounted), 'text')
-    return { files: await withInProject(session, projectId, mounted, answer.files) }
-  }
-  if (paths.length > 1) throw badQuestion(`\`${how}\` takes one \`path\`; \`paths\` belongs to \`read\`.`)
-  const answer = await search(session, how, mounted, paths[0] ?? SERVER_MOUNT, asked, patience)
+  if (how !== 'read' && paths.length > 1) throw badQuestion(`\`${how}\` takes one \`path\`; \`paths\` belongs to \`read\`.`)
+  const { mounted, result: answer } = await followingFolders(
+    session,
+    projectId,
+    (mounted): Promise<Row> => (how === 'read' ? readFiles(session, mounted, paths, asked, patience) : search(session, how, mounted, paths[0] ?? SERVER_MOUNT, asked, patience))
+  )
   const listed = how === 'list' ? 'entries' : 'files'
   if (!Array.isArray(answer[listed])) return answer
   const rows = answer[listed] as Row[]

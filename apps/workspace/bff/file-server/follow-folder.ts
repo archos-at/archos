@@ -6,7 +6,7 @@ import { ask, type Answered, type Question } from './ask'
 import { tellOffice } from './live'
 import { moveLinks, noteMissing, noteThere } from './moved-folder-repository'
 import { joined, stepsOf } from './mount'
-import type { Mounted } from './reach'
+import { requireMounted, type Mounted } from './reach'
 import type { FileServerTool } from './wire'
 
 const FINDING_MS = 40_000
@@ -94,13 +94,15 @@ export async function askIn<Tool extends FileServerTool>(session: AuthorizedSess
   }
 }
 
-/** Runs again from the start, links read anew, when a linked folder turned out to lie elsewhere. */
-export async function followingFolders<Result>(run: () => Promise<Result>): Promise<Result> {
+/** Asks the project's linked folders, after making sure that this person may see them. Runs again, links read anew, when one turned out to lie elsewhere. */
+export async function followingFolders<Result>(session: AuthorizedSession, projectId: string, run: (mounted: Mounted[]) => Promise<Result>): Promise<{ mounted: Mounted[]; result: Result }> {
+  let mounted = await requireMounted(session, projectId)
   for (let followed = 0; ; followed += 1) {
     try {
-      return await run()
+      return { mounted, result: await run(mounted) }
     } catch (error) {
       if (!(error instanceof FolderMoved) || followed === FOLLOWED_AT_MOST) throw error
+      mounted = await requireMounted(session, projectId)
     }
   }
 }
