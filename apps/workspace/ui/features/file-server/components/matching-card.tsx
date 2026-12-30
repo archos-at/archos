@@ -113,7 +113,7 @@ function Matching({ server, supplied, onChanged }: { server: FileServerView; sup
   }
 
   const undo = async (made: Ready): Promise<void> => {
-    const { left, deleted, kept } = await linking.undo(made)
+    const { stillLinked: left, deleted, kept } = await linking.undo(made)
     await Promise.all([onChanged(), deleted > 0 && projects.reload()])
     if (deleted > 0) router.refresh()
     setChoices((now) => new Map([...now, ...made.links.filter(({ folder }) => !left.has(folder)).map(({ folder }) => [folder, null] as const)]))

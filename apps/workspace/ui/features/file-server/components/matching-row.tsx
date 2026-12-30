@@ -43,7 +43,6 @@ export interface MatchingRowProps {
   chosen: ProjectChoice | null
   failed: LinkFailure | undefined
   projects: readonly ExistingProject[]
-  /** Worked on lately: a project is likely wanted for it. */
   recent: boolean
   onChoose: (project: ProjectChoice | null) => void
   onOpen: () => void

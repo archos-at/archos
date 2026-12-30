@@ -47,7 +47,6 @@ function isShortFor(short: string, long: string): boolean {
 
 const SHORTENED = 0.4
 
-/** A shortened word says less: Mühlgasse is not Mühlfeldgasse. */
 const sameness = (one: string, other: string): number => (one === other ? 1 : isShortFor(one, other) || isShortFor(other, one) ? SHORTENED : 0)
 
 function covered(words: readonly string[], by: readonly string[]): number {
@@ -62,11 +61,11 @@ function housesOf(text: string): Map<string, string[]> {
   return new Map([...plain(text).matchAll(HOUSE)].map(([, street, numbers]) => [street, numbers.split(/[^a-z\d]+/)]))
 }
 
-/** Whether two names mean the same house, `Lindengasse 12`; null where they do not both name a number in one street. */
-function isSameHouse(folder: string, project: string): boolean | null {
+function sameHouse(folder: string, project: string): 'same' | 'another' | 'not-said' {
   const there = housesOf(project)
   const both = [...housesOf(folder)].flatMap(([street, numbers]) => (there.has(street) ? [numbers.some((number) => there.get(street)?.includes(number))] : []))
-  return both.length === 0 ? null : both.some(Boolean)
+  if (both.length === 0) return 'not-said'
+  return both.some(Boolean) ? 'same' : 'another'
 }
 
 const PROJECT_NUMBER = /^\s*\d+(?:[._\-/ ]\d+)*(?=[\s._-]|$)/
@@ -87,9 +86,9 @@ function likenessOf(folder: string, above: readonly string[], project: string): 
   const name = 0.7 * covered(projectWords, folderWords) + 0.3 * covered(folderWords, projectWords)
   const [folderNumbers, projectNumbers] = [[...numbersOf(folder), ...numbersWithYear(folder, above)], numbersOf(project)]
   if (folderNumbers.some((number) => projectNumbers.includes(number))) return { score: NUMBER_WEIGHT + (1 - NUMBER_WEIGHT) * name, because: 'number', sure: folderWords.some((word) => projectWords.includes(word)) || folderWords.length === 0 || projectWords.length === 0 }
-  const house = isSameHouse(folder, project)
-  if ((folderNumbers.length > 0 && projectNumbers.length > 0) || house === false) return { score: 0, because: 'name', sure: false }
-  return { score: house ? HOUSE_WEIGHT + (1 - HOUSE_WEIGHT) * name : name, because: 'name', sure: isSameName(folder, project) }
+  const house = sameHouse(folder, project)
+  if ((folderNumbers.length > 0 && projectNumbers.length > 0) || house === 'another') return { score: 0, because: 'name', sure: false }
+  return { score: house === 'same' ? HOUSE_WEIGHT + (1 - HOUSE_WEIGHT) * name : name, because: 'name', sure: isSameName(folder, project) }
 }
 
 export function likelyProjects(folder: string, projects: readonly NamedProject[], above: readonly string[] = []): LikelyProject[] {

@@ -126,7 +126,6 @@ export function suggestedFor(projectId: string, folders: readonly FolderToLink[]
   return first && (!second || scoreOf(first) > scoreOf(second)) ? first : null
 }
 
-/** The folder worth asking about, where nothing makes it certain: it fits this project better than any other. */
 export function possibleFor(projectId: string, folders: readonly FolderToLink[]): FolderToLink | null {
   const [first, second] = likelyFor(projectId, folders.filter((folder) => !isLinked(folder) && !onlySorts(folder)))
   const scoreOf = (folder: FolderToLink | undefined): number => folder?.likely.find((one) => one.projectId === projectId)?.score ?? 0

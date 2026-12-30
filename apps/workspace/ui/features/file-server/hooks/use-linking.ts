@@ -19,10 +19,8 @@ export interface LinkingResult {
 }
 
 export interface Undone {
-  /** The folders that are still in their project. */
-  left: ReadonlySet<string>
+  stillLinked: ReadonlySet<string>
   deleted: number
-  /** New projects that stay, because something is in them by now. */
   kept: number
 }
 
@@ -86,7 +84,7 @@ export function useLinking(serverId: string): Linking {
     const gone = await inTurns(free, ({ id, name }) => deleteEmptyProject(id, name).then(() => true, () => false), MADE_AT_ONCE)
     setRunning(false)
     const deleted = gone.filter(Boolean).length
-    return { left: new Set(left.map(({ folder }) => folder)), deleted, kept: free.length - deleted }
+    return { stillLinked: new Set(left.map(({ folder }) => folder)), deleted, kept: free.length - deleted }
   }
   return { running, making, failed, link, undo }
 }
