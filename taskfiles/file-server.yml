@@ -20,6 +20,12 @@ tasks:
     cmds:
       - node build/build.mjs {{.CLI_ARGS}}
 
+  file-server:release-key:
+    desc: 'apps/file-server: once, make the key releases are signed with: into GitHub, into -- --backup FILE, and its public half into the code'
+    dir: apps/file-server
+    cmds:
+      - node build/release-key.mjs {{.CLI_ARGS}}
+
   file-server:e2e:
     desc: 'apps/file-server: install a build as a service here, kill, update and remove it (Linux: for you, without root)'
     dir: apps/file-server

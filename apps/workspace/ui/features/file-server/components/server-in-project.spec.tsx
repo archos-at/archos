@@ -48,7 +48,7 @@ import { LinkedFolders } from './linked-folders'
 import { ServerFolderPage } from './server-folder-page'
 
 const PROJECT = 'lindengasse'
-const PLACE: ServerPlace = { folders: [linkedFolder()], mayLink: false, mayKeep: true, serverName: null }
+const PLACE: ServerPlace = { folders: [linkedFolder()], mayLink: false, mayKeep: true, serverName: null, mayConnect: false }
 const ADMIN: ServerPlace = { ...PLACE, mayLink: true, serverName: 'SRV-BUERO' }
 const AT = '/server/2024_017 Lindengasse/02 Pläne'
 const EG = `${AT}/EP_Grundriss_EG_1-100_Index-C.pdf`
@@ -108,6 +108,15 @@ describe('among the project’s files', () => {
     expect(screen.queryByTestId('server-folder-offer')).toBeNull()
     unmount()
     files({ ...ADMIN, folders: [] })
+    expect(screen.queryByTestId('server-folder-offer')).toBeNull()
+  })
+
+  it('offers an office without a server to connect one, and asks once for all projects', async () => {
+    const { unmount } = files({ ...ADMIN, folders: [], serverName: null, mayConnect: true })
+    expect(await screen.findByTestId('server-connect-offer')).toHaveAttribute('href', '/app/organization/file-server')
+    await userEvent.click(screen.getByTestId('server-folder-offer-dismiss'))
+    unmount()
+    render(<LinkedFolders projectId="another" projectName="Volksschule Mühlgasse" place={{ ...ADMIN, folders: [], serverName: null, mayConnect: true }} now={{ folders: [], replace: vi.fn() }} />)
     expect(screen.queryByTestId('server-folder-offer')).toBeNull()
   })
 
@@ -394,7 +403,7 @@ describe('in a folder of the server', () => {
     const away = await screen.findByTestId('server-away')
     expect(away).toHaveTextContent('The office server is not reachable just now.')
     expect(away).toHaveTextContent('Copies in the project are still there.')
-    expect(away).toHaveTextContent(/your IT can help\.\s*SRV-BUERO, last reachable .*20/)
+    expect(away).toHaveTextContent(/your office administrators are told automatically\.\s*SRV-BUERO, last reachable .*20/)
     expect(screen.queryByTestId('server-entries')).toBeNull()
     expect(api.listServerFiles).not.toHaveBeenCalled()
   })

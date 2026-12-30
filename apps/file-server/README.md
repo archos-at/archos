@@ -61,7 +61,15 @@ Programs are Node.js 24 single executables; the archives they are made from are 
 
 ## Release
 
-`.github/workflows/file-server.yml` builds, installs and tries it on Windows, Linux and macOS, and signs every release. The container image goes to `ghcr.io` beside it; `release.json` names it as `image`. What it needs, in the environment `file-server-release`:
+`.github/workflows/file-server.yml` builds, installs and tries it on Windows, Linux and macOS, and signs every release. The container image goes to `ghcr.io` beside it; `release.json` names it as `image`.
+
+The first release takes one command, by somebody who administers the repository and is signed in to `gh`:
+
+```bash
+task file-server:release-key -- --backup ~/file-server-release-key.pem
+```
+
+It makes the key, hands it to GitHub, switches publishing on and pins the public half in the contract and in `apps/workspace/bff/file-server/release-keys.ts`. Move the backup to a password safe, then merge the two changed files: that push builds, signs and publishes. What the workflow reads, in the environment `file-server-release`:
 
 | Name | What | Without it |
 | --- | --- | --- |

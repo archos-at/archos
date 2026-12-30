@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type JSX } from 'react'
+import { useState, type JSX, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Ellipsis, Folder, Plus, Server, TriangleAlert, Unlink, X } from 'lucide-react'
 import { ActionMenu } from '@/components/ui/action-menu'
@@ -22,6 +22,8 @@ import { readAhead } from '../lib/listings'
 import { isAway, type ServerPlace } from '../lib/place'
 import { LinkFolderDialog } from './link-folder-dialog'
 import { UnlinkDialog } from './unlink-dialog'
+
+const FILE_SERVER_SETTINGS = '/app/organization/file-server'
 
 /** A project's folder is told by its number and its name together, so a tile holds both. */
 const WHOLE_NAMES = '[grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))] md:[grid-template-columns:repeat(auto-fill,minmax(320px,1fr))] phone:gap-y-0'
@@ -64,6 +66,7 @@ export function LinkedFolders({ projectId, projectName, place, now: { folders, r
         </section>
       )
     }
+    if (place.mayConnect) return <ConnectOffer />
     return mayLink && place.serverName ? <LinkOffer projectId={projectId} serverName={place.serverName} onLink={link} /> : null
   }
 
@@ -80,22 +83,43 @@ export function LinkedFolders({ projectId, projectName, place, now: { folders, r
   )
 }
 
-const dismissedKey = (projectId: string): string => `file-server.offer.dismissed:${projectId}`
-
 function LinkOffer({ projectId, serverName, onLink }: { projectId: string; serverName: string; onLink: () => void }): JSX.Element | null {
+  const t = useTranslations(fileServerCopy)
+  return (
+    <Offer dismissedAs={`file-server.offer.dismissed:${projectId}`}>
+      {t('place.offer', { name: serverName })}{' '}
+      <Button type="button" variant="inline" className="touch-target" onClick={onLink} data-attr="server-folder-link" data-testid="server-folder-link">
+        {t('place.link')}
+      </Button>
+    </Offer>
+  )
+}
+
+function ConnectOffer(): JSX.Element {
+  const t = useTranslations(fileServerCopy)
+  return (
+    <Offer dismissedAs="file-server.connect-offer.dismissed">
+      {t('place.connectOffer')}{' '}
+      <Button asChild variant="inline" className="touch-target" data-attr="server-connect-offer">
+        <Link href={FILE_SERVER_SETTINGS} data-testid="server-connect-offer">
+          {t('place.connect')}
+        </Link>
+      </Button>
+    </Offer>
+  )
+}
+
+function Offer({ dismissedAs, children }: { dismissedAs: string; children: ReactNode }): JSX.Element | null {
   const t = useTranslations(fileServerCopy)
   const mounted = useMounted()
   const [dismissed, setDismissed] = useState(false)
-  if (!mounted || dismissed || readStored(dismissedKey(projectId)) !== null) return null
+  if (!mounted || dismissed || readStored(dismissedAs) !== null) return null
   return (
     <SuggestionPanel className="animate-in fade-in-0 duration-snap ease-out motion-reduce:animate-none" data-testid="server-folder-offer">
       <div className="flex min-w-0 items-center gap-2 pl-2">
         <Server className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
         <p className="min-w-0 flex-1 text-xs [overflow-wrap:anywhere]">
-          {t('place.offer', { name: serverName })}{' '}
-          <Button type="button" variant="inline" className="touch-target" onClick={onLink} data-attr="server-folder-link" data-testid="server-folder-link">
-            {t('place.link')}
-          </Button>
+          {children}
         </p>
         <Button
           type="button"
@@ -103,7 +127,7 @@ function LinkOffer({ projectId, serverName, onLink }: { projectId: string; serve
           size="icon"
           className="text-muted-foreground size-7 shrink-0"
           onClick={() => {
-            writeStored(dismissedKey(projectId), '1')
+            writeStored(dismissedAs, '1')
             setDismissed(true)
           }}
           aria-label={t('place.dismissOffer')}

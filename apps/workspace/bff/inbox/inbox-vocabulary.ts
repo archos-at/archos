@@ -55,6 +55,8 @@ export const INBOX_ITEM_TYPES = [
   'document.mentioned',
   'cad.computer_outdated',
   'file_server.connected_by_link',
+  'file_server.away',
+  'file_server.read_through',
   'decision.confirm_requested',
   'decision.answered',
 ] as const

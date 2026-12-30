@@ -540,6 +540,14 @@ export const collaboration: typeof en.collaboration = {
         title: '{subject} wurde über Ihren Link verbunden',
         body: 'Jetzt können Sie seine Ordner Projekten zuordnen. Kennen Sie diesen Server nicht, trennen Sie ihn.',
       },
+      fileServerAway: {
+        title: '{subject} antwortet nicht mehr',
+        body: 'Bis er wieder da ist, findet und öffnet hier niemand seine Dateien. Kopien in Projekten funktionieren weiter. Bitte sehen Sie nach, ob der Server eingeschaltet und online ist. Öffnen Sie dann dort das Programm: Es sagt, was ihm fehlt. Diese Nachricht verschwindet von selbst, sobald der Server antwortet.',
+      },
+      fileServerReadThrough: {
+        title: '{subject} ist fertig gelesen',
+        body: 'Jede lesbare Datei wird jetzt auch nach ihrem Inhalt gefunden, nicht nur nach dem Namen. Stellen Sie eine Frage in einem Projekt, dem ein Ordner zugeordnet ist.',
+      },
       storageQuotaWarning: {
         title: 'Der Speicherplatz Ihrer Organisation wird knapp',
         body: '{subject} des Speicherkontingents sind belegt. Sobald es voll ist, schlagen Uploads fehl – löschen Sie nicht mehr benötigte Dokumente oder bitten Sie den Betreiber Ihrer {productName}-Installation, das Kontingent zu erhöhen.',

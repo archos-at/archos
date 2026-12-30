@@ -25,6 +25,7 @@ export const serverFixture = (more: Partial<FileServerView> = {}): FileServerVie
   platform: 'windows',
   version: VERSION,
   connected: true,
+  signedOff: false,
   connectedAt: ago(1),
   lastSeenAt: ago(0),
   folders: [

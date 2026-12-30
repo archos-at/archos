@@ -16,19 +16,34 @@ export type LinkCopied = 'copied' | 'not_made' | 'by_hand'
 export interface InvitationLink {
   /** Shown only when it could not be copied. */
   link: string | null
-  copying: boolean
+  busy: boolean
   copy: () => Promise<LinkCopied>
+  make: () => Promise<string | null>
 }
 
 /** One link for as long as the window is open, however often it is copied. */
 export function useInvitationLink(): InvitationLink {
   const made = useRef<Promise<string> | null>(null)
   const [link, setLink] = useState<string | null>(null)
-  const [copying, setCopying] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const once = (): Promise<string> => (made.current ??= createServerCode({ asLink: true }).then(({ code }) => connectServerHref(window.location.origin, code)))
+
+  const make = async (): Promise<string | null> => {
+    setBusy(true)
+    try {
+      return await once()
+    } catch {
+      made.current = null
+      return null
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const copy = async (): Promise<LinkCopied> => {
-    const making = (made.current ??= createServerCode({ asLink: true }).then(({ code }) => connectServerHref(window.location.origin, code)))
-    setCopying(true)
+    const making = once()
+    setBusy(true)
     try {
       await copyWhenThere(making)
       return 'copied'
@@ -41,9 +56,9 @@ export function useInvitationLink(): InvitationLink {
       setLink(text)
       return 'by_hand'
     } finally {
-      setCopying(false)
+      setBusy(false)
     }
   }
 
-  return { link, copying, copy }
+  return { link, busy, copy, make }
 }

@@ -111,7 +111,7 @@ function Invitation({ code, offer, downloadFailed }: { code: string; offer: File
             </p>
           )}
         </Arrival>
-        {kind && <OtherWays offer={offer} kind={kind} onKind={setKind} code={code} downloadsWithCode onTaken={(what) => setOpens(what === 'program')} />}
+        {kind && <OtherWays offer={offer} kind={kind} onKind={setKind} code={code} downloadsWithCode downloadFailed={downloadFailed} onTaken={(what) => setOpens(what === 'program')} />}
         <p role="status" className="text-sm text-pretty empty:hidden" data-testid="connect-by-link-said">
           {opens && t('connect.taken.program')}
         </p>
