@@ -15,6 +15,16 @@ export async function listInvitations(): Promise<InvitationList> {
   return invitationListSchema.parse(await response.json())
 }
 
+export async function resendInvitation(id: string): Promise<void> {
+  const response = await fetch(`${INVITATIONS}/${encodeURIComponent(id)}/resend`, { method: 'POST' })
+  if (!response.ok) throw await refusalOf(response, 'Invitation request failed')
+}
+
+export async function withdrawInvitation(id: string): Promise<void> {
+  const response = await fetch(`${INVITATIONS}/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  if (!response.ok) throw await refusalOf(response, 'Invitation request failed')
+}
+
 export async function sendInvitation(input: Omit<InviteInput, 'roleSlug'> & { roleSlug?: string }): Promise<OrganizationInvitation> {
   const response = await fetch(INVITATIONS, {
     method: 'POST',

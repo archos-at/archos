@@ -48020,8 +48020,8 @@
       },
       "get": {
         "operationId": "organization-invitation-list",
-        "summary": "List the open invitations to the organization",
-        "description": "Everyone invited to the organization who has not joined yet, with role, expiry and the projects that open to them, plus what the caller may give: `roles` in the office and `projects` to add people to. Needs org:members:manage.",
+        "summary": "List the open and lately expired invitations to the organization",
+        "description": "Everyone invited to the organization who has not joined yet, with role, expiry and the projects that open to them; one that ran out in the last 30 days is `expired`. Plus what the caller may give: `roles` in the office and `projects` to add people to. Needs org:members:manage.",
         "tags": [
           "organization"
         ],
@@ -48051,7 +48051,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "List the open invitations to the organization",
+          "title": "List the open and lately expired invitations to the organization",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -48723,6 +48723,116 @@
         },
         "x-mcp-annotations": {
           "title": "Replace the standing instructions",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/organization/invitations/{id}/resend": {
+      "post": {
+        "operationId": "organization-invitation-resend",
+        "summary": "Send an invitation to the office again",
+        "description": "Mails an open invitation once more. An expired one is replaced by a new one with the same role and projects. Refused with 409 `no-longer-open` once accepted or withdrawn. Needs org:members:manage. Returns the `id` that is open now. Sensitive: the organization switches it on for agents, and the person confirms every call.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The invitation, from people-list `of: invitations`."
+            },
+            "description": "The invitation, from people-list `of: invitations`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-sensitivity": "access",
+        "x-mcp-annotations": {
+          "title": "Send an invitation to the office again",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/organization/invitations/{id}": {
+      "delete": {
+        "operationId": "organization-invitation-withdraw",
+        "summary": "Withdraw an open invitation to the office",
+        "description": "The link in the mail stops working and no project opens. Refused with 409 `no-longer-open` once accepted, expired or withdrawn. Needs org:members:manage. Returns `{ id }`. Sensitive: the organization switches it on for agents, and the person confirms every call.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The invitation, from people-list `of: invitations`."
+            },
+            "description": "The invitation, from people-list `of: invitations`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-sensitivity": "access",
+        "x-mcp-annotations": {
+          "title": "Withdraw an open invitation to the office",
           "readOnlyHint": false,
           "destructiveHint": true,
           "idempotentHint": true,
@@ -49472,7 +49582,7 @@
       "get": {
         "operationId": "organization-model-config-get",
         "summary": "Read the model configuration",
-        "description": "The agent groups, the active model configuration version, whether zero data retention is on and applicable, and which groups have no ZDR-capable model. Needs org:models:manage. Pick models with organization-settings-get `view: models`, then save with organization-change `act: model-config`.",
+        "description": "The agent groups, the active model configuration version, whether zero data retention is on and applicable, and which groups have no ZDR-capable model. Needs org:models:manage. Pick models with organization-settings-get `view: models`, then save with organization-model-change `act: set`.",
         "tags": [
           "organization"
         ],
@@ -49657,7 +49767,7 @@
       "get": {
         "operationId": "organization-model-config-version-list",
         "summary": "List model configuration versions",
-        "description": "The history of the organization’s model configurations, newest first, with the id of the active one. Needs org:models:manage. A version id goes to organization-change `act: model-config-activate` to roll back.",
+        "description": "The history of the organization’s model configurations, newest first, with the id of the active one. Needs org:models:manage. A version id goes to organization-model-change `act: activate` to roll back.",
         "tags": [
           "organization"
         ],
@@ -49741,7 +49851,7 @@
       "get": {
         "operationId": "organization-model-search",
         "summary": "Search models for an agent group",
-        "description": "Models that satisfy one agent group’s requirements, filtered by a search text, with context length, a ZDR mark and an approximate credit cost per request. Needs org:models:manage. The group id comes from organization-settings-get `view: model-config`; pass the chosen model id to organization-change `act: model-config`.",
+        "description": "Models that satisfy one agent group’s requirements, filtered by a search text, with context length, a ZDR mark and an approximate credit cost per request. Needs org:models:manage. The group id comes from organization-settings-get `view: model-config`; pass the chosen model id to organization-model-change `act: set`.",
         "tags": [
           "organization"
         ],
@@ -50666,7 +50776,7 @@
       "put": {
         "operationId": "organization-zdr-set",
         "summary": "Turn zero data retention on or off",
-        "description": "Switches the organization’s zero-data-retention privacy control. On (the default) only models with a ZDR endpoint are accepted and every model request is sent with data collection denied; turning it off lets data reach endpoints that may retain it, so do it only when the person asks. Needs org:models:manage. The response names groups whose model has no ZDR endpoint; fix them with organization-change `act: model-config`.",
+        "description": "Switches the organization’s zero-data-retention privacy control. On (the default) only models with a ZDR endpoint are accepted and every model request is sent with data collection denied; turning it off lets data reach endpoints that may retain it, so do it only when the person asks. Needs org:models:manage. The response names groups whose model has no ZDR endpoint; fix them with organization-model-change `act: set`.",
         "tags": [
           "organization"
         ],

@@ -43,7 +43,7 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { membersCopy } from '@/i18n/namespaces/members'
 import { InviteToOffice } from './project-members-form/invite-to-office'
 import { capturePosthog } from '@/lib/analytics/posthog'
-import { PROJECT_MEMBER_ROLES } from '@/lib/projects/participants-client'
+import { DEFAULT_PROJECT_MEMBER_ROLE, PROJECT_MEMBER_ROLES } from '@/lib/projects/participants-client'
 import type { Member, ProjectRole } from './project-members-form/member-types'
 import { MemberSuggestField } from './project-members-form/member-suggest-field'
 import { RoleSelectField } from './project-members-form/role-select-field'
@@ -206,7 +206,7 @@ export function ProjectMembersForm({
   }
 
   const inviteForm = useAppForm({
-    defaultValues: { email: '', roleSlug: 'project-viewer' as ProjectRole },
+    defaultValues: { email: '', roleSlug: DEFAULT_PROJECT_MEMBER_ROLE as ProjectRole },
     validators: { onChange: inviteSchema },
     onSubmit: async ({ value }) => {
       setInviteError(null)

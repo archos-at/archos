@@ -5431,7 +5431,9 @@
   ],
   "organization-colleague-invite": [
     "{ invitation: Invitation }",
-    "Invitation = { id: string; email: string; expiresAt: string; projects: Project[]; roleSlug: string | null }",
+    "Invitation = {",
+    "  id: string; email: string; expired: boolean; expiresAt: string; projects: Project[]; roleSlug: string | null;",
+    "}",
     "Project = {",
     "  id: string; name: string;",
     "  roleSlug: \"project-admin\" | \"project-contributor\" | \"project-editor\" | \"project-viewer\";",
@@ -5511,11 +5513,19 @@
     "{",
     "  invitations: Invitation[]; projects: { id: string; name: string }[]; roles: { name: string; slug: string }[];",
     "}",
-    "Invitation = { id: string; email: string; expiresAt: string; projects: Project[]; roleSlug: string | null }",
+    "Invitation = {",
+    "  id: string; email: string; expired: boolean; expiresAt: string; projects: Project[]; roleSlug: string | null;",
+    "}",
     "Project = {",
     "  id: string; name: string;",
     "  roleSlug: \"project-admin\" | \"project-contributor\" | \"project-editor\" | \"project-viewer\";",
     "}"
+  ],
+  "organization-invitation-resend": [
+    "{ id: string }"
+  ],
+  "organization-invitation-withdraw": [
+    "{ id: string }"
   ],
   "organization-llm-credential-create": [
     "{ credential: LlmCredentialView }",

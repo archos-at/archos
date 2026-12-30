@@ -92,6 +92,12 @@ function answer(method, url, publicKey, sent) {
   const email = url.searchParams.get('email')
   const withEmail = (rows) => list(email ? rows.filter((row) => row.email === email) : rows)
   if (p === '/user_management/invitations') return method === 'POST' ? invite(sent) : withEmail(invitations)
+  if (p.startsWith('/user_management/invitations/')) {
+    const [id, act] = p.split('/').slice(3)
+    const invitation = invitations.find((row) => row.id === id)
+    if (invitation && act === 'revoke') Object.assign(invitation, { state: 'revoked', revoked_at: now() })
+    return invitation ?? null
+  }
   if (p === '/user_management/users') return withEmail(Object.values(USERS).map(userBody))
   if (p.startsWith('/user_management/users/')) {
     const user = userWith('id', p.split('/').pop())

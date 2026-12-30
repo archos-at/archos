@@ -38,7 +38,7 @@ export const accessChange = mergeOperations({
     '`visibility` sets who beyond the invited may see it: only them, the project or the whole office. ' +
     '`folder-access` replaces who may open a project folder (`folderId` from folder-list), read first with ' +
     'people-list `of: folder-access`. `invite` mails a colleague (`email`) an invitation to the office, listed until they join by ' +
-    'people-list `of: invitations`. The office’s own roles, as people-list `of: roles` lists them: `role-create`, ' +
+    'people-list `of: invitations`; organization-change sends one again or withdraws it. The office’s own roles, as people-list `of: roles` lists them: `role-create`, ' +
     '`role-update`, `role-delete`. On a drawing’s review (`id`, a document id): `guest-revoke` ends a ' +
     'guest’s link from people-list `of: review-guests`. The door marks every act destructive; `member-remove`, ' +
     '`revoke`, `role-delete` and `guest-revoke` take access away.',

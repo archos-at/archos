@@ -4,6 +4,9 @@ const workos = vi.hoisted(() => ({
   listUsers: vi.fn(),
   listInvitations: vi.fn(),
   sendInvitation: vi.fn(),
+  getInvitation: vi.fn(),
+  resendInvitation: vi.fn(),
+  revokeInvitation: vi.fn(),
 }))
 vi.mock('@/lib/workos/client', () => ({ getWorkOS: () => ({ userManagement: workos }) }))
 const roles = vi.hoisted(() => vi.fn())
@@ -20,10 +23,15 @@ const projects = vi.hoisted(() => ({ listProjects: vi.fn(), projectsHolding: vi.
 vi.mock('@/lib/projects/service', () => projects)
 const projectNames = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/projects/repository', () => ({ listProjectNamesInOrg: projectNames }))
-const waiting = vi.hoisted(() => ({ listInvitedProjects: vi.fn(), saveInvitedProject: vi.fn() }))
+const waiting = vi.hoisted(() => ({
+  listInvitedProjects: vi.fn(),
+  saveInvitedProject: vi.fn(),
+  moveInvitedProjects: vi.fn(),
+  deleteInvitedProjectsOf: vi.fn(),
+}))
 vi.mock('./invitation-projects-repository', () => waiting)
 
-import { inviteToOrganization, listInvitations } from './invitations'
+import { inviteToOrganization, listInvitations, resendInvitation, withdrawInvitation } from './invitations'
 import { ForbiddenError } from '@/lib/api/errors'
 import { inviteSchema } from './invitation-wire'
 
@@ -33,7 +41,7 @@ const MANAGER = session(['org:members:manage', 'org:projects:create'])
 const request = new Request('https://app.example.test')
 const page = <T>(data: T[]) => ({ data, autoPagination: async () => data })
 const invitation = (id: string, state = 'pending') => ({
-  id, email: `${id}@office.example`, state, roleSlug: 'member', expiresAt: new Date('2027-01-01T00:00:00Z'),
+  id, email: `${id}@office.example`, state, roleSlug: 'member', organizationId: 'org_1', expiresAt: new Date('2027-01-01T00:00:00Z'),
 })
 const HANG = { id: '3f0c1f5e-7a3b-4f0e-9c55-0d8f6a1b2c3d', name: 'Haus am Hang' }
 const AS_CONTRIBUTOR = { id: HANG.id, roleSlug: 'project-contributor' } as const
@@ -161,5 +169,76 @@ describe('inviting a colleague to a project', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     waiting.saveInvitedProject.mockRejectedValue(new Error('database down'))
     expect((await inviteToOrganization(MANAGER, { ...MARIA, project: AS_CONTRIBUTOR }, request)).projects).toEqual([])
+  })
+})
+
+const DAY = 24 * 60 * 60 * 1000
+const expiredFor = (days: number, id = 'late', email = 'late@office.example') => ({
+  ...invitation(id, 'expired'), email, expiresAt: new Date(Date.now() - days * DAY),
+})
+
+describe('an invitation that ran out', () => {
+  it('stays listed for a month, once per address, until the person joined or was invited again', async () => {
+    workos.listInvitations.mockResolvedValue(page([
+      expiredFor(2), expiredFor(9, 'later'), expiredFor(40, 'gone', 'gone@office.example'),
+      expiredFor(2, 'x1', 'maria@office.example'), invitation('maria'),
+      expiredFor(2, 'x2', 'done@office.example'), invitation('done', 'accepted'),
+    ]))
+    const { invitations } = await listInvitations(MANAGER)
+    expect(invitations.map(({ id, expired }) => [id, expired])).toEqual([['maria', false], ['late', true]])
+  })
+
+  it('is replaced by a new one that keeps its role and its projects', async () => {
+    workos.getInvitation.mockResolvedValue(expiredFor(2))
+    workos.sendInvitation.mockResolvedValue(invitation('new'))
+    expect(await resendInvitation(MANAGER, 'late', request)).toEqual({ id: 'new' })
+    expect(workos.sendInvitation).toHaveBeenCalledWith(expect.objectContaining({ email: 'late@office.example', roleSlug: 'member' }))
+    expect(waiting.moveInvitedProjects).toHaveBeenCalledWith('org_1', 'late', 'new')
+    expect(workos.resendInvitation).not.toHaveBeenCalled()
+  })
+
+  it('is not replaced with a role beyond the person sending it, nor beside an open one', async () => {
+    workos.getInvitation.mockResolvedValue({ ...expiredFor(2), roleSlug: 'admin' })
+    await expect(resendInvitation(MANAGER, 'late', request)).rejects.toMatchObject({ details: { reason: 'role-exceeds-own' } })
+    workos.getInvitation.mockResolvedValue(expiredFor(2))
+    workos.listInvitations.mockResolvedValue(page([invitation('late')]))
+    await expect(resendInvitation(MANAGER, 'late', request)).rejects.toMatchObject({ details: { reason: 'already-invited' } })
+    expect(workos.sendInvitation).not.toHaveBeenCalled()
+  })
+})
+
+describe('an open invitation', () => {
+  it('goes out once more', async () => {
+    workos.getInvitation.mockResolvedValue(invitation('maria'))
+    expect(await resendInvitation(MANAGER, 'maria', request)).toEqual({ id: 'maria' })
+    expect(workos.resendInvitation).toHaveBeenCalledWith('maria', { locale: 'de' })
+    expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'org.invitation.resent' }))
+  })
+
+  it('is withdrawn together with the projects it would have opened', async () => {
+    workos.getInvitation.mockResolvedValue(invitation('maria'))
+    await withdrawInvitation(MANAGER, 'maria', request)
+    expect(workos.revokeInvitation).toHaveBeenCalledWith('maria')
+    expect(waiting.deleteInvitedProjectsOf).toHaveBeenCalledWith('org_1', 'maria')
+    expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'org.invitation.withdrawn' }))
+  })
+
+  it.each([
+    ['belongs to another office', { ...invitation('maria'), organizationId: 'org_2' }, 404],
+    ['was accepted', invitation('maria', 'accepted'), 409],
+  ])('is left alone when it %s', async (_, found, status) => {
+    workos.getInvitation.mockResolvedValue(found)
+    await expect(resendInvitation(MANAGER, 'maria', request)).rejects.toMatchObject({ status })
+    await expect(withdrawInvitation(MANAGER, 'maria', request)).rejects.toMatchObject({ status })
+    expect(workos.resendInvitation).not.toHaveBeenCalled()
+    expect(workos.revokeInvitation).not.toHaveBeenCalled()
+  })
+
+  it('is not found when WorkOS does not know it, and changed by nobody but who manages members', async () => {
+    workos.getInvitation.mockRejectedValue(Object.assign(new Error('no'), { status: 404 }))
+    await expect(withdrawInvitation(MANAGER, 'none', request)).rejects.toMatchObject({ status: 404 })
+    const member = session(['org:projects:create'])
+    await expect(withdrawInvitation(member, 'maria', request)).rejects.toMatchObject({ status: 403 })
+    await expect(resendInvitation(member, 'maria', request)).rejects.toMatchObject({ status: 403 })
   })
 })
