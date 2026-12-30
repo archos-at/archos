@@ -1,0 +1,14 @@
+---
+# area: documents
+# date: 2026-12-30
+improvements:
+  - >
+    Folders on the office server become projects one by one, where you choose
+    it, and no longer all at once. Undoing also deletes the new projects, as
+    long as nothing is in them.
+  - >
+    Suggestions for folders look at the house number, and no longer ask about
+    projects that already have their folder.
+  - >
+    When a colleague asks for a project's folder, the project says who is
+    waiting, with the likely and the latest folders first.

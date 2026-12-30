@@ -35,10 +35,37 @@ function numbersWithYear(name: string, above: readonly string[]): string[] {
   return [`${year}${first}`, `${year.slice(2)}${first}`].filter((digits) => digits.length > DIGITS_THAT_TELL)
 }
 
-/** The share of the words, by their letters, that stand in the other name too. */
+/** `Dachausbau` for `Dachgeschoßausbau`: the long word without a part from its middle. */
+function isShortFor(short: string, long: string): boolean {
+  if (short.length >= long.length) return false
+  const start = [...short].findIndex((letter, at) => letter !== long[at])
+  const head = start === -1 ? short.length : start
+  const tail = [...short].toReversed().findIndex((letter, at) => letter !== long[long.length - 1 - at])
+  const shared = tail === -1 ? short.length : tail
+  return head >= LETTERS_OF_A_WORD && shared >= LETTERS_OF_A_WORD && head + shared >= short.length
+}
+
+const SHORTENED = 0.4
+
+const sameness = (one: string, other: string): number => (one === other ? 1 : isShortFor(one, other) || isShortFor(other, one) ? SHORTENED : 0)
+
 function covered(words: readonly string[], by: readonly string[]): number {
-  const lettersOf = (some: readonly string[]): number => some.reduce((sum, word) => sum + word.length, 0)
-  return words.length === 0 ? 0 : lettersOf(words.filter((word) => by.includes(word))) / lettersOf(words)
+  const letters = words.reduce((sum, word) => sum + word.length, 0)
+  const found = words.reduce((sum, word) => sum + word.length * Math.max(0, ...by.map((other) => sameness(word, other))), 0)
+  return letters === 0 ? 0 : found / letters
+}
+
+const HOUSE = /(\p{L}{3,})[\s_]+(\d{1,3}[a-z]?(?:\s?[-–/+]\s?\d{1,3}[a-z]?)*)(?![\p{L}\d])/gu
+
+function housesOf(text: string): Map<string, string[]> {
+  return new Map([...plain(text).matchAll(HOUSE)].map(([, street, numbers]) => [street, numbers.split(/[^a-z\d]+/)]))
+}
+
+function sameHouse(folder: string, project: string): 'same' | 'another' | 'not-said' {
+  const there = housesOf(project)
+  const both = [...housesOf(folder)].flatMap(([street, numbers]) => (there.has(street) ? [numbers.some((number) => there.get(street)?.includes(number))] : []))
+  if (both.length === 0) return 'not-said'
+  return both.some(Boolean) ? 'same' : 'another'
 }
 
 const PROJECT_NUMBER = /^\s*\d+(?:[._\-/ ]\d+)*(?=[\s._-]|$)/
@@ -52,13 +79,16 @@ function spelledOut(name: string): string {
 const isSameName = (folder: string, project: string): boolean => spelledOut(folder) !== '' && spelledOut(folder) === spelledOut(project)
 
 const NUMBER_WEIGHT = 0.75
+const HOUSE_WEIGHT = 0.6
 
 function likenessOf(folder: string, above: readonly string[], project: string): Pick<LikelyProject, 'score' | 'because' | 'sure'> {
   const [folderWords, projectWords] = [wordsOf(folder), wordsOf(project)]
   const name = 0.7 * covered(projectWords, folderWords) + 0.3 * covered(folderWords, projectWords)
   const [folderNumbers, projectNumbers] = [[...numbersOf(folder), ...numbersWithYear(folder, above)], numbersOf(project)]
-  if (folderNumbers.some((number) => projectNumbers.includes(number))) return { score: NUMBER_WEIGHT + (1 - NUMBER_WEIGHT) * name, because: 'number', sure: name > 0 || folderWords.length === 0 || projectWords.length === 0 }
-  return { score: folderNumbers.length > 0 && projectNumbers.length > 0 ? 0 : name, because: 'name', sure: isSameName(folder, project) }
+  if (folderNumbers.some((number) => projectNumbers.includes(number))) return { score: NUMBER_WEIGHT + (1 - NUMBER_WEIGHT) * name, because: 'number', sure: folderWords.some((word) => projectWords.includes(word)) || folderWords.length === 0 || projectWords.length === 0 }
+  const house = sameHouse(folder, project)
+  if ((folderNumbers.length > 0 && projectNumbers.length > 0) || house === 'another') return { score: 0, because: 'name', sure: false }
+  return { score: house === 'same' ? HOUSE_WEIGHT + (1 - HOUSE_WEIGHT) * name : name, because: 'name', sure: isSameName(folder, project) }
 }
 
 export function likelyProjects(folder: string, projects: readonly NamedProject[], above: readonly string[] = []): LikelyProject[] {

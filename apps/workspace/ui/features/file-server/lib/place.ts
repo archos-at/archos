@@ -11,6 +11,7 @@ export interface ServerPlace {
   serverName: string | null
   mayConnect: boolean
   request: FolderRequest | null
+  askedBy: readonly string[]
 }
 
 const AWAY: ReadonlySet<string | null> = new Set(['server_away', 'folder_unreachable', 'unreachable', 'timeout', 'busy'])

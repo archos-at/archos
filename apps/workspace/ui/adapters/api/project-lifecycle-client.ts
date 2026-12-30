@@ -56,15 +56,20 @@ export const renameProject = async (projectId: string, name: string): Promise<vo
   if (!response.ok) throw await failure(response, 'Failed to rename project')
 }
 
-export const deleteProject = async (projectId: string, confirmName: string): Promise<ProjectDeletion> => {
+const sendDeletion = async (projectId: string, body: { confirmName: string; onlyIfEmpty?: true }): Promise<ProjectDeletion> => {
   const response = await fetch(projectPath(projectId), {
     method: 'DELETE',
     headers: jsonHeaders,
-    body: JSON.stringify({ confirmName }),
+    body: JSON.stringify(body),
   })
   if (!response.ok) throw await failure(response, 'Failed to delete project')
   return ((await response.json().catch(() => null)) as ProjectDeletion | null) ?? {}
 }
+
+export const deleteProject = (projectId: string, confirmName: string): Promise<ProjectDeletion> => sendDeletion(projectId, { confirmName })
+
+/** Refused once anybody put a document or a chat into it. */
+export const deleteEmptyProject = (projectId: string, confirmName: string): Promise<ProjectDeletion> => sendDeletion(projectId, { confirmName, onlyIfEmpty: true })
 
 export const restoreProject = async (projectId: string): Promise<void> => {
   const response = await fetch(`${projectPath(projectId)}/restore`, { method: 'POST' })

@@ -92,16 +92,7 @@ function Matching({ server, supplied, onChanged }: { server: FileServerView; sup
   const links = useMemo(() => linksToMake(folders, choices).slice(0, LINKS_AT_ONCE), [folders, choices])
   const counts: Record<MatchView, number> = { open: folders.filter((folder) => !isLinked(folder) && !onlySorts(folder)).length, linked: server.links.length }
 
-  const choose = (some: readonly FolderToLink[], choice: (folder: FolderToLink) => ProjectChoice | null | undefined): void =>
-    setChoices((now) => {
-      const next = new Map(now)
-      for (const folder of some) {
-        const said = choice(folder)
-        if (said === undefined) next.delete(folder.folder)
-        else next.set(folder.folder, said)
-      }
-      return next
-    })
+  const choose = ({ folder }: FolderToLink, project: ProjectChoice | null): void => setChoices((now) => new Map([...now, [folder, project]]))
   const goTo = (next: readonly string[]): void => {
     setTrail(next)
     setQuery('')
@@ -109,7 +100,7 @@ function Matching({ server, supplied, onChanged }: { server: FileServerView; sup
   }
 
   const linkThem = async (): Promise<void> => {
-    const { linked, failed, made: projectsMade } = await linking.link(links)
+    const { linked, failed, made: projectsMade, created } = await linking.link(links)
     await Promise.all([onChanged(), projectsMade.size > 0 && projects.reload()])
     if (projectsMade.size > 0) router.refresh()
     setChoices((now) => new Map([...now].flatMap(([folder, project]) => (linked.has(folder) ? [] : [[folder, (project && projectsMade.get(project.name)) ?? project]]))))
@@ -117,20 +108,25 @@ function Matching({ server, supplied, onChanged }: { server: FileServerView; sup
     const project = latest && linked.get(latest.folder)
     setMade(new Set(linked.keys()))
     if (project && failed.size === 0 && folders.every((folder) => isLinked(folder) || onlySorts(folder) || linked.has(folder.folder))) setView('linked')
-    setReady(project ? { project, others: new Set([...linked.values()].map(({ id }) => id)).size - 1, links: [...linked].map(([folder, { id }]) => ({ folder, projectId: id })) } : null)
+    setReady(project ? { project, others: new Set([...linked.values()].map(({ id }) => id)).size - 1, links: [...linked].map(([folder, { id }]) => ({ folder, projectId: id })), created } : null)
     if (failed.size > 0) toast.error(linked.size === 0 ? t('matching.allFailed') : t('matching.someFailed', { count: failed.size, formatted: count(failed.size) }))
   }
 
   const undo = async (made: Ready): Promise<void> => {
-    const left = await linking.undo(made.links)
-    await onChanged()
+    const { stillLinked: left, deleted, kept } = await linking.undo(made)
+    await Promise.all([onChanged(), deleted > 0 && projects.reload()])
+    if (deleted > 0) router.refresh()
     setChoices((now) => new Map([...now, ...made.links.filter(({ folder }) => !left.has(folder)).map(({ folder }) => [folder, null] as const)]))
     setMade(new Set())
     setView('open')
     setReady(null)
     list.current?.focus()
     if (left.size > 0) toast.error(t('matching.undoFailed', { count: left.size, formatted: count(left.size) }))
-    else toast.success(t('matching.undone', { count: made.links.length, formatted: count(made.links.length) }))
+    else {
+      const said = [t('matching.undone', { count: made.links.length, formatted: count(made.links.length) }), deleted > 0 && t('matching.projectsDeleted', { count: deleted, formatted: count(deleted) })]
+      toast.success(said.filter(Boolean).join(' '))
+    }
+    if (kept > 0) toast.warning(t('matching.projectsKept', { count: kept, formatted: count(kept) }))
   }
 
   const body = (): JSX.Element => {

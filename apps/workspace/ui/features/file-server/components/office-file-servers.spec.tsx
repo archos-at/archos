@@ -17,11 +17,13 @@ const office = vi.hoisted(() => ({ changed: [] as (() => unknown)[] }))
 const projects = vi.hoisted(() => ({ listProjects: vi.fn(), createProject: vi.fn() }))
 vi.mock('@/adapters/api/file-server-client', () => api)
 vi.mock('@/adapters/api/projects-client', () => projects)
+const lifecycle = vi.hoisted(() => ({ deleteEmptyProject: vi.fn() }))
+vi.mock('@/adapters/api/project-lifecycle-client', () => lifecycle)
 vi.mock('../hooks/use-office-events', () => ({ useOfficeEvents: (changed: () => unknown) => void office.changed.push(changed) }))
 const router = vi.hoisted(() => ({ refresh: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
 vi.mock('next/link', () => ({ default: (props: ComponentProps<'a'>) => <a {...props} /> }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
 
 import { toast } from 'sonner'
 import { ApiRequestError } from '@/adapters/api/api-error'
@@ -43,6 +45,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   office.changed.length = 0
   projects.listProjects.mockResolvedValue(PROJECTS)
+  lifecycle.deleteEmptyProject.mockResolvedValue({})
   projects.createProject.mockImplementation((name: string) => Promise.resolve({ id: `made-${name}`, name }))
   api.createServerCode.mockResolvedValue({ code: '7K3QD-M9XTB-4RWHZ-P2VCE', expiresAt: ago(-1) })
   api.linkServerFolders.mockImplementation((_server: string, links: FolderLink[]) => Promise.resolve({ linked: links, failed: [] }))
@@ -459,7 +462,6 @@ describe('matching folders and projects', () => {
     await screen.findByTestId('file-server-link-all')
     const names = () => screen.getAllByTestId('file-server-folder').map((row) => row.dataset.folder)
     expect(names().slice(3)).toEqual(['Projekte/2025_011 KIGA 1210', 'Projekte/2022_041 Lände', 'Projekte/2021_002 Zubau Hietzing', 'Archiv/2014_006 Lindengasse Dachausbau', 'Archiv/2009_013 Pfarrhof', 'Projekte/_Vorlagen'])
-    expect(screen.queryByTestId('file-server-lately')).toBeNull()
     await userEvent.type(screen.getByRole('textbox', { name: 'Search folders or projects' }), 'volksschule')
     expect(names()).toEqual(['Projekte/2023_009 VS Mühlgasse'])
   })
@@ -511,19 +513,48 @@ describe('matching folders and projects', () => {
     expect(projects.createProject).toHaveBeenCalledOnce()
   })
 
-  it('offers projects for exactly the folders that were worked on lately, and takes that back', async () => {
+  const linksAsAsked = (): void => {
+    api.linkServerFolders.mockImplementation((_server: string, links: FolderLink[]) => {
+      api.listFileServers.mockResolvedValue(serversFixture(serverFixture({ links: links.map((link) => ({ ...link, projectName: link.projectId, missing: false })) })))
+      return Promise.resolve({ linked: links, failed: [] })
+    })
+  }
+
+  it('makes projects folder by folder, only of what was worked on lately, and deletes the new ones when that is taken back', async () => {
     api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
       Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? SHARED_FOLDERS.slice(0, 1) : MANY_FOLDERS })
     )
     show(serversFixture(serverFixture()))
-    expect(await screen.findByTestId('file-server-lately')).toHaveTextContent('9 folders were worked on in the last three months.')
-    await userEvent.click(screen.getByTestId('file-server-offer'))
-    expect(screen.getByTestId('file-server-link-all')).toHaveTextContent('Create 9 projects, assign 3 folders')
+    expect(await screen.findByText(/^9 folders were worked on in the last three months/)).toBeVisible()
+    expect(screen.getByTestId('file-server-link-all'), 'nothing new is chosen for them').not.toHaveTextContent('Create')
+    const offers = screen.getAllByTestId('file-server-project-make')
+    expect(offers.length).toBeLessThanOrEqual(9)
+    expect(within(rowOf('Projekte/Buchhaltung')).queryByTestId('file-server-project-make')).toBeNull()
+    const [first, second] = offers.map((offer) => offer.closest('li')!.dataset.folder!)
+    await userEvent.click(within(rowOf(first)).getByTestId('file-server-project-make'))
+    await userEvent.click(within(rowOf(second)).getByTestId('file-server-project-make'))
+    expect(screen.getByTestId('file-server-link-all')).toHaveTextContent('Create 2 projects, assign 3 folders')
     expect(screen.getByTestId('file-server-link-bar')).toHaveTextContent('At first only you and the administrators can look into the new projects.')
-    expect(within(rowOf('Projekte/Buchhaltung')).getByTestId('file-server-project-choose')).toHaveTextContent('Choose project')
-    expect(projects.createProject).not.toHaveBeenCalled()
-    await userEvent.click(screen.getByTestId('file-server-offer'))
-    expect(screen.getByTestId('file-server-link-all')).not.toHaveTextContent('Create')
+    await userEvent.click(within(rowOf(second)).getByTestId('file-server-project-leave'))
+    expect(screen.getByTestId('file-server-link-all')).toHaveTextContent('Create 1 project, assign 3 folders')
+
+    linksAsAsked()
+    await userEvent.click(screen.getByTestId('file-server-link-all'))
+    await userEvent.click(await screen.findByTestId('file-server-link-undo'))
+    const name = first.split('/').at(-1)!
+    await waitFor(() => expect(lifecycle.deleteEmptyProject.mock.calls).toEqual([[`made-${name}`, name]]))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('The 4 folders are out of their projects again. The new project is deleted.'))
+  })
+
+  it('says so when a new project stays, because something is in it by now', async () => {
+    lifecycle.deleteEmptyProject.mockRejectedValue(new Error('project-not-empty'))
+    linksAsAsked()
+    show(serversFixture(serverFixture()))
+    await userEvent.click(within(await waitFor(() => rowOf('Projekte/2021_002 Zubau Hietzing'))).getByTestId('file-server-project-choose'))
+    await userEvent.click(await screen.findByTestId('file-server-project-new'))
+    await userEvent.click(screen.getByTestId('file-server-link-all'))
+    await userEvent.click(await screen.findByTestId('file-server-link-undo'))
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('1 new project could not be deleted, for example because something is in it already.'))
   })
 
   it('keeps the choice of a folder that could not be linked, and says which', async () => {

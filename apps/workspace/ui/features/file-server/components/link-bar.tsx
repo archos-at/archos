@@ -52,6 +52,8 @@ export interface Ready {
   project: ExistingProject
   others: number
   links: readonly FolderLink[]
+  /** The projects that this press made, and that undoing it takes away. */
+  created: readonly ExistingProject[]
 }
 
 export function ReadyBar({ ready: { project, others }, undoing, onUndo }: { ready: Ready; undoing: boolean; onUndo: () => void }): JSX.Element {
