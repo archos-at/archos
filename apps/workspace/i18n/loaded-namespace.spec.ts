@@ -24,7 +24,7 @@ describe('a namespace in the browser', () => {
 
   it('takes along a namespace that arrives while the switch is loading', async () => {
     let arrive = (_: { word: string }): void => {}
-    await defineLoadedNamespace('slow', { en: () => new Promise((resolve) => (arrive = resolve)), de: async () => ({ word: 'langsam' }) })
+    await defineLoadedNamespace('slow', { en: () => new Promise<{ word: string }>((resolve) => (arrive = resolve)), de: async () => ({ word: 'langsam' }) })
     const switched = loadLocale('en')
     const late = await defineLoadedNamespace('late', { en: async () => ({ word: 'late' }), de: async () => ({ word: 'spät' }) })
     arrive({ word: 'slow' })
