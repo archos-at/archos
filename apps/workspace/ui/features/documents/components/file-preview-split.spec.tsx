@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from '@testing-library/react'
 import { useFilePreviewStore } from '../stores/file-preview-store'
 import type { FileItem } from './project-file-workspace'
@@ -85,6 +85,9 @@ vi.mock('react-resizable-panels', async () => {
 
 import { FilePreviewBridge } from './file-preview-host'
 import { FILE_PEEK_WIDTH_MAX, FILE_PEEK_WIDTH_MIN } from '../stores/file-preview-store'
+import { DocumentView } from './document-view'
+
+beforeAll(() => DocumentView.prefetch())
 
 const FILE: FileItem = {
   id: 'doc-1',

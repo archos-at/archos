@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
@@ -11,6 +11,9 @@ import { FilePreviewHost } from './file-preview-host'
 import type { FolderNavMenuProps } from './folder-nav-menu'
 import { OfficeShelfWorkspace } from './office-shelf-workspace'
 import { resetPreviewStore } from './project-file-workspace.fixtures'
+import { DocumentView } from './document-view'
+
+beforeAll(() => DocumentView.prefetch())
 
 const drawnFolders: string[] = []
 vi.mock('./folder-nav-menu', async (importOriginal) => {

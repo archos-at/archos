@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
@@ -9,6 +9,9 @@ import { SETTLING_POLL_MS } from '../hooks/use-settling-refresh'
 import { useDocumentUpload } from '../hooks/use-document-upload'
 import { useFilePreviewStore } from '../stores/file-preview-store'
 import { findFileButton, inProjectFrame, renderWorkspace, resetPreviewStore } from './project-file-workspace.fixtures'
+import { DocumentView } from './document-view'
+
+beforeAll(() => DocumentView.prefetch())
 
 const mockUploadFiles = vi.fn()
 

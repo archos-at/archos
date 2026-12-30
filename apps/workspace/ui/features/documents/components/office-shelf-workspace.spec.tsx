@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
+import { beforeAll, afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 import type { ReactElement } from 'react'
 import { fireEvent, render as renderUi, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
@@ -10,6 +10,9 @@ import { useDocumentUpload } from '../hooks/use-document-upload'
 import { shelfGet, shelfPost } from '@/test-utils/shelf-handlers'
 import { FilePreviewHost } from './file-preview-host'
 import { resetPreviewStore } from './project-file-workspace.fixtures'
+import { DocumentView } from './document-view'
+
+beforeAll(() => DocumentView.prefetch())
 
 const render = (ui: ReactElement) =>
   renderUi(
