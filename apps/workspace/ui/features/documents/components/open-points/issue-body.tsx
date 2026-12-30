@@ -70,7 +70,7 @@ export function IssueBody({
         data-testid="issue-body-field"
       />
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={() => write(null)}>
+        <Button type="button" variant="ghost" size="sm" onClick={() => write(null)} data-attr="issue-body-cancel">
           {t('openPoints.issue.cancelBody')}
         </Button>
         <Button type="submit" variant="secondary" size="sm" disabled={busy || text === ''} data-testid="issue-body-save" data-attr="issue-body-save">

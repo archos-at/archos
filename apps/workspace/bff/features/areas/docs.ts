@@ -107,7 +107,7 @@ export const DOCS = {
     clicks: [
       'project-start-points-open', 'files-open-points', 'inline-annotate', 'agent-mark-show', 'plan-frame-annotate', 'answer-as-annotation',
       'answer-excerpt-hand-over', 'hand-over-submit', 'hand-over-cancel', 'hand-over-again', 'handed-point-open', 'issue-assignee',
-      'open-points-issue-open', 'issue-open-chat', 'issue-resolve', 'issue-dismiss', 'issue-reopen', 'review-tool-annotate',
+      'open-points-issue-open', 'issue-open-chat', 'issue-resolve', 'issue-dismiss', 'issue-reopen', 'issue-body-edit', 'issue-body-save', 'issue-body-cancel', 'review-tool-annotate',
       'review-tool-chat', 'review-card-close', 'review-with-agent', 'review-row-remind', 'review-note-all', 'review-note-group',
       'review-note-all-confirm', 'review-send-done',
       'review-start-meeting', 'review-create-minutes', 'review-open-minutes', 'document-view-meeting',
