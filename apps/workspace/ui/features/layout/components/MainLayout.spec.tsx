@@ -67,6 +67,8 @@ vi.mock('@/features/chat/store', () => ({
   }),
 }))
 
+vi.mock('../hooks/use-chat-tab-title', () => ({ useChatTabTitle: vi.fn() }))
+
 vi.mock('../store', () => ({
   useLayoutStore: vi.fn((selector?: StoreSelector<LayoutStore>) => {
     const state: DeepPartial<LayoutStore> = {

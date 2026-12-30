@@ -1,5 +1,6 @@
 import { render, screen } from '@/test-utils'
-import { describe, test, expect } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { describe, test, expect, vi } from 'vitest'
 import { UserMessage } from './UserMessage'
 
 describe('UserMessage', () => {
@@ -27,6 +28,15 @@ describe('UserMessage', () => {
 
       expect(screen.queryByTestId('mention-chip')).not.toBeInTheDocument()
     })
+  })
+
+  test('offers to ask again only where the thread says so', async () => {
+    const onAskAgain = vi.fn()
+    const { rerender } = render(<UserMessage content="Wie breit?" onAskAgain={onAskAgain} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Edit and ask again' }))
+    expect(onAskAgain).toHaveBeenCalledOnce()
+    rerender(<UserMessage content="Wie breit?" />)
+    expect(screen.queryByRole('button', { name: 'Edit and ask again' })).not.toBeInTheDocument()
   })
 
   test('a message nobody typed says it was sent automatically, and names no person', () => {
