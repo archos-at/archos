@@ -136,7 +136,7 @@ describe('a patch proposed in a conversation that drew on a restricted folder (A
     const body = await response.json()
     expect(body.code).toBe('CONVERSATION_CONFINED')
     expect(body.details).toEqual({ action: 'profilePatch' })
-    expect(body.error).toMatch(/project context|Projektkontext/)
+    expect(body.error).toMatch(/project profile|Steckbrief/)
     expect(requireResourceAccess).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'user-1' }),
       'conversation',

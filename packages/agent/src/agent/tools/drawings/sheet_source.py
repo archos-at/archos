@@ -9,6 +9,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from agent import project_context
+from agent.common.file_access import note_opened
+from agent.common.file_access import note_unopened
+from agent.common.file_access import noting_unopened
 from agent.common.stored_file import MISSING_FILE_MESSAGE
 from agent.common.stored_file import UNCHECKED_REASONS
 from agent.common.stored_file import StoredFile
@@ -104,8 +107,10 @@ async def load_resolved_sheet(resolved: Resolved, page: int) -> LoadedSheet | st
     except SheetUnavailableError as exc:
         return str(exc)
     except TimeoutError:
+        note_unopened(resolved.file_name, "read_failed")
         return f"Page {page} of '{resolved.file_name}' takes too long to read; try again shortly."
     note_collections_read([resolved.collection])
+    note_opened(resolved.file_name)
     stored = located.answer.get("calibrations")
     calibrations, unread = from_records(sheet, tuple(stored) if isinstance(stored, list) else ())
     kept_sorting.restore(sheet, located.answer.get("symbolSorting"), sheet_kinds.kept_kinds)
@@ -170,18 +175,23 @@ def _read_sheet(data: bytes, page: int, file_name: str) -> Sheet:
     from knowledge_layer.sheet.figures import group_figures
     from knowledge_layer.sheet.figures import overstruck_glyphs
     from knowledge_layer.sheet.reader import SheetTooLarge
+    from knowledge_layer.sheet.reader import TextTooLarge
     from knowledge_layer.sheet.reader import read_sheet
 
     try:
         plain = read_sheet(data, page)
     except SheetTooLarge as exc:
+        note_unopened(file_name, "too_large")
         raise SheetUnavailableError(
             f"Page {page} of '{file_name}' holds more than {exc.segments:,} line segments, more than one page may: "
             "it is not measured. Ask for the sheet to be plotted with less detail, or read it with look."
         ) from exc
     except ValueError as exc:
+        if isinstance(exc, TextTooLarge):
+            note_unopened(file_name, "too_large")
         raise SheetUnavailableError(f"'{file_name}': {exc}.") from exc
     except Exception as exc:  # noqa: BLE001 - any reader fault is one sentence to the model
+        note_unopened(file_name, "unread")
         raise SheetUnavailableError(f"Page {page} of '{file_name}' could not be read as a PDF page.") from exc
     return sheet_from_plain(plain, group_figures(plain["characters"]), overstruck_glyphs(plain["characters"]))
 
@@ -248,9 +258,10 @@ def _locate(
     version: VersionSelector | None = None,
 ) -> StoredFile:
     try:
-        return locate_stored_file(
-            collection, file_name, headers, document_id=document_id, calibrations_page=page, version=version
-        )
+        with noting_unopened(file_name):
+            return locate_stored_file(
+                collection, file_name, headers, document_id=document_id, calibrations_page=page, version=version
+            )
     except StoredFileUnavailable as exc:
         raise SheetUnavailableError(_REASONS[exc.reason].format(name=file_name)) from exc
 
@@ -265,7 +276,8 @@ def _is_picture(located: StoredFile, file_name: str) -> bool:
 def _read(located: StoredFile, file_name: str) -> bytes:
     form = "original" if _is_picture(located, file_name) else "pdf"
     try:
-        return as_page(read_stored_file(located, MAX_PDF_BYTES, form=form, timeout=READ_TIMEOUT_S))
+        with noting_unopened(file_name):
+            return as_page(read_stored_file(located, MAX_PDF_BYTES, form=form, timeout=READ_TIMEOUT_S))
     except StoredFileUnavailable as exc:
         raise SheetUnavailableError(_REASONS[exc.reason].format(name=file_name)) from exc
 

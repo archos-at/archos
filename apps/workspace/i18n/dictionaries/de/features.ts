@@ -44,7 +44,7 @@ export const features: typeof en.features = {
       tasks: {
         title: 'Regelmäßig erledigen lassen',
         hint: '{productName} macht das jede Woche von selbst und legt das Ergebnis ins Projekt.',
-        ask: 'Mach daraus eine Aufgabe, die du jede Woche von selbst erledigst.',
+        ask: 'Mach daraus eine Automatisierung, die du jede Woche von selbst erledigst.',
       },
     },
   },
@@ -118,7 +118,7 @@ export const features: typeof en.features = {
       project: 'Projektgedächtnis',
     },
     automation: {
-      tasks: 'Aufgaben und Zeitpläne',
+      tasks: 'Automatisierungen und Zeitpläne',
       skills: 'Eigene Skills anlegen',
     },
     team: {

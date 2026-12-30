@@ -149,12 +149,12 @@ export const common: typeof en.common = {
     details: 'Details',
     figureLimit: 'Grenzwert',
     caseNotApplies: 'trifft nicht zu',
-    caseOverruled: 'Die Antwort schrieb „{word}“; laut Projektprofil trifft dieser Fall nicht zu.',
+    caseOverruled: 'Die Antwort schrieb „{word}“; laut Steckbrief trifft dieser Fall nicht zu.',
     project: {
       missing: 'fehlt · ergänzen',
       assumed: 'Annahme',
-      fillTitle: '{label} fehlt im Projektprofil – ergänzen',
-      fillRequest: 'Im Projektprofil fehlt {label}. Bitte ergänze es: ',
+      fillTitle: '{label} fehlt im Steckbrief – ergänzen',
+      fillRequest: 'Im Steckbrief fehlt {label}. Bitte ergänze es: ',
       strip: 'Projektbezug',
       yours: 'Ihr Projekt:',
       keys: {

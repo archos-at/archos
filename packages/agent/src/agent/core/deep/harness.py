@@ -107,6 +107,7 @@ ANSWER_LIFTS: tuple[tuple[str, str], ...] = (
     ("observed_routing", "routing_decision"),
     ("verified_sources", "verified_sources"),
     ("read_sources", "read_sources"),
+    ("files_not_read", "files_not_read"),
     ("citations_removed", "citations_removed"),
     ("skills_activated", "skills_activated"),
     ("skills_hidden", "skills_hidden"),

@@ -1,3 +1,4 @@
+import type { FileNotRead } from '@/lib/conversations/files-not-read'
 import type { PageRegion } from '@/shared/page-region'
 import type { AnswerCard } from '@/shared/cards/schemas'
 import type { CardInteractions } from '@/features/cards/card-decision'
@@ -116,6 +117,7 @@ export interface ChatMessage {
   answerDurationMs?: number
   reasoningEffort?: ChatEffort
   citationsRemoved?: { count: number; reasons: string[] }
+  filesNotRead?: FileNotRead[]
   readSources?: CitationSource[]
   researchTruncated?: true
   truncationReason?: string

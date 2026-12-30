@@ -1,0 +1,9 @@
+---
+# area: projects
+# date: 2026-12-30
+improvements:
+  - >
+    What ARCHOS knows about a project is now called the project profile
+    everywhere, instead of brief, briefing, project context or project record.
+    Work ARCHOS does by itself is always an automation, so a task is only ever
+    something a person has to do.

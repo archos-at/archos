@@ -13,6 +13,7 @@ from agent.common import bff_http
 from agent.common.action_rows import ActionRow
 from agent.common.action_rows import capturing_settled_rows
 from agent.common.door_operations import DOOR_OPERATIONS
+from agent.common.file_access import note_unopened
 from agent.common.tool_calls import call_corpus
 from agent.common.tool_calls import is_search_call
 from agent.common.tool_declaration import declared_member
@@ -176,6 +177,7 @@ async def test_what_the_engine_noted_in_the_backend_is_what_the_client_replays()
             record_lane_hit("haus.ifc", detail="measure · clearHeight")
             record_measurements([MEASURED])
             note_collections_read(["proj_1"])
+            note_unopened("Statik.pdf", "held")
             assert (
                 await keep_tool_data(
                     ToolData(tool="ifc_measure", operation="survey", about="Messwerte", content={"rows": 1})
@@ -197,7 +199,9 @@ async def test_what_the_engine_noted_in_the_backend_is_what_the_client_replays()
 
     measurements = begin_measurement_capture()
     try:
-        replayed = await door_records.replay("gemessen", records)
+        with collecting_facts() as facts:
+            replayed = await door_records.replay("gemessen", json.loads(json.dumps(records)))
+        assert facts.file_access == [("Statik.pdf", "held")]
         assert get_measurement_captures() == [MEASURED]
     finally:
         end_measurement_capture(measurements)

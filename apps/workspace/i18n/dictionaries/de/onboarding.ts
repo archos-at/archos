@@ -132,7 +132,7 @@ export const onboarding: typeof en.onboarding = {
       },
       projectWelcome: {
         title: 'Ihr Projekt ist eingerichtet',
-        body: '{productName} kennt jetzt die Eckdaten dieses Gebäudes. Hier findet die Arbeit statt.',
+        body: '{productName} kennt jetzt den Steckbrief dieses Gebäudes. Hier findet die Arbeit statt.',
       },
       projectWelcomeJoined: {
         title: 'In einem Projekt',
@@ -168,11 +168,11 @@ export const onboarding: typeof en.onboarding = {
       },
       projectSettings: {
         title: 'Projekte wechseln, Projekt einstellen',
-        body: 'Der Projektname öffnet die Liste Ihrer Projekte. Das Zahnrad neben einem Projekt führt zu seinen Einstellungen: Beteiligte einladen, Eckdaten anpassen.',
+        body: 'Der Projektname öffnet die Liste Ihrer Projekte. Das Zahnrad neben einem Projekt führt zu seinen Einstellungen: Beteiligte einladen, Steckbrief anpassen.',
       },
       projectSettingsPhone: {
-        title: 'Beteiligte und Eckdaten',
-        body: 'Im Menü unter „Projekteinstellungen“ sehen Sie, wo dieses Projekt steht. Dort laden Sie Beteiligte ein und passen die Eckdaten an.',
+        title: 'Beteiligte und Steckbrief',
+        body: 'Im Menü unter „Projekteinstellungen“ sehen Sie, wo dieses Projekt steht. Dort laden Sie Beteiligte ein und passen den Steckbrief an.',
       },
     },
   },

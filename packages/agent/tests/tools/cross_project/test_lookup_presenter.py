@@ -418,9 +418,9 @@ class TestFindAndBrief:
         registry = SourceRegistry()
         for source in sources:
             registry.add(source)
-        answer = "Wohnbau Graz wird in Holzbauweise errichtet [1].\n\n## Quellen\n- [1] Projektdaten (Wohnbau Graz)\n"
+        answer = "Wohnbau Graz wird in Holzbauweise errichtet [1].\n\n## Quellen\n- [1] Steckbrief (Wohnbau Graz)\n"
 
-        assert [s.citation_key for s in sources] == ["Projektdaten (Wohnbau Graz)"]
+        assert [s.citation_key for s in sources] == ["Steckbrief (Wohnbau Graz)"]
         assert "other running projects" in result
         assert verify_citations(answer, registry).removed_citations == []
 

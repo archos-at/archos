@@ -22,7 +22,7 @@ export const members: typeof en.members = {
     'project-contributor':
       'Kann lesen und {productName} in diesem Projekt fragen, aber Dokumente und Gedächtnis nicht ändern.',
     'project-editor':
-      'Kann lesen, {productName} fragen, Dokumente bearbeiten sowie Projektprofil und Gedächtnis aktualisieren. Kann keine Mitglieder verwalten.',
+      'Kann lesen, {productName} fragen, Dokumente bearbeiten sowie Steckbrief und Gedächtnis aktualisieren. Kann keine Mitglieder verwalten.',
     'project-admin': 'Kann alles im Projekt, auch Einstellungen, Mitglieder und Rollen verwalten.',
   },
   validation: {

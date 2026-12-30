@@ -96,9 +96,9 @@ describe('ClosingDebrief', () => {
     expect(within(debrief).getByText('Niederösterreich')).toBeInTheDocument()
     expect(within(debrief).getByText('Holzbau')).toBeInTheDocument()
     expect(within(debrief).getAllByText('open')).toHaveLength(2)
-    expect(within(debrief).getByText('open (not set in the brief)')).toBeInTheDocument()
+    expect(within(debrief).getByText('open (not set in the project profile)')).toBeInTheDocument()
     expect(within(debrief).getByText('2 facts missing')).toBeInTheDocument()
-    expect(within(debrief).getByRole('link', { name: 'Add in the brief' })).toHaveAttribute('href', '/app/projects/p1/intake')
+    expect(within(debrief).getByRole('link', { name: 'Add in the project profile' })).toHaveAttribute('href', '/app/projects/p1/intake')
     await screen.findByText('Kapselung K₂60 mit Gipsfaserplatten, Prüfbericht liegt vor.')
   })
 
@@ -109,7 +109,7 @@ describe('ClosingDebrief', () => {
 
     const debrief = screen.getByTestId('closing-debrief')
     expect(within(debrief).getAllByText('does not apply')).toHaveLength(2)
-    expect(within(debrief).queryByText('open (not set in the brief)')).not.toBeInTheDocument()
+    expect(within(debrief).queryByText('open (not set in the project profile)')).not.toBeInTheDocument()
     await screen.findByText('Kapselung K₂60 mit Gipsfaserplatten, Prüfbericht liegt vor.')
   })
 

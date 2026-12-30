@@ -52,13 +52,13 @@ export const nav: typeof en.nav = {
     referenzen: 'Ähnliche Projekte',
     skills: 'Skills',
     jobs: 'Jobs',
-    tasks: 'Aufgaben',
+    tasks: 'Automatisierungen',
     officeShelf: 'Bürobibliothek',
     baseKnowledge: 'Normen & Richtlinien',
     search: 'Suche',
     connectors: 'Meine Konnektoren',
     settings: 'Projekteinstellungen',
-    intake: 'Projekt-Briefing',
+    intake: 'Steckbrief',
     setup: 'Einrichtung',
   },
   sectionGroups: {
@@ -71,7 +71,7 @@ export const nav: typeof en.nav = {
     knowledge: 'Was die Wissensbasis derzeit enthält.',
     settings: 'Wo dieses Projekt steht und wie es eingerichtet ist.',
     intake:
-      'Etwa 2 Minuten. Mit diesem Briefing arbeitet {productName} auf Ihr Gebäude zugeschnitten und zeigt, welche OIB-Richtlinien gelten.',
+      'Etwa 2 Minuten. Mit diesem Steckbrief arbeitet {productName} auf Ihr Gebäude zugeschnitten und zeigt, welche OIB-Richtlinien gelten.',
     setup: 'Unterlagen ablegen, {productName} liest sie, Sie fragen. Angaben zum Projekt prüfen Sie, wann Sie wollen.',
   },
   subpages: {
@@ -106,7 +106,7 @@ export const nav: typeof en.nav = {
     help: 'Zurück zur Hilfe',
   },
   tabTitle: {
-    intake: 'Projekt-Briefing',
+    intake: 'Steckbrief',
     setup: 'Einrichtung',
     researchProgress: '{percent}% · {label} — {productName}',
     researchActive: '⏳ {label} — {productName}',

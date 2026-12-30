@@ -37,8 +37,8 @@ describe('the header and the opened list count the same steps', () => {
 
     const pill = screen.getByTestId('derivation-warning')
     expect(within(pill).getByText(/^1\swork step failed$/)).toBeInTheDocument()
-    expect(within(pill).getByText('Reads the tasks · failed')).toBeInTheDocument()
-    expect(pill).toHaveAttribute('title', 'Reads the tasks · failed')
+    expect(within(pill).getByText('Reads the automations · failed')).toBeInTheDocument()
+    expect(pill).toHaveAttribute('title', 'Reads the automations · failed')
     expect(within(pill).queryByText(/^\d+$/)).toBeNull()
     expect(label()).toHaveTextContent(/^Reasoning · 2\ssteps$/)
   })

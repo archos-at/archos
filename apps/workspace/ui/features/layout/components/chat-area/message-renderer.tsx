@@ -117,6 +117,7 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
             lookupFoundNothing={message.lookupFoundNothing}
             restsOnRecords={message.restsOnRecords}
             citationsRemoved={message.citationsRemoved}
+            filesNotRead={message.filesNotRead}
             readSources={message.readSources}
             researchTruncated={message.researchTruncated}
             truncationReason={message.truncationReason}
