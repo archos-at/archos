@@ -20,12 +20,14 @@ import type { FileServerView, FolderToLink } from '@/lib/file-server/wire'
 import { useFoldersToLink } from '../hooks/use-folders-to-link'
 import { useLinking } from '../hooks/use-linking'
 import { useLoaded } from '../hooks/use-loaded'
+import { useWholeFolder } from '../hooks/use-whole-folder'
 import { lastStep } from '../lib/address'
 import { isLinked, isMatchView, latestOf, linksToMake, MATCH_VIEWS, onlySorts, outOfSight, withLinks, type Choices, type ExistingProject, type MatchView, type ProjectChoice } from '../lib/matching'
 import { FoldersMissing } from './folders-missing'
 import { LinkBar, ReadyBar, type Ready } from './link-bar'
 import { LinkedList } from './linked-list'
 import { OpenFolders } from './open-folders'
+import { WholeFolderDialog } from './whole-folder-dialog'
 
 const NO_PROJECTS: readonly ExistingProject[] = []
 
@@ -86,7 +88,8 @@ function Matching({ server, supplied, onChanged }: { server: FileServerView; sup
   const place = trail.at(-1) ?? ''
   const listed = useFoldersToLink(server.id, place, server.connected)
   const projects = useLoaded('projects', (signal) => listProjects({ signal }))
-  const linking = useLinking(server.id)
+  const whole = useWholeFolder()
+  const linking = useLinking(server.id, whole.ask)
 
   const folders = useMemo(() => withLinks((listed.data?.groups ?? []).flatMap((group) => group.folders), server.links, supplied), [listed.data, server.links, supplied])
   const links = useMemo(() => linksToMake(folders, choices).slice(0, LINKS_AT_ONCE), [folders, choices])
@@ -100,15 +103,17 @@ function Matching({ server, supplied, onChanged }: { server: FileServerView; sup
   }
 
   const linkThem = async (): Promise<void> => {
-    const { linked, failed, made: projectsMade, created } = await linking.link(links)
+    const { linked, failed, made: projectsMade, created, left } = await linking.link(links)
     await Promise.all([onChanged(), projectsMade.size > 0 && projects.reload()])
     if (projectsMade.size > 0) router.refresh()
-    setChoices((now) => new Map([...now].flatMap(([folder, project]) => (linked.has(folder) ? [] : [[folder, (project && projectsMade.get(project.name)) ?? project]]))))
+    setChoices((now) => new Map([...now].flatMap(([folder, project]) => (linked.has(folder) ? [] : [[folder, left.has(folder) ? null : (project && projectsMade.get(project.name)) ?? project]]))))
     const latest = latestOf(folders.filter(({ folder }) => linked.has(folder)))
     const project = latest && linked.get(latest.folder)
     setMade(new Set(linked.keys()))
     if (project && failed.size === 0 && folders.every((folder) => isLinked(folder) || onlySorts(folder) || linked.has(folder.folder))) setView('linked')
     setReady(project ? { project, others: new Set([...linked.values()].map(({ id }) => id)).size - 1, links: [...linked].map(([folder, { id }]) => ({ folder, projectId: id })), created } : null)
+    const lookedInto = [...left].find(([, answer]) => answer === 'look-inside')?.[0]
+    if (lookedInto) goTo([...trail, lookedInto])
     if (failed.size > 0) toast.error(linked.size === 0 ? t('matching.allFailed') : t('matching.someFailed', { count: failed.size, formatted: count(failed.size) }))
   }
 
@@ -197,6 +202,7 @@ function Matching({ server, supplied, onChanged }: { server: FileServerView; sup
       </div>
       {view === 'open' && listed.data && links.length > 0 && <LinkBar links={links} unseen={outOfSight(links, folders, choices, query)} onShowAll={query.trim() ? () => setQuery('') : null} linking={linking} onLink={() => void linkThem()} />}
       {ready && links.length === 0 && <ReadyBar ready={ready} undoing={linking.running} onUndo={() => void undo(ready)} />}
+      <WholeFolderDialog asking={whole} />
     </>
   )
 }

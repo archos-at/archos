@@ -30,6 +30,7 @@ vi.mock('@/lib/projects/document-bin-runs/client', () => bin)
 const nav = vi.hoisted(() => ({ pathname: '', search: '', push: vi.fn() }))
 const downloadFetched = vi.hoisted(() => vi.fn())
 vi.mock('@/adapters/api/file-server-client', () => ({ ...api, serverFileHref: (project: string, path: string) => `/api/projects/${project}/server-files/content?path=${encodeURIComponent(path)}`, serverFileShownHref: (project: string, path: string) => `/api/projects/${project}/server-files/content?path=${encodeURIComponent(path)}&viewer=1` }))
+vi.mock('@/adapters/api/project-members-client', () => ({ listPeopleWithAccess: () => Promise.resolve([{ userId: 'anna', name: 'Anna' }]) }))
 vi.mock('../hooks/use-office-events', () => ({ useOfficeEvents: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => nav, usePathname: () => nav.pathname, useSearchParams: () => new URLSearchParams(nav.search) }))
 vi.mock('next/link', () => ({ default: ({ replace: _, ...props }: ComponentProps<'a'> & { replace?: boolean }) => <a {...props} /> }))
@@ -201,6 +202,19 @@ describe('among the project’s files', () => {
     act(() => options.action.onClick())
     await waitFor(() => expect(screen.queryByTestId('server-folder')).toBeNull())
     expect(api.unlinkServerFolder).toHaveBeenCalledExactlyOnceWith(PROJECT, { serverId: 'server-1', folder: 'Projekte/2024_017 Lindengasse' })
+  })
+
+  it('asks before the folder that fits opens those of other projects', async () => {
+    onServer()
+    api.linkServerFolder.mockRejectedValueOnce(new ApiRequestError('no', 409, 'holds_projects', { folders: 12, files: null, names: ['2025-02 Schulzubau'] })).mockResolvedValue({ folders: [linkedFolder()] })
+    files({ ...ADMIN, folders: [] })
+    await userEvent.click(await screen.findByTestId('server-folder-offer-take'))
+    const question = await screen.findByTestId('server-folder-whole')
+    expect(question).toHaveTextContent('could then read every file in it, those of the other projects too.')
+    expect(toast.error).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByTestId('server-folder-whole-confirm'))
+    await waitFor(() => expect(screen.queryByTestId('server-folder-offer')).toBeNull())
+    expect(api.linkServerFolder.mock.calls.map(([, { confirmed }]) => confirmed)).toEqual([undefined, true])
   })
 
   it('names none that another project has, or where two fit as well', async () => {

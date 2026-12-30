@@ -216,7 +216,7 @@ export const fileServerOperations = [
     summary: 'List the folders of a file server that can be linked to a project',
     description:
       'What an administrator of the office can link: the shared folders of one server or, with `path`, the folders inside one, each with its ' +
-      'number of files, the projects it is linked to and those it probably belongs to (`likely`, 0 to 1). Link one with folder-change `act: server-link`.',
+      'number of files, the projects it is linked to and those it probably belongs to (`likely`, 0 to 1). `holds`: a folder of many projects with so many folders in it; link the ones in it, not it. Link one with folder-change `act: server-link`.',
     method: 'GET',
     path: '/api/organization/file-servers/[serverId]/folders',
     params: serverParams,
@@ -231,7 +231,7 @@ export const fileServerOperations = [
     summary: 'Link a folder of the office’s server to a project',
     description:
       'Everybody who may open the project, and the agent for them, can then look into this folder of the office’s server and all below it. ' +
-      '`folder` comes from folder-list `view: server-choices`. A project can have several. A folder that is renamed or moved on the server is followed by itself; one shown with the problem `missing` was not found, and `replaces` names it when this folder is the same one. Only an administrator of the office links. Answers the project’s folders.',
+      '`folder` comes from folder-list `view: server-choices`. A project can have several. A folder that is renamed or moved on the server is followed by itself; one shown with the problem `missing` was not found, and `replaces` names it when this folder is the same one. A folder that holds many projects is refused with `holds_projects`: tell the person what it would open and to whom. Only an administrator of the office links. Answers the project’s folders.',
     method: 'PUT',
     path: '/api/projects/[id]/server-folders',
     params: projectParams,

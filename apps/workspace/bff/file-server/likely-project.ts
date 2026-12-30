@@ -20,7 +20,7 @@ const plain = (text: string): string =>
     .replace(/[äöüß]/g, (letter) => UMLAUTS[letter])
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
-const wordsOf = (text: string): string[] => [...new Set((plain(text).match(/\p{L}+/gu) ?? []).filter((word) => word.length >= LETTERS_OF_A_WORD))]
+export const wordsOf = (text: string): string[] => [...new Set((plain(text).match(/\p{L}+/gu) ?? []).filter((word) => word.length >= LETTERS_OF_A_WORD))]
 
 const digitsOf = (text: string): string[] => (text.match(NUMBER) ?? []).map((number) => number.replace(/\D/g, ''))
 
