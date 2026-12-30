@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@/test-utils'
+import { fireEvent, render, screen } from '@/test-utils'
+import { leavePageAt, pageLeftAt } from '../../lib/page-left'
 import { DocumentView } from './document-view'
 
 const search = vi.hoisted(() => ({ current: '' }))
@@ -11,8 +12,22 @@ vi.mock('next/navigation', () => ({
 }))
 
 vi.mock('@/features/knowledge/components/pdf-document-view', () => ({
-  PdfDocumentView: ({ page, highlight }: { page?: number | null; highlight?: string | null }) => (
-    <div data-testid="inline-viewer" data-page={page ?? ''} data-highlight={highlight ?? ''} />
+  PdfDocumentView: ({
+    page,
+    highlight,
+    onViewport,
+  }: {
+    page?: number | null
+    highlight?: string | null
+    onViewport?: (viewport: { page: number }) => void
+  }) => (
+    <button
+      type="button"
+      data-testid="inline-viewer"
+      data-page={page ?? ''}
+      data-highlight={highlight ?? ''}
+      onClick={() => onViewport?.({ page: 12 })}
+    />
   ),
 }))
 
@@ -80,5 +95,29 @@ describe('a link to a place in the document', () => {
     const viewer = await screen.findByTestId('inline-viewer')
     expect(viewer.dataset.page).toBe('')
     expect(viewer.dataset.highlight).toBe('')
+  })
+})
+
+describe('a document opened again', () => {
+  beforeEach(() => window.localStorage.clear())
+
+  it('opens at the page it was left at', async () => {
+    search.current = ''
+    const first = render(<DocumentView placement="page" file={FILE} projectId="proj-1" />)
+    const viewer = await screen.findByTestId('inline-viewer')
+    expect(viewer.dataset.page).toBe('')
+    fireEvent.click(viewer)
+    expect(pageLeftAt('doc-1')).toBe(12)
+    first.unmount()
+
+    render(<DocumentView placement="page" file={FILE} projectId="proj-1" />)
+    expect((await screen.findByTestId('inline-viewer')).dataset.page).toBe('12')
+  })
+
+  it('follows a link to a place rather than the page it was left at', async () => {
+    leavePageAt('doc-1', 12)
+    search.current = 'doc=doc-1&page=7'
+    render(<DocumentView placement="page" file={FILE} projectId="proj-1" />)
+    expect((await screen.findByTestId('inline-viewer')).dataset.page).toBe('7')
   })
 })

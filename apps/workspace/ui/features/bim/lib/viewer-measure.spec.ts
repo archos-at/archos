@@ -15,6 +15,7 @@ import {
   formatSquareMetres,
   isArea,
   stepChain,
+  takeBackMeasurement,
   measuredTotals,
   type MeasureAnchor,
 } from './viewer-measure'
@@ -148,5 +149,23 @@ describe('measuredTotals', () => {
 
   it('leaves a single measurement to its own label', () => {
     expect(measuredTotals([line(2), area(12)], 'de-AT')).toEqual([])
+  })
+})
+
+describe('takeBackMeasurement', () => {
+  const line = (length: number) => ({ id: `l${length}`, from: at(0, 0, 0), to: at(length, 0, 0) })
+
+  it('takes the last one, or the one named', () => {
+    const measured = [line(1), line(2), line(3)]
+    expect(takeBackMeasurement(measured, null)).toEqual([line(1), line(2)])
+    expect(takeBackMeasurement(measured, 'l1')).toEqual([line(2), line(3)])
+    expect(takeBackMeasurement(measured, 'gone')).toBe(measured)
+    expect(takeBackMeasurement([], null)).toEqual([])
+  })
+
+  it('takes an area with the sides drawn for it', () => {
+    const corners = [at(0, 0, 0), at(4, 0, 0), at(4, 0, 3)]
+    const sides = corners.map((from, index) => ({ id: `s${index}`, from, to: corners[(index + 1) % 3]! }))
+    expect(takeBackMeasurement([line(2), ...sides, { id: 'a', corners, squareMetres: 6 }], null)).toEqual([line(2)])
   })
 })

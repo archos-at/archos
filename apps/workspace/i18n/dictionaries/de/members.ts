@@ -45,11 +45,11 @@ export const members: typeof en.members = {
       'Keine Organisationsmitglieder gefunden. Neue Teammitglieder müssen zuerst der Organisation beitreten.',
     noSuggestionsInvite: 'Noch nicht im Büro? Geben Sie die ganze E-Mail-Adresse ein, dann können Sie die Person einladen.',
     office: {
-      offer: '{email} ist noch nicht in Ihrem Büro.',
+      offer: '{email} ist noch nicht in Ihrem Büro. Nach dem Beitritt öffnet sich dieses Projekt mit der Rolle „{role}“.',
       send: 'Ins Büro einladen',
       sending: 'Wird gesendet',
       sent: 'Einladung an {email} gesendet. Sobald die Person beigetreten ist, geben Sie ihr hier eine Rolle im Projekt.',
-      alreadyInvited: '{email} ist schon eingeladen, aber noch nicht beigetreten.',
+      opens: '{email} ist eingeladen. Nach dem Beitritt öffnet sich dieses Projekt mit der Rolle „{role}“.',
     },
     roleLabel: 'Rolle',
     submit: 'Mitglied hinzufügen',
