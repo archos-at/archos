@@ -5,11 +5,11 @@ import type { FolderLink, LinkedAtOnce } from '@/lib/file-server/folder-links'
 import { DOCUMENT_BIN_RUNS_PATH } from '@/lib/projects/document-bin-runs/client'
 import type { DocumentBinRunView } from '@/lib/projects/document-bin-runs/types'
 import { answerDocument, contentOnServer, FOLDERS, onDay } from './project-files'
-import type { FiledIn, FileServersView, FileServerView, FolderToLink, KeptFile, LinkedFolder, LinkFolderRequest, NewerOnServer } from '@/lib/file-server/wire'
+import type { FilingPlace, FileServersView, FileServerView, FolderToLink, KeptFile, LinkedFolder, LinkFolderRequest, NewerOnServer } from '@/lib/file-server/wire'
 
 export const OFFICE_STATES = ['none', 'connecting', 'code-error', 'no-download', 'only-line', 'connected', 'many', 'make-error', 'read', 'away', 'signed-off', 'folder-away', 'update-stuck', 'update-failed', 'update-by-hand', 'several', 'linked', 'open-links', 'no-projects', 'link-error', 'loading', 'error'] as const
-export const PROJECT_STATES = ['files', 'files-two', 'files-offer', 'files-asked', 'files-no-server', 'files-member', 'files-ask-member', 'files-away', 'files-missing', 'files-renamed', 'files-fresh', 'details'] as const
-export const FOLDER_STATES = ['folder', 'folder-reader', 'folder-loading', 'folder-empty', 'folder-server-away', 'folder-disk-away', 'folder-not-shared', 'folder-gone', 'folder-error', 'folder-unopened', 'folder-long', 'folder-copying', 'folder-copy-waits', 'folder-copy-stopped', 'folder-copied', 'keep-some'] as const
+export const PROJECT_STATES = ['files', 'files-two', 'files-offer', 'files-asked', 'files-no-server', 'files-member', 'files-ask-member', 'files-away', 'files-missing', 'files-renamed', 'files-fresh', 'files-next-index', 'details'] as const
+export const FOLDER_STATES = ['folder', 'folder-reader', 'folder-loading', 'folder-empty', 'folder-server-away', 'folder-disk-away', 'folder-not-shared', 'folder-gone', 'folder-error', 'folder-unopened', 'folder-long', 'folder-copying', 'folder-copy-waits', 'folder-copy-stopped', 'folder-copied', 'folder-alike', 'keep-some'] as const
 export const LINK_STATES = ['invited', 'invited-refused', 'invited-unread', 'invited-failed'] as const
 export const STATES = [...OFFICE_STATES, ...LINK_STATES, ...PROJECT_STATES, ...FOLDER_STATES] as const
 export type State = (typeof STATES)[number]
@@ -176,16 +176,22 @@ function browse({ path, name_contains: words, depth = 1, offset = 0, limit = 200
   return later(listing(found.slice(offset, offset + limit), { total: found.length, next_offset: next, complete: next === null, unopened }), 150)
 }
 
-const destinationOf = (folder: string): FiledIn => {
+const destinationOf = (folder: string): FilingPlace => {
   const name = folder.split('/').at(-1) ?? ''
+  if (office.state === 'folder-alike') return { folderId: null, path: name, isNew: true, alike: { folderId: 'f-plans', path: '02 Planung Architekt' } }
   const known = FOLDERS.find((one) => one.name === name.replace(/^\d+ /, ''))
   return known ? { folderId: known.id, path: known.name, isNew: false } : folder.split('/').length > 3 ? { folderId: null, path: name, isNew: true } : { folderId: null, path: '', isNew: false }
 }
 
-const newer = (): NewerOnServer[] => [
-  ...PLANS_PARTLY_FILED.flatMap(({ path, modified = '', in_project: copy }) => (copy?.newer ? [{ documentId: copy.document_id, name: path.split('/').at(-1) ?? path, path, modified, isNextIndex: false }] : [])),
-  { documentId: 'document-1', name: 'EP_Grundriss_EG_1-100_Index-C.pdf', path: '/server/2024_017 Lindengasse/02 Pläne/EP_Grundriss_EG_1-100_Index-D.pdf', modified: ago(20), isNextIndex: true },
-]
+const NEXT_INDEX: NewerOnServer = { documentId: 'document-1', name: 'EP_Grundriss_EG_1-100_Index-C.pdf', path: '/server/2024_017 Lindengasse/02 Pläne/EP_Grundriss_EG_1-100_Index-D.pdf', modified: ago(20), isNextIndex: true }
+
+const newer = (): NewerOnServer[] =>
+  office.state === 'files-next-index'
+    ? [NEXT_INDEX]
+    : [
+        ...PLANS_PARTLY_FILED.flatMap(({ path, modified = '', in_project: copy }) => (copy?.newer ? [{ documentId: copy.document_id, name: path.split('/').at(-1) ?? path, path, modified, isNextIndex: false }] : [])),
+        NEXT_INDEX,
+      ]
 
 const binRun = (documentIds: string[]): Partial<DocumentBinRunView> => ({ id: 'bin-run', status: 'binned', total: documentIds.length, done: documentIds.length, binned: documentIds, refused: [], restored: [], restoreFailed: [], restorableUntil: null, subpages: 0, folders: { binned: [], refused: [], restored: [], restoreFailed: [] } })
 

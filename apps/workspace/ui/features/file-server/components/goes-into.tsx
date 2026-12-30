@@ -16,7 +16,7 @@ export function GoesInto({ projectId, paths }: { projectId: string; paths: reado
   const [folder] = from
   const single = from.size === 1
   const { data } = useLoaded(JSON.stringify(['goes-into', projectId, generation, single ? folder : null]), async (signal) => (single ? askFilingPlace(projectId, folder, signal) : null))
-  const words = !single ? t('place.goes.several') : !data ? null : data.folderId === null && !data.isNew ? t('place.goes.top') : t(data.isNew ? 'place.goes.newFolder' : 'place.goes.folder', { folder: data.path })
+  const words = !single ? t('place.goes.several') : !data ? null : data.alike ? t('place.goes.asks', { folder: data.alike.path }) : data.folderId === null && !data.isNew ? t('place.goes.top') : t(data.isNew ? 'place.goes.newFolder' : 'place.goes.folder', { folder: data.path })
   if (!words) return null
   return (
     <p className="text-meta text-muted-foreground line-clamp-2 [overflow-wrap:anywhere]" title={words} data-testid="server-goes-into">

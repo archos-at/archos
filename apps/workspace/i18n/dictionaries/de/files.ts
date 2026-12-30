@@ -1699,7 +1699,7 @@ export const files: typeof en.files = {
       draft: 'Entwurf',
       inReview: 'In Prüfung',
       changesRequested: 'Änderungen angefordert',
-      published: 'Veröffentlicht',
+      published: 'Gültig',
       rejected: 'Abgelehnt',
       discarded: 'Verworfen',
       superseded: 'Ersetzt',

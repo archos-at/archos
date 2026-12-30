@@ -1388,6 +1388,16 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(await documentsNow()).toHaveLength(45)
     })
 
+    it('puts a whole folder into the chosen one, with the folders in it', async () => {
+      const { program } = await linked()
+      const planning = await newFolder('02 Ausführungsplanung')
+      for (const path of ['S-1.pdf', '_alt/S-0.pdf']) program.write(`${LINDENGASSE}/02 Pläne/${path}`, path)
+      const { id } = await runs.startKeepRun(ANNA, projectId, { folder: `${ALL}/02 Pläne`, folderId: planning })
+      const { files } = await toItsEnd(id)
+      expect(files.map(({ filedIn }) => filedIn?.path).toSorted()).toEqual(['02 Ausführungsplanung', '02 Ausführungsplanung/_alt'])
+      expect((await foldersNow()).map(({ name }) => name).toSorted()).toEqual(['02 Ausführungsplanung', '_alt'])
+    })
+
     it('is stopped by the person who started it and seen by nobody else', async () => {
       await many()
       const { id } = await runs.startKeepRun(ANNA, projectId, { folder: ALL })
@@ -1470,6 +1480,18 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(first).not.toHaveProperty('filedIn')
       const [second] = await keep(ANNA, SECTION)
       expect(second.filedIn).toEqual({ folderId: chosen, path: 'Einreichung', isNew: false })
+    })
+
+    it('offers the folder with the same number before it makes a second one, and keeps to what was chosen', async () => {
+      const { program } = await linked()
+      const planning = await newFolder('02 Ausführungsplanung')
+      for (const path of ['S-1.pdf', 'S-2.pdf', '_alt/S-0.pdf']) program.write(`${LINDENGASSE}/02 Pläne/${path}`, path)
+      const from = '/server/2024_017 Lindengasse/02 Pläne'
+      expect(await look(from)).toEqual({ folderId: null, path: '02 Pläne', isNew: true, alike: { folderId: planning, path: '02 Ausführungsplanung' } })
+      await keepIn(planning, `${from}/S-1.pdf`)
+      const [beside, below] = await keep(ANNA, `${from}/S-2.pdf`, `${from}/_alt/S-0.pdf`)
+      expect(beside.filedIn).toEqual({ folderId: planning, path: '02 Ausführungsplanung', isNew: false })
+      expect(below.filedIn).toMatchObject({ path: '02 Ausführungsplanung/_alt', isNew: true })
     })
 
     it('is the top of the project for what lies loose in the linked folder, and for whoever asks for it', async () => {
@@ -1811,6 +1833,18 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       await service.keepServerFiles(ANNA, projectId, { paths: [next.path], documentId }, REQUEST())
       expect(await newer(ANNA)).toEqual([])
       expect((await now(documentId)).standing?.likely).toBeNull()
+    })
+
+    it('tells of the next index and of the change before it, together', async () => {
+      const { documentId, program } = await filed()
+      program.write(IN_PLANS, 'Schnitt A-A, Index D, korrigiert', '2026-12-22T08:00:00.000Z')
+      program.write(`${LINDENGASSE}/Pläne/S-101_E.pdf`, 'Schnitt A-A, Index E', '2026-12-21T08:00:00.000Z')
+      const next = '/server/2024_017 Lindengasse/Pläne/S-101_E.pdf'
+      expect(await newer(ANNA)).toEqual([{ documentId, name: 'S-101_D.pdf', path: next, modified: '2026-12-21T08:00:00.000Z', isNextIndex: true, changed: SECTION }])
+      await keep(ANNA, SECTION)
+      await service.keepServerFiles(ANNA, projectId, { paths: [next], documentId }, REQUEST())
+      expect(await newer(ANNA)).toEqual([])
+      expect((await documentsNow()).map(({ filename }) => filename)).toEqual(['S-101_D.pdf', 'S-101_E.pdf'])
     })
 
     it('says which copies of a project are behind, with one look into each folder and no file opened', async () => {

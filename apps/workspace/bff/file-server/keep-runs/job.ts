@@ -29,7 +29,7 @@ interface Copied {
 }
 
 async function copySome(session: AuthorizedSession, run: FileServerKeepRun): Promise<Copied> {
-  const keep = await keeperOf(session, run.projectId, run.matchesFolders ? undefined : run.folderId)
+  const keep = await keeperOf(session, run.projectId, run.matchesFolders ? undefined : run.folderId, run.fromFolder)
   const slice = sliceOf(run.items.map((item, at) => ({ item, at })), run.cursor, SLICE)
   const became = new Map<number, KeptFile>()
   let problem: string | null = null

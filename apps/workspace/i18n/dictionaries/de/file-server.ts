@@ -321,6 +321,8 @@ export const fileServer: typeof en.fileServer = {
     failed: 'Das hat nicht geklappt. Bitte versuchen Sie es noch einmal.',
   },
   place: {
+    deletedCopy: 'Wurde es vom Büroserver kopiert, bleibt die Datei dort liegen.',
+    deletedCopies: 'Dateien auf dem Büroserver bleiben, wo sie sind.',
     title: 'Büroserver',
     heading: 'Auf dem Büroserver',
     always: 'zeigt, was gerade auf dem Server liegt',
@@ -377,6 +379,7 @@ export const fileServer: typeof en.fileServer = {
       folder: 'Kommt nach „{folder}“',
       newFolder: 'Kommt nach „{folder}“, ein neuer Ordner',
       top: 'Kommt in die oberste Ebene des Projekts',
+      asks: 'Im Projekt gibt es schon „{folder}“. Sie wählen, wohin es kommt.',
       several: 'Kommt in die Ordner, die denen auf dem Server entsprechen',
     },
     went: {
@@ -395,6 +398,12 @@ export const fileServer: typeof en.fileServer = {
     folderEmpty: 'In „{name}“ liegen keine Dateien.',
     folderTooMany: 'In „{name}“ liegen {formatted} Dateien, auf einmal lassen sich bis zu {most} kopieren. Öffnen Sie ihn und kopieren Sie die Ordner darin nacheinander.',
     folderFarTooMany: 'In „{name}“ liegen mehr als {formatted} Dateien, auf einmal lassen sich bis zu {most} kopieren. Öffnen Sie ihn und kopieren Sie die Ordner darin nacheinander.',
+    alike: {
+      title: 'In den Ordner „{folder}“?',
+      description: 'Er hat dieselbe Nummer wie „{name}“ auf dem Server. Ihre Wahl gilt ab jetzt immer.',
+      new: 'Neuer Ordner „{name}“',
+      existing: 'Diesen Ordner nehmen',
+    },
     heavy: {
       title: '{formatted} Dateien ins Projekt kopieren?',
       folder: '„{name}“ mit allen Ordnern darin, zusammen {size}.',
@@ -472,10 +481,12 @@ export const fileServer: typeof en.fileServer = {
   },
   outdated: {
     line: '{count, plural, one {Auf dem Büroserver liegt ein neuerer Stand von {name}.} other {Auf dem Büroserver liegen neuere Stände von # Kopien.}}',
+    lineNext: 'Auf dem Büroserver liegt {next}, der nächste Index von {name}.',
     open: 'Aktualisieren',
     title: 'Kopien aktualisieren',
     description: 'Die bisherigen Stände bleiben als Fassungen im Projekt. Auf dem Server ändert sich nichts.',
     next: 'Aus {name} wird {next}',
+    both: '{name} bekommt den geänderten Stand, dann wird daraus {next}',
     from: 'vom {modified}',
     update: '{count, plural, one {# Kopie aktualisieren} other {# Kopien aktualisieren}}',
     done: '{count, plural, one {# Kopie ist aktualisiert.} other {# Kopien sind aktualisiert.}}',
