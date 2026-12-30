@@ -71,10 +71,8 @@ export interface KeepRunView {
 export interface KeepPlan {
   files: number
   bytes: number
-  /** In the project already, as they are on the server. */
   alreadyThere: number
   unopened: number
-  /** False where the folder holds more than was counted. */
   complete: boolean
   most: number
 }

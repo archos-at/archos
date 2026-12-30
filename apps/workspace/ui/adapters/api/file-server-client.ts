@@ -147,7 +147,6 @@ export const listKeepRuns = (projectId: string): Promise<{ runs: KeepRunView[] }
 
 export const startKeepRun = (projectId: string, asked: StartKeepRun): Promise<KeepRunView> => read(keepRunsPath(projectId), { method: 'POST', body: asked })
 
-/** The run as it is now, with what became of its files after the first `after`. */
 export const readKeepRun = (projectId: string, runId: string, after: number): Promise<KeepRunView> => read(`${keepRunsPath(projectId, runId)}?${new URLSearchParams({ after: String(after) }).toString()}`)
 
 export const continueKeepRun = (projectId: string, runId: string, asked: ContinueKeepRun): Promise<KeepRunView> => read(`${keepRunsPath(projectId, runId)}/continue`, { method: 'POST', body: asked })

@@ -175,7 +175,6 @@ export async function stopKeepRun(session: AuthorizedSession, projectId: string,
   return keepRunView(stopped ?? (await ownRun(session, projectId, runId)))
 }
 
-/** Puts an ended copy away. What it copied stays in the project. */
 export async function forgetRun(session: AuthorizedSession, projectId: string, runId: string): Promise<void> {
   const run = await ownRun(session, projectId, runId)
   if (!(await forgetKeepRun(ownerIn(session, projectId), run.id))) throw new ConflictError('This copy is still running. Stop it first.', { reason: 'busy' })

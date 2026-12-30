@@ -274,7 +274,6 @@ export async function keepServerFiles(session: AuthorizedSession, projectId: str
   return { files: await inPool([...new Set(paths)], AT_ONCE, (path) => keepOne(keeping, path)) }
 }
 
-/** Copies one file after another for a run nobody waits for: rights, links and places are looked at once for all it is asked for. */
 export async function keeperOf(session: AuthorizedSession, projectId: string, folderId: string | null | undefined): Promise<(path: string, sameName: KeepRequest['sameName']) => Promise<KeptFile>> {
   await requireMounted(session, projectId)
   await requireFolderWrite(session, projectId, [folderId ?? null])

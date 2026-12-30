@@ -19,7 +19,6 @@ import { useTellCopied } from './use-tell-copied'
 
 const CHOICES = ['replace', 'keep_both'] as const
 
-/** A copy so big that its size is said first. */
 export interface HeavyCopy {
   files: number
   bytes: number
