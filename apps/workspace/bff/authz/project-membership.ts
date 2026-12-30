@@ -77,7 +77,7 @@ export async function userHoldsProjectPermission(
   targetUserId: string,
   permission: ProjectPermission
 ): Promise<boolean> {
-  return holdsProjectPermission(session, projectId, targetUserId, permission, false)
+  return holdsProjectPermission(session, projectId, targetUserId, permission, {})
 }
 
 export async function userHoldsProjectPermissionStrict(
@@ -86,7 +86,16 @@ export async function userHoldsProjectPermissionStrict(
   targetUserId: string,
   permission: ProjectPermission
 ): Promise<boolean> {
-  return holdsProjectPermission(session, projectId, targetUserId, permission, true)
+  return holdsProjectPermission(session, projectId, targetUserId, permission, { strict: true })
+}
+
+/** Whether a role of theirs opens the project, which a closed project does not need to be read. */
+export async function roleOpensProjectStrict(
+  session: Pick<AuthorizedSession, 'organizationId'>,
+  projectId: string,
+  targetUserId: string
+): Promise<boolean> {
+  return holdsProjectPermission(session, projectId, targetUserId, 'project:view', { strict: true, byRoleOnly: true })
 }
 
 async function holdsProjectPermission(
@@ -94,7 +103,7 @@ async function holdsProjectPermission(
   projectId: string,
   targetUserId: string,
   permission: ProjectPermission,
-  strict: boolean
+  { strict = false, byRoleOnly = false }: { strict?: boolean; byRoleOnly?: boolean }
 ): Promise<boolean> {
   const membership = strict
     ? await lookupSubjectMembership(session.organizationId, targetUserId)
@@ -105,7 +114,7 @@ async function holdsProjectPermission(
   if (!project || project.organizationId !== session.organizationId || project.deletedAt) return false
   if (isProjectClosed(project)) {
     if (!CLOSED_PROJECT_KEEPS.has(permission)) return false
-    if (CLOSED_PROJECT_OPEN_TO_ORGANIZATION.has(permission)) return true
+    if (!byRoleOnly && CLOSED_PROJECT_OPEN_TO_ORGANIZATION.has(permission)) return true
   }
 
   if (await rolesHoldPermission(session.organizationId, membership.roles, ORG_PERMISSIONS.projectsAdminister, { strict })) {

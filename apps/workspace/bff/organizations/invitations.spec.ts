@@ -14,7 +14,17 @@ const getOrgSettings = vi.hoisted(() => vi.fn())
 vi.mock('./service', () => ({ getOrgSettings }))
 vi.mock('@/i18n/server', () => ({ getLocale: async () => 'de' }))
 
+const members = vi.hoisted(() => ({ MEMBER_MANAGERS: ['project:manage'], requireMayGiveProjectRole: vi.fn() }))
+vi.mock('@/lib/projects/members-service', () => members)
+const projects = vi.hoisted(() => ({ listProjects: vi.fn(), projectsHolding: vi.fn() }))
+vi.mock('@/lib/projects/service', () => projects)
+const projectNames = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/projects/repository', () => ({ listProjectNamesInOrg: projectNames }))
+const waiting = vi.hoisted(() => ({ listInvitedProjects: vi.fn(), saveInvitedProject: vi.fn() }))
+vi.mock('./invitation-projects-repository', () => waiting)
+
 import { inviteToOrganization, listInvitations } from './invitations'
+import { ForbiddenError } from '@/lib/api/errors'
 import { inviteSchema } from './invitation-wire'
 
 const session = (permissions: string[]) =>
@@ -25,6 +35,8 @@ const page = <T>(data: T[]) => ({ data, autoPagination: async () => data })
 const invitation = (id: string, state = 'pending') => ({
   id, email: `${id}@office.example`, state, roleSlug: 'member', expiresAt: new Date('2027-01-01T00:00:00Z'),
 })
+const HANG = { id: '3f0c1f5e-7a3b-4f0e-9c55-0d8f6a1b2c3d', name: 'Haus am Hang' }
+const AS_CONTRIBUTOR = { id: HANG.id, roleSlug: 'project-contributor' } as const
 const MARIA = { email: 'maria@office.example', roleSlug: 'member' }
 
 beforeEach(() => {
@@ -33,6 +45,12 @@ beforeEach(() => {
   workos.listInvitations.mockResolvedValue(page([]))
   workos.sendInvitation.mockResolvedValue(invitation('inv_1'))
   getOrgSettings.mockResolvedValue({ defaultLocale: null })
+  members.requireMayGiveProjectRole.mockResolvedValue(undefined)
+  projects.listProjects.mockResolvedValue([])
+  projectNames.mockResolvedValue(new Map([[HANG.id, HANG.name]]))
+  projects.projectsHolding.mockResolvedValue([])
+  waiting.listInvitedProjects.mockResolvedValue([])
+  waiting.saveInvitedProject.mockResolvedValue(undefined)
   roles.mockResolvedValue([
     { slug: 'member', name: 'Member', permissions: ['org:projects:create'] },
     { slug: 'admin', name: 'Admin', permissions: ['org:projects:create', 'org:settings:manage'] },
@@ -82,7 +100,66 @@ describe('inviting a colleague to the office', () => {
     expect(listed.roles.map(({ slug }) => slug)).toEqual(['member'])
   })
 
-  it('takes an address with spaces and capitals, and a member unless told otherwise', () => {
-    expect(inviteSchema.parse({ email: ' Maria@Office.example ' })).toEqual({ email: 'maria@office.example', roleSlug: 'member' })
+  it('names only the projects the reader may see, and offers those they may add people to', async () => {
+    workos.listInvitations.mockResolvedValue(page([invitation('open')]))
+    projects.listProjects.mockResolvedValue([HANG, { id: 'p_read', name: 'Read only' }])
+    projects.projectsHolding.mockResolvedValue([HANG])
+    waiting.listInvitedProjects.mockResolvedValue([
+      { invitationId: 'open', projectId: HANG.id, roleSlug: 'project-editor' },
+      { invitationId: 'open', projectId: 'p_hidden', roleSlug: 'project-editor' },
+      { invitationId: 'another', projectId: HANG.id, roleSlug: 'project-editor' },
+    ])
+    const listed = await listInvitations(MANAGER)
+    expect(listed.invitations[0]!.projects).toEqual([{ ...HANG, roleSlug: 'project-editor' }])
+    expect(listed.projects).toEqual([HANG])
+  })
+
+  it('takes an address with spaces and capitals', () => {
+    expect(inviteSchema.parse({ email: ' Maria@Office.example ' })).toEqual({ email: 'maria@office.example' })
+  })
+})
+
+describe('inviting a colleague to a project', () => {
+  const row = { organizationId: 'org_1', projectId: HANG.id, roleSlug: 'project-contributor', invitedBy: 'user_1' }
+
+  it('keeps the project with the invitation it sent', async () => {
+    const sent = await inviteToOrganization(MANAGER, { ...MARIA, project: AS_CONTRIBUTOR }, request)
+    expect(waiting.saveInvitedProject).toHaveBeenCalledWith({ ...row, invitationId: 'inv_1' })
+    expect(sent.projects).toEqual([{ ...HANG, roleSlug: 'project-contributor' }])
+  })
+
+  it('adds the project to an invitation that is already open, without a second mail', async () => {
+    workos.listInvitations.mockResolvedValue(page([invitation('maria')]))
+    await inviteToOrganization(MANAGER, { ...MARIA, project: AS_CONTRIBUTOR }, request)
+    expect(waiting.saveInvitedProject).toHaveBeenCalledWith({ ...row, invitationId: 'maria' })
+    expect(workos.sendInvitation).not.toHaveBeenCalled()
+  })
+
+  it('sends nothing when the project role is not theirs to give', async () => {
+    members.requireMayGiveProjectRole.mockRejectedValue(new ForbiddenError())
+    await expect(inviteToOrganization(MANAGER, { ...MARIA, project: AS_CONTRIBUTOR }, request)).rejects.toMatchObject({ status: 403 })
+    expect(workos.sendInvitation).not.toHaveBeenCalled()
+  })
+
+  it('leaves an open invitation as it is when it carries another role in the office', async () => {
+    roles.mockResolvedValue([{ slug: 'member', name: 'Member', permissions: [] }, { slug: 'org-billing-admin', name: 'Budgets', permissions: [] }])
+    workos.listInvitations.mockResolvedValue(page([invitation('maria')]))
+    const asBudgets = { email: MARIA.email, roleSlug: 'org-billing-admin', project: AS_CONTRIBUTOR }
+    await expect(inviteToOrganization(MANAGER, asBudgets, request)).rejects.toMatchObject({ details: { reason: 'invited-with-another-role' } })
+    expect(waiting.saveInvitedProject).not.toHaveBeenCalled()
+    expect((await inviteToOrganization(MANAGER, { email: MARIA.email, project: AS_CONTRIBUTOR }, request)).projects).toHaveLength(1)
+  })
+
+  it('keeps nothing when the project cannot be named', async () => {
+    projectNames.mockRejectedValue(new Error('database down'))
+    workos.listInvitations.mockResolvedValue(page([invitation('maria')]))
+    await expect(inviteToOrganization(MANAGER, { ...MARIA, project: AS_CONTRIBUTOR }, request)).rejects.toThrow('database down')
+    expect(waiting.saveInvitedProject).not.toHaveBeenCalled()
+  })
+
+  it('answers without the project when the mail went out but the project could not be kept', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    waiting.saveInvitedProject.mockRejectedValue(new Error('database down'))
+    expect((await inviteToOrganization(MANAGER, { ...MARIA, project: AS_CONTRIBUTOR }, request)).projects).toEqual([])
   })
 })

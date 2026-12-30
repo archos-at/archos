@@ -99,6 +99,10 @@ export const AUDIT_SCHEMAS = /** @type {const} */ ({
     targets: [{ type: 'organization' }],
     metadata: { invitationId: 'string', role: 'string' },
   },
+  'project.invitation.added': {
+    targets: [{ type: 'project' }],
+    metadata: { invitationId: 'string', roleSlug: 'string' },
+  },
   'org.role.created': {
     targets: [{ type: 'organization' }],
     metadata: { role: 'string', permissions: 'string' },

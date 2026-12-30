@@ -16,7 +16,10 @@ vi.mock('@/lib/events/bus', () => ({
   publishToUsers: vi.fn().mockResolvedValue(undefined),
 }))
 
-vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
+vi.mock('@/lib/authz/projects', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/authz/projects')>()),
+  requireProjectAccess: vi.fn(),
+}))
 vi.mock('@/lib/projects/member-change-lock', () => ({
   withProjectMembersLock: (_org: string, _project: string, work: () => Promise<unknown>) => work(),
 }))

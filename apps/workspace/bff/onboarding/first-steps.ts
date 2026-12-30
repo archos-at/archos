@@ -5,6 +5,7 @@ import { activeMembersHolding } from '@/lib/organizations/members-holding'
 import { organizationHasProject } from '@/lib/projects/repository'
 import { listProjects } from '@/lib/projects/service'
 import { resolvePeople } from '@/lib/sharing/directory'
+import { joinInvitedProjects } from './invited-projects'
 
 export interface FirstSteps {
   canCreate: boolean
@@ -32,6 +33,7 @@ async function whoAddsToProjects(organizationId: string): Promise<string[]> {
 export async function firstStepsFor(session: AuthorizedSession): Promise<FirstSteps | null> {
   if ((await listProjects(session)).length > 0) return null
   const { organizationId } = session
+  if ((await joinInvitedProjects(session)).length > 0) return null
   return {
     canCreate: hasPermission(session, ORG_PERMISSIONS.projectsCreate),
     canInvite: hasPermission(session, ORG_PERMISSIONS.membersManage),

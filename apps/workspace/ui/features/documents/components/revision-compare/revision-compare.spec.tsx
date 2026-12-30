@@ -859,3 +859,36 @@ describe('RevisionCompare: openings named on a plan, and what moved', () => {
     expect(row).toHaveAttribute('aria-pressed', 'false')
   })
 })
+
+describe('RevisionCompare: from change to change', () => {
+  const overlays = [region({ label: 'Wand' }), region({ page: 2, label: 'Treppe' })]
+  const current = (): string | null | undefined =>
+    within(screen.getByTestId('compare-changes')).queryByRole('button', { current: true })?.textContent
+
+  it('steps with J and K, turning to the page of each change', async () => {
+    await open(setup(2, 2), { overlays })
+    const dialog = screen.getByTestId('revision-compare')
+    fireEvent.keyDown(dialog, { key: 'j' })
+    expect(current()).toContain('Wand')
+    fireEvent.keyDown(dialog, { key: 'j' })
+    expect(current()).toContain('Treppe')
+    expect(screen.getByTestId('compare-page-of')).toHaveTextContent('Page 2 of 2')
+    fireEvent.keyDown(dialog, { key: 'k' })
+    expect(current()).toContain('Wand')
+    expect(screen.getByTestId('compare-page-of')).toHaveTextContent('Page 1 of 2')
+  })
+
+  it('steps with the two buttons over the list, which one change alone does not need', async () => {
+    await open(setup(2, 2), { overlays })
+    fireEvent.click(screen.getByTestId('compare-change-next'))
+    fireEvent.click(screen.getByTestId('compare-change-next'))
+    expect(current()).toContain('Treppe')
+    fireEvent.click(screen.getByTestId('compare-change-previous'))
+    expect(current()).toContain('Wand')
+  })
+
+  it('leaves the buttons out for a single change', async () => {
+    await open(setup(2, 2), { overlays: overlays.slice(0, 1) })
+    expect(screen.queryByTestId('compare-change-next')).not.toBeInTheDocument()
+  })
+})
