@@ -3812,6 +3812,54 @@
       "de": [
         "Wie funktioniert das in der App"
       ]
+    },
+    "file-run-start#server": {
+      "en": [
+        "copy a whole folder from the office's server into the project"
+      ],
+      "de": [
+        "einen ganzen Ordner vom Server des Büros ins Projekt kopieren"
+      ]
+    },
+    "file-run-get#server": {
+      "en": [
+        "status of the copy from the office's server"
+      ],
+      "de": [
+        "Stand der Kopie vom Server des Büros"
+      ]
+    },
+    "file-run-get#server-list": {
+      "en": [
+        "list my copies from the office's server"
+      ],
+      "de": [
+        "meine Kopien vom Server des Büros auflisten"
+      ]
+    },
+    "file-run-get#server-plan": {
+      "en": [
+        "how many files would copying this server folder bring"
+      ],
+      "de": [
+        "wie viele Dateien brächte das Kopieren dieses Serverordners"
+      ]
+    },
+    "file-run-change#continue-server": {
+      "en": [
+        "go on with the stopped copy from the office's server"
+      ],
+      "de": [
+        "die angehaltene Kopie vom Server des Büros fortsetzen"
+      ]
+    },
+    "file-run-change#stop-server": {
+      "en": [
+        "stop the copy from the office's server"
+      ],
+      "de": [
+        "das Kopieren vom Server des Büros stoppen"
+      ]
     }
   },
   "persons": {

@@ -1,12 +1,18 @@
 import { z } from 'zod'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { disconnectQuerySchema, invitationParams, keepRequestSchema, linkFolderRequestSchema, linkRequestSchema, saveRequestSchema, serverPathSchema } from '@/lib/file-server/wire'
+import { continueKeepRunSchema, keepPlanQuery, keepRunQuery, startKeepRunSchema } from '@/lib/file-server/keep-runs/types'
 import type { AgentOperation } from '../operation'
 
 const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
 const serverParams = z.object({ serverId: z.guid().describe('The file server’s id (a UUID), from organization-get `view: file-servers`.') })
 
 const invitationIdParams = invitationParams.extend({ invitationId: invitationParams.shape.invitationId.describe('The link’s id, from `invitations` of organization-get `view: file-servers`.') })
+
+const keepRunParams = projectParams.extend({ runId: z.guid().describe('The run’s `id`, as file-run-start `kind: server` answered it.') })
+
+const listFirst = (files: string): string =>
+  `that would be ${files} files at once, and only the person says what their project holds. Show them the list first, grouped, each file with its reason, and what is missing, broken or doubtful. After their yes, send this again with "confirmed": true.`
 
 const PROJECT = '0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11'
 const SERVER = '6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b'
@@ -36,12 +42,107 @@ export const fileServerOperations = [
       const files = await manyInOneGo(session, String(params?.id), paths)
       return files === null
         ? null
-        : `that would be ${files} files at once, and only the person says what their project holds. Show them the list first, grouped, each file with its reason, and what is missing, broken or doubtful. After their yes, send this again with "confirmed": true.`
+        : listFirst(String(files))
     },
     links: 'document',
     feature: FEATURE_FLAGS.fileServer,
     examples: [{ params: { id: PROJECT }, body: { paths: [SECTION] } }],
     load: () => import('@/app/api/projects/[id]/server-files/keep/route'),
+  },
+  {
+    name: 'server-files-keep-run-start',
+    domain: 'documents',
+    summary: 'Copy a whole folder, or many files, of the office’s server into the project',
+    description:
+      'Copies `paths` (up to 5000 `/server/…` files), or every file of one `folder` and the folders in it that the project does not have as it is now. The ' +
+      'server’s side works through them, also when nobody waits. Look at file-run-get `kind: server-plan` first and tell the person how many files and how much that is. ' +
+      'More than ten, or a folder: only after their yes, with `confirmed: true`. Offers, price lists, contracts, fees, wages and personnel files only when they ask for those very files. ' +
+      'Without `folderId` each goes where its folder on the server matches. Answers at once with the run; follow it with file-run-get `kind: server`. Needs project:documents:write.',
+    method: 'POST',
+    path: '/api/projects/[id]/server-files/keep-runs',
+    params: projectParams,
+    body: startKeepRunSchema.safeExtend({ confirmed: z.literal(true).optional().describe('The person knows which files these are and how many, and said yes. For a folder and for more than ten files.') }),
+    needsYes: async (session, { params, body }) => {
+      const { paths, folder, confirmed } = body as { paths?: string[]; folder?: string; confirmed?: true }
+      if (confirmed) return null
+      if (folder) return listFirst(`all the files of “${folder}”, as many as file-run-get \`kind: server-plan\` counts,`)
+      const { manyInOneGo } = await import('@/lib/file-server/service')
+      const files = await manyInOneGo(session, String(params?.id), paths ?? [])
+      return files === null ? null : listFirst(String(files))
+    },
+    links: 'document',
+    feature: FEATURE_FLAGS.fileServer,
+    examples: [{ params: { id: PROJECT }, body: { folder: '/server/2024_017 Lindengasse/Statics', confirmed: true } }],
+    load: () => import('@/app/api/projects/[id]/server-files/keep-runs/route'),
+  },
+  {
+    name: 'server-files-keep-run-get',
+    domain: 'documents',
+    summary: 'Follow a copy of many server files into a project',
+    description:
+      'The run’s `status` (`copying`, `copied`, `stopped`, `failed`), how many of `total` are `done`, `counts` per outcome, and `files` with what became of each, from ' +
+      '`after` on. `problem` says why it stopped, or while `copying` that it waits for the server. `left` files can be tried with file-run-change `act: continue-server`. Only its starter reads it.',
+    method: 'GET',
+    path: '/api/projects/[id]/server-files/keep-runs/[runId]',
+    params: keepRunParams,
+    query: keepRunQuery,
+    feature: FEATURE_FLAGS.fileServer,
+    ownProjectOnly: true,
+    load: () => import('@/app/api/projects/[id]/server-files/keep-runs/[runId]/route'),
+  },
+  {
+    name: 'server-files-keep-runs-get',
+    domain: 'documents',
+    summary: 'List the person’s copies of many server files in a project',
+    description: 'The latest five that run or ended and were not put away, the newest first, each as file-run-get `kind: server` answers it but without its files.',
+    method: 'GET',
+    path: '/api/projects/[id]/server-files/keep-runs',
+    params: projectParams,
+    feature: FEATURE_FLAGS.fileServer,
+    ownProjectOnly: true,
+    load: () => import('@/app/api/projects/[id]/server-files/keep-runs/route'),
+  },
+  {
+    name: 'server-files-keep-plan',
+    domain: 'documents',
+    summary: 'Say how many files copying a whole server folder would bring into the project',
+    description:
+      'Counts the `files` in `folder` and below that the project does not have as they are now, their `bytes`, and those `alreadyThere`. Copies nothing. `complete: false`: ' +
+      'there are more than were counted. One copy takes at most `most`.',
+    method: 'GET',
+    path: '/api/projects/[id]/server-files/keep-plan',
+    params: projectParams,
+    query: keepPlanQuery,
+    feature: FEATURE_FLAGS.fileServer,
+    ownProjectOnly: true,
+    examples: [{ params: { id: PROJECT }, query: { folder: '/server/2024_017 Lindengasse/Statics' } }],
+    load: () => import('@/app/api/projects/[id]/server-files/keep-plan/route'),
+  },
+  {
+    name: 'server-files-keep-run-continue',
+    domain: 'documents',
+    summary: 'Go on with a copy of many server files that stopped, or settle its taken names',
+    description:
+      'Without `choices` it tries the files that were not reached or failed on the way. With `choices` it settles files that are `name_taken`: `replace` makes the file the next ' +
+      'version of the document of that name, `keep_both` files it under a free name, `skip` leaves it out. Answers at once with the run; follow it with file-run-get `kind: server`.',
+    method: 'POST',
+    path: '/api/projects/[id]/server-files/keep-runs/[runId]/continue',
+    params: keepRunParams,
+    body: continueKeepRunSchema,
+    feature: FEATURE_FLAGS.fileServer,
+    load: () => import('@/app/api/projects/[id]/server-files/keep-runs/[runId]/continue/route'),
+  },
+  {
+    name: 'server-files-keep-run-stop',
+    domain: 'documents',
+    summary: 'Stop a copy of many server files',
+    description: 'Copies nothing more. What was copied stays; document-update `act: bin` or file-run-start `kind: bin` takes it out. `act: continue-server` goes on. No body.',
+    method: 'POST',
+    path: '/api/projects/[id]/server-files/keep-runs/[runId]/stop',
+    params: keepRunParams,
+    feature: FEATURE_FLAGS.fileServer,
+    idempotent: true,
+    load: () => import('@/app/api/projects/[id]/server-files/keep-runs/[runId]/stop/route'),
   },
   {
     name: 'server-file-save',

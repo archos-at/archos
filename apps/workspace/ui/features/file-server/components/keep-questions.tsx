@@ -1,20 +1,24 @@
 'use client'
 
 import { useMemo, type JSX } from 'react'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { WhileOpen } from '@/components/ui/while-open'
 import { FolderCreateContext, FolderPickerSheet, NameConflictDialog, sortedFolderDestinations, useSaveFolders } from '@/features/documents'
-import { useTranslations } from '@/i18n'
+import { useNumberFormats } from '@/hooks/use-number-formats'
+import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
-import type { AskingKeep } from '../hooks/use-keep'
+import { formatBytes } from '@/lib/format'
+import type { AskingKeep, HeavyCopy } from '../hooks/use-keep'
 import { lastStep } from '../lib/address'
 import type { ChosenFolder } from '../lib/keeping'
 
-/** What copying may have to ask: into which folder, and what to do about a name that is taken. */
+/** What copying may have to ask: into which folder, whether so much is meant, and what to do about a name that is taken. */
 export function KeepQuestions({ projectId, asked }: { projectId: string; asked: AskingKeep }): JSX.Element {
   const t = useTranslations(fileServerCopy)
   return (
     <>
       <NameConflictDialog prompt={asked.conflicts} />
+      <WhileOpen value={asked.heavy}>{(copy, open) => <HeavyQuestion copy={copy} open={open} />}</WhileOpen>
       <WhileOpen value={asked.choosing}>
         {(entries, open) => (
           <FolderChoice
@@ -30,6 +34,26 @@ export function KeepQuestions({ projectId, asked }: { projectId: string; asked: 
         )}
       </WhileOpen>
     </>
+  )
+}
+
+function HeavyQuestion({ copy: { files, bytes, alreadyThere, folder, answer }, open }: { copy: HeavyCopy; open: boolean }): JSX.Element {
+  const t = useTranslations(fileServerCopy)
+  const { locale } = useLocale()
+  const { count } = useNumberFormats(locale)
+  const size = formatBytes(bytes, locale)
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={(next) => !next && answer(false)}
+      tone="default"
+      title={t('place.heavy.title', { formatted: count(files) })}
+      description={[folder ? t('place.heavy.folder', { name: lastStep(folder), size }) : t('place.heavy.files', { size }), alreadyThere > 0 && t('place.heavy.alreadyThere', { count: alreadyThere }), t('place.heavy.goesOn')].filter(Boolean).join(' ')}
+      confirmLabel={t('place.heavy.confirm')}
+      cancelLabel={t('place.cancel')}
+      onConfirm={() => answer(true)}
+      confirmTestId="heavy-copy-confirm"
+    />
   )
 }
 

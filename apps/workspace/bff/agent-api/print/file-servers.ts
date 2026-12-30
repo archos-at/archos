@@ -1,4 +1,4 @@
-import { at, column, dayColumn, list, namesOf, titled } from './layout'
+import { at, byteSize, column, counted, dayColumn, factLine, list, namesOf, titled, type Chosen } from './layout'
 import { recordsIn } from './table'
 
 const awaySince = (row: Readonly<Record<string, unknown>>) => (row.connected === true ? null : row.awaySince ?? row.lastSeenAt)
@@ -57,3 +57,30 @@ export const fileServers = list(
     ...(recordsIn(invitations).length > 0 ? { sections: [titled(recordsIn(invitations), INVITATION, 'open links to connect a server')] } : {}),
   }),
 )
+
+const COPY_FACTS = [column('status'), column('of folder', 'folder'), column('done'), column('of', 'total'), column('left to try', 'left'), column('problem')]
+const COPIED_FILE = [column('path'), column('outcome', 'status'), column('documentId'), column('problem'), column('filed in', 'filedIn', ({ filedIn }) => at(filedIn, 'path'))]
+
+export const serverCopies = list('runs', 'copies from the server', [column('id'), ...COPY_FACTS, dayColumn('started', 'startedAt')])
+
+export const serverCopy: Chosen = (body) =>
+  Array.isArray(body.files)
+    ? {
+        noun: 'files',
+        rows: recordsIn(body.files),
+        columns: COPIED_FILE,
+        facts: [`Copy ${String(body.id)} is ${String(body.status)}: ${String(body.done)} of ${String(body.total)} files done, ${String(body.left)} left to try${body.problem ? `, ${String(body.problem)}` : ''}.`, ...(factLine('Outcomes', counted(body.counts)).facts ?? [])],
+        aside: ['id', 'status', 'folder', 'folderId', 'done', 'total', 'left', 'problem', 'startedAt', 'counts'],
+      }
+    : null
+
+export const serverCopyPlan: Chosen = (body) =>
+  typeof body.files === 'number'
+    ? {
+        noun: 'files',
+        rows: [],
+        columns: [],
+        facts: [`${body.files} files to copy, ${byteSize(Number(body.bytes))}; ${String(body.alreadyThere)} are in the project already.${body.complete === false ? ' There are more than were counted.' : ''} One copy takes at most ${String(body.most)}.`],
+        aside: ['files', 'bytes', 'alreadyThere', 'unopened', 'complete', 'most'],
+      }
+    : null

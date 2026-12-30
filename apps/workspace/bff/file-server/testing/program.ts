@@ -159,7 +159,8 @@ export class FakeProgram {
       const all = this.inside(String(asked.folder), asked.path)
       const start = asked.path ? `${String(asked.path)}/` : ''
       const wantsFiles = asked.name_contains !== undefined
-      const files = all.filter(({ path }) => (wantsFiles ? path.toLowerCase().includes(String(asked.name_contains).toLowerCase()) : !path.slice(start.length).includes('/')))
+      const levels = Number(asked.depth ?? 1)
+      const files = all.filter(({ path }) => (wantsFiles ? path.toLowerCase().includes(String(asked.name_contains).toLowerCase()) : path.slice(start.length).split('/').length <= levels))
       const folders = wantsFiles ? [] : [...new Set(all.map(({ path }) => path.slice(start.length)).filter((path) => path.includes('/')).map((path) => path.split('/')[0]))]
       const entries = [
         ...folders.map((name) => ({ path: `${start}${name}`, kind: 'folder', files: all.filter(({ path }) => path.startsWith(`${start}${name}/`)).length, ...withId(`${start}${name}`) })),

@@ -8,7 +8,7 @@ import type { LinkedFolder } from '@/lib/file-server/wire'
 import { linkedFolder } from '../fixtures'
 import { FilesWithServer } from './files-with-server'
 
-const api = vi.hoisted(() => ({ listLinkedFolders: vi.fn(), askNewerOnServer: vi.fn(), fileIntoProject: vi.fn() }))
+const api = vi.hoisted(() => ({ listLinkedFolders: vi.fn(), askNewerOnServer: vi.fn(), fileIntoProject: vi.fn(), listKeepRuns: vi.fn(async () => ({ runs: [] })) }))
 vi.mock('@/adapters/api/file-server-client', () => api)
 vi.mock('../hooks/use-office-events', () => ({ useOfficeEvents: vi.fn() }))
 vi.mock('@/shared/context', () => ({

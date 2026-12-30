@@ -1,5 +1,6 @@
-import { ago, INVITATION, ARCHIVE_FOLDERS, folderToLink, linkedFolder, listing, MANY_FOLDERS, openInvitation, PLANS_PARTLY_FILED, PROJECT_FOLDERS, PROJECT_TOP, PROJECTS, serverFixture, serversFixture, SHARED_FOLDERS, updateFixture } from '@/features/file-server/fixtures'
+import { ago, INVITATION, ARCHIVE_FOLDERS, copyRun, folderToLink, linkedFolder, listing, MANY_FOLDERS, openInvitation, PLANS_PARTLY_FILED, PROJECT_FOLDERS, PROJECT_TOP, PROJECTS, serverFixture, serversFixture, SHARED_FOLDERS, updateFixture } from '@/features/file-server/fixtures'
 import { namedLike } from '@/features/file-server/lib/named-like'
+import type { KeepPlan, KeepRunView, StartKeepRun } from '@/lib/file-server/keep-runs/types'
 import type { FolderLink, LinkedAtOnce } from '@/lib/file-server/folder-links'
 import { DOCUMENT_BIN_RUNS_PATH } from '@/lib/projects/document-bin-runs/client'
 import type { DocumentBinRunView } from '@/lib/projects/document-bin-runs/types'
@@ -8,7 +9,7 @@ import type { FiledIn, FileServersView, FileServerView, FolderToLink, KeptFile, 
 
 export const OFFICE_STATES = ['none', 'connecting', 'code-error', 'no-download', 'only-line', 'connected', 'many', 'make-error', 'read', 'away', 'signed-off', 'folder-away', 'update-stuck', 'update-failed', 'update-by-hand', 'several', 'linked', 'open-links', 'no-projects', 'link-error', 'loading', 'error'] as const
 export const PROJECT_STATES = ['files', 'files-two', 'files-offer', 'files-asked', 'files-no-server', 'files-member', 'files-ask-member', 'files-away', 'files-missing', 'files-renamed', 'files-fresh', 'details'] as const
-export const FOLDER_STATES = ['folder', 'folder-reader', 'folder-loading', 'folder-empty', 'folder-server-away', 'folder-disk-away', 'folder-not-shared', 'folder-gone', 'folder-error', 'folder-unopened', 'folder-long', 'keep-some'] as const
+export const FOLDER_STATES = ['folder', 'folder-reader', 'folder-loading', 'folder-empty', 'folder-server-away', 'folder-disk-away', 'folder-not-shared', 'folder-gone', 'folder-error', 'folder-unopened', 'folder-long', 'folder-copying', 'folder-copy-waits', 'folder-copy-stopped', 'folder-copied', 'keep-some'] as const
 export const LINK_STATES = ['invited', 'invited-refused', 'invited-unread', 'invited-failed'] as const
 export const STATES = [...OFFICE_STATES, ...LINK_STATES, ...PROJECT_STATES, ...FOLDER_STATES] as const
 export type State = (typeof STATES)[number]
@@ -50,15 +51,29 @@ const linkedIn = (state: State): LinkedFolder[] => {
   return [linkedFolder()]
 }
 
+const OLD_PLANS = '/server/2024_017 Lindengasse/02 Pläne/_alt'
+const PLANS_COPIED = Array.from({ length: 2900 }, (_, at): KeptFile => ({ path: `${OLD_PLANS}/S-${at + 1}.pdf`, name: `S-${at + 1}.pdf`, status: 'kept', documentId: `document-${at}`, filedIn: { folderId: 'f-plans', path: '02 Pläne', isNew: false } }))
+const COPIED_EACH_SECOND = 40
+
+const copiesIn = (state: State): Office['copies'] => {
+  const run = (over: Partial<KeepRunView>) => [{ run: copyRun({ folder: OLD_PLANS, total: 200, ...over }), since: Date.now() }]
+  if (state === 'folder-copying') return run({ total: 604, files: PLANS_COPIED.slice(0, 180) })
+  if (state === 'folder-copy-waits') return run({ problem: 'server_away', files: PLANS_COPIED.slice(0, 17) })
+  if (state === 'folder-copy-stopped') return run({ status: 'stopped', problem: 'server_away', left: 183, files: PLANS_COPIED.slice(0, 17) })
+  if (state === 'folder-copied') return run({ status: 'copied', files: PLANS_COPIED.slice(0, 200) })
+  return []
+}
+
 interface Office {
   state: State
   office: FileServersView
   folders: LinkedFolder[]
   projects: { id: string; name: string }[]
+  copies: { run: KeepRunView; since: number }[]
   stagedAt: number
 }
 
-export const office: Office = { state: 'none', office: serversFixture(), folders: [], projects: [], stagedAt: 0 }
+export const office: Office = { state: 'none', office: serversFixture(), folders: [], projects: [], copies: [], stagedAt: 0 }
 
 export function stage(state: State): void {
   const view = serversFixture(...serversIn(state))
@@ -66,6 +81,7 @@ export function stage(state: State): void {
   office.office = { ...view, invitations: state === 'open-links' ? [openInvitation({ expiresAt: ago(-3 * 24) }), openInvitation({ id: 'b'.repeat(64), madeBy: 'Jakob Huber' })] : [], containerImage: state === 'no-download' ? null : view.containerImage, installers: state === 'no-download' ? [] : view.installers.map((one) => (state === 'only-line' ? { ...one, href: null } : one)) }
   office.projects = state === 'no-projects' ? [] : isBusyOffice(state) ? PROJECTS.slice(0, 3) : [...PROJECTS]
   office.folders = linkedIn(state)
+  office.copies = copiesIn(state)
   office.stagedAt = Date.now()
 }
 
@@ -182,6 +198,38 @@ function keep(paths: readonly string[], folderId?: string | null): Promise<Respo
   return later({ files }, 900)
 }
 
+function copyNow({ run, since }: Office['copies'][number]): KeepRunView {
+  if (run.status !== 'copying' || run.problem) return copyRun({ ...run, done: run.files.length })
+  const done = Math.min(run.total, run.files.length + Math.floor(((Date.now() - since) / 1000) * COPIED_EACH_SECOND))
+  return copyRun({ ...run, status: done === run.total ? 'copied' : 'copying', done, files: PLANS_COPIED.slice(0, done) })
+}
+
+function copies(method: string, asked: StartKeepRun): Response {
+  if (method === 'GET') return json({ runs: office.copies.map((one) => ({ ...copyNow(one), files: [] })) })
+  const copy = { run: copyRun({ id: `copy-${office.copies.length}`, folder: asked.folder ?? null, total: asked.paths?.length ?? HEAVY.files }), since: Date.now() }
+  office.copies = [copy, ...office.copies]
+  return json(copyNow(copy), 202)
+}
+
+function aCopy(id: string, act: string | undefined, method: string, after: number): Response {
+  const copy = office.copies.find(({ run }) => run.id === id)
+  if (!copy) return json({ error: 'Not found' }, 404)
+  if (method === 'DELETE') {
+    office.copies = office.copies.filter((one) => one !== copy)
+    return new Response(null, { status: 204 })
+  }
+  const now = copyNow(copy)
+  if (act === 'stop') copy.run = { ...now, status: 'stopped', problem: 'by_person', left: now.total - now.done }
+  if (act === 'continue') {
+    copy.run = { ...now, status: 'copying', problem: null, left: 0 }
+    copy.since = Date.now()
+  }
+  const run = copyNow(copy)
+  return json(act ? run : { ...run, files: run.files.slice(after) })
+}
+
+const HEAVY: KeepPlan = { files: 592, bytes: 3_400_000_000, alreadyThere: 12, unopened: 0, complete: true, most: 5000 }
+const COPY = /^\/api\/projects\/[^/]+\/server-files\/keep-runs(?:\/([^/]+)(?:\/(stop|continue))?)?$/
 const SERVERS = /^\/api\/organization\/file-servers(?:\/([^/]+)(?:\/(folders|links))?)?$/
 const INVITATION_OF_OFFICE = /^\/api\/organization\/file-servers\/invitations\/([^/]+)$/
 const OF_PROJECT = /^\/api\/projects\/([^/]+)\/server-(folders|folders\/request|files\/browse|files\/keep|files\/destination|files\/newer|files\/content)$/
@@ -217,6 +265,10 @@ export function answer({ pathname, searchParams }: URL, method: string, body: un
     }
     return new Response(null, { status: 204 })
   }
+  const [copying, copyId, copyAct] = COPY.exec(pathname) ?? []
+  if (copyId) return aCopy(copyId, copyAct, method, Number(searchParams.get('after') ?? 0))
+  if (copying) return copies(method, body as StartKeepRun)
+  if (pathname.endsWith('/server-files/keep-plan')) return json(searchParams.get('folder')?.endsWith('_alt') ? HEAVY : { ...HEAVY, files: 34, bytes: 48_000_000, alreadyThere: 0 })
   const [, projectId, act] = OF_PROJECT.exec(pathname) ?? []
   if (!projectId) return answerDocument(pathname)
   if (act === 'folders') return method === 'GET' ? json({ folders: office.folders }) : link(projectId, method, body as LinkFolderRequest)
