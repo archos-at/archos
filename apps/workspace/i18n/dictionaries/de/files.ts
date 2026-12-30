@@ -1368,7 +1368,7 @@ export const files: typeof en.files = {
     someUploadsFailed:
       '{failed} von {total} Dokumenten konnten nicht hochgeladen werden. Erster Grund: {reason}',
     uploadingSkipped:
-      'Es werden {uploading} {fileLabel} hochgeladen, {skipped} übersprungen ({summary})',
+      '{skipped, plural, one {# Datei wurde} other {# Dateien wurden}} nicht hochgeladen: {summary}',
     quarantinedReplace:
       '„{name}“ würde eine Datei ersetzen, die zurückgehalten ist und in der Quarantäne auf ihre Prüfung wartet. Sobald jemand sie zulässt oder löscht, können Sie die neue hochladen.',
     nameTaken: 'Den Namen „{name}“ trägt schon ein anderes Dokument. Benennen Sie die Datei um und laden Sie sie erneut hoch.',
@@ -1379,8 +1379,6 @@ export const files: typeof en.files = {
       'Vom Server geladene Dateien können nicht erneut versucht werden. Bitte laden Sie die Datei erneut hoch.',
     imageVlmUnavailable:
       'Bilder können hier nicht hochgeladen werden: In dieser Umgebung ist keine Bilderkennung eingerichtet.',
-    fileSingular: 'Datei',
-    filePlural: 'Dateien',
   },
   brief: {
     scopeFolder: 'in diesem Ordner',
