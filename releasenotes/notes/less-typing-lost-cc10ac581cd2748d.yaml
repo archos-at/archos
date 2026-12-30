@@ -1,0 +1,20 @@
+---
+# area: projects
+# date: 2026-12-30
+improvements:
+  - >
+    The project switcher also finds a project by its street, town or client.
+    There and in the lists of people and files, the order of the words and the
+    spelling of umlauts no longer matter: "Muller Anna" finds Anna Müller.
+  - >
+    ARCHOS asks before it closes a window with text you have not saved, such as
+    a new project, a memory note or feedback.
+  - >
+    The project overview opens ready to type, and Enter opens the first match.
+  - >
+    Ctrl+Enter, or ⌘+Enter on a Mac, saves the text you are writing in a note, a
+    folder description or a decision.
+fixes:
+  - >
+    "New project" now opens on top. The project overview used to cover the
+    middle of the form.

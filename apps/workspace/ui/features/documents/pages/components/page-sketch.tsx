@@ -52,7 +52,7 @@ function SketchPad({ editor, open, upload }: { editor: Editor; open: OpenSketch;
   }
 
   const finish = async (): Promise<void> => {
-    if (!dirty) return onOpenChange(false)
+    if (!dirty) return void onOpenChange(false)
     if (!canvas.current) return
     setState('saving')
     try {

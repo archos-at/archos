@@ -141,7 +141,7 @@ export const nav = {
     recent: 'Recently opened',
     others: 'Other projects',
     matches: 'Matching projects',
-    noMatch: 'No running project has that name.',
+    noMatch: 'No running project matches.',
   },
   userMenu: {
     label: 'User menu for {name}',

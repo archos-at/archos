@@ -47,6 +47,7 @@ import { DEFAULT_PROJECT_MEMBER_ROLE, PROJECT_MEMBER_ROLES } from '@/lib/project
 import type { Member, ProjectRole } from './project-members-form/member-types'
 import { MemberSuggestField } from './project-members-form/member-suggest-field'
 import { RoleSelectField } from './project-members-form/role-select-field'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 interface ProjectMembersFormProps {
   projectId: string
@@ -265,10 +266,7 @@ export function ProjectMembersForm({
     setStranger(null)
   }
 
-  const filteredMembers = members.filter((member) => {
-    const haystack = `${member.name} ${member.email ?? ''}`.toLowerCase()
-    return haystack.includes(query.toLowerCase())
-  })
+  const filteredMembers = members.filter((member) => matchesEveryWord([member.name, member.email], query))
 
   const activeCount = members.filter((member) => member.role || member.officeAccess).length
 

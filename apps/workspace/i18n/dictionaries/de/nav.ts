@@ -143,7 +143,7 @@ export const nav: typeof en.nav = {
     recent: 'Zuletzt geöffnet',
     others: 'Weitere Projekte',
     matches: 'Passende Projekte',
-    noMatch: 'Kein laufendes Projekt heißt so.',
+    noMatch: 'Kein laufendes Projekt passt dazu.',
   },
   userMenu: {
     label: 'Benutzermenü für {name}',

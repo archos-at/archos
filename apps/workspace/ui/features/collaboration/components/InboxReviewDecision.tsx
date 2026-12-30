@@ -270,6 +270,7 @@ export function InboxReviewDecision({ item, reviewClient }: InboxReviewDecisionP
             autoFocus
             rows={2}
             onChange={(event) => setReviewComment(event.target.value)}
+            onCommit={reviewComment.trim() === '' || reviewBusy ? undefined : () => void sendReview()}
           />
           <div className="flex items-center justify-end gap-1.5">
             <Button

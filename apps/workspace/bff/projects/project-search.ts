@@ -1,4 +1,5 @@
 import type { Project } from '@/lib/db/schema/projects'
+import { projectSiteAddress } from './site-address'
 
 export type SearchableProject = Pick<Project, 'name'> & Partial<Pick<Project, 'profile' | 'profileDisplay'>>
 
@@ -22,13 +23,10 @@ export function projectSearchText(project: SearchableProject): string {
     project.name,
     display?.summary,
     ...(display?.keyFacts ?? []).map((fact) => fact.value),
+    project.profile && projectSiteAddress({ profile: project.profile }),
     ...factTexts(project),
   ]
     .filter((part): part is string => typeof part === 'string' && part.length > 0)
     .join('\n')
     .toLowerCase()
-}
-
-export function searchTokens(query: string): string[] {
-  return query.toLowerCase().split(/\s+/).filter(Boolean)
 }

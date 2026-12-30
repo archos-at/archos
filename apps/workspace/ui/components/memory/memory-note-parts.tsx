@@ -1,6 +1,6 @@
 'use client'
 
-import type { ComponentProps, JSX, ReactNode } from 'react'
+import { useState, type ComponentProps, type JSX, type KeyboardEvent, type ReactNode } from 'react'
 import { Pin, type LucideIcon } from 'lucide-react'
 import { PresentChips } from '@/components/motion/presence-list'
 import { Arrival } from '@/components/motion/height-arrival'
@@ -9,6 +9,7 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { Item, ItemActions, ItemContent, ItemList } from '@/components/ui/item'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
+import { useUnsavedEditGuard } from '@/components/ui/unsaved-edit-confirm'
 import { cn } from '@/lib/utils'
 
 export function MemoryNoteItem({ className, ...props }: ComponentProps<typeof Item>): JSX.Element {
@@ -35,6 +36,19 @@ export function MemoryNoteText({
       <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
     </p>
   )
+}
+
+/** Escape leaves a note at once, unless words would go with it. */
+export function useNoteEscape(dirty: boolean, onCancel: () => void): { onKeyDown: (event: KeyboardEvent) => void; question: JSX.Element } {
+  const guard = useUnsavedEditGuard({ dirty, onOpenChange: onCancel })
+  return {
+    onKeyDown: (event) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      guard.onOpenChange(false)
+    },
+    question: guard.question,
+  }
 }
 
 export interface MemoryNoteEditorProps {
@@ -65,6 +79,8 @@ export function MemoryNoteEditor({
   maxLength,
 }: MemoryNoteEditorProps): JSX.Element {
   const errorId = `${id}-error`
+  const [opened] = useState(value)
+  const escape = useNoteEscape(value.trim() !== opened.trim(), onCancel)
   return (
     <div className="space-y-2">
       <Field>
@@ -73,12 +89,8 @@ export function MemoryNoteEditor({
           id={id}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              event.preventDefault()
-              onCancel()
-            }
-          }}
+          onKeyDown={escape.onKeyDown}
+          onCommit={busy || value.trim() === '' ? undefined : onSave}
           rows={2}
           maxLength={maxLength}
           aria-invalid={error ? true : undefined}
@@ -101,6 +113,7 @@ export function MemoryNoteEditor({
           {cancelLabel}
         </Button>
       </div>
+      {escape.question}
     </div>
   )
 }

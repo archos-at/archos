@@ -22,6 +22,7 @@ import { ApiRequestError } from '@/adapters/api/api-error'
 import { useTranslations } from '@/i18n'
 import { mailTopicsCopy } from '@/i18n/namespaces/mail-topics'
 import type { ProjectTopicCreateInput, ProjectTopicsView, ProjectTopicView, TopicLabelView } from '@/lib/project-topics/project-topics-wire'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 export interface TopicChipsClient {
   list(projectId: string): Promise<ProjectTopicsView>
@@ -112,7 +113,7 @@ export function TopicChips({ projectId, topics, target, canEdit, onChanged, clie
   const taken = new Set(topics.map((topic) => topic.id))
   const wanted = query.trim()
   const choices = (book?.topics ?? []).filter(
-    (topic) => !taken.has(topic.id) && (wanted === '' || topic.name.toLowerCase().includes(wanted.toLowerCase()) || topic.tags.some((tag) => sameName(tag, wanted))),
+    (topic) => !taken.has(topic.id) && (matchesEveryWord([topic.name], wanted) || topic.tags.some((tag) => sameName(tag, wanted))),
   )
   const mayCreate = wanted !== '' && !(book?.topics ?? []).some((topic) => sameName(topic.name, wanted))
 

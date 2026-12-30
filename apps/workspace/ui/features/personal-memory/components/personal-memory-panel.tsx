@@ -21,6 +21,7 @@ import {
   MemoryNoteEditor,
   MemoryNoteItem,
   MemoryNoteText,
+  useNoteEscape,
 } from '@/components/memory/memory-note-parts'
 import { TopicFolders } from '@/components/memory/topic-folders'
 import { TopicPicker } from '@/components/memory/topic-picker'
@@ -118,6 +119,8 @@ export function PersonalMemoryPanel(): JSX.Element {
     setAddContent('')
     setAddTopic(null)
   }
+
+  const addEscape = useNoteEscape(addContent.trim() !== '', closeAdd)
 
   const submitAdd = async (): Promise<void> => {
     const content = addContent.trim()
@@ -328,12 +331,8 @@ export function PersonalMemoryPanel(): JSX.Element {
                   id="personal-memory-add-content"
                   value={addContent}
                   onChange={(event) => setAddContent(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Escape') {
-                      event.preventDefault()
-                      closeAdd()
-                    }
-                  }}
+                  onKeyDown={addEscape.onKeyDown}
+                  onCommit={addBusy ? undefined : () => void submitAdd()}
                   placeholder={t('addPlaceholder')}
                   maxLength={PERSONAL_MEMORY_MAX_CONTENT_CHARS}
                   rows={2}
@@ -358,6 +357,7 @@ export function PersonalMemoryPanel(): JSX.Element {
                   {t('addSubmit')}
                 </Button>
               </div>
+              {addEscape.question}
             </RaisedCardBody>
           </RaisedCard>
         )}

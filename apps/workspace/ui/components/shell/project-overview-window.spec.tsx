@@ -173,6 +173,14 @@ describe('the project overview is a window of the shell, as search is', () => {
     expect(await screen.findByTestId('create-project-form')).toBeInTheDocument()
   })
 
+  test('asked for a new project, the form stands above the list, not under it', async () => {
+    render(shell())
+    act(() => openProjectOverview({ create: true }))
+    const form = await screen.findByTestId('create-project-form')
+    const list = screen.getByTestId('project-overview-window')
+    expect(list.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   test('closing it on its own page goes to where the app opens', async () => {
     pathname = '/app/projects'
     render(shell())

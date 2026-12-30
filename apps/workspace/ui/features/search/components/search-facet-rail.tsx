@@ -14,6 +14,7 @@ import { useStandingFacets, type StandingFacet } from '../hooks/use-standing-fac
 import { isFacetActive } from '../lib/search-facets'
 import type { SearchUrlState } from '../lib/search-url'
 import { FacetFind, FacetOption, QuietLine, RailAction, RailSection } from './search-atoms'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 const FACET_PREVIEW = 6
 
@@ -61,11 +62,8 @@ function FacetGroup({
   const [expanded, setExpanded] = useState(false)
   const [find, setFind] = useState('')
   const active = (facet: StandingFacet): boolean => isFacetActive(state, dimension, facet.value)
-  const needle = find.trim().toLocaleLowerCase()
   const shown = expanded
-    ? needle === ''
-      ? values
-      : values.filter((facet) => active(facet) || labels.facetValue(dimension, facet).toLocaleLowerCase().includes(needle))
+    ? values.filter((facet) => active(facet) || matchesEveryWord([labels.facetValue(dimension, facet)], find))
     : values.filter((facet, index) => index < FACET_PREVIEW || active(facet))
   const title = t(dimension)
   return (

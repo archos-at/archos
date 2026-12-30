@@ -24,6 +24,7 @@ import { useTranslations } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { deleteTaskTemplate, editTaskTemplate } from '@/adapters/api/jobs-client'
 import { TEMPLATE_CATEGORIES, type TaskTemplateView, type TemplateCategory } from '@/lib/task-templates/wire'
+import { useTypedTextGuard } from '@/components/ui/unsaved-edit-confirm'
 
 interface OfficeTemplateMenuProps {
   projectId: string
@@ -146,83 +147,88 @@ function EditTemplateDialog({
     }
   }
 
+  const guard = useTypedTextGuard((next) => !next && onClose())
+
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="sm:max-w-lg" data-testid="template-edit-dialog">
-        <DialogHeader className="text-left">
-          <DialogTitle>{t('recommended.manage.editTitle')}</DialogTitle>
-          <DialogDescription>{t('recommended.manage.editDescription')}</DialogDescription>
-        </DialogHeader>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault()
-            void save()
-          }}
-        >
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="template-edit-name">{t('recommended.manage.name')}</FieldLabel>
-              <Input
-                id="template-edit-name"
-                value={name}
-                maxLength={200}
-                required
-                onChange={(event) => setName(event.target.value)}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="template-edit-description">{t('recommended.manage.description')}</FieldLabel>
-              <Textarea
-                id="template-edit-description"
-                rows={3}
-                maxLength={400}
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="template-edit-prompt">{t('recommended.manage.prompt')}</FieldLabel>
-              <Textarea
-                id="template-edit-prompt"
-                rows={6}
-                maxLength={8000}
-                required
-                value={prompt}
-                onChange={(event) => setPrompt(event.target.value)}
-              />
-            </Field>
-            <Field>
-              <FieldLabel>{t('recommended.manage.category')}</FieldLabel>
-              <Select value={category} onValueChange={(value) => setCategory(value as TemplateCategory)}>
-                <SelectTrigger className="w-full" aria-label={t('recommended.manage.category')}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {TEMPLATE_CATEGORIES.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {t(`recommended.category.${value}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-          </FieldGroup>
-          <DialogFooter className="mt-6">
-            <Button type="button" variant="secondary" onClick={onClose} data-testid="template-edit-cancel">
-              {t('recommended.manage.cancel')}
-            </Button>
-            <BusyButton
-              type="submit"
-              busy={saving}
-              busyLabel={t('recommended.manage.saving')}
-              disabled={name.trim() === '' || prompt.trim() === ''}
-              data-testid="template-edit-save"
-            >
-              {t('recommended.manage.save')}
-            </BusyButton>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={open} onOpenChange={guard.onOpenChange}>
+        <DialogContent className="sm:max-w-lg" onInputCapture={guard.onInputCapture} data-testid="template-edit-dialog">
+          <DialogHeader className="text-left">
+            <DialogTitle>{t('recommended.manage.editTitle')}</DialogTitle>
+            <DialogDescription>{t('recommended.manage.editDescription')}</DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              void save()
+            }}
+          >
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="template-edit-name">{t('recommended.manage.name')}</FieldLabel>
+                <Input
+                  id="template-edit-name"
+                  value={name}
+                  maxLength={200}
+                  required
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="template-edit-description">{t('recommended.manage.description')}</FieldLabel>
+                <Textarea
+                  id="template-edit-description"
+                  rows={3}
+                  maxLength={400}
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="template-edit-prompt">{t('recommended.manage.prompt')}</FieldLabel>
+                <Textarea
+                  id="template-edit-prompt"
+                  rows={6}
+                  maxLength={8000}
+                  required
+                  value={prompt}
+                  onChange={(event) => setPrompt(event.target.value)}
+                />
+              </Field>
+              <Field>
+                <FieldLabel>{t('recommended.manage.category')}</FieldLabel>
+                <Select value={category} onValueChange={(value) => setCategory(value as TemplateCategory)}>
+                  <SelectTrigger className="w-full" aria-label={t('recommended.manage.category')}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {TEMPLATE_CATEGORIES.map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {t(`recommended.category.${value}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            </FieldGroup>
+            <DialogFooter className="mt-6">
+              <Button type="button" variant="secondary" onClick={onClose} data-testid="template-edit-cancel">
+                {t('recommended.manage.cancel')}
+              </Button>
+              <BusyButton
+                type="submit"
+                busy={saving}
+                busyLabel={t('recommended.manage.saving')}
+                disabled={name.trim() === '' || prompt.trim() === ''}
+                data-testid="template-edit-save"
+              >
+                {t('recommended.manage.save')}
+              </BusyButton>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      {guard.question}
+    </>
   )
 }

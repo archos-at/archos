@@ -135,6 +135,11 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed, besideOf
         <div role="row">
           <div role="gridcell" className="flex min-w-0 flex-1 items-center gap-1.5">
             <span className="min-w-0 flex-1 truncate">{project.name}</span>
+            {sections.kind === 'search' && !quiet && project.place && (
+              <span className="text-muted-foreground max-w-[40%] shrink-0 truncate text-xs">
+                {project.place}
+              </span>
+            )}
             {quiet && project.status && (
               <span className="text-muted-foreground shrink-0 text-xs group-hover:hidden group-data-[selected=true]:hidden pointer-coarse:inline">
                 {tProjects(`card.status.${project.status}`)}
