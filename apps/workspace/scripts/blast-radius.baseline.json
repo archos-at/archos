@@ -887,6 +887,7 @@
   "bff/search/facets-repository.ts": 355,
   "bff/search/facets.ts": 354,
   "bff/search/filter-values.ts": 438,
+  "bff/search/name-match.ts": 974,
   "bff/search/query-syntax.ts": 935,
   "bff/search/refresh-rows.ts": 352,
   "bff/search/replaced-facts.ts": 354,
