@@ -1,10 +1,12 @@
-import { ago, INVITATION, ARCHIVE_FOLDERS, folderToLink, linkedFolder, listing, MANY_FOLDERS, openInvitation, PLANS_PARTLY_FILED, PROJECT_FOLDERS, PROJECT_TOP, PROJECTS, serverFixture, serversFixture, SHARED_FOLDERS } from '@/features/file-server/fixtures'
+import { ago, INVITATION, ARCHIVE_FOLDERS, folderToLink, linkedFolder, listing, MANY_FOLDERS, openInvitation, PLANS_PARTLY_FILED, PROJECT_FOLDERS, PROJECT_TOP, PROJECTS, serverFixture, serversFixture, SHARED_FOLDERS, updateFixture } from '@/features/file-server/fixtures'
 import { namedLike } from '@/features/file-server/lib/named-like'
 import type { FolderLink, LinkedAtOnce } from '@/lib/file-server/folder-links'
-import { answerDocument, contentOnServer, onDay } from './project-files'
-import type { FileServersView, FileServerView, FolderToLink, KeptFile, LinkedFolder, LinkFolderRequest } from '@/lib/file-server/wire'
+import { DOCUMENT_BIN_RUNS_PATH } from '@/lib/projects/document-bin-runs/client'
+import type { DocumentBinRunView } from '@/lib/projects/document-bin-runs/types'
+import { answerDocument, contentOnServer, FOLDERS, onDay } from './project-files'
+import type { FiledIn, FileServersView, FileServerView, FolderToLink, KeptFile, LinkedFolder, LinkFolderRequest, NewerOnServer } from '@/lib/file-server/wire'
 
-export const OFFICE_STATES = ['none', 'connecting', 'code-error', 'no-download', 'only-line', 'connected', 'many', 'make-error', 'read', 'away', 'signed-off', 'folder-away', 'several', 'linked', 'open-links', 'no-projects', 'link-error', 'loading', 'error'] as const
+export const OFFICE_STATES = ['none', 'connecting', 'code-error', 'no-download', 'only-line', 'connected', 'many', 'make-error', 'read', 'away', 'signed-off', 'folder-away', 'update-stuck', 'update-failed', 'update-by-hand', 'several', 'linked', 'open-links', 'no-projects', 'link-error', 'loading', 'error'] as const
 export const PROJECT_STATES = ['files', 'files-two', 'files-offer', 'files-no-server', 'files-member', 'files-ask-member', 'files-away', 'files-missing', 'files-renamed', 'files-fresh', 'details'] as const
 export const FOLDER_STATES = ['folder', 'folder-reader', 'folder-loading', 'folder-empty', 'folder-server-away', 'folder-disk-away', 'folder-not-shared', 'folder-gone', 'folder-error', 'folder-unopened', 'folder-long', 'keep-some'] as const
 export const LINK_STATES = ['invited', 'invited-refused', 'invited-unread', 'invited-failed'] as const
@@ -27,6 +29,9 @@ const serversIn = (state: State): FileServerView[] => {
   if (state === 'away') return [serverFixture({ connected: false, lastSeenAt: LAST_EVENING, links: [linkAt(0, 0)] })]
   if (state === 'signed-off') return [serverFixture({ connected: false, signedOff: true, lastSeenAt: LAST_EVENING, links: [linkAt(0, 0)] })]
   if (state === 'folder-away') return [serverFixture({ folders: [{ name: 'Projekte', saves: true, problem: null }, { name: 'Archiv', saves: false, problem: 'unreachable' }] })]
+  if (state === 'update-stuck') return [serverFixture({ update: updateFixture('stuck', { problem: 'update_failed', host: 'github.com' }) })]
+  if (state === 'update-failed') return [serverFixture({ update: updateFixture('failed') })]
+  if (state === 'update-by-hand') return [serverFixture({ platform: 'linux', update: updateFixture('by_hand') })]
   if (state === 'several') return [serverFixture(), archive]
   if (state === 'linked') return [serverFixture({ links: [linkAt(0, 0), { ...linkAt(1, 1), missing: true }, linkAt(2, 2)] })]
   return [serverFixture()]
@@ -143,30 +148,43 @@ const LONG = Array.from({ length: 460 }, (_, at) => ({
   modified: ago(at * 20),
 }))
 
-function browse({ path, name_contains: words, offset = 0, limit = 200 }: { path: string; name_contains?: string; offset?: number; limit?: number }): Response | Promise<Response> {
+function browse({ path, name_contains: words, depth = 1, offset = 0, limit = 200 }: { path: string; name_contains?: string; depth?: number; offset?: number; limit?: number }): Response | Promise<Response> {
   if (office.state === 'folder-loading') return never()
   if (office.state === 'folder-error') return json({ error: 'Internal error' }, 500)
   if (office.state === 'folder-gone') return refusal('folder_gone', 404)
   if (office.state === 'folder-empty') return json(listing([]))
-  const all = office.state === 'folder-long' ? LONG : path.endsWith('02 Pläne') ? PLANS_PARTLY_FILED : path.endsWith('2024_017 Lindengasse') ? PROJECT_TOP : []
+  const all = office.state === 'folder-long' ? LONG : path.endsWith('02 Pläne') ? PLANS_PARTLY_FILED : path.endsWith('2024_017 Lindengasse') ? PROJECT_TOP : depth > 1 ? LONG.slice(0, 34).map((one) => ({ ...one, path: `${path}/${one.path.split('/').at(-1)}` })) : []
   const found = words ? (namedLike(listing([...PROJECT_TOP, ...PLANS_PARTLY_FILED]), words)?.entries ?? []) : all
   const next = offset + limit < found.length ? offset + limit : null
   const unopened = office.state === 'folder-unopened' ? [`${path}/05 Honorar`] : undefined
   return later(listing(found.slice(offset, offset + limit), { total: found.length, next_offset: next, complete: next === null, unopened }), 150)
 }
 
-function keep(paths: readonly string[]): Promise<Response> {
+const destinationOf = (folder: string): FiledIn => {
+  const name = folder.split('/').at(-1) ?? ''
+  const known = FOLDERS.find((one) => one.name === name.replace(/^\d+ /, ''))
+  return known ? { folderId: known.id, path: known.name, isNew: false } : folder.split('/').length > 3 ? { folderId: null, path: name, isNew: true } : { folderId: null, path: '', isNew: false }
+}
+
+const newer = (): NewerOnServer[] => [
+  ...PLANS_PARTLY_FILED.flatMap(({ path, modified = '', in_project: copy }) => (copy?.newer ? [{ documentId: copy.document_id, name: path.split('/').at(-1) ?? path, path, modified, isNextIndex: false }] : [])),
+  { documentId: 'document-1', name: 'EP_Grundriss_EG_1-100_Index-C.pdf', path: '/server/2024_017 Lindengasse/02 Pläne/EP_Grundriss_EG_1-100_Index-D.pdf', modified: ago(20), isNextIndex: true },
+]
+
+const binRun = (documentIds: string[]): Partial<DocumentBinRunView> => ({ id: 'bin-run', status: 'binned', total: documentIds.length, done: documentIds.length, binned: documentIds, refused: [], restored: [], restoreFailed: [], restorableUntil: null, subpages: 0, folders: { binned: [], refused: [], restored: [], restoreFailed: [] } })
+
+function keep(paths: readonly string[], folderId?: string | null): Promise<Response> {
   const files = paths.map((path, at): KeptFile => {
     const name = path.split('/').at(-1) ?? path
-    if (office.state === 'keep-some' && at % 3 === 2) return { path, status: 'failed', documentId: null, name, reason: 'too large' }
-    return { path, status: office.state === 'keep-some' && at % 3 === 1 ? 'new_version' : 'kept', documentId: `document-${at}`, name }
+    if (office.state === 'keep-some' && at % 3 === 2) return { path, status: 'failed', documentId: null, name, reason: 'too large', problem: 'too_large' }
+    return { path, status: office.state === 'keep-some' && at % 3 === 1 ? 'new_version' : 'kept', documentId: `document-${at}`, name, ...(folderId === undefined ? { filedIn: { ...destinationOf(path.slice(0, path.lastIndexOf('/'))), folderId: 'f-new' } } : {}) }
   })
   return later({ files }, 900)
 }
 
 const SERVERS = /^\/api\/organization\/file-servers(?:\/([^/]+)(?:\/(folders|links))?)?$/
 const INVITATION_OF_OFFICE = /^\/api\/organization\/file-servers\/invitations\/([^/]+)$/
-const OF_PROJECT = /^\/api\/projects\/([^/]+)\/server-(folders|folders\/request|files\/browse|files\/keep|files\/content)$/
+const OF_PROJECT = /^\/api\/projects\/([^/]+)\/server-(folders|folders\/request|files\/browse|files\/keep|files\/destination|files\/newer|files\/content)$/
 
 function invitation(): Response {
   if (office.state === 'invited-refused') return json({ error: 'Used up' }, 401)
@@ -175,6 +193,7 @@ function invitation(): Response {
 }
 
 export function answer({ pathname, searchParams }: URL, method: string, body: unknown): Response | Promise<Response> | null {
+  if (pathname === DOCUMENT_BIN_RUNS_PATH) return json(binRun((body as { documentIds: string[] }).documentIds))
   if (pathname === '/api/file-server/invitation') return invitation()
   if (pathname === '/api/projects') return method === 'POST' ? makeProject((body as { name: string }).name) : json(office.projects)
   const [, withdrawn] = INVITATION_OF_OFFICE.exec(pathname) ?? []
@@ -199,6 +218,8 @@ export function answer({ pathname, searchParams }: URL, method: string, body: un
   if (act === 'folders') return method === 'GET' ? json({ folders: office.folders }) : link(projectId, method, body as LinkFolderRequest)
   if (act === 'folders/request') return json({ asked: true })
   if (act === 'files/browse') return browse(body as Parameters<typeof browse>[0])
-  if (act === 'files/keep') return keep((body as { paths: string[] }).paths)
+  if (act === 'files/keep') return keep((body as { paths: string[] }).paths, (body as { folderId?: string | null }).folderId)
+  if (act === 'files/destination') return json(destinationOf(searchParams.get('folder') ?? ''))
+  if (act === 'files/newer') return json({ documents: newer() })
   return contentOnServer(searchParams.get('path') ?? '')
 }

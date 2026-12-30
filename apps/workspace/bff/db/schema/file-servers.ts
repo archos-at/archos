@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { bigint, boolean, check, foreignKey, index, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import type { CallError, FileServerPlatform, FileServerTool, ReadingProgress, SharedFolder } from '@/lib/file-server/wire'
+import type { CallError, FileServerPlatform, FileServerTool, ReadingProgress, ReportedUpdate, SharedFolder } from '@/lib/file-server/wire'
 import { documents } from './documents'
 import { projects } from './projects'
 
@@ -31,6 +31,7 @@ export const fileServers = pgTable(
     credentialHash: text('credential_hash'),
     folders: jsonb('folders').$type<SharedFolder[]>().notNull(),
     reading: jsonb('reading').$type<ReadingProgress>(),
+    reportedUpdate: jsonb('reported_update').$type<ReportedUpdate>(),
     connectedBy: text('connected_by').notNull(),
     connectedAt: at('connected_at').notNull().defaultNow(),
     lastSeenAt: at('last_seen_at').notNull().defaultNow(),

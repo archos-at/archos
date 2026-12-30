@@ -1,0 +1,31 @@
+/**
+ * @vitest-environment node
+ */
+import { describe, expect, it } from 'vitest'
+
+import { folderNamed, wayInProject } from './filing-place'
+
+const named = (...names: string[]) => names.map((name) => ({ name }))
+const folder = (id: string, name: string, parentId: string | null = null, path = name) => ({ id, name, parentId, path, access: 'write' as const })
+
+describe('the folder of a project that a folder of the server means', () => {
+  it.each([
+    ['Pläne', ['Pläne', '02 Pläne'], 'Pläne'],
+    ['pläne', ['PLÄNE'], 'PLÄNE'],
+    ['Pläne', ['01 Fotos', '02 Pläne'], '02 Pläne'],
+    ['02_Pläne', ['Fotos', 'Pläne'], 'Pläne'],
+    ['Pläne', ['02 Pläne', '05 Pläne'], null],
+    ['01 Pläne', ['02 Pläne'], null],
+    ['Pläne', ['Planliste'], null],
+    ['2024', ['2025', '20'], null],
+  ])('„%s“ among %j is %j', (step, among, expected) => {
+    expect(folderNamed(step, named(...among))?.name ?? null).toBe(expected)
+  })
+
+  it('goes down step by step and names what is missing', () => {
+    const folders = [folder('plans', '02 Pläne'), folder('statics', 'Statik', 'plans', '02 Pläne/Statik'), folder('other', 'Statik')]
+    expect(wayInProject(['Pläne', 'Statik'], folders)).toEqual({ base: folders[1], missing: [] })
+    expect(wayInProject(['Pläne', 'Statik', 'Decken', 'EG'], folders)).toEqual({ base: folders[1], missing: ['Decken', 'EG'] })
+    expect(wayInProject(['Fotos'], folders)).toEqual({ base: null, missing: ['Fotos'] })
+  })
+})

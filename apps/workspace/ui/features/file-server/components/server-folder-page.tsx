@@ -18,12 +18,12 @@ import { LoadMore } from '@/components/ui/load-more'
 import { SearchField } from '@/components/ui/search-field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { WhileOpen } from '@/components/ui/while-open'
-import { locusOfAddress, NameConflictDialog, TOOL_ROW_SEARCH_CLASS, usePhoneLayout } from '@/features/documents'
+import { locusOfAddress, TOOL_ROW_SEARCH_CLASS, usePhoneLayout } from '@/features/documents'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { KEEP_PATHS, type LinkedFolder } from '@/lib/file-server/wire'
+import { KEEP_IN_ONE_GO, type LinkedFolder } from '@/lib/file-server/wire'
 import { formatMomentNamingToday } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { askHref } from '@/shared/navigation/ask-href'
@@ -38,6 +38,8 @@ import { readAhead } from '../lib/listings'
 import { isAway, linkOf, troubleOf, type ServerPlace } from '../lib/place'
 import { opensHere, stepsAround } from '../lib/shown'
 import { FileElsewhere } from './file-elsewhere'
+import { GoesInto } from './goes-into'
+import { KeepQuestions } from './keep-questions'
 import { ProgramFile } from './program-file'
 import { ServerEntries } from './server-entries'
 import { ServerFileViewer } from './server-file-viewer'
@@ -57,7 +59,7 @@ export function ServerFolderPage({ projectId, place }: ServerFolderPageProps): J
   return (
     <div className="relative flex h-full min-h-0 flex-col" data-testid="server-place">
       <OpenFolder key={steps.folder} projectId={projectId} steps={steps} link={linkOf(steps.folder, folders)} keeping={place.mayKeep ? keeping : null} />
-      <NameConflictDialog prompt={keeping.conflicts} />
+      <KeepQuestions projectId={projectId} asked={keeping} />
     </div>
   )
 }
@@ -161,8 +163,9 @@ function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.E
     setQuery(next)
     setSelected(new Set())
   }
+  const chosen = (data?.entries ?? []).filter((entry) => selected.has(entry.path))
   const keepSelected = async (): Promise<void> => {
-    await keeping?.keep((data?.entries ?? []).filter((entry) => selected.has(entry.path)))
+    await keeping?.keep(chosen)
     setSelected(new Set())
   }
   const inFolder = stepsBelowMount(path).join('/')
@@ -245,8 +248,11 @@ function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.E
                 <p role="status" className="text-sm font-medium whitespace-nowrap tabular-nums">
                   {t('place.selected', { count: selected.size })}
                 </p>
-                {selected.size >= KEEP_PATHS && <p className="text-meta text-muted-foreground">{t('place.selectionMost', { count: KEEP_PATHS })}</p>}
+                {selected.size >= KEEP_IN_ONE_GO ? <p className="text-meta text-muted-foreground">{t('place.selectionMost', { count: KEEP_IN_ONE_GO })}</p> : <GoesInto projectId={projectId} paths={chosen.map((entry) => entry.path)} />}
               </div>
+              <Button type="button" variant="ghost" size="sm" className="max-md:hidden" disabled={keeping.running.size > 0} onClick={() => keeping.chooseFor(chosen)} data-attr="server-selection-choose" data-testid="server-selection-choose">
+                {t('place.otherFolder')}
+              </Button>
               <BusyButton type="button" size="sm" icon={<FolderInput aria-hidden />} busy={keeping.running.size > 0} busyLabel={t('place.keeping')} onClick={() => void keepSelected()} data-attr="server-selection-keep" data-testid="server-selection-keep">
                 {t('place.keep')}
               </BusyButton>

@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils'
 import { minutesLeft, readingPercent, readingStage, type ReadingSeen } from '../lib/reading'
 import { DisconnectDialog } from './disconnect-dialog'
 import { RemoveServerDialog } from './remove-server-dialog'
+import { UpdateLine } from './update-line'
 
 export interface ServerCardProps {
   server: FileServerView
@@ -47,6 +48,7 @@ export function ServerCard({ server, onConnect, onDisconnected, onRemoved }: Ser
           {connected ? (
             <>
               <Facts server={server} />
+              <UpdateLine update={server.update} onDownload={onConnect} />
               {folders.length === 0 ? (
                 <p className="text-meta text-pretty">{t('server.chooseFolders')}</p>
               ) : (
@@ -108,7 +110,7 @@ function TimeLeft({ waiting }: { waiting: number }): JSX.Element | null {
   )
 }
 
-function Facts({ server: { folders, reading, version } }: { server: FileServerView }): JSX.Element {
+function Facts({ server: { folders, reading, version, update } }: { server: FileServerView }): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { count } = useNumberFormats(useLocale().locale)
   const stage = readingStage(reading)
@@ -123,7 +125,7 @@ function Facts({ server: { folders, reading, version } }: { server: FileServerVi
           {read}
         </span>
         {CLAUSE_JOIN}
-        {t('server.version', { version })}
+        {t(update?.state === 'current' ? 'update.current' : 'server.version', { version })}
       </p>
       {reading && stage === 'done' && reading.withoutText > 0 && (
         <p className="text-meta text-muted-foreground text-pretty tabular-nums" data-testid="file-server-scans">

@@ -127,10 +127,9 @@ export async function leave(server: FileServer, request: Request): Promise<void>
   })
 }
 
-const sameJson = (one: unknown, other: unknown): boolean => JSON.stringify(one) === JSON.stringify(other)
-
 async function tellWhatChanged(before: FileServer, after: FileServer, now: Date): Promise<void> {
-  if (!isConnected(before, now) || before.version !== after.version || !sameJson(before.folders, after.folders)) await tellOffice(after.organizationId)
+  const shows = ({ version, folders, reportedUpdate }: FileServer) => JSON.stringify([version, folders, reportedUpdate])
+  if (!isConnected(before, now) || shows(before) !== shows(after)) await tellOffice(after.organizationId)
   if (!isConnected(before, now)) await outageOver(after)
   await tellWhenReadThrough(before, after, now)
 }

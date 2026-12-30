@@ -27,7 +27,7 @@ import { toast } from 'sonner'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import type { FolderLink } from '@/lib/file-server/folder-links'
 import type { FileServersView } from '@/lib/file-server/wire'
-import { ago, ARCHIVE_FOLDERS, folderToLink, MANY_FOLDERS, openInvitation, PROJECT_FOLDERS, PROJECTS, serverFixture, serversFixture, SHARED_FOLDERS } from '../fixtures'
+import { ago, ARCHIVE_FOLDERS, folderToLink, MANY_FOLDERS, openInvitation, PROJECT_FOLDERS, PROJECTS, serverFixture, serversFixture, SHARED_FOLDERS, updateFixture } from '../fixtures'
 import { OfficeFileServers } from './office-file-servers'
 
 const linked = { folder: PROJECT_FOLDERS[0].folder, projectId: PROJECTS[0].id, projectName: PROJECTS[0].name, missing: false }
@@ -257,6 +257,31 @@ describe('a connected server', () => {
     expect(screen.getByTestId('file-server-reading')).toHaveTextContent('all 48,210 files read')
     expect(screen.getByTestId('file-server-scans')).toHaveTextContent('2,204 files have no readable text')
     expect(screen.getByTestId('file-server')).not.toHaveTextContent('You need not wait.')
+  })
+
+  it('says whether its program is up to date, and nothing where nobody knows', () => {
+    show(serversFixture(serverFixture(), serverFixture({ id: 'server-2', update: null })))
+    const [known, unknown] = screen.getAllByTestId('file-server')
+    expect(known).toHaveTextContent('Version 0.1.0.148, up to date')
+    expect(unknown).not.toHaveTextContent('up to date')
+    expect(screen.queryByTestId('file-server-update')).toBeNull()
+  })
+
+  it.each([
+    [updateFixture('stuck', { problem: 'update_failed', host: 'downloads.example.com' }), /has not arrived.*keeps working.*port 443 to downloads\.example\.com/],
+    [updateFixture('stuck', { problem: 'update_untrusted' }), /arrived changed and was thrown away/],
+    [updateFixture('stuck', { problem: 'update_failed' }), /enough space/],
+    [updateFixture('failed'), /did not run on the server.*need not do anything/],
+  ])('says why an update is missing and what to do: $state $problem', (update, words) => {
+    show(serversFixture(serverFixture({ update })))
+    expect(screen.getByTestId('file-server-update')).toHaveTextContent(words)
+    expect(screen.queryByTestId('file-server-update-download')).toBeNull()
+  })
+
+  it('leads to the new version where the server does not fetch it by itself', async () => {
+    show(serversFixture(serverFixture({ update: updateFixture('by_hand') })))
+    await userEvent.click(screen.getByTestId('file-server-update-download'))
+    expect(await screen.findByRole('dialog')).toBeVisible()
   })
 
   it('says what to do when it shares nothing yet', () => {

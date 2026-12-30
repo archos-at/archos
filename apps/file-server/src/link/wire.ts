@@ -30,6 +30,9 @@ export const officeResponseSchema = z.object({ organizationName: officeName.refi
 export const connectResponseSchema = z.object({ token: z.string().min(20), organizationName: officeName.nullable() })
 
 export const syncFolderSchema = offeredFolderSchema.extend({ problem: z.string().max(80).nullable() })
+export const UPDATE_STATES = ['coming', 'stuck', 'failed', 'by_hand'] as const
+export const reportedUpdateSchema = z.object({ version: z.string(), state: z.enum(UPDATE_STATES), problem: z.string().max(80).nullable(), host: z.string().max(255).nullable() })
+export type ReportedUpdate = z.infer<typeof reportedUpdateSchema>
 export const syncRequestSchema = z.object({
   protocol: z.literal(PROTOCOL),
   version: z.string(),
@@ -38,6 +41,7 @@ export const syncRequestSchema = z.object({
   workingOn: z.array(z.string()),
   folders: z.array(syncFolderSchema),
   reading: readingSchema.nullable(),
+  update: reportedUpdateSchema.nullable(),
 })
 export type SyncRequest = z.infer<typeof syncRequestSchema>
 

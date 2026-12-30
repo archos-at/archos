@@ -4,6 +4,7 @@ import type {
   FileServerCode,
   FileServerInvitation,
   FileServersView,
+  FiledIn,
   FolderRequest,
   FoldersToLink,
   InProject,
@@ -116,6 +117,9 @@ export const listServerFiles = (projectId: string, { path, nameContains, limit =
     },
   })
 
+export const listServerFilesBelow = (projectId: string, path: string): Promise<ServerListing> =>
+  read(`${projectPath(projectId)}/server-files/browse`, { method: 'POST', body: { how: 'list', path, limit: PAGE, depth: BELOW } })
+
 /** One file as the server has it now, or null where it lies no more. */
 export async function findServerFile(projectId: string, path: string, signal?: AbortSignal): Promise<ServerEntry | null> {
   const cut = path.lastIndexOf('/')
@@ -136,6 +140,9 @@ export async function copyOfServerFile(projectId: string, path: string, signal?:
 
 export const fileIntoProject = (projectId: string, keep: KeepRequest): Promise<KeptFiles> =>
   read(`${projectPath(projectId)}/server-files/keep`, { method: 'POST', body: keep })
+
+export const askFilingPlace = (projectId: string, folder: string, signal?: AbortSignal): Promise<FiledIn> =>
+  read(`${projectPath(projectId)}/server-files/destination?${new URLSearchParams({ folder }).toString()}`, { signal })
 
 export const askNewerOnServer = (projectId: string, signal?: AbortSignal): Promise<{ documents: NewerOnServer[] }> =>
   read(`${projectPath(projectId)}/server-files/newer`, { method: 'POST', signal })

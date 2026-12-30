@@ -17,6 +17,7 @@ export async function assertUploadTypeAllowed(
   const ext = uploadExtensionOf(filename)
   if (!ext || !allowed.includes(ext)) {
     throw new BadRequestError(`File type "${ext || 'unknown'}" is not permitted`, {
+      reason: 'file_type',
       extension: ext || null,
       accepted: allowed,
     })

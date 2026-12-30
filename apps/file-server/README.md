@@ -41,7 +41,7 @@ Changes take effect within seconds. The service is started anew only when the fo
 
 ## Update
 
-The workspace offers a version; the program takes it only if it is later, the release is signed by a key pinned in `contracts/file-server-release.json` and the file has the hash the release names. The installed program supervises: it starts the new version beside the old one and goes back if that one does not reach the workspace within ten minutes or ends three times. A version that failed is left alone for a week. The signature and the hash are checked again at every start, by the installed program with the keys it was built with: after a key is rotated, an office that is to follow runs the installer once.
+The workspace offers a version; the program takes it only if it is later, the release is signed by a key pinned in `contracts/file-server-release.json` and the file has the hash the release names. The installed program supervises: it starts the new version beside the old one and goes back if that one does not reach the workspace within ten minutes or ends three times. A version that failed is left alone for a week. How it stands with the offered version goes to the workspace with every sync, and the server's card shows it. The signature and the hash are checked again at every start, by the installed program with the keys it was built with: after a key is rotated, an office that is to follow runs the installer once.
 
 ## Remove
 

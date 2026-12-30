@@ -10,7 +10,7 @@ import { getAccessibleDocument } from '@/lib/documents/access'
 import { memberReader } from '@/lib/documents/document-reader'
 import { NameConflictError } from '@/lib/documents/name-conflict'
 import type { NameConflict } from '@/lib/documents/name-conflict-wire'
-import { findProjectDocumentsByFilenames } from '@/lib/documents/repository'
+import { findProjectDocumentsByContent, findProjectDocumentsByFilenames } from '@/lib/documents/repository'
 import { uploadDocument, type UploadConflictPolicy, type UploadDocumentResult } from '@/lib/documents/shelf-upload'
 import { assertUploadTypeAllowed } from '@/lib/documents/upload-type'
 import { recordServerFileAccess } from '@/lib/download-log/service'
@@ -20,15 +20,16 @@ import { getEffectiveMaxUploadBytes } from '@/lib/storage/upload-limit'
 import { inPool } from '@/lib/utils/in-pool'
 import { maxIfcBytesFrom } from '@/shared/config/request-body-limit'
 import { forgetSent } from './ask'
-import { badQuestion, unknownPlace } from './errors'
-import { askIn, followingFolders } from './follow-folder'
+import { badQuestion, reasonOf, unknownPlace } from './errors'
+import { filingPlaces, type FilingPlaces } from './filing-place'
+import { askIn, followingFolders, FolderMoved } from './follow-folder'
 import { keptBefore, noteSeen, pathKeyOf, recordKept, releaseHold, renewHold, takeHold } from './kept-repository'
 import { keepTopic, wake } from './live'
-import { folded, joined, lastNameOf, mountPath, parentOf, spelled, type MountPlace } from './mount'
+import { folded, joined, lastNameOf, mountPath, parentOf, placeOf, spelled, type MountPlace } from './mount'
 import { asLogged, requireMounted, requireReachable, type Mounted } from './reach'
 import { isAsKept } from './standing'
 import { fetchFile, fileAt, type SentFile } from './transfer'
-import { FILE_SERVER_LIMITS, type KeepRequest, type KeptFile, type KeptFiles, type KeptStatus, type ToolResult } from './wire'
+import { FILE_SERVER_LIMITS, type FiledIn, type KeepRequest, type KeptFile, type KeptFiles, type KeptStatus, type ToolResult } from './wire'
 
 const AT_ONCE = 4
 const HOLD_MS = 20_000
@@ -41,7 +42,8 @@ type Listing = ToolResult<'list'>['entries']
 interface Keeping {
   session: AuthorizedSession
   projectId: string
-  folderId: string | null
+  folderId: string | null | undefined
+  places: FilingPlaces
   documentId: string | null
   sameName: KeepRequest['sameName']
   request: Request
@@ -66,6 +68,7 @@ function listingOf({ session, request, listings }: Keeping, { mounted, below }: 
     .then(({ result }) => result.entries)
     .catch((error: unknown) => {
       if (error instanceof ApiError) return []
+      listings.delete(key)
       throw error
     })
   listings.set(key, asked)
@@ -104,12 +107,16 @@ async function stillThere(keeping: Keeping, earlier: readonly FileServerKeptFile
   return null
 }
 
-async function sameFileInProject({ session, projectId }: Keeping, sent: SentFile): Promise<{ id: string; filename: string } | null> {
-  const found = await findProjectDocumentsByFilenames(projectId, session.organizationId, [sent.name], {
-    hiddenFolderIds: await getHiddenFolderIds(session, projectId),
-    reader: memberReader(session.userId),
-  })
-  return found.find(({ contentHash }) => contentHash === contentHashOf(sent.sha256)) ?? null
+type SameContent = Pick<Document, 'id' | 'filename'>
+
+async function sameContentInProject({ session, projectId }: Keeping, sent: SentFile): Promise<{ named: SameContent | null; otherwise: SameContent | null }> {
+  const options = { hiddenFolderIds: await getHiddenFolderIds(session, projectId), reader: memberReader(session.userId) }
+  const hash = contentHashOf(sent.sha256)
+  const [named, alike] = await Promise.all([
+    findProjectDocumentsByFilenames(projectId, session.organizationId, [sent.name], options),
+    findProjectDocumentsByContent(projectId, session.organizationId, hash, options),
+  ])
+  return { named: named.find(({ contentHash }) => contentHash === hash) ?? null, otherwise: alike[0] ?? null }
 }
 
 /** The next index of a sheet has a name of its own and keeps it, as a sheet uploaded by hand does. */
@@ -131,18 +138,20 @@ function upload({ session, projectId, request }: Keeping, sent: SentFile, to: De
   return uploadDocument(session, { projectId, file, originPath: sent.folderPath, priority: 'interactive', ...to }, request)
 }
 
-type Filed = { result: UploadDocumentResult; reason?: string } | { conflict: NameConflict }
+type Filed = { result: UploadDocumentResult; filedIn?: FiledIn; reason?: string } | { conflict: NameConflict }
 
-async function fileNew(keeping: Keeping, sent: SentFile, uploadKey: string): Promise<Filed> {
-  const { folderId, sameName } = keeping
-  if (sameName === 'replace') return { result: await upload(keeping, sent, { folderId, uploadKey, onConflict: 'replace' }) }
+async function fileNew(keeping: Keeping, place: MountPlace<Mounted>, sent: SentFile, uploadKey: string): Promise<Filed> {
+  const { sameName } = keeping
+  const filedIn = keeping.folderId === undefined ? await keeping.places.open(place) : undefined
+  const folderId = filedIn ? filedIn.folderId : (keeping.folderId ?? null)
+  if (sameName === 'replace') return { filedIn, result: await upload(keeping, sent, { folderId, uploadKey, onConflict: 'replace' }) }
   try {
-    return { result: await upload(keeping, sent, { folderId, uploadKey, onConflict: 'refuse' }) }
+    return { filedIn, result: await upload(keeping, sent, { folderId, uploadKey, onConflict: 'refuse' }) }
   } catch (error) {
     if (!(error instanceof NameConflictError)) throw error
     if (sameName === 'ask') return { conflict: error.conflict }
     const result = await upload(keeping, sent, { folderId, uploadKey, onConflict: 'keep_both' })
-    return { result, reason: `Another file named “${sent.name}” with other content was already in this folder, so this one is named “${result.filename}”. Both are there.` }
+    return { filedIn, result, reason: `Another file named “${sent.name}” with other content was already in this folder, so this one is named “${result.filename}”. Both are there.` }
   }
 }
 
@@ -150,6 +159,7 @@ async function fileNew(keeping: Keeping, sent: SentFile, uploadKey: string): Pro
 async function stillLinked({ session, projectId }: Keeping, { mounted, below }: MountPlace<Mounted>): Promise<MountPlace<Mounted>> {
   const linked = await requireMounted(session, projectId)
   const same = linked.find(({ server, folder }) => server.id === mounted.server.id && folder === mounted.folder)
+  if (!same && linked.some(({ server, name }) => server.id === mounted.server.id && name === mounted.name)) throw new FolderMoved()
   if (!same) throw unknownPlace(mountPath(mounted.name, below), linked.map(({ name }) => name))
   return { mounted: same, below }
 }
@@ -195,16 +205,21 @@ async function keepHeld(keeping: Keeping, asked: MountPlace<Mounted>, pathKey: s
       await remember(result.documentId, result.versionId ?? null)
       return said(result.unchanged ? 'already_there' : 'new_version', result.documentId, result.filename)
     }
-    const same = await sameFileInProject(keeping, sent)
-    if (same) {
-      await remember(same.id, null)
-      return said('already_there', same.id, same.filename, 'The same file was already in the project.')
+    const { named, otherwise } = await sameContentInProject(keeping, sent)
+    if (named) {
+      await remember(named.id, null)
+      return said('already_there', named.id, named.filename, 'The same file was already in the project.')
     }
-    const filed = await fileNew(keeping, sent, `file-server:${pathKey}:${earlier[0]?.documentId ?? 'first'}`)
+    const filed = await fileNew(keeping, place, sent, `file-server:${pathKey}:${earlier[0]?.documentId ?? 'first'}`)
     if ('conflict' in filed) return { status: 'name_taken', documentId: null, name: sent.name, conflict: filed.conflict }
-    const { result, reason } = filed
+    const { result, filedIn, reason } = filed
     await remember(result.documentId, result.versionId ?? null)
-    return said(result.unchanged ? 'already_there' : result.replaced ? 'new_version' : 'kept', result.documentId, result.filename, reason)
+    if (result.unchanged || result.replaced) return said(result.unchanged ? 'already_there' : 'new_version', result.documentId, result.filename, reason)
+    return {
+      ...said('kept', result.documentId, result.filename, reason),
+      ...(filedIn ? { filedIn } : {}),
+      ...(otherwise ? { sameAs: { documentId: otherwise.id, name: otherwise.filename } } : {}),
+    }
   } finally {
     await forgetSent(session, sent.fileId)
   }
@@ -230,28 +245,37 @@ async function alone<T>(keeping: Keeping, pathKey: string, run: () => Promise<T>
   }
 }
 
-async function keepOne(keeping: Keeping, mounted: readonly Mounted[], path: string): Promise<KeptFile> {
-  const failed = (reason: string): KeptFile => ({ path, status: 'failed', documentId: null, name: lastNameOf(path), reason })
-  if (keeping.request.signal.aborted) return failed('This file was not started, because nobody waited any more.')
+async function keepOne(keeping: Keeping, path: string): Promise<KeptFile> {
+  const failed = (reason: string, problem: string): KeptFile => ({ path, status: 'failed', documentId: null, name: lastNameOf(path), reason, problem })
+  if (keeping.request.signal.aborted) return failed('This file was not started, because nobody waited any more.', 'not_started')
   try {
-    const place = fileAt(path, mounted)
-    requireReachable(place.mounted)
-    await assertUploadTypeAllowed(keeping.session, lastNameOf(place.below), keeping.projectId)
-    const pathKey = pathKeyOf(place.mounted.server, joined(place.mounted.folder, place.below))
-    return { path, ...(await alone(keeping, pathKey, () => keepHeld(keeping, place, pathKey))) }
+    const { result } = await followingFolders(keeping.session, keeping.projectId, async (mounted) => {
+      const place = fileAt(path, mounted)
+      requireReachable(place.mounted)
+      await assertUploadTypeAllowed(keeping.session, lastNameOf(place.below), keeping.projectId)
+      const pathKey = pathKeyOf(place.mounted.server, joined(place.mounted.folder, place.below))
+      return alone(keeping, pathKey, () => keepHeld(keeping, place, pathKey))
+    })
+    return { path, ...result }
   } catch (error) {
-    if (error instanceof ApiError) return failed(error.message)
+    if (error instanceof ApiError) return failed(error.message, reasonOf(error))
     console.error('[file-server] a file could not be kept:', error)
-    return failed('The workspace could not file it. Try again.')
+    return failed('The workspace could not file it. Try again.', 'internal')
   }
 }
 
-export async function keepServerFiles(session: AuthorizedSession, projectId: string, { paths, folderId = null, documentId = null, sameName }: KeepRequest, request: Request): Promise<KeptFiles> {
+export async function keepServerFiles(session: AuthorizedSession, projectId: string, { paths, folderId, documentId = null, sameName }: KeepRequest, request: Request): Promise<KeptFiles> {
   if (documentId && paths.length > 1) throw badQuestion('One document has one next version: send `documentId` with a single path.')
-  const { result: files } = await followingFolders(session, projectId, async (mounted) => {
-    await requireFolderWrite(session, projectId, [folderId])
-    const keeping: Keeping = { session, projectId, folderId, documentId, sameName, request, listings: new Map() }
-    return inPool([...new Set(paths)], AT_ONCE, (path) => keepOne(keeping, mounted, path))
-  })
-  return { files }
+  await requireMounted(session, projectId)
+  await requireFolderWrite(session, projectId, [folderId ?? null])
+  const keeping: Keeping = { session, projectId, folderId, places: filingPlaces(session, projectId), documentId, sameName, request, listings: new Map() }
+  return { files: await inPool([...new Set(paths)], AT_ONCE, (path) => keepOne(keeping, path)) }
+}
+
+export async function filingPlaceFor(session: AuthorizedSession, projectId: string, folder: string): Promise<FiledIn> {
+  const mounted = await requireMounted(session, projectId)
+  await requireFolderWrite(session, projectId, [null])
+  const place = placeOf(folder, mounted)
+  if (place === null || place === 'root') throw unknownPlace(folder, mounted.map(({ name }) => name))
+  return filingPlaces(session, projectId).look({ ...place, below: joined(place.below, 'file') })
 }

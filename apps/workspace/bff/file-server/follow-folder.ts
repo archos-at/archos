@@ -15,7 +15,7 @@ const NOT_AGAIN_FOR_MS = 60_000
 const FOLLOWED_AT_MOST = 5
 
 /** The folder a question went to lies elsewhere now, and its link leads there: the question has to be asked anew. */
-class FolderMoved extends Error {}
+export class FolderMoved extends Error {}
 
 async function lyingAt(session: AuthorizedSession, { server, folder, folderId }: Mounted): Promise<string | null> {
   const own = stepsOf(folder, server.platform)?.[0]

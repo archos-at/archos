@@ -3732,6 +3732,10 @@
     "de": "Die Details einer Antwort zeigen jetzt, woher sie ihre Informationen hat: aus welchen Projekten und Ordnern und ob Meine Ablage oder Ihr persönlicher Speicher verwendet wurde."
   },
   {
+    "en": "An answer, and the result of an automation, now names the files ARCHOS could not open or read only in part, with the reason, such as \"too large to open\" or \"3 pages not read\". You find the list in the answer details, and a dot marks them when a file could not be opened.",
+    "de": "Eine Antwort und das Ergebnis einer Automatisierung nennen jetzt die Dateien, die ARCHOS nicht oder nur teilweise öffnen oder lesen konnte, samt Grund, z. B. „zu groß zum Öffnen“ oder „3 Seiten nicht gelesen“. Die Liste finden Sie in den Antwortdetails. Ein Punkt kennzeichnet Dateien, die nicht geöffnet werden konnten."
+  },
+  {
     "en": "An archived document can be brought back into the working set, and Piloti reads it again so it answers questions as before.",
     "de": "Ein archiviertes Dokument lässt sich wieder in den Arbeitsbestand aufnehmen, und Piloti liest es erneut ein, damit es Fragen wieder wie zuvor beantworten kann."
   },
@@ -11878,6 +11882,10 @@
   {
     "en": "What ARCHOS highlights in Archicad now stays in the window and story you have open and never changes your selection; it takes you to the elements only when you press \"In Archicad zeigen\" or ask for it, as in \"show me the stairs in 3D\". \"Farben entfernen\" above the message field ends any highlight at any time, and deciding or discarding a change card ends the highlight it made.",
     "de": "Was ARCHOS in Archicad hervorhebt, bleibt jetzt im geöffneten Fenster und Geschoss und ändert nie Ihre Auswahl; zu den Elementen gelangen Sie nur, wenn Sie auf „In Archicad zeigen“ klicken oder darum bitten, etwa mit „Zeig mir die Treppen in 3D“. Über „Farben entfernen“ oberhalb des Nachrichtenfelds können Sie eine Hervorhebung jederzeit beenden; wenn Sie eine Änderungskarte annehmen oder verwerfen, endet auch die dadurch gesetzte Hervorhebung."
+  },
+  {
+    "en": "What ARCHOS knows about a project is now called the project profile everywhere, instead of brief, briefing, project context or project record. Work ARCHOS does by itself is always an automation, so a task is only ever something a person has to do.",
+    "de": "Was ARCHOS über ein Projekt weiß, heißt jetzt überall Projektprofil statt Brief, Briefing, Projektkontext oder Projektdatensatz. Was ARCHOS selbst erledigt, ist immer eine Automatisierung. Eine Aufgabe ist daher nur etwas, das eine Person erledigen muss."
   },
   {
     "en": "What Piloti remembers from a chat that drew on a folder not everyone may read is kept for the people allowed to read that folder. In the project memory, only they see the note, and a lock names the folder it came from; only their chats receive it.",

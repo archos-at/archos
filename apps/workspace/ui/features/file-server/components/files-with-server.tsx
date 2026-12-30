@@ -10,6 +10,7 @@ import { useNewerOnServer } from '../hooks/use-newer-on-server'
 import type { ServerPlace } from '../lib/place'
 import { FoundOnServer } from './found-on-server'
 import { LinkedFolders } from './linked-folders'
+import { OlderCopies } from './older-copies'
 
 export interface FilesWithServerProps extends Omit<ComponentProps<typeof ProjectFileWorkspace>, 'officeServer' | 'beside'> {
   place: ServerPlace
@@ -25,7 +26,12 @@ export function FilesWithServer({ place, ...workspace }: FilesWithServerProps): 
     <NewerOnServerProvider newer={newer}>
     <ProjectFileWorkspace
       {...workspace}
-      officeServer={<LinkedFolders projectId={projectId} projectName={projectName} place={place} now={now} />}
+      officeServer={
+        <>
+          {place.mayKeep && newer.size > 0 && <OlderCopies projectId={projectId} newer={[...newer.values()]} />}
+          <LinkedFolders projectId={projectId} projectName={projectName} place={place} now={now} />
+        </>
+      }
       beside={
         now.folders.length > 0
           ? {

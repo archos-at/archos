@@ -43,6 +43,9 @@ const sharedFolders = z.array(sharedFolderSchema).max(100).refine(uniquelyNamed,
 export const readingProgressSchema = z.object({ files: count, read: count, withoutText: count, waiting: count })
 export type ReadingProgress = z.infer<typeof readingProgressSchema>
 
+export const reportedUpdateSchema = z.object({ version: text(40), state: z.enum(['coming', 'stuck', 'failed', 'by_hand']), problem: z.string().max(80).nullable().default(null), host: z.string().max(255).nullable().default(null) })
+export type ReportedUpdate = z.infer<typeof reportedUpdateSchema>
+
 export const officeResponseSchema = z.object({ organizationName: z.string() })
 export type OfficeResponse = z.infer<typeof officeResponseSchema>
 
@@ -67,6 +70,7 @@ export const syncRequestSchema = z.object({
   workingOn: z.array(z.guid()).max(FILE_SERVER_LIMITS.callsAtOnce * 4).default([]),
   folders: sharedFolders,
   reading: readingProgressSchema.nullable().default(null),
+  update: reportedUpdateSchema.nullable().default(null),
 })
 export type SyncRequest = z.infer<typeof syncRequestSchema>
 
@@ -175,11 +179,20 @@ export const fileServerParams = z.object({ serverId: z.uuid() })
 export const foldersToLinkQuery = z.object({ path: z.string().max(PATH_CHARACTERS).optional() })
 export const serverFileQuery = z.object({ path: serverPathSchema, viewer: z.literal('1').optional() })
 
+export const filingPlaceQuery = z.object({ folder: serverPathSchema })
+
 export const KEEP_PATHS = 50
+export const KEEP_IN_ONE_GO = 200
 const SAME_NAME = ['keep_both', 'replace', 'ask'] as const
-export const keepRequestSchema = z.object({ paths: z.array(serverPathSchema).min(1).max(KEEP_PATHS), folderId: z.uuid().nullish(), documentId: z.uuid().nullish().describe('Only with one path: the document of the project this file becomes the next version of.'),
+export const keepRequestSchema = z.object({ paths: z.array(serverPathSchema).min(1).max(KEEP_PATHS), folderId: z.uuid().nullish().describe('The folder of the project a new copy goes into, null for its top level. Left out, it goes into the folder that matches its place on the server, made where the project has none.'), documentId: z.uuid().nullish().describe('Only with one path: the document of the project this file becomes the next version of.'),
   sameName: z.enum(SAME_NAME).optional().describe('What to do where another file of that name is in the folder: `keep_both` files this one under a free name and is what happens unasked, `replace` makes it the next version of that document, `ask` files nothing and answers `name_taken` with the `conflict`.') })
 export type KeepRequest = z.infer<typeof keepRequestSchema>
+
+export interface FiledIn {
+  folderId: string | null
+  path: string
+  isNew: boolean
+}
 
 export type KeptStatus = 'kept' | 'already_there' | 'new_version' | 'name_taken' | 'failed'
 export interface KeptFile {
@@ -188,7 +201,10 @@ export interface KeptFile {
   documentId: string | null
   name: string
   reason?: string
+  problem?: string
   conflict?: NameConflict
+  filedIn?: FiledIn
+  sameAs?: { documentId: string; name: string }
 }
 export interface KeptFiles {
   files: KeptFile[]
@@ -247,6 +263,8 @@ export interface ProjectFolders extends LinkedFolders {
   mayKeep: boolean
 }
 
+export type ServerUpdate = Omit<ReportedUpdate, 'state'> & { state: ReportedUpdate['state'] | 'current' }
+
 export interface FileServerView {
   id: string
   name: string
@@ -258,6 +276,7 @@ export interface FileServerView {
   lastSeenAt: string
   folders: SharedFolder[]
   reading: ReadingProgress | null
+  update: ServerUpdate | null
   links: { projectId: string; projectName: string; folder: string; missing: boolean }[]
 }
 
@@ -348,8 +367,10 @@ export interface OriginNow {
 
 export interface NewerOnServer {
   documentId: string
+  name: string
   path: string
   modified: string
+  isNextIndex: boolean
 }
 
 export interface FoldersToLink {
