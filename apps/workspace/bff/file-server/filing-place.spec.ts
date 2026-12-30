@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { folderNamed, shareNumber, wayInProject } from './filing-place'
+import { folderLike, folderNamed, shareNumber, wayInProject } from './filing-place'
 
 const named = (...names: string[]) => names.map((name) => ({ name }))
 const folder = (id: string, name: string, parentId: string | null = null, path = name) => ({ id, name, parentId, path, access: 'write' as const })
@@ -30,6 +30,17 @@ describe('the folder of a project that a folder of the server means', () => {
     ['Pläne', 'Fotos', false],
   ])('„%s“ and „%s“ share a number: %s', (one, other, expected) => {
     expect(shareNumber(one, other)).toBe(expected)
+  })
+
+  it.each([
+    ['04_Ausführung', ['02 Ausführungsplanung', '04 Fotos'], '02 Ausführungsplanung', 'name'],
+    ['Ausführungsplanung', ['Ausführung'], 'Ausführung', 'name'],
+    ['02 Pläne', ['02 Ausführungsplanung', '03 Statik'], '02 Ausführungsplanung', 'number'],
+    ['Ausführung', ['02 Ausführungsplanung', '05 Ausführungsdetails'], null, null],
+    ['Plan', ['Planliste'], null, null],
+    ['Fotos', ['01 Einreichung'], null, null],
+  ])('„%s“ among %j is likely %j', (step, among, expected, because) => {
+    expect(folderLike(step, named(...among))).toEqual(expected && { folder: { name: expected }, because })
   })
 
   it('goes down step by step and names what is missing', () => {

@@ -32,6 +32,23 @@ function read(name: string): Read {
   return { sheet: `${words.join(' ')}${folded(extension)}`, index: -1 }
 }
 
+export interface SamePlan {
+  own: number
+  other: number
+}
+
+/** The indexes of two names of one plan. One name may say more in front, as „LG12_AP_EG_Grundriss_Index_C“ does of „EG_Grundriss_Index_C“. */
+export function samePlan(name: string, other: string): SamePlan | null {
+  const [one, two] = [read(name), read(other)]
+  if (one.index < 0 || two.index < 0) return null
+  const [short, long] = [one.sheet, two.sheet].toSorted((a, b) => a.length - b.length)
+  const isSame = short === long || (short.includes(' ') && long.endsWith(` ${short}`))
+  return isSame ? { own: one.index, other: two.index } : null
+}
+
+/** The word any other name of the same plan has too. */
+export const lastWordOf = (name: string): string => read(name).sheet.replace(EXTENSION, '').split(' ').at(-1) ?? ''
+
 /** Of the files beside one, the same sheet with the highest later index, and saved later: „105_B“ beside „105_A“. */
 export function nextIndexAmong<One extends { path: string; modified: Date }>(name: string, since: Date, beside: readonly One[], nameOf: (path: string) => string): One | null {
   const own = read(name)

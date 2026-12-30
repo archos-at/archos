@@ -10,7 +10,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import { isKeepRunWorking, type StartKeepRun } from '@/lib/file-server/keep-runs/types'
-import type { KeptFile } from '@/lib/file-server/wire'
+import type { FilingPlace, KeptFile } from '@/lib/file-server/wire'
 import { filesHref, folderOf, lastStep, stepsBelowMount } from '../lib/address'
 import { byStatus, COPIED_AT_ONCE, isHeavy, keptInTurn, type ChosenFolder, type Filed, type Keeping } from '../lib/keeping'
 import { takeBack } from '../lib/take-back'
@@ -28,19 +28,24 @@ export interface HeavyCopy {
   answer: (goOn: boolean) => void
 }
 
-export interface FolderAlike {
+export interface FolderQuestion {
   onServer: string
-  inProject: string
-  answer: (choice: 'existing' | 'new' | null) => void
+  newFolder: string
+  alike?: FilingPlace['alike']
+  answer: (choice: 'existing' | 'new' | 'other' | null) => void
+}
+
+export interface FolderPicking {
+  count: number
+  name: string
+  answer: (into: ChosenFolder | null) => void
 }
 
 export interface AskingKeep extends Keeping {
   conflicts: NameConflictPrompt
-  /** The files a folder is being picked for. */
-  choosing: readonly ServerEntry[] | null
-  stopChoosing: () => void
+  picking: FolderPicking | null
   heavy: HeavyCopy | null
-  alike: FolderAlike | null
+  folderQuestion: FolderQuestion | null
 }
 
 interface StartedRun {
@@ -59,9 +64,9 @@ export function useKeep(projectId: string): AskingKeep {
   const [running, setRunning] = useState<ReadonlySet<string>>(() => new Set())
   const [results, setResults] = useState<ReadonlyMap<string, Filed>>(() => new Map())
   const [started, setStarted] = useState<readonly StartedRun[]>([])
-  const [choosing, setChoosing] = useState<readonly ServerEntry[] | null>(null)
+  const [picking, setPicking] = useState<FolderPicking | null>(null)
   const [heavy, setHeavy] = useState<HeavyCopy | null>(null)
-  const [alike, setAlike] = useState<FolderAlike | null>(null)
+  const [folderQuestion, setFolderQuestion] = useState<FolderQuestion | null>(null)
   const conflicts = useNameConflictPrompt()
 
   const whileRunning = async <T>(paths: readonly string[], work: () => Promise<T>): Promise<T> => {
@@ -73,21 +78,39 @@ export function useKeep(projectId: string): AskingKeep {
     }
   }
 
-  const placeFor = async (folder: string): Promise<{ into?: ChosenFolder } | null> => {
+  const pickFolder = (count: number, name: string): Promise<ChosenFolder | null> =>
+    new Promise((resolve) =>
+      setPicking({
+        count,
+        name,
+        answer: (into) => {
+          setPicking(null)
+          resolve(into)
+        },
+      })
+    )
+
+  /** Asks before a folder is made that the project may have already, or has made otherwise for itself. */
+  const placeFor = async (folder: string, count: number, name: string): Promise<{ into?: ChosenFolder } | null> => {
     const place = await askFilingPlace(projectId, folder).catch(() => null)
-    const known = place?.alike
-    if (!known) return {}
-    const choice = await new Promise<'existing' | 'new' | null>((resolve) =>
-      setAlike({
-        onServer: lastStep(folder),
-        inProject: known.path,
+    if (!place?.alike && !place?.startsTree) return {}
+    const { alike, path } = place
+    const choice = await new Promise<Parameters<FolderQuestion['answer']>[0]>((resolve) =>
+      setFolderQuestion({
+        onServer: path.split('/').length > 1 ? path : lastStep(folder),
+        newFolder: path,
+        alike,
         answer: (chosen) => {
-          setAlike(null)
+          setFolderQuestion(null)
           resolve(chosen)
         },
       })
     )
-    return choice === null ? null : choice === 'new' ? {} : { into: { folderId: known.folderId, label: known.path } }
+    if (choice === null) return null
+    if (choice === 'existing' && alike) return { into: { folderId: alike.folderId, label: alike.path } }
+    if (choice === 'new') return {}
+    const into = await pickFolder(count, name)
+    return into && { into }
   }
 
   const agreed = (size: Omit<HeavyCopy, 'answer'>): Promise<boolean> =>
@@ -172,7 +195,7 @@ export function useKeep(projectId: string): AskingKeep {
 
   const keep = async (entries: readonly ServerEntry[], picked?: ChosenFolder): Promise<boolean> => {
     const fresh = new Set(entries.filter((entry) => !entry.in_project).map(({ path }) => folderOf(path)))
-    const place = picked || fresh.size !== 1 ? { into: picked } : await placeFor([...fresh][0])
+    const place = picked || fresh.size !== 1 ? { into: picked } : await placeFor([...fresh][0], entries.length, lastStep(entries[0].path))
     if (!place) return false
     const { into } = place
     const asked = new Map(entries.map((entry) => [entry.path, entry]))
@@ -182,6 +205,9 @@ export function useKeep(projectId: string): AskingKeep {
     return true
   }
 
+  const chooseFor = (entries: readonly ServerEntry[]): void =>
+    void pickFolder(entries.length, lastStep(entries[0].path)).then((into) => into && keep(entries, into))
+
   const keepFolder = (path: string): Promise<void> =>
     whileRunning([path], async () => {
       const name = lastStep(path)
@@ -190,7 +216,7 @@ export function useKeep(projectId: string): AskingKeep {
       else if (plan.files > plan.most || !plan.complete) toast.error(t(plan.complete ? 'place.folderTooMany' : 'place.folderFarTooMany', { name, formatted: count(plan.files), most: count(plan.most) }))
       else if (plan.files === 0) toast.success(t(plan.alreadyThere === 0 ? 'place.folderEmpty' : 'place.folderAllThere', { name }))
       else {
-        const place = await placeFor(path)
+        const place = await placeFor(path, plan.files, name)
         if (place && (await agreed({ ...plan, folder: path }))) await start({ folder: path }, new Map(), place.into)
       }
     })
@@ -207,5 +233,5 @@ export function useKeep(projectId: string): AskingKeep {
     return [...[...entries.keys()].filter((path) => !done.has(path)), ...(folder ? [folder] : [])]
   })
 
-  return { running: new Set([...running, ...stillCopying]), results: became, keep, keepFolder, chooseFor: setChoosing, conflicts, choosing, stopChoosing: () => setChoosing(null), heavy, alike }
+  return { running: new Set([...running, ...stillCopying]), results: became, keep, keepFolder, chooseFor, conflicts, picking, heavy, folderQuestion }
 }

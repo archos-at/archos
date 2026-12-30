@@ -480,7 +480,7 @@ describe('in a folder of the server', () => {
     expect(api.askFilingPlace).toHaveBeenCalledWith(PROJECT, AT, expect.anything())
     await userEvent.click(screen.getByTestId('server-selection-keep'))
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ description: 'In the new folder “02 Pläne”. Nothing changed on the server. The project already had the same file, as “EG alt.pdf”.' }))
+      expect(toast.success).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ description: 'In the new folder “02 Pläne”. Nothing changed on the server. When a newer state comes there, Files tells you. The project already had the same file, as “EG alt.pdf”.' }))
     )
   })
 
@@ -508,10 +508,10 @@ describe('in a folder of the server', () => {
   })
 
   it.each([
-    ['folder-alike-existing', { folderId: 'f-planning' }],
-    ['folder-alike-new', {}],
+    ['folder-question-existing', { folderId: 'f-planning' }],
+    ['folder-question-new', {}],
   ])('asks before a second folder with the same number is made: %s', async (press, into) => {
-    api.askFilingPlace.mockResolvedValue({ folderId: null, path: '02 Pläne', isNew: true, alike: { folderId: 'f-planning', path: '02 Ausführungsplanung' } })
+    api.askFilingPlace.mockResolvedValue({ folderId: null, path: '02 Pläne', isNew: true, alike: { folderId: 'f-planning', path: '02 Ausführungsplanung', because: 'number' } })
     api.fileIntoProject.mockResolvedValue({ files: [kept(EG)] })
     browse(AT)
     await screen.findByTestId('server-entries')
@@ -520,6 +520,32 @@ describe('in a folder of the server', () => {
     expect(api.fileIntoProject).not.toHaveBeenCalled()
     await userEvent.click(screen.getByTestId(press))
     await waitFor(() => expect(api.fileIntoProject).toHaveBeenCalledExactlyOnceWith(PROJECT, { paths: [EG], sameName: 'ask', ...into }))
+  })
+
+  it('asks before it starts a folder of its own beside those of the project, and copies into the one picked instead', async () => {
+    server.use(http.get('/api/projects/:projectId/folders', () => HttpResponse.json({ folders: [{ id: 'f-permit', parentId: null, name: 'Einreichung', path: 'Einreichung', access: 'write' }], rootAccess: 'write' })))
+    api.askFilingPlace.mockResolvedValue({ folderId: null, path: '04_Ausführung/Pläne', isNew: true, startsTree: true })
+    api.fileIntoProject.mockResolvedValue({ files: [kept(EG)] })
+    browse(AT)
+    await screen.findByTestId('server-entries')
+    await chooses(rowOf(EG), 'Copy into the project')
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Make a new folder “04_Ausführung/Pläne”?')
+    await userEvent.click(screen.getByTestId('folder-question-other'))
+    await userEvent.click(await screen.findByTestId('folder-picker-f-permit'))
+    await waitFor(() => expect(api.fileIntoProject).toHaveBeenCalledExactlyOnceWith(PROJECT, { paths: [EG], sameName: 'ask', folderId: 'f-permit' }))
+  })
+
+  it('names the plan the project already has, and makes the copy its new revision unless told otherwise', async () => {
+    const conflict = { reason: 'name_conflict' as const, name: 'EG.pdf', folderId: null, existingDocumentId: 'document-7', existingName: 'Grundriss_EG_Index_C.pdf', suggestedName: 'EG.pdf', samePlan: true as const }
+    api.fileIntoProject.mockResolvedValueOnce({ files: [{ path: EG, status: 'name_taken', documentId: null, name: 'EG.pdf', conflict }] }).mockResolvedValueOnce({ files: [{ ...kept(EG), status: 'new_version' }] })
+    browse(AT)
+    await screen.findByTestId('server-entries')
+    await chooses(rowOf(EG), 'Copy into the project')
+    const dialog = await screen.findByTestId('name-conflict-dialog')
+    expect(dialog).toHaveTextContent('The project already has a state of this file')
+    expect(dialog).toHaveTextContent('new revision of “Grundriss_EG_Index_C.pdf”')
+    await userEvent.click(screen.getByTestId('name-conflict-confirm'))
+    await waitFor(() => expect(api.fileIntoProject).toHaveBeenLastCalledWith(PROJECT, { paths: [EG], sameName: 'replace' }))
   })
 
   it('copies into another folder when somebody picks one', async () => {

@@ -1296,6 +1296,50 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(await say('ask')).toMatchObject([{ status: 'already_there', documentId }])
     })
 
+    describe('a plan the project already holds under another name', () => {
+      const FROM = '/server/2024_017 Lindengasse/04_Ausführung/Pläne'
+      const say = async (index: string, sameName?: 'ask' | 'replace' | 'keep_both') => (await service.keepServerFiles(ANNA, projectId, { paths: [`${FROM}/LG12_AP_EG_Grundriss_Index_${index}.pdf`], sameName }, REQUEST())).files
+
+      async function heldByHand(filename: string, text: string): Promise<string> {
+        const { program } = await linked()
+        for (const index of ['A', 'B', 'C']) program.write(`${LINDENGASSE}/04_Ausführung/Pläne/LG12_AP_EG_Grundriss_Index_${index}.pdf`, `Erdgeschoss, Index ${index}`)
+        program.write(`${LINDENGASSE}/Von Hand/${filename}`, text)
+        const [{ documentId }] = await keepIn(null, `/server/2024_017 Lindengasse/Von Hand/${filename}`)
+        await execute(sql`DELETE FROM file_server_kept_files WHERE document_id = ${documentId}`)
+        return documentId!
+      }
+
+      it.each(['EG_Grundriss_Index_C.pdf', 'EG_Grundriss_Index_B.pdf'])('asks before it lays another one beside %s', async (held) => {
+        const existingDocumentId = await heldByHand(held, 'vom Büro hochgeladen')
+        expect(await say('C', 'ask')).toMatchObject([{ status: 'name_taken', documentId: null, conflict: { samePlan: true, existingDocumentId, existingName: held, suggestedName: 'LG12_AP_EG_Grundriss_Index_C.pdf' } }])
+        expect(await documentsNow()).toHaveLength(1)
+        expect(await foldersNow()).toEqual([])
+      })
+
+      it('files it as the later state of that plan, where that plan lies, and tells of the next index from then on', async () => {
+        await heldByHand('EG_Grundriss_Index_C.pdf', 'vom Büro hochgeladen')
+        const [filed] = await say('C', 'replace')
+        expect(filed).toMatchObject({ status: 'new_version', name: 'LG12_AP_EG_Grundriss_Index_C.pdf' })
+        expect(await folderOf(filed.documentId)).toBeNull()
+        expect(await documentsNow()).toHaveLength(2)
+        expect(await say('C', 'ask')).toMatchObject([{ status: 'already_there', documentId: filed.documentId }])
+        programs.at(-1)!.write(`${LINDENGASSE}/04_Ausführung/Pläne/LG12_AP_EG_Grundriss_Index_D.pdf`, 'Index D', '2027-01-04T08:00:00.000Z')
+        expect((await originNow(ANNA, filed.documentId!)).standing).toMatchObject({ likely: { path: `${FROM}/LG12_AP_EG_Grundriss_Index_D.pdf`, newer: true } })
+      })
+
+      it('lays it beside when told to or not asked, and says so', async () => {
+        await heldByHand('EG_Grundriss_Index_C.pdf', 'vom Büro hochgeladen')
+        expect(await say('C')).toMatchObject([{ status: 'kept', reason: expect.stringContaining('EG_Grundriss_Index_C.pdf') }])
+        expect(await documentsNow()).toHaveLength(2)
+      })
+
+      it('knows the same content for the same plan, and leaves an earlier index and another sheet alone', async () => {
+        const documentId = await heldByHand('EG_Grundriss_Index_C.pdf', 'Erdgeschoss, Index C')
+        expect(await say('C', 'ask')).toMatchObject([{ status: 'already_there', documentId }])
+        expect(await say('B', 'ask')).toMatchObject([{ status: 'kept' }])
+      })
+    })
+
     it('files the next index of a sheet under its own name, as the later one of that sheet', async () => {
       const { program } = await linked()
       const [{ documentId }] = await keep(ANNA, SECTION)
@@ -1487,11 +1531,39 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       const planning = await newFolder('02 Ausführungsplanung')
       for (const path of ['S-1.pdf', 'S-2.pdf', '_alt/S-0.pdf']) program.write(`${LINDENGASSE}/02 Pläne/${path}`, path)
       const from = '/server/2024_017 Lindengasse/02 Pläne'
-      expect(await look(from)).toEqual({ folderId: null, path: '02 Pläne', isNew: true, alike: { folderId: planning, path: '02 Ausführungsplanung' } })
+      expect(await look(from)).toEqual({ folderId: null, path: '02 Pläne', isNew: true, startsTree: true, alike: { folderId: planning, path: '02 Ausführungsplanung', because: 'number' } })
       await keepIn(planning, `${from}/S-1.pdf`)
       const [beside, below] = await keep(ANNA, `${from}/S-2.pdf`, `${from}/_alt/S-0.pdf`)
       expect(beside.filedIn).toEqual({ folderId: planning, path: '02 Ausführungsplanung', isNew: false })
       expect(below.filedIn).toMatchObject({ path: '02 Ausführungsplanung/_alt', isNew: true })
+    })
+
+    it('offers the folder of a like name, whatever the numbers and however deep the server’s folder is, and keeps to what was chosen', async () => {
+      const { program } = await linked()
+      const planning = await newFolder('02 Ausführungsplanung')
+      await newFolder('04 Fotos')
+      for (const path of ['Pläne/AP_1.pdf', 'Pläne/AP_2.pdf', 'Pläne/alt/AP_0.pdf']) program.write(`${LINDENGASSE}/04_Ausführung/${path}`, path)
+      const from = '/server/2024_017 Lindengasse/04_Ausführung/Pläne'
+      expect(await look(from)).toEqual({ folderId: null, path: '04_Ausführung/Pläne', isNew: true, startsTree: true, alike: { folderId: planning, path: '02 Ausführungsplanung', because: 'name' } })
+      await keepIn(planning, `${from}/AP_1.pdf`)
+      const [beside, below] = await keep(ANNA, `${from}/AP_2.pdf`, `${from}/alt/AP_0.pdf`)
+      expect(beside.filedIn).toEqual({ folderId: planning, path: '02 Ausführungsplanung', isNew: false })
+      expect(below.filedIn).toMatchObject({ path: '02 Ausführungsplanung/alt', isNew: true })
+    })
+
+    it('says when a copy would start a folder of its own beside those the project made for itself', async () => {
+      const { program } = await linked()
+      const own = await newFolder('01 Einreichung')
+      expect(await look()).toEqual({ folderId: null, path: 'Pläne', isNew: true, startsTree: true })
+      program.write(`${LINDENGASSE}/Einreichung/Pläne/E-1.pdf`, 'Lageplan')
+      expect(await look('/server/2024_017 Lindengasse/Einreichung/Pläne')).toEqual({ folderId: own, path: '01 Einreichung/Pläne', isNew: true })
+    })
+
+    it('does not ask in a project whose folders all came from the server', async () => {
+      const { program } = await linked()
+      await keep(ANNA, SECTION)
+      program.write(`${LINDENGASSE}/Fotos/1.pdf`, 'Baustelle')
+      expect(await look('/server/2024_017 Lindengasse/Fotos')).toEqual({ folderId: null, path: 'Fotos', isNew: true })
     })
 
     it('is the top of the project for what lies loose in the linked folder, and for whoever asks for it', async () => {

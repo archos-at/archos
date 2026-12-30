@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, type JSX } from 'react'
+import { useMemo, useRef, type JSX } from 'react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -10,7 +10,7 @@ import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { formatBytes } from '@/lib/format'
-import type { AskingKeep, FolderAlike, HeavyCopy } from '../hooks/use-keep'
+import type { AskingKeep, FolderQuestion, HeavyCopy } from '../hooks/use-keep'
 import { lastStep } from '../lib/address'
 import type { ChosenFolder } from '../lib/keeping'
 
@@ -20,42 +20,44 @@ export function KeepQuestions({ projectId, asked }: { projectId: string; asked: 
   return (
     <>
       <NameConflictDialog prompt={asked.conflicts} />
-      <WhileOpen value={asked.alike}>{(alike, open) => <AlikeQuestion alike={alike} open={open} />}</WhileOpen>
+      <WhileOpen value={asked.folderQuestion}>{(question, open) => <WhichFolder question={question} open={open} />}</WhileOpen>
       <WhileOpen value={asked.heavy}>{(copy, open) => <HeavyQuestion copy={copy} open={open} />}</WhileOpen>
-      <WhileOpen value={asked.choosing}>
-        {(entries, open) => (
-          <FolderChoice
-            projectId={projectId}
-            title={t('place.pickTitle', { count: entries.length, name: lastStep(entries[0].path) })}
-            open={open}
-            onClose={asked.stopChoosing}
-            onPick={(into) => {
-              asked.stopChoosing()
-              void asked.keep(entries, into)
-            }}
-          />
-        )}
+      <WhileOpen value={asked.picking}>
+        {({ count, name, answer }, open) => <FolderChoice projectId={projectId} title={t('place.pickTitle', { count, name })} open={open} onClose={() => answer(null)} onPick={answer} />}
       </WhileOpen>
     </>
   )
 }
 
-function AlikeQuestion({ alike: { onServer, inProject, answer }, open }: { alike: FolderAlike; open: boolean }): JSX.Element {
+function WhichFolder({ question: { onServer, newFolder, alike, answer }, open }: { question: FolderQuestion; open: boolean }): JSX.Element {
   const t = useTranslations(fileServerCopy)
+  const likely = useRef<HTMLButtonElement>(null)
   return (
     <Dialog open={open} onOpenChange={(next) => !next && answer(null)}>
-      <DialogContent data-testid="folder-alike">
+      <DialogContent
+        className="sm:max-w-xl"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          likely.current?.focus()
+        }}
+        data-testid="folder-question"
+      >
         <DialogHeader>
-          <DialogTitle>{t('place.alike.title', { folder: inProject })}</DialogTitle>
-          <DialogDescription className="[overflow-wrap:anywhere]">{t('place.alike.description', { name: onServer })}</DialogDescription>
+          <DialogTitle className="[overflow-wrap:anywhere]">{alike ? t('place.alike.title', { folder: alike.path }) : t('place.alike.none', { folder: newFolder })}</DialogTitle>
+          <DialogDescription className="[overflow-wrap:anywhere]">{alike ? t(`place.alike.because.${alike.because}`, { name: onServer }) : t('place.alike.noneDescription', { name: onServer })}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button type="button" variant="secondary" onClick={() => answer('new')} data-attr="folder-alike-new" data-testid="folder-alike-new">
-            {t('place.alike.new', { name: onServer })}
+          <Button type="button" variant={alike ? 'ghost' : 'secondary'} onClick={() => answer('other')} data-attr="folder-question-other" data-testid="folder-question-other">
+            {t('place.otherFolder')}
           </Button>
-          <Button type="button" onClick={() => answer('existing')} data-attr="folder-alike-existing" data-testid="folder-alike-existing">
-            {t('place.alike.existing')}
+          <Button type="button" variant={alike ? 'secondary' : 'default'} ref={alike ? undefined : likely} onClick={() => answer('new')} data-attr="folder-question-new" data-testid="folder-question-new">
+            {t(alike ? 'place.alike.new' : 'place.alike.make')}
           </Button>
+          {alike && (
+            <Button type="button" ref={likely} onClick={() => answer('existing')} data-attr="folder-question-existing" data-testid="folder-question-existing">
+              {t('place.alike.existing')}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

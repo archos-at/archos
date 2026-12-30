@@ -309,7 +309,7 @@ export const fileServer = {
       person: 'You stopped the copying.',
       other: 'The copying was interrupted.',
     },
-    taken: '{count, plural, one {The project has another file with the same name as one of them.} other {The project has other files with the same names as # of them.}}',
+    taken: '{count, plural, one {The project already has one of them, by the same name or as the same plan.} other {The project already has # of them, by the same name or as the same plan.}}',
     decide: 'Decide',
     rest: '{count, plural, one {Copy the last one} other {Copy the remaining {formatted}}}',
     again: '{count, plural, one {Try one again} other {Try {formatted} again}}',
@@ -386,7 +386,7 @@ export const fileServer = {
       top: 'At the top level of the project.',
       several: 'In {count} folders, as on the server.',
     },
-    serverUnchanged: 'Nothing changed on the server.',
+    serverUnchanged: 'Nothing changed on the server. When a newer state comes there, Files tells you.',
     sameAs: '{count, plural, one {The project already had the same file, as “{name}”.} other {The project already had # of them under another name.}}',
     otherFolder: 'Other folder …',
     keepElsewhere: 'Copy into another folder …',
@@ -398,8 +398,14 @@ export const fileServer = {
     folderFarTooMany: '“{name}” holds more than {formatted} files, and up to {most} can be copied at a time. Open it and copy the folders in it one by one.',
     alike: {
       title: 'Into the folder “{folder}”?',
-      description: 'It has the same number as “{name}” on the server. What you choose is used from then on.',
-      new: 'New folder “{name}”',
+      because: {
+        name: 'Its name is like “{name}” on the server. What you choose is used from then on.',
+        number: 'It has the same number as “{name}” on the server. What you choose is used from then on.',
+      },
+      none: 'Make a new folder “{folder}”?',
+      noneDescription: 'No folder in the project matches “{name}” on the server yet. What you choose is used from then on.',
+      new: 'New folder',
+      make: 'Make the folder',
       existing: 'Use this folder',
     },
     heavy: {
@@ -478,7 +484,7 @@ export const fileServer = {
     unlinkFailed: 'The folder still belongs to the project. Please try again.',
   },
   outdated: {
-    line: '{count, plural, one {The office server has a newer state of {name}.} other {The office server has newer states of # copies.}}',
+    line: '{count, plural, one {The office server has a newer state of {name}, from {modified}.} other {The office server has newer states of # copies, for example {next}.}}',
     lineNext: 'The office server has {next}, the next index of {name}.',
     open: 'Update',
     title: 'Update copies',
