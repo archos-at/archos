@@ -482,6 +482,59 @@ test('afterwards the same page shows how it is doing, changes folders and discon
   expect(readConfig(first.dataFolder).connection).toBeNull()
 })
 
+describe('how it is doing, on the page of a connected server', () => {
+  async function connectedBefore(over: object) {
+    const { dataFolder, root } = await opened()
+    writeConfig(dataFolder, { ...readConfig(dataFolder), folders: [{ name: 'Projekte', path: join(root, 'Projekte'), saves: false }], connection: { workspace: 'https://office.example', organizationName: 'Berger Architekten', token: 'x'.repeat(43), connectedAt: status.since } })
+    writeFileSync(join(dataFolder, 'status.json'), JSON.stringify({ ...status, at: new Date().toISOString(), ...over }))
+    return { ...(await opened({ dataFolder })), dataFolder }
+  }
+
+  test('what keeps it away is named with what to do, not only that it is away', async () => {
+    const { get } = await connectedBefore({ state: 'away', problem: { kind: 'proxy', details: {} } })
+    const { page } = await get('doing')
+    expect(page).toContain('Der Proxy Ihres Büros lässt die Verbindung nicht zu.')
+    expect(page).toContain('versucht es von selbst weiter')
+    expect(page).not.toContain('Zugang zum Internet')
+  })
+
+  test('a cause only a later version knows falls back to the usual words', async () => {
+    const { get } = await connectedBefore({ state: 'away', problem: { kind: 'sunspots', details: {} } })
+    expect((await get('doing')).page).toContain('Hat der Server Zugang zum Internet?')
+  })
+
+  test('settings nobody can read are not called a program that stands still', async () => {
+    const { get } = await connectedBefore({ state: 'config', problem: { kind: 'config_broken', details: { path: '/data/config.json' } } })
+    expect((await get('doing')).page).toContain('Die Einstellungen des Programms sind nicht lesbar.')
+  })
+
+  test('it shows how far the reading is, that nobody has to wait, and which folder it cannot open', async () => {
+    const { get } = await connectedBefore({ folders: [{ name: 'Archiv', saves: false, problem: 'unreachable' }], reading: { files: 100, read: 40, withoutText: 0, waiting: 60 } })
+    const { page } = await get('doing')
+    expect(page).toContain('40 von 100 Dateien gelesen')
+    expect(page).toContain('Sie müssen nicht warten')
+    expect(page).toContain('kann „Archiv“ nicht öffnen')
+  })
+
+  test('what left the server stands apart from what was only looked up, newest first, and a name cannot pose as a line', async () => {
+    const { dataFolder, get } = await connectedBefore({})
+    expect((await get('looked')).page).toContain('Noch keine Datei und kein Text.')
+    const looks = [
+      { at: '2026-12-28T18:00:00Z', did: 'read', place: 'Projekte', files: ['alt.pdf'] },
+      { at: '2026-12-28T18:01:00Z', did: 'sent', place: 'Projekte/<b>neu.dwg', bytes: 9 },
+      { at: '2026-12-28T18:02:00Z', did: 'searched', place: 'Projekte', wording: 'T30', found: 0 },
+      { at: '2026-12-28T18:03:00Z', did: 'listed', place: 'Projekte/a\nb' },
+    ]
+    mkdirSync(join(dataFolder, 'log'), { recursive: true })
+    writeFileSync(join(dataFolder, 'log', 'looked-at.log'), looks.map((look) => `${JSON.stringify(look)}\n`).join(''))
+    const { page } = await get('looked')
+    const at = (words: string): number => page.indexOf(words)
+    const order = ['&lt;b&gt;neu.dwg', 'Projekte/alt.pdf', 'Nachgesehen oder neu abgelegt', 'Projekte/a&lt;U+000A&gt;b', '„T30“'].map(at)
+    expect(order).toEqual(order.toSorted((one, other) => one - other))
+    expect(order[0]).toBeGreaterThan(0)
+  })
+})
+
 describe('a later program opened on a connected server', () => {
   async function installed(version: string) {
     const first = await opened()

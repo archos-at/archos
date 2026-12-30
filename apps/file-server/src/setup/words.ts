@@ -2,6 +2,8 @@ import type { Language } from '../config/language.ts'
 import { PRODUCT_NAME } from '../config/product.ts'
 
 const number = { de: new Intl.NumberFormat('de-DE'), en: new Intl.NumberFormat('en-GB') }
+const WHEN = { dateStyle: 'medium', timeStyle: 'short' } as const
+const moment = { de: new Intl.DateTimeFormat('de-DE', WHEN), en: new Intl.DateTimeFormat('en-GB', WHEN) }
 
 const german = {
   windowTitle: `${PRODUCT_NAME} Büroserver`,
@@ -83,6 +85,7 @@ const german = {
     reading: (read: number, files: number) => `${number.de.format(read)} von ${number.de.format(files)} Dateien gelesen`,
     read: (files: number) => (files === 1 ? '1 Datei gelesen' : `${number.de.format(files)} Dateien gelesen`),
     readingHere: `Gelesen wird nur auf diesem Server. Eine Datei kommt erst zu ${PRODUCT_NAME}, wenn jemand sie öffnet oder eine Frage sie braucht.`,
+    noWait: 'Sie müssen nicht warten und können dieses Fenster schließen. Die neuesten Dateien werden zuerst gelesen, nach Namen wird schon alles gefunden.',
     empty: 'Noch keine lesbaren Dateien in diesen Ordnern.',
     retry: 'Noch einmal versuchen',
     onward: 'Weiter zu Ihren Projekten',
@@ -96,6 +99,8 @@ const german = {
       revoked: () => ({ title: 'Die Verbindung wurde getrennt.', lead: `In ${PRODUCT_NAME} wurde dieser Server entfernt. Mit einem neuen Code verbinden Sie ihn wieder.` }),
       still: () => ({ title: 'Das Programm läuft gerade nicht.', lead: `Solange es steht, kann ${PRODUCT_NAME} auf diesem Server nichts nachsehen.` }),
     },
+    keepsTrying: 'Das Programm läuft und versucht es von selbst weiter. Ihre Ordner bleiben ausgewählt.',
+    looked: `Was ${PRODUCT_NAME} hier angesehen hat`,
     start: 'Programm starten',
     starting: 'Wird gestartet …',
     folders: 'Ordner',
@@ -119,6 +124,19 @@ const german = {
     disconnectedUntold: `${PRODUCT_NAME} war dabei nicht erreichbar. Entfernen Sie den Server dort unter Organisation, Büroserver.`,
     again: 'Wieder verbinden',
     cancel: 'Abbrechen',
+  },
+  looked: {
+    title: `Was ${PRODUCT_NAME} hier angesehen hat`,
+    lead: 'Das Neueste steht oben. Dieses Protokoll liegt nur auf diesem Server.',
+    left: 'Verlassen hat den Server',
+    none: 'Noch nichts.',
+    noneLeft: 'Noch keine Datei und kein Text.',
+    looks: 'Nachgesehen oder neu abgelegt',
+    looksHint: `Beim Nachsehen erfährt ${PRODUCT_NAME} nur Namen, Größe, Datum und Prüfsumme.`,
+    did: { listed: 'Ordner angesehen', searched: 'gesucht', quoted: 'Textstellen', read: 'Text', sent: 'Datei', saved: 'neu abgelegt' },
+    wording: (written: string) => `„${written}“`,
+    moment: (at: string) => moment.de.format(new Date(at)),
+    back: 'Zurück',
   },
   renew: {
     title: 'Das Programm erneuern?',
@@ -213,6 +231,7 @@ const english: Words = {
     reading: (read, files) => `${number.en.format(read)} of ${number.en.format(files)} files read`,
     read: (files) => (files === 1 ? '1 file read' : `${number.en.format(files)} files read`),
     readingHere: `The reading only happens on this server. A file only goes to ${PRODUCT_NAME} once somebody opens it or a question needs it.`,
+    noWait: 'You need not wait and can close this window. The newest files are read first, and everything is already found by name.',
     empty: 'No readable files in these folders yet.',
     retry: 'Try again',
     onward: 'Continue to your projects',
@@ -226,6 +245,8 @@ const english: Words = {
       revoked: () => ({ title: 'The connection was ended.', lead: `This server was removed in ${PRODUCT_NAME}. A new code connects it again.` }),
       still: () => ({ title: 'The program is not running just now.', lead: `Until it does, ${PRODUCT_NAME} cannot look anything up on this server.` }),
     },
+    keepsTrying: 'The program is running and keeps trying by itself. Your folders stay chosen.',
+    looked: `What ${PRODUCT_NAME} looked at here`,
     start: 'Start the program',
     starting: 'Starting …',
     folders: 'Folders',
@@ -249,6 +270,19 @@ const english: Words = {
     disconnectedUntold: `${PRODUCT_NAME} could not be reached. Remove the server there under Organization, Office server.`,
     again: 'Connect again',
     cancel: 'Cancel',
+  },
+  looked: {
+    title: `What ${PRODUCT_NAME} looked at here`,
+    lead: 'The newest is on top. This record is only kept on this server.',
+    left: 'What left the server',
+    none: 'Nothing yet.',
+    noneLeft: 'No file and no text yet.',
+    looks: 'Looked up or newly saved',
+    looksHint: `Looking something up only tells ${PRODUCT_NAME} names, sizes, dates and checksums.`,
+    did: { listed: 'folder viewed', searched: 'searched', quoted: 'passages', read: 'text', sent: 'file', saved: 'newly saved' },
+    wording: (written) => `“${written}”`,
+    moment: (at) => moment.en.format(new Date(at)),
+    back: 'Back',
   },
   renew: {
     title: 'Renew the program?',

@@ -1,0 +1,28 @@
+---
+# area: administration
+# date: 2026-12-30
+features:
+  - >
+    Your inbox tells the office's administrators when the office server has not
+    answered for a while. The message goes away by itself once the server is
+    back.
+  - >
+    Write the e-mail to whoever looks after your office server with one click.
+    It holds the link and says what the program does and what stays on the
+    server.
+improvements:
+  - >
+    While the office server is still reading your files, its page says how long
+    that takes and that you need not wait. Your inbox tells you when it is done.
+  - >
+    If somebody ends the connection at the server itself, the page says so. You
+    connect it again there, and every folder keeps its project.
+  - >
+    The program on the server names what keeps it from connecting and how to
+    solve it. It also lists which files and texts left the server.
+operators:
+  - >
+    task file-server:release-key -- --backup FILE prepares the first signed
+    release of the office server's program: it makes the key, stores it in
+    GitHub and pins its public half. The hourly sweep "file-server-outages"
+    tells administrators of a server that has been away for a day.

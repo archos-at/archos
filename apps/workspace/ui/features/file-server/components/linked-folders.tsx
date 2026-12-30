@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type JSX } from 'react'
+import { useState, type JSX, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Ellipsis, Folder, Plus, Server, TriangleAlert, Unlink, X } from 'lucide-react'
 import { ActionMenu } from '@/components/ui/action-menu'
@@ -24,6 +24,8 @@ import { readAhead } from '../lib/listings'
 import { isAway, type ServerPlace } from '../lib/place'
 import { LinkFolderDialog } from './link-folder-dialog'
 import { UnlinkDialog } from './unlink-dialog'
+
+const FILE_SERVER_SETTINGS = '/app/organization/file-server'
 
 /** A project's folder is told by its number and its name together, so a tile holds both. */
 const WHOLE_NAMES = '[grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))] md:[grid-template-columns:repeat(auto-fill,minmax(320px,1fr))] phone:gap-y-0'
@@ -66,6 +68,7 @@ export function LinkedFolders({ projectId, projectName, place, now: { folders, r
         </section>
       )
     }
+    if (place.mayConnect) return <ConnectOffer />
     return mayLink && place.serverName ? <LinkOffer projectId={projectId} serverName={place.serverName} onChoose={link} onLinked={replace} /> : null
   }
 
@@ -84,16 +87,19 @@ export function LinkedFolders({ projectId, projectName, place, now: { folders, r
 
 const dismissedKey = (projectId: string): string => `file-server.offer.dismissed:${projectId}`
 
-function LinkOffer(props: LinkOfferProps): JSX.Element | null {
-  const { projectId } = props
+function useOffer(dismissedAs: string): { shown: boolean; dismiss: () => void } {
   const mounted = useMounted()
   const [dismissed, setDismissed] = useState(false)
-  if (!mounted || dismissed || readStored(dismissedKey(projectId)) !== null) return null
   const dismiss = (): void => {
-    writeStored(dismissedKey(projectId), '1')
+    writeStored(dismissedAs, '1')
     setDismissed(true)
   }
-  return <OpenOffer {...props} onDismiss={dismiss} />
+  return { shown: mounted && !dismissed && readStored(dismissedAs) === null, dismiss }
+}
+
+function LinkOffer(props: LinkOfferProps): JSX.Element | null {
+  const { shown, dismiss } = useOffer(dismissedKey(props.projectId))
+  return shown ? <OpenOffer {...props} onDismiss={dismiss} /> : null
 }
 
 interface LinkOfferProps {
@@ -109,21 +115,43 @@ function OpenOffer({ projectId, serverName, onChoose, onLinked, onDismiss }: Lin
   const { busy, link } = useLinkFolder(projectId, onLinked)
   if (looking) return null
   return (
+    <OfferPanel text={likely ? t('place.offerLikely', { folder: likely.folder.name, name: likely.server.name }) : t('place.offer', { name: serverName })} onDismiss={onDismiss}>
+      {likely && (
+        <Button type="button" size="sm" variant="secondary" loading={busy !== null} onClick={() => void link(likely.server.id, likely.folder)} title={likely.folder.folder} data-attr="server-folder-offer-take" data-testid="server-folder-offer-take">
+          {t('place.offerTake')}
+        </Button>
+      )}
+      <Button type="button" variant="inline" className="touch-target" onClick={onChoose} data-attr="server-folder-link" data-testid="server-folder-link">
+        {t(likely ? 'place.offerOther' : 'place.link')}
+      </Button>
+    </OfferPanel>
+  )
+}
+
+function ConnectOffer(): JSX.Element | null {
+  const t = useTranslations(fileServerCopy)
+  const { shown, dismiss } = useOffer('file-server.connect-offer.dismissed')
+  if (!shown) return null
+  return (
+    <OfferPanel text={t('place.connectOffer')} onDismiss={dismiss}>
+      <Button asChild variant="inline" className="touch-target" data-attr="server-connect-offer">
+        <Link href={FILE_SERVER_SETTINGS} data-testid="server-connect-offer">
+          {t('place.connect')}
+        </Link>
+      </Button>
+    </OfferPanel>
+  )
+}
+
+function OfferPanel({ text, onDismiss, children }: { text: string; onDismiss: () => void; children: ReactNode }): JSX.Element {
+  const t = useTranslations(fileServerCopy)
+  return (
     <SuggestionPanel className="animate-in fade-in-0 duration-snap ease-out motion-reduce:animate-none" data-testid="server-folder-offer">
       <div className="flex min-w-0 items-center gap-2 pl-2">
         <Server className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-          <p className="min-w-0 flex-1 basis-60 text-pretty [overflow-wrap:anywhere]">{likely ? t('place.offerLikely', { folder: likely.folder.name, name: likely.server.name }) : t('place.offer', { name: serverName })}</p>
-          <div className="flex shrink-0 items-center gap-3">
-            {likely && (
-              <Button type="button" size="sm" variant="secondary" loading={busy !== null} onClick={() => void link(likely.server.id, likely.folder)} title={likely.folder.folder} data-attr="server-folder-offer-take" data-testid="server-folder-offer-take">
-                {t('place.offerTake')}
-              </Button>
-            )}
-            <Button type="button" variant="inline" className="touch-target" onClick={onChoose} data-attr="server-folder-link" data-testid="server-folder-link">
-              {t(likely ? 'place.offerOther' : 'place.link')}
-            </Button>
-          </div>
+          <p className="min-w-0 flex-1 basis-60 text-pretty [overflow-wrap:anywhere]">{text}</p>
+          <div className="flex shrink-0 items-center gap-3">{children}</div>
         </div>
         <Button
           type="button"

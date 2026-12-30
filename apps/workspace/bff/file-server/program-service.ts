@@ -25,6 +25,7 @@ import { lostCall, notConnected } from './errors'
 import { callTopic, serverTopic, tellOffice, wake } from './live'
 import { currentOffer, offeredUpdate, openInstaller, withCodeInName } from './release'
 import { exchangeCode, findOpenCode, findServerBySelector, isConnected, officeOfCode, officeOfSelector, recordSync, signOff, stillConnected } from './server-repository'
+import { outageOver, tellWhenReadThrough } from './standing-notices'
 import { toolInputSchemas, toolResultSchemas, type CallResult, type ConnectRequest, type ConnectResponse, type FileServerInvitation, type OfficeResponse, type SyncRequest, type SyncResponse } from './wire'
 
 const FILE_TYPE = 'application/octet-stream'
@@ -106,6 +107,7 @@ export async function connect(arriving: ConnectRequest, request: Request, now = 
     request,
   })
   if (byLink) await tellWhoMadeTheLink(server)
+  await outageOver(server)
   return { token: minted.token, organizationName: administrator.organizationName ?? null }
 }
 
@@ -129,6 +131,8 @@ const sameJson = (one: unknown, other: unknown): boolean => JSON.stringify(one) 
 
 async function tellWhatChanged(before: FileServer, after: FileServer, now: Date): Promise<void> {
   if (!isConnected(before, now) || before.version !== after.version || !sameJson(before.folders, after.folders)) await tellOffice(after.organizationId)
+  if (!isConnected(before, now)) await outageOver(after)
+  await tellWhenReadThrough(before, after, now)
 }
 
 const wireCall = ({ id, tool, arguments: asked, deadlineAt }: FileServerCall): SyncResponse['calls'][number] => ({ id, name: tool, arguments: asked, deadlineAt: deadlineAt.toISOString() })
