@@ -8,27 +8,37 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Skeleton } from '@/components/ui/skeleton'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
-import type { AnnotationView } from '@/lib/annotations/types'
-import { listAssignmentCandidates } from '@/lib/assignments/client'
-import type { InboxMarkClient } from '../hooks/use-mark-answer'
 
-type Candidate = Awaited<ReturnType<typeof listAssignmentCandidates>>[number]
+interface Candidate {
+  userId: string
+  name: string
+}
 
-/** Gives a question on a plan to a colleague, who then has it in their inbox instead. */
-export function InboxPassOn({ mark, viewerId, markClient, onPassed }: { mark: AnnotationView; viewerId: string | null; markClient: InboxMarkClient; onPassed: () => void }): JSX.Element {
+/** Gives a question on a plan or an open point to a colleague, who then has it in their inbox instead. */
+export function InboxPassOn({
+  viewerId,
+  whoCanTakeIt,
+  giveTo,
+  onPassed,
+}: {
+  viewerId: string | null
+  whoCanTakeIt: () => Promise<readonly Candidate[]>
+  giveTo: (userId: string) => Promise<unknown>
+  onPassed: () => void
+}): JSX.Element {
   const t = useTranslations(collaborationCopy)
-  const [people, setPeople] = useState<Candidate[] | 'failed' | null>(null)
+  const [people, setPeople] = useState<readonly Candidate[] | 'failed' | null>(null)
 
   const load = (open: boolean): void => {
-    if (!open || Array.isArray(people)) return
+    if (!open || (people !== null && people !== 'failed')) return
     setPeople(null)
-    listAssignmentCandidates('document', mark.documentId, { access: 'write' }).then(
+    whoCanTakeIt().then(
       (all) => setPeople(all.filter((person) => person.userId !== viewerId)),
       () => setPeople('failed')
     )
   }
   const pass = (person: Candidate): void => {
-    markClient.update(mark.documentId, mark.id, { assigneeUserId: person.userId }).then(
+    giveTo(person.userId).then(
       () => {
         toast(t('inbox.passOn.done', { name: person.name }))
         onPassed()

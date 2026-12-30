@@ -75,7 +75,7 @@ describe('ProjectMembersForm', () => {
     const answered = new Promise<void>((resolve) => { answer = resolve })
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
       init?.method === 'POST'
-        ? (await answered, { ok: true, status: 201, json: async () => ({ invitation: { id: 'inv_1', email: 'maria@studio.at', roleSlug: 'member', expiresAt: '2027-01-01T00:00:00.000Z', projects: [] } }) })
+        ? (await answered, { ok: true, status: 201, json: async () => ({ invitation: { id: 'inv_1', email: 'maria@studio.at', roleSlug: 'member', expiresAt: '2027-01-01T00:00:00.000Z', expired: false, projects: [] } }) })
         : { ok: true, json: async () => ({ members }) }
     )
     vi.stubGlobal('fetch', fetchMock)
@@ -92,7 +92,7 @@ describe('ProjectMembersForm', () => {
     expect(screen.getByLabelText('Role')).toBeEnabled()
     const sent = fetchMock.mock.calls.find(([url]) => url === '/api/organization/invitations')
     expect(JSON.parse(String(sent?.[1]?.body))).toEqual({
-      email: 'maria@studio.at', project: { id: 'p1', roleSlug: 'project-viewer' },
+      email: 'maria@studio.at', project: { id: 'p1', roleSlug: 'project-contributor' },
     })
   })
 
@@ -257,14 +257,14 @@ describe('ProjectMembersForm', () => {
     expect(await screen.findByText(/Change their role instead/i)).toBeDefined()
     expect(screen.getByText(/already has Admin access/i)).toBeDefined()
 
-    await user.click(screen.getByRole('button', { name: /Change role to Viewer/i }))
+    await user.click(screen.getByRole('button', { name: /Change role to Contributor/i }))
 
     await waitFor(() => {
       const postCalls = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
       expect(postCalls.length).toBe(1)
       expect(JSON.parse(postCalls[0][1]?.body as string)).toEqual({
         organizationMembershipId: 'om_1',
-        roleSlug: 'project-viewer',
+        roleSlug: 'project-contributor',
       })
     })
   })

@@ -2,14 +2,7 @@ import { closesCodeFence, openingCodeFence, type CodeFence } from './code-fence'
 import { isDelimiterRow } from './markdown-table'
 import { withCitationsNamed } from './page-citations'
 import { leafDirectiveText, withPersonsNamed } from './page-directives'
-
-export const withoutMarks = (markdown: string): string =>
-  markdown
-    .replace(/^#{1,6}[ \t]+/gm, '')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/(\*\*|__)(.+?)\1/g, '$2')
-    .replace(/(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])/g, '$1')
-    .replace(/`([^`]+)`/g, '$1')
+import { withoutMarks } from './without-marks'
 
 const BEFORE_THE_WORDS = /^[ \t]*(?:>[ \t]?)*(?:#{1,6}[ \t]+|[-*+][ \t]+(?:\[[ xX]\][ \t]+)?)?/
 const CLOSING_HASHES = /[ \t]+#+[ \t]*$/

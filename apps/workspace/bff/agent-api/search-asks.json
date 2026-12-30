@@ -3871,6 +3871,22 @@
         "Kollegin ins Büro einladen"
       ]
     },
+    "organization-change#invitation-resend": {
+      "en": [
+        "send an open invitation again"
+      ],
+      "de": [
+        "Einladung erneut senden"
+      ]
+    },
+    "organization-change#invitation-withdraw": {
+      "en": [
+        "withdraw an open invitation"
+      ],
+      "de": [
+        "Einladung zurückziehen"
+      ]
+    },
     "access-change#role-create": {
       "en": [
         "define a custom role"

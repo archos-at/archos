@@ -376,6 +376,7 @@ export const collaboration: typeof en.collaboration = {
     moved: {
       done: 'Erledigt.',
       closed: 'Anmerkung erledigt.',
+      pointClosed: 'Punkt erledigt.',
       staysOpen: 'Die Anfrage selbst bleibt offen, bis sie beantwortet ist.',
       later: 'Kommt wieder: {when}.',
       backToDo: 'Steht wieder unter „Zu erledigen“.',

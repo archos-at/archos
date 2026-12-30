@@ -80,7 +80,7 @@ export function toItemView(
     waiting: access ? coerceCount(payload.waiting) : null,
     uploadReport: access ? parseUploadReport(payload.report) : null,
     answerIn,
-    pilotiWakes: answerIn === 'row' && answers.wakesOn,
+    pilotiWakes: answerIn === 'row' && answers.wakesOn && row.resourceType === 'document',
     snoozedUntil: row.snoozedUntil?.toISOString() ?? null,
     doneAt: doneAtOf(row),
     matterKey: row.matterKey ?? row.groupKey,

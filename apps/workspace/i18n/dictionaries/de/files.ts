@@ -1368,7 +1368,7 @@ export const files: typeof en.files = {
     someUploadsFailed:
       '{failed} von {total} Dokumenten konnten nicht hochgeladen werden. Erster Grund: {reason}',
     uploadingSkipped:
-      'Es werden {uploading} {fileLabel} hochgeladen, {skipped} übersprungen ({summary})',
+      '{skipped, plural, one {# Datei wurde} other {# Dateien wurden}} nicht hochgeladen: {summary}',
     quarantinedReplace:
       '„{name}“ würde eine Datei ersetzen, die zurückgehalten ist und in der Quarantäne auf ihre Prüfung wartet. Sobald jemand sie zulässt oder löscht, können Sie die neue hochladen.',
     nameTaken: 'Den Namen „{name}“ trägt schon ein anderes Dokument. Benennen Sie die Datei um und laden Sie sie erneut hoch.',
@@ -1379,8 +1379,6 @@ export const files: typeof en.files = {
       'Vom Server geladene Dateien können nicht erneut versucht werden. Bitte laden Sie die Datei erneut hoch.',
     imageVlmUnavailable:
       'Bilder können hier nicht hochgeladen werden: In dieser Umgebung ist keine Bilderkennung eingerichtet.',
-    fileSingular: 'Datei',
-    filePlural: 'Dateien',
   },
   brief: {
     scopeFolder: 'in diesem Ordner',
@@ -1903,6 +1901,11 @@ export const files: typeof en.files = {
       resolve: 'Erledigt',
       dismiss: 'Verwerfen',
       reopen: 'Wieder öffnen',
+      settled: { resolved: 'Punkt erledigt.', dismissed: 'Punkt verworfen.' },
+      undo: 'Rückgängig',
+      editBody: 'Text ändern',
+      saveBody: 'Speichern',
+      cancelBody: 'Abbrechen',
       answer: 'Die Antwort dazu',
       answered: 'Antwort von {productName} vom {date}',
       noAnswer: 'Zu diesem Punkt ist keine Antwort gespeichert.',
@@ -1923,6 +1926,7 @@ export const files: typeof en.files = {
       overdue: 'Überfällig',
       soon: 'Bald',
       soonHint: 'Frist heute oder in den nächsten sieben Tagen',
+      closed: 'Erledigt',
     },
     openDocumentOf: '„{name}“ öffnen',
     loading: 'Offene Punkte werden geladen',
@@ -1942,6 +1946,8 @@ export const files: typeof en.files = {
     empty: {
       noneTitle: 'Nichts offen',
       noneBody: 'Auf den Dokumenten ist keine Anmerkung offen, und keine Antwort wartet auf jemanden.',
+      closedTitle: 'Noch nichts erledigt',
+      closedBody: 'Hier stehen die Punkte, die jemand erledigt oder verworfen hat.',
       filteredTitle: 'Nichts in dieser Auswahl',
       filteredBody: 'Mit diesen Filtern ist nichts offen. Andere Filter zeigen mehr.',
     },

@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-30
+fixes:
+  - >
+    Copying a file from "My files" into a project, or from a project into
+    "My files", works again, and so does copying or moving several files within
+    "My files". Until now such a copy or move ended with nothing done.

@@ -4,6 +4,13 @@ import { PROJECT_MEMBER_ROLES } from '@/lib/projects/participants-client'
 
 export const DEFAULT_INVITATION_ROLE = 'member'
 
+const DAYS_AN_EXPIRED_INVITATION_CAN_BE_SENT_AGAIN = 30
+
+export function isExpiredForGood({ state, expiresAt }: { state: string; expiresAt: string | Date }): boolean {
+  const keptUntil = new Date(expiresAt).getTime() + DAYS_AN_EXPIRED_INVITATION_CAN_BE_SENT_AGAIN * 24 * 60 * 60 * 1000
+  return state === 'expired' && keptUntil < Date.now()
+}
+
 export const inviteSchema = z
   .object({
     email: z.string().trim().toLowerCase().pipe(z.email()),
@@ -18,7 +25,7 @@ export const inviteSchema = z
   .strict()
 export type InviteInput = z.infer<typeof inviteSchema>
 
-export const INVITATION_REFUSALS = ['already-member', 'already-invited', 'invited-with-another-role', 'unknown-role', 'role-exceeds-own'] as const
+export const INVITATION_REFUSALS = ['already-member', 'already-invited', 'invited-with-another-role', 'unknown-role', 'role-exceeds-own', 'no-longer-open'] as const
 export type InvitationRefusal = (typeof INVITATION_REFUSALS)[number]
 
 export const invitationSchema = z.object({
@@ -26,6 +33,7 @@ export const invitationSchema = z.object({
   email: z.string(),
   roleSlug: z.string().nullable(),
   expiresAt: z.string(),
+  expired: z.boolean(),
   /** What opens when they join, as far as the reader may see the project. */
   projects: z.array(z.object({ id: z.string(), name: z.string(), roleSlug: z.enum(PROJECT_MEMBER_ROLES) })),
 })

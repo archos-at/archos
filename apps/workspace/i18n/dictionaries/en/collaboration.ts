@@ -369,6 +369,7 @@ export const collaboration = {
     moved: {
       done: 'Done.',
       closed: 'Annotation resolved.',
+      pointClosed: 'Point resolved.',
       staysOpen: 'The request itself stays open until it is answered.',
       later: 'Comes back: {when}.',
       backToDo: 'Back under “To do”.',

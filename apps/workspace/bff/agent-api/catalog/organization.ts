@@ -260,7 +260,7 @@ export const organizationOperations = [
     description:
       'The agent groups, the active model configuration version, whether zero data retention is on and applicable, and ' +
       'which groups have no ZDR-capable model. Needs org:models:manage. Pick models with ' +
-      'organization-settings-get `view: models`, then save with organization-change `act: model-config`.',
+      'organization-settings-get `view: models`, then save with organization-model-change `act: set`.',
     method: 'GET',
     path: '/api/organization/model-config',
     load: () => import('@/app/api/organization/model-config/route'),
@@ -287,7 +287,7 @@ export const organizationOperations = [
     description:
       'Models that satisfy one agent group’s requirements, filtered by a search text, with context length, a ZDR mark and ' +
       'an approximate credit cost per request. Needs org:models:manage. The group id comes from ' +
-      'organization-settings-get `view: model-config`; pass the chosen model id to organization-change `act: model-config`.',
+      'organization-settings-get `view: model-config`; pass the chosen model id to organization-model-change `act: set`.',
     method: 'GET',
     path: '/api/organization/model-config/models',
     query: modelSearchQuerySchema,
@@ -299,7 +299,7 @@ export const organizationOperations = [
     summary: 'List model configuration versions',
     description:
       'The history of the organization’s model configurations, newest first, with the id of the active one. ' +
-      'Needs org:models:manage. A version id goes to organization-change `act: model-config-activate` to roll back.',
+      'Needs org:models:manage. A version id goes to organization-model-change `act: activate` to roll back.',
     method: 'GET',
     path: '/api/organization/model-config/versions',
     load: () => import('@/app/api/organization/model-config/versions/route'),
@@ -326,7 +326,7 @@ export const organizationOperations = [
       'Switches the organization’s zero-data-retention privacy control. On (the default) only models with a ZDR endpoint ' +
       'are accepted and every model request is sent with data collection denied; turning it off lets data reach ' +
       'endpoints that may retain it, so do it only when the person asks. Needs org:models:manage. The response names ' +
-      'groups whose model has no ZDR endpoint; fix them with organization-change `act: model-config`.',
+      'groups whose model has no ZDR endpoint; fix them with organization-model-change `act: set`.',
     method: 'PUT',
     path: '/api/organization/model-config/zdr',
     body: zdrPutSchema,

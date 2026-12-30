@@ -1,7 +1,7 @@
 'use client'
 
 import { type FC, type ReactNode } from 'react'
-import { Copy } from 'lucide-react'
+import { Copy, PencilLine } from 'lucide-react'
 import { toast } from 'sonner'
 import { ReceiptGlyph } from '@/components/motion/swap'
 import { useTransientFlag } from '@/hooks/use-transient-flag'
@@ -22,6 +22,12 @@ const COPY_BUTTON_CLASS = cn(
   'focus-visible:ring-2 focus-visible:ring-ring/50',
 )
 
+const ASK_AGAIN_CLASS = cn(
+  'text-muted-foreground hover:text-foreground hover:bg-hover mt-1 inline-flex size-6 items-center justify-center rounded-control',
+  'opacity-0 transition-opacity duration-quick ease-out group-hover/message:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 motion-reduce:transition-none',
+  'pointer-coarse:-my-2 pointer-coarse:size-11 pointer-coarse:opacity-100'
+)
+
 export interface UserMessageAuthor {
   userId?: string | null
   name?: string | null
@@ -40,6 +46,8 @@ export interface UserMessageProps {
   answerExcerpt?: string
   files?: ReactNode
   sentAutomatically?: boolean
+  /** Puts the text back into the message box; offered on the person's own questions. */
+  onAskAgain?: () => void
 }
 
 export const UserMessage: FC<UserMessageProps> = ({
@@ -53,6 +61,7 @@ export const UserMessage: FC<UserMessageProps> = ({
   answerExcerpt,
   files,
   sentAutomatically = false,
+  onAskAgain,
 }) => {
   const t = useTranslations(chatCopy)
   const [copied, raiseCopied] = useTransientFlag()
@@ -107,9 +116,23 @@ export const UserMessage: FC<UserMessageProps> = ({
     </button>
   )
 
+  const askAgainButton = onAskAgain && (
+    <button
+      data-attr="chat-ask-again"
+      data-testid="message-ask-again"
+      type="button"
+      onClick={onAskAgain}
+      aria-label={t('askAgain')}
+      title={t('askAgain')}
+      className={ASK_AGAIN_CLASS}
+    >
+      <PencilLine className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
+    </button>
+  )
+
   if (!author) {
     return (
-      <div className="flex w-full flex-col items-end">
+      <div className="group/message flex w-full flex-col items-end">
         {/* Three corners are the token radius; the 4px top-right is the
             bubble's tail-side notch — the one deliberate value, and what makes
             an input bubble identifiable at a glance. */}
@@ -120,13 +143,16 @@ export const UserMessage: FC<UserMessageProps> = ({
           {copyButton(COPY_BUTTON_CLASS)}
         </div>
 
-        {timestamp && (
-          <span className="text-subtle mr-[14px] mt-1 text-xs">
-            {sentAutomatically
-              ? t('sentAutomatically', { time: formatTime(timestamp, locale) })
-              : formatTime(timestamp, locale)}
-          </span>
-        )}
+        <div className="mr-[14px] flex items-center gap-1">
+          {askAgainButton}
+          {timestamp && (
+            <span className="text-subtle mt-1 text-xs">
+              {sentAutomatically
+                ? t('sentAutomatically', { time: formatTime(timestamp, locale) })
+                : formatTime(timestamp, locale)}
+            </span>
+          )}
+        </div>
       </div>
     )
   }
@@ -138,7 +164,7 @@ export const UserMessage: FC<UserMessageProps> = ({
   return (
     <div
       className={cn(
-        'flex w-full flex-col',
+        'group/message flex w-full flex-col',
         start ? 'items-start' : 'items-end',
         grouped ? '-mt-2' : 'mt-1'
       )}
@@ -172,10 +198,11 @@ export const UserMessage: FC<UserMessageProps> = ({
 
       {/* The header carries the time; a grouped follow-up has no header, so it
           keeps the timestamp under the bubble as an unattributed message does. */}
-      {grouped && timestamp && (
-        <span className={cn('text-subtle mt-1 text-xs', start ? 'ml-[14px]' : 'mr-[14px]')}>
-          {formatTime(timestamp, locale)}
-        </span>
+      {(askAgainButton || (grouped && timestamp)) && (
+        <div className={cn('flex items-center gap-1', start ? 'ml-[14px]' : 'mr-[14px]')}>
+          {askAgainButton}
+          {grouped && timestamp && <span className="text-subtle mt-1 text-xs">{formatTime(timestamp, locale)}</span>}
+        </div>
       )}
     </div>
   )
