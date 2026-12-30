@@ -67,7 +67,7 @@ export const fileServer = {
       invitedBy: 'Invited by {who}. If that is not an address of the office, download nothing and call them.',
       lead: {
         program: 'Open this page on the server that holds the plans. Download the program there. It asks you which folders {productName} may see.',
-        line: 'One command in the terminal of the server that holds the plans does it all: it downloads the program, checks it and sets it up. Then you choose which folders {productName} may see.',
+        line: 'One command in the terminal of the server that holds the plans does it all: it fetches the program, checks it and sets it up. Then you choose which folders {productName} may see.',
         nas: 'Open this page where you manage the NAS. Enter the folders {productName} may see in the text, under volumes.',
       },
       validUntil: 'Valid until {until}. Looking and downloading do not use up the link, only connecting does.',

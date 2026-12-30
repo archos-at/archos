@@ -31,7 +31,6 @@ import { LINK_USED, toolInputSchemas, toolResultSchemas, type CallResult, type C
 const FILE_TYPE = 'application/octet-stream'
 
 const codeUsedUp = () => new UnauthorizedError('This code is used up, too old or mistyped. Make a new one.')
-/** Only whoever holds the link itself learns that it did its work. */
 const linkUsed = () => new ConflictError('A server was connected with this link.', { reason: LINK_USED })
 const notJustNow = () => new ServiceUnavailableError('The code could not be checked just now. Try again shortly.')
 const nobodyWaits = () => new NotFoundError('Nobody waits for this call any more.')

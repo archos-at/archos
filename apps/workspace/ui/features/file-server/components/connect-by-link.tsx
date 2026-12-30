@@ -89,7 +89,6 @@ function Done(): JSX.Element {
 
 const LOOK_AGAIN_AFTER_MS = 30_000
 
-/** Whoever comes back to this page from the program or the terminal sees whether it worked. */
 function useOnReturn(look: () => Promise<void>): void {
   const looked = useRef(0)
   useEffect(() => {
@@ -167,7 +166,6 @@ function Invitation({ code, offer, downloadFailed }: { code: string; offer: File
   )
 }
 
-/** An owner without an IT person opens this page too, and a line for the terminal stops them. */
 function HandOn({ office }: { office: string }): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const write = (): void => openMail({ subject: t('connect.invited.handOn.subject', { office }), body: t('connect.invited.handOn.body', { link: window.location.href }) })
