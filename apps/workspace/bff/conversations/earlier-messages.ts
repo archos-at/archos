@@ -21,6 +21,7 @@ export interface EarlierMessages {
   more: boolean
 }
 
+const NEWEST: { limit: number; include?: string } = { limit: MESSAGE_PAGE_MAX }
 const NOTICES: ReadonlySet<string> = new Set(NOTICE_MESSAGE_TYPES)
 
 function spoken(message: MessageView): EarlierMessage[] {
@@ -41,7 +42,7 @@ export async function earlierMessages(
     if (!conversation || conversation.deletedAt) return { messages: [], more: false }
     await requireResourceAccess(session, 'conversation', conversationId, 'viewer', { unavailableWhenUnread: true })
     const page = await messagesForAgent(
-      await listConversationMessages(session, conversationId, agentMessagesQuery({ limit: MESSAGE_PAGE_MAX })),
+      await listConversationMessages(session, conversationId, agentMessagesQuery(NEWEST)),
       conversationId,
       organizationId
     )
