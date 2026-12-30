@@ -87,6 +87,29 @@ async function paper(browser) {
   return { name: 'brandschutz.pdf', mimeType: 'application/pdf', buffer }
 }
 
+async function leaveTheTour(page) {
+  const welcomeTour = page.getByRole('dialog').filter({ hasText: /\d+ of \d+/ })
+  await page.addLocatorHandler(welcomeTour, () => welcomeTour.getByRole('button').first().click())
+}
+
+async function documentOpensBesideTheChat(context, projectId, documentId) {
+  const page = await context.newPage()
+  watch(page, (problem) => problems.push(`a document beside the chat: ${problem}`))
+  await leaveTheTour(page)
+  const shown = page.getByTestId('document-view')
+  await page.goto(`${origin}/app/projects/${projectId}/files?doc=${documentId}`, { waitUntil: 'load', timeout: STEP_MS })
+  await shown.waitFor({ timeout: STEP_MS })
+  await page.getByTestId('document-view-ask').click()
+  await page.waitForURL((url) => url.pathname.includes('/chat'), { timeout: STEP_MS })
+  await shown.waitFor({ timeout: STEP_MS })
+  await page.getByTestId('document-view-close').click()
+  await shown.waitFor({ state: 'hidden', timeout: STEP_MS })
+  await page.getByTestId('composer-show-file').click()
+  await shown.waitFor({ timeout: STEP_MS })
+  await page.close()
+  step('a document opens from its address, goes along into the chat, and opens again from there')
+}
+
 async function documentIsReadAndFound(browser, context, projectId) {
   const file = await paper(browser)
   const { documentId } = await call(context, 'POST', '/api/documents/upload', { multipart: { scope: 'project', projectId, file } })
@@ -95,6 +118,7 @@ async function documentIsReadAndFound(browser, context, projectId) {
     if (status === 'failed') throw new Error(`${file.name} could not be read`)
     return status === 'completed'
   })
+  await documentOpensBesideTheChat(context, projectId, documentId)
   if (!readsPdfs) return step('a text file is stored and read. Not checked: PDFs and search, which the fake file service lacks (task local:files)')
   const hit = await until(`finding "${PHRASE}"`, READ_MS, async () => {
     const { sections } = await call(context, 'POST', `/api/search?projectId=${projectId}`, { data: { text: PHRASE, kinds: ['document'] } })
@@ -170,8 +194,7 @@ async function walk(context, projectId, everyPageExists = false) {
 async function chatIsAnswered(context) {
   const page = await context.newPage()
   watch(page, (problem) => problems.push(`chat: ${problem}`))
-  const welcomeTour = page.getByRole('dialog').filter({ hasText: /\d+ of \d+/ })
-  await page.addLocatorHandler(welcomeTour, () => welcomeTour.getByRole('button').first().click())
+  await leaveTheTour(page)
   await page.goto(`${origin}/app/personal/chat?new=1`, { waitUntil: 'load', timeout: STEP_MS })
   await page.waitForURL((url) => !url.searchParams.has('new'), { timeout: STEP_MS })
   await page.getByRole('textbox', { name: 'Chat message input' }).fill('Welche Abstandsflächen gelten in Wien?')
