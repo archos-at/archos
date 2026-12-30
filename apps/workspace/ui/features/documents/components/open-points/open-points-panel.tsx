@@ -24,6 +24,7 @@ import {
   PROJECT_MARK_DUE,
   type ProjectMarkDue,
   type ProjectMarksFilters,
+  type ProjectProtocolFilters,
   type ProjectMarksResponse,
   type ProjectMarkView,
 } from '@/lib/annotations/project-types'
@@ -40,20 +41,24 @@ import { IssueRow } from './issue-row'
 import { matchesOpenPoint, OPEN_POINTS_QUERY_PARAM } from './open-point-query'
 
 type AssigneeChoice = 'all' | 'me'
-type DueChoice = 'all' | ProjectMarkDue
+type DueChoice = 'all' | ProjectMarkDue | typeof CLOSED
+
+const CLOSED = 'closed'
 
 export const OPEN_POINTS_DEFAULT_FILTERS: ProjectMarksFilters = {}
 
-const filtersOf = (assignee: AssigneeChoice, due: DueChoice): ProjectMarksFilters => ({
+const isDue = (value: string | null | undefined): value is ProjectMarkDue => (PROJECT_MARK_DUE as readonly string[]).includes(value ?? '')
+
+const openFiltersOf = (assignee: AssigneeChoice, due: DueChoice): ProjectProtocolFilters => ({
   ...(assignee === 'me' ? { assignee: ME } : {}),
-  ...(due === 'all' ? {} : { due }),
+  ...(isDue(due) ? { due } : {}),
 })
 
 function choicesOf(params: Pick<URLSearchParams, 'get'> | null): { assignee: AssigneeChoice; due: DueChoice } {
   const due = params?.get('due')
   return {
     assignee: params?.get('assignee') === ME ? 'me' : 'all',
-    due: due && (PROJECT_MARK_DUE as readonly string[]).includes(due) ? (due as ProjectMarkDue) : 'all',
+    due: params?.get('status') === CLOSED ? CLOSED : isDue(due) ? due : 'all',
   }
 }
 
@@ -63,7 +68,7 @@ function choicesFromChips(
 ): { assignee: AssigneeChoice; due: DueChoice } {
   const filtered = previous.assignee !== 'all' || previous.due !== 'all'
   if (filtered && next.includes(ALL_CHIP)) return { assignee: 'all', due: 'all' }
-  const dues = next.filter((value): value is ProjectMarkDue => (PROJECT_MARK_DUE as readonly string[]).includes(value))
+  const dues = next.filter((value): value is ProjectMarkDue | typeof CLOSED => value === CLOSED || isDue(value))
   return { assignee: next.includes('me') ? 'me' : 'all', due: dues.find((value) => value !== previous.due) ?? dues[0] ?? 'all' }
 }
 
@@ -73,8 +78,10 @@ function hrefOf(pathname: string, current: string, assignee: AssigneeChoice, due
   const params = new URLSearchParams(current)
   if (assignee === 'me') params.set('assignee', ME)
   else params.delete('assignee')
-  if (due !== 'all') params.set('due', due)
+  if (isDue(due)) params.set('due', due)
   else params.delete('due')
+  if (due === CLOSED) params.set('status', CLOSED)
+  else params.delete('status')
   if (search.trim() !== '') params.set(OPEN_POINTS_QUERY_PARAM, search)
   else params.delete(OPEN_POINTS_QUERY_PARAM)
   const query = params.toString()
@@ -122,7 +129,9 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
     setQueryState(next)
     window.history.replaceState(null, '', hrefOf(pathname, current, assignee, due, next))
   }
-  const filters = filtersOf(assignee, due)
+  const closed = due === CLOSED
+  const openFilters = openFiltersOf(assignee, due)
+  const filters: ProjectMarksFilters = closed ? { ...openFilters, status: CLOSED } : openFilters
   const list = useProjectMarks(projectId, filters, { page: initial, filters: OPEN_POINTS_DEFAULT_FILTERS })
   const filtered = assignee !== 'all' || due !== 'all'
   const searching = query.trim() !== ''
@@ -154,10 +163,10 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
   useSwapFade(listRef, read.answers)
   const waiting = loading && (read.afterFailure || list.marks.length + list.issues.length === 0)
   const phone = useMediaQuery(PHONE_QUERY)
-  const protocol = (
+  const protocol = closed ? null : (
     <ProjectProtocolMenu
       projectId={projectId}
-      filters={filters}
+      filters={openFilters}
       filing={filing}
       restricted={list.load === 'ready' ? list.restricted : null}
       compact={phone}
@@ -175,6 +184,7 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
     />
   )
 
+  const emptyKind = closed ? 'closed' : filtered ? 'filtered' : 'none'
   const onlyDecisions = Boolean(alsoOpen) && !filtered && list.load === 'ready' && list.marks.length + list.issues.length === 0
   return (
     <div className="h-full overflow-y-auto">
@@ -204,7 +214,7 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
           {searching && list.load === 'ready' ? t('openPoints.search.results', { count: shown.length + issues.length }) : ''}
         </p>
 
-        {/* „Überfällig“ and „Bald“ exclude each other, „Für Sie“ goes with either. A chip is never a thumb: that lives on a track. */}
+        {/* „Überfällig“, „Bald“ and „Erledigt“ exclude each other, „Für Sie“ goes with each. A chip is never a thumb: that lives on a track. */}
         <ToggleGroup
           type="multiple"
           value={filtered ? [...(assignee === 'me' ? ['me'] : []), ...(due === 'all' ? [] : [due])] : [ALL_CHIP]}
@@ -230,6 +240,10 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
           <ToggleGroupItem value="soon" title={t('openPoints.filters.soonHint')} data-testid="open-points-due-soon">
             <ChosenTick on={due === 'soon'} />
             {t('openPoints.filters.soon')}
+          </ToggleGroupItem>
+          <ToggleGroupItem value={CLOSED} data-testid="open-points-closed">
+            <ChosenTick on={closed} />
+            {t('openPoints.filters.closed')}
           </ToggleGroupItem>
         </ToggleGroup>
 
@@ -263,8 +277,8 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
           ) : list.marks.length + list.issues.length === 0 ? (
             <EmptyState variant="bare"
               icon={CheckCheck}
-              title={t(filtered ? 'openPoints.empty.filteredTitle' : 'openPoints.empty.noneTitle')}
-              description={t(filtered ? 'openPoints.empty.filteredBody' : 'openPoints.empty.noneBody')}
+              title={t(`openPoints.empty.${emptyKind}Title`)}
+              description={t(`openPoints.empty.${emptyKind}Body`)}
               data-testid="open-points-empty"
             />
           ) : shown.length + issues.length === 0 ? (

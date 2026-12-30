@@ -5,6 +5,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentMoveRun } from '@/lib/db/schema/document-move-runs'
 import { documentShelf, shelfKey, type DocumentShelf } from '@/lib/documents/shelf'
 import { requireShelfWrite } from '@/lib/documents/shelf-authz'
+import { requirePersonalShelfDoor } from '@/lib/documents/personal-shelf-door'
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
 import { areOfficePages } from '@/lib/office-shelf/office-pages'
 import { callDecisionSource } from '@/lib/agent-api/person-decision'
@@ -137,6 +138,7 @@ export async function startDocumentMoveRun(session: AuthorizedSession, input: St
 async function ownRun(session: AuthorizedSession, runId: string): Promise<DocumentMoveRun> {
   const run = await findDocumentMoveRun(session.organizationId, runId)
   if (!run || run.requestedBy !== session.userId) throw new NotFoundError('Run not found')
+  if (run.scope === 'personal') requirePersonalShelfDoor(session)
   return run
 }
 

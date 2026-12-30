@@ -2,6 +2,7 @@
  * @vitest-environment node
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { runAsActingSession } from '@/lib/agent-api/acting-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentMoveRun } from '@/lib/db/schema/document-move-runs'
 
@@ -267,6 +268,13 @@ describe('resolveDocumentMoveRun and returnDocumentMoveRun', () => {
       })
     )
     expect(enqueueJob).toHaveBeenCalledWith(expect.objectContaining({ kind: 'move_items' }))
+  })
+
+  it('takes back nothing on the own shelf through a door that does not reach it', async () => {
+    vi.mocked(findDocumentMoveRun).mockResolvedValueOnce(runRow({ scope: 'personal', projectId: null, moved: [{ kind: 'document', id: A, from: null }] }))
+    const undo = runAsActingSession(session, () => returnDocumentMoveRun(session, 'run_1'), 'agent', { door: 'a2a', sessionSource: 'ui' })
+    await expect(undo).rejects.toMatchObject({ status: 404 })
+    expect(enqueueJob).not.toHaveBeenCalled()
   })
 
   it('answers only the requester, and only a run that waits', async () => {

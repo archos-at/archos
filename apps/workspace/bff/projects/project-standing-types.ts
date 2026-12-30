@@ -11,4 +11,5 @@ export interface ProjectStanding {
   moreNew: boolean
   /** Open points this person is responsible for. */
   yourPoints: number
+  yourOverduePoints: number
 }
