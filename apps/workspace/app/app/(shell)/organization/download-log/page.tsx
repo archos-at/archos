@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { type Metadata } from 'next'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { canViewDownloadLog } from '@/lib/authz/organizations'
 import { getDownloadLogRetentionDays } from '@/lib/download-log/service'
@@ -8,6 +9,11 @@ import { PageHeader } from '@/components/ui/page-header'
 import { DownloadLogView, type DownloadLogPerson } from '@/features/organization/components/download-log-view'
 import { getTranslations } from '@/i18n/server'
 import { organizationCopy } from '@/i18n/namespaces/organization'
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations(organizationCopy)
+  return { title: t('sections.downloads.title') }
+}
 
 export default async function OrganizationDownloadLogPage(): Promise<JSX.Element> {
   return withPageSession(async (session) => {

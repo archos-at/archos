@@ -7,6 +7,7 @@ export const errors: typeof en.errors = {
     description:
       'Die gesuchte Seite oder das gesuchte Projekt existiert nicht, oder Sie haben keinen Zugriff mehr darauf.',
     action: 'Zur Startseite',
+    search: 'Suchen',
   },
   appError: {
     code: 'Fehler',

@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { type Metadata } from 'next'
 import { FolderX, ScanSearch, ShieldAlert } from 'lucide-react'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
@@ -14,6 +15,11 @@ import { OfficeSwitchCard } from '@/features/organization/components/office-swit
 import { confidentialReleaseForbidden } from '@/lib/organizations/confidential-release'
 import { getTranslations } from '@/i18n/server'
 import { organizationCopy } from '@/i18n/namespaces/organization'
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations(organizationCopy)
+  return { title: t('sections.screening.title') }
+}
 
 export default async function OrganizationScreeningPage(): Promise<JSX.Element> {
   return withPageSession(async (session) => {

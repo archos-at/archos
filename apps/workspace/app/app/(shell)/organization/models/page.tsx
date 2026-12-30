@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { type Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Cpu, KeyRound } from 'lucide-react'
 import { withPageSession } from '@/lib/auth/require-auth'
@@ -11,6 +12,11 @@ import { getTranslations } from '@/i18n/server'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { ModelConfigCard } from '../model-config-card'
 import { LlmCredentialsCard } from '../llm-credentials-card'
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations(organizationCopy)
+  return { title: t('sections.models.title') }
+}
 
 export default async function OrganizationModelsPage(): Promise<JSX.Element> {
   return withPageSession(async (session) => {

@@ -2,7 +2,9 @@ export const shortcuts = {
   palette: {
     title: 'Search',
     description: 'Find and open files, chats and projects across the office.',
-    placeholder: 'Find files, chats and projects …',
+    placeholder: 'Files, chats, projects …',
+    ask: 'Ask {productName}: “{text}”',
+    askHeading: 'Carry on in the chat',
     general: 'General',
     goTo: 'Go to',
     toggleTheme: 'Toggle theme',

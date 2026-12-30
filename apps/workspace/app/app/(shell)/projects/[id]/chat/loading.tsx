@@ -1,11 +1,13 @@
+'use client'
+
 import type { JSX } from 'react'
 import { PageLoadingStatus } from '@/components/ui/page-loading-status'
-import { getTranslations } from '@/i18n/server'
+import { useTranslations } from '@/i18n'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { ChatSkeleton } from '../section-loading'
 
-export default async function ProjectChatLoading(): Promise<JSX.Element> {
-  const t = await getTranslations(projectsCopy)
+export default function ProjectChatLoading(): JSX.Element {
+  const t = useTranslations(projectsCopy)
   return (
     <ChatSkeleton>
       <PageLoadingStatus>{t('section.loading')}</PageLoadingStatus>
