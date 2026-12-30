@@ -23,13 +23,11 @@ export interface OtherWaysProps {
   /** Where there is a session, a download makes a code of its own. */
   downloadsWithCode?: boolean
   downloadFailed?: boolean
-  /** Its download stands above already. */
-  shownAbove?: ServerKind
   onRetry?: (() => void) | null
   onTaken: (what: 'program' | 'line') => void
 }
 
-export function OtherWays({ offer, kind, onKind, code, downloadsWithCode = false, downloadFailed = false, shownAbove, onRetry, onTaken }: OtherWaysProps): JSX.Element {
+export function OtherWays({ offer, kind, onKind, code, downloadsWithCode = false, downloadFailed = false, onRetry, onTaken }: OtherWaysProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const installer = offer.installers.find(({ system }) => system === kind)
   const notes: ComposeNotes = { user: t('connect.nasNotes.user'), group: t('connect.nasNotes.group'), hide: t('connect.nasNotes.hide'), folders: t('connect.nasNotes.folders') }
@@ -42,7 +40,7 @@ export function OtherWays({ offer, kind, onKind, code, downloadsWithCode = false
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      {installer?.href && kind !== shownAbove && (
+      {installer?.href && (
         <DownloadButton key={kind} installer={installer} code={downloadsWithCode ? (code ?? undefined) : undefined} onTaken={() => onTaken('program')} />
       )}
       <InsteadOfDownload folds={downloadsWithCode && Boolean(installer?.href)} open={downloadFailed}>

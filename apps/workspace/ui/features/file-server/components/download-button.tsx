@@ -13,12 +13,10 @@ export interface DownloadButtonProps {
   installer: FileServerInstaller
   /** Instead of a session. It is sent in a form, never in an address. */
   code?: string
-  /** Beside another way that is more likely the right one. */
-  second?: boolean
   onTaken?: () => void
 }
 
-export function DownloadButton({ installer: { system, href, systemWarns }, code, second = false, onTaken }: DownloadButtonProps): JSX.Element | null {
+export function DownloadButton({ installer: { system, href, systemWarns }, code, onTaken }: DownloadButtonProps): JSX.Element | null {
   const t = useTranslations(fileServerCopy)
   const [taken, setTaken] = useState(false)
   const take = (): void => {
@@ -42,7 +40,7 @@ export function DownloadButton({ installer: { system, href, systemWarns }, code,
   if (code === undefined) {
     return (
       <div className="flex flex-col gap-2">
-        <Button asChild variant={second ? 'secondary' : 'default'} size="lg" className="w-full" onClick={take} data-attr="file-server-download" data-testid="file-server-download">
+        <Button asChild size="lg" className="w-full" onClick={take} data-attr="file-server-download" data-testid="file-server-download">
           <a href={href} download>
             {label}
           </a>
