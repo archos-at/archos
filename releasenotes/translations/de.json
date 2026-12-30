@@ -3016,6 +3016,10 @@
     "de": "ARCHOS konnte Baurechtsprüfungen versprechen, die Ihr Büro noch nicht durchführen kann, und Administratoren auffordern, ihren Administrator zu fragen. Jetzt weist ARCHOS von Anfang an darauf hin, wenn für Ihr Büro kein Baurecht verfügbar ist, und dass der Anbieter Ihres ARCHOS-Workspace es freischaltet – samt Kontaktdaten statt Verweis auf jemanden im Büro."
   },
   {
+    "en": "ARCHOS draws all rooms of a room programme into your open Archicad model in one go: each to its area, side by side by group, with your own walls, windows and doors. You see them before they are drawn and arrange the floor plan yourself.",
+    "de": "ARCHOS zeichnet alle Räume eines Raumprogramms auf einmal in Ihr geöffnetes Archicad-Modell: jeweils entsprechend ihrer Fläche, nach Gruppen nebeneinander, mit Ihren eigenen Wänden, Fenstern und Türen. Sie sehen sie, bevor sie gezeichnet werden, und ordnen den Grundriss selbst an."
+  },
+  {
     "en": "ARCHOS finds the right function for a request with less computing, so it gets to work on your request a little sooner.",
     "de": "ARCHOS findet mit weniger Rechenaufwand die passende Funktion für Ihre Anfrage und kann sie dadurch etwas früher bearbeiten."
   },
@@ -7650,6 +7654,10 @@
   {
     "en": "Open Anmerkungen that came along with a new Fassung say so in the change list, and „Rückgängig“ takes them back to the Fassung they came from.",
     "de": "Offene Anmerkungen, die in eine neue Fassung übernommen wurden, werden im Changelog entsprechend gekennzeichnet; mit „Rückgängig“ ordnen Sie sie wieder der Fassung zu, aus der sie stammen."
+  },
+  {
+    "en": "Open a finished project in Archicad and ask how you build a kind of room, such as a classroom: ARCHOS reads the usual measures, build-ups, windows and doors from it, you confirm them once, and it can keep them for the next project.",
+    "de": "Öffnen Sie ein abgeschlossenes Projekt in Archicad und fragen Sie, wie Sie einen bestimmten Raumtyp, etwa ein Klassenzimmer, bauen: ARCHOS liest daraus die üblichen Maße, Aufbauten, Fenster und Türen aus. Sie bestätigen diese einmal, und ARCHOS kann sie für das nächste Projekt speichern."
   },
   {
     "en": "Open notes on a drawing now move on to its new version even when the comparison of the two breaks off or the file of the older version is missing.",
