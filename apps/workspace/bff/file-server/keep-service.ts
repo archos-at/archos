@@ -128,6 +128,8 @@ const isOneState = (name: string, other: string): boolean => {
   return same !== null && same.own === same.other
 }
 
+const followsPlan = (filename: string): string => `It is the new revision of “${filename}” now, which stays readable. If that is not the same plan, put this copy into the bin and file it again with sameName: "keep_both".`
+
 const besidePlan = (filename: string): string => `The project also has this plan as “${filename}”. Both are there now, side by side. Tell the person, and which of them is meant.`
 
 /** The next index of a sheet has a name of its own and keeps it, as a sheet uploaded by hand does. */
@@ -206,11 +208,13 @@ async function keepHeld(keeping: Keeping, asked: MountPlace<Mounted>, pathKey: s
         sha256: sent.sha256,
         keptBy: userId,
       })
-    if (known && isAnotherName(known, sent)) {
-      const result = await upload(keeping, sent, { folderId: known.document.folderId, revisionOf: known.document.id, onConflict: 'keep_both' })
+    const follow = async ({ id, filename }: SameContent, folderId: string | null): Promise<Outcome> => {
+      const result = await upload(keeping, sent, { folderId, revisionOf: id, onConflict: 'keep_both' })
       await remember(result.documentId, result.versionId ?? null)
-      return said('new_version', result.documentId, result.filename)
+      if (result.revisionOfIgnored) return { ...said('kept', result.documentId, result.filename, besidePlan(filename)), filedIn: await keeping.places.at(folderId) }
+      return { ...said('new_version', result.documentId, result.filename, followsPlan(filename)), filedIn: await keeping.places.at(folderId), follows: { documentId: id, name: filename } }
     }
+    if (known && isAnotherName(known, sent)) return await follow(known.document, known.document.folderId)
     if (known) {
       const result = await upload(keeping, sent, { folderId: known.document.folderId, onConflict: { replaces: known.document.id } })
       await remember(result.documentId, result.versionId ?? null)
@@ -228,10 +232,11 @@ async function keepHeld(keeping: Keeping, asked: MountPlace<Mounted>, pathKey: s
     const into = keeping.folderId === undefined ? await keeping.places.look(place) : { folderId: keeping.folderId, isNew: false }
     const plan = await planInProject(session, projectId, sent.name, into.isNew ? undefined : into.folderId)
     const conflict = plan && (await planConflict(session, projectId, plan, sent.name))
-    if (conflict && keeping.sameName === 'ask') return { status: 'name_taken', documentId: null, name: sent.name, conflict }
-    if (plan && keeping.sameName === 'replace' && !conflict?.choices) {
-      const sameFilename = folded(plan.row.filename) === folded(sent.name)
-      const result = await upload(keeping, sent, { folderId: plan.row.folderId, ...(sameFilename ? { onConflict: { replaces: plan.row.id } } : { revisionOf: plan.row.id, onConflict: 'keep_both' }) })
+    if (conflict?.choices && keeping.sameName === 'ask') return { status: 'name_taken', documentId: null, name: sent.name, conflict }
+    if (plan && keeping.sameName !== 'keep_both' && !conflict?.choices) {
+      const { id, filename, folderId } = plan.row
+      if (folded(filename) !== folded(sent.name)) return await follow(plan.row, keeping.folderId === undefined ? folderId : keeping.folderId)
+      const result = await upload(keeping, sent, { folderId, onConflict: { replaces: id } })
       await remember(result.documentId, result.versionId ?? null)
       return said('new_version', result.documentId, result.filename)
     }
@@ -302,7 +307,7 @@ export async function keeperOf(session: AuthorizedSession, projectId: string, fo
   await requireFolderWrite(session, projectId, [folderId ?? null])
   const place = folderId !== undefined && wholeFolder !== null ? placeOf(wholeFolder, mounted) : null
   const meant: MeantFolder | undefined = place && place !== 'root' ? { place, folderId: folderId ?? null } : undefined
-  const together = { session, projectId, folderId: meant ? undefined : folderId, places: filingPlaces(session, projectId, meant), documentId: null, listings: new Map() }
+  const together = { session, projectId, folderId: meant ? undefined : folderId, places: filingPlaces(session, projectId, { meant, keepsFolders: wholeFolder !== null }), documentId: null, listings: new Map() }
   return (path, sameName) => keepOne({ ...together, sameName }, path)
 }
 

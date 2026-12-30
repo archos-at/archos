@@ -45,7 +45,9 @@ export function samePlan(name: string, other: string): SamePlan | null {
   return isSame ? { own: one.index, other: two.index } : null
 }
 
-export const lastWordOf = (name: string): string => read(name).sheet.replace(EXTENSION, '').split(' ').at(-1) ?? ''
+export const sheetWordsOf = (name: string): string[] => read(name).sheet.replace(EXTENSION, '').split(' ').filter(Boolean)
+
+export const lastWordOf = (name: string): string => sheetWordsOf(name).at(-1) ?? ''
 
 /** Of the files beside one, the same sheet with the highest later index, and saved later: „105_B“ beside „105_A“. */
 export function nextIndexAmong<One extends { path: string; modified: Date }>(name: string, since: Date, beside: readonly One[], nameOf: (path: string) => string): One | null {

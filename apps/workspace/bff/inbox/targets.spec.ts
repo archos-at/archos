@@ -129,7 +129,7 @@ describe('the project target', () => {
     expect(requireProjectAccess).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user_1' }), 'proj_1', 'project:view')
   })
 
-  it.each(['file_server.folder_requested', 'file_server.project_folder_linked'] as const)('opens the project’s files, where its server folder is, for %s', async (itemType) => {
+  it.each(['file_server.newer_state', 'file_server.folder_requested', 'file_server.project_folder_linked'] as const)('opens the project’s files, where its server folder is, for %s', async (itemType) => {
     vi.mocked(requireProjectAccess).mockResolvedValueOnce({ role: 'project-viewer', closed: false, readsBecauseClosed: false })
     const access = await projectTarget.resolve(makeSession(), 'proj_1')
     expect(access!.deepLink({ itemType, anchorId: 'proj_1' })).toBe('/app/projects/proj_1/files')

@@ -4,19 +4,20 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { askFilingPlace, askKeepPlan, fileIntoProject, type ServerEntry } from '@/adapters/api/file-server-client'
-import { documentFilesHref, undoToast, uploadConflictRow, useNameConflictPrompt, type NameConflictPrompt } from '@/features/documents'
+import { undoToast, uploadConflictRow, useNameConflictPrompt, type NameConflictPrompt } from '@/features/documents'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import { isKeepRunWorking, type StartKeepRun } from '@/lib/file-server/keep-runs/types'
 import type { FilingPlace, KeptFile } from '@/lib/file-server/wire'
-import { filesHref, folderOf, lastStep, stepsBelowMount } from '../lib/address'
-import { byStatus, COPIED_AT_ONCE, isHeavy, keptInTurn, type ChosenFolder, type Filed, type Keeping } from '../lib/keeping'
+import { folderOf, lastStep, stepsBelowMount } from '../lib/address'
+import { byStatus, copiedHref, COPIED_AT_ONCE, isHeavy, keptInTurn, mayUndoAll, newCopies, type ChosenFolder, type Filed, type Keeping } from '../lib/keeping'
 import { takeBack } from '../lib/take-back'
 import { useCopyRuns } from './use-copy-runs'
 import { useTellCopied } from './use-tell-copied'
 
+const TOLD_MS = 20_000
 const CHOICES = ['replace', 'keep_both'] as const
 
 export interface HeavyCopy {
@@ -155,17 +156,13 @@ export function useKeep(projectId: string): AskingKeep {
   }
 
   const tell = (files: readonly KeptFile[], into: ChosenFolder | undefined): void => {
-    const there = files.find(({ documentId }) => documentId !== null)
-    if (!there?.documentId) {
+    if (files.every(({ documentId }) => documentId === null)) {
       toast.error(say(files))
       return
     }
-    const { kept, new_version: updated, failed } = byStatus(files)
-    const href = files.length === 1 ? documentFilesHref(projectId, there.documentId) : filesHref(projectId)
-    const show = { label: t('place.show'), onClick: () => router.push(href) }
-    const mayUndo = kept.length > 0 && updated.length === 0
-    const sayIt = failed.length > 0 ? toast.warning : toast.success
-    sayIt(say(files), { description: describe(files, into?.label), ...(mayUndo ? { ...undoToast(t('place.undo'), () => undo(kept)), cancel: show } : { action: show }) })
+    const show = { label: t('place.show'), onClick: () => router.push(copiedHref(projectId, files, into?.folderId)) }
+    const sayIt = byStatus(files).failed.length > 0 ? toast.warning : toast.success
+    sayIt(say(files), { description: describe(files, into?.label), ...(mayUndoAll(files) ? { ...undoToast(t('place.undo'), () => undo(newCopies(files))), cancel: show } : { action: show }), duration: TOLD_MS })
   }
 
   const copyFew = async (asked: ReadonlyMap<string, ServerEntry>, into?: ChosenFolder): Promise<void> => {

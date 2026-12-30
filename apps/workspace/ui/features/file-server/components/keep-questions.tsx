@@ -44,7 +44,7 @@ function WhichFolder({ question: { onServer, newFolder, alike, answer }, open }:
       >
         <DialogHeader>
           <DialogTitle className="[overflow-wrap:anywhere]">{alike ? t('place.alike.title', { folder: alike.path }) : t('place.alike.none', { folder: newFolder })}</DialogTitle>
-          <DialogDescription className="[overflow-wrap:anywhere]">{alike ? t(`place.alike.because.${alike.because}`, { name: onServer }) : t('place.alike.noneDescription', { name: onServer })}</DialogDescription>
+          <DialogDescription className="[overflow-wrap:anywhere]">{alike ? t('place.alike.description', { name: onServer }) : t('place.alike.noneDescription', { name: onServer })}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button type="button" variant={alike ? 'ghost' : 'secondary'} onClick={() => answer('other')} data-attr="folder-question-other" data-testid="folder-question-other">

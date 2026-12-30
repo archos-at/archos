@@ -480,7 +480,7 @@ describe('in a folder of the server', () => {
     expect(api.askFilingPlace).toHaveBeenCalledWith(PROJECT, AT, expect.anything())
     await userEvent.click(screen.getByTestId('server-selection-keep'))
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ description: 'In the new folder “02 Pläne”. Nothing changed on the server. When a newer state comes there, Files tells you. The project already had the same file, as “EG alt.pdf”.' }))
+      expect(toast.success).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ description: 'In the new folder “02 Pläne”. Nothing changed on the server. When a newer state comes there, your inbox tells you. The project already had the same file, as “EG alt.pdf”.' }))
     )
   })
 
@@ -511,7 +511,7 @@ describe('in a folder of the server', () => {
     ['folder-question-existing', { folderId: 'f-planning' }],
     ['folder-question-new', {}],
   ])('asks before a second folder with the same number is made: %s', async (press, into) => {
-    api.askFilingPlace.mockResolvedValue({ folderId: null, path: '02 Pläne', isNew: true, alike: { folderId: 'f-planning', path: '02 Ausführungsplanung', because: 'number' } })
+    api.askFilingPlace.mockResolvedValue({ folderId: null, path: '02 Pläne', isNew: true, alike: { folderId: 'f-planning', path: '02 Ausführungsplanung' } })
     api.fileIntoProject.mockResolvedValue({ files: [kept(EG)] })
     browse(AT)
     await screen.findByTestId('server-entries')
@@ -535,17 +535,30 @@ describe('in a folder of the server', () => {
     await waitFor(() => expect(api.fileIntoProject).toHaveBeenCalledExactlyOnceWith(PROJECT, { paths: [EG], sameName: 'ask', folderId: 'f-permit' }))
   })
 
-  it('names the plan the project already has, and makes the copy its new revision unless told otherwise', async () => {
-    const conflict = { reason: 'name_conflict' as const, name: 'EG.pdf', folderId: null, existingDocumentId: 'document-7', existingName: 'Grundriss_EG_Index_C.pdf', suggestedName: 'EG.pdf', samePlan: true as const }
-    api.fileIntoProject.mockResolvedValueOnce({ files: [{ path: EG, status: 'name_taken', documentId: null, name: 'EG.pdf', conflict }] }).mockResolvedValueOnce({ files: [{ ...kept(EG), status: 'new_version' }] })
+  it('says which plan of the project the copy follows now, and takes it back', async () => {
+    api.fileIntoProject.mockResolvedValue({ files: [kept(EG, { status: 'new_version', name: 'EG.pdf', follows: { documentId: 'document-7', name: 'Grundriss_EG_Index_C.pdf' } })] })
+    bin.startDocumentBinRun.mockResolvedValue({ id: 'run', status: 'binned', binned: ['document-1'] })
     browse(AT)
     await screen.findByTestId('server-entries')
     await chooses(rowOf(EG), 'Copy into the project')
-    const dialog = await screen.findByTestId('name-conflict-dialog')
-    expect(dialog).toHaveTextContent('The project already has a state of this file')
-    expect(dialog).toHaveTextContent('new revision of “Grundriss_EG_Index_C.pdf”')
-    await userEvent.click(screen.getByTestId('name-conflict-confirm'))
-    await waitFor(() => expect(api.fileIntoProject).toHaveBeenLastCalledWith(PROJECT, { paths: [EG], sameName: 'replace' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('EG.pdf is now the new revision of “Grundriss_EG_Index_C.pdf” in the project.', expect.anything()))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const { action } = vi.mocked(toast.success).mock.calls[0][1] as { action: { label: string; onClick: () => void } }
+    act(() => action.onClick())
+    await waitFor(() => expect(bin.startDocumentBinRun).toHaveBeenCalledExactlyOnceWith(['document-1']))
+  })
+
+  it('leads to the folder several copies are in, and leaves time to read where that is', async () => {
+    api.fileIntoProject.mockImplementation((_project: string, { paths }: { paths: string[] }) => Promise.resolve({ files: paths.map((path) => kept(path, { filedIn: { folderId: 'f-plans', path: '02 Pläne', isNew: false } })) }))
+    browse(AT)
+    await screen.findByTestId('server-entries')
+    await userEvent.click(screen.getByTestId('server-select-all'))
+    await userEvent.click(screen.getByTestId('server-selection-keep'))
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    const { cancel, duration } = vi.mocked(toast.success).mock.calls[0][1] as unknown as { cancel: { onClick: () => void }; duration: number }
+    expect(duration).toBeGreaterThanOrEqual(20_000)
+    cancel.onClick()
+    expect(nav.push).toHaveBeenCalledExactlyOnceWith(`/app/projects/${PROJECT}/files?folder=f-plans`)
   })
 
   it('copies into another folder when somebody picks one', async () => {

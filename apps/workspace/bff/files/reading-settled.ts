@@ -2,6 +2,7 @@ import 'server-only'
 import { findDocumentInOrg } from '../documents/repository/lookup'
 import { documentShelf } from '../documents/shelf'
 import { publishShelfChanged } from '../documents/shelf-live'
+import { refreshRevisionLinkNames } from '../documents/revision-link-names'
 import { linkChosenRevision } from '../documents/revision-service'
 import { internalRead } from '../documents/visibility'
 import type { JobAttempt, ReadingSettledPayload } from '../jobs-queue/types'
@@ -20,5 +21,8 @@ export async function runReadingSettled(organizationId: string, payload: Reading
   await storePageMapOf(organizationId, told)
   publishShelfChanged(organizationId, documentShelf(row))
   await storePermitRecordOf(organizationId, told)
-  if (await linkChosenRevision(organizationId, row, attempt)) await projectReadings(organizationId, [reading])
+  if (!(await linkChosenRevision(organizationId, row, attempt))) return
+  await projectReadings(organizationId, [reading])
+  await refreshRevisionLinkNames(row.collectionName)
+  publishShelfChanged(organizationId, documentShelf(row))
 }

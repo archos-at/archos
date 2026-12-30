@@ -549,6 +549,11 @@ export const collaboration: typeof en.collaboration = {
         title: '{subject} ist fertig gelesen',
         body: 'Jede lesbare Datei wird jetzt auch nach ihrem Inhalt gefunden, nicht nur nach dem Namen. Stellen Sie eine Frage in einem Projekt, dem ein Ordner zugeordnet ist.',
       },
+      fileServerNewerState: {
+        title: 'Neuerer Stand auf dem Büroserver für „{subject}“',
+        titleRedacted: 'Neuerer Stand auf dem Büroserver für ein Projekt',
+        body: 'Dateien, die Sie kopiert haben, gibt es dort neuer. Bei den Dateien des Projekts übernehmen Sie sie mit einem Klick.',
+      },
       fileServerFolderRequested: {
         title: '{actor} hätte gern den Serverordner für „{subject}“',
         titleRedacted: '{actor} hätte gern einen Serverordner für ein Projekt',
