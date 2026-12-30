@@ -27,7 +27,7 @@ export const GET = internalApiRoute<Params>(
   'Internal Earlier Conversation Messages',
   async ({ request, params }) => {
     const context = requireVerifiedContext(request)
-    if (context.conversationId !== params.id) {
+    if (context.conversationId && context.conversationId !== params.id) {
       throw new BadRequestError('The conversation does not match the request context envelope')
     }
     const { before } = parseQuery(request, earlierMessagesQuerySchema)

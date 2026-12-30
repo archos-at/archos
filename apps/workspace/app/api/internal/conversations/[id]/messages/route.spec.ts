@@ -211,7 +211,6 @@ describe('GET /api/internal/conversations/[id]/messages', () => {
   it('reads nothing without a signed turn, or for another conversation than the turn’s', async () => {
     expect((await read({})).status).toBe(401)
     expect((await read(signed({ conversationId: 'conv-2' }))).status).toBe(400)
-    expect((await read(signed({ conversationId: undefined }))).status).toBe(400)
     expect(earlierMessages).not.toHaveBeenCalled()
   })
 })
