@@ -22,13 +22,11 @@ export function suggestedProject({ likely }: FolderToLink): ExistingProject | nu
   return { id: first.projectId, name: first.projectName }
 }
 
-/** A project worth a question, but not chosen unasked. */
 export function possibleProject(folder: FolderToLink): ExistingProject | null {
   const [first] = [...folder.likely].sort((a, b) => b.score - a.score)
   return first && first.score >= WORTH_NAMING && !suggestedProject(folder) ? { id: first.projectId, name: first.projectName } : null
 }
 
-/** What speaks for the project a folder is given unasked. */
 export const reasonFor = ({ likely }: FolderToLink, projectId: string | null): LikelyProject['because'] | null => likely.find((one) => one.projectId === projectId)?.because ?? null
 
 export const onlySorts = ({ holds }: FolderToLink): boolean => holds !== null
@@ -47,7 +45,6 @@ export interface OpenFolders {
   suggested: FolderToLink[]
   others: FolderToLink[]
   lately: FolderToLink[]
-  /** Years, an archive: whoever wants one for a project searches for it. */
   sorting: FolderToLink[]
 }
 
@@ -80,7 +77,6 @@ export const latestOf = (folders: readonly FolderToLink[]): FolderToLink | undef
 
 export const projectFrom = ({ name }: FolderToLink): ProjectChoice => ({ id: null, name: name.trim() })
 
-/** The links as they are now. A project is chosen unasked for one folder only: not when it has one already, nor when a second fits as well. */
 export function withLinks(folders: readonly FolderToLink[], links: FileServerView['links'], supplied: ReadonlySet<string> = new Set(links.map(({ projectId }) => projectId))): FolderToLink[] {
   const claims = new Map<string, number[]>()
   for (const folder of folders) {
@@ -119,7 +115,6 @@ export function linksToMake(folders: readonly FolderToLink[], choices: Choices):
 
 export const projectsToMake = (links: readonly LinkToMake[]): string[] => [...new Set(links.flatMap(({ project }) => (isExisting(project) ? [] : [project.name])))]
 
-/** The folder without a project that is surely this one's: suggested for no other, and no second is as likely. */
 export function suggestedFor(projectId: string, folders: readonly FolderToLink[]): FolderToLink | null {
   const scoreOf = ({ likely }: FolderToLink): number => likely.find((one) => one.projectId === projectId)?.score ?? 0
   const [first, second] = folders.filter((folder) => !isLinked(folder) && !onlySorts(folder) && suggestedProject(folder)?.id === projectId).sort((one, other) => scoreOf(other) - scoreOf(one))

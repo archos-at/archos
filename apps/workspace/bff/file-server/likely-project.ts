@@ -43,7 +43,6 @@ function covered(words: readonly string[], by: readonly string[]): number {
 
 const PROJECT_NUMBER = /^\s*\d+(?:[._\-/ ]\d+)*(?=[\s._-]|$)/
 
-/** Every word and every figure of a name, without the number an office puts in front of it. */
 function spelledOut(name: string): string {
   const [number = ''] = PROJECT_NUMBER.exec(name) ?? []
   const own = numbersOf(number).length > 0 ? name.slice(number.length) : name
@@ -62,7 +61,6 @@ function likenessOf(folder: string, above: readonly string[], project: string): 
   return { score: folderNumbers.length > 0 && projectNumbers.length > 0 ? 0 : name, because: 'name', sure: isSameName(folder, project) }
 }
 
-/** The projects a folder probably belongs to, by the number and the words in its name, the likeliest first. `above` are the folders it lies in. */
 export function likelyProjects(folder: string, projects: readonly NamedProject[], above: readonly string[] = []): LikelyProject[] {
   return projects
     .map(({ id, name }) => {

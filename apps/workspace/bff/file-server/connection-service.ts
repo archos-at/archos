@@ -170,7 +170,6 @@ interface Listing {
   server: FileServer
   sight: Sight
   signal?: AbortSignal
-  /** How many more folders are looked into for the projects they may hold. */
   left: number
 }
 
@@ -188,7 +187,6 @@ async function foldersIn({ session, server, sight, signal }: Listing, folder: st
 const mayHoldProjects = ({ name, linkedTo, likely, files }: FolderToLink): boolean =>
   files !== 0 && linkedTo.length === 0 && !carriesProjectNumber(name) && !likely.some(({ score }) => score >= LIKELY_ENOUGH)
 
-/** An office sorts its projects by year or into an archive. The projects in such a folder are listed right after it, so that nobody has to open one after the other. */
 async function withSortedOut(listing: Listing, folders: readonly FolderToLink[], level = 1): Promise<FolderToLink[]> {
   const candidates = level > LEVELS_OF_SORTING ? [] : folders.filter(mayHoldProjects).toSorted((one, other) => Number(isYear(other.name)) - Number(isYear(one.name)))
   const chosen = candidates.slice(0, listing.left)

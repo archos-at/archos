@@ -39,7 +39,6 @@ const FolderSide = ({ children, facts }: FolderSideProps): JSX.Element => (
 
 export interface MatchingRowProps {
   folder: FolderToLink
-  /** The folders it lies in. */
   within: string | null
   chosen: ProjectChoice | null
   failed: LinkFailure | undefined

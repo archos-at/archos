@@ -290,9 +290,7 @@ export interface LikelyProject {
   projectId: string
   projectName: string
   score: number
-  /** What speaks for it: both carry the same number, or their names are alike. */
   because: 'number' | 'name'
-  /** Good enough to be chosen unasked: a link lets everybody in the project look into the folder, so a shared street name is not. */
   sure: boolean
 }
 
@@ -303,7 +301,6 @@ export interface FolderToLink {
   modified: string | null
   linkedTo: { projectId: string; projectName: string }[]
   likely: LikelyProject[]
-  /** How many folders lie in one that only sorts projects, such as a year. They are listed beside it; `null` for any other. */
   holds: number | null
 }
 

@@ -22,7 +22,6 @@ export interface Linking {
   running: boolean
   failed: ReadonlyMap<string, LinkFailure>
   link: (links: readonly LinkToMake[]) => Promise<LinkingResult>
-  /** Takes the folders out of their projects again and answers those it could not. */
   undo: (links: readonly FolderLink[]) => Promise<ReadonlySet<string>>
 }
 
