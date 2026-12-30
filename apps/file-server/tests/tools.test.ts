@@ -8,6 +8,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { HelperPool } from '../src/helpers/pool.ts'
 import type { FileServer, Transfer } from '../src/server.ts'
 import contract from '../../../contracts/file-server.json' with { type: 'json' }
+import { TextsToRead, textsPath } from '../src/text/store.ts'
 import { inputSchemas, outputSchemas, type ToolName } from '../src/tools/schemas.ts'
 import { madePdf, madeWord, wordParagraph } from './made-files.ts'
 import { failsWith, office, put, temporaryFolder } from './office.ts'
@@ -55,6 +56,30 @@ describe('list', () => {
     })
     expect((await call('list', { folder: 'Projekte/Lindengasse', depth: 3 })).entries.map(({ path: at }) => at)).toEqual(['Pläne', 'Pläne/Alt', 'Pläne/Alt/b.pdf', 'Pläne/a.pdf', 'S-9.pdf', 'S-10.pdf'])
     expect((await call('list', { folder: 'Projekte/Lindengasse', path: 'Pläne' })).entries).toMatchObject([{ path: 'Pläne/Alt', files: 1 }, { path: 'Pläne/a.pdf' }])
+  })
+
+  it('gives a folder the date of the newest file below it, not of the last change to its own names', async () => {
+    const { projects, call } = office()
+    put(projects, { 'Lindengasse/Pläne/Schnitte/S-1.dwg': 'a' }, '2026-12-11T15:40:00Z')
+    put(projects, { 'Lindengasse/Pläne/alt.pdf': 'b', 'Mühlgasse/b.pdf': 'b', 'Mühlgasse/Kamera.jpg': 'c' }, '2019-03-01T12:00:00Z')
+    put(projects, { 'Mühlgasse/falsch.pdf': 'd' }, '2098-01-01T00:00:00Z')
+    mkdirSync(path.join(projects, 'Leer'))
+    utimesSync(path.join(projects, 'Leer'), new Date('2021-05-05T00:00:00Z'), new Date('2021-05-05T00:00:00Z'))
+    const dates = async (args: object) => Object.fromEntries((await call('list', { folder: 'Projekte', ...args })).entries.filter(({ kind }) => kind === 'folder').map(({ path: at, modified }) => [at, modified.slice(0, 10)]))
+    expect(await dates({})).toEqual({ Leer: '2021-05-05', Lindengasse: '2026-12-11', Mühlgasse: '2019-03-01' })
+    expect(await dates({ depth: 3 })).toMatchObject({ Lindengasse: '2026-12-11', 'Lindengasse/Pläne': '2026-12-11', 'Lindengasse/Pläne/Schnitte': '2026-12-11' })
+  })
+
+  it('remembers the dates it met while reading ahead, for folders too large to look through at once', async () => {
+    const { projects, data, server } = office({ readAhead: true })
+    put(projects, { 'Lindengasse/Pläne/S-1.dwg': 'a' }, '2026-12-11T15:40:00Z')
+    await server.stop()
+    const again = office({ folders: [{ name: 'Projekte', path: projects, saves: false }], dataFolder: data, readAhead: true })
+    await expect.poll(() => again.server.reading(), { timeout: 20_000 }).not.toBeNull()
+    const texts = new TextsToRead(textsPath(data))
+    const newest = Date.parse('2026-12-11T15:40:00Z')
+    await expect.poll(() => [texts.newestBelow(path.join(projects, 'Lindengasse')), texts.newestBelow(path.join(projects, 'Lindengasse/Pläne'))]).toEqual([newest, newest])
+    texts.close()
   })
 
   it('knows a folder by its id after it was renamed and moved, and never takes a new one for it', async () => {

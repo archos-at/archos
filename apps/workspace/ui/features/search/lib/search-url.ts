@@ -423,6 +423,10 @@ export function severalKinds(state: SearchUrlState): SearchKind[] | null {
   return state.view === 'list' && state.kinds !== null && state.kinds.length > 1 ? state.kinds : null
 }
 
+/** Whether only documents with certain details are wanted, or their table: a file elsewhere has none of these. */
+export const narrowsDocuments = (state: SearchUrlState): boolean =>
+  state.view === 'register' || Object.keys(compactFilters(state.filters)).some((key) => key !== 'currentOnly' && key !== 'includeArchived')
+
 export function activeFilterCount(state: SearchUrlState): number {
   const olderShown = !state.filters.currentOnly && state.view === 'list'
   let total = Number(state.projectId !== null) + Number(olderShown) + Number(severalKinds(state) !== null)

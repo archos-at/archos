@@ -23,13 +23,18 @@ export function whereabouts(name: string, all: readonly NamesBelow[]): string {
   return places.length === 1 ? words.inFolder(places[0]!) : words.inFolders(count(places.length))
 }
 
+export interface Proof {
+  said: string
+  near: string[]
+}
+
 /** Where a hidden name lies on the disk, so that a slip of the pen is seen before anybody relies on it. */
-export async function proofOf(name: string, folders: readonly SharedFolder[]): Promise<string> {
-  if (folders.length === 0) return words.hiddenBeforeFolders(name)
+export async function proofOf(name: string, folders: readonly SharedFolder[]): Promise<Proof> {
+  if (folders.length === 0) return { said: words.hiddenBeforeFolders(name), near: [] }
   const all = await namesIn(folders)
   const places = placesOf(name, all)
-  if (places.length > 0) return words.hiddenFound(name, count(places.length), places.slice(0, NAMED), places.length > NAMED)
+  if (places.length > 0) return { said: words.hiddenFound(name, count(places.length), places.slice(0, NAMED), places.length > NAMED), near: [] }
   const near = together(all).filter((other) => mayMean(name, other.name)).slice(0, NAMED)
   const complete = all.every(({ state }) => state === 'complete')
-  return words.hiddenNotFound(name, near.map((other) => `${other.name} (${whereabouts(other.name, all)})`), complete)
+  return { said: words.hiddenNotFound(name, near.map((other) => `${other.name} (${whereabouts(other.name, all)})`), complete), near: near.map((other) => other.name) }
 }

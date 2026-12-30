@@ -996,6 +996,14 @@
     "de": "Über eine Datei, die in Quarantäne wartet, lässt sich keine andere hochladen, auch nicht von ihrem Uploader, sodass die zurückgehaltene Fassung nie Teil des Verlaufs wird. Löschen Sie zuerst die Datei in Quarantäne oder lassen Sie sie freigeben."
   },
   {
+    "en": "A file copied from the office server goes to the project folder that has the name of its own folder, not to one that only resembles the folder above it.",
+    "de": "Eine vom Büroserver kopierte Datei landet im Projektordner, der den Namen ihres eigenen Ordners trägt, und nicht in einem, dessen Name nur dem übergeordneten Ordner ähnelt."
+  },
+  {
+    "en": "A file copied from the office server never takes the place of a file with a similar name by itself. ARCHOS asks, and both stay unless you choose the new revision.",
+    "de": "Eine vom Büroserver kopierte Datei ersetzt niemals automatisch eine Datei mit ähnlichem Namen. ARCHOS fragt nach, und beide bleiben erhalten, bis Sie die neue Revision auswählen."
+  },
+  {
     "en": "A file found by search no longer shows a size of \"0 B\".",
     "de": "Eine über die Suche gefundene Datei wird nicht mehr mit der Größe „0 B“ angezeigt."
   },
@@ -1296,6 +1304,14 @@
     "de": "Ein Ordner in der Bürobibliothek mit mehr als 500 Dateien zeigt alle darin enthaltenen Normen an, nicht nur die ersten 500."
   },
   {
+    "en": "A folder on the office server now shows the date of the newest file in it, however deep that file lies.",
+    "de": "Ein Ordner auf dem Büroserver zeigt jetzt das Datum der neuesten darin enthaltenen Datei an – unabhängig davon, wie tief sie verschachtelt ist."
+  },
+  {
+    "en": "A folder on the office server that holds many projects, such as “Projekte”, is no longer offered as the folder of one project. If you choose it anyway, ARCHOS first says what would be opened and who could read it.",
+    "de": "Ein Ordner auf dem Büroserver, der viele Projekte enthält, etwa „Projekte“, wird nicht mehr als Projektordner angeboten. Wenn Sie ihn trotzdem auswählen, zeigt ARCHOS zuerst an, was geöffnet würde und wer es lesen könnte."
+  },
+  {
     "en": "A folder shows its number only once it has been counted, not 0 before that.",
     "de": "Ein Ordner zeigt seine Nummer erst an, wenn er gezählt wurde, und nicht schon vorher als 0."
   },
@@ -1446,6 +1462,10 @@
   {
     "en": "A link in the text of a page now opens with one click, a cited document at the quoted passage.",
     "de": "Ein Link im Seitentext öffnet jetzt mit einem Klick das zitierte Dokument direkt an der zitierten Textstelle."
+  },
+  {
+    "en": "A link that was used says that a server has already been connected with it and that nothing is left to do.",
+    "de": "Ein bereits verwendeter Link weist darauf hin, dass damit schon ein Server verbunden wurde und nichts mehr zu tun ist."
   },
   {
     "en": "A link to a change in a drawing now opens that change.",
@@ -4984,6 +5004,18 @@
     "de": "Das Kopieren einer Datei aus „Meine Dateien“ in ein Projekt oder aus einem Projekt nach „Meine Dateien“ funktioniert wieder. Auch mehrere Dateien lassen sich innerhalb von „Meine Dateien“ wieder kopieren oder verschieben. Bisher blieb der Vorgang ohne Ergebnis."
   },
   {
+    "en": "Copying a folder or many files from the office server into a project now goes on when you close the page, takes up to 5,000 files at a time and can be undone. If it stops, the project says why and copies the rest with one press.",
+    "de": "Das Kopieren eines Ordners oder vieler Dateien vom Büroserver in ein Projekt läuft jetzt auch nach dem Schließen der Seite weiter, umfasst bis zu 5.000 Dateien auf einmal und lässt sich rückgängig machen. Wird der Vorgang unterbrochen, zeigt das Projekt den Grund an und kopiert die übrigen Dateien mit einem Klick."
+  },
+  {
+    "en": "Copying from your office server asks less: files go to the matching folder and a plan the project already holds becomes its next revision, and one click undoes it. When a newer state of a file you copied appears on the server, you get a message in your inbox.",
+    "de": "Das Kopieren von Ihrem Büroserver erfordert weniger Aufwand: Dateien landen im passenden Ordner, und ein Plan, der bereits im Projekt liegt, wird zur nächsten Revision – mit einem Klick machen Sie das rückgängig. Wenn auf dem Server ein neuerer Stand einer kopierten Datei verfügbar ist, erhalten Sie eine Nachricht in Ihrem Posteingang."
+  },
+  {
+    "en": "Copying from your office server asks less: files go to the matching folder, and one click undoes it. When a newer state of a file you copied appears on the server, you get a message in your inbox.",
+    "de": "Beim Kopieren von Ihrem Büroserver ist weniger Aufwand nötig: Dateien landen im passenden Ordner, und ein Klick macht den Vorgang rückgängig. Wenn auf dem Server eine neuere Version einer kopierten Datei verfügbar ist, erhalten Sie eine Nachricht in Ihrem Posteingang."
+  },
+  {
     "en": "Copying your own message and removing an attached source were impossible on a touch device. Both controls only appeared when a mouse hovered over them, which a phone cannot do, so they were invisible on every tablet and phone.",
     "de": "Das Kopieren Ihrer eigenen Nachricht und das Entfernen einer angehängten Quelle sind auf Touch-Geräten nicht möglich. Beide Steuerelemente werden nur angezeigt, wenn Sie mit der Maus darüberfahren, was auf einem Smartphone nicht möglich ist – daher sind sie auf allen Tablets und Smartphones unsichtbar."
   },
@@ -6058,6 +6090,10 @@
   {
     "en": "Help in ARCHOS now has a page for every use case and every feature your office has, with what it is for and how to do it. You find it in the menu under your name and in the search.",
     "de": "Die Hilfe in ARCHOS bietet jetzt eine Seite zu jedem Anwendungsfall und jeder Funktion in Ihrem Büro – mit Informationen dazu, wofür sie gedacht sind und wie Sie sie nutzen. Sie finden sie im Menü unter Ihrem Namen und über die Suche."
+  },
+  {
+    "en": "Hiding a folder that does not exist no longer sounds like a success: the program says that there is no such folder and offers the similar one.",
+    "de": "Das Ausblenden eines Ordners, der nicht existiert, wird nicht mehr als Erfolg gemeldet: Das Programm teilt mit, dass es diesen Ordner nicht gibt, und schlägt einen ähnlichen Ordner vor."
   },
   {
     "en": "Hits that only say something similar now come last, under „Nur sinngemäß ähnlich“, and the count names them apart. When there is no file of a type, the search says so in plain words.",
@@ -7260,6 +7296,10 @@
     "de": "Offene Punkte zeigt jetzt wie die Prüfung „Für Sie“ an, und bei einer Antwort, deren Bearbeitung fehlgeschlagen ist, wird nun angezeigt, dass sie nicht gespeichert statt gesendet werden konnte."
   },
   {
+    "en": "Office server: \"What ARCHOS keeps\" now says exactly what stays and for how long, and what is deleted by itself. You find it on the server, when you disconnect it and on the page of the link.",
+    "de": "Office-Server: „Was ARCHOS speichert“ gibt jetzt genau an, was wie lange gespeichert bleibt und was automatisch gelöscht wird. Sie finden die Information auf dem Server, beim Trennen der Verbindung und auf der Linkseite."
+  },
+  {
     "en": "Older and unpublished versions of a file now count towards the storage your office uses. They were kept but not counted, so the storage figure was lower than what was really in use.",
     "de": "Ältere und nicht veröffentlichte Fassungen einer Datei zählen jetzt zum Speicher Ihres Büros. Sie wurden bisher aufbewahrt, aber nicht mitgezählt, sodass die angezeigte Speichermenge kleiner war als das, was tatsächlich belegt war."
   },
@@ -7270,6 +7310,10 @@
   {
     "en": "On Profil and Organisation the way back says „Zurück zum Chat“, since it now leads to the chat you last worked in rather than to the projects.",
     "de": "Bei Profil und Organisation lautet der Zurück-Link „Zurück zum Chat“, da er jetzt zum Chat führt, in dem Sie zuletzt gearbeitet haben, und nicht zu den Projekten."
+  },
+  {
+    "en": "On a Linux computer, Linux is already selected when you connect a server. Whoever does not work with the terminal sends the page to IT with a prepared e-mail.",
+    "de": "Auf einem Linux-Computer ist beim Verbinden mit einem Server Linux bereits ausgewählt. Wenn Sie nicht mit dem Terminal arbeiten, können Sie die Seite mit einer vorbereiteten E-Mail an die IT senden."
   },
   {
     "en": "On a PDF drawing, \"Room\" (A) gives a room's area from one click inside it, door openings closed, and says whether the printed area agrees. \"Count\" (Z) counts a symbol from one example: draw a box around one door, and every one like it on the page is numbered; keep the count as an annotation. {productName} can do both too.",
@@ -10568,8 +10612,16 @@
     "de": "Die Liste der kopierten Modelle weist jetzt klar darauf hin, dass nur das verknüpfte Projekt neue Versionen erhält und ältere Kopien an anderen Stellen bestehen bleiben, und verspricht Projekten, bei denen das Kopieren deaktiviert ist, keine neuen Versionen mehr."
   },
   {
+    "en": "The list of files that were copied from the office server in one go is now always deleted after a week.",
+    "de": "Die Liste der Dateien, die auf einmal vom Büroserver kopiert wurden, wird jetzt immer nach einer Woche gelöscht."
+  },
+  {
     "en": "The list of keyboard shortcuts now names the ones for replying, putting off and bringing back an inbox item.",
     "de": "Die Liste der Tastenkombinationen nennt jetzt die Kürzel zum Antworten, Zurückstellen und Zurückholen eines Inbox-Eintrags."
+  },
+  {
+    "en": "The list of linked folders now points out a link that also opens the folders of other projects.",
+    "de": "Die Liste der verknüpften Ordner hebt jetzt einen Link hervor, über den sich auch die Ordner anderer Projekte öffnen lassen."
   },
   {
     "en": "The list of names a folder upload asks about shows every file with its whole path, wraps long names instead of cutting them, and „Kopieren“ copies all the paths at once.",
@@ -11228,6 +11280,10 @@
     "de": "Die Suche findet jetzt dieselben Dokumente, egal ob Sie Flächenwidmung oder Flaechenwidmung eingeben, und die Einstellung „nur aktuelle“ berücksichtigt alle passenden Dokumente, statt ältere Uploads auszuschließen."
   },
   {
+    "en": "The search over the whole office now finds files on the office server by name, in every folder linked to a project you can open, and names the projects whose server did not answer. When filters leave the server out, the search says so.",
+    "de": "Die büroweite Suche findet jetzt Dateien auf dem Büroserver anhand ihres Namens in allen Ordnern, die mit einem Projekt verknüpft sind, das Sie öffnen können, und nennt die Projekte, bei denen der Server nicht geantwortet hat. Wenn Filter den Server ausschließen, weist die Suche darauf hin."
+  },
+  {
     "en": "The search reads what you type: *.ifc or „IFC-Dateien“ lists every IFC file, EP-0* finds names like it, words in quotes are found exactly as written, a minus before a word leaves out what says it, projekt:Holzbau keeps to one project and „von Thomas“ to what Thomas uploaded. What it read stands under the field as a chip you can take away.",
     "de": "Die Suche erkennt Ihre Eingabe: *.ifc oder „IFC-Dateien“ listet alle IFC-Dateien auf, EP-0* findet ähnliche Namen, Wörter in Anführungszeichen werden exakt so gefunden, ein Minus vor einem Wort schließt Treffer mit diesem Wort aus, projekt:Holzbau beschränkt die Suche auf ein Projekt und „von Thomas“ auf Dateien, die Thomas hochgeladen hat. Was die Suche erkannt hat, erscheint unter dem Feld als Chip, den Sie entfernen können."
   },
@@ -11354,6 +11410,10 @@
   {
     "en": "The sources of a page open again by themselves after a short break in the connection. On a page with more than a hundred links, no card says any more that a file is not available to you when it is.",
     "de": "Die Quellen einer Seite öffnen sich nach einer kurzen Unterbrechung der Verbindung wieder von selbst. Auf einer Seite mit mehr als hundert Links zeigt keine Karte mehr fälschlicherweise an, dass eine Datei für Sie nicht verfügbar ist."
+  },
+  {
+    "en": "The start page leads administrators to the office server as long as none is connected or no folder belongs to a project yet.",
+    "de": "Die Startseite leitet Administratoren zum Büroserver, solange kein Büroserver verbunden ist oder noch kein Ordner einem Projekt zugeordnet ist."
   },
   {
     "en": "The status line above the Herleitung says what Piloti is searching for, and once the research is done, that the answer is being written.",
@@ -12800,6 +12860,14 @@
     "de": "Wenn die Namensprüfung Ihres Büros den Namen eines neuen Mail-Threads blockiert, führt Sie die Meldung jetzt zurück zur Mail. Dort sehen Sie das beanstandete Wort und können den Namen freigeben."
   },
   {
+    "en": "When the name of an uploaded file begins with the number of another project you may file in, the upload panel says so. One press moves it there, and you can undo that.",
+    "de": "Wenn der Name einer hochgeladenen Datei mit der Nummer eines anderen Projekts beginnt, in dem Sie sie ablegen können, weist das Upload-Panel darauf hin. Mit einem Klick verschieben Sie die Datei dorthin und können dies rückgängig machen."
+  },
+  {
+    "en": "When the office server has the next revision of a copied plan, one press on the files page brings it into the project. If the project already has a folder with the same number as the one on the server, ARCHOS asks once which folder to use.",
+    "de": "Sobald auf dem Büroserver die nächste Revision eines kopierten Plans verfügbar ist, übernehmen Sie sie mit einem Klick auf der Dateiseite ins Projekt. Gibt es im Projekt bereits einen Ordner mit derselben Nummer wie auf dem Server, fragt ARCHOS einmalig, welchen Ordner Sie verwenden möchten."
+  },
+  {
     "en": "When the office's limit for AI requests is reached, the chat now says so and names who can change it, instead of reporting a general error. When the usage budget runs out during an answer, the notice is now in the language of your question.",
     "de": "Wenn das Limit des Büros für AI-Anfragen erreicht ist, weist der Chat jetzt darauf hin und nennt, wer es ändern kann, statt einen allgemeinen Fehler zu melden. Wenn das Nutzungskontingent während einer Antwort aufgebraucht ist, erscheint der Hinweis jetzt in der Sprache Ihrer Frage."
   },
@@ -13028,6 +13096,10 @@
     "de": "Wenn Sie Ihren eigenen KI-Assistenten mit dem Workspace verbinden, schlagen die Einrichtungsschritte jetzt den Servernamen „workspace“ vor. Bereits verbundene Assistenten behalten den von Ihnen vergebenen Namen und müssen nicht geändert werden."
   },
   {
+    "en": "When you copy a file from the office server, ARCHOS asks before it starts a new folder beside your own, and tells you when the project already holds that plan under another name. You decide whether the copy becomes its new revision or lies beside it.",
+    "de": "Wenn Sie eine Datei vom Büroserver kopieren, fragt ARCHOS Sie, bevor es neben Ihrem eigenen Ordner einen neuen anlegt, und informiert Sie, wenn das Projekt diesen Plan bereits unter einem anderen Namen enthält. Sie entscheiden, ob die Kopie als neue Revision übernommen oder daneben abgelegt wird."
+  },
+  {
     "en": "When you copy a folder and choose what happens to a file whose name is taken, the file now stays in the copied folder. Until now it landed beside it, or replaced another file there.",
     "de": "Wenn Sie beim Kopieren eines Ordners festlegen, was mit einer Datei passiert, deren Name bereits vergeben ist, bleibt diese Datei jetzt im kopierten Ordner. Bisher wurde sie daneben abgelegt oder ersetzte dort eine andere Datei."
   },
@@ -13098,6 +13170,10 @@
   {
     "en": "When you link a newer Fassung of a drawing, the change summary now reads the scale and plan number that each sheet's title block prints, and no longer says a scale is missing when the sheet shows one. A plan read from its text now counts as a drawing in the document's reading status, as it does in the sheet list.",
     "de": "Wenn Sie eine neuere Fassung einer Zeichnung verknüpfen, zeigt die Änderungsübersicht nun den Maßstab und die Plannummer an, die im Schriftfeld jedes Blatts angegeben sind, und meldet nicht mehr, dass ein Maßstab fehlt, wenn das Blatt einen ausweist. Ein aus dem Text ausgelesener Plan wird im Lesestatus des Dokuments nun als Zeichnung gezählt, wie bereits in der Blattliste."
+  },
+  {
+    "en": "When you link folders to projects while a search is on, the page names the folders that will be linked although the search hides them.",
+    "de": "Wenn Sie bei aktiver Suche Ordner mit Projekten verknüpfen, zeigt die Seite die Namen der zu verknüpfenden Ordner an, auch wenn diese durch die Suche ausgeblendet sind."
   },
   {
     "en": "When you mention Piloti in an annotation's thread, or hand an open annotation to Piloti, your inbox tells you when it is done or when it has a question for you. Taking an annotation back from Piloti stops the work.",

@@ -5,6 +5,7 @@ export const FILE_SERVER_EXPOSURE = {
   'document-upload#server': OFFERED,
   'document-upload#to-server': OFFERED,
   'document-get#server-file': OFFERED,
+  'document-find#on-server': OFFERED,
   'folder-list#server-linked': OFFERED,
   'folder-list#server-choices': OFFERED,
   'folder-change#server-link': SENSITIVE,

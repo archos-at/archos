@@ -24,7 +24,7 @@ export function FilesWithServer({ place, ...workspace }: FilesWithServerProps): 
   const now = useLinkedFolders(projectId, place)
   const newer = useNewerOnServer(projectId, now.folders)
   return (
-    <NewerOnServerProvider newer={newer}>
+    <NewerOnServerProvider newer={newer} linked={now.folders.length > 0}>
     <ProjectFileWorkspace
       {...workspace}
       officeServer={

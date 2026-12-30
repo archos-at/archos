@@ -10,12 +10,13 @@ import { heldContents, noteSeen, originOf, RECOGNISED } from './kept-repository'
 import { lastNameOf, mountPath, parentOf, type MountPlace } from './mount'
 import { foldersFor, placeIn, type Mounted } from './reach'
 import { contentOf, laterAmong, rememberCopy, unclaimed } from './recognise'
-import { nextIndexAmong } from './next-index'
-import { answersNow, filesBeside, filesNamed, identicalAmong, lookAt, type ServerCopy } from './server-copies'
+import { nextIndexAmong, samePlan } from './next-index'
+import { answersNow, filesBeside, filesLike, filesNamed, identicalAmong, lookAt, type ServerCopy } from './server-copies'
 import { stateOf, type Compared, type There } from './standing'
 import type { OriginNow, ServerOrigin, ServerStanding } from './wire'
 
 const COMPARED_PER_OPENING = 3
+const ALIKE_AT_MOST = 3
 
 type InProject = Pick<Document, 'id' | 'projectId'>
 
@@ -62,11 +63,24 @@ const foundAt = ({ place, path, modified }: ServerCopy): Origin => ({ serverName
 
 const isCertain = (state: ServerStanding['state'], later: ServerCopy | null, complete: boolean): boolean => complete || later !== null || state !== 'same'
 
+async function alikeOn(session: AuthorizedSession, { filename }: Document, projectId: string, mounted: readonly Mounted[], signal?: AbortSignal): Promise<Pick<OriginNow, 'alike'>> {
+  const files = await unclaimed(session, projectId, await filesLike(session, mounted, filename, signal))
+  const ranked = files
+    .map((file) => {
+      const same = samePlan(lastNameOf(file.path), filename)
+      return { file, ahead: same ? same.own - same.other : 0, isSameSheet: same?.isSameSheet ?? false }
+    })
+    .filter(({ ahead }) => ahead >= 0)
+    .toSorted((one, other) => other.ahead - one.ahead || other.file.modified.getTime() - one.file.modified.getTime())
+  const alike = ranked.slice(0, ALIKE_AT_MOST).map(({ file, ahead, isSameSheet }, at) => ({ path: pathOf(file.place), modified: file.modified.toISOString(), newer: at === 0 && ahead > 0 && isSameSheet }))
+  return alike.length > 0 ? { alike } : {}
+}
+
 async function foundByContent(session: AuthorizedSession, document: Document, projectId: string, mounted: readonly Mounted[], signal?: AbortSignal): Promise<OriginNow> {
   const { files, complete } = await filesNamed(session, mounted, [document.filename], signal)
   const named = await unclaimed(session, projectId, files)
   const identical = await identicalAmong(session, named, contentOf(document), { atMost: COMPARED_PER_OPENING, signal })
-  if (!identical) return { origin: null, standing: null }
+  if (!identical) return { origin: null, standing: null, ...(await alikeOn(session, document, projectId, mounted, signal)) }
   const later = laterAmong(named, identical)
   if (!later && complete) await rememberCopy(session, projectId, document.id, identical)
   return { origin: originView(foundAt(identical), identical.place), standing: isCertain('same', later, complete) ? { state: 'same', modified: identical.modified.toISOString(), likely: likelyIn(later) } : null }
@@ -105,6 +119,7 @@ export async function originNow(session: AuthorizedSession, documentId: string, 
   const { projectId } = document
   const [kept, mounted] = await Promise.all([originOf(session.organizationId, documentId), foldersFor(session, projectId)])
   if (projectId === null || mounted.length === 0 || (kept && kept.projectId !== projectId)) return { origin: originView(kept, null), standing: null }
+  if (!mounted.some(answersNow)) return { origin: originView(kept, kept && placeIn(mounted, kept)), standing: null, away: true }
   if (!kept) return foundByContent(session, document, projectId, mounted, signal)
   const known = { kept, document, held: await heldContents(session.organizationId, [documentId]) }
   const place = placeIn(mounted, kept)

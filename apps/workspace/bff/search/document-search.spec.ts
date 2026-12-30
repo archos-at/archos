@@ -17,6 +17,8 @@ vi.mock('./document-repository', async (importOriginal) => ({
 }))
 const firstSteps = vi.hoisted(() => ({ countDocumentsStillReading: vi.fn(), listDocumentNameWords: vi.fn(), reachesPlanNumbers: vi.fn() }))
 vi.mock('./first-steps-repository', () => firstSteps)
+const officeServer = vi.hoisted(() => ({ projectsOnServer: vi.fn(async (): Promise<object[]> => []) }))
+vi.mock('@/lib/file-server/office-search', () => officeServer)
 const providers = vi.hoisted(() => ({
   searchAnnotations: vi.fn(),
   searchFolders: vi.fn(),
@@ -535,6 +537,16 @@ describe('runSearch', () => {
     expect(await ask()).toMatchObject({ planNumbersKnown: false })
     expect(warn).toHaveBeenCalledTimes(1)
     warn.mockRestore()
+  })
+
+  it('says of how many projects the files on the office’s server were left out, where documents are searched by words', async () => {
+    officeServer.projectsOnServer.mockResolvedValue([{}, {}])
+    const ask = (body: object) => runSearch(session, {}, { kinds: ['document'], facets: false, ...body })
+    expect(await ask({ text: 'Aufzug' })).toMatchObject({ projectsOnServer: 2 })
+    expect(await ask({ text: 'Aufzug', kinds: ['decision'] })).not.toHaveProperty('projectsOnServer')
+    expect(await ask({})).not.toHaveProperty('projectsOnServer')
+    officeServer.projectsOnServer.mockReset().mockResolvedValue([])
+    expect(await ask({ text: 'Aufzug' })).not.toHaveProperty('projectsOnServer')
   })
 
   it('asks for no name words for a long text that finds nothing, and suggests nothing', async () => {

@@ -108,7 +108,8 @@ MCP-Server über stdin und stdout
   hiddenBeforeFolders: (name: string) => `Verborgen: ${name}. Das gilt für jeden Ordner, den Sie freigeben.`,
   hiddenFound: (name: string, places: string, examples: readonly string[], more: boolean) => `Verborgen: ${name}. Gefunden in ${more ? `${places} Ordnern, darunter ` : ''}${examples.join(', ')}.`,
   hiddenNotFound: (name: string, near: readonly string[], complete: boolean) =>
-    `Verborgen: ${name}. ${complete ? 'In den obersten drei Ebenen heißt aber noch kein Ordner so.' : 'Gefunden wurde ein solcher Ordner bisher nicht.'}${near.length > 0 ? `\nMeinten Sie ${near.join(' oder ')}?` : ''}`,
+    `${complete ? `Kein Ordner in den obersten drei Ebenen heißt „${name}“.` : `Ein Ordner „${name}“ wurde bisher nicht gefunden.`}${near.length > 0 ? ` Meinten Sie ${near.join(' oder ')}?` : ''}\nDer Name ist vorgemerkt: Kommt so ein Ordner dazu, bleibt er verborgen.`,
+  hideInstead: (name: string, near: string) => `Kein Ordner heißt „${name}“. Stattdessen ${near} verbergen? (ja/nein) `,
   whichFolders: `In welche Ordner darf ${PRODUCT_NAME} sehen? Alles darunter gehört dazu.`,
   inside: (folders: number, latest: string | null) => `${folders} Ordner${latest ? `, zuletzt ${latest}` : ''}`,
   numberOrPath: 'Nummern oder Pfad: ',
@@ -268,7 +269,8 @@ MCP server over stdin and stdout
   hiddenBeforeFolders: (name) => `Hidden: ${name}. This holds for every folder you share.`,
   hiddenFound: (name, places, examples, more) => `Hidden: ${name}. Found in ${more ? `${places} folders, among them ` : ''}${examples.join(', ')}.`,
   hiddenNotFound: (name, near, complete) =>
-    `Hidden: ${name}. ${complete ? 'But no folder in the top three levels is called that yet.' : 'No such folder has been found so far.'}${near.length > 0 ? `\nDid you mean ${near.join(' or ')}?` : ''}`,
+    `${complete ? `No folder in the top three levels is called “${name}”.` : `No folder “${name}” has been found so far.`}${near.length > 0 ? ` Did you mean ${near.join(' or ')}?` : ''}\nThe name is noted: should such a folder be added, it stays hidden.`,
+  hideInstead: (name, near) => `No folder is called “${name}”. Hide ${near} instead? (yes/no) `,
   whichFolders: `Which folders may ${PRODUCT_NAME} look into? Everything below them is included.`,
   inside: (folders, latest) => `${folders} folders${latest ? `, latest ${latest}` : ''}`,
   numberOrPath: 'Numbers or path: ',

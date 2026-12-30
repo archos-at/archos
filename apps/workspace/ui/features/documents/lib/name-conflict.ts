@@ -21,6 +21,8 @@ export interface ConflictRow {
   choice: ConflictChoice
   keepBothAs: string
   choices?: readonly ConflictChoice[]
+  /** The names differ: what is there already is the same plan. */
+  samePlan?: boolean
 }
 
 export function choicesOf(row: Pick<ConflictRow, 'within' | 'choices'>): readonly ConflictChoice[] {
@@ -67,6 +69,7 @@ export function uploadConflictRow(file: { key: string; path: string; name: strin
     choice: 'keep_both',
     keepBothAs: conflict.suggestedName,
     ...(conflict.choices ? { choices: conflict.choices } : {}),
+    ...(conflict.samePlan ? { samePlan: true } : {}),
   }
 }
 

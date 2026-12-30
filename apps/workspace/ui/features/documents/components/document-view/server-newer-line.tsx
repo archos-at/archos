@@ -18,9 +18,9 @@ export function ServerNewerLine({ state }: { state: DocumentViewState }): JSX.El
   const { locale } = useLocale()
   const { serverOrigin, file, canManage, projectId } = state
   const { origin, standing } = serverOrigin ?? {}
-  if (!serverOrigin || !standing || file.revision?.supersededBy) return null
-  const { likely } = standing
-  const found = standing.state === 'newer' && origin?.at ? { path: origin.at, modified: standing.modified } : likely?.newer ? likely : null
+  if (!serverOrigin || file.revision?.supersededBy) return null
+  const likely = standing?.likely ?? serverOrigin.alike?.[0]
+  const found = standing?.state === 'newer' && origin?.at ? { path: origin.at, modified: standing.modified } : likely?.newer ? likely : null
   if (!found) return null
   const name = found.path.slice(found.path.lastIndexOf('/') + 1)
   const look = (event: MouseEvent<HTMLAnchorElement>): void => {

@@ -1,18 +1,16 @@
 'use client'
 
-import { useState, type JSX, type ReactNode } from 'react'
+import { useState, type JSX } from 'react'
 import Link from 'next/link'
-import { Ellipsis, Folder, Plus, Server, TriangleAlert, Unlink, X } from 'lucide-react'
+import { Ellipsis, Folder, Plus, TriangleAlert, Unlink } from 'lucide-react'
 import { toast } from 'sonner'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import { askForServerFolder } from '@/adapters/api/file-server-client'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
-import { SuggestionPanel } from '@/components/ui/suggestion-panel'
 import { WhileOpen } from '@/components/ui/while-open'
-import { FileGrid, FolderName, readStored, writeStored } from '@/features/documents'
-import { useMounted } from '@/hooks/use-mounted'
+import { FileGrid, FolderName } from '@/features/documents'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
@@ -21,15 +19,16 @@ import { CLAUSE_JOIN } from '@/lib/format'
 import { serverHref } from '@/shared/navigation/server-href'
 import { useAhead } from '../hooks/use-ahead'
 import type { FoldersNow } from '../hooks/use-linked-folders'
-import { useLikelyFolder } from '../hooks/use-likely-folder'
+import { useLikelyFolder, type LikelyFolder } from '../hooks/use-likely-folder'
 import { useLinkFolder } from '../hooks/use-link-folder'
-import { lastStep, pathSteps } from '../lib/address'
+import { useOffer } from '../hooks/use-offer'
+import { FILE_SERVER_SETTINGS, lastStep, pathSteps } from '../lib/address'
 import { readAhead } from '../lib/listings'
 import { isAway, isMissing, type ServerPlace } from '../lib/place'
 import { LinkFolderDialog } from './link-folder-dialog'
+import { OfferPanel } from './offer-panel'
 import { UnlinkDialog } from './unlink-dialog'
-
-const FILE_SERVER_SETTINGS = '/app/organization/file-server'
+import { WholeFolderDialog } from './whole-folder-dialog'
 
 /** A project's folder is told by its number and its name together, so a tile holds both. */
 const WHOLE_NAMES = '[grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))] md:[grid-template-columns:repeat(auto-fill,minmax(320px,1fr))] phone:gap-y-0'
@@ -74,7 +73,7 @@ export function LinkedFolders({ projectId, projectName, place, now: { folders, r
     }
     if (place.mayConnect) return <ConnectOffer />
     if (place.request) return <AskOffer projectId={projectId} initial={place.request} />
-    return mayLink && place.serverName ? <LinkOffer projectId={projectId} serverName={place.serverName} askedBy={place.askedBy} onChoose={link} onLinked={replace} /> : null
+    return mayLink && place.serverName ? <LinkOffer projectId={projectId} projectName={projectName} serverName={place.serverName} askedBy={place.askedBy} onChoose={link} onLinked={replace} /> : null
   }
 
   return (
@@ -92,16 +91,6 @@ export function LinkedFolders({ projectId, projectName, place, now: { folders, r
 
 const dismissedKey = (projectId: string): string => `file-server.offer.dismissed:${projectId}`
 
-function useOffer(dismissedAs: string): { shown: boolean; dismiss: () => void } {
-  const mounted = useMounted()
-  const [dismissed, setDismissed] = useState(false)
-  const dismiss = (): void => {
-    writeStored(dismissedAs, '1')
-    setDismissed(true)
-  }
-  return { shown: mounted && !dismissed && readStored(dismissedAs) === null, dismiss }
-}
-
 function LinkOffer(props: LinkOfferProps): JSX.Element | null {
   const { shown, dismiss } = useOffer([dismissedKey(props.projectId), ...props.askedBy].join(':'))
   return shown ? <OpenOffer {...props} onDismiss={dismiss} /> : null
@@ -109,30 +98,35 @@ function LinkOffer(props: LinkOfferProps): JSX.Element | null {
 
 interface LinkOfferProps {
   projectId: string
+  projectName: string
   serverName: string
   askedBy: readonly string[]
   onChoose: () => void
   onLinked: (now: readonly LinkedFolder[]) => void
 }
 
-function OpenOffer({ projectId, serverName, askedBy, onChoose, onLinked, onDismiss }: LinkOfferProps & { onDismiss: () => void }): JSX.Element | null {
+function OpenOffer({ projectId, projectName, serverName, askedBy, onChoose, onLinked, onDismiss }: LinkOfferProps & { onDismiss: () => void }): JSX.Element | null {
   const t = useTranslations(fileServerCopy)
   const { count } = useNumberFormats(useLocale().locale)
   const { likely, looking } = useLikelyFolder(projectId)
-  const { busy, link } = useLinkFolder(projectId, onLinked)
+  const { busy, link, whole } = useLinkFolder({ id: projectId, name: projectName }, onLinked)
   if (looking) return null
   const asked = askedBy.length > 0 && t(askedBy.length > 1 ? 'place.askedByMore' : 'place.askedBy', { name: askedBy[0], count: askedBy.length - 1, formatted: count(askedBy.length - 1) })
   const offer = likely ? t(likely.sure ? 'place.offerLikely' : 'place.offerPossible', { folder: likely.folder.name, name: likely.server.name }) : t('place.offer', { name: serverName })
+  const take = async ({ server, folder }: LikelyFolder): Promise<void> => {
+    if ((await link(server.id, folder)) === 'look-inside') onChoose()
+  }
   return (
     <OfferPanel text={[asked, offer].filter(Boolean).join(' ')} onDismiss={onDismiss}>
       {likely && (
-        <Button type="button" size="sm" variant="secondary" loading={busy !== null} onClick={() => void link(likely.server.id, likely.folder)} title={likely.folder.folder} data-attr="server-folder-offer-take" data-testid="server-folder-offer-take">
+        <Button type="button" size="sm" variant="secondary" loading={busy !== null} onClick={() => void take(likely)} title={likely.folder.folder} data-attr="server-folder-offer-take" data-testid="server-folder-offer-take">
           {t('place.offerTake')}
         </Button>
       )}
       <Button type="button" variant="inline" className="touch-target" onClick={onChoose} data-attr="server-folder-link" data-testid="server-folder-link">
         {t(likely ? 'place.offerOther' : 'place.link')}
       </Button>
+      <WholeFolderDialog asking={whole} />
     </OfferPanel>
   )
 }
@@ -176,34 +170,6 @@ function ConnectOffer(): JSX.Element | null {
         </Link>
       </Button>
     </OfferPanel>
-  )
-}
-
-function OfferPanel({ text, onDismiss, children }: { text: string; onDismiss: () => void; children: ReactNode }): JSX.Element {
-  const t = useTranslations(fileServerCopy)
-  return (
-    <SuggestionPanel className="animate-in fade-in-0 duration-snap ease-out motion-reduce:animate-none" data-testid="server-folder-offer">
-      <div className="flex min-w-0 items-center gap-2 pl-2">
-        <Server className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-          <p className="min-w-0 flex-1 basis-60 text-pretty [overflow-wrap:anywhere]" role="status">{text}</p>
-          <div className="flex shrink-0 items-center gap-3">{children}</div>
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="text-muted-foreground size-7 shrink-0"
-          onClick={onDismiss}
-          aria-label={t('place.dismissOffer')}
-          title={t('place.dismissOffer')}
-          data-attr="server-folder-offer-dismiss"
-          data-testid="server-folder-offer-dismiss"
-        >
-          <X className="size-3.5" aria-hidden />
-        </Button>
-      </div>
-    </SuggestionPanel>
   )
 }
 

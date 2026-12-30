@@ -26,6 +26,9 @@ vi.mock('@/lib/conversations/restricted-egress', () => ({ requireMayFileFrom: vi
 vi.mock('@/lib/base-knowledge/office/norm-intake', () => ({ uploadToOfficeShelf: vi.fn() }))
 vi.mock('@/lib/file-server/recognise', () => ({ lookSoon: vi.fn() }))
 
+vi.mock('@/lib/projects/belongs-elsewhere', () => ({ mayBelongTo: vi.fn(async () => null) }))
+
+import { mayBelongTo } from '@/lib/projects/belongs-elsewhere'
 import { joinOfficePages } from '@/lib/office-shelf/office-pages'
 import { uploadToOfficeShelf } from '@/lib/base-knowledge/office/norm-intake'
 import { uploadDocument } from '@/lib/documents/shelf-upload'
@@ -92,6 +95,35 @@ describe('POST /api/documents/upload — a file the office’s server may hold t
     vi.mocked(uploadDocument).mockResolvedValue({ documentId: 'd1', status: 'uploaded', filename: 'x.pdf', ...over } as never)
     expect((await post({})).status).toBe(200)
     expect(lookSoon).not.toHaveBeenCalled()
+  })
+})
+
+describe('POST /api/documents/upload — a file that seems to belong to another project', () => {
+  const OTHER = { projectId: 'proj-2', projectName: '2024_017 Lindengasse' }
+
+  it('is filed where the person put it, and the answer names the other project', async () => {
+    vi.mocked(mayBelongTo).mockResolvedValueOnce(OTHER)
+    const response = await post({ folderId: 'f-1', originPath: '2024_017 Lindengasse/EG_Grundriss_Index_C.pdf' })
+    expect(await response.json()).toEqual({ documentId: 'd1', status: 'uploaded', filename: 'x.pdf', mayBelongTo: OTHER })
+    expect(mayBelongTo).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ userId: 'user-1' }), {
+      projectId: 'proj-1',
+      folderId: 'f-1',
+      name: 'EG_Grundriss_Index_C.pdf',
+      originPath: '2024_017 Lindengasse/EG_Grundriss_Index_C.pdf',
+    })
+  })
+
+  it('is filed all the same when that cannot be told', async () => {
+    vi.mocked(mayBelongTo).mockRejectedValueOnce(new Error('no database'))
+    const response = await post({})
+    expect(response.status).toBe(200)
+    expect(await response.json()).not.toHaveProperty('mayBelongTo')
+  })
+
+  it.each([{ unchanged: true }, { skipped: true }, { replaced: true }])('is not asked about when the project knows it: %o', async (over) => {
+    vi.mocked(uploadDocument).mockResolvedValue({ documentId: 'd1', status: 'uploaded', filename: 'x.pdf', ...over } as never)
+    await post({})
+    expect(mayBelongTo).not.toHaveBeenCalled()
   })
 })
 

@@ -5,7 +5,7 @@ import type {
   FileServerCode,
   FileServerInvitation,
   FileServersView,
-  FiledIn,
+  FilingPlace,
   FolderRequest,
   FoldersToLink,
   InProject,
@@ -16,6 +16,7 @@ import type {
   LinkFolderRequest,
   LinkRequest,
   NewerOnServer,
+  OfficeServerAnswer,
   OriginNow,
 } from '@/lib/file-server/wire'
 import { refusalOf } from './api-error'
@@ -118,6 +119,9 @@ export const listServerFiles = (projectId: string, { path, nameContains, limit =
     },
   })
 
+export const searchOfficeServer = (asked: { text: string; projectIds?: string[] }, signal?: AbortSignal): Promise<OfficeServerAnswer> =>
+  read('/api/search/office-server', { method: 'POST', body: asked, signal })
+
 /** One file as the server has it now, or null where it lies no more. */
 export async function findServerFile(projectId: string, path: string, signal?: AbortSignal): Promise<ServerEntry | null> {
   const cut = path.lastIndexOf('/')
@@ -157,7 +161,7 @@ export async function forgetKeepRun(projectId: string, runId: string): Promise<v
   await request(keepRunPath(projectId, runId), { method: 'DELETE' })
 }
 
-export const askFilingPlace = (projectId: string, folder: string, signal?: AbortSignal): Promise<FiledIn> =>
+export const askFilingPlace = (projectId: string, folder: string, signal?: AbortSignal): Promise<FilingPlace> =>
   read(`${projectPath(projectId)}/server-files/destination?${new URLSearchParams({ folder }).toString()}`, { signal })
 
 export const askNewerOnServer = (projectId: string, signal?: AbortSignal): Promise<{ documents: NewerOnServer[] }> =>

@@ -9907,7 +9907,7 @@
       "post": {
         "operationId": "document-upload",
         "summary": "Upload a file to a project, the office shelf or the caller’s own shelf",
-        "description": "Stores one file on a shelf, optionally in a folder, and ingests it. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and the `shelf`. A file sent through an upload link instead names its bytes with `body.fields.stagedFileId` and `name`, no `files`; the link is used up once it is filed. Follow it with document-get `view: status`.",
+        "description": "Stores one file on a shelf, optionally in a folder, and ingests it. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and the `shelf`. A file sent through an upload link instead names its bytes with `body.fields.stagedFileId` and `name`, no `files`; the link is used up once it is filed. Follow it with document-get `view: status`. `mayBelongTo` in the answer names another project whose number the file’s name or folder begins with: tell the person, and move it only when they say so.",
         "tags": [
           "documents"
         ],
@@ -11197,7 +11197,7 @@
       "post": {
         "operationId": "server-files-keep",
         "summary": "Copy files of the office’s server into the project",
-        "description": "Copies files of the office’s own server into the project, by the `/server/…` paths files-browse printed. Without `folderId` each goes into the folder of the project that matches its folder on the server, made when missing; `filedIn` says which. A file of the same name that lies elsewhere now becomes the next version of `documentId` (one path); a new index under another name is copied without it. Only when the person wants the file in the project; an answer needs no copy. More than ten: first show the person the list, each file with its reason, and send `confirmed: true` after their yes. Offers, price lists, contracts, fees, wages and personnel files only when they ask for that very file. The server keeps its files as they are. Answers per file `status`: `kept`, `already_there` (unchanged since it was copied), `new_version` (it changed on the server), `name_taken` (only with `sameName: ask`) or `failed` with a `reason`; one failure never fails the others. Each has its `documentId`; follow the reading with document-get `view: status`. Needs project:documents:write.",
+        "description": "Copies files of the office’s own server into the project, by the `/server/…` paths files-browse printed. Without `folderId` each goes into the folder of the project that matches its folder on the server, made when missing; `filedIn` says which. A file of the same name that lies elsewhere now becomes the next version of `documentId` (one path); a new index under another name is copied without it. Only when the person wants the file in the project; an answer needs no copy. More than ten: first show the person the list, each file with its reason, and send `confirmed: true` after their yes. Offers, price lists, contracts, fees, wages and personnel files only when they ask for that very file. The server keeps its files as they are. Answers per file `status`: `kept`, `already_there` (unchanged since it was copied), `new_version` (it changed on the server, or it follows the document you named), `name_taken` (only with `sameName: ask`) or `failed` with a `reason`; one failure never fails the others. Each has its `documentId`; follow the reading with document-get `view: status`. Needs project:documents:write.",
         "tags": [
           "documents"
         ],
@@ -11255,7 +11255,7 @@
                     ]
                   },
                   "sameName": {
-                    "description": "What to do where another file of that name is in the folder: `keep_both` files this one under a free name and is what happens unasked, `replace` makes it the next version of that document, `ask` files nothing and answers `name_taken` with the `conflict`.",
+                    "description": "What to do where another file of that name is in the folder: `keep_both` files this one beside it and is what happens unasked, `replace` makes it the next version of that document, `ask` files nothing and answers `name_taken` with the `conflict`. What the project holds under a similar name, or in another folder, is never replaced by this: `ask` answers it too (`conflict.samePlan`), else both stay. Only `documentId` makes a file the new revision of such a document.",
                     "type": "string",
                     "enum": [
                       "keep_both",
@@ -11602,7 +11602,7 @@
                     "maxLength": 4000
                   },
                   "folderId": {
-                    "description": "The folder of the project every new copy goes into, null for its top level. Left out, each goes into the folder that matches its place on the server.",
+                    "description": "The folder of the project the new copies go into, null for its top level. With `folder`, it stands for that folder of the server, and the folders in it are made below. Left out, each goes into the folder that matches its place on the server.",
                     "anyOf": [
                       {
                         "type": "string",
@@ -11614,7 +11614,7 @@
                     ]
                   },
                   "sameName": {
-                    "description": "Where another file of that name is in the folder: `keep_both` files this one under a free name and is what happens unasked, `replace` makes it the next version, `ask` files nothing and answers `name_taken`, for the continuation of the run to settle.",
+                    "description": "Where another file of that name is in the folder: `keep_both` files this one beside it and is what happens unasked, `replace` makes it the next version, `ask` files nothing and answers `name_taken`, for the continuation of the run to settle. What the project holds under a similar name is never replaced by this: `ask` asks, else both stay.",
                     "type": "string",
                     "enum": [
                       "keep_both",
@@ -11778,6 +11778,85 @@
         "x-mcp-annotations": {
           "title": "Stop a copy of many server files",
           "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/search/office-server": {
+      "post": {
+        "operationId": "server-files-search",
+        "summary": "Find files on the office’s server by name, over every project",
+        "description": "Files on the office’s own server whose name, together with that of their project, holds every word of `text`, over all projects the person may open, or `projectIds`: the newest first, each with its project and the `/server/…` path files-browse and document-get `view: server-file` take there. `unsearched` names the projects whose server did not answer: say so. Only folders linked to a project are there. What stands inside files: files-browse `how: grep`, one project at a time.",
+        "tags": [
+          "documents"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400,
+                    "description": "Words of the file’s name, in any order; every one has to be in it or in the name of its project. Case, accents and two-letter umlauts do not matter."
+                  },
+                  "projectIds": {
+                    "description": "Only these projects, from project-list. Left out: every project the person may open.",
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "limit": {
+                    "default": 50,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Find files on the office’s server by name, over every project",
+          "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false
@@ -16197,7 +16276,7 @@
       "get": {
         "operationId": "server-folder-choices",
         "summary": "List the folders of a file server that can be linked to a project",
-        "description": "What an administrator of the office can link: the shared folders of one server or, with `path`, the folders inside one, each with its number of files, the projects it is linked to and those it probably belongs to (`likely`, 0 to 1). Link one with folder-change `act: server-link`.",
+        "description": "What an administrator of the office can link: the shared folders of one server or, with `path`, the folders inside one, each with its number of files, the projects it is linked to and those it probably belongs to (`likely`, 0 to 1). `holds`: a folder of many projects with so many folders in it; link the ones in it, not it. Link one with folder-change `act: server-link`.",
         "tags": [
           "folders"
         ],
@@ -16263,7 +16342,7 @@
       "put": {
         "operationId": "server-folder-link",
         "summary": "Link a folder of the office’s server to a project",
-        "description": "Everybody who may open the project, and the agent for them, can then look into this folder of the office’s server and all below it. `folder` comes from folder-list `view: server-choices`. A project can have several. A folder that is renamed or moved on the server is followed by itself; one shown with the problem `missing` was not found, and `replaces` names it when this folder is the same one. Only an administrator of the office links. Answers the project’s folders.",
+        "description": "Everybody who may open the project, and the agent for them, can then look into this folder of the office’s server and all below it. `folder` comes from folder-list `view: server-choices`. A project can have several. A folder that is renamed or moved on the server is followed by itself; one shown with the problem `missing` was not found, and `replaces` names it when this folder is the same one. A folder that holds many projects is refused with `holds_projects`: tell the person what it would open and to whom. Only an administrator of the office links. Answers the project’s folders.",
         "tags": [
           "folders"
         ],
@@ -16299,6 +16378,10 @@
                     "description": "A linked folder of this project that is not to be found any more, and is this one now: its address and the origin of copied files stay.",
                     "type": "string",
                     "maxLength": 4000
+                  },
+                  "confirmed": {
+                    "description": "The person knows that this folder holds many projects, what they are, and that everybody in this project will be able to read all of them, and said yes. Only after a refusal with `holds_projects`.",
+                    "const": true
                   }
                 },
                 "required": [
@@ -33896,6 +33979,7 @@
                 "file_server.connected_by_link",
                 "file_server.away",
                 "file_server.read_through",
+                "file_server.newer_state",
                 "file_server.folder_requested",
                 "file_server.project_folder_linked",
                 "decision.confirm_requested",

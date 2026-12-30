@@ -548,6 +548,14 @@ describe('CommandPalette: the workspace search', () => {
     expect(useLayoutStore.getState().theme).toBe(theme)
   })
 
+  it('says that the office’s server was not searched, and leads to where it is', async () => {
+    server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {}, stillReading: 0, projectsOnServer: 2 })))
+    render(palette())
+    typeWithoutPause('Bewehrungsplan')
+    expect(await screen.findByText('Auf dem Büroserver wurde hier noch nicht gesucht.')).toBeInTheDocument()
+    expect(screen.getByTestId('palette-workspace-search')).toHaveTextContent('Auf dem Büroserver suchen')
+  })
+
   it('offers the spelling that finds something, and Enter searches for it, also when it was pressed early', async () => {
     const suggest = http.post('*/api/search', async ({ request }) => {
       const { text } = (await request.json()) as SearchBody

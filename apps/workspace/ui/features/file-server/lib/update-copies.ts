@@ -7,7 +7,14 @@ export async function updateCopies(projectId: string, copies: readonly NewerOnSe
   const [following, same] = [copies.filter(({ isNextIndex }) => isNextIndex), copies.filter(({ isNextIndex }) => !isNextIndex)]
   const samePaths = same.map(({ path }) => path)
   const files = await keptInTurn(samePaths, async (paths) => (await fileIntoProject(projectId, { paths })).files).catch(() => samePaths.map(notCopied))
-  for (const { documentId, path } of following) {
+  for (const { documentId, path, changed } of following) {
+    if (changed) {
+      const [first] = await fileIntoProject(projectId, { paths: [changed] }).then((answer) => answer.files, () => [notCopied(changed)])
+      if (first.status === 'failed') {
+        files.push(first)
+        continue
+      }
+    }
     files.push(...(await fileIntoProject(projectId, { paths: [path], documentId }).then((answer) => answer.files, () => [notCopied(path)])))
   }
   const { failed } = byStatus(files)

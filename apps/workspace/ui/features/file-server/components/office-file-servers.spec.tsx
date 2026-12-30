@@ -19,6 +19,8 @@ vi.mock('@/adapters/api/file-server-client', () => api)
 vi.mock('@/adapters/api/projects-client', () => projects)
 const lifecycle = vi.hoisted(() => ({ deleteEmptyProject: vi.fn() }))
 vi.mock('@/adapters/api/project-lifecycle-client', () => lifecycle)
+const members = vi.hoisted(() => ({ listPeopleWithAccess: vi.fn() }))
+vi.mock('@/adapters/api/project-members-client', () => members)
 vi.mock('../hooks/use-office-events', () => ({ useOfficeEvents: (changed: () => unknown) => void office.changed.push(changed) }))
 const router = vi.hoisted(() => ({ refresh: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
@@ -43,9 +45,11 @@ function show(view: FileServersView): void {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
   office.changed.length = 0
   projects.listProjects.mockResolvedValue(PROJECTS)
   lifecycle.deleteEmptyProject.mockResolvedValue({})
+  members.listPeopleWithAccess.mockResolvedValue(['Anna', 'Bert', 'Clara', 'Dora', 'Emil', 'Fanny'].map((name) => ({ userId: name, name })))
   projects.createProject.mockImplementation((name: string) => Promise.resolve({ id: `made-${name}`, name }))
   api.createServerCode.mockResolvedValue({ code: '7K3QD-M9XTB-4RWHZ-P2VCE', expiresAt: ago(-1) })
   api.linkServerFolders.mockImplementation((_server: string, links: FolderLink[]) => Promise.resolve({ linked: links, failed: [] }))
@@ -437,6 +441,69 @@ describe('matching folders and projects', () => {
     expect(within(rowOf('Projekte/2024')).getByRole('status')).toHaveTextContent('Everyone in the project then sees all 2 folders in it.')
   })
 
+  describe('a folder that holds many projects', () => {
+    const whole = folderToLink('Büro/Projekte', { holds: 34 })
+    const held = { folders: 34, files: 41_020, names: ['2024-07 Lindengasse', '2025-02 Schulzubau', '2023-11 Dachausbau', '2019-01 Altbau'] }
+    beforeEach(() => {
+      api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
+        Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? [folderToLink('Büro')] : path === 'Büro' ? [whole, folderToLink('Büro/Vorlagen')] : [folderToLink('Büro/Projekte/2024-07 Lindengasse')] })
+      )
+      api.linkServerFolders.mockImplementation((_server: string, links: FolderLink[]) =>
+        Promise.resolve({ linked: links.filter(({ confirmed }) => confirmed), failed: links.filter(({ confirmed }) => !confirmed).map((one) => ({ ...one, reason: 'holds_projects', held })) })
+      )
+    })
+    const choose = async (option: string): Promise<HTMLElement> => {
+      show(serversFixture(serverFixture({ folders: [{ name: 'Büro', saves: true, problem: null }] })))
+      await screen.findAllByTestId('file-server-folder')
+      expect(rowOf(whole.folder)).toBeUndefined()
+      await userEvent.type(screen.getByRole('textbox', { name: 'Search folders or projects' }), 'Projekte')
+      await userEvent.click(within(rowOf(whole.folder)).getByTestId('file-server-project-choose'))
+      await userEvent.click(option === 'new' ? screen.getByTestId('file-server-project-new') : screen.getAllByTestId('file-server-project-option')[0])
+      await userEvent.click(screen.getByTestId('file-server-link-all'))
+      return screen.findByRole('dialog')
+    }
+
+    it('is opened only after a yes to what it holds and who will read it', async () => {
+      const question = await choose('known')
+      expect(question).toHaveTextContent('“Projekte” seems to belong to several projects')
+      expect(question).toHaveTextContent('It holds 34 folders, for example “2024-07 Lindengasse”, “2025-02 Schulzubau”, and “2023-11 Dachausbau”.')
+      expect(question).toHaveTextContent(`Everyone in “${PROJECTS[0].name}” could then read all 41,020 files in it, those of the other projects too.`)
+      expect(await within(question).findByTestId('server-folder-whole-people')).toHaveTextContent('That is 6 people at the moment: Anna, Bert, Clara, Dora, and 2 more.')
+      expect(api.linkServerFolders).toHaveBeenCalledExactlyOnceWith('server-1', [{ projectId: PROJECTS[0].id, folder: whole.folder }])
+      await userEvent.click(within(question).getByTestId('server-folder-whole-confirm'))
+      await waitFor(() => expect(api.linkServerFolders).toHaveBeenLastCalledWith('server-1', [{ projectId: PROJECTS[0].id, folder: whole.folder, confirmed: true }]))
+      expect(await screen.findByTestId('file-server-ready')).toBeVisible()
+    })
+
+    it('stays closed after a no, and is no longer chosen', async () => {
+      const question = await choose('known')
+      await userEvent.click(within(question).getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(screen.queryByTestId('file-server-link-bar')).toBeNull())
+      expect(api.linkServerFolders).toHaveBeenCalledOnce()
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('leads to the folders in it instead, and leaves no empty project behind', async () => {
+      const question = await choose('new')
+      expect(question).toHaveTextContent('At first only you and the administrators can look into the new project.')
+      expect(members.listPeopleWithAccess).not.toHaveBeenCalled()
+      await userEvent.click(within(question).getByTestId('server-folder-whole-inside'))
+      await waitFor(() => expect(rowOf('Büro/Projekte/2024-07 Lindengasse')).toBeVisible())
+      expect(lifecycle.deleteEmptyProject).toHaveBeenCalledExactlyOnceWith('made-Projekte', 'Projekte')
+      expect(api.linkServerFolders).toHaveBeenCalledOnce()
+    })
+
+    it('is pointed out where it is linked already', async () => {
+      const [one, other] = PROJECTS
+      show(serversFixture(serverFixture({ links: [linked, { folder: 'Projekte', projectId: other.id, projectName: other.name, missing: false }, { folder: 'Archiv', projectId: one.id, projectName: one.name, missing: false }] })))
+      await userEvent.click(screen.getByTestId('file-server-view-linked'))
+      expect(screen.getAllByTestId('file-server-link-opens').map(({ textContent }) => textContent)).toEqual([
+        `Everyone in “${other.name}” also sees the folders of ${one.name}.`,
+        `This is a whole shared folder. Everyone in “${one.name}” sees everything in it.`,
+      ])
+    })
+  })
+
   it('leaves one out and takes another project for one, before anything is linked', async () => {
     show(serversFixture(serverFixture()))
     await waitFor(() => expect(screen.getByTestId('file-server-link-all')).toHaveTextContent('3'))
@@ -464,6 +531,11 @@ describe('matching folders and projects', () => {
     expect(names().slice(3)).toEqual(['Projekte/2025_011 KIGA 1210', 'Projekte/2022_041 Lände', 'Projekte/2021_002 Zubau Hietzing', 'Archiv/2014_006 Lindengasse Dachausbau', 'Archiv/2009_013 Pfarrhof', 'Projekte/_Vorlagen'])
     await userEvent.type(screen.getByRole('textbox', { name: 'Search folders or projects' }), 'volksschule')
     expect(names()).toEqual(['Projekte/2023_009 VS Mühlgasse'])
+    expect(screen.getByTestId('file-server-link-all'), 'the search changes nothing about what is linked').toHaveTextContent('3')
+    expect(screen.getByTestId('file-server-link-unseen')).toHaveTextContent('Also included, not visible right now (2):')
+    await userEvent.click(screen.getByTestId('file-server-link-show-all'))
+    expect(names()).toHaveLength(9)
+    expect(screen.queryByTestId('file-server-link-unseen')).toBeNull()
   })
 
   it('makes a project of the folder’s name when nobody has one for it, once, and links it', async () => {

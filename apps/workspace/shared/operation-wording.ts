@@ -25,6 +25,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'server-files-keep-run-stop': { step: 'documents', phrase: 'serverCopyStop', card: 'operation_proposal' },
   'server-folder-choices': { step: 'documents', phrase: 'serverFoldersRead', card: null },
   'server-folder-link': { step: 'documents', phrase: 'serverFolderLink', card: 'operation_proposal', destructive: true },
+  'server-files-search': { step: 'documents', phrase: 'serverFilesSearch', card: null },
   'server-folders-get': { step: 'documents', phrase: 'serverFoldersRead', card: null },
   'server-folder-request': { step: 'documents', phrase: 'serverFolderRequest', card: 'operation_proposal' },
   'server-folder-unlink': { step: 'documents', phrase: 'serverFolderUnlink', card: 'operation_proposal', destructive: true },

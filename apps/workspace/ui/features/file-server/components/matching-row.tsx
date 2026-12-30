@@ -120,21 +120,30 @@ export function MatchingRow({ folder, within, chosen, failed, projects, recent, 
 
 interface LinkedRowProps {
   link: FileServerView['links'][number]
+  opensToo: readonly string[]
   /** Whether a row says which shared folder it lies in. */
   told: boolean
   onUnlink: () => void
 }
 
-export function LinkedRow({ link, told, onUnlink }: LinkedRowProps): JSX.Element {
+export function LinkedRow({ link, opensToo, told, onUnlink }: LinkedRowProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const name = lastStep(link.folder)
+  const { locale } = useLocale()
   const above = link.folder.slice(0, -name.length - 1)
+  const wide = opensToo.length > 0 ? t('matching.opensOthers', { project: link.projectName, others: new Intl.ListFormat(locale, { type: 'conjunction' }).format(opensToo) }) : above === '' ? t('matching.opensShare', { project: link.projectName }) : null
   return (
     <li className={ROW} data-testid="file-server-link">
       <FolderSide
         facts={
           <>
             {told && above && <p className="text-meta text-muted-foreground truncate">{above}</p>}
+            {wide && (
+              <p className="text-meta text-muted-foreground flex items-start gap-1 text-pretty" data-testid="file-server-link-opens">
+                <TriangleAlert className="text-warning mt-0.5 size-3 shrink-0" aria-hidden />
+                {wide}
+              </p>
+            )}
             {link.missing && (
               <p className="text-meta text-muted-foreground flex items-start gap-1">
                 <TriangleAlert className="text-warning mt-0.5 size-3 shrink-0" aria-hidden />

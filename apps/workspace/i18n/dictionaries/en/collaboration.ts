@@ -542,6 +542,11 @@ export const collaboration = {
         title: '{subject} is read through',
         body: 'Every file it could read is now found by what it says, not only by its name. Ask a question in a project whose folder is assigned.',
       },
+      fileServerNewerState: {
+        title: 'Newer state on the office server for “{subject}”',
+        titleRedacted: 'Newer state on the office server for a project',
+        body: 'Files you copied are newer there. Take them over with one click among the project’s files.',
+      },
       fileServerFolderRequested: {
         title: '{actor} would like the server folder for “{subject}”',
         titleRedacted: '{actor} would like a server folder for a project',

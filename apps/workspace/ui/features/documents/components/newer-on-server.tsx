@@ -11,9 +11,16 @@ import { cn } from '@/lib/utils'
 export type NewerByDocument = ReadonlyMap<string, NewerOnServer>
 
 const NewerContext = createContext<NewerByDocument>(new Map())
+const LinkedContext = createContext(false)
 
 /** Which documents below have something newer on the office's own server. */
-export const NewerOnServerProvider = ({ newer, children }: { newer: NewerByDocument; children: ReactNode }): JSX.Element => <NewerContext.Provider value={newer}>{children}</NewerContext.Provider>
+export const NewerOnServerProvider = ({ newer, linked, children }: { newer: NewerByDocument; linked: boolean; children: ReactNode }): JSX.Element => (
+  <LinkedContext.Provider value={linked}>
+    <NewerContext.Provider value={newer}>{children}</NewerContext.Provider>
+  </LinkedContext.Provider>
+)
+
+export const useServerLinked = (): boolean => useContext(LinkedContext)
 
 export const useNewerOnServer = (documentId: string): NewerOnServer | null => useContext(NewerContext).get(documentId) ?? null
 

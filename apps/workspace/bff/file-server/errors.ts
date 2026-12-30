@@ -3,7 +3,7 @@ import { ApiError, BadRequestError, ConflictError, ForbiddenError, InsufficientS
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import type { FileServerCall } from '@/lib/db/schema/file-servers'
 import { STORAGE_QUOTA_EXCEEDED_MESSAGE } from '@/lib/storage/service'
-import type { CallError, FileServerTool } from './wire'
+import { HOLDS_PROJECTS, type CallError, type FileServerTool, type HeldProjects } from './wire'
 
 const OFFICE_ADMIN = 'an administrator of the office'
 const quoted = (names: readonly string[]): string => names.map((name) => `“${name}”`).join(', ')
@@ -65,6 +65,13 @@ export const folderGone = (serverName: string, folder: string): ApiError =>
     reason: 'folder_gone',
     folder,
   })
+
+export const holdsProjects = (folder: string, held: HeldProjects): ApiError =>
+  new ConflictError(
+    `“${folder}” is not the folder of one project: ${held.folders} folders lie in it, such as ${quoted(held.names)}. Linked, everybody who may open this project could read all of them. Nothing was linked. ` +
+      'Link the project’s own folder in it instead: folder-list `view: server-choices` with this `path` lists them. Only when the person knows this and still wants all of it opened, send it again with `confirmed: true`.',
+    { reason: HOLDS_PROJECTS, folder, ...held }
+  )
 
 export const disconnectedMeanwhile = (): ApiError =>
   new ConflictError('The office’s server was disconnected while it was asked. Nothing was changed.', { reason: 'disconnected' })

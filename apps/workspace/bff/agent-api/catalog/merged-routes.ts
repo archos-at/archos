@@ -68,6 +68,7 @@ export const MERGED_ROUTES = {
     quotes: 'passage-check',
     suggest: 'workspace-search-suggest',
     export: 'workspace-search-export',
+    'on-server': 'server-files-search',
   },
   'document-upload': {
     file: 'document-upload',

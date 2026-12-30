@@ -20,10 +20,24 @@ export const linkedServerFolders = list('folders', 'linked folders', [
   dayColumn('linked', 'linkedAt'),
 ])
 
+const SILENT = { away: 'the server cannot be reached', late: 'no answer in time' } as const
+
+export const onOfficeServer = list(
+  'hits',
+  'files on the office’s server',
+  [column('path'), column('project', 'projectName'), column('projectId'), column('size', 'size', ({ size }) => (typeof size === 'number' ? byteSize(size) : null)), dayColumn('changed', 'modified'), column('copy in the project', 'in_project', ({ in_project }) => at(in_project, 'document_id'))],
+  ({ unsearched, projects }) => ({
+    notes: [
+      ...(projects === 0 ? ['None of these projects has a folder on the office’s server.'] : []),
+      ...recordsIn(unsearched).map(({ projectName, because }) => `Not searched: ${String(projectName)}, ${because === 'away' ? SILENT.away : SILENT.late}. Say so.`),
+    ],
+  }),
+)
+
 export const serverFolderChoices = list(
   'folders',
   'folders',
-  [column('folder'), column('files'), dayColumn('changed', 'modified'), column('linked to', 'linkedTo', ({ linkedTo }) => projectsOf(linkedTo)), column('probably of', 'likely', likely)],
+  [column('folder'), column('files'), column('folders of several projects in it', 'holds'), dayColumn('changed', 'modified'), column('linked to', 'linkedTo', ({ linkedTo }) => projectsOf(linkedTo)), column('probably of', 'likely', likely)],
   (body) => ({ ...(body.complete === false ? { notes: ['Not every folder is listed.'] } : {}), aside: ['name', 'path'] }),
 )
 

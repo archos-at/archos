@@ -153,6 +153,7 @@ export const INBOX_TYPE_PRESENTATION: Record<InboxItemType, InboxTypePresentatio
   'file_server.connected_by_link': { icon: 'hard-drive', i18nKey: 'fileServerConnectedByLink', tone: 'info' },
   'file_server.away': { icon: 'hard-drive', i18nKey: 'fileServerAway', tone: 'warning' },
   'file_server.read_through': { icon: 'hard-drive', i18nKey: 'fileServerReadThrough', tone: 'info' },
+  'file_server.newer_state': { icon: 'hard-drive', i18nKey: 'fileServerNewerState', tone: 'info' },
   'file_server.folder_requested': { icon: 'hard-drive', i18nKey: 'fileServerFolderRequested', tone: 'request' },
   'file_server.project_folder_linked': { icon: 'hard-drive', i18nKey: 'fileServerProjectFolderLinked', tone: 'info' },
   'document.assigned_to_you': { icon: 'user-plus', i18nKey: 'documentAssigned', tone: 'info' },

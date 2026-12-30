@@ -175,6 +175,13 @@ export const browseRequestSchema = z.looseObject({
   paths: z.array(z.string().max(PATH_CHARACTERS)).max(FILE_SERVER_LIMITS.readPaths).nullish(),
 })
 
+export const officeSearchSchema = z.object({
+  text: z.string().trim().min(1).max(400).describe('Words of the file’s name, in any order; every one has to be in it or in the name of its project. Case, accents and two-letter umlauts do not matter.'),
+  projectIds: z.array(z.uuid()).min(1).max(200).optional().describe('Only these projects, from project-list. Left out: every project the person may open.'),
+  limit: z.number().int().min(1).max(200).default(50),
+})
+export type OfficeSearchRequest = z.output<typeof officeSearchSchema>
+
 export const fileServerParams = z.object({ serverId: z.uuid() })
 export const foldersToLinkQuery = z.object({ path: z.string().max(PATH_CHARACTERS).optional() })
 export const serverFileQuery = z.object({ path: serverPathSchema, viewer: z.literal('1').optional() })
@@ -185,13 +192,18 @@ export const KEEP_PATHS = 50
 export const KEEP_RUN_MAX = 5000
 export const SAME_NAME = ['keep_both', 'replace', 'ask'] as const
 export const keepRequestSchema = z.object({ paths: z.array(serverPathSchema).min(1).max(KEEP_PATHS), folderId: z.uuid().nullish().describe('The folder of the project a new copy goes into, null for its top level. Left out, it goes into the folder that matches its place on the server, made where the project has none.'), documentId: z.uuid().nullish().describe('Only with one path: the document of the project this file becomes the next version of.'),
-  sameName: z.enum(SAME_NAME).optional().describe('What to do where another file of that name is in the folder: `keep_both` files this one under a free name and is what happens unasked, `replace` makes it the next version of that document, `ask` files nothing and answers `name_taken` with the `conflict`.') })
+  sameName: z.enum(SAME_NAME).optional().describe('What to do where another file of that name is in the folder: `keep_both` files this one beside it and is what happens unasked, `replace` makes it the next version of that document, `ask` files nothing and answers `name_taken` with the `conflict`. What the project holds under a similar name, or in another folder, is never replaced by this: `ask` answers it too (`conflict.samePlan`), else both stay. Only `documentId` makes a file the new revision of such a document.') })
 export type KeepRequest = z.infer<typeof keepRequestSchema>
 
 export interface FiledIn {
   folderId: string | null
   path: string
   isNew: boolean
+}
+
+export interface FilingPlace extends FiledIn {
+  alike?: { folderId: string; path: string }
+  startsTree?: boolean
 }
 
 export type KeptStatus = 'kept' | 'already_there' | 'new_version' | 'name_taken' | 'failed'
@@ -205,6 +217,7 @@ export interface KeptFile {
   conflict?: NameConflict
   filedIn?: FiledIn
   sameAs?: { documentId: string; name: string }
+  follows?: { documentId: string; name: string }
 }
 export interface KeptFiles {
   files: KeptFile[]
@@ -233,6 +246,7 @@ export const linkRequestSchema = z.object({ serverId: z.uuid(), folder: linkedFo
 export type LinkRequest = z.infer<typeof linkRequestSchema>
 export const linkFolderRequestSchema = linkRequestSchema.extend({
   replaces: linkedFolder.optional().describe('A linked folder of this project that is not to be found any more, and is this one now: its address and the origin of copied files stay.'),
+  confirmed: z.literal(true).optional().describe('The person knows that this folder holds many projects, what they are, and that everybody in this project will be able to read all of them, and said yes. Only after a refusal with `holds_projects`.'),
 })
 export type LinkFolderRequest = z.infer<typeof linkFolderRequestSchema>
 
@@ -299,6 +313,8 @@ export interface FileServerInvitation extends FileServerOffer {
   expiresAt: string
 }
 
+export const LINK_USED = 'link_used'
+
 export interface OpenInvitation {
   id: string
   madeBy: string | null
@@ -338,6 +354,14 @@ export interface FolderToLink {
   holds: number | null
 }
 
+export const HOLDS_PROJECTS = 'holds_projects'
+
+export interface HeldProjects {
+  folders: number
+  files: number | null
+  names: string[]
+}
+
 /** On a file row of `/server/`: the document of the project this file was filed as. `newer` only where that is certain, `differs` where the row alone does not say that both are the same. */
 export interface InProject {
   document_id: string
@@ -363,6 +387,30 @@ export interface ServerStanding {
 export interface OriginNow {
   origin: ServerOrigin | null
   standing: ServerStanding | null
+  away?: true
+  alike?: { path: string; modified: string; newer: boolean }[]
+}
+
+export interface OfficeServerHit {
+  projectId: string
+  projectName: string
+  path: string
+  size?: number
+  modified?: string
+  in_project?: InProject
+}
+
+export interface UnsearchedProject {
+  projectId: string
+  projectName: string
+  because: 'away' | 'late'
+}
+
+export interface OfficeServerAnswer {
+  projects: number
+  hits: OfficeServerHit[]
+  total: number
+  unsearched: UnsearchedProject[]
 }
 
 export interface NewerOnServer {
@@ -371,6 +419,7 @@ export interface NewerOnServer {
   path: string
   modified: string
   isNextIndex: boolean
+  changed?: string
 }
 
 export interface FoldersToLink {

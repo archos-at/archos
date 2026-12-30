@@ -134,6 +134,33 @@ describe('a document and the file on the office’s server', () => {
     expect(screen.getByRole('status')).toHaveTextContent('As of')
   })
 
+  it('shows what is called alike on the server instead of sending the question to the chat', async () => {
+    known(null)
+    api.askServerOrigin.mockResolvedValue({ origin: null, standing: null, alike: [{ path: '/server/L/LG12_ELT_EG_Elektroplan.pdf', modified: '2026-12-01T08:00:00.000Z', newer: false }] })
+    render(<Details />)
+    expect(await screen.findByRole('link', { name: /LG12_ELT_EG_Elektroplan\.pdf, from .*2026/ })).toHaveAttribute('href', '/app/projects/p1/files/server/L/LG12_ELT_EG_Elektroplan.pdf')
+    expect(screen.queryByTestId('server-origin-ask')).toBeNull()
+    expect(screen.queryByTestId('server-origin-take')).toBeNull()
+  })
+
+  it('takes the later index of a plan that was uploaded by hand', async () => {
+    known(null)
+    const path = '/server/L/LG12_EG_Index_D.pdf'
+    api.askServerOrigin.mockResolvedValue({ origin: null, standing: null, alike: [{ path, modified: '2026-12-20T08:00:00.000Z', newer: true }] })
+    render(<Details />)
+    expect(await screen.findByText('The server has a newer index')).toBeVisible()
+    await userEvent.click(screen.getByTestId('server-origin-take'))
+    expect(api.fileIntoProject).toHaveBeenCalledWith('p1', { paths: [path], documentId: 'd1' })
+  })
+
+  it.each([origin, null])('says that the server is away, and sends nobody to the chat for it', async (from) => {
+    known(from)
+    api.askServerOrigin.mockResolvedValue({ origin: from, standing: null, away: true })
+    render(<Details />)
+    expect(await screen.findByTestId('server-origin-away')).toHaveTextContent('not reachable just now')
+    expect(screen.queryByTestId('server-origin-ask')).toBeNull()
+  })
+
   it('asks nothing where the person cannot look there', async () => {
     known({ ...origin, at: null }, false)
     render(<Details />)

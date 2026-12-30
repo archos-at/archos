@@ -35,6 +35,7 @@ describe('the scheduling tasks', () => {
       'upload-link-sweep': '*/10 * * * *',
       'cad-call-sweep': '* * * * *',
       'file-server-sweep': '* * * * *',
+      'file-server-newer-states': '37 * * * *',
       'file-server-outages': '19 * * * *',
       'cad-state-sweep': '29 * * * *',
       'cad-device-sweep': '47 * * * *',

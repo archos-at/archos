@@ -7,6 +7,7 @@ import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import type { FileServerView } from '@/lib/file-server/wire'
 import { matchesEveryWord } from '@/shared/utils/every-word'
 import { lastStep } from '../lib/address'
+import { alsoOpened } from '../lib/matching'
 import { LinkedRow } from './matching-row'
 import { UnlinkDialog } from './unlink-dialog'
 
@@ -27,7 +28,7 @@ export function LinkedList({ server, first, query, onChanged }: { server: FileSe
     <>
       <ul className="flex flex-col">
         {found.map((link) => (
-          <LinkedRow key={JSON.stringify([link.folder, link.projectId])} link={link} told={server.folders.length > 1} onUnlink={() => setLeaving(link)} />
+          <LinkedRow key={JSON.stringify([link.folder, link.projectId])} link={link} opensToo={alsoOpened(link, server.links)} told={server.folders.length > 1} onUnlink={() => setLeaving(link)} />
         ))}
       </ul>
       <WhileOpen value={leaving}>

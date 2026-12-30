@@ -2,7 +2,7 @@ import { availableParallelism } from 'node:os'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { SharedFolder } from '../server.ts'
 import { HelperDied, HelperPool, HelperSilent } from '../helpers/pool.ts'
-import { type Located, type Scanned, unpackLocated } from '../tools/look.ts'
+import { type Located, type Scanned, unpackDates, unpackLocated } from '../tools/look.ts'
 import { type Extraction, PATIENCE_MS } from './extract.ts'
 import type { ReadText, StoredText, Texts } from './store.ts'
 
@@ -165,8 +165,9 @@ export class TextReader {
 
   async #lookThrough({ name, path }: SharedFolder, signal: AbortSignal): Promise<Waiting> {
     try {
-      const { missing, gone, ...counts } = await this.#look.run<Scanned>('scan', { shared: { name, path, hidden: this.#hidden }, texts: this.#texts.file }, { silentMs: WALK_SILENT_MS, signal, group: name })
+      const { missing, gone, dates, root, ...counts } = await this.#look.run<Scanned>('scan', { shared: { name, path, hidden: this.#hidden }, texts: this.#texts.file }, { silentMs: WALK_SILENT_MS, signal, group: name })
       this.#texts.forget(gone)
+      this.#texts.date(root, unpackDates(dates))
       this.#counts.set(name, counts)
       return { packed: missing, counts }
     } catch (error) {

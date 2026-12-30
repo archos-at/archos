@@ -2245,6 +2245,20 @@
     "workspace-search-export"
    ]
   },
+  "document-find#on-server": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-files-search"
+   ]
+  },
   "document-upload#file": {
    "kind": "variant",
    "domain": "documents",

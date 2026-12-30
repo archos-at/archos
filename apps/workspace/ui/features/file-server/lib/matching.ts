@@ -1,3 +1,4 @@
+import { matchesEveryWord } from '@/shared/utils/every-word'
 import type { FileServerView, FolderToLink, LikelyProject } from '@/lib/file-server/wire'
 
 export interface ProjectChoice {
@@ -100,6 +101,12 @@ export function withLinks(folders: readonly FolderToLink[], links: FileServerVie
   }))
 }
 
+type Link = FileServerView['links'][number]
+
+export const alsoOpened = ({ folder, projectId }: Link, links: readonly Link[]): string[] => [
+  ...new Set(links.filter((other) => other.projectId !== projectId && other.folder.startsWith(`${folder}/`)).map(({ projectName }) => projectName)),
+]
+
 /** A shared folder that holds the projects is opened; one that is a project itself, or was linked as a whole, stands as it is. */
 export const holdsProjects = (shared: FolderToLink): boolean => !isLinked(shared) && suggestedProject(shared) === null
 
@@ -116,6 +123,13 @@ export function linksToMake(folders: readonly FolderToLink[], choices: Choices):
   const listed = new Set(folders.map(({ folder }) => folder))
   const elsewhere = [...choices].flatMap(([folder, project]): LinkToMake[] => (project && !listed.has(folder) ? [{ folder, project }] : []))
   return [...here, ...elsewhere]
+}
+
+export const isSearched = (folder: FolderToLink, choices: Choices, query: string): boolean => matchesEveryWord([folder.folder, chosenProject(folder, choices)?.name], query)
+
+export function outOfSight(links: readonly LinkToMake[], folders: readonly FolderToLink[], choices: Choices, query: string): string[] {
+  const seen = new Set(folders.filter((folder) => isSearched(folder, choices, query)).map(({ folder }) => folder))
+  return links.map(({ folder }) => folder).filter((folder) => !seen.has(folder))
 }
 
 export const projectsToMake = (links: readonly LinkToMake[]): string[] => [...new Set(links.flatMap(({ project }) => (isExisting(project) ? [] : [project.name])))]

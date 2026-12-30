@@ -9,6 +9,7 @@ import { sendWaitingOutRateLimit } from './upload-queue'
 import { isUploadDiscarded } from './running-uploads'
 import { mayRetryRefusal, uploadRefusalOf } from './upload-refusal'
 import { UploadFailureSentence, uploadFailureSentence, type UploadFailureCopy } from './upload-failure'
+import type { OtherProject } from '@/lib/projects/belongs-elsewhere-types'
 import type { NameConflict } from '@/lib/documents/name-conflict-wire'
 import type { SentConflictChoice } from './name-conflict'
 
@@ -17,6 +18,7 @@ interface UploadDocumentResponse {
   status?: string
   unchanged?: boolean
   replaced?: boolean
+  mayBelongTo?: OtherProject
 }
 
 interface UploadEntry {
@@ -141,6 +143,7 @@ export async function uploadTrackedFile(
       status: mapUploadResponseStatus(result.status, result.unchanged === true),
       serverFileId: result.documentId,
       ...(result.unchanged ? { unchanged: true } : {}),
+      ...(result.mayBelongTo ? { mayBelongTo: result.mayBelongTo } : {}),
       bytesUploaded: file.size,
     }
     if (isUploadDiscarded(tracked.id)) {

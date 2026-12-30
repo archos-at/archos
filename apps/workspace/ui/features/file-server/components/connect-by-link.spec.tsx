@@ -7,6 +7,7 @@ vi.mock('@/adapters/api/file-server-client', () => api)
 
 import { ApiRequestError } from '@/adapters/api/api-error'
 import { OPERATOR } from '@/lib/brand'
+import { LINK_USED } from '@/lib/file-server/wire'
 import { formatAbsoluteTime } from '@/lib/format'
 import { INVITATION } from '../fixtures'
 import { ConnectByLink } from './connect-by-link'
@@ -20,6 +21,7 @@ function open(fragment: string, downloadFailed = false): void {
 
 beforeEach(() => {
   api.readInvitation.mockReset().mockResolvedValue(INVITATION)
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
 })
 afterEach(() => window.history.replaceState(null, '', '/'))
 
@@ -33,6 +35,39 @@ describe('the page of a link to connect the office’s server', () => {
     expect(form.getAttribute('action')).toBe(`/api/file-server/invitation/windows#code=${CODE}`)
     fireEvent.submit(form)
     expect(screen.getByTestId('connect-by-link-said')).toHaveTextContent('Now open the downloaded file.')
+  })
+
+  it('says that a server took the link, also to whoever comes back from installing it', async () => {
+    open(`#code=${CODE}`)
+    await screen.findByTestId('connect-by-link-lead')
+    api.readInvitation.mockRejectedValue(new ApiRequestError('used', 409, LINK_USED))
+    fireEvent.focus(window)
+    expect(api.readInvitation).toHaveBeenCalledTimes(1)
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 31_000)
+    fireEvent.focus(window)
+    expect(await screen.findByTestId('connect-by-link-done')).toHaveTextContent('There is nothing left to do here')
+    expect(screen.queryByTestId('connect-by-link-facts')).toBeNull()
+    now.mockRestore()
+  })
+
+  it('hands a line for the terminal on to somebody else by e-mail', async () => {
+    const written = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      expect(decodeURIComponent(this.href)).toContain(`/connect-server#code=${CODE}`)
+    })
+    open(`#code=${CODE}`)
+    await screen.findByTestId('connect-by-link-lead')
+    expect(screen.queryByTestId('file-server-hand-on')).toBeNull()
+    await userEvent.click(screen.getByTestId('file-server-kind-linux'))
+    await userEvent.click(screen.getByTestId('file-server-hand-on'))
+    expect(written).toHaveBeenCalledOnce()
+    written.mockRestore()
+  })
+
+  it('begins with the line on a Linux server', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (X11; Linux x86_64)')
+    open(`#code=${CODE}`)
+    expect(await screen.findByTestId('file-server-hand-on')).toBeVisible()
+    expect(screen.getByTestId('file-server-kind-linux')).toHaveAttribute('aria-checked', 'true')
   })
 
   it('answers for the system that is chosen', async () => {
@@ -89,7 +124,7 @@ describe('the page of a link to connect the office’s server', () => {
     const lead = await screen.findByTestId('connect-by-link-lead')
     expect(lead).toHaveTextContent('Download the program there.')
     await userEvent.click(screen.getByTestId('file-server-kind-linux'))
-    expect(lead).toHaveTextContent('Run the command on the server')
+    expect(lead).toHaveTextContent('One command in the terminal of the server')
     expect(lead).not.toHaveTextContent(/download/i)
     await userEvent.click(screen.getByTestId('file-server-kind-nas'))
     expect(lead).toHaveTextContent('Open this page where you manage the NAS.')

@@ -80,6 +80,16 @@ export async function originOf(organizationId: string, documentId: string): Prom
   return row ?? null
 }
 
+export async function documentsKept(organizationId: string, projectId: string, documentIds: readonly string[]): Promise<ReadonlySet<string>> {
+  const rows = await withTenant({ organizationId }, () =>
+    getDb()
+      .selectDistinct({ documentId: fileServerKeptFiles.documentId })
+      .from(fileServerKeptFiles)
+      .where(and(eq(fileServerKeptFiles.organizationId, organizationId), eq(fileServerKeptFiles.projectId, projectId), inArray(fileServerKeptFiles.documentId, [...documentIds])))
+  )
+  return new Set(rows.map(({ documentId }) => documentId))
+}
+
 export async function lastKeptIn(organizationId: string, projectId: string, limit: number): Promise<FileServerKeptFile[]> {
   const latest = await withTenant({ organizationId }, () =>
     getDb()

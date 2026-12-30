@@ -68,6 +68,22 @@ describe('the project’s own files next to the office’s server', () => {
     ])
   })
 
+  it('name the next index, and file a change of the copied one before it', async () => {
+    const at = '/server/2024_017 Lindengasse/02 Pläne'
+    api.askNewerOnServer.mockResolvedValueOnce({ documents: [{ documentId: 'd3', name: 'S-101_C.pdf', path: `${at}/S-101_D.pdf`, modified: '2026-12-21T08:00:00.000Z', isNextIndex: true, changed: `${at}/S-101_C.pdf` }] })
+    api.fileIntoProject.mockReset().mockImplementation((_project: string, { paths }: { paths: string[] }) => Promise.resolve({ files: paths.map((path) => ({ path, name: path, status: 'new_version', documentId: 'd3' })) }))
+    await filesNextTo([linkedFolder()])
+    expect(await screen.findByTestId('older-copies')).toHaveTextContent('S-101_D.pdf, the next index of S-101_C.pdf')
+    await userEvent.click(screen.getByTestId('older-copies-open'))
+    expect(await screen.findByTestId('older-copies-dialog')).toHaveTextContent('S-101_C.pdf gets its changed state, then becomes S-101_D.pdf')
+    await userEvent.click(screen.getByTestId('older-copies-update'))
+    await waitFor(() => expect(screen.queryByTestId('older-copies')).toBeNull())
+    expect(api.fileIntoProject.mock.calls).toEqual([
+      ['proj-1', { paths: [`${at}/S-101_C.pdf`] }],
+      ['proj-1', { paths: [`${at}/S-101_D.pdf`], documentId: 'd3' }],
+    ])
+  })
+
   it('offer no update to who may not copy', async () => {
     api.askNewerOnServer.mockResolvedValue({ documents: [{ documentId: existing.id, name: 'EG.pdf', path: '/server/L/EG.pdf', modified: '2026-12-21T08:00:00.000Z', isNextIndex: false }] })
     await filesNextTo([linkedFolder()], false)

@@ -11,7 +11,7 @@ import type { ExtractorName } from '../text/extract.ts'
 import { kindOf } from '../text/kinds.ts'
 import { type FoundText, type Search, searchExact, searchPages } from '../text/lines.ts'
 import { packText, unpackPages, unpackText } from '../text/packed.ts'
-import { type StoredText, TextsToRead, type Version } from '../text/store.ts'
+import { type FolderDate, type StoredText, TextsToRead, type Version } from '../text/store.ts'
 import { exactExpression, regexExpression } from '../text/wording.ts'
 import { ToolError } from './errors.ts'
 import { type Input, LIMITS, type Output } from './schemas.ts'
@@ -145,17 +145,30 @@ const idIn = (real: string, asked: boolean | undefined): { id?: string } => {
 interface Row extends WalkedFile {
   kind: 'folder' | 'file'
   files: number | null
+  newest: number
+  allDated: boolean
   linked: boolean
 }
 
-async function list({ scope, input }: { scope: Scope; input: Input<'list'> }, tell: Tell): Promise<Output<'list'>> {
+const AHEAD_MS = 24 * 60 * 60_000
+
+const workedOn = (identity: Identity | null, now: number): number => (identity && identity.mtimeMs <= now + AHEAD_MS ? changedAt(identity) : 0)
+
+function folderDate({ real, files, newest, allDated }: Row, own: Identity, texts: TextsToRead): number {
+  if (files !== null && allDated) return newest || changedAt(own)
+  const before = texts.newestBelow(real)
+  return before === null ? changedAt(own) : Math.max(before, newest)
+}
+
+async function list({ scope, input, texts: file }: { scope: Scope; input: Input<'list'>; texts: string }, tell: Tell): Promise<Output<'list'>> {
   if (input.id !== undefined) return findFolder(scope, input, tell)
   if (input.name_contains !== undefined || input.changed_since !== undefined || input.sort === 'newest') return listFiles(scope, input, tell)
   const { folder, start } = folderToWalk(scope, input.path)
   const rows: Row[] = []
   const above: Row[] = []
   const unopened = new Unopened()
-  const countUntil = Date.now() + COUNTING_MS
+  const now = Date.now()
+  const countUntil = now + COUNTING_MS
   const uncounted = (level: number): void => {
     for (const row of above.slice(0, level - 1)) row.files = null
   }
@@ -163,7 +176,7 @@ async function list({ scope, input }: { scope: Scope; input: Input<'list'> }, te
     folder, start: start.real, shown: start.shown, depth: Number.POSITIVE_INFINITY, stats: false,
     onFolder: (found) => {
       if (found.level <= input.depth) {
-        const row: Row = { ...found, kind: 'folder', files: found.linked ? null : 0 }
+        const row: Row = { ...found, kind: 'folder', files: found.linked ? null : 0, newest: 0, allDated: true }
         rows.push(row)
         if (!found.linked) {
           above.length = found.level - 1
@@ -176,11 +189,14 @@ async function list({ scope, input }: { scope: Scope; input: Input<'list'> }, te
     },
     onFile: (file) => {
       const parents = Math.min(file.level - 1, input.depth)
-      for (let index = 0; index < parents; index += 1) {
-        const parent = above[index]
-        if (parent && parent.files !== null) parent.files += 1
+      const dated = parents > 0 && (file.stats !== null || Date.now() < countUntil)
+      const at = dated ? workedOn(statsOf(file), now) : 0
+      for (const parent of above.slice(0, parents)) {
+        if (parent.files !== null) parent.files += 1
+        parent.newest = Math.max(parent.newest, at)
+        parent.allDated &&= dated
       }
-      if (file.level <= input.depth) rows.push({ ...file, kind: 'file', files: null, linked: false })
+      if (file.level <= input.depth) rows.push({ ...file, kind: 'file', files: null, newest: 0, allDated: true, linked: false })
     },
     onUnopened: (shown, level) => {
       uncounted(Math.min(level, input.depth + 1))
@@ -191,7 +207,7 @@ async function list({ scope, input }: { scope: Scope; input: Input<'list'> }, te
   const { shown, next } = pageOf(rows, input.offset, input.limit, (row) => {
     const stats = statsOf(row)
     if (!stats) return null
-    const { size, ...told } = describe(row.shown, stats)
+    const { size, ...told } = describe(row.shown, row.kind === 'folder' && !row.linked ? { ...stats, mtimeMs: folderDate(row, stats, textsAt(file)) } : stats)
     return row.kind === 'file' ? { ...told, size, kind: row.kind } : { ...told, kind: row.kind, ...(row.files === null ? {} : { files: row.files }), ...(row.linked ? {} : idIn(row.real, input.with_ids)) }
   })
   return { entries: shown, ...idIn(start.real, input.with_ids), total: rows.length, complete: next.next_offset === undefined && !unopened.some, ...next, ...unopened.told }
@@ -470,9 +486,14 @@ export interface Scanned {
   waiting: number
   missing: Uint8Array[]
   gone: number[]
+  dates: Uint8Array
+  root: string
 }
 
 const PACKED_TOGETHER = 1000
+const DATED_LEVELS = 5
+
+export const unpackDates = (packed: Uint8Array): FolderDate[] => JSON.parse(unpackText(packed)) as FolderDate[]
 
 export const unpackLocated = (packed: Uint8Array): Located[] => JSON.parse(unpackText(packed)) as Located[]
 
@@ -484,9 +505,20 @@ async function scan({ shared, texts: file }: { shared: Scope['shared']; texts: s
   const closed: string[] = []
   const missing: Located[] = []
   let [files, read, withoutText] = [0, 0, 0]
+  const newest = new Map<string, number>()
+  const now = Date.now()
+  const date = ({ shown, stats }: WalkedFile): void => {
+    const at = workedOn(stats, now)
+    let folderAt = root
+    for (const step of shown.split('/').slice(0, -1).slice(0, DATED_LEVELS)) {
+      folderAt = path.join(folderAt, step)
+      if (at > (newest.get(folderAt) ?? 0)) newest.set(folderAt, at)
+    }
+  }
   await walk({
     folder, start: root, shown: '', depth: Number.POSITIVE_INFINITY, stats: true,
     onFile: (found) => {
+      date(found)
       const kind = kindOf(found.name)
       if (!kind || seen.has(found.real)) return
       seen.add(found.real)
@@ -506,7 +538,7 @@ async function scan({ shared, texts: file }: { shared: Scope['shared']; texts: s
   const outOfSight = (at: string): boolean => closed.some((place) => at === place || at.startsWith(place + path.sep))
   const emptied = seen.size === 0 && inDirectory(root, readDirectoryInPlace).length === 0
   const gone = emptied ? [] : [...known.values()].filter(({ path: at }) => !seen.has(at) && !outOfSight(at)).map(({ id }) => id)
-  return { files, read, withoutText, waiting: missing.length, missing: packed, gone }
+  return { files, read, withoutText, waiting: missing.length, missing: packed, gone, dates: packText(JSON.stringify([...newest])), root }
 }
 
 export const handlers: Record<string, Handler> = { list, glob, grep, locate, create, clearDraft, state, scan }

@@ -370,6 +370,7 @@ export interface SearchResponse {
   contentFailed?: boolean
   understood?: SearchUnderstood
   days?: DayRangeFilters
+  projectsOnServer?: number
 }
 
 export const searchExportQuerySchema = searchScopeQuerySchema.extend({
