@@ -3,7 +3,7 @@ import { mediaTypeOf } from '@/lib/documents/preview-types'
 const FRAME_ID = 'document-print-frame'
 
 const PICTURE_PAGE =
-  '<!doctype html><style>@page{margin:10mm}body{margin:0}img{display:block;margin:auto;max-width:100%;max-height:100vh}</style>'
+  '<!doctype html><style>@page{margin:10mm}body{margin:0}img{display:block;margin:auto;max-width:100%;max-height:100svh}</style>'
 
 /** Phones and tablets print from their own viewer, which a frame inside a page cannot reach. */
 const printsFromATab = (): boolean => window.matchMedia?.('(pointer: coarse)').matches || navigator.pdfViewerEnabled === false
