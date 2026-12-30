@@ -4984,6 +4984,10 @@
     "de": "Das Kopieren einer Datei aus „Meine Dateien“ in ein Projekt oder aus einem Projekt nach „Meine Dateien“ funktioniert wieder. Auch mehrere Dateien lassen sich innerhalb von „Meine Dateien“ wieder kopieren oder verschieben. Bisher blieb der Vorgang ohne Ergebnis."
   },
   {
+    "en": "Copying a folder or many files from the office server into a project now goes on when you close the page, takes up to 5,000 files at a time and can be undone. If it stops, the project says why and copies the rest with one press.",
+    "de": "Das Kopieren eines Ordners oder vieler Dateien vom Büroserver in ein Projekt läuft jetzt auch nach dem Schließen der Seite weiter, umfasst bis zu 5.000 Dateien auf einmal und lässt sich rückgängig machen. Wird der Vorgang unterbrochen, zeigt das Projekt den Grund an und kopiert die übrigen Dateien mit einem Klick."
+  },
+  {
     "en": "Copying your own message and removing an attached source were impossible on a touch device. Both controls only appeared when a mouse hovered over them, which a phone cannot do, so they were invisible on every tablet and phone.",
     "de": "Das Kopieren Ihrer eigenen Nachricht und das Entfernen einer angehängten Quelle sind auf Touch-Geräten nicht möglich. Beide Steuerelemente werden nur angezeigt, wenn Sie mit der Maus darüberfahren, was auf einem Smartphone nicht möglich ist – daher sind sie auf allen Tablets und Smartphones unsichtbar."
   },
