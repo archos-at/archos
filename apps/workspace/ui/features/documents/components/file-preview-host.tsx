@@ -17,6 +17,7 @@ import { documentTitle } from '@/lib/documents/display-name'
 import { useBackCloses } from '@/hooks/use-back-closes'
 import { useFitToVisualViewport } from '@/hooks/use-visual-viewport'
 import { cn } from '@/lib/utils'
+import { whenIdle } from '@/shared/utils/when-idle'
 import { DockedSplit } from '@/components/ui/docked-split'
 import { ringForKeys } from '@/components/ui/overlay-focus'
 import { usePageBox } from '../hooks/use-page-box'
@@ -28,7 +29,7 @@ import { useNewPageOpening } from '../pages/lib/new-page-opening'
 import { useShownTitle } from '../pages/lib/shown-titles'
 import type { DocumentScope } from './document-actions'
 import { isCitableStatus, isSettlingStatus } from './document-status'
-import { DocumentView } from './document-view/document-view'
+import { DocumentView } from './document-view'
 import { previewStepsOf } from './preview-steps'
 import { MarkLinkRelease } from './mark-link-release'
 import { NewPageSheet } from './new-page-sheet'
@@ -468,6 +469,7 @@ export function FilePreviewBridge({ side, children }: { side: string | null | un
   useEffect(() => closePageLeftBehind, [pathname])
   useEffect(followOpenChat, [])
   useEffect(followPages, [])
+  useEffect(() => whenIdle(() => void DocumentView.prefetch()), [])
   return (
     <>
       <Suspense fallback={null}>

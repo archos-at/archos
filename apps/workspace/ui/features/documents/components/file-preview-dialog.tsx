@@ -9,7 +9,7 @@ import { WhileOpen } from '@/components/ui/while-open'
 import { documentTitle } from '@/lib/documents/display-name'
 import type { DocumentScope } from './document-actions'
 import type { FileItem } from './project-file-workspace'
-import { DocumentView, type DocumentViewHandle } from './document-view/document-view'
+import { DocumentView, type DocumentViewHandle } from './document-view'
 
 interface FilePreviewDialogProps {
   file: FileItem | null

@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useFilePreviewStore } from '../stores/file-preview-store'
 import type { FileItem } from './project-file-workspace'
@@ -61,6 +61,9 @@ import { FilePreviewBridge, FilePreviewHost, METADATA_GRACE_POLLS, useFilePeekBe
 import { onDocumentsChanged } from '@/lib/documents/document-changes'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { titleNoLongerShown, titleShown } from '../pages/lib/shown-titles'
+import { DocumentView } from './document-view'
+
+beforeAll(() => DocumentView.prefetch())
 
 const FILE: FileItem = {
   id: 'doc-1',
