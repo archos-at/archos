@@ -20,11 +20,12 @@ import { deleteLink, insertLinks, linksOfOffice, linksOfProject, type OfficeLink
 import { callTopic, serverTopic, tellOffice, wake } from './live'
 import { folded, joined, lastNameOf, parentOf, spelled, stepsOf } from './mount'
 import { moveLinks } from './moved-folder-repository'
+import { requestAnswered } from './folder-request'
 import { linkedFolderOf, mountedIn, requireFileServer, shareOf } from './reach'
 import { lookSoon } from './recognise'
 import { carriesProjectNumber, isYear, sortsProjects } from './project-folders'
 import { currentOffer, latestVersion, openInstaller, withCodeInName } from './release'
-import { deleteLinkToConnect, deleteServer, findServer, insertCode, isConnected, listServers, openLinks } from './server-repository'
+import { deleteLinkToConnect, deleteServer, findServer, insertCode, isConnected, listServers, openLinks, signOff } from './server-repository'
 import { serverUpdate } from './server-update'
 import { outageOver } from './standing-notices'
 import { FILE_SERVER_LIMITS, fileServerParams, invitationParams, type CodeRequest, type FileServerCode, type FileServersView, type FileServerView, type FoldersToLink, type FolderToLink, type LinkedFolder, type LinkFolderRequest, type LinkRequest, type OpenInvitation } from './wire'
@@ -125,26 +126,35 @@ export async function downloadInstaller(session: AuthorizedSession, system: stri
   return withCodeInName(installer, (await createConnectCode(session)).code)
 }
 
-/** Without the feature check: an administrator can always cut a server off. */
-export async function disconnectFileServer(session: AuthorizedSession, serverId: string, request?: Request): Promise<void> {
-  if (!isOrgAdmin(session)) throw onlyAdministrators()
-  if (!isServerId(serverId)) throw unknownServer()
-  const { organizationId } = session
-  const waiting = await openCallsOf(session, serverId)
-  const server = await deleteServer(organizationId, serverId)
-  if (!server) throw unknownServer()
-  await Promise.all([serverTopic(serverId), ...waiting.map(callTopic)].map(wake))
+async function cutOff({ organizationId, userId, email }: AuthorizedSession, server: FileServer, waiting: readonly string[], action: 'file_server.disconnected' | 'file_server.removed', request?: Request): Promise<void> {
+  await Promise.all([serverTopic(server.id), ...waiting.map(callTopic)].map(wake))
   await tellOffice(organizationId)
   await outageOver(server)
   await recordAuditEvent({
     organizationId,
-    actor: { userId: session.userId, email: session.email },
-    action: 'file_server.disconnected',
+    actor: { userId, email },
+    action,
     targetType: 'file_server',
-    targetId: serverId,
-    metadata: { because: 'person', name: server.name, platform: server.platform },
+    targetId: server.id,
+    metadata: { ...(action === 'file_server.disconnected' ? { because: 'person' } : {}), name: server.name, platform: server.platform },
     request,
   })
+}
+
+/** Without the feature check, like removing it: an administrator can always cut a server off. */
+export async function disconnectFileServer(session: AuthorizedSession, serverId: string, request?: Request): Promise<void> {
+  if (!isOrgAdmin(session)) throw onlyAdministrators()
+  const server = await requireServerOf(session, serverId)
+  if (await signOff(server)) await cutOff(session, server, await openCallsOf(session, serverId), 'file_server.disconnected', request)
+}
+
+export async function removeFileServer(session: AuthorizedSession, serverId: string, request?: Request): Promise<void> {
+  if (!isOrgAdmin(session)) throw onlyAdministrators()
+  await requireServerOf(session, serverId)
+  const waiting = await openCallsOf(session, serverId)
+  const server = await deleteServer(session.organizationId, serverId)
+  if (!server) throw unknownServer()
+  await cutOff(session, server, waiting, 'file_server.removed', request)
 }
 
 interface Sight {
@@ -248,7 +258,10 @@ async function changedLinks(session: AuthorizedSession, action: 'file_server.fol
   const { organizationId, userId, email } = session
   await tellOffice(organizationId)
   for (const { projectId, folder } of changed) {
-    if (action === 'file_server.folder_linked') lookSoon(session, projectId, 'all')
+    if (action === 'file_server.folder_linked') {
+      lookSoon(session, projectId, 'all')
+      await requestAnswered(session, projectId)
+    }
     await recordAuditEvent({
       organizationId,
       actor: { userId, email },

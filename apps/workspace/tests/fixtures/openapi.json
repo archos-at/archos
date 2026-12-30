@@ -15996,6 +15996,61 @@
         }
       }
     },
+    "/api/projects/{id}/server-folders/request": {
+      "post": {
+        "operationId": "server-folder-request",
+        "summary": "Ask the office’s administrators to link this project’s folder on the server",
+        "description": "For somebody who may not link: the administrators who may open the project are told in their inbox that its folder on the office’s server is missing, and whoever asked is told once it is there. Links nothing itself. Refused with `nobody_to_ask` when no administrator may open the project. No body.",
+        "tags": [
+          "folders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Ask the office’s administrators to link this project’s folder on the server",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/projects/{id}/inbound-mail-address": {
       "post": {
         "operationId": "inbound-mail-address-create",
@@ -33362,6 +33417,8 @@
                 "file_server.connected_by_link",
                 "file_server.away",
                 "file_server.read_through",
+                "file_server.folder_requested",
+                "file_server.project_folder_linked",
                 "decision.confirm_requested",
                 "decision.answered"
               ]
@@ -47030,7 +47087,7 @@
       "delete": {
         "operationId": "file-server-disconnect",
         "summary": "Disconnect one of the office’s file servers",
-        "description": "The server’s access is dead at once and every project loses its folders on it. Nothing on the server changes, and copies in projects stay. It comes back only when an administrator connects it anew and links its folders again. Needs an administrator of the office.",
+        "description": "The server’s access is dead at once: nobody sees its folders until an administrator connects the same machine again, and then every folder is back in its project. Nothing on the server changes, and copies in projects stay. For a server that never comes back `forgetFolders: true` also takes it off the list and forgets which project each of its folders belongs to: only when the person says so. Needs an administrator of the office.",
         "tags": [
           "organization"
         ],
@@ -47045,6 +47102,19 @@
               "description": "The file server’s id (a UUID), from organization-get `view: file-servers`."
             },
             "description": "The file server’s id (a UUID), from organization-get `view: file-servers`."
+          },
+          {
+            "name": "forgetFolders",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only when the server never comes back: also takes it off the list and forgets which project each of its folders belongs to. This cannot be undone.",
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "description": "Only when the server never comes back: also takes it off the list and forgets which project each of its folders belongs to. This cannot be undone."
           }
         ],
         "responses": {

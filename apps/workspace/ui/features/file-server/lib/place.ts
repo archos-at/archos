@@ -1,5 +1,5 @@
 import { ApiRequestError } from '@/adapters/api/api-error'
-import type { LinkedFolder } from '@/lib/file-server/wire'
+import type { FolderRequest, LinkedFolder } from '@/lib/file-server/wire'
 
 /** What a project's files page knows about the office's servers when it opens. */
 export interface ServerPlace {
@@ -10,6 +10,7 @@ export interface ServerPlace {
   /** A server of the office somebody could link a folder of, for who may. */
   serverName: string | null
   mayConnect: boolean
+  request: FolderRequest | null
 }
 
 const AWAY: ReadonlySet<string | null> = new Set(['server_away', 'folder_unreachable', 'unreachable', 'timeout', 'busy'])

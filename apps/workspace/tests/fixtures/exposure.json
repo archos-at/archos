@@ -5181,6 +5181,20 @@
     "inbox-waiting-on-remind"
    ]
   },
+  "assignment-change#ask-server-folder": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-folder-request"
+   ]
+  },
   "inbox-get#list": {
    "kind": "variant",
    "domain": "collaboration",

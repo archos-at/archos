@@ -13,19 +13,22 @@ import { CLAUSE_JOIN, formatMomentNamingToday } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { minutesLeft, readingPercent, readingStage, type ReadingSeen } from '../lib/reading'
 import { DisconnectDialog } from './disconnect-dialog'
+import { RemoveServerDialog } from './remove-server-dialog'
 import { UpdateLine } from './update-line'
 
 export interface ServerCardProps {
   server: FileServerView
   /** Null where no program is offered to connect one with. */
   onConnect: (() => void) | null
-  onGone: () => unknown
+  onDisconnected: () => unknown
+  onRemoved: () => unknown
 }
 
-export function ServerCard({ server, onConnect, onGone }: ServerCardProps): JSX.Element {
+export function ServerCard({ server, onConnect, onDisconnected, onRemoved }: ServerCardProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { locale } = useLocale()
-  const [leaving, setLeaving] = useState(false)
+  const [asking, setAsking] = useState<'disconnect' | 'remove' | null>(null)
+  const close = (): void => setAsking(null)
   const { name, connected, signedOff, folders, reading } = server
   const going = connected && reading !== null && readingStage(reading) === 'going'
   return (
@@ -80,11 +83,12 @@ export function ServerCard({ server, onConnect, onGone }: ServerCardProps): JSX.
             </>
           )}
         </div>
-        <Button type="button" variant="ghost" size="sm" className="text-muted-foreground absolute top-2.5 right-2.5 max-sm:top-1" onClick={() => setLeaving(true)} aria-label={t(signedOff ? 'server.removeNamed' : 'server.disconnectNamed', { name })} data-attr="file-server-disconnect" data-testid="file-server-disconnect">
+        <Button type="button" variant="ghost" size="sm" className="text-muted-foreground absolute top-2.5 right-2.5 max-sm:top-1" onClick={() => setAsking(signedOff ? 'remove' : 'disconnect')} aria-label={t(signedOff ? 'server.removeNamed' : 'server.disconnectNamed', { name })} data-attr="file-server-disconnect" data-testid="file-server-disconnect">
           {t(signedOff ? 'server.remove' : 'server.disconnect')}
         </Button>
       </div>
-      <DisconnectDialog server={server} open={leaving} onOpenChange={setLeaving} onDone={onGone} />
+      <DisconnectDialog server={server} open={asking === 'disconnect'} onClose={close} onDone={onDisconnected} />
+      <RemoveServerDialog server={server} open={asking === 'remove'} onClose={close} onDone={onRemoved} />
     </Card>
   )
 }

@@ -223,6 +223,10 @@ export interface SavedFile {
   modified: string | null
 }
 
+export const disconnectQuerySchema = z.object({
+  forgetFolders: z.enum(['true']).optional().describe('Only when the server never comes back: also takes it off the list and forgets which project each of its folders belongs to. This cannot be undone.'),
+})
+
 const FOLDER_BYTES = 2000
 const linkedFolder = z.string().max(PATH_CHARACTERS).refine(holdsAName, 'Name a folder.').refine((folder) => new TextEncoder().encode(folder).length <= FOLDER_BYTES, 'The folder’s path is too long.')
 export const linkRequestSchema = z.object({ serverId: z.uuid(), folder: linkedFolder })
@@ -249,6 +253,10 @@ export interface LinkedFolder {
 }
 export interface LinkedFolders {
   folders: LinkedFolder[]
+}
+
+export interface FolderRequest {
+  asked: boolean
 }
 
 export interface ProjectFolders extends LinkedFolders {

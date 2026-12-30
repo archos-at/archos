@@ -6,6 +6,7 @@ import { server } from '@/mocks/server'
 import { act, render, screen, waitFor, within } from '@/test-utils'
 
 const api = vi.hoisted(() => ({
+  askForServerFolder: vi.fn(),
   listFileServers: vi.fn(),
   listFoldersToLink: vi.fn(),
   listLinkedFolders: vi.fn(),
@@ -55,7 +56,7 @@ import { LinkedFolders } from './linked-folders'
 import { ServerFolderPage } from './server-folder-page'
 
 const PROJECT = 'lindengasse'
-const PLACE: ServerPlace = { folders: [linkedFolder()], mayLink: false, mayKeep: true, serverName: null, mayConnect: false }
+const PLACE: ServerPlace = { folders: [linkedFolder()], mayLink: false, mayKeep: true, serverName: null, mayConnect: false, request: null }
 const ADMIN: ServerPlace = { ...PLACE, mayLink: true, serverName: 'SRV-BUERO' }
 const AT = '/server/2024_017 Lindengasse/02 Pläne'
 const EG = `${AT}/EP_Grundriss_EG_1-100_Index-C.pdf`
@@ -109,6 +110,26 @@ describe('among the project’s files', () => {
   it('says nothing to a member where nothing is linked', () => {
     const { container } = files({ ...PLACE, folders: [] })
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('lets a member ask an administrator, once, and keeps saying that they were asked', async () => {
+    api.askForServerFolder.mockResolvedValue({ asked: true })
+    const { unmount } = files({ ...PLACE, folders: [], request: { asked: false } })
+    await userEvent.click(await screen.findByRole('button', { name: 'Ask an administrator' }))
+    expect(api.askForServerFolder).toHaveBeenCalledExactlyOnceWith(PROJECT)
+    expect(await screen.findByText(/^An administrator has been asked/)).toBeVisible()
+    expect(screen.queryByTestId('server-folder-ask')).toBeNull()
+    unmount()
+    files({ ...PLACE, folders: [], request: { asked: true } })
+    expect(await screen.findByText(/^An administrator has been asked/)).toBeVisible()
+  })
+
+  it('says why nobody could be asked', async () => {
+    api.askForServerFolder.mockRejectedValue(new ApiRequestError('nobody', 409, 'nobody_to_ask'))
+    files({ ...PLACE, folders: [], request: { asked: false } })
+    await userEvent.click(await screen.findByTestId('server-folder-ask'))
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^No administrator of the office is in this project/))
+    expect(screen.getByTestId('server-folder-ask')).toBeVisible()
   })
 
   it('offers an administrator one line, which stays away once dismissed', async () => {

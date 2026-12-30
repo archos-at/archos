@@ -11,11 +11,11 @@ import type { FileServerView } from '@/lib/file-server/wire'
 export interface DisconnectDialogProps {
   server: FileServerView
   open: boolean
-  onOpenChange: (open: boolean) => void
+  onClose: () => void
   onDone: () => unknown
 }
 
-export function DisconnectDialog({ server, open, onOpenChange, onDone }: DisconnectDialogProps): JSX.Element {
+export function DisconnectDialog({ server, open, onClose, onDone }: DisconnectDialogProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { id, name, links } = server
   const disconnect = async (): Promise<void> => {
@@ -31,16 +31,17 @@ export function DisconnectDialog({ server, open, onOpenChange, onDone }: Disconn
   return (
     <ConfirmDialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => !next && onClose()}
+      tone="default"
       title={t('disconnect.title', { name })}
-      description={[t('disconnect.stops'), ...(links.length > 0 ? [t('disconnect.links', { count: links.length })] : [])].join(' ')}
+      description={t('disconnect.stops')}
       confirmLabel={t('disconnect.confirm')}
       cancelLabel={t('disconnect.cancel')}
       onConfirm={disconnect}
       confirmTestId="file-server-disconnect-confirm"
     >
+      {links.length > 0 && <p className="mb-2">{t('disconnect.kept', { count: links.length })}</p>}
       <p>{t('disconnect.stays')}</p>
-      <p className="mt-2">{t('disconnect.after')}</p>
     </ConfirmDialog>
   )
 }

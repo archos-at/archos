@@ -7,7 +7,7 @@ import { answerDocument, contentOnServer, FOLDERS, onDay } from './project-files
 import type { FiledIn, FileServersView, FileServerView, FolderToLink, KeptFile, LinkedFolder, LinkFolderRequest, NewerOnServer } from '@/lib/file-server/wire'
 
 export const OFFICE_STATES = ['none', 'connecting', 'code-error', 'no-download', 'only-line', 'connected', 'many', 'make-error', 'read', 'away', 'signed-off', 'folder-away', 'update-stuck', 'update-failed', 'update-by-hand', 'several', 'linked', 'open-links', 'no-projects', 'link-error', 'loading', 'error'] as const
-export const PROJECT_STATES = ['files', 'files-two', 'files-offer', 'files-no-server', 'files-member', 'files-away', 'files-missing', 'files-renamed', 'files-fresh', 'details'] as const
+export const PROJECT_STATES = ['files', 'files-two', 'files-offer', 'files-no-server', 'files-member', 'files-ask-member', 'files-away', 'files-missing', 'files-renamed', 'files-fresh', 'details'] as const
 export const FOLDER_STATES = ['folder', 'folder-reader', 'folder-loading', 'folder-empty', 'folder-server-away', 'folder-disk-away', 'folder-not-shared', 'folder-gone', 'folder-error', 'folder-unopened', 'folder-long', 'keep-some'] as const
 export const LINK_STATES = ['invited', 'invited-refused', 'invited-unread', 'invited-failed'] as const
 export const STATES = [...OFFICE_STATES, ...LINK_STATES, ...PROJECT_STATES, ...FOLDER_STATES] as const
@@ -40,7 +40,7 @@ const serversIn = (state: State): FileServerView[] => {
 const second = linkedFolder({ path: '/server/2014_006 Lindengasse Dachausbau', name: '2014_006 Lindengasse Dachausbau', folder: 'Archiv/2014_006 Lindengasse Dachausbau', serverId: 'server-2', serverName: 'NAS-ARCHIV' })
 
 const linkedIn = (state: State): LinkedFolder[] => {
-  if (state === 'files-offer' || state === 'files-no-server') return []
+  if (state === 'files-offer' || state === 'files-ask-member' || state === 'files-no-server') return []
   if (state === 'files-away' || state === 'folder-server-away') return [linkedFolder({ connected: false, awaySince: LAST_EVENING }), second]
   if (state === 'folder-disk-away') return [linkedFolder({ problem: 'unreachable' })]
   if (state === 'folder-not-shared') return [linkedFolder({ problem: 'not_shared' })]
@@ -184,7 +184,7 @@ function keep(paths: readonly string[], folderId?: string | null): Promise<Respo
 
 const SERVERS = /^\/api\/organization\/file-servers(?:\/([^/]+)(?:\/(folders|links))?)?$/
 const INVITATION_OF_OFFICE = /^\/api\/organization\/file-servers\/invitations\/([^/]+)$/
-const OF_PROJECT = /^\/api\/projects\/([^/]+)\/server-(folders|files\/browse|files\/keep|files\/destination|files\/newer|files\/content)$/
+const OF_PROJECT = /^\/api\/projects\/([^/]+)\/server-(folders|folders\/request|files\/browse|files\/keep|files\/destination|files\/newer|files\/content)$/
 
 function invitation(): Response {
   if (office.state === 'invited-refused') return json({ error: 'Used up' }, 401)
@@ -206,12 +206,17 @@ export function answer({ pathname, searchParams }: URL, method: string, body: un
   if (asked && about === 'links') return linkMany(serverId, (body as { links: FolderLink[] }).links)
   if (asked && about) return toLink(serverId, searchParams.get('path') ?? '')
   if (asked) {
-    office.office = { ...office.office, servers: office.office.servers.filter(({ id }) => id !== serverId) }
+    const { servers: all } = office.office
+    office.office = {
+      ...office.office,
+      servers: searchParams.has('forgetFolders') ? all.filter(({ id }) => id !== serverId) : all.map((one) => (one.id === serverId ? { ...one, connected: false, signedOff: true } : one)),
+    }
     return new Response(null, { status: 204 })
   }
   const [, projectId, act] = OF_PROJECT.exec(pathname) ?? []
   if (!projectId) return answerDocument(pathname)
   if (act === 'folders') return method === 'GET' ? json({ folders: office.folders }) : link(projectId, method, body as LinkFolderRequest)
+  if (act === 'folders/request') return json({ asked: true })
   if (act === 'files/browse') return browse(body as Parameters<typeof browse>[0])
   if (act === 'files/keep') return keep((body as { paths: string[] }).paths, (body as { folderId?: string | null }).folderId)
   if (act === 'files/destination') return json(destinationOf(searchParams.get('folder') ?? ''))

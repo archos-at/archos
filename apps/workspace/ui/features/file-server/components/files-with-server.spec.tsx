@@ -26,7 +26,7 @@ const FOLDERS = [{ id: 'f-plans', parentId: null, name: 'Pläne', path: 'Pläne'
 async function filesNextTo(folders: LinkedFolder[], mayKeep = true): Promise<void> {
   api.listLinkedFolders.mockResolvedValue({ folders })
   render(
-    inProjectFrame(<FilesWithServer projectId="proj-1" projectName="Test" collectionName="test-coll" initialFolders={FOLDERS} place={{ folders, mayLink: false, mayKeep, serverName: null, mayConnect: false }} />)
+    inProjectFrame(<FilesWithServer projectId="proj-1" projectName="Test" collectionName="test-coll" initialFolders={FOLDERS} place={{ folders, mayLink: false, mayKeep, serverName: null, mayConnect: false, request: null }} />)
   )
   await findFileButton(/EG\.pdf/)
 }

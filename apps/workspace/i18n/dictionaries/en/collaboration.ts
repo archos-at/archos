@@ -542,6 +542,16 @@ export const collaboration = {
         title: '{subject} is read through',
         body: 'Every file it could read is now found by what it says, not only by its name. Ask a question in a project whose folder is assigned.',
       },
+      fileServerFolderRequested: {
+        title: '{actor} would like the server folder for “{subject}”',
+        titleRedacted: '{actor} would like a server folder for a project',
+        body: 'Assign it in the project’s files. From then on everyone in the project can look into it.',
+      },
+      fileServerProjectFolderLinked: {
+        title: '{actor} assigned a server folder to “{subject}”',
+        titleRedacted: '{actor} assigned a server folder to a project',
+        body: 'You asked for it. It is now with the project’s files.',
+      },
       storageQuotaWarning: {
         title: 'Your organization is running out of storage',
         body: '{subject} of the storage quota is in use. Once it is full, uploads will start failing — delete documents you no longer need, or ask whoever runs {productName} for you to raise the quota.',

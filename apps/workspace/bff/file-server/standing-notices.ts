@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, eq, exists, gt, lt } from 'drizzle-orm'
+import { and, eq, exists, gt, isNotNull, lt } from 'drizzle-orm'
 import { bestEffortInBackground } from '@/lib/best-effort'
 import { ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { getDb } from '@/lib/db'
@@ -56,6 +56,7 @@ const missed = new Map<string, string>()
 /** Somebody works in a project whose files lie on a server that has been away for hours. Each replica asks once an outage. */
 export function serversMissed(servers: readonly FileServer[], now = new Date()): void {
   for (const server of servers) {
+    if (server.credentialSelector === null) continue
     const awayFor = now.getTime() - server.lastSeenAt.getTime()
     if (awayFor < MISSED_AFTER_MS || awayFor > OLD_NEWS_AFTER_MS || missed.get(server.id) === outageOf(server)) continue
     missed.set(server.id, outageOf(server))
@@ -70,6 +71,7 @@ export async function sweepOutages(now: Date): Promise<void> {
       .from(fileServers)
       .where(
         and(
+          isNotNull(fileServers.credentialSelector),
           lt(fileServers.lastSeenAt, new Date(now.getTime() - TOLD_AFTER_MS)),
           gt(fileServers.lastSeenAt, new Date(now.getTime() - OLD_NEWS_AFTER_MS)),
           exists(
