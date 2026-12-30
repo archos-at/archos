@@ -6,8 +6,8 @@ import type { DocumentBinRunView } from '@/lib/projects/document-bin-runs/types'
 import { answerDocument, contentOnServer, FOLDERS, onDay } from './project-files'
 import type { FiledIn, FileServersView, FileServerView, FolderToLink, KeptFile, LinkedFolder, LinkRequest, NewerOnServer } from '@/lib/file-server/wire'
 
-export const OFFICE_STATES = ['none', 'connecting', 'code-error', 'no-download', 'only-line', 'connected', 'many', 'make-error', 'read', 'away', 'folder-away', 'several', 'linked', 'open-links', 'no-projects', 'link-error', 'loading', 'error'] as const
-export const PROJECT_STATES = ['files', 'files-two', 'files-offer', 'files-member', 'files-away', 'files-fresh', 'details'] as const
+export const OFFICE_STATES = ['none', 'connecting', 'code-error', 'no-download', 'only-line', 'connected', 'many', 'make-error', 'read', 'away', 'signed-off', 'folder-away', 'several', 'linked', 'open-links', 'no-projects', 'link-error', 'loading', 'error'] as const
+export const PROJECT_STATES = ['files', 'files-two', 'files-offer', 'files-no-server', 'files-member', 'files-away', 'files-fresh', 'details'] as const
 export const FOLDER_STATES = ['folder', 'folder-reader', 'folder-loading', 'folder-empty', 'folder-server-away', 'folder-disk-away', 'folder-not-shared', 'folder-gone', 'folder-error', 'folder-unopened', 'folder-long', 'keep-some'] as const
 export const LINK_STATES = ['invited', 'invited-refused', 'invited-unread', 'invited-failed'] as const
 export const STATES = [...OFFICE_STATES, ...LINK_STATES, ...PROJECT_STATES, ...FOLDER_STATES] as const
@@ -27,6 +27,7 @@ const serversIn = (state: State): FileServerView[] => {
   if (isBusyOffice(state)) return [serverFixture({ folders: [{ name: 'Projekte', saves: true, problem: null }] })]
   if (state === 'read') return [serverFixture({ reading: { files: 48_210, read: 48_210, withoutText: 2_204, waiting: 0 } })]
   if (state === 'away') return [serverFixture({ connected: false, lastSeenAt: LAST_EVENING, links: [linkAt(0, 0)] })]
+  if (state === 'signed-off') return [serverFixture({ connected: false, signedOff: true, lastSeenAt: LAST_EVENING, links: [linkAt(0, 0)] })]
   if (state === 'folder-away') return [serverFixture({ folders: [{ name: 'Projekte', saves: true, problem: null }, { name: 'Archiv', saves: false, problem: 'unreachable' }] })]
   if (state === 'several') return [serverFixture(), archive]
   if (state === 'linked') return [serverFixture({ links: [linkAt(0, 0), linkAt(1, 1), linkAt(2, 2)] })]
@@ -36,7 +37,7 @@ const serversIn = (state: State): FileServerView[] => {
 const second = linkedFolder({ path: '/server/2014_006 Lindengasse Dachausbau', name: '2014_006 Lindengasse Dachausbau', folder: 'Archiv/2014_006 Lindengasse Dachausbau', serverId: 'server-2', serverName: 'NAS-ARCHIV' })
 
 const linkedIn = (state: State): LinkedFolder[] => {
-  if (state === 'files-offer') return []
+  if (state === 'files-offer' || state === 'files-no-server') return []
   if (state === 'files-away' || state === 'folder-server-away') return [linkedFolder({ connected: false, awaySince: LAST_EVENING }), second]
   if (state === 'folder-disk-away') return [linkedFolder({ problem: 'unreachable' })]
   if (state === 'folder-not-shared') return [linkedFolder({ problem: 'not_shared' })]

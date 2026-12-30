@@ -53,6 +53,8 @@ const ORGANIZATION_DESTINATIONS: Partial<Record<InboxItemType, string>> = {
   'storage.quota_warning': '/app/organization/storage',
   'cad.computer_outdated': '/app/organization/cad#office-computers',
   'file_server.connected_by_link': '/app/organization/file-server',
+  'file_server.away': '/app/organization/file-server',
+  'file_server.read_through': '/app/organization/file-server',
   'document.quarantined': '/app/organization/quarantine',
   'document.release_requested': '/app/organization/quarantine',
   'agent.proposal_waiting': '/app/office-shelf',
