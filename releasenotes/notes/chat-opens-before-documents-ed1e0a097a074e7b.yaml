@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-30
+improvements:
+  - >
+    The chat and the file pages open faster. What shows a document is
+    fetched in the background once the page stands, so opening a
+    document takes no longer than before.
