@@ -1,0 +1,20 @@
+---
+# area: search
+# date: 2026-12-30
+features:
+  - >
+    The search over the whole office now finds files on the office server by
+    name, in every folder linked to a project you can open, and names the
+    projects whose server did not answer. When filters leave the server out,
+    the search says so.
+improvements:
+  - >
+    A folder on the office server now shows the date of the newest file in it,
+    however deep that file lies.
+  - >
+    When you link folders to projects while a search is on, the page names the
+    folders that will be linked although the search hides them.
+fixes:
+  - >
+    Hiding a folder that does not exist no longer sounds like a success: the
+    program says that there is no such folder and offers the similar one.

@@ -6,7 +6,8 @@ import { Suspense } from 'react'
 import { AppShellChrome } from '@/components/shell/app-shell-chrome'
 import { ShellContent } from '@/components/shell/shell-content'
 import { PageHeader } from '@/components/ui/page-header'
-import { SearchBackLink, SearchWorkspace } from '@/features/search'
+import { SearchWithServer } from '@/features/file-server'
+import { SearchBackLink } from '@/features/search'
 import { NO_TOURS } from '@/lib/onboarding/product-tour'
 import { I18nProvider, useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
@@ -20,7 +21,7 @@ function SearchPageBody(): JSX.Element {
       </Suspense>
       <PageHeader className="mb-6" title={t('title')} />
       <Suspense fallback={null}>
-        <SearchWorkspace surface={{ kind: 'office' }} currentUserId="user_lena" autoFocus />
+        <SearchWithServer surface={{ kind: 'office' }} currentUserId="user_lena" autoFocus />
       </Suspense>
     </ShellContent>
   )

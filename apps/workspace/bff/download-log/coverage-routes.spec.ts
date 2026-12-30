@@ -95,6 +95,7 @@ const ROUTES: Record<string, RouteDisposition> = {
   'projects/[id]/server-files/save/route.ts': { via: 'saveToServer' },
   'projects/[id]/server-files/content/route.ts': { via: 'readServerFile' },
   'projects/[id]/server-files/browse/route.ts': { via: 'browseServer' },
+  'search/office-server/route.ts': { exempt: 'finds files on the office’s server by name through browseServer, which lists names there and none of a file’s bytes.' },
   'projects/[id]/server-files/keep/route.ts': {
     exempt: 'files what lies on the office’s server into the project and answers names; keepHeld records each file as a download before it is filed.',
   },

@@ -266,6 +266,9 @@ export const fileServer: typeof en.fileServer = {
     failed: 'Das Entfernen hat nicht geklappt. Bitte versuchen Sie es noch einmal.',
   },
   matching: {
+    unseen: '{count, plural, one {Auch dabei, gerade nicht zu sehen:} other {Auch dabei, gerade nicht zu sehen ({formatted}):}}',
+    unseenMore: '{count, plural, one {und # weiterer} other {und {formatted} weitere}}',
+    showAll: 'Alle zeigen',
     title: 'Welcher Ordner gehört zu welchem Projekt?',
     description: 'Wer im Projekt ist, kann in seinen Ordner sehen. Ohne Projekt kann es niemand, auch {productName} nicht. Auf dem Server ändert sich nichts.',
     start: 'Alle Ordner auf {name}',
@@ -531,6 +534,15 @@ export const fileServer: typeof en.fileServer = {
     done: '{count, plural, one {# Kopie ist aktualisiert.} other {# Kopien sind aktualisiert.}}',
   },
   elsewhere: {
+    again: 'Noch einmal versuchen',
+    someMore: 'Die neuesten {formatted} zeigen',
+    nothingNamed: 'Keine Datei heißt „{query}“. Gesucht wird hier nur in Dateinamen. In die Dateien hinein sucht {productName}, wenn Sie in einem Projekt danach fragen.',
+    newest: 'Hier stehen die neuesten {shown}. Ein Wort mehr grenzt die Suche ein.',
+    unsearched: {
+      away: 'Nicht erreichbar und deshalb nicht durchsucht: {projects}.',
+      late: 'Keine Antwort in angemessener Zeit und deshalb nicht durchsucht: {projects}.',
+      more: '{names} und {count, plural, one {# weiteres Projekt} other {# weitere Projekte}}',
+    },
     found: '{count, plural, one {# Treffer im Dateinamen} other {{formatted} Treffer im Dateinamen}}',
     all: 'Alle {formatted} zeigen',
     nothing: 'Keine Datei heißt so.',

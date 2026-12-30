@@ -16,6 +16,7 @@ import type {
   LinkFolderRequest,
   LinkRequest,
   NewerOnServer,
+  OfficeServerAnswer,
   OriginNow,
 } from '@/lib/file-server/wire'
 import { refusalOf } from './api-error'
@@ -117,6 +118,9 @@ export const listServerFiles = (projectId: string, { path, nameContains, limit =
       ...(offset ? { offset } : {}),
     },
   })
+
+export const searchOfficeServer = (asked: { text: string; projectIds?: string[] }, signal?: AbortSignal): Promise<OfficeServerAnswer> =>
+  read('/api/search/office-server', { method: 'POST', body: asked, signal })
 
 /** One file as the server has it now, or null where it lies no more. */
 export async function findServerFile(projectId: string, path: string, signal?: AbortSignal): Promise<ServerEntry | null> {

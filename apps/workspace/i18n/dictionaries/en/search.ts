@@ -46,6 +46,7 @@ export const search = {
   errorHint: 'Your words and filters are kept. Try again in a moment.',
   retry: 'Try again',
   empty: {
+    titleBeside: 'Nothing found in {productName}',
     title: 'Nothing found',
     description: 'Try other words, or only the start of a drawing number: “EP” finds EP-03 and EP-05.',
     tip: {
@@ -77,6 +78,10 @@ export const search = {
     title: 'The search inside documents is not answering right now',
     empty: 'Only names and details were searched, and none match. The files themselves may still hold something.',
     hits: 'The search inside documents is not answering right now. Only matches by name and details are shown.',
+  },
+  onServer: {
+    narrowed: 'The office server was not searched here: filters and the register do not apply there.',
+    search: 'Search there too',
   },
   stillReading: {
     short: '{count, plural, one {one file is still being read} other {# files are still being read}}',
@@ -368,6 +373,9 @@ export const search = {
     hints: { move: 'move', open: 'insert', close: 'close' },
   },
   palette: {
+    searchServer: 'Search the office server',
+    allAndServer: 'Open all results and search the office server',
+    notOnServer: 'The office server has not been searched here yet.',
     allResults: 'Open all results with filters',
     allResultsCount: '{count, plural, one {Open the one result with filters} other {Open all # results with filters}}',
     continueInSearch: 'Open search with filters',

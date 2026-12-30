@@ -693,6 +693,14 @@
         "welche Dateinamen hat die Ablage schon"
       ]
     },
+    "document-find#on-server": {
+      "en": [
+        "find files on the office server across all projects"
+      ],
+      "de": [
+        "Dateien nach Dateinamen auf dem Büroserver finden"
+      ]
+    },
     "document-find#quotes": {
       "en": [
         "check a quote against its document"

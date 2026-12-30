@@ -175,6 +175,13 @@ export const browseRequestSchema = z.looseObject({
   paths: z.array(z.string().max(PATH_CHARACTERS)).max(FILE_SERVER_LIMITS.readPaths).nullish(),
 })
 
+export const officeSearchSchema = z.object({
+  text: z.string().trim().min(1).max(400).describe('Words of the file’s name, in any order; every one has to be in it or in the name of its project. Case, accents and two-letter umlauts do not matter.'),
+  projectIds: z.array(z.uuid()).min(1).max(200).optional().describe('Only these projects, from project-list. Left out: every project the person may open.'),
+  limit: z.number().int().min(1).max(200).default(50),
+})
+export type OfficeSearchRequest = z.output<typeof officeSearchSchema>
+
 export const fileServerParams = z.object({ serverId: z.uuid() })
 export const foldersToLinkQuery = z.object({ path: z.string().max(PATH_CHARACTERS).optional() })
 export const serverFileQuery = z.object({ path: serverPathSchema, viewer: z.literal('1').optional() })
@@ -370,6 +377,28 @@ export interface ServerStanding {
 export interface OriginNow {
   origin: ServerOrigin | null
   standing: ServerStanding | null
+}
+
+export interface OfficeServerHit {
+  projectId: string
+  projectName: string
+  path: string
+  size?: number
+  modified?: string
+  in_project?: InProject
+}
+
+export interface UnsearchedProject {
+  projectId: string
+  projectName: string
+  because: 'away' | 'late'
+}
+
+export interface OfficeServerAnswer {
+  projects: number
+  hits: OfficeServerHit[]
+  total: number
+  unsearched: UnsearchedProject[]
 }
 
 export interface NewerOnServer {

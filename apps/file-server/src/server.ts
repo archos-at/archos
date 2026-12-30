@@ -108,7 +108,7 @@ class Running implements FileServer {
       switch (name) {
         case 'list':
         case 'glob':
-          return await this.#look.run<Record<string, unknown>>(name, { scope, input: parsed.data }, { signal, silentMs: name === 'glob' ? MATCHING_SILENT_MS : WALK_SILENT_MS, group: scope.shared.name })
+          return await this.#look.run<Record<string, unknown>>(name, { scope, input: parsed.data, texts: this.#texts.file }, { signal, silentMs: name === 'glob' ? MATCHING_SILENT_MS : WALK_SILENT_MS, group: scope.shared.name })
         case 'grep':
           return await this.#grep(scope, parsed.data as Input<'grep'>, ends, signal)
         case 'read':

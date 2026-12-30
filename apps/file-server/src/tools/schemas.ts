@@ -135,7 +135,7 @@ export const descriptions: Record<ToolName, { title: string; description: string
   list: {
     title: 'List a folder',
     description:
-      'What is in a folder of the office’s file server: subfolders with how many files lie below them, files with size and date. `depth` goes deeper, folder by folder. With `name_contains`, `changed_since` or `sort: newest` only files are answered, as one list. Dates are when a file was last changed, which copying to another disk can alter. System and temporary files are left out, and so are folders the office keeps to itself.',
+      'What is in a folder of the office’s file server: subfolders with how many files lie below them, files with size and date. `depth` goes deeper, folder by folder. With `name_contains`, `changed_since` or `sort: newest` only files are answered, as one list. Dates are when a file was last changed, which copying to another disk can alter; a folder has the date of the newest file below it. System and temporary files are left out, and so are folders the office keeps to itself.',
     readOnly: true,
   },
   glob: {

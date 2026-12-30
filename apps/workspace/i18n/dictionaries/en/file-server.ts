@@ -264,6 +264,9 @@ export const fileServer = {
     failed: 'Removing did not work. Please try again.',
   },
   matching: {
+    unseen: '{count, plural, one {Also included, not visible right now:} other {Also included, not visible right now ({formatted}):}}',
+    unseenMore: '{count, plural, one {and # more} other {and {formatted} more}}',
+    showAll: 'Show all',
     title: 'Which folder belongs to which project?',
     description: 'Whoever is in a project can look into its folder. Without a project nobody can, not even {productName}. Nothing changes on the server.',
     start: 'All folders on {name}',
@@ -529,6 +532,15 @@ export const fileServer = {
     done: '{count, plural, one {# copy is up to date.} other {# copies are up to date.}}',
   },
   elsewhere: {
+    again: 'Try again',
+    someMore: 'Show the newest {formatted}',
+    nothingNamed: 'No file is called “{query}”. Only file names are searched here. {productName} searches inside the files when you ask in a project.',
+    newest: 'These are the newest {shown}. One more word narrows the search.',
+    unsearched: {
+      away: 'Not reachable and therefore not searched: {projects}.',
+      late: 'No answer in reasonable time and therefore not searched: {projects}.',
+      more: '{names} and {count, plural, one {# more project} other {# more projects}}',
+    },
     found: '{count, plural, one {# match by file name} other {{formatted} matches by file name}}',
     all: 'Show all {formatted}',
     nothing: 'No file has this name.',

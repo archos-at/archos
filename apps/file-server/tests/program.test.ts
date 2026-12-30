@@ -157,7 +157,7 @@ test('folders that stay with the office: named before or after connecting, shown
   }
   expect(await found()).toEqual(['Lindengasse/Personal/Huber.txt', 'Lindengasse/Türliste.txt'])
   expect(await program(data, 'folders', 'hide', 'personal')).toMatchObject({ code: 0, out: 'Hidden: personal. Found in Lindengasse.\n' })
-  expect(await program(data, 'folders', 'hide', 'Entwrf')).toMatchObject({ code: 0, out: expect.stringContaining('no folder in the top three levels is called that yet') })
+  expect(await program(data, 'folders', 'hide', 'Entwrf')).toMatchObject({ code: 0, out: 'No folder in the top three levels is called “Entwrf”.\nThe name is noted: should such a folder be added, it stays hidden.\n' })
   await vi.waitFor(async () => expect(await found()).toEqual(['Lindengasse/Türliste.txt']), { timeout: 15_000, interval: 500 })
 
   expect(await program(data, 'folders', 'unhide', 'Other')).toMatchObject({ code: 1, err: expect.stringContaining('“Other” is not hidden') })

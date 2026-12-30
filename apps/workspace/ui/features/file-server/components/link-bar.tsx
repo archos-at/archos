@@ -11,6 +11,7 @@ import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import type { FolderLink } from '@/lib/file-server/folder-links'
 import { askHref } from '@/shared/navigation/ask-href'
 import type { Linking } from '../hooks/use-linking'
+import { lastStep } from '../lib/address'
 import { isExisting, projectsToMake, type ExistingProject, type LinkToMake } from '../lib/matching'
 
 const Bar = ({ children, ...props }: { children: ReactNode; 'data-testid': string }): JSX.Element => (
@@ -22,15 +23,38 @@ const Bar = ({ children, ...props }: { children: ReactNode; 'data-testid': strin
   </div>
 )
 
+const NAMED_UNSEEN = 3
+
+interface LinkBarProps {
+  links: readonly LinkToMake[]
+  unseen: readonly string[]
+  onShowAll: (() => void) | null
+  linking: Linking
+  onLink: () => void
+}
+
 /** Says exactly what the press does: how many projects are made, and how many folders go to one that is there. */
-export function LinkBar({ links, linking, onLink }: { links: readonly LinkToMake[]; linking: Linking; onLink: () => void }): JSX.Element {
+export function LinkBar({ links, unseen, onShowAll, linking, onLink }: LinkBarProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { count } = useNumberFormats(useLocale().locale)
   const fresh = projectsToMake(links).length
   const known = links.filter(({ project }) => isExisting(project)).length
   const label = [...(fresh > 0 ? [t('matching.make', { count: fresh, formatted: count(fresh) })] : []), ...(known > 0 ? [t('matching.link', { count: known, formatted: count(known) })] : [])].join(', ')
+  const left = unseen.length - NAMED_UNSEEN
   return (
     <Bar data-testid="file-server-link-bar">
+      {unseen.length > 0 && (
+        <p className="min-w-0 text-sm text-pretty sm:basis-full" data-testid="file-server-link-unseen">
+          {t('matching.unseen', { count: unseen.length, formatted: count(unseen.length) })}{' '}
+          <span className="font-medium [overflow-wrap:anywhere]">{unseen.slice(0, NAMED_UNSEEN).map(lastStep).join(', ')}</span>
+          {left > 0 && ` ${t('matching.unseenMore', { count: left, formatted: count(left) })}`}
+          {onShowAll && (
+            <Button type="button" variant="inline" className="touch-target ml-2" onClick={onShowAll} data-attr="file-server-link-show-all" data-testid="file-server-link-show-all">
+              {t('matching.showAll')}
+            </Button>
+          )}
+        </p>
+      )}
       {fresh > 0 && <p className="text-muted-foreground min-w-0 grow text-sm sm:basis-72 text-pretty">{t('matching.whoSees', { count: fresh })}</p>}
       <BusyButton
         type="button"

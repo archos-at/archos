@@ -6,10 +6,9 @@ import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import type { FolderToLink } from '@/lib/file-server/wire'
-import { matchesEveryWord } from '@/shared/utils/every-word'
 import type { Linking } from '../hooks/use-linking'
 import { pathSteps } from '../lib/address'
-import { chosenProject, openFolders, type Choices, type ExistingProject, type ProjectChoice } from '../lib/matching'
+import { chosenProject, isSearched, openFolders, type Choices, type ExistingProject, type ProjectChoice } from '../lib/matching'
 import { MatchingRow } from './matching-row'
 
 const SHOWN_AT_ONCE = 200
@@ -35,7 +34,7 @@ export function OpenFolders({ folders, sharedFolders, query, choices, projects, 
   const [shown, setShown] = useState(SHOWN_AT_ONCE)
   const { count } = useNumberFormats(useLocale().locale)
   const [now] = useState(() => Date.now())
-  const matching = (some: readonly FolderToLink[]): FolderToLink[] => some.filter((folder) => matchesEveryWord([folder.folder, chosenProject(folder, choices)?.name], query))
+  const matching = (some: readonly FolderToLink[]): FolderToLink[] => some.filter((folder) => isSearched(folder, choices, query))
   const open = openFolders(folders, now)
   const [suggested, others] = [matching(open.suggested), matching(open.others)]
   const sorting = query.trim() ? matching(open.sorting) : []

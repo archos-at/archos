@@ -465,6 +465,11 @@ describe('matching folders and projects', () => {
     expect(names().slice(3)).toEqual(['Projekte/2025_011 KIGA 1210', 'Projekte/2022_041 Lände', 'Projekte/2021_002 Zubau Hietzing', 'Archiv/2014_006 Lindengasse Dachausbau', 'Archiv/2009_013 Pfarrhof', 'Projekte/_Vorlagen'])
     await userEvent.type(screen.getByRole('textbox', { name: 'Search folders or projects' }), 'volksschule')
     expect(names()).toEqual(['Projekte/2023_009 VS Mühlgasse'])
+    expect(screen.getByTestId('file-server-link-all'), 'the search changes nothing about what is linked').toHaveTextContent('3')
+    expect(screen.getByTestId('file-server-link-unseen')).toHaveTextContent('Also included, not visible right now (2):')
+    await userEvent.click(screen.getByTestId('file-server-link-show-all'))
+    expect(names()).toHaveLength(9)
+    expect(screen.queryByTestId('file-server-link-unseen')).toBeNull()
   })
 
   it('makes a project of the folder’s name when nobody has one for it, once, and links it', async () => {

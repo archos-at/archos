@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FolderToLink } from '@/lib/file-server/wire'
-import { changedLast, chosenProject, holdsProjects, linksToMake, openFolders, possibleFor, possibleProject, projectFrom, projectsToMake, suggestedProject, withLinks } from './matching'
+import { changedLast, chosenProject, holdsProjects, linksToMake, openFolders, outOfSight, possibleFor, possibleProject, projectFrom, projectsToMake, suggestedProject, withLinks } from './matching'
 
 const folder = (name: string, more: Partial<FolderToLink> = {}): FolderToLink => ({
   folder: `Projekte/${name}`,
@@ -15,6 +15,17 @@ const folder = (name: string, more: Partial<FolderToLink> = {}): FolderToLink =>
 const NOW = Date.parse('2026-12-28T12:00:00Z')
 const daysAgo = (days: number): string => new Date(NOW - days * 24 * 3_600_000).toISOString()
 const likely = (projectId: string, score: number): FolderToLink['likely'][number] => ({ projectId, projectName: `Projekt ${projectId}`, score, because: 'name', sure: score >= 0.75 })
+
+describe('what the press takes along unseen', () => {
+  it('is what the search hides and what lies in another folder, never a row that is there', () => {
+    const folders = [folder('Lände', { likely: [likely('a', 0.9)] }), folder('Mühlgasse', { likely: [likely('b', 0.9)] })]
+    const choices = new Map([['Archiv/Pfarrhof', { id: 'c', name: 'Pfarrhof' }]])
+    const links = linksToMake(folders, choices)
+    expect(outOfSight(links, folders, choices, '')).toEqual(['Archiv/Pfarrhof'])
+    expect(outOfSight(links, folders, choices, 'lände')).toEqual(['Projekte/Mühlgasse', 'Archiv/Pfarrhof'])
+    expect(outOfSight(links, folders, choices, 'mühl')).toEqual(['Projekte/Lände', 'Archiv/Pfarrhof'])
+  })
+})
 
 describe('the suggestion', () => {
   it('is the likeliest project, in whatever order they come', () => {

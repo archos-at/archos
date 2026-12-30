@@ -224,7 +224,8 @@
         "similar-passage": "passage-similar-search",
         "quotes": "passage-check",
         "suggest": "workspace-search-suggest",
-        "export": "workspace-search-export"
+        "export": "workspace-search-export",
+        "on-server": "server-files-search"
       }
     },
     "document-get": {
@@ -1815,6 +1816,9 @@
       "renamed": {
         "projectId": "params.id"
       }
+    },
+    "server-files-search": {
+      "body": true
     },
     "session-document-upload": {
       "body": true
@@ -5265,6 +5269,7 @@
     "server-files-keep-plan",
     "server-files-keep-run-get",
     "server-files-keep-runs-get",
+    "server-files-search",
     "server-folder-choices",
     "server-folders-get",
     "session-document-list",

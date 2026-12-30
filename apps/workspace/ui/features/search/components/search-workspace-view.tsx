@@ -4,7 +4,7 @@ import type { JSX, KeyboardEvent, ReactNode } from 'react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowUpNarrowWide, BookOpenCheck, FilterX, History, Hourglass, List, SearchX, SlidersHorizontal, Table2 } from 'lucide-react'
+import { ArrowUpNarrowWide, BookOpenCheck, FilterX, HardDrive, History, Hourglass, List, SearchX, SlidersHorizontal, Table2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -17,6 +17,7 @@ import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useLocale, useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
+import { PRODUCT_NAME } from '@/lib/brand'
 import type { SearchView } from '@/lib/search/saved-search-wire'
 import { SEARCH_KINDS, type DocumentHit, type SearchFacetDimension, type SearchHit, type SearchKind, type SearchResponse } from '@/lib/search/search-wire'
 import { clearFilters } from '../lib/active-filters'
@@ -26,7 +27,7 @@ import { hitHref } from '../lib/search-hrefs'
 import { useFilterNames } from '../hooks/use-filter-names'
 import { useSearchPageLink, useSearchReturn } from '../hooks/use-search-return'
 import { surfaceScope, type SearchSurface } from '../lib/search-surface'
-import { activeFilterCount, filtersByReading, officeSearchHref, preferredProject, severalKinds, withOlderRevisions, type SearchUrlState } from '../lib/search-url'
+import { activeFilterCount, filtersByReading, officeSearchHref, preferredProject, narrowsDocuments, severalKinds, withOlderRevisions, type SearchUrlState } from '../lib/search-url'
 import { kindCountsKnown, type SectionView } from '../lib/sections'
 import { HitMenuProvider, type HitMenuState } from './hit-actions-menu'
 import { SearchActiveFilters } from './search-active-filters'
@@ -74,6 +75,8 @@ export interface SearchWorkspaceViewProps {
   currentUserId?: string
   autoFocus?: boolean
   filtersOpen?: boolean
+  /** What the office’s server has under these words. Asked for only where a project in reach has folders there. */
+  onServer?: (words: string, projectId: string | null) => ReactNode
 }
 
 function walkOrder(view: SearchView, sections: Partial<Record<SearchKind, SectionView>>): SearchHit[] {
@@ -105,6 +108,7 @@ export function SearchWorkspaceView({
   currentUserId,
   autoFocus = false,
   filtersOpen = false,
+  onServer,
 }: SearchWorkspaceViewProps): JSX.Element {
   const t = useTranslations(searchCopy)
   const { locale } = useLocale()
@@ -320,6 +324,23 @@ export function SearchWorkspaceView({
           ? t('empty.oneKind', { kind: t(`kinds.${oneKind}`) })
           : emptyTip
 
+  const words = state.text.trim()
+  const beside = !onServer || !response?.projectsOnServer || words === '' ? null : narrowsDocuments(state) ? (
+    <SearchNote
+      icon={HardDrive}
+      testId="search-note-on-server"
+      action={
+        <Button type="button" variant="link" size="sm" onClick={() => onStateChange({ ...clearFilters(state), projectId: state.projectId, view: 'list' })} data-testid="search-on-server">
+          {t('onServer.search')}
+        </Button>
+      }
+    >
+      {t('onServer.narrowed')}
+    </SearchNote>
+  ) : (
+    onServer(response.understood?.parts.length ? response.understood.terms.join(' ') || words : words, state.projectId)
+  )
+
   return (
     <SearchFrame
       rail={rail}
@@ -509,7 +530,7 @@ export function SearchWorkspaceView({
       ) : !anyHits ? (
         <EmptyState
           icon={!contentFailed && building + stillReading > 0 ? Hourglass : SearchX}
-          title={contentFailed ? t('contentFailed.title') : building + stillReading > 0 ? t('empty.readingTitle') : t('empty.title')}
+          title={contentFailed ? t('contentFailed.title') : building + stillReading > 0 ? t('empty.readingTitle') : beside ? t('empty.titleBeside', { productName: PRODUCT_NAME }) : t('empty.title')}
           description={emptyDescription}
           action={emptyActions.length > 0 ? <EmptyActions>{emptyActions}</EmptyActions> : undefined}
           variant="bare"
@@ -543,6 +564,7 @@ export function SearchWorkspaceView({
           </HitMenuProvider>
         </ResultsBody>
       )}
+      {!failed && beside}
     </SearchFrame>
   )
 }

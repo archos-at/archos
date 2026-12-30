@@ -2,6 +2,8 @@ import 'server-only'
 import { documentTitle } from '@/lib/documents/display-name'
 import { BadRequestError, UnprocessableError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { bestEffort } from '@/lib/best-effort'
+import { projectsOnServer } from '@/lib/file-server/office-search'
 import { newestRevisions } from '@/lib/documents/shown-revision-links'
 import { documentReadFamily } from '@/lib/documents/document-status'
 import { BACKEND_SEARCH_MAX_COLLECTIONS, fetchGroupedSemanticSearch, type BackendSearchHit, type GroupedSearchFilters } from '@/lib/documents/semantic-search'
@@ -466,6 +468,10 @@ async function stillReadingOrUnknown(reach: SearchReach, includeArchived: boolea
   }
 }
 
+async function projectsOnServerOrNone(session: AuthorizedSession, reach: SearchReach): Promise<number> {
+  return (await bestEffort('projects on the office’s server', () => projectsOnServer(session, reach.projects.map(({ project }) => project))))?.length ?? 0
+}
+
 async function planNumbersKnown(reach: SearchReach, includeArchived: boolean): Promise<boolean> {
   try {
     return await reachesPlanNumbers(reach, includeArchived)
@@ -520,6 +526,7 @@ export async function runTimedSearch(
   const documents = searched.includes('document') || searched.includes('annotation') ? await structuredQuery(reach, body.filters ?? {}) : null
 
   const reading = offset === 0 && searched.includes('document') ? stillReadingOrUnknown(reach, body.filters?.includeArchived === true) : Promise.resolve(0)
+  const beside = text !== null && offset === 0 && searched.includes('document') ? projectsOnServerOrNone(session, reach) : Promise.resolve(0)
   const freshness = refreshStaleShelves(reach.organizationId, reachShelves(reach))
   const sections: SearchResponse['sections'] = {}
   let facets: SearchResponse['facets'] = null
@@ -575,6 +582,7 @@ export async function runTimedSearch(
     ...(contentFailed ? { contentFailed } : {}),
     ...(resolved ? { understood: { parts: resolved.parts, terms: resolved.terms } } : {}),
     ...(days ? { days } : {}),
+    ...((await beside) > 0 ? { projectsOnServer: await beside } : {}),
   }
   const totalMs = performance.now() - started
   return { response, timing: { totalMs, contentMs, sqlMs: Math.max(0, totalMs - contentMs) } }

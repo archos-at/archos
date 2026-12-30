@@ -16,7 +16,7 @@ import { storedFiles } from './testing/stored-files'
 import type { ServerQuestion } from './service'
 import type { InProject, KeptFile } from './wire'
 
-const access = vi.hoisted(() => ({ closed: false, strangers: new Set<string>() }))
+const access = vi.hoisted(() => ({ closed: false, strangers: new Set<string>(), unseen: new Set<string>() }))
 vi.mock('next/server', async (original) => ({ ...(await original<object>()), connection: async () => undefined }))
 vi.mock('@/lib/authz/projects', async (original) => ({
   ...(await original<object>()),
@@ -27,7 +27,7 @@ vi.mock('@/lib/authz/projects', async (original) => ({
 }))
 vi.mock('@/lib/projects/service', async (original) => ({
   ...(await original<object>()),
-  listProjects: async ({ organizationId }: { organizationId: string }) => (await import('@/lib/projects/repository')).listProjectsInOrg(organizationId),
+  listProjects: async ({ organizationId }: { organizationId: string }) => (await (await import('@/lib/projects/repository')).listProjectsInOrg(organizationId)).filter(({ id }) => !access.unseen.has(id)),
   projectsHolding: async (_session: unknown, projects: readonly unknown[]) => projects,
 }))
 const limits = vi.hoisted(() => ({ on: false }))
@@ -217,6 +217,7 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
     background.on = false
     limits.on = false
     access.strangers.clear()
+    access.unseen.clear()
     memberships.clear()
     memberships.set(ADMIN.userId, ADMIN)
     stored = storedFiles()
@@ -927,6 +928,58 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       await execute(sql`UPDATE file_servers SET last_seen_at = now() - interval '2 minutes' WHERE id = ${serverId}`)
       const away = await refusalOf(service.browseServer(ANNA, projectId, { how: 'list', path: '/server/2024_017 Lindengasse' }))
       expect(away.details).toMatchObject({ reason: 'server_away', server: 'SRV-BUERO', since: expect.any(String) })
+    })
+
+    describe('over every project at once', () => {
+      const SEESTADT = 'Projekte/2019_004 Seestadt'
+      async function twoProjects() {
+        const server = await linked(undefined, (program) => program.write(`${SEESTADT}/S-101_alt.pdf`, 'Seestadt', '2019-05-02T08:00:00.000Z'))
+        const seestadt = await newProject('Seestadt J7')
+        await connection.linkFolder(ADMIN, seestadt, { serverId: server.serverId, folder: SEESTADT })
+        await newProject('Ohne Ordner')
+        return { ...server, seestadt }
+      }
+      const search = (session: AuthorizedSession, text: string, over: object = {}) => service.searchOfficeServer(session, { text, limit: 50, ...over })
+
+      it('finds files by name with the project each lies in, the newest first, and keeps nothing of them', async () => {
+        const { seestadt } = await twoProjects()
+        const found = await search(ANNA, 's-101')
+        expect(found).toMatchObject({ projects: 2, total: 3, unsearched: [] })
+        expect(found.hits.map(({ projectId: at, path }) => [at, path])).toEqual([
+          [projectId, SECTION],
+          [projectId, '/server/2024_017 Lindengasse/Pläne/S-101_C.pdf'],
+          [seestadt, '/server/2019_004 Seestadt/S-101_alt.pdf'],
+        ])
+        expect(await search(ANNA, 's-101', { limit: 1 })).toMatchObject({ total: 3, hits: [{ path: SECTION }] })
+        expect(await search(ANNA, 's-101', { projectIds: [seestadt] })).toMatchObject({ projects: 1, total: 1 })
+        expect(await execute(sql`SELECT * FROM file_server_answers`)).toEqual([])
+      })
+
+      it('takes a word for the project where the project is called so', async () => {
+        await twoProjects()
+        expect((await search(ANNA, 'Seestadt S-101')).hits.map(({ path }) => path)).toEqual(['/server/2019_004 Seestadt/S-101_alt.pdf'])
+      })
+
+      it('asks for nothing of a project the person may not open, and nothing of one open only because it is closed', async () => {
+        const { program, seestadt } = await twoProjects()
+        access.unseen.add(projectId)
+        expect((await search(ANNA, 's-101')).hits.map((hit) => hit.projectId)).toEqual([seestadt])
+        expect(await search(ANNA, 's-101', { projectIds: [projectId] })).toEqual({ projects: 0, hits: [], total: 0, unsearched: [] })
+        await execute(sql`UPDATE projects SET status = 'closed', closed_outcome = 'completed', started_on = '2024-01-01', ended_on = '2026-01-01', closed_at = now(), closed_by = 'user_admin' WHERE id = ${seestadt}`)
+        access.closed = true
+        expect(await search(ANNA, 's-101')).toEqual({ projects: 0, hits: [], total: 0, unsearched: [] })
+        const searched = program.answered.filter(({ arguments: asked }) => 'name_contains' in asked).map(({ arguments: { folder } }) => folder)
+        expect(new Set(searched)).toEqual(new Set([SEESTADT]))
+      })
+
+      it('names the projects whose server is away, never as if nothing were there', async () => {
+        const { program, serverId } = await twoProjects()
+        await program.stop()
+        await execute(sql`UPDATE file_servers SET last_seen_at = now() - interval '2 minutes' WHERE id = ${serverId}`)
+        const { hits, unsearched } = await search(ANNA, 's-101')
+        expect(hits).toEqual([])
+        expect(unsearched.map(({ projectName, because }) => [projectName, because]).toSorted()).toEqual([['Lindengasse 12', 'away'], ['Seestadt J7', 'away']])
+      })
     })
 
     const asking = (serverId: string, person: string, questions: number, callsEach = 1) =>
