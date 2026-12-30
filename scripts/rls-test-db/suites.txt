@@ -147,6 +147,7 @@ run          bff/base-knowledge/platform/organization-countries.integration.spec
 run          bff/skills/code-mode-skill.integration.spec.ts
 run          bff/skills/platform-folder.integration.spec.ts
 run          bff/skills/served-tool-names.integration.spec.ts
+run          bff/skills/stated-facts.integration.spec.ts
 run          bff/document-design/repository.integration.spec.ts
 run          bff/base-knowledge/time/time.integration.spec.ts
 run          bff/agent-api/onboarding-door.integration.spec.ts

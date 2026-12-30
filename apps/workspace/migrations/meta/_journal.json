@@ -2976,6 +2976,13 @@
       "when": 1798640400000,
       "tag": "0424_model_skill_without_round_budget",
       "breakpoints": true
+    },
+    {
+      "idx": 425,
+      "version": "7",
+      "when": 1798645000000,
+      "tag": "0425_skills_state_no_limits_of_the_code",
+      "breakpoints": true
     }
   ]
 }
