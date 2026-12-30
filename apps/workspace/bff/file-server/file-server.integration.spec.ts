@@ -61,6 +61,8 @@ vi.mock('@/lib/sharing/directory', async (original) => ({
   resolvePeople: async (_office: string, asked: readonly string[]) => new Map(asked.filter((userId) => userId === 'user_admin').map((userId) => [userId, { userId, name: 'Paula Berger', email: null, profilePictureUrl: null }])),
 }))
 
+vi.mock('@/lib/organizations/members-holding', () => ({ activeMembersHolding: async () => ['user_admin', 'user_paul'] }))
+
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_file_server_${Date.now()}`
 const REQUEST = () => new Request('https://office.test/api')
@@ -466,9 +468,77 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect([refused.status, await refused.json()]).toEqual([401, expect.objectContaining({ code: 'FILE_SERVER_NOT_CONNECTED' })])
       const [away] = await service.linkedFolders(ANNA, projectId)
       expect(away).toMatchObject({ connected: false, awaySince: expect.any(String) })
+      const inList = async () => (await connection.listFileServers(ADMIN)).servers.map(({ connected, signedOff, links }) => ({ connected, signedOff, links: links.length }))
+      expect(await inList()).toEqual([{ connected: false, signedOff: true, links: 1 }])
       const again = new FakeProgram(send, 'SRV-NEU', program.machine)
       await again.connect((await connection.createConnectCode(ADMIN)).code)
       expect(await service.linkedFolders(ANNA, projectId)).toMatchObject([{ serverId, serverName: 'SRV-NEU', connected: true, awaySince: null }])
+      expect(await inList()).toEqual([{ connected: true, signedOff: false, links: 1 }])
+    })
+
+    describe('what the inbox says of a server', () => {
+      const notices = () =>
+        execute<{ who: string; type: string; server: string; open: boolean }>(
+          sql`SELECT recipient_user_id AS who, type, payload->>'subject' AS server, resolved_at IS NULL AS open FROM inbox_items ORDER BY recipient_user_id, created_at`
+        )
+      const awayFor = (hours: number) => execute(sql`UPDATE file_servers SET last_seen_at = now() - make_interval(hours => ${hours})`)
+      const sweep = async () => (await import('./standing-notices')).sweepOutages(new Date())
+      const told = (open: boolean) => ['user_admin', 'user_paul'].map((who) => ({ who, type: 'file_server.away', server: 'SRV-BUERO', open }))
+
+      it('tells the administrators once that it has been away for a day, and takes it back when it answers', async () => {
+        const { program } = await linked()
+        await program.stop()
+        await awayFor(23)
+        await sweep()
+        expect(await notices()).toEqual([])
+        await awayFor(25)
+        await sweep()
+        await sweep()
+        expect(await notices()).toEqual(told(true))
+        const back = new FakeProgram(send)
+        back.token = program.token
+        await back.once()
+        expect(await notices()).toEqual(told(false))
+      })
+
+      it('tells them sooner when somebody opens a project whose files lie there', async () => {
+        const { program } = await linked()
+        await program.stop()
+        await awayFor(2)
+        await service.linkedFolders(ANNA, projectId)
+        await awayFor(4)
+        await service.linkedFolders(ANNA, projectId)
+        await service.linkedFolders(BEN, projectId)
+        await vi.waitFor(async () => expect(await notices()).toEqual(told(true)))
+        await sweep()
+        expect(await notices()).toEqual(told(true))
+      })
+
+      it('says nothing of a server no project depends on, nor of one given up long ago', async () => {
+        const { program } = await connected()
+        await program.stop()
+        await awayFor(25)
+        await sweep()
+        const { program: other } = await linked(program.machine)
+        await other.stop()
+        await awayFor(24 * 31)
+        await sweep()
+        await service.linkedFolders(ANNA, projectId)
+        expect(await notices()).toEqual([])
+      })
+
+      it('tells whoever connected it when it is read through, the first time only', async () => {
+        const program = new FakeProgram(send)
+        await program.connect((await connection.createConnectCode(ADMIN)).code)
+        const readings = [
+          { files: 0, read: 0, withoutText: 0, waiting: 0 },
+          { files: 90, read: 40, withoutText: 2, waiting: 50 },
+        ]
+        for (const reading of readings) await program.once({ reading })
+        expect(await notices()).toEqual([])
+        for (const waiting of [0, 3, 0]) await program.once({ reading: { files: 90, read: 90 - waiting, withoutText: 2, waiting } })
+        expect(await notices()).toEqual([{ who: ADMIN.userId, type: 'file_server.read_through', server: 'SRV-BUERO', open: true }])
+      })
     })
 
     it('knows a server by its machine: one of the same name takes nothing over, and each keeps its links', async () => {

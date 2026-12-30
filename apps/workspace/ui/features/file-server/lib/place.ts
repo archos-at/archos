@@ -9,6 +9,7 @@ export interface ServerPlace {
   mayKeep: boolean
   /** A server of the office somebody could link a folder of, for who may. */
   serverName: string | null
+  mayConnect: boolean
 }
 
 const AWAY: ReadonlySet<string | null> = new Set(['server_away', 'folder_unreachable', 'unreachable', 'timeout', 'busy'])

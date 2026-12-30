@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { Folder, SquarePen } from 'lucide-react'
 
 import { AnimatePresence, motion, motionInstant, motionQuick } from '@/components/motion'
@@ -175,6 +175,8 @@ function AppSidebarFrame(props: AppSidebarProps) {
       : [...groups.filter((group) => group.key !== 'org').flatMap((group) => group.items), projectSettingsItem(base, railPath, t)]
   const sideItems = inside ? allSideItems.filter((item) => item.key === 'chat') : allSideItems
 
+  usePhonePlacesAhead(isMobile ? [...sideItems, ...officeItems].map((item) => item.href) : NO_PLACES)
+
   const rowProps = (item: RailItemModel) => ({
     icon: item.icon,
     href: item.href,
@@ -316,6 +318,17 @@ function InboxRow({
   const badge = <InboxPendingBadge corner={corner} />
   if (!glances) return <RailNavItem {...row} badge={badge} />
   return <InboxGlance here={row.active}>{(opens) => <RailNavItem {...row} badge={badge} opens={opens} />}</InboxGlance>
+}
+
+const NO_PLACES: readonly string[] = []
+
+/** The phone's menu is closed until it is pressed, so its links ask for nothing ahead by themselves. */
+function usePhonePlacesAhead(hrefs: readonly string[]): void {
+  const router = useRouter()
+  const places = hrefs.join(' ')
+  React.useEffect(() => {
+    for (const href of places.split(' ')) if (href) router.prefetch(href)
+  }, [places, router])
 }
 
 function ProjectRecorder({ projectId }: { projectId: string }): null {

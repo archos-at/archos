@@ -26,15 +26,18 @@ export interface ConnectionPresenceIndicatorProps {
   compact?: boolean
   presence: ShownPresence
   iconSlot?: boolean
+  /** Says more than the state alone, where no tooltip can. */
+  label?: string
 }
 
 export function ConnectionPresenceIndicator({
   compact = false,
   presence,
   iconSlot = false,
+  label: given,
 }: ConnectionPresenceIndicatorProps) {
   const t = useTranslations(presenceCopy)
-  const label = t(`status.${presence}`)
+  const label = given ?? t(`status.${presence}`)
   const StateIcon = STATE_ICON[presence]
   const tooltip = t(`tooltip.${presence}`)
 

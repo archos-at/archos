@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { type Metadata } from 'next'
 import Link from 'next/link'
 import { Laptop } from 'lucide-react'
 
@@ -22,6 +23,11 @@ import { getTranslations } from '@/i18n/server'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { noOfficeAccess } from '../no-office-access'
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations(organizationCopy)
+  return { title: t('sections.access.title') }
+}
 
 export default async function OrganizationAccessPage(): Promise<JSX.Element> {
   return withPageSession(async (session) => {

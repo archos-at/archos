@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react'
-import { Check, ChevronDown, Link } from 'lucide-react'
+import { Check, ChevronDown, Link, Mail } from 'lucide-react'
 import { toast } from 'sonner'
 import { listFileServers } from '@/adapters/api/file-server-client'
 import { ReceiptGlyph } from '@/components/motion/swap'
@@ -27,7 +27,7 @@ const ASK_EVERY_MS = 3_000
 const TIME_TO_READ_MS = 1_100
 
 /** What somebody has in hand to connect a server with. Until then there is nothing to wait for. */
-type Taken = 'program' | 'link' | 'line'
+type Taken = 'program' | 'link' | 'mail' | 'line'
 
 export interface ConnectDialogProps {
   open: boolean
@@ -52,7 +52,6 @@ export function ConnectDialog({ open, before, onClose, onConnected, onArrived }:
     const timer = setTimeout(() => close.current(), TIME_TO_READ_MS)
     return () => clearTimeout(timer)
   }, [arrived])
-  const offered = kindsOffered(before).length > 0
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent
@@ -66,31 +65,27 @@ export function ConnectDialog({ open, before, onClose, onConnected, onArrived }:
       >
         <DialogHeader>
           <DialogTitle>{t('connect.title')}</DialogTitle>
-          <DialogDescription>{t(offered ? 'connect.description' : 'connect.notOffered')}</DialogDescription>
+          <DialogDescription>{t('connect.description')}</DialogDescription>
         </DialogHeader>
-        {offered && (
-          <>
-            <Invite onCopied={() => setTaken('link')} />
-            {likely?.href && (
-              <Way title={t('connect.here.title')} hint={t('connect.here.hint')}>
-                <DownloadButton second installer={likely} onTaken={() => setTaken('program')} />
-              </Way>
-            )}
-            <ForTheirIt offer={before} above={likely?.href ? likely.system : undefined} onTaken={setTaken} />
-            <Waiting
-              before={before}
-              taken={taken}
-              arrived={arrived}
-              onConnected={(server, now) => {
-                setArrived(server)
-                onConnected(now)
-              }}
-            />
-            <p className="text-meta text-muted-foreground border-t pt-4 text-pretty" data-testid="file-server-travels">
-              {t('connect.travels')}
-            </p>
-          </>
+        <Invite onTaken={setTaken} />
+        {likely?.href && (
+          <Way title={t('connect.here.title')} hint={t('connect.here.hint')}>
+            <DownloadButton second installer={likely} onTaken={() => setTaken('program')} />
+          </Way>
         )}
+        <ForTheirIt offer={before} above={likely?.href ? likely.system : undefined} onTaken={setTaken} />
+        <Waiting
+          before={before}
+          taken={taken}
+          arrived={arrived}
+          onConnected={(server, now) => {
+            setArrived(server)
+            onConnected(now)
+          }}
+        />
+        <p className="text-meta text-muted-foreground border-t pt-4 text-pretty" data-testid="file-server-travels">
+          {t('connect.travels')}
+        </p>
       </DialogContent>
     </Dialog>
   )
@@ -108,25 +103,43 @@ function Way({ title, hint, children }: { title: string; hint: string; children:
   )
 }
 
-function Invite({ onCopied }: { onCopied: () => void }): JSX.Element {
+function openMail(subject: string, body: string): void {
+  const mail = document.createElement('a')
+  mail.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  mail.click()
+}
+
+function Invite({ onTaken }: { onTaken: (what: Taken) => void }): JSX.Element {
   const t = useTranslations(fileServerCopy)
-  const { link, copying, copy } = useInvitationLink()
+  const { link, busy, copy, make } = useInvitationLink()
   const [done, setDone] = useState(false)
   const press = async (): Promise<void> => {
     const outcome = await copy()
     setDone(outcome === 'copied')
-    if (outcome === 'copied') onCopied()
+    if (outcome === 'copied') onTaken('link')
     else toast.error(t(outcome === 'not_made' ? 'connect.someone.notMade' : 'connect.copyFailed'))
+  }
+  const write = async (): Promise<void> => {
+    const made = await make()
+    if (made === null) return void toast.error(t('connect.someone.notMade'))
+    openMail(t('connect.someone.mail.subject'), t('connect.someone.mail.body', { link: made }))
+    onTaken('mail')
   }
   return (
     <Way title={t('connect.someone.title')} hint={t('connect.someone.hint')}>
-      <Button type="button" size="lg" className="w-full" disabled={copying} onClick={() => void press()} data-attr="file-server-invitation-copy" data-testid="file-server-invitation-copy">
-        <ReceiptGlyph done={done}>
-          <Link aria-hidden />
-        </ReceiptGlyph>
-        {t(done ? 'connect.someone.copied' : 'connect.someone.copy')}
-      </Button>
-      {link && <CopyLine text={link} label={t('connect.someone.copy')} copied={t('connect.commandCopied')} onCopied={onCopied} data-attr="file-server-invitation-line-copy" />}
+      <div className="flex gap-2 max-sm:flex-col">
+        <Button type="button" size="lg" className="flex-1" disabled={busy} onClick={() => void press()} data-attr="file-server-invitation-copy" data-testid="file-server-invitation-copy">
+          <ReceiptGlyph done={done}>
+            <Link aria-hidden />
+          </ReceiptGlyph>
+          {t(done ? 'connect.someone.copied' : 'connect.someone.copy')}
+        </Button>
+        <Button type="button" size="lg" variant="secondary" className="flex-1" disabled={busy} onClick={() => void write()} data-attr="file-server-invitation-mail" data-testid="file-server-invitation-mail">
+          <Mail aria-hidden />
+          {t('connect.someone.mail.write')}
+        </Button>
+      </div>
+      {link && <CopyLine text={link} label={t('connect.someone.copy')} copied={t('connect.commandCopied')} onCopied={() => onTaken('link')} data-attr="file-server-invitation-line-copy" />}
     </Way>
   )
 }
@@ -195,7 +208,7 @@ function Waiting({ before, taken, arrived, onConnected }: WaitingProps): JSX.Ele
         </>
       ) : taken ? (
         <>
-          {taken !== 'link' && <Spinner size="sm" className="mt-0.5 shrink-0" aria-hidden />}
+          {taken !== 'link' && taken !== 'mail' && <Spinner size="sm" className="mt-0.5 shrink-0" aria-hidden />}
           <span className="arrives text-pretty">{t(problem ? 'connect.waitingError' : `connect.taken.${taken}`)}</span>
         </>
       ) : null}

@@ -1,6 +1,7 @@
 import 'server-only'
 
 import type { ServerPlace } from '@/features/file-server'
+import { kindsOffered } from '@/features/file-server/lib/installer'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { isFileServerEnabled } from '@/lib/authz/feature-flags'
 import { can } from '@/lib/authz/decide'
@@ -17,5 +18,6 @@ export async function serverPlaceOf(session: AuthorizedSession, projectId: strin
     mayLink ? listFileServers(session) : null,
     can(session, 'project:documents:write', { type: 'project', id: projectId }),
   ])
-  return { folders, mayLink, mayKeep, serverName: office?.servers[0]?.name ?? null }
+  const mayConnect = office !== null && office.servers.length === 0 && office.invitations.length === 0 && kindsOffered(office).length > 0
+  return { folders, mayLink, mayKeep, serverName: office?.servers[0]?.name ?? null, mayConnect }
 }

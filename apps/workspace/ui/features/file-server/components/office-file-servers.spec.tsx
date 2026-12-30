@@ -129,11 +129,28 @@ describe('before a server is connected', () => {
     expect(screen.getByTestId('file-server-waiting')).toHaveTextContent('Copied.')
   })
 
-  it('says one honest sentence when nothing can be downloaded, and does not wait for it', async () => {
+  it('says on the page itself that nothing can be downloaded yet, instead of a button that leads nowhere', () => {
     show({ servers: [], installers: [], containerImage: null, invitations: [] })
+    expect(screen.getByTestId('file-server-not-offered')).toHaveTextContent('cannot be downloaded here yet')
+    expect(screen.queryByTestId('file-server-connect-start')).toBeNull()
+  })
+
+  it('writes the e-mail to whoever looks after the server, with the link that was copied before', async () => {
+    const opened: string[] = []
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      opened.push(this.href)
+    })
+    show(serversFixture())
     await userEvent.click(screen.getByTestId('file-server-connect-start'))
-    expect(await screen.findByText('The program cannot be downloaded here yet.')).toBeVisible()
-    expect(screen.queryByTestId('file-server-waiting')).toBeNull()
+    await userEvent.click(await screen.findByTestId('file-server-invitation-copy'))
+    await userEvent.click(screen.getByTestId('file-server-invitation-mail'))
+    await waitFor(() => expect(opened).toHaveLength(1))
+    const mail = new URL(opened[0])
+    expect([mail.protocol, mail.pathname]).toEqual(['mailto:', ''])
+    expect(mail.searchParams.get('body')).toContain(`${window.location.origin}/connect-server#code=7K3QD-M9XTB-4RWHZ-P2VCE\n`)
+    expect(screen.getByTestId('file-server-waiting')).toHaveTextContent('The e-mail is ready to send.')
+    expect(api.createServerCode).toHaveBeenCalledOnce()
+    click.mockRestore()
   })
 
   it('makes a code again when it failed, and by itself before one runs out', async () => {
@@ -205,7 +222,7 @@ describe('a connected server', () => {
     const card = screen.getByTestId('file-server')
     expect(within(card).getByTestId('file-server-state')).toHaveTextContent('Connected')
     expect(within(card).getByTestId('file-server-reading')).toHaveTextContent('31,990 of 48,210 files read')
-    expect(within(card).getByTestId('file-server-reading')).toHaveAttribute('title', expect.stringContaining('2,204'))
+    expect(card).toHaveTextContent('You need not wait.')
     expect(within(card).getByText(/^Projekte, Archiv/)).toBeVisible()
     expect(within(card).getByText(/0\.1\.0\.148/)).toBeVisible()
   })
@@ -218,6 +235,31 @@ describe('a connected server', () => {
     expect(screen.queryByTestId('file-server-link-bar')).toBeNull()
     await userEvent.click(screen.getByTestId('file-server-view-linked'))
     expect(screen.getByTestId('file-server-link')).toHaveTextContent('Wohnhaus Lindengasse')
+  })
+
+  it('says that somebody ended the connection at the server, and connects it again without losing the links', async () => {
+    const ended = serverFixture({ connected: false, signedOff: true, links: [linked] })
+    show(serversFixture(ended))
+    expect(screen.getByTestId('file-server-state')).toHaveTextContent('Disconnected at the server')
+    expect(screen.getByTestId('file-server-away-hint')).toHaveTextContent('The folders keep their projects')
+    expect(screen.getByTestId('file-server-disconnect')).toHaveTextContent('Remove')
+    await userEvent.click(screen.getByTestId('file-server-connect-again'))
+    expect(await screen.findByTestId('file-server-invitation-copy')).toBeVisible()
+    api.listFileServers.mockResolvedValue(serversFixture({ ...ended, connected: true, signedOff: false, connectedAt: ago(0) }))
+    await officeChanged()
+    expect(screen.getByTestId('file-server-arrived')).toHaveTextContent('SRV-BUERO is connected')
+  })
+
+  it('says once it is read through how many files are found by name only', () => {
+    show(serversFixture(serverFixture({ reading: { files: 48_210, read: 48_210, withoutText: 2_204, waiting: 0 } })))
+    expect(screen.getByTestId('file-server-reading')).toHaveTextContent('all 48,210 files read')
+    expect(screen.getByTestId('file-server-scans')).toHaveTextContent('2,204 files have no readable text')
+    expect(screen.getByTestId('file-server')).not.toHaveTextContent('You need not wait.')
+  })
+
+  it('says what to do when it shares nothing yet', () => {
+    show(serversFixture(serverFixture({ folders: [], reading: null })))
+    expect(screen.getByTestId('file-server')).toHaveTextContent('Open the program on the server and choose the folders')
   })
 
   it('is cut off only after a second yes', async () => {

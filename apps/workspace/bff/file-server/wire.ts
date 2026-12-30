@@ -245,6 +245,7 @@ export interface FileServerView {
   platform: FileServerPlatform
   version: string
   connected: boolean
+  signedOff: boolean
   connectedAt: string
   lastSeenAt: string
   folders: SharedFolder[]

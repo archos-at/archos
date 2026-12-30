@@ -222,7 +222,7 @@ function PhoneTitle({
 
 function PhoneConnection(): ReactNode {
   return (
-    <div className="pointer-events-auto mx-auto mt-1 w-fit px-3">
+    <div data-slot="phone-connection" className="pointer-events-auto relative mx-auto w-fit px-3">
       <ConnectionBand />
     </div>
   )

@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { type Metadata } from 'next'
 import { BackLink, ShellContent } from '@/components/shell'
 import { PageHeader } from '@/components/ui/page-header'
 import { CadOffer } from '@/features/cad'
@@ -11,6 +12,11 @@ import { releaseNoteListQuerySchema } from '@/lib/release-notes/release-notes-wi
 
 interface WhatsNewPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations(whatsNewCopy)
+  return { title: t('title') }
 }
 
 export default async function WhatsNewPage({ searchParams }: WhatsNewPageProps): Promise<JSX.Element> {

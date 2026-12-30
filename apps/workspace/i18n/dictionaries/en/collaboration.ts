@@ -534,6 +534,14 @@ export const collaboration = {
         title: '{subject} was connected with your link',
         body: 'You can now assign its folders to projects. If you do not know this server, disconnect it.',
       },
+      fileServerAway: {
+        title: '{subject} does not answer any more',
+        body: 'Until it is back, nobody finds or opens its files here. Copies in projects still work. Please check whether the server is switched on and online. Then open the program there: it says what it is missing. This message goes away by itself once the server answers.',
+      },
+      fileServerReadThrough: {
+        title: '{subject} is read through',
+        body: 'Every file it could read is now found by what it says, not only by its name. Ask a question in a project whose folder is assigned.',
+      },
       storageQuotaWarning: {
         title: 'Your organization is running out of storage',
         body: '{subject} of the storage quota is in use. Once it is full, uploads will start failing — delete documents you no longer need, or ask whoever runs {productName} for you to raise the quota.',

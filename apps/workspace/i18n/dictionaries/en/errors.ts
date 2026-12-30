@@ -5,6 +5,7 @@ export const errors = {
     description:
       "The page or project you're looking for doesn't exist, or you no longer have access to it.",
     action: 'Back to start',
+    search: 'Search',
   },
   appError: {
     code: 'Error',

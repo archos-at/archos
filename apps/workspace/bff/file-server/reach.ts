@@ -10,6 +10,7 @@ import { linksOfProject, type ProjectLink } from './link-repository'
 import { folded, joined, mountPath, spelled, stepsOf, type MountPlace } from './mount'
 import { pathKeyOf } from './kept-repository'
 import { isConnected } from './server-repository'
+import { serversMissed } from './standing-notices'
 import type { FolderProblem, LinkedFolder, SharedFolder } from './wire'
 
 export interface Mounted extends ProjectLink {
@@ -34,7 +35,10 @@ export async function mountedIn(organizationId: string, projectId: string): Prom
 export async function mountedFor(session: AuthorizedSession, projectId: string): Promise<Mounted[]> {
   requireFileServer(session)
   const { readsBecauseClosed } = await requireProjectAccess(session, projectId, 'project:view')
-  return readsBecauseClosed ? [] : mountedIn(session.organizationId, projectId)
+  if (readsBecauseClosed) return []
+  const mounted = await mountedIn(session.organizationId, projectId)
+  serversMissed(mounted.map(({ server }) => server))
+  return mounted
 }
 
 /** The linked folders this person sees, none where they may not or the office has no server. */
