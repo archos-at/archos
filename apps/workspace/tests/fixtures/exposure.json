@@ -1200,6 +1200,20 @@
     "document-copy-run-start"
    ]
   },
+  "file-run-start#server": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-files-keep-run-start"
+   ]
+  },
   "file-run-start#bin": {
    "kind": "variant",
    "domain": "documents",
@@ -1269,6 +1283,48 @@
    "reason": null,
    "routes": [
     "document-copy-run-get"
+   ]
+  },
+  "file-run-get#server": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-files-keep-run-get"
+   ]
+  },
+  "file-run-get#server-list": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-files-keep-runs-get"
+   ]
+  },
+  "file-run-get#server-plan": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-files-keep-plan"
    ]
   },
   "file-run-get#bin": {
@@ -1396,6 +1452,34 @@
    "reason": null,
    "routes": [
     "document-copy-run-undo"
+   ]
+  },
+  "file-run-change#continue-server": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-files-keep-run-continue"
+   ]
+  },
+  "file-run-change#stop-server": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "server-files-keep-run-stop"
    ]
   },
   "file-run-change#undo-bin": {

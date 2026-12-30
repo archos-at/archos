@@ -84,7 +84,7 @@ describe('where a file stands in the project', () => {
   const before = { path: '/server/L/S-101.pdf', kind: 'file' as const, size: 10, modified: '2026-12-01T08:00:00Z' }
   const after = { ...before, size: 12, modified: '2026-12-20T08:00:00Z', in_project: { document_id: 'd1', newer: true } }
   const filed: KeptFile = { path: before.path, name: 'S-101.pdf', status: 'kept', documentId: 'd1' }
-  const keeping = (file?: KeptFile): Keeping => ({ running: new Set(), results: new Map(file ? [[file.path, { file, size: before.size, modified: before.modified }]] : []), keep: () => Promise.resolve(), keepFolder: () => Promise.resolve(), chooseFor: () => undefined })
+  const keeping = (file?: KeptFile): Keeping => ({ running: new Set(), results: new Map(file ? [[file.path, { file, size: before.size, modified: before.modified }]] : []), keep: () => Promise.resolve(true), keepFolder: () => Promise.resolve(), chooseFor: () => undefined })
 
   it('is what this page filed, until the server has another state of the file', () => {
     expect(standingOf(before, keeping(filed))).toMatchObject({ inProject: { document_id: 'd1', newer: false }, keep: null })
@@ -121,10 +121,14 @@ describe('copying many', () => {
   const answer = (paths: string[]): KeptFile[] => paths.map((path) => ({ path, name: path, status: 'kept', documentId: path }))
   const PATHS = Array.from({ length: 23 }, (_, at) => `${at}`)
 
-  it('goes a few at a time and tells of each part', async () => {
-    const told: number[] = []
-    expect(await keptInTurn(PATHS, async (some) => answer(some), (some) => told.push(some.length))).toHaveLength(23)
-    expect(told).toEqual([10, 10, 3])
+  it('goes a few at a time', async () => {
+    const asked: number[] = []
+    const copy = async (some: string[]) => {
+      asked.push(some.length)
+      return answer(some)
+    }
+    expect(await keptInTurn(PATHS, copy)).toHaveLength(23)
+    expect(asked).toEqual([10, 10, 3])
   })
 
   it('keeps what arrived when the rest does not, and is a failure where nothing did', async () => {
@@ -133,9 +137,9 @@ describe('copying many', () => {
       if ((asked += 1) > 1) throw new Error('offline')
       return answer(some)
     }
-    const files = await keptInTurn(PATHS, breaksOff, () => undefined)
+    const files = await keptInTurn(PATHS, breaksOff)
     expect(files.map(({ status }) => status)).toEqual([...Array(10).fill('kept'), ...Array(13).fill('failed')])
-    await expect(keptInTurn(PATHS, breaksOff, () => undefined)).rejects.toThrow('offline')
+    await expect(keptInTurn(PATHS, breaksOff)).rejects.toThrow('offline')
   })
 })
 

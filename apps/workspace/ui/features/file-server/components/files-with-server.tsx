@@ -8,6 +8,7 @@ import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { useLinkedFolders } from '../hooks/use-linked-folders'
 import { useNewerOnServer } from '../hooks/use-newer-on-server'
 import type { ServerPlace } from '../lib/place'
+import { CopyRuns } from './copy-runs'
 import { FoundOnServer } from './found-on-server'
 import { LinkedFolders } from './linked-folders'
 import { OlderCopies } from './older-copies'
@@ -28,6 +29,7 @@ export function FilesWithServer({ place, ...workspace }: FilesWithServerProps): 
       {...workspace}
       officeServer={
         <>
+          {place.mayKeep && <CopyRuns projectId={projectId} onFiles />}
           {place.mayKeep && newer.size > 0 && <OlderCopies projectId={projectId} newer={[...newer.values()]} />}
           <LinkedFolders projectId={projectId} projectName={projectName} place={place} now={now} />
         </>

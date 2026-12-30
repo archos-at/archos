@@ -26,28 +26,28 @@ export function toldOf(files: readonly KeptFile[], say: (sentence: KeptSentence,
   }).join(' ')
 }
 
-const ASKED_TOGETHER = 10
+/** So few are copied while the page waits for them; more are a run on the office's side. */
+export const COPIED_AT_ONCE = 10
 
 export const notCopied = (path: string): KeptFile => ({ path, status: 'failed', documentId: null, name: lastStep(path) })
 
-export async function keptInTurn(paths: readonly string[], copy: (paths: string[]) => Promise<readonly KeptFile[]>, told: (files: readonly KeptFile[]) => void): Promise<KeptFile[]> {
+export async function keptInTurn(paths: readonly string[], copy: (paths: string[]) => Promise<readonly KeptFile[]>): Promise<KeptFile[]> {
   const files: KeptFile[] = []
-  for (let from = 0; from < paths.length; from += ASKED_TOGETHER) {
+  for (let from = 0; from < paths.length; from += COPIED_AT_ONCE) {
     try {
-      const some = await copy(paths.slice(from, from + ASKED_TOGETHER))
-      files.push(...some)
-      told(some)
+      files.push(...(await copy(paths.slice(from, from + COPIED_AT_ONCE))))
     } catch (error) {
       if (from === 0) throw error
-      const left = paths.slice(from).map(notCopied)
-      told(left)
-      return [...files, ...left]
+      return [...files, ...paths.slice(from).map(notCopied)]
     }
   }
   return files
 }
 
-export const goesInSteps = (count: number): boolean => count > ASKED_TOGETHER
+const HEAVY = { files: 200, bytes: 1_000_000_000 }
+
+/** Big enough to say how big before it starts. */
+export const isHeavy = ({ files, bytes }: { files: number; bytes: number }): boolean => files > HEAVY.files || bytes > HEAVY.bytes
 
 export type Whereabouts = { at: 'top' } | { at: 'folder' | 'newFolder'; folder: string } | { at: 'several'; count: number }
 
@@ -74,6 +74,8 @@ const PROBLEMS = {
   unreachable: 'away',
   timeout: 'away',
   STORAGE_QUOTA_EXCEEDED: 'full',
+  disconnected: 'away',
+  damaged: 'away',
   file_type: 'type',
 } as const
 
@@ -89,7 +91,8 @@ export interface ChosenFolder {
 export interface Keeping {
   running: ReadonlySet<string>
   results: ReadonlyMap<string, Filed>
-  keep: (entries: readonly ServerEntry[], into?: ChosenFolder) => Promise<void>
+  /** Answers false when the person thought better of it. */
+  keep: (entries: readonly ServerEntry[], into?: ChosenFolder) => Promise<boolean>
   keepFolder: (path: string) => Promise<void>
   chooseFor: (entries: readonly ServerEntry[]) => void
 }

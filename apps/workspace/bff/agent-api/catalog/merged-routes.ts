@@ -272,6 +272,7 @@ export const MERGED_ROUTES = {
   'file-run-start': {
     move: 'document-move-run-start',
     copy: 'document-copy-run-start',
+    server: 'server-files-keep-run-start',
     bin: 'document-bin-run-start',
     'bin-entries': 'bin-entry-run-start',
     'root-sort': { project: 'project-root-sort-start', office: 'office-shelf-root-sort-start' },
@@ -279,6 +280,9 @@ export const MERGED_ROUTES = {
   'file-run-get': {
     move: 'document-move-run-get',
     copy: 'document-copy-run-get',
+    server: 'server-files-keep-run-get',
+    'server-list': 'server-files-keep-runs-get',
+    'server-plan': 'server-files-keep-plan',
     bin: 'document-bin-run-get',
     'bin-entries': 'bin-entry-run-get',
     'root-sort': 'root-sort-run-get',
@@ -290,6 +294,8 @@ export const MERGED_ROUTES = {
     'undo-move': 'document-move-run-undo',
     'resolve-copy': 'document-copy-run-resolve',
     'undo-copy': 'document-copy-run-undo',
+    'continue-server': 'server-files-keep-run-continue',
+    'stop-server': 'server-files-keep-run-stop',
     'undo-bin': 'document-bin-run-restore',
     'apply-root-sort': 'root-sort-run-apply',
     'cancel-root-sort': 'root-sort-run-cancel',
