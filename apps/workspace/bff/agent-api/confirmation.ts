@@ -87,7 +87,7 @@ function codecOf(keys: SigningKeys, bind: (ctx: ServerContext) => string): Reque
       return keys.current.id === null ? state : `${keys.current.id}.${state}`
     },
     async verify(state, ctx) {
-      const named = /^([0-9a-f]{16})\.(.*)$/s.exec(state)
+      const named = /^([0-9a-f]{16})\.(.*)$/.exec(state)
       const key = keys.find(named ? named[1] : null)
       if (!key) throw new Error('unknown key')
       return withKey(key).verify(named ? named[2] : state, ctx)
