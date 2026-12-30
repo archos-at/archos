@@ -191,8 +191,8 @@ export const chat: typeof en.chat = {
     label: 'Neu und offen in diesem Projekt',
     oneDocument: '1 neues Dokument',
     documents: '{count} neue Dokumente',
-    onePoint: '1 offener Punkt für Sie',
-    points: '{count} offene Punkte für Sie',
+    points: '{count, plural, one {# offener Punkt} other {# offene Punkte}} für Sie',
+    pointsOverdue: '{count, plural, one {# offener Punkt} other {# offene Punkte}} für Sie, {overdue} überfällig',
   },
   greeting: {
     smallHours: 'Hallo',
