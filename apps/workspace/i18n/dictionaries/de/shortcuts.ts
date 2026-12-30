@@ -41,6 +41,7 @@ export const shortcuts: typeof en.shortcuts = {
       dismiss: 'Dialog oder Menü schließen',
       sendMessage: 'Nachricht senden',
       newLine: 'Neue Zeile',
+      recallQuestion: 'Letzte Frage noch einmal bearbeiten',
       mention: 'Person erwähnen',
       reference: 'Dokument einfügen',
       searchHitActions: 'Aktionen des gewählten Treffers',

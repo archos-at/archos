@@ -289,6 +289,8 @@ const SENSITIVE: Record<string, Sensitivity> = {
   'PATCH /api/sharing/[resourceType]/[resourceId]/grants': 'access',
   'DELETE /api/sharing/[resourceType]/[resourceId]/grants/[subjectUserId]': 'access',
   'POST /api/organization/invitations': 'access',
+  'POST /api/organization/invitations/[id]/resend': 'access',
+  'DELETE /api/organization/invitations/[id]': 'access',
   'POST /api/connectors': 'access',
   'POST /api/organization/roles': 'access',
   'PATCH /api/organization/roles/[slug]': 'access',

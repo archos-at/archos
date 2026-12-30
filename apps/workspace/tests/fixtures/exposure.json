@@ -7849,40 +7849,6 @@
     "organization-instructions-set"
    ]
   },
-  "organization-change#model-config": {
-   "kind": "variant",
-   "domain": "organization",
-   "sensitivity": null,
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "product-config",
-    "reason": "which models the agent runs on; product configuration"
-   },
-   "reason": null,
-   "routes": [
-    "organization-model-config-set"
-   ]
-  },
-  "organization-change#model-config-activate": {
-   "kind": "variant",
-   "domain": "organization",
-   "sensitivity": null,
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "product-config",
-    "reason": "which models the agent runs on; product configuration"
-   },
-   "reason": null,
-   "routes": [
-    "organization-model-config-version-activate"
-   ]
-  },
   "organization-change#computer-end": {
    "kind": "variant",
    "domain": "organization",
@@ -7951,6 +7917,68 @@
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
    "routes": [
     "file-server-invitation-withdraw"
+   ]
+  },
+  "organization-change#invitation-resend": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
+   "routes": [
+    "organization-invitation-resend"
+   ]
+  },
+  "organization-change#invitation-withdraw": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
+   "routes": [
+    "organization-invitation-withdraw"
+   ]
+  },
+  "organization-model-change#set": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "which models the agent runs on; product configuration"
+   },
+   "reason": null,
+   "routes": [
+    "organization-model-config-set"
+   ]
+  },
+  "organization-model-change#activate": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "which models the agent runs on; product configuration"
+   },
+   "reason": null,
+   "routes": [
+    "organization-model-config-version-activate"
    ]
   },
   "design-system-get#resolved": {

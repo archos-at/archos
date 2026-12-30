@@ -353,6 +353,14 @@ describe('scrubEvent (before_send)', () => {
     })
   })
 
+  test('an event in a chat carries no page title, because the tab names what the person asked', () => {
+    const titles = { $title: 'Fluchtweg im Hof · Chat', title: 'Fluchtweg im Hof · Chat' }
+    for (const $pathname of ['/app/projects/p1/chat', '/app/personal/chat', '/app/chat']) {
+      expect(scrubEvent(capture({ ...titles, $pathname }))?.properties).toEqual({ $pathname })
+    }
+    expect(scrubEvent(capture({ ...titles, $pathname: '/app/projects' }))?.properties).toMatchObject(titles)
+  })
+
   test('the code of a link is in no key and no value of an event', () => {
     const href = connectServerHref('https://app.example', '7K3QD-M9XTB-4RWHZ-P2VCE')
     const scrubbed = scrubEvent({

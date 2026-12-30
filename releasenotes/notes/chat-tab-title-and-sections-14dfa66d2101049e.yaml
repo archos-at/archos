@@ -1,0 +1,10 @@
+---
+# area: answers
+# date: 2026-12-30
+improvements:
+  - >
+    The browser tab names the open chat and tells you when its answer is ready
+    while you work in another tab.
+  - >
+    Long answers now list their sections on the computer as well, so you can
+    jump to the one you need.

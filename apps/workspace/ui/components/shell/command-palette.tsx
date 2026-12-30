@@ -41,6 +41,7 @@ import { useNewPageOffer } from '@/hooks/use-new-page-offer'
 import { useDelayedFlag } from '@/hooks/use-transient-flag'
 import { useTranslations } from '@/i18n'
 import { OWN_CONNECTORS_PAGE } from '@/lib/connectors/pages'
+import { goToLinkedMessage } from '@/shared/utils/message-link'
 import { cn } from '@/lib/utils'
 import { askHref } from '@/shared/navigation/ask-href'
 import { HELP_PATH } from '@/lib/features/help-paths'
@@ -323,6 +324,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
       opening(href)
       closeForChoice()
       router.push(withSearchOrigin(href, window.location))
+      goToLinkedMessage(href)
     },
     [remember, response, opening, closeForChoice, router],
   )

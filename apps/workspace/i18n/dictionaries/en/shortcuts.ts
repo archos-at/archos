@@ -39,6 +39,7 @@ export const shortcuts = {
       dismiss: 'Close a dialog or menu',
       sendMessage: 'Send message',
       newLine: 'New line',
+      recallQuestion: 'Edit your last question again',
       reference: 'Insert a document',
       searchHitActions: 'Actions of the chosen result',
       mention: 'Mention a colleague',

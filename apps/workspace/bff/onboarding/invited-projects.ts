@@ -6,6 +6,7 @@ import { bestEffort } from '@/lib/best-effort'
 import type { InvitationProjectRow } from '@/lib/db/schema/invitation-projects'
 import { withTenant } from '@/lib/db/tenant-context'
 import { deleteInvitedProject, listInvitedProjects } from '@/lib/organizations/invitation-projects-repository'
+import { isExpiredForGood } from '@/lib/organizations/invitation-wire'
 import { setProjectMemberRole } from '@/lib/projects/members-service'
 import { getWorkOS } from '@/lib/workos/client'
 
@@ -44,7 +45,7 @@ export async function joinInvitedProjects(joiner: Joiner): Promise<string[]> {
     const joined: string[] = []
     for (const row of waiting) {
       const invitation = invitations.get(row.invitationId)
-      const over = invitation?.state === 'revoked' || invitation?.state === 'expired'
+      const over = invitation !== undefined && (invitation.state === 'revoked' || isExpiredForGood(invitation))
       const theirs = invitation?.state === 'accepted' && invitation.acceptedUserId === joiner.userId
       if (!over && !theirs) continue
       try {

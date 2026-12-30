@@ -2786,6 +2786,7 @@ export const chat: typeof en.chat = {
     clear: 'Markierten Teil entfernen',
     inMessage: 'Bezogen auf:',
   },
+  askAgain: 'Frage ändern und erneut stellen',
   copyMessage: {
     copy: 'Nachricht kopieren',
     copied: 'Kopiert',
