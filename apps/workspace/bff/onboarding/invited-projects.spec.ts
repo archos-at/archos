@@ -94,8 +94,16 @@ describe('somebody else’s invitation', () => {
     expect(seams.deleteInvitedProject).not.toHaveBeenCalled()
   })
 
+  const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
+
+  it('keeps its projects while it has only just expired and can be sent again', async () => {
+    invitations({ id: 'inv_1', state: 'expired', acceptedUserId: null, expiresAt: daysAgo(3) })
+    expect(await joinInvitedProjects(MARIA)).toEqual([])
+    expect(seams.deleteInvitedProject).not.toHaveBeenCalled()
+  })
+
   it.each(['revoked', 'expired'])('is forgotten once %s, and opens nothing', async (state) => {
-    invitations({ id: 'inv_1', state, acceptedUserId: null })
+    invitations({ id: 'inv_1', state, acceptedUserId: null, expiresAt: daysAgo(31) })
     expect(await joinInvitedProjects(MARIA)).toEqual([])
     expect(seams.setProjectMemberRole).not.toHaveBeenCalled()
     expect(seams.deleteInvitedProject).toHaveBeenCalledOnce()

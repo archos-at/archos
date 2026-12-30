@@ -19,6 +19,19 @@ export async function saveInvitedProject(row: InvitedProject): Promise<void> {
     })
 }
 
+export async function moveInvitedProjects(organizationId: string, fromInvitationId: string, toInvitationId: string): Promise<void> {
+  await getDb()
+    .update(invitationProjects)
+    .set({ invitationId: toInvitationId })
+    .where(and(eq(invitationProjects.organizationId, organizationId), eq(invitationProjects.invitationId, fromInvitationId)))
+}
+
+export async function deleteInvitedProjectsOf(organizationId: string, invitationId: string): Promise<void> {
+  await getDb()
+    .delete(invitationProjects)
+    .where(and(eq(invitationProjects.organizationId, organizationId), eq(invitationProjects.invitationId, invitationId)))
+}
+
 export async function deleteInvitedProject({
   organizationId,
   invitationId,

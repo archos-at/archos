@@ -751,13 +751,13 @@
         "budget-remove": "organization-budget-remove",
         "settings": "organization-settings-update",
         "instructions": "organization-instructions-set",
-        "model-config": "organization-model-config-set",
-        "model-config-activate": "organization-model-config-version-activate",
         "computer-end": "organization-computer-end",
         "cad-updates": "organization-cad-updates-set",
         "cad-reports": "organization-cad-reports-set",
         "file-server-end": "file-server-disconnect",
-        "file-server-link-end": "file-server-invitation-withdraw"
+        "file-server-link-end": "file-server-invitation-withdraw",
+        "invitation-resend": "organization-invitation-resend",
+        "invitation-withdraw": "organization-invitation-withdraw"
       }
     },
     "organization-get": {
@@ -777,6 +777,14 @@
         "usage-notice": "organization-usage-notice-get",
         "budgets": "organization-budget-get",
         "file-servers": "file-servers-get"
+      }
+    },
+    "organization-model-change": {
+      "discriminator": "act",
+      "defaultValue": null,
+      "routes": {
+        "set": "organization-model-config-set",
+        "activate": "organization-model-config-version-activate"
       }
     },
     "organization-secret-change": {
@@ -4277,6 +4285,16 @@
       "body": true
     },
     "organization-invitation-list": {},
+    "organization-invitation-resend": {
+      "params": [
+        "id"
+      ]
+    },
+    "organization-invitation-withdraw": {
+      "params": [
+        "id"
+      ]
+    },
     "organization-llm-credential-create": {
       "body": true
     },
