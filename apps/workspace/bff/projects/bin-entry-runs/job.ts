@@ -7,12 +7,11 @@ import type { BinEntryRun } from '@/lib/db/schema/bin-entry-runs'
 import { withTenant } from '@/lib/db/tenant-context'
 import type { DocumentShelf } from '@/lib/documents/shelf'
 import type { BinEntryRunPayload, JobSliceResult } from '@/lib/jobs-queue/types'
-import { asBinRequester } from '@/lib/projects/bin-requester'
 import { restoreDocumentFromBin } from '@/lib/projects/document-bin'
-import { shelfOfRun } from '@/lib/projects/document-bin-runs/job'
 import { purgeFolderFromBinNow, restoreFolderFromBin } from '@/lib/projects/folder-bin'
 import { FOLDER_NAME_TAKEN_REASON } from '@/lib/projects/folder-bin-codes'
 import { findActiveBinEntry, findLatestBinEntry, type FolderBinPayload } from '@/lib/projects/folder-bin-repository'
+import { asRunRequester, shelfOfRun } from '@/lib/projects/run-requester'
 import { sliceOf } from '@/lib/projects/run-slice'
 import { findBinEntryRun, updateBinEntryRun } from './repository'
 import type { BinEntryRefusal, BinEntryRefusalReason, BinEntryRunKind } from './types'
@@ -93,12 +92,12 @@ function runSlice(
   payload: BinEntryRunPayload,
   kind: BinEntryRunKind
 ): Promise<JobSliceResult<BinEntryRunPayload>> {
-  return asBinRequester(session, null, async () => {
+  return asRunRequester(session, [], async () => {
     const run = await findBinEntryRun(session.organizationId, payload.runId)
     if (!run || run.status !== 'running' || run.kind !== kind || run.requestedBy !== session.userId) return { done: true, payload }
     const shelf = shelfOfRun(run)
     if (!shelf) return { done: true, payload }
-    return asBinRequester(session, shelf, () => workSlice(session, run, shelf, payload))
+    return asRunRequester(session, [shelf], () => workSlice(session, run, shelf, payload))
   })
 }
 

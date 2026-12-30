@@ -2,6 +2,7 @@
  * @vitest-environment node
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { runAsActingSession } from '@/lib/agent-api/acting-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentCopyRun } from '@/lib/db/schema/document-copy-runs'
 
@@ -364,6 +365,13 @@ describe('resolveDocumentCopyRun and removeDocumentCopyRun', () => {
       { id: A, name: 'a.pdf', into: PLANS, choice: 'replace', replaces: 'holder' },
       { id: B, name: 'b.pdf', into: PLANS, choice: 'keep_both' },
     ])
+  })
+
+  it('takes back nothing on the own shelf through a door that does not reach it', async () => {
+    vi.mocked(findDocumentCopyRun).mockResolvedValueOnce(runRow({ targetScope: 'personal', copied: [{ id: A, copyId: 'copy_a', filename: 'a.pdf' }] }))
+    const undo = runAsActingSession(session, () => removeDocumentCopyRun(session, 'run_1'), 'agent', { door: 'a2a', sessionSource: 'ui' })
+    await expect(undo).rejects.toMatchObject({ status: 404 })
+    expect(enqueueJob).not.toHaveBeenCalled()
   })
 
   it('answers only the requester, and only a run that waits', async () => {

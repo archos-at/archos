@@ -20,6 +20,7 @@ import type { DocumentCopyRunPayload, JobSliceResult } from '@/lib/jobs-queue/ty
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
 import { IFC_IN_RESTRICTED_FOLDER } from '@/lib/projects/folder-bin-codes'
 import { folderMatchKey } from '@/lib/projects/folders'
+import { asRunRequester } from '@/lib/projects/run-requester'
 import { sliceOf } from '@/lib/projects/run-slice'
 import { createCopiedFolder, readableFolders, removeCopiedFolder, type ReadableFolders } from './folders'
 import { nextFreeFolderName } from './naming'
@@ -216,12 +217,29 @@ async function ownWorkingRun(
   return run && run.status === status && run.requestedBy === session.userId ? run : null
 }
 
-export async function runCopyItemsSlice(
+async function workRun(
+  session: AuthorizedSession,
+  payload: DocumentCopyRunPayload,
+  status: 'copying' | 'removing',
+  slice: (session: AuthorizedSession, run: DocumentCopyRun, payload: DocumentCopyRunPayload) => Promise<JobSliceResult<DocumentCopyRunPayload>>
+): Promise<JobSliceResult<DocumentCopyRunPayload>> {
+  const run = await ownWorkingRun(session, payload.runId, status)
+  if (!run) return { done: true, payload }
+  return asRunRequester(session, [sourceShelfOf(run), targetShelfOf(run)], () => slice(session, run, payload))
+}
+
+export function runCopyItemsSlice(
   session: AuthorizedSession,
   payload: DocumentCopyRunPayload
 ): Promise<JobSliceResult<DocumentCopyRunPayload>> {
-  const run = await ownWorkingRun(session, payload.runId, 'copying')
-  if (!run) return { done: true, payload }
+  return workRun(session, payload, 'copying', copySlice)
+}
+
+async function copySlice(
+  session: AuthorizedSession,
+  run: DocumentCopyRun,
+  payload: DocumentCopyRunPayload
+): Promise<JobSliceResult<DocumentCopyRunPayload>> {
   const copied = [...run.copied]
   const refusals: CopyRefusal[] = [...run.refusals]
   const conflicts: CopyConflict[] = [...run.conflicts]
@@ -256,12 +274,18 @@ export function removalOrder(copied: readonly CopiedItem[]): CopiedItem[] {
   return [...copied.filter((item) => item.kind !== 'folder'), ...copied.filter((item) => item.kind === 'folder').reverse()]
 }
 
-export async function runRemoveCopiedItemsSlice(
+export function runRemoveCopiedItemsSlice(
   session: AuthorizedSession,
   payload: DocumentCopyRunPayload
 ): Promise<JobSliceResult<DocumentCopyRunPayload>> {
-  const run = await ownWorkingRun(session, payload.runId, 'removing')
-  if (!run) return { done: true, payload }
+  return workRun(session, payload, 'removing', removeSlice)
+}
+
+async function removeSlice(
+  session: AuthorizedSession,
+  run: DocumentCopyRun,
+  payload: DocumentCopyRunPayload
+): Promise<JobSliceResult<DocumentCopyRunPayload>> {
   const removed = [...run.removed]
   const removeFailures: CopyRefusal[] = [...run.removeFailures]
   const order = removalOrder(run.copied)
