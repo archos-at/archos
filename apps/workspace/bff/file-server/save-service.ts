@@ -9,8 +9,8 @@ import { getAccessibleDocument } from '@/lib/documents/access'
 import { hasPassedScreening } from '@/lib/documents/document-reader'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { uploadExtensionOf } from '@/shared/config/file-upload'
-import { ask } from './ask'
 import { badQuestion, reasonOf, savesNothing, unknownPlace } from './errors'
+import { askIn, followingFolders } from './follow-folder'
 import { rememberCopy } from './recognise'
 import { joined, lastNameOf, mountPath, placeOf } from './mount'
 import { requireMounted, requireReachable } from './reach'
@@ -26,7 +26,9 @@ function nameFor(filename: string, asked: string | undefined): string {
   return !extension || uploadExtensionOf(asked) === extension ? asked : `${asked}${filename.slice(filename.lastIndexOf('.'))}`
 }
 
-export async function saveToServer(session: AuthorizedSession, projectId: string, { documentId, path, name }: SaveRequest, request: Request): Promise<SavedFile> {
+export const saveToServer = (session: AuthorizedSession, projectId: string, asked: SaveRequest, request: Request): Promise<SavedFile> => followingFolders(() => save(session, projectId, asked, request))
+
+async function save(session: AuthorizedSession, projectId: string, { documentId, path, name }: SaveRequest, request: Request): Promise<SavedFile> {
   const mounted = await requireMounted(session, projectId)
   await requireProjectAccess(session, projectId, 'project:documents:write')
   const document = await getAccessibleDocument(session, documentId, 'read')
@@ -56,10 +58,10 @@ export async function saveToServer(session: AuthorizedSession, projectId: string
   await recordDocumentAccess(session, document, 'download')
   await recordAuditEventOrThrow({ ...saving, action: 'file_server.save_started', metadata })
   const ended = (outcome: string) => recordAuditEvent({ ...saving, action: 'file_server.save_ended', metadata: { ...metadata, outcome } })
-  const { result } = await ask(
+  const { result } = await askIn(
     session,
-    server,
-    { tool: 'save', arguments: { folder, path: joined(place.below, saveName), size: fileSize, sha256 }, file: { fileId, size: fileSize }, timeoutMs: LONGEST_MS },
+    place.mounted,
+    { tool: 'save', arguments: { path: joined(place.below, saveName), size: fileSize, sha256 }, file: { fileId, size: fileSize }, timeoutMs: LONGEST_MS },
     request.signal
   ).catch(async (error: unknown) => {
     await ended(reasonOf(error))

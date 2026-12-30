@@ -12,6 +12,8 @@ export interface ProjectLink {
   projectId: string
   name: string
   folder: string
+  folderId: string | null
+  missingSince: Date | null
   linkedAt: Date
   server: FileServer
 }
@@ -19,7 +21,7 @@ export interface ProjectLink {
 export const linksOfProject = (organizationId: string, projectId: string): Promise<ProjectLink[]> =>
   withTenant({ organizationId }, () =>
     getDb()
-      .select({ projectId: fileServerLinks.projectId, name: fileServerLinks.name, folder: fileServerLinks.folder, linkedAt: fileServerLinks.linkedAt, server: fileServers })
+      .select({ projectId: fileServerLinks.projectId, name: fileServerLinks.name, folder: fileServerLinks.folder, folderId: fileServerLinks.folderId, missingSince: fileServerLinks.missingSince, linkedAt: fileServerLinks.linkedAt, server: fileServers })
       .from(fileServerLinks)
       .innerJoin(fileServers, and(eq(fileServers.id, fileServerLinks.serverId), eq(fileServers.organizationId, fileServerLinks.organizationId)))
       .where(and(eq(fileServerLinks.organizationId, organizationId), eq(fileServerLinks.projectId, projectId)))
@@ -29,6 +31,7 @@ export const linksOfProject = (organizationId: string, projectId: string): Promi
 export interface OfficeLink {
   serverId: string
   folder: string
+  missing: boolean
   project: Pick<Project, 'id' | 'name' | 'status'>
 }
 
@@ -36,15 +39,19 @@ export interface OfficeLink {
 export const linksOfOffice = (organizationId: string): Promise<OfficeLink[]> =>
   withTenant({ organizationId }, () =>
     getDb()
-      .select({ serverId: fileServerLinks.serverId, folder: fileServerLinks.folder, project: { id: projects.id, name: projects.name, status: projects.status } })
+      .select({ serverId: fileServerLinks.serverId, folder: fileServerLinks.folder, missing: sql<boolean>`${fileServerLinks.missingSince} IS NOT NULL`, project: { id: projects.id, name: projects.name, status: projects.status } })
       .from(fileServerLinks)
       .innerJoin(projects, and(eq(projects.id, fileServerLinks.projectId), eq(projects.organizationId, fileServerLinks.organizationId), isNull(projects.deletedAt)))
       .where(eq(fileServerLinks.organizationId, organizationId))
       .orderBy(asc(fileServerLinks.folder), asc(projects.name))
   )
 
+export interface NewLink extends FolderLink {
+  folderId: string | null
+}
+
 /** The links that were not there before. Each keeps the name it gets here, whatever is linked or unlinked beside it later. */
-export async function insertLinks(organizationId: string, serverId: string, links: readonly FolderLink[], linkedBy: string): Promise<FolderLink[]> {
+export async function insertLinks(organizationId: string, serverId: string, links: readonly NewLink[], linkedBy: string): Promise<FolderLink[]> {
   if (links.length === 0) return []
   return withTenant({ organizationId }, () =>
     getDb().transaction(async (tx) => {
@@ -55,10 +62,10 @@ export async function insertLinks(organizationId: string, serverId: string, link
         .from(fileServerLinks)
         .where(and(eq(fileServerLinks.organizationId, organizationId), inArray(fileServerLinks.projectId, [...taken.keys()])))
       for (const { projectId, name } of named) taken.get(projectId)?.add(folded(name))
-      const values = links.map(({ projectId, folder }) => {
+      const values = links.map(({ projectId, folder, folderId }) => {
         const name = freeName(lastNameOf(folder), taken.get(projectId) ?? new Set())
         taken.get(projectId)?.add(folded(name))
-        return { organizationId, projectId, serverId, folder, name, linkedBy }
+        return { organizationId, projectId, serverId, folder, folderId, name, linkedBy }
       })
       return tx
         .insert(fileServerLinks)

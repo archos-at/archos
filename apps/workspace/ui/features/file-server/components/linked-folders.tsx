@@ -19,9 +19,9 @@ import { useAhead } from '../hooks/use-ahead'
 import type { FoldersNow } from '../hooks/use-linked-folders'
 import { useLikelyFolder } from '../hooks/use-likely-folder'
 import { useLinkFolder } from '../hooks/use-link-folder'
-import { pathSteps } from '../lib/address'
+import { lastStep, pathSteps } from '../lib/address'
 import { readAhead } from '../lib/listings'
-import { isAway, type ServerPlace } from '../lib/place'
+import { isAway, isMissing, type ServerPlace } from '../lib/place'
 import { LinkFolderDialog } from './link-folder-dialog'
 import { UnlinkDialog } from './unlink-dialog'
 
@@ -38,11 +38,11 @@ export interface LinkedFoldersProps {
 /** The folders of the office's server that belong to this project, where its own files are. */
 export function LinkedFolders({ projectId, projectName, place, now: { folders, replace } }: LinkedFoldersProps): JSX.Element | null {
   const t = useTranslations(fileServerCopy)
-  const [linking, setLinking] = useState(false)
+  const [linking, setLinking] = useState<{ replaces: LinkedFolder | null } | null>(null)
   const [leaving, setLeaving] = useState<LinkedFolder | null>(null)
   const mayLink = place.mayLink && place.serverName !== null
   const severalServers = new Set(folders.map(({ serverId }) => serverId)).size > 1
-  const link = (): void => setLinking(true)
+  const link = (): void => setLinking({ replaces: null })
 
   const shown = (): JSX.Element | null => {
     if (folders.length > 0) {
@@ -60,7 +60,7 @@ export function LinkedFolders({ projectId, projectName, place, now: { folders, r
           </div>
           <FileGrid className={WHOLE_NAMES}>
             {folders.map((folder) => (
-              <FolderTile key={folder.path} projectId={projectId} folder={folder} told={{ server: severalServers, place: folders.length > 1 }} onUnlink={place.mayLink ? () => setLeaving(folder) : null} />
+              <FolderTile key={folder.path} projectId={projectId} folder={folder} told={{ server: severalServers, place: folders.length > 1 }} onUnlink={place.mayLink ? () => setLeaving(folder) : null} onFind={mayLink ? () => setLinking({ replaces: folder }) : null} />
             ))}
           </FileGrid>
         </section>
@@ -73,7 +73,7 @@ export function LinkedFolders({ projectId, projectName, place, now: { folders, r
     <>
       {shown()}
       <WhileOpen value={linking}>
-        {(_, open) => <LinkFolderDialog projectId={projectId} projectName={projectName} open={open} linked={folders} onLinked={replace} onClose={() => setLinking(false)} />}
+        {({ replaces }, open) => <LinkFolderDialog projectId={projectId} projectName={projectName} open={open} linked={folders} replaces={replaces} onLinked={replace} onClose={() => setLinking(null)} />}
       </WhileOpen>
       <WhileOpen value={leaving}>
         {(folder, open) => <UnlinkDialog projectId={projectId} folder={folder} open={open} onClose={() => setLeaving(null)} onUnlinked={replace} />}
@@ -149,14 +149,18 @@ interface FolderTileProps {
   /** What tells this folder from the project's others. */
   told: { server: boolean; place: boolean }
   onUnlink: (() => void) | null
+  onFind: (() => void) | null
 }
 
-function FolderTile({ projectId, folder, told, onUnlink }: FolderTileProps): JSX.Element {
+function FolderTile({ projectId, folder, told, onUnlink, onFind }: FolderTileProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const away = isAway(folder)
+  const missing = isMissing(folder)
   const ahead = useAhead(() => readAhead(projectId, folder.path))
   const above = pathSteps(folder.folder).slice(0, -1).join(' / ')
-  const whereabouts = [told.server && folder.serverName, told.place && above].filter(Boolean).join(CLAUSE_JOIN) || t('place.always')
+  const current = lastStep(folder.folder)
+  const renamed = !folder.name.startsWith(current)
+  const whereabouts = [renamed && t('place.nowCalled', { name: current }), told.server && folder.serverName, told.place && above].filter(Boolean).join(CLAUSE_JOIN) || t('place.always')
   return (
     <div className="group min-w-0 p-1.5 phone:py-1" data-testid="server-folder" data-away={away || undefined}>
       <div
@@ -167,10 +171,10 @@ function FolderTile({ projectId, folder, told, onUnlink }: FolderTileProps): JSX
         <Folder className="text-muted-foreground size-[18px] shrink-0" strokeWidth={1.6} aria-hidden />
         <div className="min-w-0 flex-1">
           <FolderName text={folder.name} className="text-name text-foreground" />
-          {away ? (
+          {away || missing ? (
             <p className="text-muted-foreground mt-0.5 flex items-start gap-1 text-xs">
               <TriangleAlert className="text-warning mt-0.5 size-3 shrink-0" aria-hidden />
-              {folder.awaySince ? t('place.awayShort') : t(folder.problem === 'not_shared' ? 'place.notSharedShort' : 'server.folderUnreachable', { folder: folder.name })}
+              {missing ? t('place.missingShort') : folder.awaySince ? t('place.awayShort') : t(folder.problem === 'not_shared' ? 'place.notSharedShort' : 'server.folderUnreachable', { folder: folder.name })}
             </p>
           ) : (
             <p className="text-muted-foreground mt-0.5 truncate text-xs" title={t('place.location', { server: folder.serverName, folder: folder.folder })}>
@@ -179,6 +183,11 @@ function FolderTile({ projectId, folder, told, onUnlink }: FolderTileProps): JSX
           )}
         </div>
         <Link href={serverHref(projectId, folder.path)} aria-label={t('place.openFolder', { name: folder.name })} className="rounded-surface focus-visible:ring-ring/50 absolute inset-0 focus-visible:ring-2" data-attr="server-folder-open" />
+        {missing && onFind && (
+          <Button type="button" variant="secondary" size="sm" className="relative z-[1] shrink-0" onClick={onFind} data-attr="server-folder-find" data-testid="server-folder-find">
+            {t('place.find')}
+          </Button>
+        )}
         {onUnlink && (
           <ActionMenu
             mode="dropdown"

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { createInDirectory, type Identity, identityOf, inDirectory, readDirectoryInPlace, statInPlace } from '../folders/anchored.ts'
+import { createInDirectory, folderIdOf, type Identity, identityOf, inDirectory, readDirectoryInPlace, statInPlace } from '../folders/anchored.ts'
 import { BadPattern, namePattern, type NamePattern } from '../folders/glob.ts'
 import { foldedPattern, foldName, type Hides, isSystemFile, isSystemFolder, spellingKey } from '../folders/names.ts'
 import { isRepresentablePath, isWindowsDeviceName } from '../folders/path-rules.ts'
@@ -118,12 +118,38 @@ async function listFiles(scope: Scope, input: Input<'list'>, tell: Tell): Promis
   return { entries: shown, total: files.length, complete: next.next_offset === undefined && !unopened.some, ...next, ...unopened.told }
 }
 
+async function findFolder(scope: Scope, input: Input<'list'>, tell: Tell): Promise<Output<'list'>> {
+  const { folder, start } = folderToWalk(scope, input.path)
+  const unopened = new Unopened()
+  let found: WalkedFile | null = null
+  await walk({
+    folder, start: start.real, shown: start.shown, depth: input.depth, stats: false,
+    onFolder: (one) => {
+      if (found === null && !one.linked && folderIdOf(one.real) === input.id) found = one
+      return found === null
+    },
+    onUnopened: (shown) => unopened.add(shown),
+    beat: () => tell('walking'),
+  })
+  const at = found as WalkedFile | null
+  const stats = at && statsOf(at)
+  const entries = at && stats ? [{ path: at.shown, modified: describe(at.shown, stats).modified, kind: 'folder' as const, id: input.id }] : []
+  return { entries, total: entries.length, complete: entries.length > 0 || !unopened.some, ...unopened.told }
+}
+
+const idIn = (real: string, asked: boolean | undefined): { id?: string } => {
+  const id = asked ? folderIdOf(real) : null
+  return id === null ? {} : { id }
+}
+
 interface Row extends WalkedFile {
   kind: 'folder' | 'file'
   files: number | null
+  linked: boolean
 }
 
 async function list({ scope, input }: { scope: Scope; input: Input<'list'> }, tell: Tell): Promise<Output<'list'>> {
+  if (input.id !== undefined) return findFolder(scope, input, tell)
   if (input.name_contains !== undefined || input.changed_since !== undefined || input.sort === 'newest') return listFiles(scope, input, tell)
   const { folder, start } = folderToWalk(scope, input.path)
   const rows: Row[] = []
@@ -154,7 +180,7 @@ async function list({ scope, input }: { scope: Scope; input: Input<'list'> }, te
         const parent = above[index]
         if (parent && parent.files !== null) parent.files += 1
       }
-      if (file.level <= input.depth) rows.push({ ...file, kind: 'file', files: null })
+      if (file.level <= input.depth) rows.push({ ...file, kind: 'file', files: null, linked: false })
     },
     onUnopened: (shown, level) => {
       uncounted(Math.min(level, input.depth + 1))
@@ -166,9 +192,9 @@ async function list({ scope, input }: { scope: Scope; input: Input<'list'> }, te
     const stats = statsOf(row)
     if (!stats) return null
     const { size, ...told } = describe(row.shown, stats)
-    return row.kind === 'file' ? { ...told, size, kind: row.kind } : { ...told, kind: row.kind, ...(row.files === null ? {} : { files: row.files }) }
+    return row.kind === 'file' ? { ...told, size, kind: row.kind } : { ...told, kind: row.kind, ...(row.files === null ? {} : { files: row.files }), ...(row.linked ? {} : idIn(row.real, input.with_ids)) }
   })
-  return { entries: shown, total: rows.length, complete: next.next_offset === undefined && !unopened.some, ...next, ...unopened.told }
+  return { entries: shown, ...idIn(start.real, input.with_ids), total: rows.length, complete: next.next_offset === undefined && !unopened.some, ...next, ...unopened.told }
 }
 
 function patternOf(written: string): NamePattern {

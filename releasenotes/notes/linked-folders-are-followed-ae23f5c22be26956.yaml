@@ -1,0 +1,11 @@
+---
+# area: documents
+# date: 2026-12-30
+improvements:
+  - >
+    When somebody renames or moves a linked folder on your office server, the
+    project finds it again by itself, and links in earlier chats and the origin
+    of copied files keep working.
+  - >
+    A folder that cannot be found any more now says so on its tile, and an
+    administrator shows with one choice where it is now.

@@ -31,6 +31,8 @@ export interface LinkFolderDialogProps {
   projectName: string
   open: boolean
   linked: readonly LinkedFolder[]
+  /** The missing folder that the chosen one is. */
+  replaces: LinkedFolder | null
   onLinked: (now: readonly LinkedFolder[]) => void
   onClose: () => void
 }
@@ -40,13 +42,13 @@ export function LinkFolderDialog({ projectName, open, onClose, ...rest }: LinkFo
   const { data, problem, reload } = useLoaded('servers', listFileServers)
   const [picked, setPicked] = useState<string | null>(null)
   const servers = data?.servers ?? []
-  const server = servers.find(({ id }) => id === picked) ?? servers.find(({ connected }) => connected) ?? servers[0]
+  const server = servers.find(({ id }) => id === (picked ?? rest.replaces?.serverId)) ?? servers.find(({ connected }) => connected) ?? servers[0]
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="grid-rows-[auto_minmax(0,1fr)] sm:h-[min(40rem,calc(100dvh-4rem))]" fullScreenOnMobile data-testid="server-folder-link-dialog">
         <DialogHeader>
-          <DialogTitle className="pr-8 leading-snug [overflow-wrap:anywhere]">{t('linking.title', { project: projectName })}</DialogTitle>
-          <DialogDescription>{t('linking.description')}</DialogDescription>
+          <DialogTitle className="pr-8 leading-snug [overflow-wrap:anywhere]">{rest.replaces ? t('linking.findTitle', { name: rest.replaces.name }) : t('linking.title', { project: projectName })}</DialogTitle>
+          <DialogDescription>{t(rest.replaces ? 'linking.findDescription' : 'linking.description')}</DialogDescription>
         </DialogHeader>
         <div className="flex min-h-0 flex-col gap-4">
           {servers.length > 1 && server && (
@@ -70,9 +72,9 @@ export function LinkFolderDialog({ projectName, open, onClose, ...rest }: LinkFo
   )
 }
 
-type FoldersProps = Pick<LinkFolderDialogProps, 'projectId' | 'linked' | 'onLinked' | 'onClose'> & { server: FileServerView }
+type FoldersProps = Pick<LinkFolderDialogProps, 'projectId' | 'linked' | 'replaces' | 'onLinked' | 'onClose'> & { server: FileServerView }
 
-function Folders({ server, projectId, linked, onLinked, onClose }: FoldersProps): JSX.Element {
+function Folders({ server, projectId, linked, replaces, onLinked, onClose }: FoldersProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const [trail, setTrail] = useState<readonly string[]>([])
   const [query, setQuery] = useState('')
@@ -89,7 +91,7 @@ function Folders({ server, projectId, linked, onLinked, onClose }: FoldersProps)
     list.current?.focus()
   }
   const link = async (folder: FolderToLink): Promise<void> => {
-    if (await linking.link(server.id, folder)) onClose()
+    if (await linking.link(server.id, folder, replaces?.serverId === server.id ? replaces.folder : undefined)) onClose()
   }
   const row = (folder: FolderToLink, first = false): JSX.Element => (
     <FolderRow

@@ -2,10 +2,10 @@ import { ago, INVITATION, ARCHIVE_FOLDERS, folderToLink, linkedFolder, listing, 
 import { namedLike } from '@/features/file-server/lib/named-like'
 import type { FolderLink, LinkedAtOnce } from '@/lib/file-server/folder-links'
 import { answerDocument, contentOnServer, onDay } from './project-files'
-import type { FileServersView, FileServerView, FolderToLink, KeptFile, LinkedFolder, LinkRequest } from '@/lib/file-server/wire'
+import type { FileServersView, FileServerView, FolderToLink, KeptFile, LinkedFolder, LinkFolderRequest } from '@/lib/file-server/wire'
 
 export const OFFICE_STATES = ['none', 'connecting', 'code-error', 'no-download', 'only-line', 'connected', 'many', 'make-error', 'read', 'away', 'folder-away', 'several', 'linked', 'open-links', 'no-projects', 'link-error', 'loading', 'error'] as const
-export const PROJECT_STATES = ['files', 'files-two', 'files-offer', 'files-member', 'files-away', 'files-fresh', 'details'] as const
+export const PROJECT_STATES = ['files', 'files-two', 'files-offer', 'files-member', 'files-away', 'files-missing', 'files-renamed', 'files-fresh', 'details'] as const
 export const FOLDER_STATES = ['folder', 'folder-reader', 'folder-loading', 'folder-empty', 'folder-server-away', 'folder-disk-away', 'folder-not-shared', 'folder-gone', 'folder-error', 'folder-unopened', 'folder-long', 'keep-some'] as const
 export const LINK_STATES = ['invited', 'invited-refused', 'invited-unread', 'invited-failed'] as const
 export const STATES = [...OFFICE_STATES, ...LINK_STATES, ...PROJECT_STATES, ...FOLDER_STATES] as const
@@ -15,7 +15,7 @@ export const PROJECT = PROJECTS[0]
 const LAST_EVENING = onDay(1, 17, 42)
 const CONNECTS_AFTER_MS = 6_000
 
-const linkAt = (at: number, project: number): FileServerView['links'][number] => ({ folder: PROJECT_FOLDERS[at].folder, projectId: PROJECTS[project].id, projectName: PROJECTS[project].name })
+const linkAt = (at: number, project: number): FileServerView['links'][number] => ({ folder: PROJECT_FOLDERS[at].folder, projectId: PROJECTS[project].id, projectName: PROJECTS[project].name, missing: false })
 const archive = serverFixture({ id: 'server-2', name: 'NAS-ARCHIV', platform: 'linux', folders: [{ name: 'Archiv', saves: false, problem: null }], reading: { files: 7_190, read: 7_190, withoutText: 912, waiting: 0 } })
 
 const isBusyOffice = (state: State): boolean => state === 'many' || state === 'make-error' || state === 'no-projects'
@@ -27,7 +27,7 @@ const serversIn = (state: State): FileServerView[] => {
   if (state === 'away') return [serverFixture({ connected: false, lastSeenAt: LAST_EVENING, links: [linkAt(0, 0)] })]
   if (state === 'folder-away') return [serverFixture({ folders: [{ name: 'Projekte', saves: true, problem: null }, { name: 'Archiv', saves: false, problem: 'unreachable' }] })]
   if (state === 'several') return [serverFixture(), archive]
-  if (state === 'linked') return [serverFixture({ links: [linkAt(0, 0), linkAt(1, 1), linkAt(2, 2)] })]
+  if (state === 'linked') return [serverFixture({ links: [linkAt(0, 0), { ...linkAt(1, 1), missing: true }, linkAt(2, 2)] })]
   return [serverFixture()]
 }
 
@@ -38,6 +38,8 @@ const linkedIn = (state: State): LinkedFolder[] => {
   if (state === 'files-away' || state === 'folder-server-away') return [linkedFolder({ connected: false, awaySince: LAST_EVENING }), second]
   if (state === 'folder-disk-away') return [linkedFolder({ problem: 'unreachable' })]
   if (state === 'folder-not-shared') return [linkedFolder({ problem: 'not_shared' })]
+  if (state === 'files-missing') return [linkedFolder({ problem: 'missing' }), second]
+  if (state === 'files-renamed') return [linkedFolder({ folder: 'Projekte/Fertig/2024_017 Lindengasse 12 übergeben' })]
   if (state === 'files-two') return [linkedFolder(), second]
   return [linkedFolder()]
 }
@@ -115,19 +117,19 @@ function linkMany(serverId: string, links: readonly FolderLink[]): Promise<Respo
   return later({ linked, failed } satisfies LinkedAtOnce, 350)
 }
 
-function link(projectId: string, method: string, { serverId, folder }: LinkRequest): Response | Promise<Response> {
+function link(projectId: string, method: string, { serverId, folder, replaces }: LinkFolderRequest): Response | Promise<Response> {
   if (cannotBeLinked(folder)) return json({ error: 'Internal error' }, 500)
   const projectName = office.projects.find(({ id }) => id === projectId)?.name ?? ''
   const without = (all: FileServerView['links']) => all.filter((one) => one.folder !== folder || one.projectId !== projectId)
   office.office = {
     ...office.office,
     servers: office.office.servers.map((server) =>
-      server.id === serverId ? { ...server, links: method === 'PUT' ? [...without(server.links), { folder, projectId, projectName }] : without(server.links) } : server
+      server.id === serverId ? { ...server, links: method === 'PUT' ? [...without(server.links), { folder, projectId, projectName, missing: false }] : without(server.links) } : server
     ),
   }
   if (projectId === PROJECT.id) {
     const name = folder.split('/').at(-1) ?? folder
-    const others = office.folders.filter((one) => one.folder !== folder)
+    const others = office.folders.filter((one) => one.folder !== folder && one.folder !== replaces)
     office.folders = method === 'PUT' ? [...others, linkedFolder({ path: `/server/${name}`, name, folder, serverId })] : others
   }
   return later({ folders: office.folders }, 350)
@@ -189,7 +191,7 @@ export function answer({ pathname, searchParams }: URL, method: string, body: un
   }
   const [, projectId, act] = OF_PROJECT.exec(pathname) ?? []
   if (!projectId) return answerDocument(pathname)
-  if (act === 'folders') return method === 'GET' ? json({ folders: office.folders }) : link(projectId, method, body as LinkRequest)
+  if (act === 'folders') return method === 'GET' ? json({ folders: office.folders }) : link(projectId, method, body as LinkFolderRequest)
   if (act === 'files/browse') return browse(body as Parameters<typeof browse>[0])
   if (act === 'files/keep') return keep((body as { paths: string[] }).paths)
   return contentOnServer(searchParams.get('path') ?? '')
