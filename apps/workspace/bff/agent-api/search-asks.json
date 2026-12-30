@@ -698,7 +698,7 @@
         "find files on the office server across all projects"
       ],
       "de": [
-        "Dateien auf dem Büroserver in allen Projekten finden"
+        "Dateien nach Dateinamen auf dem Büroserver finden"
       ]
     },
     "document-find#quotes": {
