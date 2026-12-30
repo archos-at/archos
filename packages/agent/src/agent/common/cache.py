@@ -239,6 +239,17 @@ def set_json(key: str, value: Any, ttl_seconds: float) -> None:
     _local_set(key, raw, ttl_seconds)
 
 
+def delete(key: str) -> None:
+    client = _get_client()
+    if client is not None:
+        try:
+            client.delete(key)
+        except Exception as exc:
+            _on_store_error("delete", key, exc)
+    with _local_lock:
+        _local_store.pop(key, None)
+
+
 def eval_script(script: str, keys: list[str], args: list[Any]) -> Any | None:
     client = _get_client()
     if client is None:

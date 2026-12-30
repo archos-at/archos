@@ -5,6 +5,7 @@ from typing import Any
 
 from agent.common.wire_v2 import RunErrorBody
 from agent.common.wire_v2 import RunFinishedBody
+from agent.observability.turn_outcome import answer_failed
 
 OUTCOME_OF_TERMINAL = {
     "answered": "answered",
@@ -32,6 +33,8 @@ def turn_outcome_report(
         return None
     if isinstance(terminal, RunErrorBody):
         outcome, reason = "failed", _outcome_reason(terminal.message) or "failed"
+    elif answer_failed(terminal.result):
+        outcome, reason = "failed", _outcome_reason(terminal.result.text) or "failed"
     else:
         outcome = OUTCOME_OF_TERMINAL[terminal.outcome]
         reason = _outcome_reason(terminal.result.text) if outcome == "refused" else None

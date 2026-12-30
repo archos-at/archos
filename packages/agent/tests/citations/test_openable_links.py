@@ -28,4 +28,4 @@ def test_the_links_outlive_the_process_that_heard_them(monkeypatch):
     session.persist_session_registry("conv-links")
     session._session_registries.clear()
 
-    assert session.get_or_create_session_registry("conv-links").openable_links.address_of(PAGE) == PAGE
+    assert session.held_session_registry("conv-links").openable_links.address_of(PAGE) == PAGE

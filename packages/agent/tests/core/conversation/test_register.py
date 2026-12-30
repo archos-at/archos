@@ -179,7 +179,7 @@ class TestTurnLedgers:
         def hydration_down(_conversation_id):
             raise RuntimeError("cache down")
 
-        monkeypatch.setattr(registries_mod, "get_or_create_session_registry", hydration_down)
+        monkeypatch.setattr(registries_mod, "held_session_registry", hydration_down)
 
         bodies = await harness["turn"](_ask("Wie hoch muss die Brüstung sein?"))
 

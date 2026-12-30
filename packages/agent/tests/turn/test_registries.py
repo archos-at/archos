@@ -107,7 +107,7 @@ class TestLoadSessionRegistry:
             seen_threads.append(threading.current_thread().name)
             raise RuntimeError("cache down")
 
-        monkeypatch.setattr(registries_mod, "get_or_create_session_registry", _hydrate)
+        monkeypatch.setattr(registries_mod, "held_session_registry", _hydrate)
         fallback = await load_session_registry("conv-1")
 
         assert isinstance(fallback, SourceRegistry)

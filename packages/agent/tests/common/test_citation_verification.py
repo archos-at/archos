@@ -1036,30 +1036,30 @@ class TestSessionRegistry:
             _session_registries.clear()
 
     def test_different_sessions_different_registries(self):
-        from agent.citations.session import get_or_create_session_registry
+        from agent.citations.session import adopt_session_registry
 
-        r1 = get_or_create_session_registry("session-a")
-        r2 = get_or_create_session_registry("session-b")
+        r1 = adopt_session_registry("session-a", None)
+        r2 = adopt_session_registry("session-b", None)
         assert r1 is not r2
 
     def test_lru_eviction(self):
         from agent.citations.session import _MAX_SESSION_REGISTRIES
         from agent.citations.session import _session_registries
         from agent.citations.session import _session_registries_lock
-        from agent.citations.session import get_or_create_session_registry
+        from agent.citations.session import adopt_session_registry
 
         for i in range(_MAX_SESSION_REGISTRIES + 10):
-            get_or_create_session_registry(f"evict-{i}")
+            adopt_session_registry(f"evict-{i}", None)
         with _session_registries_lock:
             assert len(_session_registries) == _MAX_SESSION_REGISTRIES
 
     def test_sources_persist_across_calls(self):
-        from agent.citations.session import get_or_create_session_registry
+        from agent.citations.session import adopt_session_registry
 
-        reg = get_or_create_session_registry("persist-test")
+        reg = adopt_session_registry("persist-test", None)
         reg.add(SourceEntry(url="https://example.com/first"))
 
-        reg2 = get_or_create_session_registry("persist-test")
+        reg2 = adopt_session_registry("persist-test", None)
         assert reg2.has_url("https://example.com/first")
         assert len(reg2.all_sources()) == 1
 

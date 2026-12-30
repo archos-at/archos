@@ -72,27 +72,34 @@ def _registry_from_cached_entries(entries: Any) -> SourceRegistry:
     return registry
 
 
-def persist_session_registry(session_id: str | None) -> None:
+def persist_session_registry(session_id: str | None) -> list[dict[str, Any]] | None:
     if not session_id:
-        return
+        return None
     with _session_registries_lock:
         registry = _session_registries.get(session_id)
     if registry is None or not (registry._all or registry.openable_links.all()):
-        return
+        return None
     from agent.common import cache
 
     passages = [{"id": passage.id, "entry": dataclasses.asdict(passage.entry)} for passage in registry.passages()]
     openable = registry.openable_links.all()
-    cache.set_json(
-        f"{_REGISTRY_CACHE_PREFIX}{session_id}",
-        [*(dataclasses.asdict(entry) for entry in registry._all), {_PASSAGES_KEY: passages, _OPENABLE_KEY: openable}],
-        _REGISTRY_CACHE_TTL_SECONDS,
-    )
+    entries = [
+        *(dataclasses.asdict(entry) for entry in registry._all),
+        {_PASSAGES_KEY: passages, _OPENABLE_KEY: openable},
+    ]
+    cache.set_json(f"{_REGISTRY_CACHE_PREFIX}{session_id}", entries, _REGISTRY_CACHE_TTL_SECONDS)
+    return entries
 
 
-def get_or_create_session_registry(session_id: str | None) -> SourceRegistry:
-    if session_id is None:
-        return SourceRegistry()
+def forget_session_registry(session_id: str) -> None:
+    from agent.common import cache
+
+    with _session_registries_lock:
+        _session_registries.pop(session_id, None)
+    cache.delete(f"{_REGISTRY_CACHE_PREFIX}{session_id}")
+
+
+def held_session_registry(session_id: str) -> SourceRegistry | None:
     from agent.common.profiler import annotate_current_span
 
     with _session_registries_lock:
@@ -111,16 +118,22 @@ def get_or_create_session_registry(session_id: str | None) -> SourceRegistry:
     except Exception:
         logger.debug("Citation registry hydration failed for %s", session_id, exc_info=True)
     annotate_current_span(cache_citation_registry="hit-shared" if hydrated is not None else "miss")
+    return _adopt(session_id, hydrated) if hydrated is not None else None
 
+
+def _adopt(session_id: str, registry: SourceRegistry) -> SourceRegistry:
     with _session_registries_lock:
         if session_id in _session_registries:
             _session_registries.move_to_end(session_id)
             return _session_registries[session_id]
-        registry = hydrated if hydrated is not None else SourceRegistry()
         _session_registries[session_id] = registry
         while len(_session_registries) > _MAX_SESSION_REGISTRIES:
             _session_registries.popitem(last=False)
         return registry
+
+
+def adopt_session_registry(session_id: str, entries: list[dict[str, Any]] | None) -> SourceRegistry:
+    return _adopt(session_id, _registry_from_cached_entries(entries))
 
 
 _turn_captured_sources: contextvars.ContextVar[list[SourceEntry] | None] = contextvars.ContextVar(

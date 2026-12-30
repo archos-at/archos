@@ -57,6 +57,15 @@ def _settled(record: ThreadReply | None = None) -> ThreadReply:
     return record
 
 
+def test_the_apology_for_a_crash_is_not_posted_as_the_threads_answer():
+    crashed = RunFinishedBody(
+        outcome="answered", result=TurnResult(message_id=ANSWER, text="Es ist ein Fehler.", routing_decision="error")
+    )
+
+    assert fallback_reply_request(_settled(), _finished(), answer_message_id=ANSWER) is not None
+    assert fallback_reply_request(_settled(), crashed, answer_message_id=ANSWER) is None
+
+
 @pytest.fixture(autouse=True)
 def _nothing_restricted():
     use = bind_restricted_use(None)

@@ -37,6 +37,7 @@ from agent.observability.langfuse_trace_attributes import end_trace_contribution
 from agent.observability.langfuse_trace_attributes import record_posthog_session
 from agent.observability.langfuse_trace_attributes import record_turn_surface
 from agent.observability.langfuse_trace_attributes import record_turn_trigger
+from agent.observability.turn_outcome import answer_failed
 from agent.observability.turn_outcome import begin_turn_outcome
 from agent.observability.turn_outcome import end_turn_outcome
 from agent.observability.turn_outcome import record_turn_error
@@ -88,7 +89,9 @@ class _ToolTally:
 
 def _score_finished(turn: RunningTurn, body: RunFinishedBody, tally: _ToolTally) -> None:
     record_turn_finished(body)
-    if body.outcome == "answered":
+    if answer_failed(body.result):
+        answer_failure.report_turn_failed(turn, answer_failure.reason_for_text(body.result.text), "answer_failed")
+    elif body.outcome == "answered":
         emit_scores(turn_outcome_scores(body.result), writer="chat")
     emit_scores(file_tool_scores(tally.called.values(), len(tally.literal_searches)), writer="chat")
     if turn.inbox.received:

@@ -15,6 +15,7 @@ from agent.common.wire_v2 import UserMessage
 from agent.observability.langfuse_scores import emit_scores
 from agent.observability.langfuse_scores import thread_reply_scores
 from agent.observability.langfuse_trace_attributes import record_trace_metadata
+from agent.observability.turn_outcome import answer_failed
 from agent.tools.canvas.marks import MAX_BODY
 from agent.tools.canvas.policy import shared_write_refusal
 from agent.tools.canvas.target import is_uuid
@@ -102,7 +103,7 @@ def thread_text(text: str) -> str:
 def fallback_reply_request(
     record: ThreadReply | None, finished: RunFinishedBody, *, answer_message_id: str
 ) -> dict[str, Any] | None:
-    if record is None or finished.outcome != "answered" or record.answered:
+    if record is None or finished.outcome != "answered" or record.answered or answer_failed(finished.result):
         return None
     if not record.settled or record.refusal is not None:
         return None

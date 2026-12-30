@@ -11,7 +11,10 @@
     "conversations/[id]/erase/route.ts": "ops",
     "conversations/[id]/messages/[messageId]/stages/route.ts": "runtime",
     "conversations/[id]/messages/[messageId]/steps/route.ts": "runtime",
-    "conversations/[id]/messages/route.ts": "runtime",
+    "conversations/[id]/messages/route.ts": {
+      "kind": "runtime",
+      "reason": "Turn setup, not a tool: before the model runs, the runtime restores the conversation's own messages into a thread that holds no answer (first turn, or the thread was reaped). It also stores the finished answer. The model reads a conversation through conversation-message-list, whose door gate refuses a shared conversation its own messages."
+    },
     "conversations/[id]/restricted-use/route.ts": "runtime",
     "design-system/route.ts": "runtime",
     "document-annotations/route.ts": {

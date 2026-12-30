@@ -64,6 +64,19 @@ class TestOutcomeAttributes:
 
 
 class TestTheBox:
+    def test_a_crashed_answer_is_recorded_as_an_error_with_its_text(self):
+        token = begin_turn_outcome()
+        try:
+            record_turn_finished(RunFinishedBody(outcome="answered", result=_result(routing_decision="error")))
+            attributes = current_turn_outcome()
+        finally:
+            end_turn_outcome(token)
+
+        assert attributes is not None
+        assert attributes[f"{META}turn_outcome"] == "error"
+        assert attributes["langfuse.observation.level"] == "ERROR"
+        assert "outcome:error" in attributes[TAGS_ATTRIBUTE]
+
     def test_nothing_recorded_without_a_bound_turn(self):
         record_turn_finished(RunFinishedBody(outcome="answered", result=_result()))
 
