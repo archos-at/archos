@@ -1,0 +1,8 @@
+---
+# area: administration
+# date: 2026-12-30
+improvements:
+  - >
+    The office server's page says whether its program is up to date. If a new
+    version did not arrive or did not run, it says why, what to do, and that
+    the one before keeps working.

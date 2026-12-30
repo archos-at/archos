@@ -8,7 +8,7 @@ import { type Log, logPath, openLines, openLog, withoutNames } from './log.ts'
 import { faultOf, keepLinked, type LinkState } from './link.ts'
 import { Network, trustSystemCertificates } from './network.ts'
 import { recordPath } from './record.ts'
-import { isRunning, readStatus, type Status, type UpdateNews, writeStatus } from './status.ts'
+import { isRunning, readStatus, updateWithoutPaths, type Status, type UpdateNews, writeStatus } from './status.ts'
 import { proxyFor } from './system-proxy.ts'
 import { pause } from './waiting.ts'
 import { Workspace } from './workspace.ts'
@@ -107,6 +107,7 @@ async function oneLink(options: ServiceOptions, config: Config, { log, signal, r
         folders: async () => (folders = await server.folders()),
       },
       version: PROGRAM_VERSION,
+      update: () => updateWithoutPaths(options.updateNews?.()),
       log,
       signal,
       onState: (state) => {

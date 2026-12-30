@@ -104,7 +104,7 @@ export const fileServer: typeof en.fileServer = {
       },
       files: 'Sie werden nie geändert, verschoben oder gelöscht. Neue Dateien kommen nur in Ordner, in denen Sie das erlauben, und nur nach Rückfrage.',
       reads: 'Nur die Ordner, die Sie auswählen, ohne die Unterordner, die Sie verbergen. Den Text der Dateien liest es auf dem Server und merkt ihn sich dort.',
-      leaves: 'Eine Datei oder ihr Text, wenn jemand sie öffnet oder eine Frage sie braucht. Namen, Größe, Datum und Prüfsumme, wenn {productName} nachsieht. Dazu laufend: Name des Servers, Version, freigegebene Ordner, Lesestand. Ein Protokoll davon bleibt auf dem Server. Ansehen:',
+      leaves: 'Eine Datei oder ihr Text, wenn jemand sie öffnet oder eine Frage sie braucht. Namen, Größe, Datum und Prüfsumme, wenn {productName} nachsieht. Dazu laufend: Name des Servers, Version, freigegebene Ordner, Lesestand und ob ein Update ankam. Ein Protokoll davon bleibt auf dem Server. Ansehen:',
       log: {
         windows: '& "$env:ProgramFiles\\{productName}\\File Server\\file-server.exe" log',
         macos: 'sudo file-server log',
@@ -182,6 +182,17 @@ export const fileServer: typeof en.fileServer = {
     version: 'Version {version}',
     disconnect: 'Trennen',
     disconnectNamed: '{name} trennen',
+  },
+  update: {
+    current: 'Version {version}, aktuell',
+    coming: 'Version {version} wird gerade geladen. Der Server startet dafür nur das Programm kurz neu.',
+    stuck: 'Version {version} kam auf dem Server noch nicht an. Die bisherige arbeitet weiter, und das Programm versucht es von selbst wieder.',
+    notReached: 'Bleibt es dabei, muss Ihre Firewall ausgehend Port 443 zu {host} erlauben.',
+    changedOnTheWay: 'Die Datei kam verändert an und wurde verworfen. Prüft Ihre Firewall Downloads, nehmen Sie diesen aus.',
+    notStarted: 'Bleibt es dabei, prüfen Sie am Server, ob genug Platz frei ist und der Virenscanner das Programm sperrt.',
+    failed: 'Version {version} lief auf dem Server nicht, darum arbeitet die bisherige weiter. Sie müssen nichts tun: Das Programm versucht es in einer Woche noch einmal, eine neuere Version sofort.',
+    by_hand: 'Version {version} gibt es. Dieser Server holt sie nicht von selbst: Laden Sie auf einem NAS das neue Image, sonst das Programm noch einmal.',
+    download: 'Neue Version holen',
   },
   disconnect: {
     title: '{name} trennen?',

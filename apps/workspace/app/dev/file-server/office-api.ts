@@ -1,10 +1,10 @@
-import { ago, INVITATION, ARCHIVE_FOLDERS, folderToLink, linkedFolder, listing, MANY_FOLDERS, openInvitation, PLANS_PARTLY_FILED, PROJECT_FOLDERS, PROJECT_TOP, PROJECTS, serverFixture, serversFixture, SHARED_FOLDERS } from '@/features/file-server/fixtures'
+import { ago, INVITATION, ARCHIVE_FOLDERS, folderToLink, linkedFolder, listing, MANY_FOLDERS, openInvitation, PLANS_PARTLY_FILED, PROJECT_FOLDERS, PROJECT_TOP, PROJECTS, serverFixture, serversFixture, SHARED_FOLDERS, updateFixture } from '@/features/file-server/fixtures'
 import { namedLike } from '@/features/file-server/lib/named-like'
 import type { FolderLink, LinkedAtOnce } from '@/lib/file-server/folder-links'
 import { answerDocument, contentOnServer, onDay } from './project-files'
 import type { FileServersView, FileServerView, FolderToLink, KeptFile, LinkedFolder, LinkRequest } from '@/lib/file-server/wire'
 
-export const OFFICE_STATES = ['none', 'connecting', 'code-error', 'no-download', 'only-line', 'connected', 'many', 'make-error', 'read', 'away', 'signed-off', 'folder-away', 'several', 'linked', 'open-links', 'no-projects', 'link-error', 'loading', 'error'] as const
+export const OFFICE_STATES = ['none', 'connecting', 'code-error', 'no-download', 'only-line', 'connected', 'many', 'make-error', 'read', 'away', 'signed-off', 'folder-away', 'update-stuck', 'update-failed', 'update-by-hand', 'several', 'linked', 'open-links', 'no-projects', 'link-error', 'loading', 'error'] as const
 export const PROJECT_STATES = ['files', 'files-two', 'files-offer', 'files-no-server', 'files-member', 'files-away', 'files-fresh', 'details'] as const
 export const FOLDER_STATES = ['folder', 'folder-reader', 'folder-loading', 'folder-empty', 'folder-server-away', 'folder-disk-away', 'folder-not-shared', 'folder-gone', 'folder-error', 'folder-unopened', 'folder-long', 'keep-some'] as const
 export const LINK_STATES = ['invited', 'invited-refused', 'invited-unread', 'invited-failed'] as const
@@ -27,6 +27,9 @@ const serversIn = (state: State): FileServerView[] => {
   if (state === 'away') return [serverFixture({ connected: false, lastSeenAt: LAST_EVENING, links: [linkAt(0, 0)] })]
   if (state === 'signed-off') return [serverFixture({ connected: false, signedOff: true, lastSeenAt: LAST_EVENING, links: [linkAt(0, 0)] })]
   if (state === 'folder-away') return [serverFixture({ folders: [{ name: 'Projekte', saves: true, problem: null }, { name: 'Archiv', saves: false, problem: 'unreachable' }] })]
+  if (state === 'update-stuck') return [serverFixture({ update: updateFixture('stuck', { problem: 'update_failed', host: 'github.com' }) })]
+  if (state === 'update-failed') return [serverFixture({ update: updateFixture('failed') })]
+  if (state === 'update-by-hand') return [serverFixture({ platform: 'linux', update: updateFixture('by_hand') })]
   if (state === 'several') return [serverFixture(), archive]
   if (state === 'linked') return [serverFixture({ links: [linkAt(0, 0), linkAt(1, 1), linkAt(2, 2)] })]
   return [serverFixture()]

@@ -1,5 +1,5 @@
 import type { ServerEntry, ServerListing } from '@/adapters/api/file-server-client'
-import type { FileServerInstaller, FileServerInvitation, FileServerPlatform, FileServersView, FileServerView, FolderToLink, LinkedFolder, OpenInvitation } from '@/lib/file-server/wire'
+import type { FileServerInstaller, FileServerInvitation, FileServerPlatform, FileServersView, FileServerView, FolderToLink, LinkedFolder, OpenInvitation, ServerUpdate } from '@/lib/file-server/wire'
 
 const HOUR = 3_600_000
 export const ago = (hours: number): string => new Date(Date.now() - hours * HOUR).toISOString()
@@ -33,9 +33,12 @@ export const serverFixture = (more: Partial<FileServerView> = {}): FileServerVie
     { name: 'Archiv', saves: false, problem: null },
   ],
   reading: { files: 48_210, read: 31_990, withoutText: 2_204, waiting: 16_220 },
+  update: { version: VERSION, state: 'current', problem: null, host: null },
   links: [],
   ...more,
 })
+
+export const updateFixture = (state: ServerUpdate['state'], more: Partial<ServerUpdate> = {}): ServerUpdate => ({ version: '0.2.0.12', state, problem: null, host: null, ...more })
 
 export const serversFixture = (...servers: FileServerView[]): FileServersView => ({ servers, installers: INSTALLERS, containerImage: IMAGE, invitations: [] })
 

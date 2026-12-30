@@ -74,6 +74,7 @@ export async function exchangeCode(organizationId: string, codeHash: string, min
         version,
         folders,
         reading: null,
+        reportedUpdate: null,
         credentialSelector: minted.selector,
         credentialHash: minted.hash,
         connectedBy: code.createdBy,
@@ -117,9 +118,9 @@ export async function stillConnected(server: FileServer): Promise<boolean> {
   return rows.length > 0
 }
 
-export async function recordSync(server: FileServer, { version, folders, reading }: SyncRequest, now: Date): Promise<FileServer | null> {
+export async function recordSync(server: FileServer, { version, folders, reading, update }: SyncRequest, now: Date): Promise<FileServer | null> {
   const [row] = await withTenant({ organizationId: server.organizationId }, () =>
-    getDb().update(fileServers).set({ version, folders, reading, lastSeenAt: now }).where(thisConnection(server)).returning()
+    getDb().update(fileServers).set({ version, folders, reading, reportedUpdate: update, lastSeenAt: now }).where(thisConnection(server)).returning()
   )
   return row ?? null
 }

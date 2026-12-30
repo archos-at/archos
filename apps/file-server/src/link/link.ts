@@ -6,7 +6,7 @@ import { Problem, type ProblemKind } from '../config/problem.ts'
 import type { Log } from './log.ts'
 import { type Looked, lookedAt } from './record.ts'
 import { LONGEST_WAIT_MS, pause, waitBefore } from './waiting.ts'
-import { type Call, LIMITS, type Outcome, PROTOCOL } from './wire.ts'
+import { type Call, LIMITS, type Outcome, PROTOCOL, type ReportedUpdate } from './wire.ts'
 import { Refusal, Revoked, type Workspace, writtenOutcome } from './workspace.ts'
 
 const LONGEST_TRAVEL_MS = 3_000
@@ -27,6 +27,7 @@ export interface LinkOptions {
   version: string
   log: Log
   signal: AbortSignal
+  update?: () => ReportedUpdate | null
   onState?: (state: LinkState) => void
   onUpdate?: (offer: unknown) => void
   onLooked?: (looked: Looked) => void
@@ -82,6 +83,7 @@ class Link {
         workingOn: [...this.running.keys()],
         folders: await server.folders(),
         reading: server.reading(),
+        update: this.options.update?.() ?? null,
       },
       this.signal,
     )

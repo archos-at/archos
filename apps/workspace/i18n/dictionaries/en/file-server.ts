@@ -102,7 +102,7 @@ export const fileServer = {
       },
       files: 'They are never changed, moved or deleted. New files only go into folders where you allow it, and only after asking.',
       reads: 'Only the folders you choose, without the subfolders you hide. It reads the text of the files on the server and keeps it there.',
-      leaves: 'A file or its text, when somebody opens it or a question needs it. Names, size, date and checksum, when {productName} looks something up. And all along: the server’s name, version, shared folders and reading progress. A log of it stays on the server. To read it:',
+      leaves: 'A file or its text, when somebody opens it or a question needs it. Names, size, date and checksum, when {productName} looks something up. And all along: the server’s name, version, shared folders, reading progress and whether an update arrived. A log of it stays on the server. To read it:',
       log: {
         windows: '& "$env:ProgramFiles\\{productName}\\File Server\\file-server.exe" log',
         macos: 'sudo file-server log',
@@ -180,6 +180,17 @@ export const fileServer = {
     version: 'Version {version}',
     disconnect: 'Disconnect',
     disconnectNamed: 'Disconnect {name}',
+  },
+  update: {
+    current: 'Version {version}, up to date',
+    coming: 'Version {version} is being fetched. The server only restarts the program for a moment.',
+    stuck: 'Version {version} has not arrived on the server yet. The one before keeps working, and the program tries again by itself.',
+    notReached: 'If it stays like this, your firewall has to allow outgoing port 443 to {host}.',
+    changedOnTheWay: 'The file arrived changed and was thrown away. If your firewall inspects downloads, leave this one out.',
+    notStarted: 'If it stays like this, check at the server whether there is enough space and whether the virus scanner blocks the program.',
+    failed: 'Version {version} did not run on the server, so the one before keeps working. You need not do anything: the program tries it again in a week, and a later version at once.',
+    by_hand: 'Version {version} is out. This server does not fetch it by itself: pull the new image on a NAS, otherwise download the program again.',
+    download: 'Get the new version',
   },
   disconnect: {
     title: 'Disconnect {name}?',

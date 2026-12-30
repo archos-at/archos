@@ -28,6 +28,7 @@ export class FakeProgram {
   readonly updates: unknown[] = []
   folders: SharedFolder[] = [{ name: 'Projekte', saves: true, problem: null }]
   reading: SyncRequest['reading'] = null
+  update: SyncRequest['update'] = null
   token = ''
   version = '0.1.0'
   knowsFingerprints = true
@@ -63,8 +64,8 @@ export class FakeProgram {
   leave = () => this.send('DELETE', '/connection', { headers: this.asItself() })
 
   syncing(over: Partial<SyncRequest> = {}): Promise<Response> {
-    const { version, folders, reading } = this
-    const report = { protocol: 1, version, waitSeconds: 0, free: 8 - this.working.size, workingOn: [...this.working.keys()], folders, reading, ...over }
+    const { version, folders, reading, update } = this
+    const report = { protocol: 1, version, waitSeconds: 0, free: 8 - this.working.size, workingOn: [...this.working.keys()], folders, reading, update, ...over }
     return this.send('POST', '/sync', { body: JSON.stringify(report), headers: this.asItself(), signal: this.stopped.signal })
   }
 
