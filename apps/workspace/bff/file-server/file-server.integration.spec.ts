@@ -145,8 +145,9 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
     return { program, serverId }
   }
 
-  async function linked(machine?: string) {
+  async function linked(machine?: string, prepare: (program: FakeProgram) => void = () => undefined) {
     const server = await connected(machine)
+    prepare(server.program)
     await connection.linkFolder(ADMIN, projectId, { serverId: server.serverId, folder: LINDENGASSE })
     return server
   }
@@ -858,6 +859,73 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       program.folders = [{ name: 'Archiv', saves: true, problem: null }]
       await program.once({ free: 0 })
       expect(await ask()).toBe('folder_not_shared')
+    })
+
+    describe('a linked folder somebody renamed or moved', () => {
+      const RENAMED = 'Projekte/2024_017 Lindengasse 12 fertig'
+      const links = () => execute<{ project_id: string; folder: string; name: string; missing: boolean }>(sql`SELECT project_id, folder, name, missing_since IS NOT NULL AS missing FROM file_server_links WHERE organization_id = ${ORG} ORDER BY linked_at`)
+      const namesIn = async (path: string) => ((await service.browseServer(ANNA, projectId, { how: 'list', path })) as { entries: { path: string }[] }).entries.map((entry) => entry.path)
+
+      it('is followed for every project, at the address it had, and what was copied from it still knows its file', async () => {
+        const { program, serverId } = await linked()
+        const other = await newProject('Lindengasse Umbau')
+        await connection.linkFolder(ADMIN, other, { serverId, folder: LINDENGASSE })
+        await keep(ANNA, SECTION)
+        program.rename(LINDENGASSE, RENAMED)
+        recordAuditEvent.mockClear()
+        expect(await namesIn('/server/2024_017 Lindengasse')).toContain('/server/2024_017 Lindengasse/Pläne')
+        expect((await links()).map(({ folder, name }) => ({ folder, name }))).toEqual([{ folder: RENAMED, name: '2024_017 Lindengasse' }, { folder: RENAMED, name: '2024_017 Lindengasse' }])
+        expect(recordAuditEvent.mock.calls.map(([event]) => event)).toEqual([projectId, other].map((targetId) => expect.objectContaining({ action: 'file_server.folder_followed', targetId, metadata: { from: LINDENGASSE, folder: RENAMED } })))
+        const { entries } = (await service.browseServer(ANNA, projectId, { how: 'list', path: '/server/2024_017 Lindengasse/Pläne' })) as { entries: { path: string; in_project?: InProject }[] }
+        expect(entries.find(({ path }) => path === SECTION)?.in_project).toMatchObject({ newer: false })
+        expect((await keep(ANNA, SECTION)).map(({ status }) => status)).toEqual(['already_there'])
+      })
+
+      it.each([
+        ['opened', () => service.readServerFile(ANNA, projectId, SECTION).then(({ stream }) => new Response(stream).text())],
+        ['copied', () => keep(ANNA, SECTION)],
+        ['read', () => service.browseServer(ANNA, projectId, { how: 'read', paths: [SECTION] })],
+        ['searched', () => service.browseServer(ANNA, projectId, { how: 'grep', path: '/server/', pattern: 'T04' })],
+      ])('is followed into another shared folder when a file in it is %s', async (_, use) => {
+        const { program } = await linked()
+        program.folders = [...program.folders, { name: 'Archiv', saves: false, problem: null }]
+        await program.once({ free: 0 })
+        program.rename(LINDENGASSE, 'Archiv/2024/2024_017 Lindengasse')
+        await use()
+        expect(await links()).toMatchObject([{ folder: 'Archiv/2024/2024_017 Lindengasse', missing: false }])
+      })
+
+      it('is not taken for another one: a new folder of a similar name is offered to nobody', async () => {
+        const { program, serverId } = await linked()
+        program.disk.clear()
+        program.write(`${RENAMED}/Geheim.pdf`, 'nicht für dieses Projekt')
+        const folder = () => service.linkedFolders(ANNA, projectId).then(([one]) => one)
+        expect(await reasonOf(service.browseServer(ANNA, projectId, { how: 'list', path: '/server/2024_017 Lindengasse' }))).toBe('folder_gone')
+        expect(await folder()).toMatchObject({ folder: LINDENGASSE, problem: 'missing' })
+        expect((await connection.listFileServers(ADMIN)).servers[0].links).toMatchObject([{ folder: LINDENGASSE, missing: true }])
+        await refusalOf(connection.linkFolder(ANNA, projectId, { serverId, folder: RENAMED, replaces: LINDENGASSE }))
+        await connection.linkFolder(ADMIN, projectId, { serverId, folder: RENAMED, replaces: LINDENGASSE })
+        expect(await links()).toMatchObject([{ folder: RENAMED, name: '2024_017 Lindengasse', missing: false }])
+        expect(await namesIn('/server/2024_017 Lindengasse')).toEqual(['/server/2024_017 Lindengasse/Geheim.pdf'])
+      })
+
+      it('is known again by itself once it is back, and a program from before ids only says that it is gone', async () => {
+        const { program } = await linked(undefined, (one) => void (one.knowsFolders = false))
+        program.rename(LINDENGASSE, RENAMED)
+        expect(await reasonOf(service.browseServer(ANNA, projectId, { how: 'list', path: '/server/2024_017 Lindengasse' }))).toBe('folder_gone')
+        expect(await links()).toMatchObject([{ folder: LINDENGASSE, missing: true }])
+        program.rename(RENAMED, LINDENGASSE)
+        await namesIn('/server/2024_017 Lindengasse')
+        expect(await links()).toMatchObject([{ folder: LINDENGASSE, missing: false }])
+      })
+
+      it('says nothing about ids to whoever lists it', async () => {
+        await linked()
+        await execute(sql`UPDATE file_server_links SET folder_id = NULL WHERE organization_id = ${ORG}`)
+        const answer = await service.browseServer(ANNA, projectId, { how: 'list', path: '/server/2024_017 Lindengasse' })
+        expect(JSON.stringify(answer)).not.toContain('"id"')
+        expect(await execute(sql`SELECT folder_id IS NOT NULL AS known FROM file_server_links WHERE organization_id = ${ORG}`)).toEqual([{ known: true }])
+      })
     })
 
     it('refuses what the server cannot do in words', async () => {

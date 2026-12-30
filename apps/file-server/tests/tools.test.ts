@@ -57,6 +57,32 @@ describe('list', () => {
     expect((await call('list', { folder: 'Projekte/Lindengasse', path: 'Pläne' })).entries).toMatchObject([{ path: 'Pläne/Alt', files: 1 }, { path: 'Pläne/a.pdf' }])
   })
 
+  it('knows a folder by its id after it was renamed and moved, and never takes a new one for it', async () => {
+    const { projects, call } = office()
+    put(projects, { 'Lindengasse/a.pdf': 'a', 'Archiv/2024/Mühlgasse/b.pdf': 'b' })
+    const { id, entries } = await call('list', { folder: 'Projekte', with_ids: true })
+    const known = entries.find((entry) => entry.path === 'Lindengasse')?.id
+    expect(known).toMatch(/^[0-9a-f]{32}$/)
+    expect(new Set([id, ...entries.map((entry) => entry.id)]).size).toBe(3)
+    expect((await call('list', { folder: 'Projekte/Lindengasse', with_ids: true })).id).toBe(known)
+    expect(JSON.stringify(await call('list', { folder: 'Projekte' }))).not.toContain('"id"')
+
+    renameSync(path.join(projects, 'Lindengasse'), path.join(projects, 'Archiv/2024/Lindengasse 12'))
+    put(projects, { 'Lindengasse/c.pdf': 'c' })
+    expect(await call('list', { folder: 'Projekte', id: known, depth: 5 })).toMatchObject({ entries: [{ path: 'Archiv/2024/Lindengasse 12', kind: 'folder', id: known }], total: 1, complete: true })
+    expect((await call('list', { folder: 'Projekte', id: known, depth: 2 })).entries).toEqual([])
+    rmSync(path.join(projects, 'Archiv/2024/Lindengasse 12'), { recursive: true })
+    expect(await call('list', { folder: 'Projekte', id: known, depth: 5 })).toMatchObject({ entries: [], total: 0, complete: true })
+  })
+
+  it('does not find a hidden folder by its id', async () => {
+    const { projects, call } = office()
+    put(projects, { 'Lindengasse/a.pdf': 'a' })
+    const known = (await call('list', { folder: 'Projekte/Lindengasse', with_ids: true })).id
+    renameSync(path.join(projects, 'Lindengasse'), path.join(projects, '@eaDir'))
+    expect((await call('list', { folder: 'Projekte', id: known, depth: 5 })).entries).toEqual([])
+  })
+
   it('narrows to files, newest first, page by page', async () => {
     const { projects, call } = office()
     put(projects, { 'P/Protokoll 1.pdf': '1', 'P/x/Protokoll 2.pdf': '2' }, '2026-03-01T12:00:00Z')

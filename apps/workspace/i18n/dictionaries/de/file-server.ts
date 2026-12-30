@@ -346,6 +346,9 @@ export const fileServer: typeof en.fileServer = {
     awayFacts: '{name}, zuletzt erreichbar {since}',
     awayHint: 'Kopien im Projekt sind weiter da. Die anderen Dateien sind von selbst wieder hier, sobald er antwortet.',
     awayShort: 'Server gerade nicht erreichbar',
+    missingShort: 'am Server nicht mehr gefunden',
+    find: 'Ordner wählen',
+    nowCalled: 'am Server jetzt „{name}“',
     unlink: 'Aus dem Projekt nehmen',
     unlinkTitle: '{name} aus dem Projekt nehmen?',
     unlinkBody: 'Auf dem Server bleibt alles, wie es ist. Im Projekt kann dann niemand mehr in den Ordner sehen. Kopien im Projekt und Zitate in Chats bleiben.',
@@ -362,6 +365,8 @@ export const fileServer: typeof en.fileServer = {
     question: 'Suche auf dem Büroserver nach „{query}“.',
   },
   linking: {
+    findTitle: 'Wo liegt „{name}“ jetzt?',
+    findDescription: 'Umbenannte und verschobene Ordner findet {productName} selbst wieder, diesen aber nicht. Wählen Sie den Ordner, der es jetzt ist. Verweise auf seine Dateien bleiben bestehen.',
     title: 'Welcher Ordner gehört zu „{project}“?',
     description: 'Alle im Projekt können dann hineinsehen.',
     server: 'Server',

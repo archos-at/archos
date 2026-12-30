@@ -344,6 +344,9 @@ export const fileServer = {
     awayFacts: '{name}, last reachable {since}',
     awayHint: 'Copies in the project are still there. The other files come back by themselves as soon as it answers.',
     awayShort: 'Server not reachable just now',
+    missingShort: 'not found on the server any more',
+    find: 'Choose folder',
+    nowCalled: 'now “{name}” on the server',
     unlink: 'Take out of the project',
     unlinkTitle: 'Take {name} out of the project?',
     unlinkBody: 'Everything stays as it is on the server. Nobody in the project can look into the folder then. Copies in the project and quotes in chats stay.',
@@ -360,6 +363,8 @@ export const fileServer = {
     question: 'Search the office server for “{query}”.',
   },
   linking: {
+    findTitle: 'Where is “{name}” now?',
+    findDescription: '{productName} follows a renamed or moved folder by itself, but could not find this one. Choose the folder it is now. Links to its files stay as they are.',
     title: 'Which folder belongs to “{project}”?',
     description: 'Everyone in the project can then look into it.',
     server: 'Server',

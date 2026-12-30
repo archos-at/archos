@@ -25,7 +25,7 @@ describe('the suggestion', () => {
     const suggested = (scores: number[], links: Parameters<typeof withLinks>[1] = []) =>
       withLinks(scores.map((score, at) => folder(`${at}`, { likely: [likely('a', score)] })), links).map((one) => suggestedProject(one)?.id ?? null)
     expect(suggested([0.9])).toEqual(['a'])
-    expect(suggested([0.9], [{ folder: 'L', projectId: 'a', projectName: 'A' }])).toEqual([null])
+    expect(suggested([0.9], [{ folder: 'L', projectId: 'a', projectName: 'A', missing: false }])).toEqual([null])
     expect(suggested([0.9, 0.9])).toEqual([null, null])
     expect(suggested([0.8, 0.9])).toEqual([null, 'a'])
   })
@@ -81,7 +81,7 @@ describe('the views', () => {
   })
 
   it('follow the links as they are now, not as the listing came', () => {
-    const now = withLinks([linked, suggested], [{ folder: suggested.folder, projectId: 's', projectName: 'S' }])
+    const now = withLinks([linked, suggested], [{ folder: suggested.folder, projectId: 's', projectName: 'S', missing: false }])
     expect(now.map(({ linkedTo }) => linkedTo)).toEqual([[], [{ projectId: 's', projectName: 'S' }]])
   })
 

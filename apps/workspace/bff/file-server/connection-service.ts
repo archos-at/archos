@@ -19,13 +19,14 @@ import { likelyProjects, type NamedProject } from './likely-project'
 import { deleteLink, insertLinks, linksOfOffice, linksOfProject, type OfficeLink } from './link-repository'
 import { callTopic, serverTopic, tellOffice, wake } from './live'
 import { folded, joined, lastNameOf, parentOf, spelled, stepsOf } from './mount'
+import { moveLinks } from './moved-folder-repository'
 import { linkedFolderOf, mountedIn, requireFileServer, shareOf } from './reach'
 import { lookSoon } from './recognise'
 import { carriesProjectNumber, isYear, sortsProjects } from './project-folders'
 import { currentOffer, openInstaller, withCodeInName } from './release'
 import { deleteLinkToConnect, deleteServer, findServer, insertCode, isConnected, listServers, openLinks } from './server-repository'
 import { outageOver } from './standing-notices'
-import { FILE_SERVER_LIMITS, fileServerParams, invitationParams, type CodeRequest, type FileServerCode, type FileServersView, type FileServerView, type FoldersToLink, type FolderToLink, type LinkedFolder, type LinkRequest, type OpenInvitation } from './wire'
+import { FILE_SERVER_LIMITS, fileServerParams, invitationParams, type CodeRequest, type FileServerCode, type FileServersView, type FileServerView, type FoldersToLink, type FolderToLink, type LinkedFolder, type LinkFolderRequest, type LinkRequest, type OpenInvitation } from './wire'
 
 const LISTING_MS = 40_000
 
@@ -65,7 +66,7 @@ function serverView(server: FileServer, links: readonly OfficeLink[], now: Date)
     lastSeenAt: lastSeenAt.toISOString(),
     folders,
     reading,
-    links: links.filter(({ serverId }) => serverId === id).map(({ folder, project }) => ({ projectId: project.id, projectName: project.name, folder })),
+    links: links.filter(({ serverId }) => serverId === id).map(({ folder, project, missing }) => ({ projectId: project.id, projectName: project.name, folder, missing })),
   }
 }
 
@@ -230,9 +231,10 @@ async function requireLinking(session: AuthorizedSession, projectId: string): Pr
 
 const foldersOf = async ({ organizationId }: AuthorizedSession, projectId: string): Promise<LinkedFolder[]> => (await mountedIn(organizationId, projectId)).map((mounted) => linkedFolderOf(mounted))
 
-async function requireThere(session: AuthorizedSession, server: FileServer, folder: string, signal?: AbortSignal): Promise<void> {
+async function requireThere(session: AuthorizedSession, server: FileServer, folder: string, signal?: AbortSignal): Promise<string | null> {
   try {
-    await ask(session, server, { tool: 'list', arguments: { folder, limit: 1 }, timeoutMs: LISTING_MS }, signal)
+    const { result } = await ask(session, server, { tool: 'list', arguments: { folder, limit: 1, with_ids: true }, timeoutMs: LISTING_MS }, signal)
+    return result.id ?? null
   } catch (error) {
     throw error instanceof NotFoundError ? folderGone(server.name, folder) : error
   }
@@ -257,35 +259,36 @@ async function changedLinks(session: AuthorizedSession, action: 'file_server.fol
   }
 }
 
-export async function linkFolder(session: AuthorizedSession, projectId: string, { serverId, folder: asked }: LinkRequest, request?: Request): Promise<LinkedFolder[]> {
+export async function linkFolder(session: AuthorizedSession, projectId: string, { serverId, folder: asked, replaces }: LinkFolderRequest, request?: Request): Promise<LinkedFolder[]> {
   await requireLinking(session, projectId)
   const server = await requireServerOf(session, serverId)
   const { folder } = placeOnServer(server, asked)
   const linked = await linksOfProject(session.organizationId, projectId)
   if (!linked.some((link) => link.server.id === serverId && spelled(link.folder) === spelled(folder))) {
-    await requireThere(session, server, folder, request?.signal)
-    const made = await insertLinks(session.organizationId, serverId, [{ projectId, folder }], session.userId)
+    const folderId = await requireThere(session, server, folder, request?.signal)
+    const lost = linked.find((link) => link.server.id === serverId && link.folder === replaces && link.missingSince !== null)
+    if (lost) await moveLinks(server, { from: lost.folder, to: folder, folderId, projectId })
+    const made = lost ? [{ projectId, folder }] : await insertLinks(session.organizationId, serverId, [{ projectId, folder, folderId }], session.userId)
     await changedLinks(session, 'file_server.folder_linked', serverId, made, request)
   }
   return foldersOf(session, projectId)
 }
 
-async function foldersListedIn(parent: string, folders: readonly string[], session: AuthorizedSession, server: FileServer, signal: AbortSignal): Promise<ReadonlySet<string>> {
-  if (parent === '') return new Set(folders.map(spelled))
-  const { result } = await ask(session, server, { tool: 'list', arguments: { folder: parent, limit: FILE_SERVER_LIMITS.rows }, timeoutMs: LISTING_MS }, signal)
-  const listed = new Set(result.entries.filter(({ kind }) => kind === 'folder').map(({ path }) => spelled(joined(parent, path))))
+async function foldersListedIn(parent: string, folders: readonly string[], session: AuthorizedSession, server: FileServer, signal: AbortSignal): Promise<ReadonlyMap<string, string | null>> {
+  if (parent === '') return new Map(folders.map((folder) => [spelled(folder), null]))
+  const { result } = await ask(session, server, { tool: 'list', arguments: { folder: parent, limit: FILE_SERVER_LIMITS.rows, with_ids: true }, timeoutMs: LISTING_MS }, signal)
+  const listed = new Map(result.entries.filter(({ kind }) => kind === 'folder').map(({ path, id }) => [spelled(joined(parent, path)), id ?? null]))
   if (result.complete) return listed
-  const isThere = async (folder: string): Promise<string[]> => {
+  const isThere = async (folder: string): Promise<[string, string | null][]> => {
     try {
-      await requireThere(session, server, folder, signal)
-      return [spelled(folder)]
+      return [[spelled(folder), await requireThere(session, server, folder, signal)]]
     } catch (error) {
       if (error instanceof NotFoundError) return []
       throw error
     }
   }
   const beyond = await Promise.all(folders.filter((folder) => !listed.has(spelled(folder))).map(isThere))
-  return new Set([...listed, ...beyond.flat()])
+  return new Map([...listed, ...beyond.flat()])
 }
 
 export async function linkFolders(session: AuthorizedSession, serverId: string, asked: readonly FolderLink[], request: Request): Promise<LinkedAtOnce> {
@@ -303,13 +306,14 @@ export async function linkFolders(session: AuthorizedSession, serverId: string, 
       failed.push({ ...link, reason: reasonOf(error) })
     }
   }
-  const there: typeof placed = []
+  const there: ((typeof placed)[number] & { folderId: string | null })[] = []
   await Promise.all(
     [...Map.groupBy(placed, ({ folder }) => parentOf(folder))].map(async ([parent, inside]) => {
       try {
         const found = await foldersListedIn(parent, inside.map(({ folder }) => folder), session, server, request.signal)
         for (const one of inside) {
-          if (found.has(spelled(one.folder))) there.push(one)
+          const folderId = found.get(spelled(one.folder))
+          if (folderId !== undefined) there.push({ ...one, folderId })
           else failed.push({ ...one.link, reason: 'folder_gone' })
         }
       } catch (error) {
@@ -320,7 +324,7 @@ export async function linkFolders(session: AuthorizedSession, serverId: string, 
   )
   const placeKey = (projectId: string, folder: string): string => JSON.stringify([projectId, spelled(folder)])
   const already = new Set((await linksOfOffice(session.organizationId)).filter((link) => link.serverId === serverId).map(({ project, folder }) => placeKey(project.id, folder)))
-  const fresh = there.map(({ link, folder }) => ({ projectId: link.projectId, folder })).filter(({ projectId, folder }) => !already.has(placeKey(projectId, folder)))
+  const fresh = there.map(({ link, folder, folderId }) => ({ projectId: link.projectId, folder, folderId })).filter(({ projectId, folder }) => !already.has(placeKey(projectId, folder)))
   const made = await insertLinks(session.organizationId, serverId, fresh, session.userId)
   await changedLinks(session, 'file_server.folder_linked', serverId, made, request)
   return { linked: there.map(({ link }) => link), failed }

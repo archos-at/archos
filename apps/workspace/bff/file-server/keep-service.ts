@@ -19,8 +19,9 @@ import { contentHashOf } from '@/lib/storage/admission'
 import { getEffectiveMaxUploadBytes } from '@/lib/storage/upload-limit'
 import { inPool } from '@/lib/utils/in-pool'
 import { maxIfcBytesFrom } from '@/shared/config/request-body-limit'
-import { ask, forgetSent } from './ask'
+import { forgetSent } from './ask'
 import { badQuestion, unknownPlace } from './errors'
+import { askIn, followingFolders } from './follow-folder'
 import { keptBefore, noteSeen, pathKeyOf, recordKept, releaseHold, renewHold, takeHold } from './kept-repository'
 import { keepTopic, wake } from './live'
 import { folded, joined, lastNameOf, mountPath, parentOf, spelled, type MountPlace } from './mount'
@@ -56,10 +57,10 @@ function listingOf({ session, request, listings }: Keeping, { mounted, below }: 
   const key = JSON.stringify([mounted.name, parent])
   const known = listings.get(key)
   if (known) return known
-  const asked = ask(
+  const asked = askIn(
     session,
-    mounted.server,
-    { tool: 'list', arguments: { folder: mounted.folder, ...(parent ? { path: parent } : {}), limit: FILE_SERVER_LIMITS.rows }, timeoutMs: LISTING_MS },
+    mounted,
+    { tool: 'list', arguments: { ...(parent ? { path: parent } : {}), limit: FILE_SERVER_LIMITS.rows }, timeoutMs: LISTING_MS },
     request.signal
   )
     .then(({ result }) => result.entries)
@@ -247,8 +248,10 @@ async function keepOne(keeping: Keeping, mounted: readonly Mounted[], path: stri
 
 export async function keepServerFiles(session: AuthorizedSession, projectId: string, { paths, folderId = null, documentId = null, sameName }: KeepRequest, request: Request): Promise<KeptFiles> {
   if (documentId && paths.length > 1) throw badQuestion('One document has one next version: send `documentId` with a single path.')
-  const mounted = await requireMounted(session, projectId)
-  await requireFolderWrite(session, projectId, [folderId])
-  const keeping: Keeping = { session, projectId, folderId, documentId, sameName, request, listings: new Map() }
-  return { files: await inPool([...new Set(paths)], AT_ONCE, (path) => keepOne(keeping, mounted, path)) }
+  const { result: files } = await followingFolders(session, projectId, async (mounted) => {
+    await requireFolderWrite(session, projectId, [folderId])
+    const keeping: Keeping = { session, projectId, folderId, documentId, sameName, request, listings: new Map() }
+    return inPool([...new Set(paths)], AT_ONCE, (path) => keepOne(keeping, mounted, path))
+  })
+  return { files }
 }
