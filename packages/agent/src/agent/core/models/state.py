@@ -48,6 +48,7 @@ class ResearchAgentState(BaseModel):
     answer_meta: dict[str, Any] | None = None
     verified_sources: list[dict[str, Any]] | None = None
     read_sources: list[dict[str, Any]] | None = None
+    files_not_read: list[dict[str, Any]] | None = None
     retrieval_ledger: list[dict[str, Any]] | None = None
     quote_stamps: list[dict[str, Any]] | None = None
     skills_activated: list[str] | None = None

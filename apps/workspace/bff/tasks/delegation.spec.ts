@@ -544,7 +544,7 @@ describe('nothing is handed over from a conversation that drew on a restricted f
 
     expect(error).toBeInstanceOf(ConversationConfinedError)
     expect((error as ConversationConfinedError).action).toBe('task')
-    expect((error as ConversationConfinedError).message).toContain('cannot create a task')
+    expect((error as ConversationConfinedError).message).toContain('cannot create an automation')
     expect(repository.insertDefinition).not.toHaveBeenCalled()
     expect(repository.insertDefinitionWithRun).not.toHaveBeenCalled()
   })

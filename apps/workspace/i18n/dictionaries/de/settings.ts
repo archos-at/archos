@@ -30,8 +30,8 @@ export const settings: typeof en.settings = {
       about: 'Projekt',
       sections: 'Bereiche',
       name: 'Name',
-      briefing: 'Briefing',
-      briefingEmpty: 'Noch keines',
+      briefing: 'Steckbrief',
+      briefingEmpty: 'Noch keiner',
       openSetup: 'Einrichtung fortsetzen',
       unreadable: 'Nicht geladen',
       activity: {

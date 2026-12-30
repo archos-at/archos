@@ -95,6 +95,7 @@ export function useAgentResponseController({
   lookupFoundNothing,
   restsOnRecords,
   citationsRemoved,
+  filesNotRead,
   readSources,
   researchTruncated,
   truncationReason,
@@ -356,6 +357,7 @@ export function useAgentResponseController({
     Boolean(researchTruncated) ||
     (degradedReasons?.length ?? 0) > 0 ||
     (citationsRemoved?.count ?? 0) > 0 ||
+    (filesNotRead?.length ?? 0) > 0 ||
     hasRenderableReadSources
 
   const diagramFilingTarget = useMemo(
@@ -599,6 +601,7 @@ export function useAgentResponseController({
     lookupFoundNothing: lookupFoundNothing && !proposesModelChange(cards),
     restsOnRecords,
     citationsRemoved,
+    filesNotRead,
     readSources,
     researchTruncated,
     truncationReason,

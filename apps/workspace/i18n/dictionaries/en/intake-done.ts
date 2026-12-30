@@ -1,6 +1,6 @@
 export const intakeDone = {
   title: 'The setup is finished.',
-  lead: 'The confirmed values are now in the project details. From now on you can ask about your documents.',
+  lead: 'The confirmed values are now in the project profile. From now on you can ask about your documents.',
   sheet: {
     label: 'The project at a glance',
     section: 'Section',

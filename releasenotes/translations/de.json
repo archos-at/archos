@@ -1304,6 +1304,10 @@
     "de": "Ein Ordner, dessen Name mit und ohne Umlaut geschrieben wird, z. B. Pläne und Plaene, wird jetzt samt allen Dateien aufgelistet und durchsucht."
   },
   {
+    "en": "A folder that cannot be found any more now says so on its tile, and an administrator shows with one choice where it is now.",
+    "de": "Ein Ordner, der nicht mehr gefunden werden kann, weist jetzt auf seiner Kachel darauf hin. Administratoren können mit einer Auswahl anzeigen, wo er sich jetzt befindet."
+  },
+  {
     "en": "A folder that holds subfolders you cannot read can only be moved by an organization admin, and a demoted admin loses access to the folders shortly after the change. Review requests go only to people who may read the folder, and the projects overview counts only the documents you may read.",
     "de": "Ein Ordner mit Unterordnern, die Sie nicht lesen dürfen, kann nur ein Administrator der Organisation verschieben, und wer herabgestuft wird, verliert den Zugriff auf die Ordner kurz nach der Änderung. Prüfanfragen gehen nur an Personen, die den Ordner lesen dürfen, und die Projektübersicht zählt nur die Dokumente, die Sie lesen dürfen."
   },
@@ -12542,6 +12546,10 @@
   {
     "en": "When signing in to a connector does not work, the page now says why, for example that the client ID or the secret is wrong. If you said no there by mistake, you can go back and say yes.",
     "de": "Wenn die Anmeldung bei einem Connector nicht funktioniert, wird auf der Seite jetzt der Grund angezeigt, zum Beispiel, dass die Client-ID oder das Secret falsch ist. Wenn Sie dort versehentlich Nein ausgewählt haben, können Sie zurückgehen und Ja auswählen."
+  },
+  {
+    "en": "When somebody renames or moves a linked folder on your office server, the project finds it again by itself, and links in earlier chats and the origin of copied files keep working.",
+    "de": "Wenn jemand einen verknüpften Ordner auf Ihrem Büroserver umbenennt oder verschiebt, findet das Projekt ihn automatisch wieder. Links in früheren Chats funktionieren weiterhin und der Ursprung kopierter Dateien bleibt erhalten."
   },
   {
     "en": "When someone starts a meeting, ends it or marks who is present, every other screen on the meeting's sheets now follows at once, and so does a screen that comes back from sleep. A guest marked present hides the office-only Anmerkungen there too.",

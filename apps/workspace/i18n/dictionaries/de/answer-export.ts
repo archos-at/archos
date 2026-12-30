@@ -51,7 +51,7 @@ export const answerExport: typeof en.answerExport = {
   liveCard:
     'Diese Karte liest das Modell des Projekts live — ein Dokument kann die gezeigten Werte nicht mitführen. Öffnen Sie die Antwort in {productName}, um sie zu sehen.',
   cardTypes: {
-    project_profile_patch: 'Vorgeschlagene Änderung am Projektkontext',
+    project_profile_patch: 'Vorgeschlagene Änderung am Steckbrief',
     memory_proposal: 'Vorgeschlagener Merkposten',
     operation_proposal: 'Vorgeschlagene Aktion',
     building_section: 'Gebäudeschnitt',

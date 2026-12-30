@@ -296,7 +296,7 @@ describe('ChatArea — the live derivation', () => {
     use(turnState([question(), run], false))
     rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
 
-    expect(settleNote(container)).toContain('Task created')
+    expect(settleNote(container)).toContain('Automation created')
     expect(settleNote(container)).not.toContain('Answer ready')
   })
 

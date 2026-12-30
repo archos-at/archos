@@ -6,6 +6,9 @@ from collections import OrderedDict
 from dataclasses import dataclass
 
 from agent import project_context
+from agent.common.file_access import note_opened
+from agent.common.file_access import note_unopened
+from agent.common.file_access import noting_unopened
 from agent.common.stored_file import MISSING_FILE_MESSAGE
 from agent.common.stored_file import UNCHECKED_REASONS
 from agent.common.stored_file import StoredFile
@@ -88,8 +91,10 @@ async def load_site(document: str, building_layers: tuple[str, ...] = ()) -> Loa
     except SiteUnavailableError as exc:
         return str(exc)
     except TimeoutError:
+        note_unopened(resolved.file_name, "read_failed")
         return f"'{resolved.file_name}' takes too long to read; ask for an extract of the area in question."
     note_collections_read([resolved.collection])
+    note_opened(resolved.file_name)
     return LoadedSite(resolved.file_name, site)
 
 
@@ -114,10 +119,11 @@ def _site(
 
 
 def _parse(stored: StoredFile, cache_key: _CacheKey, file_name: str, building_layers: tuple[str, ...]) -> Site:
-    data = _read(stored)
+    data = _read(stored, file_name)
     try:
         site = build_site(read_dxf(data), building_layers)
     except UnreadableDrawingError as exc:
+        note_unopened(file_name, "unread")
         raise SiteUnavailableError(f"'{file_name}' could not be read as DXF. Ask for it to be exported again.") from exc
     _remember(cache_key, site, len(data))
     return site
@@ -161,14 +167,16 @@ def _locate(
     version: VersionSelector | None = None,
 ) -> StoredFile:
     try:
-        return locate_stored_file(collection, file_name, headers, document_id=document_id, version=version)
+        with noting_unopened(file_name):
+            return locate_stored_file(collection, file_name, headers, document_id=document_id, version=version)
     except StoredFileUnavailable as exc:
         raise SiteUnavailableError(_REASONS[exc.reason].format(name=file_name)) from exc
 
 
-def _read(stored: StoredFile) -> bytes:
+def _read(stored: StoredFile, file_name: str) -> bytes:
     try:
-        return read_stored_file(stored, MAX_DXF_BYTES)
+        with noting_unopened(file_name):
+            return read_stored_file(stored, MAX_DXF_BYTES)
     except StoredFileUnavailable as exc:
         raise SiteUnavailableError(_REASONS[exc.reason]) from exc
 

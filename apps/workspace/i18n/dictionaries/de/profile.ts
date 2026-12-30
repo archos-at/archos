@@ -146,7 +146,7 @@ export const profile: typeof en.profile = {
       documents: 'Dokumente lesen, hochladen, ablegen und teilen',
       shares: 'Fassungen zur Freigabe einreichen und freigeben',
       annotations: 'Anmerkungen lesen und schreiben',
-      tasks: 'Aufgaben anlegen und bearbeiten',
+      tasks: 'Automatisierungen anlegen und bearbeiten',
       inbox: 'Ihr Postfach lesen und abarbeiten',
     },
     stays: {

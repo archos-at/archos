@@ -12,6 +12,8 @@ from functools import partial
 from agent.common import bff_http
 from agent.common import file_service
 from agent.common.drawn_document import DrawDocument
+from agent.common.file_access import note_opened
+from agent.common.file_access import note_unopened
 from agent.common.files_contract import PageWords
 from agent.common.image_view_budget import ViewKind
 from agent.common.image_view_budget import note_region_viewed
@@ -227,6 +229,7 @@ async def _read(stored: StoredFile, timeout: float, what: str) -> bytes | None:
     try:
         return await _off_loop(timeout, partial(read_stored_file, stored, MAX_STORED_BYTES, timeout=timeout))
     except Exception as e:  # noqa: BLE001 - fail-open contract
+        note_unopened(what, e.reason if isinstance(e, StoredFileUnavailable) else "read_failed")
         logger.warning("look: the file service gave no bytes of %s: %s", what, e)
         return None
 
@@ -306,6 +309,7 @@ async def _located(
     try:
         return await locate(collection, file_name, document_id=document_id, version=version)
     except StoredFileUnavailable as refused:
+        note_unopened(file_name, refused.reason)
         return f"[{tool}] {told_refusal_message(file_name, version, refused.reason)}"
 
 
@@ -346,7 +350,9 @@ async def _uploaded_image(
     describe = partial(_image_text, file_name, collection)
     result = await _raster_view(image_bytes, region, limits, describe, f"the image '{file_name}'", tool)
     if not isinstance(result, View):
+        note_unopened(file_name, "unread")
         return result
+    note_opened(file_name)
     return replace(result, version_id=stored.version_id, version=SourceVersion.of(stored.served))
 
 
@@ -369,6 +375,7 @@ async def _page(
         logger.warning("look: no picture of %s page %d: %s", file_name, page_number, pictured)
         if isinstance(pictured, file_service.FileServiceRefusedError) and pictured.no_such_file:
             return f"[{tool}] '{file_name}' has no page {page_number} to show."
+        note_unopened(file_name, "read_failed")
         return (
             f"[{tool}] Could not fetch the picture of page {page_number} of '{file_name}' from the file "
             "service; try again shortly."
@@ -423,6 +430,7 @@ async def _stored_page(
         result = await _pdf_view(drawn.pdf, page_number, region, limits, drawn.what, tool)
     if isinstance(result, View):
         note_collections_read([collection])
+        note_opened(file_name)
         version_id = shown.id if shown is not None else stored.version_id
         return replace(result, version_id=version_id, version=shown)
     return result

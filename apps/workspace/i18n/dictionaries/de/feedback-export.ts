@@ -61,7 +61,7 @@ export const feedbackExport: typeof en.feedbackExport = {
     project_id: { label: 'Projekt-ID', description: 'Projektkennung.' },
     bundesland: {
       label: 'Bundesland',
-      description: 'Bundesland aus dem Projektprofil (Schlüssel, z. B. „tirol“); leer, wenn das Profil keines nennt.',
+      description: 'Bundesland aus dem Steckbrief (Schlüssel, z. B. „tirol“); leer, wenn dort keines steht.',
     },
     conversation_title: {
       label: 'Chat',

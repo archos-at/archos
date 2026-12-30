@@ -50,13 +50,13 @@ export const nav = {
     referenzen: 'Similar projects',
     skills: 'Skills',
     jobs: 'Jobs',
-    tasks: 'Tasks',
+    tasks: 'Automations',
     officeShelf: 'Office library',
     baseKnowledge: 'Standards & guidelines',
     search: 'Search',
     connectors: 'My connectors',
     settings: 'Project settings',
-    intake: 'Project brief',
+    intake: 'Project profile',
     setup: 'Setup',
   },
   sectionGroups: {
@@ -69,8 +69,8 @@ export const nav = {
     knowledge: 'What the knowledge base currently contains.',
     settings: 'Where this project stands, and how it is set up.',
     intake:
-      'About 2 minutes. {productName} uses this brief to work on your building and to show which OIB guidelines apply.',
-    setup: 'File your documents, {productName} reads them, you ask. Check the project details whenever you like.',
+      'About 2 minutes. {productName} uses this project profile to work on your building and to show which OIB guidelines apply.',
+    setup: 'File your documents, {productName} reads them, you ask. Check the project profile whenever you like.',
   },
   subpages: {
     'files/all': {
@@ -104,7 +104,7 @@ export const nav = {
     help: 'Back to help',
   },
   tabTitle: {
-    intake: 'Project brief',
+    intake: 'Project profile',
     setup: 'Setup',
     researchProgress: '{percent}% · {label} — {productName}',
     researchActive: '⏳ {label} — {productName}',

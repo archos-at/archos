@@ -641,7 +641,7 @@ export const collaboration: typeof en.collaboration = {
         title: '{productName} hat „{subject}“ erledigt',
         body: 'Öffnen Sie den Eintrag, um das Ergebnis zu sehen.',
         variants: {
-          not_filed: { body: 'Das Ergebnis konnte nicht als Dokument abgelegt werden. Sie finden es im Verlauf der Aufgabe.' },
+          not_filed: { body: 'Das Ergebnis konnte nicht als Dokument abgelegt werden. Sie finden es im Verlauf der Automatisierung.' },
         },
       },
       mailImportCompleted: {
@@ -755,7 +755,7 @@ export const collaboration: typeof en.collaboration = {
           create_folder: { title: '{productName} schlägt einen neuen Ordner vor' },
           assign: { title: '{productName} schlägt eine Zuweisung vor' },
           memory: { title: '{productName} möchte sich eine Notiz merken' },
-          project_profile: { title: '{productName} schlägt eine Änderung am Projektkontext vor' },
+          project_profile: { title: '{productName} schlägt eine Änderung am Steckbrief vor' },
           operation: {
             title: '{productName} schlägt eine Aktion vor',
             body: 'Sie entscheiden, ob sie ausgeführt wird. Bis dahin ändert sich nichts.',

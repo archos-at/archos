@@ -175,9 +175,9 @@ describe('every operation and variant an agent can call', () => {
 })
 
 describe('a workspace step says what it does', () => {
-  test('a memory note reads as a note, a task as a task', () => {
+  test('a memory note reads as a note, a task as an automation', () => {
     expect(workPartsText(workParts(tDe, call('memory-note-create')))).toBe('Speichert eine Notiz')
-    expect(workPartsText(workParts(tDe, call('task-delegate')))).toBe('Legt eine Aufgabe an')
+    expect(workPartsText(workParts(tDe, call('task-delegate')))).toBe('Legt eine Automatisierung an')
     expect(workPartsText(workParts(tEn, call('annotation-list')))).toBe('Reads the annotations')
     expect(workPartsText(workParts(tEn, call('issue-get')))).toBe('Reads the annotations')
     expect(workPartsText(workParts(tDe, call('memory-get')))).toBe('Liest die Notizen')
@@ -204,7 +204,7 @@ describe('a workspace step says what it does', () => {
       kind: 'action',
       action: call('task-delegate', 'running'),
     }
-    expect(liveLine([running], tDe, '')).toBe('Legt eine Aufgabe an …')
+    expect(liveLine([running], tDe, '')).toBe('Legt eine Automatisierung an …')
   })
 
   test('a turn of one workspace step ends on what it did', () => {
@@ -300,7 +300,7 @@ describe('a step that used a connector', () => {
 
 describe('a workspace read named in a list', () => {
   test('says what it did, never the operation slug', () => {
-    expect(workspaceReadName(tDe, 'task-list')).toBe('Aufgaben gelesen')
+    expect(workspaceReadName(tDe, 'task-list')).toBe('Automatisierungen gelesen')
     expect(workspaceReadName(tEn, 'project-member-list')).toBe('Project members read')
     expect(workspaceReadName(tEn, 'no-such-route')).toBe(tEn('thinking.node.workspaceRead'))
   })

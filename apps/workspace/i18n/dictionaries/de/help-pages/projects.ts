@@ -30,7 +30,7 @@ export const projects: typeof en.helpPages.features.projects = {
     ask: 'Sag mir, was in der Einrichtung dieses Projekts noch fehlt, und trag ein, was in den Unterlagen steht.',
   },
   settings: {
-    summary: 'Name, Briefing und Status eines Projekts pflegen und ähnliche Projekte ansehen.',
+    summary: 'Name, Steckbrief und Status eines Projekts pflegen und ähnliche Projekte ansehen.',
     when: [
       'Der Bauherr hat das Vorhaben umbenannt.',
       'Ein Projekt ruht, weil die Finanzierung noch offen ist.',
@@ -38,7 +38,7 @@ export const projects: typeof en.helpPages.features.projects = {
     ],
     steps: [
       'Öffnen Sie im Projekt [[nav.sections.settings]] in der Seitenleiste.',
-      'Dort sehen Sie Name, Briefing und ähnliche Projekte und öffnen, was Sie ändern wollen.',
+      'Dort sehen Sie Name, Steckbrief und ähnliche Projekte und öffnen, was Sie ändern wollen.',
       'Wer den Status ändern darf, findet darunter [[projects.lifecycle.card.pause]] und [[projects.lifecycle.card.close]].',
     ],
   },

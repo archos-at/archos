@@ -13,6 +13,10 @@ const EVERY_FIELD: Required<Omit<MessageProvenance, 'thinkingSteps' | 'answerDur
   skillsActivated: ['pdf'],
   skillsHidden: ['xlsx'],
   citationsRemoved: { count: 1, reasons: ['fabricated'] },
+  filesNotRead: [
+    { fileName: 'Bestand.pdf', reason: 'pages', pages: 3 },
+    { fileName: 'Statik.pdf', reason: 'still_reading' },
+  ],
   researchTruncated: true,
   stopped: true,
   interrupted: true,

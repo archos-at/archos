@@ -1,0 +1,9 @@
+---
+# area: answers
+# date: 2026-12-30
+improvements:
+  - >
+    An answer, and the result of an automation, now names the files ARCHOS
+    could not open or read only in part, with the reason, such as "too large to
+    open" or "3 pages not read". You find the list in the answer details, and a
+    dot marks them when a file could not be opened.

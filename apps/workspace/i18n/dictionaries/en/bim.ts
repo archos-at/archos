@@ -8,10 +8,10 @@ export const bim = {
     revisions: 'Revisions',
     complianceNeedsProject: 'Available inside a project',
     complianceNeedsProjectDescription:
-      'Which requirements apply depends on the site and the project data. Open this model inside a project to see the values and have them judged. Structure, quantities and revisions are fully available here.',
+      'Which requirements apply depends on the site and the project profile. Open this model inside a project to see the values and have them judged. Structure, quantities and revisions are fully available here.',
   },
   ask: {
-    profile: 'Take over the project data that can be derived from the model {model} into the project data.',
+    profile: 'Take over the project data that can be derived from the model {model} into the project profile.',
     check:
       'Judge the model {model}: which requirements apply here for stairs, doors, room heights, fire resistance, U-values and sound insulation, and are they met? Name the passage for each verdict and show the elements you judged in the model.',
   },
@@ -280,7 +280,7 @@ export const bim = {
   profile: {
     title: 'Project data from the model',
     description:
-      'Derived from storey elevations and the room mix. Proposals, not measurements — the assistant applies them to the project brief only after you confirm.',
+      'Derived from storey elevations and the room mix. Proposals, not measurements — the assistant applies them to the project profile only after you confirm.',
     ask: 'Apply via the assistant',
     empty: 'No project data can be derived from this model.',
     failed: 'The project data could not be derived.',

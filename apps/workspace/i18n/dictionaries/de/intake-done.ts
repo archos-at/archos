@@ -2,7 +2,7 @@ import type { en } from '../en'
 
 export const intakeDone: typeof en.intakeDone = {
   title: 'Die Einrichtung ist abgeschlossen.',
-  lead: 'Die bestätigten Werte stehen jetzt in den Angaben zum Projekt. Zu Ihren Unterlagen können Sie ab jetzt fragen.',
+  lead: 'Die bestätigten Werte stehen jetzt im Steckbrief. Zu Ihren Unterlagen können Sie ab jetzt fragen.',
   sheet: {
     label: 'Das Projekt auf einen Blick',
     section: 'Schnitt',

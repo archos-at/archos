@@ -28,7 +28,7 @@ export const settings = {
       about: 'Project',
       sections: 'Sections',
       name: 'Name',
-      briefing: 'Briefing',
+      briefing: 'Project profile',
       briefingEmpty: 'None yet',
       openSetup: 'Continue setup',
       unreadable: 'Not loaded',

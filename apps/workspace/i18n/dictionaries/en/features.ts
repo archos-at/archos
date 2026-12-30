@@ -42,7 +42,7 @@ export const features = {
       tasks: {
         title: 'Have it done regularly',
         hint: '{productName} does this every week on its own and files the result in the project.',
-        ask: 'Turn this into a task that you do on your own every week.',
+        ask: 'Turn this into an automation that you run on your own every week.',
       },
     },
   },
@@ -116,7 +116,7 @@ export const features = {
       project: 'Project memory',
     },
     automation: {
-      tasks: 'Tasks and schedules',
+      tasks: 'Automations and schedules',
       skills: 'Write your own skills',
     },
     team: {

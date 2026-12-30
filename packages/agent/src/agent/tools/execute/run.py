@@ -11,6 +11,8 @@ from functools import partial
 from typing import Any
 
 from agent import project_context
+from agent.common.file_access import note_opened
+from agent.common.file_access import noting_unopened
 from agent.common.stored_file import TOLD_REFUSALS
 from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
@@ -155,16 +157,17 @@ async def _document_bytes(name: str, budget: int) -> tuple[str, str, bytes, str 
         raise _Refusal(NOT_FOUND.format(name=resolved.file_name), "unresolved")
     headers = _headers()
     try:
-        stored = await asyncio.to_thread(
-            locate_stored_file,
-            resolved.collection,
-            resolved.file_name,
-            headers,
-            document_id=resolved.document_id,
-            version=resolved.version,
-            for_script=True,
-        )
-        data = await asyncio.to_thread(read_stored_file, stored, min(budget, MAX_FILE_BYTES))
+        with noting_unopened(resolved.file_name):
+            stored = await asyncio.to_thread(
+                locate_stored_file,
+                resolved.collection,
+                resolved.file_name,
+                headers,
+                document_id=resolved.document_id,
+                version=resolved.version,
+                for_script=True,
+            )
+            data = await asyncio.to_thread(read_stored_file, stored, min(budget, MAX_FILE_BYTES))
     except StoredFileUnavailable as exc:
         if exc.reason == "too_large":
             raise _too_large(resolved.file_name, exc.size, budget) from exc
@@ -179,6 +182,7 @@ async def _document_bytes(name: str, budget: int) -> tuple[str, str, bytes, str 
             f"'{resolved.file_name}' could not be read for the script ({exc.reason}).", "unreadable"
         ) from exc
     note_collections_read([resolved.collection])
+    note_opened(resolved.file_name)
     return resolved.collection, resolved.file_name, data, resolved.document_id, version_tag(stored.served)
 
 
