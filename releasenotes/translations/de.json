@@ -3892,6 +3892,10 @@
     "de": "Ein geöffneter Plan zeigt Messen und Anmerkung jetzt in einer Spalte am rechten Rand, und solange eines davon aktiv ist, nennt ein kurzer Hinweis neben dem Mauszeiger den nächsten Schritt. Ein Rechtsklick auf die Seite, den Pin einer Anmerkung, den Bereich um die Seiten oder markierten Text bietet an, was dort passt, gefolgt von den Aktionen der Datei."
   },
   {
+    "en": "An open point from a chat can now be read in full, answered, handed to a colleague and closed from your inbox. Marking it done there closes the point itself, and you can undo it.",
+    "de": "Ein offener Punkt aus einem Chat kann jetzt in Ihrem Posteingang vollständig gelesen, beantwortet, an Kolleginnen und Kollegen übergeben und geschlossen werden. Wenn Sie ihn dort als erledigt markieren, wird der Punkt selbst geschlossen. Sie können dies rückgängig machen."
+  },
+  {
     "en": "An opened folder now shows its name in the top bar, so its files start higher on the screen. Tap the name to jump to any folder above it.",
     "de": "Ein geöffneter Ordner zeigt seinen Namen jetzt in der oberen Leiste an, sodass seine Dateien weiter oben auf dem Bildschirm beginnen. Tippen Sie auf den Namen, um zu einem beliebigen übergeordneten Ordner zu springen."
   },
@@ -3926,6 +3930,10 @@
   {
     "en": "An outside agent now finds the right operation for \"Grundriss messen\", \"Schnitt anschauen\" and \"Was ist neu im Projekt\", and is told plainly that no operation moves a wall in a drawing. Input errors now name the field and what to send.",
     "de": "Ein externer Agent findet jetzt die passende Aktion für „Grundriss messen“, „Schnitt anschauen“ und „Was ist neu im Projekt“ und erhält den klaren Hinweis, dass keine Aktion eine Wand in einer Zeichnung verschiebt. Eingabefehler nennen jetzt das Feld und die erforderliche Eingabe."
+  },
+  {
+    "en": "An overdue point says since when, and the start of a project tells you how many of your points are overdue.",
+    "de": "Ein überfälliger Punkt zeigt an, seit wann er überfällig ist, und beim Start eines Projekts sehen Sie, wie viele Ihrer Punkte überfällig sind."
   },
   {
     "en": "An overview now shows its parts as a table or as a mindmap, never both. A mindmap that would only repeat the table is now rare, so a mindmap no longer appears on screen only to vanish when the answer finishes.",
@@ -10448,6 +10456,10 @@
     "de": "Die Liste der kopierten Modelle weist jetzt klar darauf hin, dass nur das verknüpfte Projekt neue Versionen erhält und ältere Kopien an anderen Stellen bestehen bleiben, und verspricht Projekten, bei denen das Kopieren deaktiviert ist, keine neuen Versionen mehr."
   },
   {
+    "en": "The list of keyboard shortcuts now names the ones for replying, putting off and bringing back an inbox item.",
+    "de": "Die Liste der Tastenkombinationen nennt jetzt die Kürzel zum Antworten, Zurückstellen und Zurückholen eines Inbox-Eintrags."
+  },
+  {
     "en": "The list of names a folder upload asks about shows every file with its whole path, wraps long names instead of cutting them, and „Kopieren“ copies all the paths at once.",
     "de": "Die Liste der Namen, nach denen ein Ordner-Upload fragt, zeigt jede Datei mit ihrem ganzen Pfad, bricht lange Namen um, statt sie abzuschneiden, und „Kopieren“ kopiert alle Pfade auf einmal."
   },
@@ -13526,6 +13538,10 @@
   {
     "en": "You can cancel adding a connector while its address does not answer. Nothing stays behind, and you no longer wait half a minute.",
     "de": "Sie können das Hinzufügen eines Connectors abbrechen, solange seine Adresse nicht antwortet. Dabei bleibt nichts zurück, und Sie müssen nicht mehr eine halbe Minute warten."
+  },
+  {
+    "en": "You can correct the wording of an open point and find closed ones again under a filter of their own. Closing one brings you straight back to the list, with the option to undo.",
+    "de": "Sie können die Formulierung eines offenen Punkts korrigieren und abgeschlossene Punkte über einen eigenen Filter wiederfinden. Beim Schließen gelangen Sie direkt zurück zur Liste und können den Schritt rückgängig machen."
   },
   {
     "en": "You can dictate for up to ten minutes instead of 45 seconds, and a long dictation is written up while you speak, so the text is there moments after you stop.",
