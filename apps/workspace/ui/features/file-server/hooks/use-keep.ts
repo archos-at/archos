@@ -3,54 +3,97 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { fileIntoProject, listServerFilesBelow, type ServerEntry } from '@/adapters/api/file-server-client'
+import { askKeepPlan, fileIntoProject, type ServerEntry } from '@/adapters/api/file-server-client'
 import { documentFilesHref, undoToast, uploadConflictRow, useNameConflictPrompt, type NameConflictPrompt } from '@/features/documents'
-import { useTranslations } from '@/i18n'
+import { useNumberFormats } from '@/hooks/use-number-formats'
+import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
-import { KEEP_IN_ONE_GO, type KeptFile } from '@/lib/file-server/wire'
+import { isKeepRunWorking, type StartKeepRun } from '@/lib/file-server/keep-runs/types'
+import type { KeptFile } from '@/lib/file-server/wire'
 import { filesHref, lastStep, stepsBelowMount } from '../lib/address'
-import { byStatus, goesInSteps, keptInTurn, toldOf, whereaboutsOf, type ChosenFolder, type Filed, type Keeping } from '../lib/keeping'
+import { byStatus, COPIED_AT_ONCE, isHeavy, keptInTurn, type ChosenFolder, type Filed, type Keeping } from '../lib/keeping'
 import { takeBack } from '../lib/take-back'
+import { useCopyRuns } from './use-copy-runs'
+import { useTellCopied } from './use-tell-copied'
 
 const CHOICES = ['replace', 'keep_both'] as const
+
+export interface HeavyCopy {
+  files: number
+  bytes: number
+  alreadyThere: number
+  /** The folder on the server it is all of. */
+  folder: string | null
+  answer: (goOn: boolean) => void
+}
 
 export interface AskingKeep extends Keeping {
   conflicts: NameConflictPrompt
   /** The files a folder is being picked for. */
   choosing: readonly ServerEntry[] | null
   stopChoosing: () => void
+  heavy: HeavyCopy | null
+}
+
+interface StartedRun {
+  id: string
+  entries: ReadonlyMap<string, ServerEntry>
+  folder: string | null
 }
 
 export function useKeep(projectId: string): AskingKeep {
   const t = useTranslations(fileServerCopy)
+  const { locale } = useLocale()
+  const { count } = useNumberFormats(locale)
+  const { say, describe } = useTellCopied()
   const router = useRouter()
+  const { runs, store } = useCopyRuns(projectId)
   const [running, setRunning] = useState<ReadonlySet<string>>(() => new Set())
   const [results, setResults] = useState<ReadonlyMap<string, Filed>>(() => new Map())
+  const [started, setStarted] = useState<readonly StartedRun[]>([])
   const [choosing, setChoosing] = useState<readonly ServerEntry[] | null>(null)
+  const [heavy, setHeavy] = useState<HeavyCopy | null>(null)
   const conflicts = useNameConflictPrompt()
 
-  const whileRunning = async (paths: readonly string[], work: () => Promise<void>): Promise<void> => {
+  const whileRunning = async <T>(paths: readonly string[], work: () => Promise<T>): Promise<T> => {
     setRunning((now) => new Set([...now, ...paths]))
     try {
-      await work()
+      return await work()
     } finally {
       setRunning((now) => new Set([...now].filter((path) => !paths.includes(path))))
     }
   }
 
+  const agreed = (size: Omit<HeavyCopy, 'answer'>): Promise<boolean> =>
+    isHeavy(size)
+      ? new Promise((resolve) =>
+          setHeavy({
+            ...size,
+            answer: (goOn) => {
+              setHeavy(null)
+              resolve(goOn)
+            },
+          })
+        )
+      : Promise.resolve(true)
+
   /** A name the project already has is the person's to decide, as with an upload: once, for all of them together. */
   const file = async (paths: readonly string[], into: ChosenFolder | undefined, told: (files: readonly KeptFile[]) => void): Promise<KeptFile[]> => {
     const where = into ? { folderId: into.folderId } : {}
-    const copy = (sameName: 'ask' | (typeof CHOICES)[number]) => async (some: string[]) => (await fileIntoProject(projectId, { paths: some, sameName, ...where })).files
-    const files = await keptInTurn(paths, copy('ask'), told)
+    const copy = async (some: readonly string[], sameName: 'ask' | (typeof CHOICES)[number]): Promise<KeptFile[]> => {
+      const files = await keptInTurn(some, async (few) => (await fileIntoProject(projectId, { paths: few, sameName, ...where })).files)
+      told(files.filter(({ status }) => status !== 'name_taken'))
+      return files
+    }
+    const files = await copy(paths, 'ask')
     const taken = files.flatMap(({ path, conflict }) => (conflict ? [uploadConflictRow({ key: path, path: stepsBelowMount(path).join('/'), name: conflict.name }, conflict)] : []))
     const settled = files.filter(({ status }) => status !== 'name_taken')
     if (taken.length === 0) return settled
     const answer = await conflicts.ask({ operation: 'copy', folderName: into?.label ?? t('place.files'), rows: taken })
     for (const sameName of CHOICES) {
       const chosen = taken.filter(({ key }) => answer?.get(key) === sameName).map(({ key }) => key)
-      settled.push(...(await keptInTurn(chosen, copy(sameName), told)))
+      settled.push(...(await copy(chosen, sameName)))
     }
     return settled
   }
@@ -63,18 +106,10 @@ export function useKeep(projectId: string): AskingKeep {
     if (gone.size < files.length) toast.error(t('place.undoFailed', { count: files.length - gone.size }))
   }
 
-  const describe = (files: readonly KeptFile[], into: ChosenFolder | undefined): string | undefined => {
-    const where = whereaboutsOf(files, into?.label)
-    if (!where) return undefined
-    const alike = files.flatMap(({ sameAs }) => (sameAs ? [sameAs.name] : []))
-    return [t(`place.went.${where.at}`, where.at === 'several' ? { count: where.count } : { folder: 'folder' in where ? where.folder : '' }), t('place.serverUnchanged'), alike.length > 0 && t('place.sameAs', { count: alike.length, name: alike[0] })].filter(Boolean).join(' ')
-  }
-
   const tell = (files: readonly KeptFile[], into: ChosenFolder | undefined): void => {
-    const say = toldOf(files, (sentence, about) => t(sentence, about))
     const there = files.find(({ documentId }) => documentId !== null)
     if (!there?.documentId) {
-      toast.error(say)
+      toast.error(say(files))
       return
     }
     const { kept, new_version: updated, failed } = byStatus(files)
@@ -82,19 +117,14 @@ export function useKeep(projectId: string): AskingKeep {
     const show = { label: t('place.show'), onClick: () => router.push(href) }
     const mayUndo = kept.length > 0 && updated.length === 0
     const sayIt = failed.length > 0 ? toast.warning : toast.success
-    sayIt(say, { description: describe(files, into), ...(mayUndo ? { ...undoToast(t('place.undo'), () => undo(kept)), cancel: show } : { action: show }) })
+    sayIt(say(files), { description: describe(files, into?.label), ...(mayUndo ? { ...undoToast(t('place.undo'), () => undo(kept)), cancel: show } : { action: show }) })
   }
 
-  const copy = async (entries: readonly ServerEntry[], into?: ChosenFolder): Promise<void> => {
-    const asked = new Map(entries.map((entry) => [entry.path, entry]))
-    const steps = goesInSteps(asked.size)
+  const copyFew = async (asked: ReadonlyMap<string, ServerEntry>, into?: ChosenFolder): Promise<void> => {
     let done = 0
-    const progress = steps ? toast.loading(t('place.copying', { done, count: asked.size })) : undefined
     const told = (files: readonly KeptFile[]): void => {
-      const settled = files.filter(({ status }) => status !== 'name_taken')
-      setResults((now) => new Map([...now, ...settled.map((one) => [one.path, { file: one, size: asked.get(one.path)?.size, modified: asked.get(one.path)?.modified }] as const)]))
-      done += settled.length
-      if (steps) toast.loading(t('place.copying', { done, count: asked.size }), { id: progress })
+      setResults((now) => new Map([...now, ...files.map((one) => [one.path, { file: one, size: asked.get(one.path)?.size, modified: asked.get(one.path)?.modified }] as const)]))
+      done += files.length
     }
     try {
       const files = await file([...asked.keys()], into, told)
@@ -102,29 +132,48 @@ export function useKeep(projectId: string): AskingKeep {
     } catch {
       toast.error(t('place.keepFailed'))
     } finally {
-      if (steps) toast.dismiss(progress)
       if (done > 0) notifyDocumentsChanged()
     }
   }
 
-  const keep = (entries: readonly ServerEntry[], into?: ChosenFolder): Promise<void> => whileRunning(entries.map(({ path }) => path), () => copy(entries, into))
+  const start = async (what: Pick<StartKeepRun, 'paths' | 'folder'>, entries: ReadonlyMap<string, ServerEntry>, into?: ChosenFolder): Promise<void> => {
+    try {
+      const { id } = await store.startCopy({ ...what, sameName: 'ask', ...(into ? { folderId: into.folderId } : {}) })
+      setStarted((now) => [...now, { id, entries, folder: what.folder ?? null }])
+    } catch {
+      toast.error(t('place.keepFailed'))
+    }
+  }
+
+  const keep = async (entries: readonly ServerEntry[], into?: ChosenFolder): Promise<boolean> => {
+    const asked = new Map(entries.map((entry) => [entry.path, entry]))
+    const paths = [...asked.keys()]
+    if (paths.length > COPIED_AT_ONCE && !(await agreed({ files: paths.length, bytes: entries.reduce((sum, { size = 0 }) => sum + size, 0), alreadyThere: 0, folder: null }))) return false
+    await whileRunning(paths, () => (paths.length > COPIED_AT_ONCE ? start({ paths }, asked, into) : copyFew(asked, into)))
+    return true
+  }
 
   const keepFolder = (path: string): Promise<void> =>
     whileRunning([path], async () => {
       const name = lastStep(path)
-      const listing = await listServerFilesBelow(projectId, path).catch(() => null)
-      if (!listing) {
-        toast.error(t('place.keepFailed'))
-        return
-      }
-      if (listing.total > KEEP_IN_ONE_GO || !listing.complete) {
-        toast.error(t('place.folderTooMany', { name, count: listing.total, most: KEEP_IN_ONE_GO }))
-        return
-      }
-      const missing = listing.entries.filter(({ kind, in_project: copied }) => kind === 'file' && (!copied || copied.newer))
-      if (missing.length > 0) await keep(missing)
-      else toast.success(t(listing.total === 0 ? 'place.folderEmpty' : 'place.folderAllThere', { name }))
+      const plan = await askKeepPlan(projectId, path).catch(() => null)
+      if (!plan) toast.error(t('place.keepFailed'))
+      else if (plan.files > plan.most || !plan.complete) toast.error(t(plan.complete ? 'place.folderTooMany' : 'place.folderFarTooMany', { name, formatted: count(plan.files), most: count(plan.most) }))
+      else if (plan.files === 0) toast.success(t(plan.alreadyThere === 0 ? 'place.folderEmpty' : 'place.folderAllThere', { name }))
+      else if (await agreed({ ...plan, folder: path })) await start({ folder: path }, new Map())
     })
 
-  return { running, results, keep, keepFolder, chooseFor: setChoosing, conflicts, choosing, stopChoosing: () => setChoosing(null) }
+  const going = started.flatMap(({ id, entries, folder }) => runs.flatMap((run) => (run.id === id ? [{ run, entries, folder }] : [])))
+  const became = new Map([
+    ...results,
+    ...going.flatMap(({ run, entries }) =>
+      run.files.filter(({ status }) => status !== 'name_taken').map((one): [string, Filed] => [one.path, { file: one, size: entries.get(one.path)?.size, modified: entries.get(one.path)?.modified }])
+    ),
+  ])
+  const stillCopying = going.filter(({ run }) => isKeepRunWorking(run)).flatMap(({ run, entries, folder }) => {
+    const done = new Set(run.files.map(({ path }) => path))
+    return [...[...entries.keys()].filter((path) => !done.has(path)), ...(folder ? [folder] : [])]
+  })
+
+  return { running: new Set([...running, ...stillCopying]), results: became, keep, keepFolder, chooseFor: setChoosing, conflicts, choosing, stopChoosing: () => setChoosing(null), heavy }
 }

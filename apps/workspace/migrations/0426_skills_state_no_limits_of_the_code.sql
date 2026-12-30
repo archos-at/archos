@@ -1,4 +1,4 @@
--- 0425: the platform skills state no limit, version or list the code already defines.
+-- 0426: the platform skills state no limit, version or list the code already defines.
 -- A skill is text no compiler reads: the deck skill gave six looks a turn while the code
 -- allows twelve. What the operation, its refusal or its result says is taken out; what an
 -- agent has to know beforehand stays and is compared with the code in

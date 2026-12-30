@@ -10,6 +10,7 @@ import { runBinDocumentsSlice, runRestoreBinnedDocumentsSlice } from '@/lib/proj
 import { runPurgeBinEntriesSlice, runRestoreBinEntriesSlice } from '@/lib/projects/bin-entry-runs/job'
 import { runMoveItemsSlice, runReturnMovedItemsSlice } from '@/lib/projects/document-move-runs/job'
 import { runCopyItemsSlice, runRemoveCopiedItemsSlice } from '@/lib/projects/document-copy-runs/job'
+import { runKeepServerFilesSlice } from '@/lib/file-server/keep-runs/job'
 import { runMailImportSlice } from '@/lib/mail-import/job'
 import { runAgentWake } from '@/lib/annotations/wake-job'
 import { runAgentWakeStop } from '@/lib/annotations/wake-stop-job'
@@ -39,6 +40,7 @@ import {
   documentBinRunPayloadSchema,
   documentMoveRunPayloadSchema,
   documentCopyRunPayloadSchema,
+  keepRunPayloadSchema,
   eraseConversationsPayloadSchema,
   filingReviewPayloadSchema,
   inboxPushPayloadSchema,
@@ -149,6 +151,7 @@ export const JOB_HANDLERS: Record<BffJobKind, JobHandler> = {
   return_moved_items: handler(documentMoveRunPayloadSchema, runReturnMovedItemsSlice),
   copy_items: handler(documentCopyRunPayloadSchema, runCopyItemsSlice),
   remove_copied_items: handler(documentCopyRunPayloadSchema, runRemoveCopiedItemsSlice),
+  keep_server_files: handler(keepRunPayloadSchema, runKeepServerFilesSlice),
   bim_extract: systemHandler(bimExtractPayloadSchema, runBimExtractJob),
   model_picture: systemHandler(modelPicturePayloadSchema, runModelPictureJob),
   mail_import: mailImportHandler,

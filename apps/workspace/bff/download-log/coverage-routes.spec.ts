@@ -98,6 +98,12 @@ const ROUTES: Record<string, RouteDisposition> = {
   'projects/[id]/server-files/keep/route.ts': {
     exempt: 'files what lies on the office’s server into the project and answers names; keepHeld records each file as a download before it is filed.',
   },
+  'projects/[id]/server-files/keep-plan/route.ts': {
+    exempt: 'counts the files below a folder of the office’s server and their size; browseServer lists names there, none of a file’s bytes.',
+  },
+  'projects/[id]/server-files/keep-runs/route.ts': {
+    exempt: 'lists the names below a folder for a job to copy and answers the run; the job files through keepHeld, which records each file as a download.',
+  },
   'search/export/route.ts': {
     exempt: 'renders the documents a search finds as a Planliste (names, Plankopf facts, dates); none of a document’s bytes, and the audit event search.plan_list.exported records it.',
   },

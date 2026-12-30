@@ -1320,6 +1320,120 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
     })
   })
 
+  describe('a copy of many files, worked without anybody waiting', () => {
+    const ALL = '/server/2024_017 Lindengasse'
+    const NAMES = Array.from({ length: 45 }, (_, at) => `Blatt ${String(at).padStart(2, '0')}.pdf`)
+    let runs: typeof import('./keep-runs/service')
+
+    beforeAll(async () => {
+      runs = asRequests(await import('./keep-runs/service'), ({ organizationId, userId }, run) => withTenant({ organizationId, userId }, run))
+    })
+
+    const many = async () => {
+      const server = await linked()
+      server.program.disk.clear()
+      for (const name of NAMES) server.program.write(`${LINDENGASSE}/Pläne/${name}`, name)
+      return server
+    }
+    const slice = async (runId: string, session = ANNA) => (await import('./keep-runs/job')).runKeepServerFilesSlice(session, { runId, requester: { userId: session.userId, email: session.email } })
+    const now = (runId: string) => runs.getKeepRun(ANNA, projectId, runId, 0)
+    const toItsEnd = async (runId: string) => {
+      for (let turn = 0; turn < 10; turn += 1) if ((await slice(runId)).done) return now(runId)
+      throw new Error('the copy never ended')
+    }
+
+    it('says how much a folder holds, copies all of it, and next time only what is new', async () => {
+      const { program } = await many()
+      const plan = () => runs.keepPlanFor(ANNA, projectId, ALL)
+      expect(await plan()).toMatchObject({ files: 45, alreadyThere: 0, complete: true, bytes: NAMES.join('').length })
+      const { id, status, total } = await runs.startKeepRun(ANNA, projectId, { folder: ALL })
+      expect([status, total]).toEqual(['copying', 45])
+      expect((await slice(id)).done).toBe(false)
+      const halfway = await now(id)
+      expect(halfway).toMatchObject({ status: 'copying', left: 45 - halfway.done })
+      expect(halfway.done).toBeGreaterThan(0)
+      expect((await runs.getKeepRun(ANNA, projectId, id, halfway.done - 1)).files).toHaveLength(1)
+      expect(await toItsEnd(id)).toMatchObject({ status: 'copied', done: 45, left: 0, problem: null, counts: { kept: 45 } })
+      expect(await documentsNow()).toHaveLength(45)
+      expect((await foldersNow()).map(({ name }) => name)).toEqual(['Pläne'])
+      await execute(sql`UPDATE documents SET screening_outcome = 'clean', screened_hash = content_hash`)
+      await expect(runs.startKeepRun(ANNA, projectId, { folder: ALL })).rejects.toMatchObject({ details: { reason: 'nothing_to_copy' } })
+      program.write(`${LINDENGASSE}/Neu.pdf`, 'neu')
+      expect(await plan()).toMatchObject({ files: 1, alreadyThere: 45 })
+    })
+
+    it('waits for a server that is away, then stops with the reason, and goes on with the rest', async () => {
+      const { program, serverId } = await many()
+      const { id } = await runs.startKeepRun(ANNA, projectId, { folder: ALL })
+      await slice(id)
+      const { done } = await now(id)
+      await program.stop()
+      const seen = (ago: string) => execute(sql`UPDATE file_servers SET last_seen_at = now() - ${ago}::interval WHERE id = ${serverId}`)
+      await seen('1 hour')
+      const turn = await slice(id)
+      expect(turn).toMatchObject({ done: false, notBefore: expect.any(Date) })
+      expect(await now(id)).toMatchObject({ status: 'copying', done, problem: 'server_away' })
+      await execute(sql`UPDATE file_server_keep_runs SET away_since = now() - interval '11 minutes'`)
+      expect((await slice(id)).done).toBe(true)
+      expect(await now(id)).toMatchObject({ status: 'stopped', done, left: 45 - done, problem: 'server_away' })
+      expect((await runs.listKeepRuns(ANNA, projectId)).runs).toMatchObject([{ id, files: [], left: 45 - done }])
+      await seen('0 seconds')
+      const back = new FakeProgram(send, program.name, program.machine)
+      back.token = program.token
+      for (const [path, file] of program.disk) back.disk.set(path, file)
+      programs.push(back)
+      back.start()
+      expect(await runs.continueKeepRun(ANNA, projectId, id, {})).toMatchObject({ status: 'copying', done, problem: null })
+      expect(await toItsEnd(id)).toMatchObject({ status: 'copied', done: 45, counts: { kept: 45, failed: 0 } })
+      expect(await documentsNow()).toHaveLength(45)
+    })
+
+    it('is stopped by the person who started it and seen by nobody else', async () => {
+      await many()
+      const { id } = await runs.startKeepRun(ANNA, projectId, { folder: ALL })
+      expect((await refusalOf(runs.getKeepRun(BEN, projectId, id, 0))).status).toBe(404)
+      expect((await refusalOf(runs.stopKeepRun(BEN, projectId, id))).status).toBe(404)
+      expect((await runs.listKeepRuns(BEN, projectId)).runs).toEqual([])
+      expect(await reasonOf(runs.forgetRun(ANNA, projectId, id))).toBe('busy')
+      expect(await runs.stopKeepRun(ANNA, projectId, id)).toMatchObject({ status: 'stopped', problem: 'by_person', left: 45 })
+      expect((await slice(id)).done).toBe(true)
+      expect(await documentsNow()).toEqual([])
+      await runs.forgetRun(ANNA, projectId, id)
+      expect((await runs.listKeepRuns(ANNA, projectId)).runs).toEqual([])
+    })
+
+    it('leaves files whose name is taken to the person, and copies them as chosen', async () => {
+      const { program } = await linked()
+      program.disk.clear()
+      const paths = ['A', 'B', 'C', 'D'].map((folder) => `${ALL}/${folder}/Plan.pdf`)
+      for (const [at, folder] of ['A', 'B', 'C', 'D'].entries()) program.write(`${LINDENGASSE}/${folder}/Plan.pdf`, `Stand ${at}`)
+      await keepIn(null, paths[0])
+      const { id } = await runs.startKeepRun(ANNA, projectId, { paths: paths.slice(1), folderId: null, sameName: 'ask' })
+      expect(await toItsEnd(id)).toMatchObject({ status: 'copied', left: 0, counts: { name_taken: 3 } })
+      expect(await reasonOf(runs.continueKeepRun(ANNA, projectId, id, {}))).toBe('nothing_to_copy')
+      await runs.continueKeepRun(ANNA, projectId, id, { choices: [{ path: paths[1], choice: 'skip' }, { path: paths[2], choice: 'keep_both' }, { path: paths[3], choice: 'replace' }] })
+      expect(await toItsEnd(id)).toMatchObject({ status: 'copied', total: 2, counts: { kept: 1, new_version: 1, name_taken: 0 } })
+      expect(await documentsNow()).toHaveLength(2)
+    })
+
+    it('ends for somebody who lost the project, and copies nothing more', async () => {
+      await many()
+      const { id } = await runs.startKeepRun(ANNA, projectId, { folder: ALL })
+      access.strangers.add(ANNA.userId)
+      expect((await slice(id)).done).toBe(true)
+      access.strangers.clear()
+      expect(await now(id)).toMatchObject({ status: 'stopped', done: 0, problem: expect.any(String) })
+      expect(await documentsNow()).toEqual([])
+    })
+
+    it('takes no more than one copy may hold, and says how many there are', async () => {
+      const { program } = await linked()
+      for (let at = 0; at < 5001; at += 1) program.write(`${LINDENGASSE}/Archiv/${at}.pdf`, 'x')
+      expect(await runs.keepPlanFor(ANNA, projectId, `${ALL}/Archiv`)).toMatchObject({ files: 5001, most: 5000 })
+      expect(await reasonOf(runs.startKeepRun(ANNA, projectId, { folder: `${ALL}/Archiv` }))).toBe('too_many')
+    })
+  })
+
   describe('where a copy goes', () => {
     const PLANS = '/server/2024_017 Lindengasse/Pläne'
     const look = (folder = PLANS) => service.filingPlaceFor(ANNA, projectId, folder)

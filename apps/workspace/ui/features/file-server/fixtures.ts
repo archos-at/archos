@@ -1,5 +1,6 @@
 import type { ServerEntry, ServerListing } from '@/adapters/api/file-server-client'
-import type { FileServerInstaller, FileServerInvitation, FileServerPlatform, FileServersView, FileServerView, FolderToLink, LinkedFolder, OpenInvitation, ServerUpdate } from '@/lib/file-server/wire'
+import type { KeepRunView } from '@/lib/file-server/keep-runs/types'
+import type { FileServerInstaller, FileServerInvitation, FileServerPlatform, FileServersView, FileServerView, FolderToLink, KeptStatus, LinkedFolder, OpenInvitation, ServerUpdate } from '@/lib/file-server/wire'
 
 const HOUR = 3_600_000
 export const ago = (hours: number): string => new Date(Date.now() - hours * HOUR).toISOString()
@@ -166,3 +167,10 @@ export const listing = (entries: ServerEntry[], more: Partial<ServerListing> = {
   next_offset: null,
   ...more,
 })
+
+export function copyRun(over: Partial<KeepRunView> = {}): KeepRunView {
+  const files = over.files ?? []
+  const counted = (status: KeptStatus): number => files.filter((one) => one.status === status).length
+  const counts = { kept: counted('kept'), new_version: counted('new_version'), already_there: counted('already_there'), name_taken: counted('name_taken'), failed: counted('failed') }
+  return { id: 'copy-run', status: 'copying', folder: null, total: 0, done: 0, counts, left: 0, problem: null, startedAt: ago(0), files, ...over }
+}

@@ -1,3 +1,4 @@
+import type { ContinueKeepRun, KeepPlan, KeepRunView, StartKeepRun } from '@/lib/file-server/keep-runs/types'
 import type { FolderLink, LinkedAtOnce } from '@/lib/file-server/folder-links'
 import type {
   CodeRequest,
@@ -117,9 +118,6 @@ export const listServerFiles = (projectId: string, { path, nameContains, limit =
     },
   })
 
-export const listServerFilesBelow = (projectId: string, path: string): Promise<ServerListing> =>
-  read(`${projectPath(projectId)}/server-files/browse`, { method: 'POST', body: { how: 'list', path, limit: PAGE, depth: BELOW } })
-
 /** One file as the server has it now, or null where it lies no more. */
 export async function findServerFile(projectId: string, path: string, signal?: AbortSignal): Promise<ServerEntry | null> {
   const cut = path.lastIndexOf('/')
@@ -140,6 +138,24 @@ export async function copyOfServerFile(projectId: string, path: string, signal?:
 
 export const fileIntoProject = (projectId: string, keep: KeepRequest): Promise<KeptFiles> =>
   read(`${projectPath(projectId)}/server-files/keep`, { method: 'POST', body: keep })
+
+const keepRunPath = (projectId: string, runId: string): string => `${projectPath(projectId)}/server-files/keep-runs/${encodeURIComponent(runId)}`
+
+export const askKeepPlan = (projectId: string, folder: string): Promise<KeepPlan> => read(`${projectPath(projectId)}/server-files/keep-plan?${new URLSearchParams({ folder }).toString()}`)
+
+export const listKeepRuns = (projectId: string): Promise<{ runs: KeepRunView[] }> => read(`${projectPath(projectId)}/server-files/keep-runs`)
+
+export const startKeepRun = (projectId: string, asked: StartKeepRun): Promise<KeepRunView> => read(`${projectPath(projectId)}/server-files/keep-runs`, { method: 'POST', body: asked })
+
+export const readKeepRun = (projectId: string, runId: string, after: number): Promise<KeepRunView> => read(`${keepRunPath(projectId, runId)}?${new URLSearchParams({ after: String(after) }).toString()}`)
+
+export const continueKeepRun = (projectId: string, runId: string, asked: ContinueKeepRun): Promise<KeepRunView> => read(`${keepRunPath(projectId, runId)}/continue`, { method: 'POST', body: asked })
+
+export const stopKeepRun = (projectId: string, runId: string): Promise<KeepRunView> => read(`${keepRunPath(projectId, runId)}/stop`, { method: 'POST' })
+
+export async function forgetKeepRun(projectId: string, runId: string): Promise<void> {
+  await request(keepRunPath(projectId, runId), { method: 'DELETE' })
+}
 
 export const askFilingPlace = (projectId: string, folder: string, signal?: AbortSignal): Promise<FiledIn> =>
   read(`${projectPath(projectId)}/server-files/destination?${new URLSearchParams({ folder }).toString()}`, { signal })

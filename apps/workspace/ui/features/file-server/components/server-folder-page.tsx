@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ChevronRight, FolderInput, FolderX, MessageSquareText, TriangleAlert, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { findServerFile, type ServerEntry } from '@/adapters/api/file-server-client'
+import { findServerFile, listServerFiles, type ServerEntry } from '@/adapters/api/file-server-client'
 import { Arrival } from '@/components/motion/height-arrival'
 import { ProjectSectionActions, ProjectSectionPlace } from '@/components/shell/project-section-frame'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -23,10 +23,11 @@ import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { KEEP_IN_ONE_GO, type LinkedFolder } from '@/lib/file-server/wire'
+import { KEEP_RUN_MAX, type LinkedFolder } from '@/lib/file-server/wire'
 import { formatMomentNamingToday } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { askHref } from '@/shared/navigation/ask-href'
+import { useCopyRunEnd } from '../hooks/use-copy-runs'
 import { useDownload } from '../hooks/use-download'
 import { useKeep } from '../hooks/use-keep'
 import { useLinkedFolders } from '../hooks/use-linked-folders'
@@ -37,6 +38,7 @@ import { standingOf, type Keeping } from '../lib/keeping'
 import { readAhead } from '../lib/listings'
 import { isAway, linkOf, troubleOf, type ServerPlace } from '../lib/place'
 import { opensHere, stepsAround } from '../lib/shown'
+import { CopyRuns } from './copy-runs'
 import { FileElsewhere } from './file-elsewhere'
 import { GoesInto } from './goes-into'
 import { KeepQuestions } from './keep-questions'
@@ -138,6 +140,8 @@ function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.E
   const { count } = useNumberFormats(locale)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
+  const [beyond, setBeyond] = useState<readonly ServerEntry[]>([])
+  const [fetching, setFetching] = useState(false)
   const phone = usePhoneLayout()
   const pointed = useSearchParams()
   const reachable = link !== null && !isAway(link)
@@ -159,14 +163,33 @@ function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.E
     const timer = setInterval(() => void reload(), ASK_AGAIN_MS)
     return () => clearInterval(timer)
   }, [askAgain, reload])
+  useCopyRunEnd(projectId, () => void reload())
   const search = (next: string): void => {
     setQuery(next)
     setSelected(new Set())
+    setBeyond([])
   }
-  const chosen = (data?.entries ?? []).filter((entry) => selected.has(entry.path))
+  const loaded = data?.entries ?? []
+  const known = new Set(loaded.map((entry) => entry.path))
+  const chosen = [...loaded, ...beyond.filter((entry) => !known.has(entry.path))].filter((entry) => selected.has(entry.path))
+  const allLoaded = loaded.filter(({ kind }) => kind === 'file').every((entry) => selected.has(entry.path))
+  const folders = loaded.filter(({ kind }) => kind === 'folder').length
+  const inAll = data && !words && more.has && allLoaded && selected.size < data.total - folders ? data.total - folders : null
+  const selectRest = async (): Promise<void> => {
+    setFetching(true)
+    try {
+      const { entries } = await listServerFiles(projectId, { path, limit: KEEP_RUN_MAX })
+      const files = entries.filter(({ kind }) => kind === 'file').slice(0, KEEP_RUN_MAX)
+      setBeyond(files)
+      setSelected(new Set(files.map((entry) => entry.path)))
+    } catch {
+      toast.error(t('place.selectAllFailed'))
+    } finally {
+      setFetching(false)
+    }
+  }
   const keepSelected = async (): Promise<void> => {
-    await keeping?.keep(chosen)
-    setSelected(new Set())
+    if (await keeping?.keep(chosen)) setSelected(new Set())
   }
   const inFolder = stepsBelowMount(path).join('/')
   const found = words === '' || away || trouble ? undefined : searching ? t('place.searching') : data ? t('place.found', { count: data.total, formatted: count(data.total) }) : undefined
@@ -234,6 +257,7 @@ function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.E
         </div>
       </ProjectSectionActions>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-8 md:px-8" aria-busy={reachable && !data && !trouble}>
+        {keeping && <CopyRuns projectId={projectId} />}
         {left && <FileElsewhere key={left} projectId={projectId} path={left} />}
         {body()}
       </div>
@@ -248,7 +272,13 @@ function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.E
                 <p role="status" className="text-sm font-medium whitespace-nowrap tabular-nums">
                   {t('place.selected', { count: selected.size })}
                 </p>
-                {selected.size >= KEEP_IN_ONE_GO ? <p className="text-meta text-muted-foreground">{t('place.selectionMost', { count: KEEP_IN_ONE_GO })}</p> : <GoesInto projectId={projectId} paths={chosen.map((entry) => entry.path)} />}
+                {inAll !== null ? (
+                  <Button type="button" variant="inline" className="touch-target text-meta" loading={fetching} onClick={() => void selectRest()} data-attr="server-select-rest" data-testid="server-select-rest">
+                    {t('place.selectAllOf', { formatted: count(inAll) })}
+                  </Button>
+                ) : (
+                  <GoesInto projectId={projectId} paths={chosen.map((entry) => entry.path)} />
+                )}
               </div>
               <Button type="button" variant="ghost" size="sm" className="max-md:hidden" disabled={keeping.running.size > 0} onClick={() => keeping.chooseFor(chosen)} data-attr="server-selection-choose" data-testid="server-selection-choose">
                 {t('place.otherFolder')}
