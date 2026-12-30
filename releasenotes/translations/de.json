@@ -5244,6 +5244,10 @@
     "de": "Die Diktierfunktion erstellt jetzt aus Ihren Worten die Nachricht, die Sie getippt hätten: Korrekturen wie „nein, ich meine …“ werden übernommen, Satzzeichen und Baubegriffe korrigiert und gesprochene Aufzählungen als Listen formatiert."
   },
   {
+    "en": "Disconnecting an office server no longer forgets which folder belongs to which project: connect the same machine again and everything is as before. Only \"Remove\", for a server that is not coming back, forgets it.",
+    "de": "Das Trennen eines Büroservers löscht nicht mehr die Zuordnung der Ordner zu den Projekten: Verbinden Sie denselben Rechner erneut, ist alles wie zuvor. Nur „Entfernen“ vergisst den Server – wenn er nicht wiederkommt."
+  },
+  {
     "en": "Distances, paths and areas can now be measured on a PDF drawing in the review: „Messen“ (M) snaps to the drawing's lines, shows the length as you place points and keeps the measurement on the sheet with its tolerance and the drawing's scale, where the whole team and {productName} can see it. {productName} can keep a measurement on a drawing too, and it is always measured again from the drawing.",
     "de": "Abstände, Wege und Flächen lassen sich jetzt im Review auf einer PDF-Zeichnung messen: „Messen“ (M) rastet an den Linien der Zeichnung ein, zeigt beim Setzen der Punkte die Länge an und hält die Messung samt Toleranz und Maßstab der Zeichnung auf dem Blatt fest, wo das gesamte Team und {productName} sie sehen. Auch {productName} kann eine Messung in einer Zeichnung festhalten; sie wird immer erneut anhand der Zeichnung gemessen."
   },
@@ -6262,6 +6266,10 @@
   {
     "en": "If you may review a held upload, you can view the finding and allow it right in the upload message instead of going to the quarantine first.",
     "de": "Wenn Sie einen zurückgehaltenen Upload prüfen dürfen, können Sie den Befund direkt in der Upload-Nachricht ansehen und den Upload freigeben, ohne zuerst zur Quarantäne zu wechseln."
+  },
+  {
+    "en": "If you miss your project's folder from the office server, you can now ask your administrators with one click. You get a notice as soon as the folder is there.",
+    "de": "Falls der Projektordner auf dem Büroserver fehlt, können Sie Ihre Administratoren jetzt mit einem Klick darum bitten. Sie erhalten eine Benachrichtigung, sobald der Ordner verfügbar ist."
   },
   {
     "en": "If you paste a web address into the search for connectors, you now also see the programs in the list that belong to it. You can still add the address itself.",
