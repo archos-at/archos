@@ -1,7 +1,11 @@
 import { CallbackError, handleAuth } from '@workos-inc/authkit-nextjs'
+import { cookies } from 'next/headers'
 import { type NextRequest, NextResponse } from 'next/server'
+import { LAST_PLACE_COOKIE } from '@/components/shell/landing'
 import { captureServer } from '@/lib/analytics/posthog-server'
+import { bestEffort } from '@/lib/best-effort'
 import { tenantSlotRoute } from '@/lib/db/tenant-context'
+import { joinInvitedProjects } from '@/lib/onboarding/invited-projects'
 
 const redirectUri = process.env.WORKOS_REDIRECT_URI ?? process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI
 const baseURL = redirectUri ? new URL(redirectUri).origin : undefined
@@ -24,6 +28,14 @@ const announceSignIn = ({ user, organizationId, authenticationMethod }: SignInDa
   })
 }
 
+async function landInInvitedProject({ user, organizationId }: SignInData): Promise<void> {
+  if (!organizationId) return
+  await bestEffort('the projects of an accepted invitation', async () => {
+    const [projectId] = await joinInvitedProjects({ organizationId, userId: user.id })
+    if (projectId) (await cookies()).set(LAST_PLACE_COOKIE, `/app/projects/${projectId}/chat`, { path: '/app', sameSite: 'lax' })
+  })
+}
+
 const LOST_FLOW_CODES = new Set<string>(['missing_pkce_cookie', 'oauth_state_mismatch'])
 
 function reportSignInFailure({ error, request }: { error?: unknown; request: NextRequest }): Response {
@@ -34,7 +46,10 @@ function reportSignInFailure({ error, request }: { error?: unknown; request: Nex
 const authkitCallback = handleAuth({
   returnPathname: '/app',
   baseURL,
-  onSuccess: announceSignIn,
+  onSuccess: async (signIn) => {
+    announceSignIn(signIn)
+    await landInInvitedProject(signIn)
+  },
   onError: reportSignInFailure,
 })
 
