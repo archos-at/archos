@@ -19,6 +19,12 @@ pulumi.runtime.setMocks(
 );
 
 const ENABLED = ciRunnersStackConfig();
+const OWN_GROUP = {
+  "grid-oib:ciRunnersNodeGroup": "ci",
+  "grid-oib:nodeGroupApp": "staging",
+  "grid-oib:nodeGroupData": "staging",
+  "grid-oib:nodeGroupBatch": "staging",
+};
 
 async function loadWith(values: Record<string, string>): Promise<Error | null> {
   pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...values });
@@ -66,7 +72,12 @@ describe("CI runner config", () => {
   it("refuses to fill the disk of a node that staging runs on", async () => {
     const onNodeDisk = { ...ENABLED, "grid-oib:ciRunnersScratchOnNodeDisk": "true" };
     expect((await loadWith(onNodeDisk))?.message).toMatch(/ciRunnersScratchOnNodeDisk requires grid-oib:ciRunnersNodeGroup/);
-    expect(await loadWith({ ...onNodeDisk, "grid-oib:ciRunnersNodeGroup": "ci" })).toBeNull();
+    expect(await loadWith({ ...onNodeDisk, ...OWN_GROUP })).toBeNull();
+  });
+
+  it("refuses a group of its own while staging's pods may still land on it", async () => {
+    const err = await loadWith({ ...ENABLED, ...OWN_GROUP, "grid-oib:nodeGroupData": "" });
+    expect(err?.message).toMatch(/ciRunnersNodeGroup requires grid-oib:nodeGroupData: IPAX cannot taint/);
   });
 
   it("refuses a floor above the ceiling", async () => {
@@ -77,7 +88,7 @@ describe("CI runner config", () => {
 
 describe("CI runners, rendered", () => {
   beforeAll(async () => {
-    pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...ENABLED, "grid-oib:ciRunnersNodeGroup": "ci" });
+    pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...ENABLED, ...OWN_GROUP });
     const { loadConfig } = await import("../config");
     const { installCiRunners } = await import("./ci-runners");
     const k8s = await import("@pulumi/kubernetes");
@@ -119,7 +130,7 @@ describe("CI runners, rendered", () => {
     pulumi.runtime.setAllConfig({
       ...baseStackConfig(),
       ...ENABLED,
-      "grid-oib:ciRunnersNodeGroup": "ci",
+      ...OWN_GROUP,
       "grid-oib:ciRunnersScratchOnNodeDisk": "true",
       "grid-oib:ciRunnersScratchSize": "8Gi",
     });
@@ -127,8 +138,25 @@ describe("CI runners, rendered", () => {
     const { scaleSetValues } = await import("./ci-runners");
     const { spec } = scaleSetValues(loadConfig().ciRunners, "arc-github-app").template as { spec: any };
     expect(spec.volumes).toContainEqual({ name: "scratch", emptyDir: { sizeLimit: "8Gi" } });
+    expect(spec.containers[0].resources.requests["ephemeral-storage"]).toBe("5Gi");
     const scratchMounts = spec.containers[0].volumeMounts.filter((m: any) => m.name === "scratch");
     expect(scratchMounts.map((m: any) => m.mountPath)).toEqual(["/home/runner/_work", "/home/runner/.cache", "/home/runner/.npm", "/tmp"]);
+  });
+
+  it("spreads over staging's nodes, but packs a group of its own so its spare nodes empty and are removed", async () => {
+    const { loadConfig } = await import("../config");
+    const { scaleSetValues } = await import("./ci-runners");
+    const placement = (values: Record<string, string>) => {
+      pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...ENABLED, ...values });
+      return (scaleSetValues(loadConfig().ciRunners, "arc-github-app").template as { spec: any }).spec;
+    };
+    const runner = { matchLabels: { "actions.github.com/scale-set-name": "dev-cluster" } };
+    expect(placement({}).topologySpreadConstraints).toEqual([expect.objectContaining({ maxSkew: 1, labelSelector: runner })]);
+    const own = placement(OWN_GROUP);
+    expect(own.topologySpreadConstraints).toBeUndefined();
+    expect(own.affinity.podAffinity.preferredDuringSchedulingIgnoredDuringExecution).toEqual([
+      { weight: 100, podAffinityTerm: { topologyKey: "kubernetes.io/hostname", labelSelector: runner } },
+    ]);
   });
 
   it("yields to staging: a runner never preempts, and any staging pod may evict it", () => {
@@ -142,6 +170,7 @@ describe("CI runners, rendered", () => {
     const values = await resolved<Record<string, any>>(byName("kubernetes:helm.sh/v3:Release", "arc-scale-set").values);
     const [runner] = values.template.spec.containers;
     expect(runner.env).toContainEqual({ name: "PYTEST_XDIST_AUTO_NUM_WORKERS", value: "3" });
+    expect(runner.env).toContainEqual({ name: "RLS_CHECK_WORKERS", value: "3" });
     const { wholeCores } = await import("./ci-runners");
     expect([wholeCores("3"), wholeCores("2500m"), wholeCores("500m")]).toEqual([3, 2, 1]);
     expect(() => wholeCores("lots")).toThrow(/not a CPU quantity/);

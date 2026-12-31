@@ -14,6 +14,7 @@ const CONTROLLER_RELEASE = "arc";
 const GITHUB_APP_SECRET = "arc-github-app";
 export const RUNNER_PRIORITY_CLASS = "ci-runner";
 const RUNNER_UID = 1001;
+const SCRATCH_REQUEST = "5Gi";
 const SCRATCH_DIRS = [
   ["work", "/home/runner/_work"],
   ["cache", "/home/runner/.cache"],
@@ -45,7 +46,8 @@ export function installCiRunners(runners: CiRunnersConfig, provider: k8s.Provide
       timeout: HELM_RELEASE_TIMEOUT_SECONDS,
       namespace: ARC_SYSTEM_NAMESPACE,
       values: {
-        resources: scaledCpuRequest({ requests: { cpu: "50m", memory: "128Mi" }, limits: { cpu: "500m", memory: "512Mi" } }),
+        resources: scaledCpuRequest({ requests: { cpu: "50m", memory: "128Mi" }, limits: { cpu: "2", memory: "512Mi" } }),
+        flags: { ephemeralRunnerMaxConcurrentReconciles: 16, k8sClientRateLimiterQPS: 50, k8sClientRateLimiterBurst: 100 },
       },
     },
     { provider, dependsOn: [systemNs] },
@@ -91,6 +93,9 @@ export function scaleSetValues(runners: CiRunnersConfig, githubAppSecret: pulumi
 }
 
 function runnerPodSpec(runners: CiRunnersConfig): Record<string, unknown> {
+  const { requests, limits } = runners.resources;
+  const cores = String(wholeCores(limits.cpu));
+  const diskRequest: Record<string, string> = runners.scratch.onNodeDisk ? { "ephemeral-storage": SCRATCH_REQUEST } : {};
   return {
     automountServiceAccountToken: false,
     priorityClassName: RUNNER_PRIORITY_CLASS,
@@ -101,15 +106,7 @@ function runnerPodSpec(runners: CiRunnersConfig): Record<string, unknown> {
       fsGroup: RUNNER_UID,
       seccompProfile: { type: "RuntimeDefault" },
     },
-    ...(runners.nodeGroup ? { nodeSelector: { [NODE_GROUP_LABEL]: runners.nodeGroup } } : {}),
-    topologySpreadConstraints: [
-      {
-        maxSkew: 1,
-        topologyKey: "kubernetes.io/hostname",
-        whenUnsatisfiable: "ScheduleAnyway",
-        labelSelector: { matchLabels: { "actions.github.com/scale-set-name": runners.scaleSetName } },
-      },
-    ],
+    ...runnerPlacement(runners),
     volumes: [
       { name: "shm", emptyDir: { medium: "Memory", sizeLimit: "1Gi" } },
       { name: "scratch", ...scratchVolume(runners.scratch) },
@@ -120,10 +117,11 @@ function runnerPodSpec(runners: CiRunnersConfig): Record<string, unknown> {
         image: runners.image,
         command: ["eatmydata", "/home/runner/run.sh"],
         env: [
-          { name: "PYTEST_XDIST_AUTO_NUM_WORKERS", value: String(wholeCores(runners.resources.limits.cpu)) },
+          { name: "PYTEST_XDIST_AUTO_NUM_WORKERS", value: cores },
+          { name: "RLS_CHECK_WORKERS", value: cores },
           { name: "HOSTNAME", value: "0.0.0.0" },
         ],
-        resources: scaledCpuRequest(runners.resources),
+        resources: scaledCpuRequest({ requests: { ...requests, ...diskRequest }, limits }),
         securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: ["ALL"] } },
         volumeMounts: [
           { name: "shm", mountPath: "/dev/shm" },
@@ -131,6 +129,19 @@ function runnerPodSpec(runners: CiRunnersConfig): Record<string, unknown> {
         ],
       },
     ],
+  };
+}
+
+function runnerPlacement(runners: CiRunnersConfig): Record<string, unknown> {
+  const labelSelector = { matchLabels: { "actions.github.com/scale-set-name": runners.scaleSetName } };
+  const topologyKey = "kubernetes.io/hostname";
+  if (!runners.nodeGroup) {
+    return { topologySpreadConstraints: [{ maxSkew: 1, topologyKey, whenUnsatisfiable: "ScheduleAnyway", labelSelector }] };
+  }
+  const fillFullestNodeFirst = [{ weight: 100, podAffinityTerm: { topologyKey, labelSelector } }];
+  return {
+    nodeSelector: { [NODE_GROUP_LABEL]: runners.nodeGroup },
+    affinity: { podAffinity: { preferredDuringSchedulingIgnoredDuringExecution: fillFullestNodeFirst } },
   };
 }
 

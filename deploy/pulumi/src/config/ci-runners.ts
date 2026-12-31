@@ -78,6 +78,13 @@ function refuseUnsafeCiRunners(cfg: pulumi.Config, runners: CiRunnersConfig): vo
         "staging runs on get staging's pods evicted.",
     );
   }
+  const unpinned = ["nodeGroupApp", "nodeGroupData", "nodeGroupBatch"].filter((key) => !nodeGroup(cfg, key));
+  if (runners.nodeGroup && unpinned.length > 0) {
+    throw new Error(
+      `grid-oib:ciRunnersNodeGroup requires ${unpinned.map((key) => `grid-oib:${key}`).join(", ")}: IPAX cannot taint a ` +
+        "group, so pods without one of their own move onto the runners' nodes.",
+    );
+  }
   if (runners.minRunners > runners.maxRunners) {
     throw new Error(
       `grid-oib:ciRunnersMinRunners (${runners.minRunners}) exceeds ciRunnersMaxRunners (${runners.maxRunners}).`,
