@@ -1206,7 +1206,7 @@ export const files = {
       title: '“{name}” is already there',
       description: 'If you keep both, the copy joins it as “{name}”.',
       similarTitle: 'The project has a similar file',
-      similarDescription: 'If you keep both, “{name}” stays as it is.',
+      similarDescription: 'The new one is “{file}”. If you keep both, “{name}” stays as it is.',
       replace: 'As new revision',
     },
     samePlan: {

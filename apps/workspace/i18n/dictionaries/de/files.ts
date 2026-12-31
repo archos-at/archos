@@ -1220,7 +1220,7 @@ export const files: typeof en.files = {
       title: '„{name}“ gibt es schon',
       description: 'Behalten Sie beide, kommt die Kopie als „{name}“ dazu.',
       similarTitle: 'Das Projekt hat eine ähnliche Datei',
-      similarDescription: 'Behalten Sie beide, bleibt „{name}“ unverändert.',
+      similarDescription: 'Neu kommt „{file}“. Behalten Sie beide, bleibt „{name}“ unverändert.',
       replace: 'Als neue Fassung',
     },
     samePlan: {

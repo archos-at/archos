@@ -183,7 +183,7 @@ function FolderTile({ projectId, folder, told, onUnlink, onFind }: FolderTilePro
           {away || missing ? (
             <p className="text-muted-foreground mt-0.5 flex items-start gap-1 text-xs">
               <TriangleAlert className="text-warning mt-0.5 size-3 shrink-0" aria-hidden />
-              {missing ? t('place.missingShort') : folder.awaySince ? t('place.awayShort') : t(folder.problem === 'not_shared' ? 'place.notSharedShort' : 'server.folderUnreachable', { folder: folder.name })}
+              {missing ? t('place.missingShort') : folder.awaySince ? t(folder.signedOff ? 'place.signedOffShort' : 'place.awayShort') : t(folder.problem === 'not_shared' ? 'place.notSharedShort' : 'server.folderUnreachable', { folder: folder.name })}
             </p>
           ) : (
             whereabouts && (
