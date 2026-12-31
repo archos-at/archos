@@ -1,7 +1,7 @@
 name: Setup Python env
 description: >-
   Python + uv + a synced dev virtualenv (.venv). The runner image carries a
-  virtualenv of its own build's uv.lock: it is linked in as .venv and `uv sync`
+  virtualenv of its own build's uv.lock: .venv borrows its packages and `uv sync`
   brings it to this checkout's lockfile (~3 s, against 8-30 s from nothing).
   GitHub's runners restore theirs from the Actions cache.
 
@@ -28,7 +28,8 @@ runs:
 
     # A self-hosted runner does not reach the cache faster than it installs: saving the
     # 347 MB archive alone took 37-39 s of a job.
-    - name: Link the virtualenv baked into the runner image
+    # .venv itself stays a directory: scripts/checkout.sh refuses a linked one.
+    - name: Borrow the packages of the virtualenv baked into the runner image
       if: runner.environment == 'self-hosted'
       shell: bash
       env:
@@ -36,7 +37,9 @@ runs:
       run: |
         baked=/opt/ci/venv
         if [ ! -e .venv ] && grep -qx "version_info = $PYTHON_VERSION" "$baked/pyvenv.cfg" 2>/dev/null; then
-          ln -s "$baked" .venv
+          mkdir .venv
+          find "$baked" -mindepth 1 -maxdepth 1 ! -name lib -exec cp -a -t .venv {} +
+          ln -s "$baked/lib" .venv/lib
         fi
 
     - name: Restore the synced venv
