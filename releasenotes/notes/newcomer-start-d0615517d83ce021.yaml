@@ -6,4 +6,4 @@ features:
     Whoever is new to a project, or was away for two weeks, now sees it at a glance on its start page: its phase, who leads it, what was filed last and what lies newest on the office server. One press asks the project lead where things stand, or asks for the project's folder on the office server.
 improvements:
   - >
-    A person new to {productName} now starts with their own projects, and no tour starts by itself any more. The tours stay in the help menu.
+    A person new to {productName} now starts with their own projects, and no tour starts by itself any more. You can start the tour yourself, in the menu under your name.
