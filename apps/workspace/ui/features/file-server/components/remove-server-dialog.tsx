@@ -10,12 +10,13 @@ import type { FileServerView } from '@/lib/file-server/wire'
 
 export interface RemoveServerDialogProps {
   server: FileServerView
+  hasCopiesToDelete: boolean
   open: boolean
   onClose: () => void
   onDone: () => unknown
 }
 
-export function RemoveServerDialog({ server, open, onClose, onDone }: RemoveServerDialogProps): JSX.Element {
+export function RemoveServerDialog({ server, hasCopiesToDelete, open, onClose, onDone }: RemoveServerDialogProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { id, name, links } = server
   const remove = async (): Promise<void> => {
@@ -40,7 +41,7 @@ export function RemoveServerDialog({ server, open, onClose, onDone }: RemoveServ
       confirmTestId="file-server-remove-confirm"
     >
       {links.length > 0 && <p className="mb-2">{t('remove.links', { count: links.length })}</p>}
-      <p>{t('remove.stays')}</p>
+      <p>{[t('remove.stays'), hasCopiesToDelete && t('remove.deleteBefore')].filter(Boolean).join(' ')}</p>
     </ConfirmDialog>
   )
 }

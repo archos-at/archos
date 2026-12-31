@@ -231,7 +231,7 @@ export const fileServerOperations = [
     summary: 'List what was copied from a file server into the office’s projects',
     description:
       'Every document of a project that somebody copied from this server: its `path` there, the project, who copied it and when, the newest first. ' +
-      'All other files stay on the server alone. Only documents the person finds in their project themselves are named: say so. Needs an administrator of the office.',
+      'All other files stay on the server alone. Only documents the person finds in their project themselves are named: say so. Once the server is disconnected, a copy that `stays` was worked on since or is not theirs to delete; the others can go to the bin with file-run-start `kind: bin`, one run per project, after the person has seen how many in which projects and said yes. Needs an administrator of the office.',
     method: 'GET',
     path: '/api/organization/file-servers/[serverId]/copies',
     params: serverParams,

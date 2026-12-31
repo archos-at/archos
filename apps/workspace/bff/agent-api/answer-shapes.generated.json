@@ -10589,11 +10589,13 @@
     "}"
   ],
   "server-copies-get": [
-    "{ complete: boolean; copies: ServerCopied[] }",
+    "{ complete: boolean; copies: ServerCopied[]; toDelete?: CopiesToDelete }",
     "ServerCopied = {",
     "  copiedAt: string; copiedBy: string | null; documentId: string; name: string; path: string; projectId: string;",
-    "  projectName: string;",
-    "}"
+    "  projectName: string; stays?: boolean;",
+    "}",
+    "CopiesToDelete = { projects: Project[]; stay: number }",
+    "Project = { documentIds: string[]; projectId: string; projectName: string }"
   ],
   "server-file-save": [
     "{ modified: string | null; name: string; path: string; size: number }"

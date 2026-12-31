@@ -548,6 +548,68 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect((await refusalOf(connection.copiesOfServer(ANNA, serverId))).status).toBe(403)
       expect((await connection.listFileServers(ADMIN)).servers[0].connectedBy).toBe('Paula Berger')
     })
+
+    describe('after it was disconnected', () => {
+      const inBin = async (documentId: string, back = false) => {
+        const { moveDocumentToBin, restoreDocumentFromBin } = await import('@/lib/projects/document-bin')
+        return withTenant({ organizationId: ORG, userId: ADMIN.userId }, () => back ? restoreDocumentFromBin(ADMIN, documentId).then(() => undefined) : moveDocumentToBin(ADMIN, documentId).then(() => undefined))
+      }
+      const toDelete = async (serverId: string) => (await connection.copiesOfServer(ADMIN, serverId)).toDelete
+      const marked = (documentId: string) =>
+        execute(sql`INSERT INTO document_annotations (organization_id, document_id, number, page, shape, x, y, kind, body, author_kind, status, created_by)
+          VALUES (${ORG}, ${documentId}, 1, 1, 'point', 0.5, 0.5, 'hint', 'Fluchtweg prüfen', 'person', 'open', ${ANNA.userId})`)
+
+      it('says how many copies of which project can go together, deletes none by itself, and has them again after a restore', async () => {
+        const { serverId } = await linked()
+        const kept = await keep(ANNA, SECTION, '/server/2024_017 Lindengasse/Pläne/S-101_C.pdf')
+        await allChecked()
+        expect(await toDelete(serverId), 'a server that works').toBeUndefined()
+        await connection.disconnectFileServer(ADMIN, serverId)
+        const ids = kept.map(({ documentId }) => documentId!).toSorted()
+        const all = async () => (await toDelete(serverId))?.projects.flatMap(({ documentIds }) => documentIds).toSorted()
+        expect(await toDelete(serverId)).toMatchObject({ projects: [{ projectId, projectName: 'Lindengasse 12' }], stay: 0 })
+        expect(await all()).toEqual(ids)
+        expect(await documentsNow()).toHaveLength(2)
+
+        await inBin(ids[0])
+        expect(await all()).toEqual([ids[1]])
+        await inBin(ids[0], true)
+        expect(await all()).toEqual(ids)
+      })
+
+      it('leaves what somebody worked on, and what was in the project before', async () => {
+        const own = await uploaded('Baubeschreibung.pdf', 'Holzfenster, dreifach verglast')
+        const { serverId } = await linked(undefined, (program) => program.write(`${LINDENGASSE}/Baubeschreibung.pdf`, 'Holzfenster, dreifach verglast'))
+        const files = await keep(ANNA, '/server/2024_017 Lindengasse/Baubeschreibung.pdf', SECTION, '/server/2024_017 Lindengasse/Pläne/S-101_C.pdf')
+        expect(files[0], 'the file of the project itself').toMatchObject({ status: 'already_there', documentId: own })
+        const [, section, older] = files.map(({ documentId }) => documentId!)
+        await allChecked()
+        await connection.disconnectFileServer(ADMIN, serverId)
+        const goes = async () => (await toDelete(serverId))?.projects.flatMap(({ documentIds }) => documentIds) ?? []
+        expect((await goes()).toSorted()).toEqual([section, older].toSorted())
+
+        await marked(section)
+        expect(await goes()).toEqual([older])
+        expect((await connection.copiesOfServer(ADMIN, serverId)).copies.filter(({ stays }) => stays).map(({ documentId }) => documentId).toSorted()).toEqual([own, section].toSorted())
+
+        await uploaded('S-101_C.pdf', 'Schnitt A-A, Index C, von Hand geändert', { onConflict: { replaces: older }, folderId: await folderOf(older) })
+        await allChecked()
+        expect(await toDelete(serverId)).toEqual({ projects: [], stay: 3 })
+      })
+
+      it('leaves what a legal hold covers, and what this administrator may not write', async () => {
+        const { serverId } = await linked()
+        const [{ documentId }] = await keep(ANNA, SECTION)
+        await allChecked()
+        await connection.disconnectFileServer(ADMIN, serverId)
+        await execute(sql`INSERT INTO legal_holds (organization_id, entity_type, entity_id, reason, created_by) VALUES (${ORG}, 'document', ${documentId}, 'Streitfall', ${ADMIN.userId})`)
+        expect(await toDelete(serverId)).toEqual({ projects: [], stay: 1 })
+        await execute(sql`UPDATE legal_holds SET released_at = now()`)
+        expect(await toDelete(serverId)).toMatchObject({ projects: [{ documentIds: [documentId] }], stay: 0 })
+        access.strangers.add(ADMIN.userId)
+        expect((await toDelete(serverId))?.projects).toEqual([])
+      })
+    })
   })
 
   describe('linking', () => {
