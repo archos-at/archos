@@ -293,10 +293,10 @@ export async function recordRunOutcome(
 
 type NotStarted = 'not_started' | 'creator_left'
 
-/** Somebody who has left cannot act on it, so whoever manages the project is told. A private automation stays private. */
 async function whoHearsOfNotStarted(run: TaskRun): Promise<{ variant: NotStarted; recipients: readonly string[] }> {
   if (run.error !== RUN_REFUSED_BECAUSE.requesterLeft) return { variant: 'not_started', recipients: [run.requesterUserId] }
-  const recipients = run.plan.brief?.scope === 'me' ? [] : await projectManagers(run.organizationId, run.projectId, `automation ${run.definitionId}`)
+  const nameIsPrivate = run.plan.brief?.scope === 'me'
+  const recipients = nameIsPrivate ? [] : await projectManagers(run.organizationId, run.projectId, `automation ${run.definitionId}`)
   return { variant: 'creator_left', recipients }
 }
 
