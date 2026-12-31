@@ -6500,6 +6500,10 @@
     "de": "In Dateien können Sie jetzt wie im Finder Ordner zusammen mit Dateien auswählen: Mit Ctrl- oder Cmd-Klick, Shift-Klick, durch Aufziehen eines Auswahlrahmens und mit Ctrl + A werden auch Ordner ausgewählt; ein Ctrl-Klick auf einen Ordner wählt ihn aus, statt ihn zu öffnen."
   },
   {
+    "en": "In German, a filed document that ARCHOS wrote, or that went through a review, is now labelled \"Aktuell\" instead of \"Gültig\". The old word sounded like an approval, even when nobody had approved the document.",
+    "de": "Ein abgelegtes Dokument, das ARCHOS verfasst oder das ein Review durchlaufen hat, wird jetzt als „Aktuell“ statt als „Gültig“ gekennzeichnet. Der bisherige Begriff klingt nach einer Freigabe, auch wenn niemand das Dokument freigegeben hat."
+  },
+  {
     "en": "In Project mail, a mail that could not be filed after all is back in the waiting list at once. Before, it stayed away until you reloaded the page.",
     "de": "In Project mail erscheint eine Mail, die sich doch nicht ablegen lässt, sofort wieder in der Warteliste. Bisher bleibt sie dort verschwunden, bis Sie die Seite neu laden."
   },
