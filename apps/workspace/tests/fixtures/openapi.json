@@ -38135,7 +38135,7 @@
       "post": {
         "operationId": "task-run-start",
         "summary": "Run a task now",
-        "description": "Run a task now. 409 when it is disabled; at capacity the run is `skipped`, the reason in `error`. Answers `{ run }`; poll task-get `view: run`.",
+        "description": "Run a task now, also while it is paused, which it stays; at capacity the run is `skipped`, the reason in `error`. Answers `{ run }`; poll task-get `view: run`.",
         "tags": [
           "tasks"
         ],
