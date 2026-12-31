@@ -1,9 +1,9 @@
-// @disk-inputs: ../../contracts/cad-addon-pipe.json, ../archicad-addon/palette/resources/addon.grc
+// @disk-inputs: ../../contracts/cad-addon-pipe.json, ../archicad-addon/palette/resources/addon.grc, public/icons/icon-192.png
 /**
  * @vitest-environment node
  */
 
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { dictionaries } from '@/i18n/dictionaries'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -46,6 +46,10 @@ describe('the way from the menu of the CAD program to what it installed and how 
 
   it('opens the palette at that place, by the path the contract with the add-on gives it', () => {
     expect(JSON.parse(read('contracts/cad-addon-pipe.json')).places.installation).toBe(CAD_PLACES.ownInstallation.path)
+  })
+
+  it('serves the picture by which the add-on sees that the workspace is back', () => {
+    expect(existsSync(new URL(`../../../public${JSON.parse(read('contracts/cad-addon-pipe.json')).places.picture}`, import.meta.url))).toBe(true)
   })
 
   const menuItems = (menu: string): string[] => {

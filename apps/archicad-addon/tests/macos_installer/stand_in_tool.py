@@ -52,11 +52,15 @@ def launchctl() -> None:
 
 
 def sudo() -> None:
+    """As IT's tools run it: without -H the home folder stays the one of whoever called, here root's."""
+    own_home = GIVEN[0] == "-H"
+    person, *command = GIVEN[2:] if own_home else GIVEN[1:]
+    os.environ["HOME"] = str(STATE.parent / "disk" / (f"Users/{person}" if own_home else "var/root"))
     with (STATE / "sudo.log").open("a") as log:
-        log.write(" ".join(GIVEN[2:]) + "\n")
-    if shutil.which(GIVEN[2]) is None:
+        log.write(" ".join(command) + "\n")
+    if shutil.which(command[0]) is None:
         sys.exit(1)
-    os.execvp(GIVEN[2], GIVEN[2:])
+    os.execvp(command[0], command)
 
 
 def curl() -> None:

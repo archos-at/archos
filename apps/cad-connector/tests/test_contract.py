@@ -5,6 +5,7 @@ import pytest
 from cad_connector import state_wire, wire, workspace
 from cad_connector.addon_pipe import ConfirmLine, FromAddon, StatusLine
 from cad_connector.calls import KINDS
+from cad_connector.enrolment import SignInReason
 from cad_connector.session import State
 from contract import CONNECTOR, PIPE, REPOSITORY
 
@@ -128,6 +129,7 @@ def test_the_lines_to_the_add_on_are_the_contract_s():
     assert StatusLine.model_validate(lines["status"]).model_dump(by_alias=True) == lines["status"]
     assert ConfirmLine.model_validate(lines["confirm"]).model_dump(by_alias=True) == lines["confirm"]
     assert PIPE["states"] == list(get_args(State))
+    assert PIPE["reasons"]["signIn"]["values"] == list(get_args(SignInReason))
 
 
 def test_the_bundled_identity_is_the_brand_s():

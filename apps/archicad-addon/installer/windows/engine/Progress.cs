@@ -40,13 +40,15 @@ namespace PanelSetup
         private readonly Action<string> say;
         private readonly Func<bool> isWatched;
         private readonly Func<string, string?> ask;
+        private readonly bool mayWait;
         private int last = -1;
 
-        public ProgressForWindow(Action<string> say, Func<bool> isWatched, Func<string, string?> ask)
+        public ProgressForWindow(Action<string> say, Func<bool> isWatched, Func<string, string?> ask, bool mayWait)
         {
             this.say = say;
             this.isWatched = isWatched;
             this.ask = ask;
+            this.mayWait = mayWait;
         }
 
         public override void EndOwnConnection(IReadOnlyList<Archicad> archicads)
@@ -67,6 +69,7 @@ namespace PanelSetup
         {
             while (AnyOpen(archicads))
             {
+                if (!mayWait) return false;
                 say("waiting");
                 for (int waited = 0; waited < 1000; waited += 100)
                 {

@@ -108,6 +108,7 @@ preflight() {
   ui_preflight
   pg_running || ! port_taken "$LOCAL_STACK_PG_PORT" || die "port $LOCAL_STACK_PG_PORT (postgres) is taken by another process"
   for name in $(components_needed); do claim_port "$name" "$(port_of "$name")"; done
+  [ "$FILES_KIND" = elsewhere ] || claim_port qdrant "$LOCAL_STACK_QDRANT_GRPC_PORT"
   [ "$LOCAL_STACK_UI_MODE" = production ] || running next || next_lock_free
 }
 

@@ -27,10 +27,10 @@ namespace PanelSetup
             ",\"at\":" + Quoted(Moment(at)) + ",\"install\":" + Quoted(install) + "}";
 
         /// <summary>The id of the installation this run belongs to; none for a run that leaves the record as it was.</summary>
-        public static string? Write(Result result, Options options, DateTime at)
+        public static string? Write(Result result, Options options, DateTime at, string? kept)
         {
             if (Array.IndexOf(NotRecorded, result.Outcome) >= 0) return null;
-            string install = KeptId() ?? Guid.NewGuid().ToString();
+            string install = kept ?? Guid.NewGuid().ToString();
             try
             {
                 if (options.Remove && result.Outcome == Outcome.Done)
@@ -52,7 +52,8 @@ namespace PanelSetup
             return install;
         }
 
-        private static string? KeptId()
+        /// <summary>Read before the run: a removal takes the record away.</summary>
+        public static string? KeptId()
         {
             try
             {

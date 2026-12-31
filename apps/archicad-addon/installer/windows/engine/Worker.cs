@@ -109,20 +109,9 @@ namespace PanelSetup
                         return null;
                     }
                 }
-                Result result = Work.Run(options, new ProgressForWindow(Say, () => watched, Ask));
+                Result result = Work.Run(options, new ProgressForWindow(Say, () => watched, Ask, mayWait: !options.Quiet));
                 Say("ended " + result.Outcome + " " + result.Detail);
                 return result.ExitCode();
-            }
-        }
-
-        /// <summary>For a silent call without the rights: Windows asks once, the exit code is the worker's.</summary>
-        public static int RunElevated(string arguments)
-        {
-            using (Process? process = Start(arguments))
-            {
-                if (process == null) return new Result(Outcome.NoRights).ExitCode();
-                process.WaitForExit();
-                return process.ExitCode;
             }
         }
 

@@ -98,7 +98,7 @@ config:
   grid-oib:ciRunnersEnabled: "true"
   grid-oib:ciRunnersGithubAppId: "5902031"
   grid-oib:ciRunnersGithubAppInstallationId: "185330621"
-  grid-oib:ciRunnersImage: ghcr.io/archos-at/ci-runner@sha256:784a810d02409ee480c0cf06403898483f09dccf7696fef2ae3a48d3b6a1a918
+  grid-oib:ciRunnersImage: ghcr.io/archos-at/ci-runner@sha256:c5156cf82d7d5c0fb40e70da36d9021b14990ed651bec05722fd058b03d5fb08
   grid-oib:ciRunnersLimitsCpu: "8"
   grid-oib:ciRunnersLimitsMemory: 16Gi
   grid-oib:ciRunnersMaxRunners: "48"

@@ -101,7 +101,7 @@ function Line({ open, notice, copied }: { open: OpenModel; notice: Notice; copie
 
   return (
     <div
-      className="bg-popover text-popover-foreground rounded-surface flex items-center gap-3 px-3.5 py-2.5 text-sm shadow-sm"
+      className="bg-popover text-popover-foreground rounded-surface flex max-h-[max(6rem,calc(100dvh-15rem))] items-start gap-3 overflow-y-auto overscroll-contain sm:items-center-safe px-3.5 py-2.5 text-sm shadow-sm"
       data-testid="open-model-notice"
       data-state={notice.kind}
     >

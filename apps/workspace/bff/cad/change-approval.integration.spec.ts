@@ -17,6 +17,7 @@ import { FakeProgram } from './testing/program'
 import type { CadCallKind, CadChangeProposal, CadSyncRequest } from './wire'
 
 const mayEdit = vi.fn((_userId: string) => true)
+vi.mock('@/lib/auth/person', () => ({ resolvePerson: vi.fn(async () => ({ name: 'Anna Berger', email: null, organizationName: 'Berger Architekten' })) }))
 vi.mock('@/lib/authz/projects', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/authz/projects')>()),
   requireProjectAccess: vi.fn(async (session: { userId: string }, _projectId: string, permission: string) => {

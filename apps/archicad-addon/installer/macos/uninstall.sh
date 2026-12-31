@@ -2,7 +2,7 @@
 set -euo pipefail
 
 main() {
-    local here root path index panel entry person address
+    local here root path index panel entry person
     here="$(cd "$(dirname "$0")" && pwd)"
     root="${here%/Library/Application Support/WorkspacePanel}"
     . "$here/settings.sh"
@@ -17,6 +17,7 @@ main() {
         echo "Archicad is running. Close it, then start this again." >&2
         exit 1
     fi
+    workspace_at_start="$(report_workspace)"
     for ((index = 0; index < ${#folders[@]}; index++)); do
         panel="${add_ons[$index]}/WorkspacePanel"
         rm -rf "$panel/WorkspacePanel_AC${versions[$index]}.bundle" "$panel/cad-connector" "$panel/installation.json"
@@ -28,7 +29,7 @@ main() {
             if is_own_tapir "$path"; then
                 echo "Removing the Tapir installed with this add-on: $path"
                 rm -rf "$path"
-                rmdir "$(dirname "$path")" 2> /dev/null || true
+                grep -Fxqs "$path" "$replaced"/*/path || rmdir "$(dirname "$path")" 2> /dev/null || true
             else
                 echo "Changed since it was installed, so it stays: $path"
             fi
@@ -43,11 +44,13 @@ main() {
         fi
     done
     if person="$(person_at_the_screen)"; then
-        address="$(given_workspace)"
-        as_person "$person" "$state/cad-connector/cad-connector" disconnect ${address:+--workspace "$address"} ||
+        as_person "$person" "$state/cad-connector/cad-connector" disconnect --workspace "$workspace_at_start" ||
             echo "The connection of $person could not be ended here; it ends when the office ends it"
         as_person "$person" osascript -l JavaScript "$state/set_tapir_online_checks.js" restore ||
             echo "Tapir's onlineChecks could not be set back for $person"
+        as_person "$person" bash -c 'cd "$HOME/Library/Application Support/$1" 2> /dev/null || exit 0
+            rm -rf Connector && cd .. && { rmdir "$1" 2> /dev/null || true; }' remove "$product_name" ||
+            echo "What the connector kept for $person could not be removed"
     fi
     if [ -z "$root" ]; then
         launchctl bootout "system/$updater_label" 2> /dev/null || true

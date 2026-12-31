@@ -7,6 +7,7 @@ import { watchLayerSteps } from '@/shared/navigation/layer-steps'
 import { MotionConfig } from 'motion/react'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Toaster } from '@/components/ui/sonner'
+import { useNewTabsInTheBrowser } from '@/components/shell/inside-program'
 import { SignedOutDialog } from '@/components/shell/signed-out-dialog'
 import { pageHoldsTypedText } from '@/shared/session/typed-text'
 import { AppConfigProvider, type AppConfig, useAppConfig } from '@/shared/context'
@@ -233,5 +234,6 @@ const ConversationsHydrator = ({ children }: { children: ReactNode }): ReactNode
   useConversationsInit()
   useUnsavedChats()
   useUnsentPages()
+  useNewTabsInTheBrowser()
   return <>{children}</>
 }
