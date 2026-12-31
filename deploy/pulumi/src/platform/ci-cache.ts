@@ -21,14 +21,18 @@ export const ACTIONS_CACHE_URL = `http://${ACTIONS_CACHE}.${CI_CACHE_NAMESPACE}.
 
 export function actionsCacheSetup(url: string = ACTIONS_CACHE_URL, workerDll = "/home/runner/bin/Runner.Worker.dll"): string {
   return `if curl -fsS -o /dev/null --max-time 3 --retry 3 --retry-connrefused --retry-delay 1 ${url}/health && python3 -I - ${workerDll} <<'PATCH'
-import sys
+import os, shutil, sys
 
 path = sys.argv[1]
 name = "ACTIONS_RESULTS_URL".encode("utf-16-le")
 body = open(path, "rb").read()
 if body.count(name) != 1:
     sys.exit(f"ci-cache: expected {path} to set ACTIONS_RESULTS_URL once, found {body.count(name)}")
-open(path, "wb").write(body.replace(name, "ACTIONS_RESULTS_ORL".encode("utf-16-le")))
+patched = path + ".patched"
+with open(patched, "wb") as out:
+    out.write(body.replace(name, "ACTIONS_RESULTS_ORL".encode("utf-16-le")))
+shutil.copymode(path, patched)
+os.replace(patched, path)
 PATCH
 then
 export ACTIONS_RESULTS_URL=${url}/

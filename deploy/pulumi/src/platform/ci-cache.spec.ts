@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from "vitest";
@@ -135,6 +135,13 @@ describe("CI cache", () => {
 
     it("leaves the runner on GitHub's cache when the server does not answer", async () => {
       const result = await start(worker, false);
+      expect(result.out).toBe("url=");
+      expect(result.worker).toEqual(worker);
+    });
+
+    it("leaves the runner whole and on GitHub's cache when the patch cannot be written", async () => {
+      mkdirSync(join(dir, "Runner.Worker.dll.patched"));
+      const result = await start(worker, true);
       expect(result.out).toBe("url=");
       expect(result.worker).toEqual(worker);
     });
