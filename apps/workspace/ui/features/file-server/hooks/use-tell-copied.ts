@@ -20,7 +20,7 @@ export function useTellCopied(): ToldCopied {
       const where = whereaboutsOf(files, folder)
       if (!where) return undefined
       const alike = files.flatMap(({ sameAs }) => (sameAs ? [sameAs.name] : []))
-      return [t(`place.went.${where.at}`, where.at === 'several' ? { count: where.count } : { folder: 'folder' in where ? where.folder : '' }), t('place.serverUnchanged'), alike.length > 0 && t('place.sameAs', { count: alike.length, name: alike[0] })].filter(Boolean).join(' ')
+      return [t(`place.went.${where.at}`, where.at === 'several' ? { count: where.count } : { folder: 'folder' in where ? where.folder : '' }), alike.length > 0 && t('place.sameAs', { count: alike.length, name: alike[0] })].filter(Boolean).join(' ')
     },
   }
 }

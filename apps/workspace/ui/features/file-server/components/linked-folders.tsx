@@ -169,7 +169,7 @@ function FolderTile({ projectId, folder, told, onUnlink, onFind }: FolderTilePro
   const above = pathSteps(folder.folder).slice(0, -1).join(' / ')
   const current = lastStep(folder.folder)
   const renamed = !folder.name.startsWith(current)
-  const whereabouts = [renamed && t('place.nowCalled', { name: current }), told.server && folder.serverName, told.place && above].filter(Boolean).join(CLAUSE_JOIN) || t('place.always')
+  const whereabouts = [renamed && t('place.nowCalled', { name: current }), told.server && folder.serverName, told.place && above].filter(Boolean).join(CLAUSE_JOIN)
   return (
     <div className="group min-w-0 p-1.5 phone:py-1" data-testid="server-folder" data-away={away || undefined}>
       <div
@@ -186,9 +186,11 @@ function FolderTile({ projectId, folder, told, onUnlink, onFind }: FolderTilePro
               {missing ? t('place.missingShort') : folder.awaySince ? t('place.awayShort') : t(folder.problem === 'not_shared' ? 'place.notSharedShort' : 'server.folderUnreachable', { folder: folder.name })}
             </p>
           ) : (
-            <p className="text-muted-foreground mt-0.5 truncate text-xs" title={t('place.location', { server: folder.serverName, folder: folder.folder })}>
-              {whereabouts}
-            </p>
+            whereabouts && (
+              <p className="text-muted-foreground mt-0.5 truncate text-xs" title={t('place.location', { server: folder.serverName, folder: folder.folder })}>
+                {whereabouts}
+              </p>
+            )
           )}
         </div>
         <Link href={serverHref(projectId, folder.path)} aria-label={t('place.openFolder', { name: folder.name })} className="rounded-surface focus-visible:ring-ring/50 absolute inset-0 focus-visible:ring-2" data-attr="server-folder-open" />

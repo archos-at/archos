@@ -64,16 +64,16 @@ export interface OfferedFolder extends Place {
   saves: boolean
 }
 
-function folderList({ words: { folders: words } }: Look, folders: readonly OfferedFolder[], saved?: string | false): Markup {
+function folderList({ words: { folders: words } }: Look, folders: readonly OfferedFolder[], { asksToSave, saved }: { asksToSave: boolean; saved?: string | false }): Markup {
   return html`<ul class="list">${folders.map(
     ({ name, path, inside, chosen, saves }) => html`<li class="folder"><label class="main"><input class="box" type="checkbox" name="folder" value="${path}"${chosen && html` checked`}><span class="what"><span class="head"><span class="name">${name}</span><span class="note where" title="${path}">${path}</span></span>${inside && html`<span class="note">${words.inside(inside.folders, inside.latest)}</span>`}</span></label>
-<div class="saves"><label class="small"><input class="box" type="checkbox" name="saves" value="${path}"${saves && html` checked`}><span>${words.saves}</span></label></div></li>`,
+${asksToSave ? html`<div class="saves"><label class="small"><input class="box" type="checkbox" name="saves" value="${path}"${saves && html` checked`}><span>${words.saves}</span></label></div>` : saves && html`<input type="hidden" name="saves" value="${path}">`}</li>`,
   )}<li class="add"><button class="text" name="do" value="browse">${PLUS}${words.another}</button></li></ul>${saved && html`<p class="note below" role="status" data-saved>${saved}</p>`}`
 }
 
 export function foldersPage(look: Look, { folders, problem }: { folders: readonly OfferedFolder[]; problem?: Problem | null }): string {
   const { title, lead, next } = look.words.folders
-  const body = html`${onEnter('next')}<div class="stack">${folderList(look, folders)}</div>
+  const body = html`${onEnter('next')}<div class="stack">${folderList(look, folders, { asksToSave: false })}</div>
 <div class="bar"><button class="button" name="do" value="next">${next}</button></div>`
   return page(look, { first: true, title, lead, problem, body: form('folders', body) })
 }
@@ -181,7 +181,7 @@ function progress({ words: { done: words } }: Look, { reading }: Status): Markup
   const { files, waiting } = reading
   if (files === 0) return html`<div class="reading"><p>${words.empty}</p></div>`
   if (waiting === 0) return html`<div class="reading"><p class="done-reading">${words.read(files)}</p><p>${words.readingHere}</p></div>`
-  return html`<div class="reading"><progress max="${files}" value="${files - waiting}"></progress><p>${words.reading(files - waiting, files)}</p><p>${words.noWait}</p><p>${words.readingHere}</p></div>`
+  return html`<div class="reading"><progress max="${files}" value="${files - waiting}"></progress><p>${words.reading(files - waiting, files)}</p><p>${words.readingHere}</p></div>`
 }
 
 export interface DonePage extends Doing {
@@ -230,7 +230,7 @@ export function managePage(look: Look, { folders, hidden, saved, ...now }: Manag
   return frame(look, windowTitle, html`<main><div data-later="/doing">${doing(look, now)}</div>
 ${form(
     'folders',
-    html`${onEnter('save')}<h2>${words.folders}</h2>${folderList(look, folders, saved && words.saved)}
+    html`${onEnter('save')}<h2>${words.folders}</h2>${folderList(look, folders, { asksToSave: true, saved: saved && words.saved })}
 <h2>${words.hidden}</h2><p>${hidden.length > 0 ? hidden.join(', ') : html`<span class="muted">${words.noneHidden}</span>`}</p><p><a class="text" href="/hidden">${words.changeHidden}</a></p>
 <p class="settled"><a class="text" href="/looked">${words.looked}</a><a class="text" href="/disconnect">${words.disconnect}</a><a class="text" href="/remove">${words.remove}</a></p>
 <div class="bar" data-changed hidden><button class="button" name="do" value="save" data-busy="…">${words.save}</button></div>`,

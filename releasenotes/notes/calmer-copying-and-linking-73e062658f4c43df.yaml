@@ -1,0 +1,19 @@
+---
+# area: documents
+# date: 2026-12-31
+improvements:
+  - >
+    Copying files from the office server into a project is calmer: the bar says
+    where the copies go, and one press on it picks another folder. If the
+    project already has a similar file, one short question keeps both.
+  - >
+    On a phone, the files on the office server show their full names. To copy
+    several at once, press Select in the menu of a file.
+  - >
+    When you assign folders of the office server to projects, each folder has
+    one choice next to it. Connecting a server and its setup window ask and
+    explain less.
+fixes:
+  - >
+    Show now opens the copy after you copied a file that was open. Before, it
+    led back to the folder on the server.
