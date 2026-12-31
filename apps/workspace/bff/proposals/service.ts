@@ -24,6 +24,7 @@ import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { recordDecisionScore, type Decision } from '@/lib/langfuse/decision-score'
 import { stripJsonNullBytes } from '@/lib/text/jsonb'
+import { sameChangeKey } from '@/lib/inbox/proposal-ask'
 import { onProposalCreated, onProposalDecided } from './attention'
 import { auditProposalCreated, auditProposalDecided } from './audit'
 import { resolveItemDocuments, type ItemDocument } from './executors'
@@ -140,6 +141,7 @@ export async function createProposal(session: AuthorizedSession, input: CreatePr
       originConversationId: row.originConversationId,
       onBehalfOf: row.onBehalfOf,
       summary: summaryOf(typed),
+      sameAs: sameChangeKey({ projectId: row.projectId, ...typed }),
       variant: noticeVariantOf(typed),
     })
   )

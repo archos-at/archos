@@ -152,6 +152,24 @@ export async function findProposedChange(organizationId: string, id: string): Pr
   return row ?? null
 }
 
+/** The open proposals among these that were made for this person. */
+export async function findOpenProposalsAskedOf(organizationId: string, userId: string, ids: readonly string[]): Promise<ProposedChangeRow[]> {
+  if (ids.length === 0) return []
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select()
+      .from(proposedChanges)
+      .where(
+        and(
+          eq(proposedChanges.organizationId, organizationId),
+          eq(proposedChanges.onBehalfOf, userId),
+          eq(proposedChanges.status, 'proposed'),
+          inArray(proposedChanges.id, [...ids])
+        )
+      )
+  )
+}
+
 const undecided = (organizationId: string, id: string, staleBefore: Date) =>
   and(
     eq(proposedChanges.organizationId, organizationId),

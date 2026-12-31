@@ -33,9 +33,13 @@ export function InboxRow({ testId, itemId, current, unread = false, title, under
         <span className={cn('line-clamp-2 text-pretty leading-snug', unread && 'font-medium')} data-testid="inbox-row-title">
           {title}
         </span>
-        {under && <span className={cn('line-clamp-1 text-sm leading-5', current ? 'opacity-70' : 'text-muted-foreground')}>{under}</span>}
+        {(under || aside) && (
+          <span className={cn('flex min-w-0 items-baseline gap-3 text-sm leading-5', current ? 'opacity-70' : 'text-muted-foreground')}>
+            <span className="min-w-0 flex-1 truncate">{under}</span>
+            {aside && <span className="shrink-0 tabular-nums">{aside}</span>}
+          </span>
+        )}
       </span>
-      {aside && <span className={cn('shrink-0 text-sm leading-5 tabular-nums', current ? 'opacity-70' : 'text-muted-foreground')}>{aside}</span>}
     </button>
   )
 }

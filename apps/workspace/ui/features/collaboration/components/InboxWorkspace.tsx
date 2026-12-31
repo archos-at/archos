@@ -219,6 +219,20 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
     [leave, requests]
   )
 
+  /** A decision leads to the next one, on a phone too, until nobody waits any more. */
+  const decided = useCallback(
+    (items: readonly InboxItemView[]): void => {
+      const settled = new Set(items.map((item) => item.id))
+      const waitingStill = toDo.flatMap((matter) => matter.requests).filter((item) => item.id === picked?.id || !settled.has(item.id))
+      const next = picked && settled.has(picked.id) ? nextAfterLeaving(waitingStill, picked.id) : null
+      if (next) pick(next)
+      else if (items[0]) leave(items[0])
+      setAnswered((current) => new Set([...current, ...items.map(occurrenceOf)]))
+      void requests.refresh()
+    },
+    [toDo, picked, pick, leave, requests]
+  )
+
   const answer = useCallback((item: InboxItemView): void => (isSettledByAnswer(item) ? passedOn(item) : undefined), [passedOn])
 
   useInboxKeys({
@@ -356,6 +370,8 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
             onLaterOpenChange={setLaterOpen}
             onAnswered={answer}
             onPassedOn={passedOn}
+            same={picked.proposal && matter ? matter.requests.filter((item) => item.id !== picked.id) : []}
+            onDecided={decided}
           />
         ) : (
           !shelf && known && !news.loading && <p className="arrives text-muted-foreground grid h-full place-items-center p-10 text-center">{t('inbox.page.nothingOpen')}</p>

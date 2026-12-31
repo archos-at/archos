@@ -371,7 +371,7 @@ describe('InboxOpened — an entry about anything else', () => {
     })
     open(upload, { loadMark })
     expect(screen.getByTestId('inbox-opened-title')).toHaveTextContent('Ihr Upload ist gelesen')
-    expect(screen.getByTestId('inbox-opened-body')).toHaveTextContent('Wohnbau Nord: Öffnen Sie die Übersicht, um zu sehen, was angekommen ist.')
+    expect(screen.getByTestId('inbox-opened-body')).toHaveTextContent('Öffnen Sie die Übersicht, um zu sehen, was angekommen ist.')
     expect(loadMark).not.toHaveBeenCalled()
     expect(screen.queryByTestId('inbox-mark-place')).not.toBeInTheDocument()
     expect(screen.queryByTestId('inbox-opened-reply')).not.toBeInTheDocument()

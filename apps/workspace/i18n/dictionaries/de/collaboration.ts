@@ -306,12 +306,8 @@ export const collaboration: typeof en.collaboration = {
       guest: 'Gast',
     },
     proposal: {
-      apply: 'Übernehmen',
-      dismiss: 'Verwerfen',
       applied: 'Übernommen.',
       dismissed: 'Verworfen.',
-      stale: 'Darüber ist schon entschieden.',
-      failed: 'Das hat nicht geklappt. Öffnen Sie den Vorschlag, um zu sehen, warum.',
     },
     steps: {
       position: '{at} von {of}',
@@ -319,6 +315,34 @@ export const collaboration: typeof en.collaboration = {
       next: 'Nächste',
     },
     entryMore: '+ {count} weitere',
+    ask: {
+      move: 'Verschieben nach {to}: {names}',
+      moveOut: 'Aus dem Ordner nehmen: {names}',
+      rename: 'Umbenennen in {to}: {names}',
+      createFolder: 'Ordner anlegen: {names}',
+      createFolderIn: 'Ordner anlegen in {to}: {names}',
+      assign: '{to} zuweisen: {names}',
+      memory: 'Merken: {words}',
+      projectProfile: 'Steckbrief ändern: {names}',
+      officeShelfNorm: 'In die Bürobibliothek: {names}',
+      turn: {
+        on: 'Einschalten: {names}',
+        off: 'Ausschalten: {names}',
+        active: 'Auf laufend setzen: {names}',
+        paused: 'Ruhend stellen: {names}',
+        closed: 'Abschließen: {names}',
+      },
+      about: '{what}: {about}',
+      service: '{service} verwenden',
+      anyService: 'Konnektor verwenden',
+      more: '{names} und {count} weitere',
+      quote: '„{words}“',
+      times: '{count}-mal gefragt',
+      sameElsewhere: 'Das haben {count} Chats gefragt. Ein Nein gilt für alle, ein Ja nur für diesen.',
+      allowed: '{productName} macht weiter, sobald Sie den Chat öffnen.',
+      openChat: 'Chat öffnen',
+      othersFailed: 'Die gleichen Anfragen aus anderen Chats sind noch offen.',
+    },
     bell: {
       late: '{count} überfällig',
       news: '{count, plural, one {# ungelesene Neuigkeit} other {# ungelesene Neuigkeiten}}',
@@ -546,13 +570,13 @@ export const collaboration: typeof en.collaboration = {
         body: 'Bis er wieder da ist, findet und öffnet hier niemand seine Dateien. Kopien in Projekten funktionieren weiter. Bitte sehen Sie nach, ob der Server eingeschaltet und online ist. Öffnen Sie dann dort das Programm: Es sagt, was ihm fehlt. Diese Nachricht verschwindet von selbst, sobald der Server antwortet.',
       },
       fileServerReadThrough: {
-        title: '{subject} ist fertig gelesen',
-        body: 'Jede lesbare Datei wird jetzt auch nach ihrem Inhalt gefunden, nicht nur nach dem Namen. Stellen Sie eine Frage in einem Projekt, dem ein Ordner zugeordnet ist.',
+        title: 'Der Büroserver {subject} ist fertig gelesen',
+        how: 'Jede lesbare Datei wird jetzt auch nach ihrem Inhalt gefunden, nicht nur nach dem Namen. Stellen Sie eine Frage in einem Projekt, dem ein Ordner zugeordnet ist.',
       },
       fileServerNewerState: {
         title: 'Neuerer Stand auf dem Büroserver für „{subject}“',
         titleRedacted: 'Neuerer Stand auf dem Büroserver für ein Projekt',
-        body: 'Dateien, die Sie kopiert haben, gibt es dort neuer. Bei den Dateien des Projekts übernehmen Sie sie mit einem Klick.',
+        how: 'Dateien, die Sie kopiert haben, gibt es dort neuer. Bei den Dateien des Projekts übernehmen Sie sie mit einem Klick.',
       },
       fileServerFolderRequested: {
         title: '{actor} hätte gern den Serverordner für „{subject}“',
@@ -588,8 +612,7 @@ export const collaboration: typeof en.collaboration = {
       },
       uploadCompleted: {
         title: 'Ihr Upload ist gelesen',
-        body: '{subject}: Öffnen Sie die Übersicht, um zu sehen, was angekommen ist.',
-        bodyNoSubject: 'Öffnen Sie die Übersicht, um zu sehen, was angekommen ist.',
+        how: 'Öffnen Sie die Übersicht, um zu sehen, was angekommen ist.',
       },
       documentQuarantined: {
         titleOne: '1 Datei wartet in der Quarantäne',
@@ -644,7 +667,7 @@ export const collaboration: typeof en.collaboration = {
       },
       taskRunCompleted: {
         title: '{productName} hat „{subject}“ erledigt',
-        body: 'Öffnen Sie den Eintrag, um das Ergebnis zu sehen.',
+        how: 'Öffnen Sie den Eintrag, um das Ergebnis zu sehen.',
         variants: {
           not_filed: { body: 'Das Ergebnis konnte nicht als Dokument abgelegt werden. Sie finden es im Verlauf der Automatisierung.' },
         },
@@ -659,9 +682,9 @@ export const collaboration: typeof en.collaboration = {
       },
       taskRunFailed: {
         title: '{productName} konnte „{subject}“ nicht abschließen',
-        body: 'Öffnen Sie den Eintrag: Dort steht, woran es lag.',
+        how: 'Öffnen Sie den Eintrag: Dort steht, woran es lag.',
         variants: {
-          not_started: { title: '„{subject}“ ist nicht wie geplant gestartet', body: 'Öffnen Sie den Eintrag, um den Grund zu sehen. Bis es wieder klappt, kommt keine weitere Nachricht.' },
+          not_started: { title: '„{subject}“ ist nicht wie geplant gestartet', how: 'Öffnen Sie den Eintrag, um den Grund zu sehen. Bis es wieder klappt, kommt keine weitere Nachricht.' },
           creator_left: { title: '„{subject}“ läuft nicht mehr', body: 'Nicht mehr im Büro ist, wer sie angelegt hat. Legen Sie sie unter Ihrem Namen neu an, wenn das Projekt sie noch braucht, oder löschen Sie sie.' },
         },
       },
@@ -679,7 +702,7 @@ export const collaboration: typeof en.collaboration = {
       documentNewRevision: {
         title: '{actor} hat eine neue Fassung von „{subject}“ hochgeladen',
         titleNoActor: 'Neue Fassung von „{subject}“',
-        bodyNoExcerpt: 'Öffnen Sie die Fassung, um die Änderungen zu sehen.',
+        how: 'Öffnen Sie die Fassung, um die Änderungen zu sehen.',
         variants: {
           mark: { body: '1 offene Anmerkung aus Fassung {revision} prüfen' },
           marks: { body: '{marks} offene Anmerkungen aus Fassung {revision} prüfen' },
@@ -688,17 +711,17 @@ export const collaboration: typeof en.collaboration = {
           compared: { body: '{changes, plural, one {1 Änderung} other {# Änderungen}}' },
           compared_guarded: { body: '{changes, plural, one {1 Änderung} other {# Änderungen}}, {guarded} Brandschutz' },
           compared_none: { body: 'Verglichen: nichts geändert' },
-          not_compared: { body: 'Noch nicht verglichen: Öffnen Sie die Fassung, um die Änderungen zu sehen.' },
+          not_compared: { body: 'Noch nicht verglichen' },
         },
       },
       documentFireRatingChanged: {
         title: '„{subject}“: {guarded, plural, one {1 Änderung an einer Brandschutzklasse} other {# Änderungen an Brandschutzklassen}}',
         titleNoActor: '„{subject}“: {guarded, plural, one {1 Änderung an einer Brandschutzklasse} other {# Änderungen an Brandschutzklassen}}',
-        body: 'Öffnen Sie die Fassung, um die Änderung zu sehen.',
+        how: 'Öffnen Sie die Fassung, um die Änderung zu sehen.',
       },
       annotationLooksDone: {
         title: 'Ihre Anmerkung {related} „{excerpt}“ sieht in „{subject}“ erledigt aus',
-        body: 'Öffnen Sie sie zum Prüfen und setzen Sie sie auf erledigt, wenn es stimmt.',
+        how: 'Öffnen Sie sie zum Prüfen und setzen Sie sie auf erledigt, wenn es stimmt.',
       },
       agentRevisionChecked: {
         title: '{productName} hat die neue Fassung „{subject}“ verglichen',
@@ -721,7 +744,7 @@ export const collaboration: typeof en.collaboration = {
         title: '{productName} hat eine Anmerkung für Sie bearbeitet',
         titleRelated: '{productName} hat Anmerkung {related} in „{subject}“ für Sie bearbeitet',
         titleRelatedNoSubject: '{productName} hat Anmerkung {related} für Sie bearbeitet',
-        body: 'Lesen Sie die Antwort im Verlauf der Anmerkung.',
+        how: 'Lesen Sie die Antwort im Verlauf der Anmerkung.',
         variants: {
           assigned: { body: 'Die Anmerkung liegt wieder bei Ihnen.' },
         },

@@ -24,6 +24,7 @@ const created = {
   originConversationId: 'conv_1',
   onBehalfOf: 'user_me',
   summary: 'Grundriss.pdf, Schnitt.pdf +1',
+  sameAs: 'same',
   variant: 'move' as const,
 }
 
@@ -111,7 +112,7 @@ describe('onProposalCreated', () => {
   it('omits the excerpt for a blank summary, and still says what kind of change it is', async () => {
     await onProposalCreated({ ...created, summary: '  ' })
 
-    expect(emitted().payload).toEqual({ variant: 'move' })
+    expect(emitted().payload).toEqual({ variant: 'move', sameAs: 'same' })
   })
 
   it('never throws into the write that stored the proposal', async () => {

@@ -299,17 +299,41 @@ export const collaboration = {
       guest: 'Guest',
     },
     proposal: {
-      apply: 'Apply',
-      dismiss: 'Dismiss',
       applied: 'Applied.',
       dismissed: 'Dismissed.',
-      stale: 'This was already decided.',
-      failed: 'That did not work. Open the proposal to see why.',
     },
     steps: {
       position: '{at} of {of}',
       previous: 'Previous',
       next: 'Next',
+    },
+    ask: {
+      move: 'Move to {to}: {names}',
+      moveOut: 'Take out of the folder: {names}',
+      rename: 'Rename to {to}: {names}',
+      createFolder: 'Create a folder: {names}',
+      createFolderIn: 'Create a folder in {to}: {names}',
+      assign: 'Assign {to}: {names}',
+      memory: 'Remember: {words}',
+      projectProfile: 'Change the project profile: {names}',
+      officeShelfNorm: 'Add to the office library: {names}',
+      turn: {
+        on: 'Switch on: {names}',
+        off: 'Switch off: {names}',
+        active: 'Set to active: {names}',
+        paused: 'Pause: {names}',
+        closed: 'Close: {names}',
+      },
+      about: '{what}: {about}',
+      service: 'Use {service}',
+      anyService: 'Use a connector',
+      more: '{names} and {count} more',
+      quote: '“{words}”',
+      times: 'asked {count} times',
+      sameElsewhere: '{count} chats asked for this. A no counts for all of them, a yes only for this one.',
+      allowed: '{productName} carries on as soon as you open the chat.',
+      openChat: 'Open chat',
+      othersFailed: 'The same requests from other chats are still open.',
     },
     entryMore: '+ {count} more',
     bell: {
@@ -539,13 +563,13 @@ export const collaboration = {
         body: 'Until it is back, nobody finds or opens its files here. Copies in projects still work. Please check whether the server is switched on and online. Then open the program there: it says what it is missing. This message goes away by itself once the server answers.',
       },
       fileServerReadThrough: {
-        title: '{subject} is read through',
-        body: 'Every file it could read is now found by what it says, not only by its name. Ask a question in a project whose folder is assigned.',
+        title: 'The office server {subject} is read through',
+        how: 'Every file it could read is now found by what it says, not only by its name. Ask a question in a project whose folder is assigned.',
       },
       fileServerNewerState: {
         title: 'Newer state on the office server for “{subject}”',
         titleRedacted: 'Newer state on the office server for a project',
-        body: 'Files you copied are newer there. Take them over with one click among the project’s files.',
+        how: 'Files you copied are newer there. Take them over with one click among the project’s files.',
       },
       fileServerFolderRequested: {
         title: '{actor} would like the server folder for “{subject}”',
@@ -581,8 +605,7 @@ export const collaboration = {
       },
       uploadCompleted: {
         title: 'Your upload has been read',
-        body: '{subject}: open the summary to see what arrived.',
-        bodyNoSubject: 'Open the summary to see what arrived.',
+        how: 'Open the summary to see what arrived.',
       },
       documentQuarantined: {
         titleOne: '1 file is waiting in quarantine',
@@ -637,7 +660,7 @@ export const collaboration = {
       },
       taskRunCompleted: {
         title: '{productName} finished “{subject}”',
-        body: 'Open it to see the result.',
+        how: 'Open it to see the result.',
         variants: {
           not_filed: { body: 'The result could not be filed as a document. Open the automation’s thread to read it.' },
         },
@@ -652,9 +675,9 @@ export const collaboration = {
       },
       taskRunFailed: {
         title: '{productName} could not finish “{subject}”',
-        body: 'Open it to see what went wrong.',
+        how: 'Open it to see what went wrong.',
         variants: {
-          not_started: { title: '“{subject}” did not start on schedule', body: 'Open it to see why. Until it works again, you get no further notice.' },
+          not_started: { title: '“{subject}” did not start on schedule', how: 'Open it to see why. Until it works again, you get no further notice.' },
           creator_left: { title: '“{subject}” no longer runs', body: 'Its creator has left the office. Create it again under your name if the project still needs it, or delete it.' },
         },
       },
@@ -672,7 +695,7 @@ export const collaboration = {
       documentNewRevision: {
         title: '{actor} uploaded a new revision of “{subject}”',
         titleNoActor: 'New revision of “{subject}”',
-        bodyNoExcerpt: 'Open the revision to see what changed.',
+        how: 'Open the revision to see what changed.',
         variants: {
           mark: { body: 'Check 1 open annotation from revision {revision}' },
           marks: { body: 'Check {marks} open annotations from revision {revision}' },
@@ -681,17 +704,17 @@ export const collaboration = {
           compared: { body: '{changes, plural, one {1 change} other {# changes}}' },
           compared_guarded: { body: '{changes, plural, one {1 change} other {# changes}}, {guarded} to a fire rating' },
           compared_none: { body: 'Compared: nothing changed' },
-          not_compared: { body: 'Not compared yet: open the revision to see what changed.' },
+          not_compared: { body: 'Not compared yet' },
         },
       },
       documentFireRatingChanged: {
         title: '“{subject}”: {guarded, plural, one {1 change to a fire rating} other {# changes to fire ratings}}',
         titleNoActor: '“{subject}”: {guarded, plural, one {1 change to a fire rating} other {# changes to fire ratings}}',
-        body: 'Open the revision to see the change.',
+        how: 'Open the revision to see the change.',
       },
       annotationLooksDone: {
         title: 'Your annotation {related} “{excerpt}” looks done in “{subject}”',
-        body: 'Open it to check, and mark it done if it is.',
+        how: 'Open it to check, and mark it done if it is.',
       },
       agentRevisionChecked: {
         title: '{productName} compared the new revision “{subject}”',
@@ -714,7 +737,7 @@ export const collaboration = {
         title: '{productName} worked on an annotation for you',
         titleRelated: '{productName} worked on annotation {related} in “{subject}” for you',
         titleRelatedNoSubject: '{productName} worked on annotation {related} for you',
-        body: 'Read the answer in the annotation’s thread.',
+        how: 'Read the answer in the annotation’s thread.',
         variants: {
           assigned: { body: 'The annotation is back with you.' },
         },

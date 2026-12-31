@@ -262,10 +262,11 @@ export async function describeTargets(
   op: Targeted,
   input: TargetInput,
   people?: PersonNames,
+  most: number = MAX_TARGETS,
 ): Promise<OperationTargetView[]> {
   let targets: OperationTarget[]
   try {
-    targets = targetsOf(op, input).slice(0, MAX_TARGETS)
+    targets = targetsOf(op, input).slice(0, most)
   } catch {
     return []
   }
@@ -274,7 +275,7 @@ export async function describeTargets(
   const ids = new Set<string>()
   for (const part of [input.params, input.query, ownBody(op, input.body)]) personIds(part, 0, ids)
   const persons = [...ids]
-    .slice(0, MAX_TARGETS)
+    .slice(0, most)
     .map((id): OperationTargetView => ({ type: 'member', id, name: people.get(id)?.name ?? null }))
   return [...named, ...persons]
 }

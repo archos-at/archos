@@ -9,6 +9,7 @@ import { namespaceRoot, useLocale, useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { formatRelativeTime } from '@/lib/format'
 import { inboxItemCopy } from '@/lib/inbox/item-copy'
+import { cn } from '@/lib/utils'
 import type { InboxItemView } from '@/lib/inbox/types'
 import type { InboxMatter, InboxProjectNews } from '../lib/inbox-matters'
 import { InboxRow } from './InboxRow'
@@ -26,7 +27,7 @@ export interface InboxNewsProps {
 /** What came in and what became of it. Nobody waits here, so it stands below those who do. */
 export function InboxNews({ arriving, blocks, openId, onPick, onPickUpload }: InboxNewsProps): JSX.Element {
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col">
       {arriving.length > 0 && (
         <div className="flex flex-col -mx-3">
           <ul className="flex flex-col" data-testid="inbox-arriving">
@@ -71,13 +72,14 @@ function NewsBlock({ ref, block, openId, onPick }: { ref?: Ref<HTMLElement>; blo
   const isOpen = (matter: InboxMatter): boolean => matter.news.some((item) => item.id === openId)
   const shown = block.matters.filter((matter, index) => all || index < SHOWN || isOpen(matter))
   const folded = block.matters.length - shown.length
+  const named = block.matters.length > 1
   return (
-    <section ref={ref} data-testid="inbox-news-block">
-      <h3 className="text-muted-foreground truncate pb-1 text-sm">{block.projectName ?? t('inbox.page.personal')}</h3>
+    <section ref={ref} className={cn(named && 'py-3 first:pt-0 last:pb-0')} data-testid="inbox-news-block">
+      {named && <h3 className="text-muted-foreground truncate pb-1 text-sm">{block.projectName ?? t('inbox.page.personal')}</h3>}
       <ul className="-mx-3 flex flex-col">
         {shown.map((matter) => (
           <li key={matter.key}>
-            <NewsRow matter={matter} current={isOpen(matter)} onPick={onPick} />
+            <NewsRow matter={matter} place={named ? null : block.projectName} current={isOpen(matter)} onPick={onPick} />
           </li>
         ))}
       </ul>
@@ -90,7 +92,7 @@ function NewsBlock({ ref, block, openId, onPick }: { ref?: Ref<HTMLElement>; blo
   )
 }
 
-function NewsRow({ matter, current, onPick }: { matter: InboxMatter; current: boolean; onPick: (item: InboxItemView) => void }): JSX.Element {
+function NewsRow({ matter, place, current, onPick }: { matter: InboxMatter; place: string | null; current: boolean; onPick: (item: InboxItemView) => void }): JSX.Element {
   const t = useTranslations(collaborationCopy)
   const { locale } = useLocale()
   const [item, ...earlier] = matter.news
@@ -106,7 +108,7 @@ function NewsRow({ matter, current, onPick }: { matter: InboxMatter; current: bo
       current={current}
       unread={!item.read}
       title={title}
-      under={said ?? (earlier.length > 0 ? t('inbox.entryMore', { count: earlier.length }) : null)}
+      under={[place, said ?? (earlier.length > 0 && t('inbox.entryMore', { count: earlier.length }))].filter(Boolean).join(', ')}
       aside={formatRelativeTime(item.updatedAt, locale, undefined, 'short')}
       onPick={() => onPick(item)}
     />

@@ -9,6 +9,26 @@ export type { InboxItemType, InboxTargetType, ShareableResourceType }
 
 export type InboxItemState = 'unread' | 'read' | 'resolved' | 'archived' | 'inert'
 
+/** What a waiting proposal would change. The words around it are the reader's language, so none are in here. */
+export type InboxProposalTurn = 'on' | 'off' | 'active' | 'paused' | 'closed'
+
+export interface InboxProposalAsk {
+  /** The workspace operation it would run; null for a file, a note, the project's facts or a standard. */
+  operation: string | null
+  /** The connected service it would call. */
+  service: string | null
+  /** What it is about, the first ones. */
+  names: string[]
+  more: number
+  /** Where that goes, what it becomes or who gets it. */
+  to: string | null
+  words: string | null
+  /** What it switches that to, where the change is nothing else. */
+  turn: InboxProposalTurn | null
+  /** The same for every proposal of exactly this change in this project. */
+  sameAs: string
+}
+
 export interface InboxItemView {
   id: string
   type: InboxItemType
@@ -42,6 +62,7 @@ export interface InboxItemView {
   category?: PushCategory | null
   uploadReport?: UploadReport | null
   matterKey?: string
+  proposal?: InboxProposalAsk | null
   remindedOn?: string | null
   askedBy?: string | null
   askedByName?: string | null

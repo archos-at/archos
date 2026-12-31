@@ -21,3 +21,10 @@ it('never puts two uploads, chats or unrelated notices together', () => {
   expect(matterKeyOf(facts({}))).toBe('conversation:c1')
   expect(matterKeyOf(facts({ type: 'storage.quota_warning', resourceType: 'organization', resourceId: 'org', groupKey: 'storage:org' }))).toBe('storage:org')
 })
+
+it('makes the same change asked in two chats one matter, and leaves an ask from before that by its chat', () => {
+  const asked = (resourceId: string, payload: MatterFacts['payload']) => matterKeyOf(facts({ type: 'agent.proposal_waiting', resourceId, payload }))
+  expect(asked('c1', { sameAs: 'x' })).toBe(asked('c2', { sameAs: 'x' }))
+  expect(asked('c1', { sameAs: 'x' })).not.toBe(asked('c1', { sameAs: 'y' }))
+  expect(asked('c1', null)).not.toBe(asked('c2', null))
+})

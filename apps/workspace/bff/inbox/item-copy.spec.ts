@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { createTranslator } from '@/i18n/translate'
 import { inboxItemCopy } from './item-copy'
-import type { InboxItemView } from './types'
+import type { InboxItemView, InboxProposalAsk } from './types'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const dictionary = { collaboration: collaborationCopy.messages.de }
@@ -144,10 +144,9 @@ describe('what a row says, by its count, its state and what the reader may still
   const enT = createTranslator(english, 'collaboration')
   const said = (overrides: Partial<InboxItemView>) => inboxItemCopy(quarantined({ subject: 'Atrium', variant: null, ...overrides }), enT, english)
 
-  it('names an upload’s place, or says its own sentence where it has none', () => {
+  it('says of a read upload only that it is read, and what to do with it to whoever opens it', () => {
     const upload = { type: 'upload.completed', resourceType: 'upload_batch', href: '/app/uploads/b1' } as const
-    expect(said({ ...upload, subject: 'Wohnbau Nord' }).body).toBe('Wohnbau Nord: open the summary to see what arrived.')
-    expect(said({ ...upload, subject: null }).body).toBe('Open the summary to see what arrived.')
+    expect(said(upload)).toEqual({ title: 'Your upload has been read', body: null, how: 'Open the summary to see what arrived.' })
   })
 
   it('has a neutral sentence for a type this build does not know', () => {
@@ -239,5 +238,26 @@ describe('what a row about an annotation says', () => {
     const revision = { type: 'document.new_revision', actionable: false, related: null, excerpt: null } as const
     expect(onMark({ ...revision, variant: 'marks', openMarks: 4, marksRevision: 2 }).body).toBe('4 offene Anmerkungen aus Fassung 2 prüfen')
     expect(onMark({ ...revision, variant: 'mark_earlier', openMarks: 1, marksRevision: null }).body).toBe('1 offene Anmerkung aus der vorigen Fassung prüfen')
+  })
+})
+
+describe('a proposal that waits', () => {
+  const ask: InboxProposalAsk = { operation: null, service: null, names: ['Lageplan.pdf'], more: 0, to: '04 Pläne', words: null, turn: null, sameAs: 'x' }
+  const waiting = (proposal: Partial<InboxProposalAsk>, overrides: Partial<InboxItemView> = {}): string =>
+    inboxItemCopy(quarantined({ type: 'agent.proposal_waiting', variant: 'operation', actionable: true, proposal: { ...ask, ...proposal }, ...overrides }), t, dictionary, 'de').title
+
+  it('is told by its change, with what happens and where before a long file name', () => {
+    expect(waiting({}, { variant: 'move' })).toBe('Verschieben nach 04 Pläne: Lageplan.pdf')
+    expect(waiting({ more: 2 }, { variant: 'move' })).toBe('Verschieben nach 04 Pläne: Lageplan.pdf und 2 weitere')
+    expect(waiting({ names: [], to: null, words: 'Flächen netto angeben' }, { variant: 'memory' })).toBe('Merken: „Flächen netto angeben“')
+    expect(waiting({ operation: 'project-status-set', names: ['Wettbewerb Nord'], to: null, turn: 'closed' })).toBe('Abschließen: Wettbewerb Nord')
+    expect(waiting({ operation: 'connector-call', service: 'Slack', names: ['send message'], to: null, words: 'Hallo' })).toBe('Slack verwenden: send message, „Hallo“')
+  })
+
+  it('keeps the general sentence where nothing more is known, the reader may not see it or it is over', () => {
+    const general = waiting({ names: [], to: null }, { variant: 'move' })
+    expect(general).not.toContain('Lageplan')
+    expect(waiting({}, { variant: 'move', href: null })).not.toContain('Lageplan')
+    expect(waiting({}, { variant: 'move', state: 'resolved' })).not.toContain('Verschieben nach')
   })
 })

@@ -171,6 +171,29 @@ describe('InboxWorkspace', () => {
     expect(screen.getAllByTestId('inbox-asker')).toHaveLength(1)
   })
 
+  test('the agent’s requests say their change, need no name above them, and one change asked in three chats is one row', () => {
+    const ask = (id: string, names: string[], matterKey: string) =>
+      row(id, {
+        type: 'agent.proposal_waiting',
+        variant: 'move',
+        askedBy: null,
+        askedByName: null,
+        actorName: null,
+        subject: `Chat ${id}`,
+        createdAt: id === 'd' ? '2026-10-29T08:00:00Z' : '2026-10-28T08:00:00Z',
+        excerpt: null,
+        matterKey,
+        proposal: { operation: null, service: null, names, more: 0, to: 'Plans', words: null, turn: null, sameAs: matterKey },
+      })
+    serve('requests', [ask('a', ['Site plan.pdf'], 'change:1'), ask('b', ['Site plan.pdf'], 'change:1'), ask('c', ['Site plan.pdf'], 'change:1'), ask('d', ['Section.pdf'], 'change:2')])
+    render(<InboxWorkspace />)
+    expect(within(screen.getByTestId('inbox-askers')).queryByRole('heading')).toBeNull()
+    const rows = screen.getAllByTestId('inbox-entry')
+    expect(rows.map((entry) => within(entry).getByTestId('inbox-row-title').textContent)).toEqual(['Move to Plans: Site plan.pdf', 'Move to Plans: Section.pdf'])
+    expect(rows[0]).toHaveTextContent('3')
+    expect(rows[1]).toHaveTextContent('Chat d, Linzer Strasse housing')
+  })
+
   test('opens the first request beside the list before anything is picked, and leaves it unread', async () => {
     const list = serve('requests', [newer, older])
     render(<InboxWorkspace />)

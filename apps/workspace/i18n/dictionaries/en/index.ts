@@ -5,6 +5,7 @@ import { settings } from './settings'
 import { errors } from './errors'
 import { projects } from './projects'
 import { chat } from './chat'
+import { workOperations } from './work-operations'
 import { collaboration } from './collaboration'
 import { files } from './files'
 import { dossier } from './dossier'
@@ -83,6 +84,7 @@ export const en = {
   errors,
   projects,
   chat,
+  workOperations,
   collaboration,
   files,
   dossier,
