@@ -243,7 +243,7 @@ class OverviewInput(Wire):
 class Condition(Wire):
     property: str
     operator: Operator
-    value: str | float | bool | None = None
+    value: str | int | float | bool | None = None
 
 
 class Walk(Wire):

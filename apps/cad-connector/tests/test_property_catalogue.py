@@ -24,6 +24,10 @@ CHOICES = {"options": ("offen", "zu"), "option_names": {"open": "offen", "closed
         ("integer", 3.0, 3, "3"),
         ("stringList", ["a", "b"], ["a", "b"], "a; b"),
         ("numberList", [1, 2.5], [1.0, 2.5], "1.0; 2.5"),
+        ("lengthList", [0.00001], [0.00001], "0.00001"),
+        ("integerList", ["1", 2.0], [1, 2], "1; 2"),
+        ("booleanList", ["true", "False"], [True, False], "1; 0"),
+        ("number", 4.9e-17, 4.9e-17, "0.000000000000000049"),
     ],
 )
 def test_a_value_is_written_as_tapir_reads_it(kind, value, written, text):
@@ -39,6 +43,8 @@ def test_a_value_is_written_as_tapir_reads_it(kind, value, written, text):
         (prop("length"), math.inf),
         (prop("length"), True),
         (prop("integer"), 1.5),
+        (prop("integerList"), ["1", "1.5"]),
+        (prop("booleanList"), ["true", "vielleicht"]),
         (prop("boolean"), "vielleicht"),
         (prop("string"), 3),
         (prop("stringList"), ["a;b"]),
