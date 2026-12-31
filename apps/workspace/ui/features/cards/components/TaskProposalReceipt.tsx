@@ -30,10 +30,10 @@ import {
   createdTaskOf,
   paramOf,
   proposedTask,
-  TASK_UPDATE_OPERATION,
   type ProposedTask,
   type TaskProposalRow,
 } from './task-proposal'
+import { TASK_UPDATE_OPERATION } from '@/shared/cards/task-change'
 
 function Row({ row, changed, children }: { row: TaskProposalRow; changed: ReadonlySet<TaskProposalRow>; children: ReactNode }): JSX.Element {
   const t = useTranslations(tasksCopy)
