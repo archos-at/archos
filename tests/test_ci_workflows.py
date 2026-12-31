@@ -1286,9 +1286,7 @@ def test_the_jobs_that_stay_on_github_are_the_ones_that_must():
 
     assert hosted == {
         "runners",
-        "files-lint",
         "files",
-        "files-memory",
         "image",
         "image-push",
         "publish",
