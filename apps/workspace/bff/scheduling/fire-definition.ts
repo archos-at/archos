@@ -18,7 +18,8 @@ export function fireTaskDefinition(input: FireTaskDefinitionInput, now: Date = n
     if (!taken) return { fired: false, reason: 'not-due' }
     await syncScheduledRun(taken.definition, now)
     if (!taken.fire) return { fired: false, reason: 'invalid' }
-    return fireScheduledJob(taken.definition)
+    const { trigger, dueAt } = taken.definition
+    return fireScheduledJob(taken.definition, trigger === 'once' && dueAt ? dueAt : new Date(input.due_at))
   })
 }
 

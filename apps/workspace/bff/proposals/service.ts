@@ -19,6 +19,7 @@ import { decisionsNamed } from '@/lib/project-decisions/service'
 import { namedDecisionSchema, type NamedDecision } from '@/lib/project-decisions/view'
 import { reachFor } from '@/lib/search/reach'
 import { requireResourceAccess } from '@/lib/sharing/access'
+import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { recordDecisionScore, type Decision } from '@/lib/langfuse/decision-score'
@@ -323,7 +324,16 @@ async function toView(
   const decisions = isDecisionOperation(typed.payload.operation) ? await decisionsOf(session, typed.payload.input) : undefined
   const automated = setsUpAnAutomation(typed.payload.operation) ? typed.payload.input.params?.id : undefined
   const officeWide = canDecide && typeof automated === 'string' ? await mayOfferToOffice(session, automated) : undefined
-  return { ...base, ...typed, projectId, targets, ...(decisions && { decisions }), ...(officeWide === undefined ? {} : { officeWide }) }
+  const timeZone = typeof automated === 'string' ? await officeTimeZone(session.organizationId) : undefined
+  return {
+    ...base,
+    ...typed,
+    projectId,
+    targets,
+    ...(decisions && { decisions }),
+    ...(timeZone && { timeZone }),
+    ...(officeWide === undefined ? {} : { officeWide }),
+  }
 }
 
 const setsUpAnAutomation = (operation: string): boolean => operation === 'task-create' || operation === 'task-update'

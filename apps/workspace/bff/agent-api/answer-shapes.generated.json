@@ -9590,6 +9590,7 @@
     "  originMessageId: string | null; payload: Payload; projectId: string | null;",
     "  proposedByKind: \"agent\" | \"person\" | \"piloti\"; results: Row {…}[] | null;",
     "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\"; targets?: Target {…}[];",
+    "  timeZone?: string;",
     "}",
     "Proposal2 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
@@ -9701,6 +9702,7 @@
     "  originMessageId: string | null; payload: Payload; projectId: string | null;",
     "  proposedByKind: \"agent\" | \"person\" | \"piloti\"; results: Row {…}[] | null;",
     "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\"; targets?: Target {…}[];",
+    "  timeZone?: string;",
     "}",
     "Proposal2 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
@@ -9809,6 +9811,7 @@
     "  originMessageId: string | null; payload: Payload; projectId: string | null;",
     "  proposedByKind: \"agent\" | \"person\" | \"piloti\"; results: Row {…}[] | null;",
     "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\"; targets?: Target {…}[];",
+    "  timeZone?: string;",
     "}",
     "Proposal2 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
@@ -9918,9 +9921,10 @@
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
     "  decidedBy: string | null; decidedByName: string | null; decisions?: Decision[]; kind: \"operation\";",
     "  officeWide?: boolean; onBehalfOf: string; onBehalfOfName: string | null; originConversationId: string | null;",
-    "  originMessageId: string | null; payload: Payload; projectId: string | null;",
+    "  originMessageId: string | null; payload: Payload {…}; projectId: string | null;",
     "  proposedByKind: \"agent\" | \"person\" | \"piloti\"; results: Row {…}[] | null;",
     "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\"; targets?: Target {…}[];",
+    "  timeZone?: string;",
     "}",
     "Proposal3 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
@@ -9944,8 +9948,7 @@
     "  revision: number; saidOver: SaidOver {…} | null; sources: Source {…}[];",
     "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"outdated\" | \"replaced\" | \"unconfirmed\"; statement: string;",
     "  withoutProof: boolean;",
-    "}",
-    "Payload = { input: Input {…}; operation: string; summary: string }"
+    "}"
   ],
   "proposal-list#Alongside": [
     "Alongside = {",
@@ -9976,6 +9979,9 @@
     "  member?: string | null; new_display_name?: string | null; parent_folder?: string | null;",
     "  reason?: string | null; source?: \"office\" | \"project\" | null; target_folder?: string | null;",
     "}"
+  ],
+  "proposal-list#Payload": [
+    "Payload = { input: Input {…}; operation: string; summary: string }"
   ],
   "proposal-list#Payload2": [
     "Payload2 = {",

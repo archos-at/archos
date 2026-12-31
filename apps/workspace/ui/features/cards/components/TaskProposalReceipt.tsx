@@ -16,7 +16,7 @@ import { briefOf, browserTimezone, folderName, outputSummary, useNextRun, whenSu
 import { useLocale, useTranslations } from '@/i18n'
 import { jobsCopy } from '@/i18n/namespaces/jobs'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
-import { formatAbsoluteTime } from '@/lib/format'
+import { formatAbsoluteTime, OFFICE_TIME_ZONE } from '@/lib/format'
 import { BRIEF_SCOPES, filesAResult, type BriefScope, type TaskBrief, type TaskChoices } from '@/lib/tasks/brief'
 import { runThreadHref } from '@/lib/tasks/run-display'
 import type { TaskView } from '@/lib/tasks/task-wire'
@@ -170,7 +170,7 @@ export function TaskProposalReceipt({ proposalId, operation, input, title }: Ope
   const updates = (proposal?.payload.operation ?? operation) === TASK_UPDATE_OPERATION
   const projectId = paramOf(shown, 'id')
   const before = useTaskBefore(updates && proposal?.status === 'proposed' ? projectId : null, paramOf(shown, 'taskId'))
-  const task = proposedTask(shown, before, browserTimezone())
+  const task = proposedTask(shown, before, proposal?.timeZone ?? OFFICE_TIME_ZONE)
   const { brief } = task
   const changed = changedRows(before, task)
   const inChat = useChatStore((state) => state.currentConversation !== null)
