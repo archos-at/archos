@@ -2,7 +2,6 @@
 
 import type { JSX, ReactNode } from 'react'
 import Link from 'next/link'
-import { Mail } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { TimeAgo } from '@/components/ui/time-ago'
@@ -11,51 +10,44 @@ import { useFolderRequest } from '@/features/file-server'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { FolderRequest } from '@/lib/file-server/wire'
-import type { BriefedFile, BriefedPerson, BriefedServer, ProjectBriefing as Briefing } from '@/lib/projects/project-briefing-types'
+import type { BriefedFile, ProjectBriefing as Briefing } from '@/lib/projects/project-briefing-types'
 import { cn } from '@/lib/utils'
 
-const LINK = cn('rounded-inline underline-offset-2 hover:underline', FOCUS_RING)
+/** Where a person who does not work in the project every day begins: its newest files, or the one step that is missing. */
+export function ProjectBriefing({ briefing }: { briefing: Briefing }): JSX.Element {
+  if (briefing.kind === 'files') return <NewestFiles files={briefing.files} />
+  if (briefing.kind === 'folder') return <MissingFolder projectId={briefing.projectId} initial={briefing.folder} />
+  return <AskThem {...briefing} />
+}
 
-const ANSWER_AND_STEP = 'flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5'
-
-/** Where a project stands and whom to ask, for a person who does not work in it every day. */
-export function ProjectBriefing({ briefing, children }: { briefing: Briefing; children?: ReactNode }): JSX.Element {
+function NewestFiles({ files }: { files: readonly BriefedFile[] }): JSX.Element {
   const t = useTranslations(chatCopy, 'briefing')
-  const { projectId, projectName, phase, toAsk, areLeads, asksInChat, documents, decisions, folderToAskFor } = briefing
-  const files = `/app/projects/${encodeURIComponent(projectId)}/files`
+  const { locale } = useLocale()
   return (
-    <section aria-label={t('title')} className="bg-sheet rounded-surface mx-auto mt-1 w-full max-w-xl p-4 shadow-sm" data-testid="project-briefing">
-      <h2 className="text-sm font-medium">{t('title')}</h2>
-      <dl className="mt-3 flex flex-col gap-3 text-[13px]">
-        <BriefingRow term={t('phase')}>{phase ?? <span className="text-muted-foreground">{t('noPhase')}</span>}</BriefingRow>
-        {toAsk.length > 0 && (
-          <BriefingRow term={t(areLeads ? 'leads' : 'onIt')}>
-            <div className={ANSWER_AND_STEP}>
-              <span><People people={toAsk} /></span>
-              <AskThem people={areLeads ? toAsk : toAsk.slice(0, 1)} projectName={projectName} inChat={asksInChat} />
-            </div>
-          </BriefingRow>
-        )}
-        {documents && (
-          <BriefingRow term={t('documents')}>
-            {documents.length > 0 ? (
-              <Files files={documents} attr="project-briefing-document" />
-            ) : (
-              <span className="text-muted-foreground">
-                {t('noDocuments')} <WayToFiles href={files} label={t('openFiles')} />
-              </span>
-            )}
-          </BriefingRow>
-        )}
-        {folderToAskFor && <MissingFolder projectId={projectId} initial={folderToAskFor} />}
-        {children}
-        {decisions.length > 0 && (
-          <BriefingRow term={t('decisions')}>
-            <Files files={decisions} attr="project-briefing-decision" />
-          </BriefingRow>
-        )}
-      </dl>
+    <section aria-labelledby="project-briefing" className="mx-auto w-full max-w-md" data-testid="project-briefing">
+      <h2 id="project-briefing" className="text-muted-foreground px-2 text-xs">
+        {t('files')}
+      </h2>
+      <ul className="mt-1">
+        {files.map(({ name, href, at }) => (
+          <li key={href}>
+            <Link href={href} title={name} className={cn('hover:bg-hover rounded-control duration-snap flex min-h-9 items-center gap-4 px-2 text-sm transition-colors ease-out motion-reduce:transition-none pointer-coarse:min-h-11', FOCUS_RING)} data-attr="project-briefing-file">
+              <span className="min-w-0 flex-1 truncate">{name}</span>
+              {at && <TimeAgo date={at} locale={locale} className="text-muted-foreground shrink-0 text-xs" />}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
+  )
+}
+
+function OneStep({ says, children }: { says: string; children?: ReactNode }): JSX.Element {
+  return (
+    <div className="mx-auto flex w-full max-w-md flex-col items-center gap-3 text-center" data-testid="project-briefing">
+      <p role="status" className="text-muted-foreground text-sm text-balance">{says}</p>
+      {children}
+    </div>
   )
 }
 
@@ -63,110 +55,38 @@ function MissingFolder({ projectId, initial }: { projectId: string; initial: Fol
   const t = useTranslations(chatCopy, 'briefing')
   const { locale } = useLocale()
   const { asked, askedOf, asking, ask } = useFolderRequest(projectId, initial)
-  const names = new Intl.ListFormat(locale, { type: 'conjunction' }).format(askedOf)
-  const says = asked ? (names ? t('folderAskedOf', { names }) : t('folderAsked')) : names ? t('folderMissingNamed', { names }) : t('folderMissing')
+  if (asked) return <OneStep says={askedOf.length > 0 ? t('folderAskedOf', { names: new Intl.ListFormat(locale, { type: 'conjunction' }).format(askedOf) }) : t('folderAsked')} />
   return (
-    <BriefingRow term={t('server')}>
-      <div className={ANSWER_AND_STEP}>
-        <p role="status" className="text-muted-foreground min-w-0 flex-1">{says}</p>
-        {!asked && (
-          <Button type="button" variant="secondary" size="sm" loading={asking} onClick={() => void ask()} data-attr="project-briefing-folder" data-testid="project-briefing-folder">
-            {t('askForFolder')}
-          </Button>
-        )}
-      </div>
-    </BriefingRow>
+    <OneStep says={t('folderMissing')}>
+      <Button type="button" variant="secondary" size="sm" loading={asking} onClick={() => void ask()} data-attr="project-briefing-folder" data-testid="project-briefing-folder">
+        {t('askForFolder')}
+      </Button>
+    </OneStep>
   )
 }
 
 /** The first question of a newcomer to the people who know: a message in the chat where the office writes to one another there, a mail otherwise. Sending it stays with the reader. */
-function AskThem({ people, projectName, inChat }: { people: readonly BriefedPerson[]; projectName: string; inChat: boolean }): JSX.Element | null {
+function AskThem({ toAsk, areLeads, projectName, asksInChat }: Extract<Briefing, { kind: 'ask' }>): JSX.Element {
   const t = useTranslations(chatCopy, 'briefing')
   const setComposerPrefill = useChatStore((state) => state.setComposerPrefill)
+  const people = areLeads ? toAsk : toAsk.slice(0, 1)
   const label = people.length === 1 ? t('ask', { name: people[0].name }) : t('askLeads')
   const look = { variant: 'secondary', size: 'sm', 'data-attr': 'project-briefing-ask', 'data-testid': 'project-briefing-ask' } as const
-  if (inChat) {
-    const names = people.map(({ name }) => `@${name}`).join(' ')
-    return (
-      <Button type="button" {...look} onClick={() => setComposerPrefill(`${names} ${t('question')}`, people.map(({ userId, name }) => ({ targetId: userId, display: name })))}>
-        {label}
-      </Button>
-    )
-  }
   const addresses = people.flatMap(({ email }) => email ?? [])
-  if (addresses.length === 0) return null
+  const write = (): void => setComposerPrefill(`${people.map(({ name }) => `@${name}`).join(' ')} ${t('question')}`, people.map(({ userId, name }) => ({ targetId: userId, display: name })))
   return (
-    <Button asChild {...look}>
-      <a href={`mailto:${addresses.join(',')}?subject=${encodeURIComponent(projectName)}&body=${encodeURIComponent(t('mail', { project: projectName }))}`}>
-        <Mail aria-hidden />
-        {label}
-      </a>
-    </Button>
-  )
-}
-
-function WayToFiles({ href, label }: { href: string; label: string }): JSX.Element {
-  return (
-    <Link href={href} className={cn('text-foreground rounded-inline underline underline-offset-2', FOCUS_RING)} data-attr="project-briefing-files">
-      {label}
-    </Link>
-  )
-}
-
-export function BriefedServerRow({ server }: { server: BriefedServer }): JSX.Element | null {
-  const t = useTranslations(chatCopy, 'briefing')
-  if (!server) return null
-  return (
-    <BriefingRow term={t('serverNewest')}>
-      <Files files={server.files} attr="project-briefing-server" />
-    </BriefingRow>
-  )
-}
-
-function BriefingRow({ term, children }: { term: string; children: ReactNode }): JSX.Element {
-  return (
-    <div className="flex gap-x-4 gap-y-0.5 max-sm:flex-col">
-      <dt className="text-muted-foreground w-36 shrink-0">{term}</dt>
-      <dd className="min-w-0 flex-1">{children}</dd>
-    </div>
-  )
-}
-
-function People({ people }: { people: readonly BriefedPerson[] }): JSX.Element {
-  const { locale } = useLocale()
-  const byName = new Map(people.map((person) => [person.name, person]))
-  const parts = new Intl.ListFormat(locale, { type: 'conjunction' }).formatToParts([...byName.keys()])
-  return (
-    <>
-      {parts.map(({ type, value }, at) => {
-        const email = type === 'element' ? byName.get(value)?.email : null
-        return email ? (
-          <a key={at} href={`mailto:${email}`} title={email} className={LINK} data-attr="project-briefing-person">
-            {value}
-          </a>
-        ) : (
-          <span key={at}>{value}</span>
+    <OneStep says={t('noDocuments')}>
+      {asksInChat ? (
+        <Button type="button" {...look} onClick={write}>
+          {label}
+        </Button>
+      ) : (
+        addresses.length > 0 && (
+          <Button asChild {...look}>
+            <a href={`mailto:${addresses.join(',')}?subject=${encodeURIComponent(projectName)}&body=${encodeURIComponent(t('mail', { project: projectName }))}`}>{label}</a>
+          </Button>
         )
-      })}
-    </>
-  )
-}
-
-function Files({ files, attr }: { files: readonly BriefedFile[]; attr: string }): JSX.Element {
-  const { locale } = useLocale()
-  return (
-    <ul className="flex flex-col gap-1">
-      {files.map(({ name, href, at, begins }) => (
-        <li key={href}>
-          <div className="flex min-w-0 items-baseline gap-3">
-            <Link href={href} title={name} className={cn(LINK, 'min-w-0 flex-1 truncate')} data-attr={attr}>
-              {name}
-            </Link>
-            {at && <TimeAgo date={at} locale={locale} className="text-muted-foreground shrink-0 text-xs" />}
-          </div>
-          {begins && <p className="text-muted-foreground line-clamp-2 text-xs text-pretty">{begins}</p>}
-        </li>
-      ))}
-    </ul>
+      )}
+    </OneStep>
   )
 }

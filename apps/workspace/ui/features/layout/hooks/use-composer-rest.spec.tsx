@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 import { composerMayRest, useComposerRest, type ComposerContents } from './use-composer-rest'
 
-const EMPTY: ComposerContents = { chatStarted: true, message: '', holdsMaterial: false, saysSomething: false }
+const EMPTY: ComposerContents = { message: '', holdsMaterial: false, saysSomething: false }
 
 function Chat() {
   const card = useRef<HTMLDivElement>(null)
@@ -26,9 +26,8 @@ function Chat() {
 const resting = () => screen.getByTestId('card').hasAttribute('data-resting')
 
 describe('composerMayRest', () => {
-  test('only an empty composer under a running chat', () => {
+  test('only an empty composer', () => {
     expect(composerMayRest(EMPTY)).toBe(true)
-    expect(composerMayRest({ ...EMPTY, chatStarted: false })).toBe(false)
     expect(composerMayRest({ ...EMPTY, message: 'Und' })).toBe(false)
     expect(composerMayRest({ ...EMPTY, holdsMaterial: true })).toBe(false)
     expect(composerMayRest({ ...EMPTY, saysSomething: true })).toBe(false)
