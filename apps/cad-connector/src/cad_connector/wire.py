@@ -65,7 +65,7 @@ REPORT_FAILURES = 20
 Moment = Annotated[str, StringConstraints(pattern=r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$")]
 Extent = Literal["whole", "partly", "not"]
 ValueStatus = Literal["own", "default", "calculated"]
-Reach = Literal["reads", "writes", "stores", "removes", "unloads", "changes", "publishes"]
+Reach = Literal["reads", "writes", "replaces", "stores", "removes", "unloads", "changes", "publishes"]
 Operator = Literal["eq", "ne", "lt", "lte", "gt", "gte", "contains", "empty", "notEmpty"]
 Direction = Literal["clockwise", "counterclockwise"]
 Guid = Annotated[str, StringConstraints(to_upper=True, pattern=r"^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")]

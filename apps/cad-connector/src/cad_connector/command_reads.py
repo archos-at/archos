@@ -11,7 +11,7 @@ from cad_connector.instances import Instance
 from cad_connector.measured_units import ANSWERED_UNITS, with_units
 from cad_connector.official_server import ToolAnswer, ToolRefused
 from cad_connector.sent_pictures import fitted
-from cad_connector.step_schema import params_problem, withholding
+from cad_connector.step_schema import describing, params_problem, withholding
 from cad_connector.view_image import STOOD_IN_DESCRIPTION, VIEW_IMAGE, picture_of_the_view
 from cad_connector.wire import RESULT_BYTES, CallFailed, CallInput, CommandInput, CommandsInput
 
@@ -85,7 +85,7 @@ async def reviewed_schema(instance: Instance, name: str) -> dict:
     command = command_policy().commands[name]
     if schema_hash(schemas[name]) != command.reviewed:
         raise CallFailed("refused", f"{name} is refused: its parameters changed since it was reviewed.")
-    return withholding(schemas[name], command.withheld)
+    return describing(withholding(schemas[name], command.withheld), command.described)
 
 
 async def describe_command(instance: Instance, wanted: CommandInput) -> dict:

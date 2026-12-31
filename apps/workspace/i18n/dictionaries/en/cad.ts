@@ -156,6 +156,7 @@ export const cad = {
     touches: {
       reads: 'Reads:',
       writes: 'Writes a new file to:',
+      replaces: 'Replaces this file if it is already there:',
       stores: 'Puts into the project:',
       removes: 'Deletes from the project:',
       unloads: 'Takes off the library list:',

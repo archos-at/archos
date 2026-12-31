@@ -165,6 +165,7 @@ export const cad: typeof en.cad = {
     touches: {
       reads: 'Liest:',
       writes: 'Schreibt eine neue Datei nach:',
+      replaces: 'Ersetzt diese Datei, falls es sie schon gibt:',
       stores: 'Legt im Projekt ab:',
       removes: 'Löscht aus dem Projekt:',
       unloads: 'Nimmt aus der Bibliotheksliste:',
