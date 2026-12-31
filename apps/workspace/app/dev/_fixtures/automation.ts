@@ -2,6 +2,7 @@ import type { GroundingSnapshot, TaskGroundingView } from '@/lib/tasks/grounding
 import { BUILTIN_TEMPLATES } from '@/lib/task-templates/catalog'
 import type { TaskTemplateView } from '@/lib/task-templates/wire'
 import { SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
+import { RUN_REFUSED_BECAUSE } from '@/lib/tasks/run-refusals'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import type { SkillListItem } from '@/adapters/api/skills-client'
 
@@ -302,6 +303,41 @@ export function fixtureTasks(): TaskView[] {
       pinnedAt: null,
       lastRunAt: daysAgo(2, 11, 15),
     },
+    {
+      ...taskBase,
+      id: 't-einreichung',
+      name: 'Unterlagen für die Einreichung prüfen',
+      prompt: 'Prüfe, ob alle Unterlagen für die Einreichung vollständig sind, und nenne, was fehlt.',
+      skillName: null,
+      dueAt: daysAgo(4, 9),
+      grounding: groundingView([6, 7], []),
+      pinnedAt: null,
+      lastRunAt: daysAgo(4, 9),
+    },
+    {
+      ...taskBase,
+      id: 't-posteingang',
+      name: 'Neue Dateien im Projekt',
+      prompt: 'Nenne die Dateien, die seit dem letzten Lauf dazugekommen sind, mit Ordner und Fassung.',
+      skillName: null,
+      scheduleCron: '0 8,12,16 * * 1-5',
+      nextRunAt: nextWeekday(3, 8),
+      grounding: null,
+      pinnedAt: null,
+      lastRunAt: daysAgo(0, 8),
+    },
+    {
+      ...taskBase,
+      id: 't-quartal',
+      name: 'Quartalsübersicht der Fristen',
+      prompt: 'Stelle die Fristen des nächsten Quartals zusammen.',
+      skillName: null,
+      enabled: false,
+      scheduleCron: '0 8 1 1,4,7,10 *',
+      grounding: null,
+      pinnedAt: null,
+      lastRunAt: null,
+    },
   ]
 }
 
@@ -318,6 +354,29 @@ const runBase = {
   error: null,
 }
 
+const isWorkday = (iso: string): boolean => ![0, 6].includes(new Date(iso).getDay())
+
+const NEW_FILE_RUN_TIMES = Array.from({ length: 14 }, (_, days) => [16, 12, 8].map((hour) => daysAgo(days, hour)))
+  .flat()
+  .filter((at) => isWorkday(at) && at <= now.toISOString())
+
+const NEW_FILE_RUNS: TaskRunView[] = NEW_FILE_RUN_TIMES.map((createdAt, index) => {
+  const skipped = index === 1
+  return {
+    ...runBase,
+    id: `r-neu-${index}`,
+    taskId: 't-posteingang',
+    title: 'Neue Dateien im Projekt',
+    status: skipped ? 'skipped' : 'succeeded',
+    error: skipped ? RUN_REFUSED_BECAUSE.previousRunning : null,
+    trigger: 'schedule',
+    requesterName: 'T. Baumeister',
+    createdAt,
+    finishedAt: createdAt,
+    grounding: null,
+  }
+})
+
 const withMessage = (run: TaskRunView): TaskRunView => (run.status === 'skipped' ? run : { ...run, runMessageId: `m-${run.id}`, conversationId: `c-${run.id}` })
 
 export function fixtureRuns(): TaskRunView[] {
@@ -327,6 +386,8 @@ export function fixtureRuns(): TaskRunView[] {
     { ...runBase, id: 'r-punkte-3', taskId: 't-punkte', title: 'Offene Punkte aus den Protokollen', status: 'succeeded', trigger: 'schedule', approval: { ...pointsFile, state: 'open' }, requesterName: 'T. Baumeister', createdAt: daysAgo(0, 8), finishedAt: daysAgo(0, 8, 4), grounding: snapshot([10], daysAgo(0, 8), []) },
     { ...runBase, id: 'r-punkte-2', taskId: 't-punkte', title: 'Offene Punkte aus den Protokollen', status: 'waiting', trigger: 'schedule', requesterName: 'T. Baumeister', createdAt: daysAgo(7, 8), finishedAt: null, grounding: snapshot([10], daysAgo(7, 8), []) },
     { ...runBase, id: 'r-punkte-1', taskId: 't-punkte', title: 'Offene Punkte aus den Protokollen', status: 'succeeded', trigger: 'schedule', filedDocumentId: doc(10), approval: { ...pointsFile, state: 'filed' }, requesterName: 'T. Baumeister', createdAt: daysAgo(14, 8), finishedAt: daysAgo(14, 8, 5), grounding: snapshot([10], daysAgo(14, 8), []) },
+    { ...runBase, id: 'r-einreichung-1', taskId: 't-einreichung', title: 'Unterlagen für die Einreichung prüfen', status: 'succeeded', trigger: 'schedule', requesterName: 'T. Baumeister', createdAt: daysAgo(4, 9), finishedAt: daysAgo(4, 9, 3), grounding: snapshot([6, 7], daysAgo(4, 9), []) },
+    ...NEW_FILE_RUNS,
     { ...runBase, id: 'r-raum-1', taskId: 't-raumliste', title: 'Raumliste V3 mit V4 abgleichen', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(0, 10, 42), finishedAt: daysAgo(0, 10, 45), grounding: snapshot([1, 2], daysAgo(0, 10, 42), []) },
     { ...runBase, id: 'r-oib-5', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4 · Fassungen vom 01.12.', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(0, 9, 40), finishedAt: daysAgo(0, 9, 48), grounding: snapshot([6, 7, 8, 9], daysAgo(0, 9, 40), [OIB2, OIB4], { runId: 'r-oib-3', runAt: oib3At }) },
     { ...runBase, id: 'r-oib-4', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(0, 9, 12), finishedAt: daysAgo(0, 9, 20), grounding: snapshot([6, 7, 8, 9], daysAgo(0, 9, 12), [OIB2, OIB4]) },
@@ -427,7 +488,9 @@ export function automationFetch(real: typeof window.fetch): typeof window.fetch 
       const rows = runs
         .filter((run) => !taskId || run.taskId === taskId)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      return json({ runs: rows, nextCursor: null })
+      const from = Number(url.searchParams.get('cursor') ?? 0)
+      const to = from + Number(url.searchParams.get('limit') ?? rows.length)
+      return json({ runs: rows.slice(from, to), nextCursor: to < rows.length ? String(to) : null })
     }
     if (rest[0] !== 'tasks') return real(input, init)
 
