@@ -19,6 +19,8 @@ import {
   type CopyRefusal,
   type DocumentCopyRunView,
 } from '@/lib/projects/document-copy-runs/types'
+import { fetchDocumentBinRun, restoreDocumentBinRun, startDocumentBinRun } from '@/lib/projects/document-bin-runs/client'
+import { isBinRunWorking, type DocumentBinRunView } from '@/lib/projects/document-bin-runs/types'
 import { followRun } from '@/lib/projects/follow-run'
 import type { FileItem, FolderItem } from '../file-types'
 import { undoToast } from '../lib/last-undo'
@@ -31,6 +33,8 @@ import type { AskNameConflicts } from './use-name-conflict-prompt'
 type Translate = ReturnType<typeof useTranslations>
 
 const followCopyRun = (run: DocumentCopyRunView) => followRun(run, { isWorking: isCopyRunWorking, read: fetchDocumentCopyRun })
+
+const followBinRun = (run: DocumentBinRunView) => followRun(run, { isWorking: isBinRunWorking, read: fetchDocumentBinRun })
 
 export function copyRefusalCopy(refused: readonly CopyRefusal[], t: Translate): string[] {
   const count = (reason: CopyRefusal['reason']) => refused.filter((refusal) => refusal.reason === reason).length
@@ -64,6 +68,9 @@ export type CopyItems = (
   folderName?: string,
   place?: CopyPlace
 ) => Promise<number>
+
+/** Answers the documents that left this shelf. */
+export type MoveToPlace = (documentIds: readonly string[], place: CopyPlace) => Promise<ReadonlySet<string>>
 
 export function openCopyPlace(href: string): void {
   window.location.assign(href)
@@ -173,5 +180,59 @@ export function useCopyRun({ files, folders, askConflicts, onSettled }: CopyRunO
     [folderLabel, t, answerConflicts, undo, settle]
   )
 
-  return { copyItems }
+  /** Takes the copies away only once every original is back, so that no file is ever in neither place. */
+  const undoMove = useCallback(
+    async (copies: DocumentCopyRunView, originals: DocumentBinRunView) => {
+      const toastId = toast.loading(t('elsewhere.returning', { count: originals.binned.length }))
+      try {
+        const back = await followBinRun(await restoreDocumentBinRun(originals.id))
+        if (back.restored.length < originals.binned.length) throw new Error('not every original came back')
+        const removed = await followCopyRun(await undoDocumentCopyRun(copies.id))
+        toast.success(t('elsewhere.returned', { count: back.restored.length }), { id: toastId })
+        if (removed.removeFailed.length > 0) toast.error(t('copyRun.removeFailed', { count: removed.removeFailed.length }))
+      } catch {
+        toast.error(t('elsewhere.returnError'), { id: toastId })
+      } finally {
+        settle()
+      }
+    },
+    [t, settle]
+  )
+
+  const moveToPlace = useCallback<MoveToPlace>(
+    async (documentIds, place) => {
+      const toastId = toast.loading(t('elsewhere.moving', { count: documentIds.length }))
+      let copied = 0
+      try {
+        const started = await startDocumentCopyRun({ documentIds, folderIds: [] }, null, place.target)
+        const copies = await answerConflicts(await followCopyRun(started), place.shelfName)
+        copied = copies.copied.length
+        for (const message of copyRefusalCopy(copies.refused, t)) toast.error(message)
+        if (copied === 0) {
+          toast.dismiss(toastId)
+          return new Set()
+        }
+        const originals = await followBinRun(await startDocumentBinRun(copies.copied.map(({ id }) => id)))
+        const moved = originals.binned.length
+        if (moved === 0) toast.dismiss(toastId)
+        else {
+          toast.success(t('elsewhere.moved', { count: moved, project: place.shelfName }), {
+            id: toastId,
+            ...(moved === copied && removableCopies(copies) === copied ? undoToast(t('copyRun.undo'), () => undoMove(copies, originals)) : {}),
+            cancel: { label: t('copyRun.open'), onClick: () => openCopyPlace(copyPlaceHref(place.target, null)) },
+          })
+        }
+        if (moved < copied) toast.error(t('elsewhere.inBoth', { count: copied - moved, project: place.shelfName }))
+        return new Set(originals.binned)
+      } catch {
+        toast.error(copied > 0 ? t('elsewhere.inBoth', { count: copied, project: place.shelfName }) : t('elsewhere.error'), { id: toastId })
+        return new Set()
+      } finally {
+        settle()
+      }
+    },
+    [t, answerConflicts, undoMove, settle]
+  )
+
+  return { copyItems, moveToPlace }
 }

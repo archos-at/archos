@@ -7,7 +7,8 @@ import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { textOf, valueOf } from './discovery-results'
 import { callOperationTool } from './discovery-call'
 import { isRecord } from './json-record'
-import { printValue, quoted } from './print'
+import { HOW_TO_ANSWER, printValue, quoted } from './print'
+import { saysServerText } from './server-files'
 import { LIMITED_PAGE_CHARS } from './print/page'
 import { problemFailure } from './door-problem'
 import { findCallableOperation, findVisibleBackendOperation, retiredNameRefusal } from './policy'
@@ -130,6 +131,7 @@ export interface ScriptCall {
   pictures?: number
   otherPictures?: number
   refusal?: string
+  saidServerText?: true
 }
 
 interface RunnerBody {
@@ -174,6 +176,7 @@ function answerer(ctx: McpCallContext, declared: ReadonlyMap<string, string>, ca
     calls.push(call)
     const result = await callOperationTool({ ...ctx, codeRun: true }, scriptCall(operation, args)).finally(() => delete call.unfinished)
     call.ok = !result.isError
+    if (call.ok && saysServerText(operation, args, result.structuredContent)) call.saidServerText = true
     if (result.isError) {
       const error = refusalText(result)
       call.refusal = `${tool}: ${error}`
@@ -324,6 +327,8 @@ function lostLines(calls: readonly ScriptCall[], stderr: string): string[] {
   return ['A refused call ended the run, so what the other calls answered is not returned. `.catch` it, or use `Promise.allSettled`, to keep the rest.']
 }
 
+const answerLines = (calls: readonly ScriptCall[]): string[] => (calls.some(({ saidServerText }) => saidServerText) ? [HOW_TO_ANSWER] : [])
+
 const MOUNTED_ROOTS = [RUN_SKILLS_ROOT, RUN_DESIGN_ROOT]
 
 export async function scriptResult(
@@ -344,7 +349,7 @@ export async function scriptResult(
     files: handed,
     ...skills,
     ...(design.leftOut !== null ? { designLeftOut: design.leftOut } : {}),
-    calls: calls.map(({ refusal: _said, ...call }) => call),
+    calls: calls.map(({ refusal: _said, saidServerText: _text, ...call }) => call),
     durationMs: body.durationMs,
   }
   const failed = calls.filter((call) => !call.ok && !call.unfinished).length
@@ -356,6 +361,7 @@ export async function scriptResult(
     ...(body.stderr ? [`stderr:\n${quoted(body.stderr)}`] : []),
     ...(changing.length > 0 ? [notInAReadingScript(changing)] : undeclaredLines(body)),
     ...(body.status === 'ok' ? [] : lostLines(calls, body.stderr)),
+    ...answerLines(calls),
     ...designLines(design),
     ...skillLines(mounted),
     ...(handed.length > 0 ? [`files: ${handed.map(fileLine).join('; ')}`] : []),
@@ -375,13 +381,12 @@ export async function scriptResult(
 
 function declaredOperations(principal: AgentPrincipal, names: readonly string[]): Map<string, string> | string {
   const declared = new Map<string, string>()
-  for (const name of names) {
+  for (const asked of names) {
+    const name = asked.replaceAll('_', '-')
     if (!findCallableOperation(principal, name) && !findVisibleBackendOperation(principal, name)) {
       return retiredNameRefusal(principal, name) ?? `${name} is not an operation this connection may run. Use search-operations to find the right name.`
     }
-    const tool = scriptToolName(name)
-    if (declared.has(tool)) return `${name} and ${declared.get(tool)} share the script name ${tool}.`
-    declared.set(tool, name)
+    declared.set(scriptToolName(name), name)
   }
   return declared
 }
@@ -454,7 +459,7 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
     const design = await designForRun(ctx.principal, runInputBudget(parsed.data))
     const mounted = await skillsForRun(ctx.principal, parsed.data.source, runInputBudget(parsed.data) - bytesOf(design.files))
     const allowance = new FileAllowance()
-    const answer = answerer({ ...ctx, proposals: { left: RUN_PROPOSAL_CAP }, takesFiles: allowance }, declared, calls)
+    const answer = answerer({ ...ctx, signal: ctx.signal ?? signal, proposals: { left: RUN_PROPOSAL_CAP }, takesFiles: allowance }, declared, calls)
     const answered = await run(url, parsed.data, [...design.files, ...mounted.files], declared, answer, signal, calls, allowance)
     if (answered.status === 400) {
       record(400, { reason: 'script_error' })

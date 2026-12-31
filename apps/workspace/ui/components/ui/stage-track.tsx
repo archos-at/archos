@@ -44,7 +44,7 @@ export function StageTrack({
     const done = index < reached
     const next = index === reached
     return cn(
-      'h-1 flex-1 rounded-none',
+      'h-1 flex-1 rounded-none transition-colors duration-base ease-out motion-reduce:transition-none',
       done && TONE_FILL[tone],
       !done && 'bg-border',
       !done && next && active && cn(TONE_FILL[tone], 'opacity-40'),
@@ -70,7 +70,7 @@ export function StageTrack({
               data-stage-label={stage}
               data-current={index === current || undefined}
               className={cn(
-                'truncate text-[10.5px] leading-tight whitespace-nowrap',
+                'truncate text-[10.5px] leading-tight whitespace-nowrap transition-colors duration-base ease-out motion-reduce:transition-none',
                 index === current ? 'text-foreground font-medium' : 'text-muted-foreground',
               )}
             >

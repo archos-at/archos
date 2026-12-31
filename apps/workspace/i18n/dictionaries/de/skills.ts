@@ -60,7 +60,7 @@ export const skills: typeof en.skills = {
       title: 'Kategorien ordnen',
       description:
         'Die Kategorie eines Skills steht in seinen Details. Eine entfernte Kategorie entfernt nie die Skills darauf — sie fallen zurück auf unsortiert.',
-      newPlaceholder: 'Neuer Kategoriename…',
+      newPlaceholder: 'Neuer Kategoriename …',
       create: 'Kategorie anlegen',
       nameLabel: 'Name',
       descriptionLabel: 'Beschreibung (optional)',
@@ -76,8 +76,8 @@ export const skills: typeof en.skills = {
         '{count, plural, one {# Skill steht darauf und fällt zurück auf unsortiert.} other {# Skills stehen darauf und fallen zurück auf unsortiert.}}',
       deleteConfirm: 'Kategorie entfernen',
       empty: 'Noch keine Kategorien — legen Sie eine an, um zu ordnen.',
-      createError: 'Die Kategorie konnte nicht gespeichert werden.',
-      deleteError: 'Die Kategorie konnte nicht entfernt werden.',
+      createError: 'Die Kategorie konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
+      deleteError: 'Die Kategorie konnte nicht entfernt werden. Bitte versuchen Sie es erneut.',
     },
   },
 
@@ -142,7 +142,7 @@ export const skills: typeof en.skills = {
       subtitle:
         'Eine Prüfinstanz liest den Skill so, wie ein Agent ihn liest, und nennt, was seiner Auswahl im Weg steht. Vor dem Speichern auszuführen; wie Sie die Befunde gewichten, bleibt Ihnen überlassen.',
       action: 'Skill prüfen',
-      running: 'Wird geprüft…',
+      running: 'Wird geprüft …',
       clean: 'Nichts zu beanstanden. Die Beschreibung sagt, was der Skill tut und wann er einzusetzen ist.',
       unavailable: 'Die Prüfung konnte gerade nicht ausgeführt werden. Es wurde nichts bewertet – Sie können trotzdem speichern.',
       required: 'Bitte vor dem Speichern die Prüfung ausführen.',
@@ -258,11 +258,11 @@ export const skills: typeof en.skills = {
     enabledHint:
       'Aus: Der Skill verschwindet aus dem „/“-Menü und aus der Auswahl des Agenten. Jobs, die ihn bereits verwenden, laufen mit ihrem gespeicherten Stand weiter.',
     save: 'Skill speichern',
-    saving: 'Wird gespeichert…',
+    saving: 'Wird gespeichert …',
     cancel: 'Abbrechen',
     createSuccess: 'Skill erstellt.',
     updateSuccess: 'Skill gespeichert.',
-    saveError: 'Der Skill konnte nicht gespeichert werden.',
+    saveError: 'Der Skill konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
     deleteTitle: 'Skill löschen',
     deleteDescription:
       'Dadurch wird „{name}“ aus der Bibliothek entfernt. Jobs, die ihn bereits verwenden, behalten ihren gespeicherten Stand und laufen unverändert weiter.',

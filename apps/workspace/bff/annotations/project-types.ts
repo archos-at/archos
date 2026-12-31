@@ -9,7 +9,7 @@ import { ANNOTATION_ANCHORS, type AnnotationAnchor } from './viewpoint-wire'
 export const PROJECT_MARK_STATUSES = ['open', 'proposed', 'all-live'] as const
 export type ProjectMarkStatus = (typeof PROJECT_MARK_STATUSES)[number]
 
-export const LISTED_ISSUE_STATUSES = [...PROJECT_MARK_STATUSES, 'all'] as const
+export const LISTED_ISSUE_STATUSES = [...PROJECT_MARK_STATUSES, 'closed', 'all'] as const
 export type ListedIssueStatus = (typeof LISTED_ISSUE_STATUSES)[number]
 
 export const PROJECT_MARK_DUE = ['overdue', 'soon'] as const
@@ -44,7 +44,7 @@ export const issueListQuerySchema = z.object({
   status: z
     .enum(LISTED_ISSUE_STATUSES)
     .default('open')
-    .describe('`open` is the default; `proposed` waits for a person to accept; `all-live` is both; `all` adds the resolved and dismissed ones.'),
+    .describe('`open` is the default; `proposed` waits for a person to accept; `all-live` is both; `closed` is the resolved and dismissed ones; `all` is everything.'),
   order: z.enum(PROJECT_MARK_ORDERS).optional().describe('Default: `document` in one project, `due` across projects.'),
   since: sinceSchema('issues created, changed or answered'),
   limit: z.coerce.number().int().min(1).max(MAX_PROJECT_MARKS_PAGE).default(PROJECT_MARKS_PAGE_SIZE),
@@ -53,12 +53,15 @@ export const issueListQuerySchema = z.object({
 export type IssueListQuery = z.output<typeof issueListQuerySchema>
 
 export type ProjectMarksFilters = Partial<{
-  status: ProjectMarkStatus
+  status: ListedIssueStatus
   assignee: string
   due: ProjectMarkDue
   order: ProjectMarkOrder
   anchor: AnnotationAnchor
 }>
+
+/** What a protocol lists: never the closed ones, whose sheet would be called open points. */
+export type ProjectProtocolFilters = Omit<ProjectMarksFilters, 'status'> & { status?: ProjectMarkStatus }
 
 const ofProject = {
   projectName: z.string().nullable().default(null),
@@ -129,7 +132,7 @@ export function projectMarksHref(
 
 export function projectProtocolHref(
   projectId: string,
-  filters: ProjectMarksFilters,
+  filters: ProjectProtocolFilters,
   format: AnnotationExportFormat
 ): string {
   const query = filterParams(filters)

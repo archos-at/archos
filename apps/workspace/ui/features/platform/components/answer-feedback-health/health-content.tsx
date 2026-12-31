@@ -21,7 +21,7 @@ export function HealthContent(props: HealthContentProps): JSX.Element {
   const dim = cn(BUSY_CLASS, busy && 'opacity-60')
 
   return (
-    <div className="flex flex-col gap-6" aria-busy={busy || undefined}>
+    <div className="arrives flex flex-col gap-6" aria-busy={busy || undefined}>
       {busy ? (
         <span className="sr-only" role="status">
           {t('answerFeedback.updating')}

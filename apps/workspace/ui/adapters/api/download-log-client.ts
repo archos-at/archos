@@ -14,12 +14,14 @@ const EntrySchema = z.object({
   projectId: z.string().nullable(),
   projectName: z.string().nullable(),
   projectStatus: z.enum(PROJECT_STATUSES).nullable().optional(),
-  documentId: z.string(),
+  documentId: z.string().nullable(),
   documentName: z.string().nullable(),
   versionId: z.string().nullable(),
   folderId: z.string().nullable(),
   folderPath: z.string().nullable(),
   ownList: z.boolean(),
+  serverName: z.string().nullish(),
+  serverPath: z.string().nullish(),
   nameWithheld: z.boolean(),
 })
 

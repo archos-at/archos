@@ -104,7 +104,12 @@ export function useProjectMarks(
 
   const retry = useCallback(() => setAttempt((count) => count + 1), [])
 
-  const refresh = useCallback(() => readFirst(true), [readFirst])
+  const readShown = useRef(readFirst)
+  useEffect(() => {
+    readShown.current = readFirst
+  }, [readFirst])
+  /** Reads what is on screen when it is called, also from a toast that outlived a change of filter. */
+  const refresh = useCallback(() => readShown.current(true), [])
 
   return { marks, issues, load, restricted, hasMore: cursor !== null, more, retry, refresh, loadMore }
 }

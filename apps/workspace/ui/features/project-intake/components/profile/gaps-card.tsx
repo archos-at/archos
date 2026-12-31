@@ -46,7 +46,7 @@ export function GapsCard({
             {gaps.map((need) => (
               <li key={need.key} className="border-border/60 border-t px-4 py-2 md:px-[18px]" data-testid={`profile-gap-${need.key}`}>
                 {answering === need.key ? (
-                  <div className="py-2">
+                  <div className="animate-arrive py-2 motion-reduce:animate-none">
                     <NeedAnswer need={need} canDecide={canDecide} busy={busy} onDecide={onDecide} />
                   </div>
                 ) : (

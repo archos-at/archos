@@ -1,4 +1,5 @@
 import type { ProjectListItem } from '@/adapters/api/projects-client'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 const words = (name: string): string[] =>
   name
@@ -31,17 +32,10 @@ export function rankProjects(
   projects: readonly ProjectListItem[],
   query: string
 ): { likely: ProjectListItem | null; rest: ProjectListItem[] } {
-  const wanted = words(query)
-  if (wanted.length > 0 || query.trim() !== '') {
-    const needle = query.trim().toLowerCase()
+  if (query.trim() !== '') {
     return {
       likely: null,
-      rest: projects.filter(
-        (project) =>
-          project.name.toLowerCase().includes(needle) ||
-          (wanted.length > 0 &&
-            wanted.every((word) => words(project.name).some((own) => own.startsWith(word))))
-      ),
+      rest: projects.filter((project) => matchesEveryWord([project.name], query.replace(/[^\p{L}\p{N}]+/gu, ' '))),
     }
   }
   const ranked = projects

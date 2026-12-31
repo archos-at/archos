@@ -1,8 +1,10 @@
 'use client'
 
+import { PresentRows } from '@/components/motion/presence-list'
+import { TextSwap } from '@/components/motion/text-swap'
 import { CLAUSE_JOIN } from '@/lib/format'
 import type { JSX } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type Ref } from 'react'
 import { ArrowUpRight, RotateCcw, ScanSearch } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ClampedText } from '@/components/ui/clamped-text'
@@ -78,14 +80,16 @@ export function PageReadings({
             </Button>
           </div>
         ) : (
-          <ol className="flex flex-col">
-            {shown.map((detail, index) => (
-              <PageReading
-                key={`${detail.page}-${detail.contentType}-${detail.segment ?? 0}-${index}`}
-                detail={detail}
-                onShowPage={onShowPage}
-              />
-            ))}
+          <ol className="arrives flex flex-col">
+            <PresentRows>
+              {shown.map((detail, index) => (
+                <PageReading
+                  key={`${detail.page}-${detail.contentType}-${detail.segment ?? 0}-${index}`}
+                  detail={detail}
+                  onShowPage={onShowPage}
+                />
+              ))}
+            </PresentRows>
           </ol>
         )}
         {hidden > 0 || (expanded && details && details.length > FIRST_ENTRIES) ? (
@@ -94,9 +98,11 @@ export function PageReadings({
             onClick={() => setExpanded((value) => !value)}
             className="text-muted-foreground hover:text-foreground hover:bg-hover duration-snap touch-target focus-visible:bg-accent w-full px-3 py-2 text-left text-xs/5 font-medium transition-colors ease-out motion-reduce:transition-none"
           >
-            {expanded
-              ? t('preview.visualDetails.showFewer')
-              : t('preview.visualDetails.showAll', { count: details?.length ?? 0 })}
+            <TextSwap>
+              {expanded
+                ? t('preview.visualDetails.showFewer')
+                : t('preview.visualDetails.showAll', { count: details?.length ?? 0 })}
+            </TextSwap>
           </button>
         ) : null}
       </InspectorGroup>
@@ -107,9 +113,11 @@ export function PageReadings({
 function PageReading({
   detail,
   onShowPage,
+  ref,
 }: {
   detail: VisualDetail
   onShowPage?: (page: number) => void
+  ref?: Ref<HTMLLIElement>
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const typeLabel = (() => {
@@ -147,7 +155,7 @@ function PageReading({
   )
 
   return (
-    <li className="py-2.5 text-xs/5">
+    <li ref={ref} className="py-2.5 text-xs/5">
       {onShowPage ? (
         <button data-attr="files-show-page"
           type="button"

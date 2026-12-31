@@ -17,6 +17,7 @@ export const BFF_JOB_KINDS = [
   'return_moved_items',
   'copy_items',
   'remove_copied_items',
+  'keep_server_files',
   'bim_extract',
   'model_picture',
   'mail_import',
@@ -111,6 +112,12 @@ export const documentCopyRunPayloadSchema = z.object({
   requester: requesterSchema,
 })
 export type DocumentCopyRunPayload = z.infer<typeof documentCopyRunPayloadSchema>
+
+export const keepRunPayloadSchema = z.object({
+  runId: z.guid(),
+  requester: requesterSchema,
+})
+export type KeepRunPayload = z.infer<typeof keepRunPayloadSchema>
 
 export const eraseConversationsPayloadSchema = z.object({
   markedAt: z.iso.datetime(),

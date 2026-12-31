@@ -25,6 +25,7 @@ IDENTITY_COPIES = (
     Path("apps/workspace/shared/brand/identity.json"),
     Path("apps/website/src/styles/brand/identity.json"),
     Path("apps/agent-host/src/agent_host/drawings/brand/identity.json"),
+    Path("apps/file-server/src/config/identity.json"),
 )
 SERVICE_WORKER = Path("apps/workspace/public/sw.js")
 ICONS = (Path("apps/workspace/app/icon.svg"), Path("apps/website/public/favicon.svg"))

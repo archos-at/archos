@@ -312,6 +312,7 @@ function MoveMenu({
             key={target.id}
             onSelect={() => onRetarget(file.id, { kind: 'folder', folderId: target.id })}
           >
+            <Folder className="size-4" aria-hidden />
             {target.path}
           </DropdownMenuItem>
         ))}

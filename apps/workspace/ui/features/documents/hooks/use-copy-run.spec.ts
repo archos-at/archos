@@ -4,14 +4,17 @@ import type { DocumentCopyRunView } from '@/lib/projects/document-copy-runs/type
 import type { FileItem, FolderItem } from '../file-types'
 import type { AskNameConflicts } from './use-name-conflict-prompt'
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), loading: vi.fn(() => 'toast'), dismiss: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), loading: vi.fn(() => 'toast'), dismiss: vi.fn(), getToasts: () => [] } }))
 vi.mock('@/lib/projects/document-copy-runs/client', () => ({
   startDocumentCopyRun: vi.fn(),
   fetchDocumentCopyRun: vi.fn(),
   resolveDocumentCopyRun: vi.fn(),
   undoDocumentCopyRun: vi.fn(),
 }))
+vi.mock('@/lib/projects/document-bin-runs/client', () => ({ startDocumentBinRun: vi.fn(), fetchDocumentBinRun: vi.fn(), restoreDocumentBinRun: vi.fn() }))
 
+import { restoreDocumentBinRun, startDocumentBinRun } from '@/lib/projects/document-bin-runs/client'
+import type { DocumentBinRunView } from '@/lib/projects/document-bin-runs/types'
 import { toast } from 'sonner'
 import {
   resolveDocumentCopyRun,
@@ -71,6 +74,73 @@ function harness(ask?: AskNameConflicts) {
   const hook = renderHook(() => useCopyRun({ files: [file('a', null), file('b', null)], folders: FOLDERS, askConflicts: ask, onSettled }))
   return { hook, onSettled }
 }
+
+describe('moving to another project', () => {
+  const place = { target: { scope: 'project' as const, projectId: 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e' }, shelfName: '2024_017 Lindengasse' }
+  const BOTH = [{ id: 'a', copyId: 'ca', filename: 'a.pdf' }, { id: 'b', copyId: 'cb', filename: 'b.pdf' }]
+  const bin = (patch: Partial<DocumentBinRunView>): DocumentBinRunView => ({
+    id: 'bin_1', status: 'binned', total: 0, done: 0, binned: [], refused: [], restored: [], restoreFailed: [], restorableUntil: null, subpages: 0,
+    folders: { binned: [], refused: [], restored: [], restoreFailed: [] },
+    ...patch,
+  })
+  const move = async () => {
+    const { hook } = harness()
+    let gone: ReadonlySet<string> = new Set()
+    await act(async () => {
+      gone = await hook.result.current.moveToPlace(['a', 'b'], place)
+    })
+    return [...gone]
+  }
+  const undo = () =>
+    act(async () => {
+      takeLastUndo()?.()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    takeLastUndo()
+    vi.mocked(startDocumentCopyRun).mockResolvedValue(run({ target: place.target, folderId: null, copied: BOTH }))
+    vi.mocked(startDocumentBinRun).mockResolvedValue(bin({ binned: ['a', 'b'] }))
+    vi.mocked(undoDocumentCopyRun).mockResolvedValue(run({ status: 'removed', removed: ['ca', 'cb'] }))
+  })
+
+  it('copies there first, then puts the originals into the bin', async () => {
+    expect(await move()).toEqual(['a', 'b'])
+    expect(startDocumentCopyRun).toHaveBeenCalledWith({ documentIds: ['a', 'b'], folderIds: [] }, null, place.target)
+    expect(startDocumentBinRun).toHaveBeenCalledWith(['a', 'b'])
+    expect(vi.mocked(toast.success).mock.calls[0]?.[0]).toBe('2 files moved to “2024_017 Lindengasse”.')
+  })
+
+  it('leaves here what could not be copied', async () => {
+    vi.mocked(startDocumentCopyRun).mockResolvedValue(run({ target: place.target, copied: [BOTH[0]], refused: [{ id: 'b', reason: 'held' }] }))
+    vi.mocked(startDocumentBinRun).mockResolvedValue(bin({ binned: ['a'] }))
+    expect(await move()).toEqual(['a'])
+    expect(startDocumentBinRun).toHaveBeenCalledWith(['a'])
+    expect(toast.error).toHaveBeenCalledTimes(1)
+  })
+
+  it('says that files are in both projects when the originals stay', async () => {
+    vi.mocked(startDocumentBinRun).mockRejectedValue(new Error('away'))
+    expect(await move()).toEqual([])
+    expect(vi.mocked(toast.error).mock.calls[0]?.[0]).toContain('2 files are now in both projects')
+  })
+
+  it('brings the originals back before it takes the copies away', async () => {
+    vi.mocked(restoreDocumentBinRun).mockResolvedValue(bin({ status: 'restored', binned: ['a', 'b'], restored: ['a', 'b'] }))
+    await move()
+    await undo()
+    expect(restoreDocumentBinRun).toHaveBeenCalledWith('bin_1')
+    expect(undoDocumentCopyRun).toHaveBeenCalledWith('run_1')
+  })
+
+  it('keeps the copies while an original is not back', async () => {
+    vi.mocked(restoreDocumentBinRun).mockResolvedValue(bin({ status: 'restored', binned: ['a', 'b'], restored: ['a'] }))
+    await move()
+    await undo()
+    expect(undoDocumentCopyRun).not.toHaveBeenCalled()
+  })
+})
 
 describe('useCopyRun', () => {
   beforeEach(() => vi.clearAllMocks())

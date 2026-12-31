@@ -133,6 +133,23 @@ describe('useLevelListing', () => {
     await waitFor(() => expect(ids(result.current.files)).toEqual(['in-f1']))
   })
 
+  it('never offers the rows of the level just left as those of the new one', async () => {
+    server.use(http.get('/api/documents', ({ request: incoming }) => HttpResponse.json({ documents: [row(`in-${new URL(incoming.url).searchParams.get('folderId')}`)], nextCursor: null })))
+    const offered: string[] = []
+    const { result, rerender } = renderHook(
+      ({ folderId }: { folderId: string | null }) => {
+        const level = useLevelListing({ request: request({ folderId }), resetKey: `folder:${folderId ?? 'root'}` })
+        if (!level.isLoading) offered.push(`${folderId ?? 'root'}: ${ids(level.files).join()}`)
+        return level
+      },
+      { initialProps: { folderId: null as string | null } }
+    )
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    rerender({ folderId: 'f1' })
+    await waitFor(() => expect(ids(result.current.files)).toEqual(['in-f1']))
+    expect([...new Set(offered)]).toEqual(['root: in-root', 'f1: in-f1'])
+  })
+
   it('keeps the rows on screen while a new order is read, and swaps them in whole', async () => {
     const byName = gate()
     server.use(

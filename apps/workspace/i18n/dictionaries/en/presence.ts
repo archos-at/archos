@@ -5,6 +5,7 @@ export const presence = {
     offline: 'No connection',
     signedOut: 'You are signed out',
   },
+  offlineKeepsOpen: 'No connection. What is open stays.',
   retry: 'Try again',
   tooltip: {
     connected: 'You are connected. Everything is up to date.',

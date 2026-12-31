@@ -1,9 +1,11 @@
 import type { JSX } from 'react'
+import { type Metadata } from 'next'
 import Link from 'next/link'
 import { Brain, Building2, Cable, UserRound } from 'lucide-react'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { BackLink, ShellContent } from '@/components/shell'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { personInitials } from '@/components/ui/avatar-identity'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
@@ -39,6 +41,11 @@ const humanizeRoleSlug = (slug: string): string =>
 const roleLabel = (slug: string, t: Translator): string =>
   KNOWN_ROLE_SLUGS.has(slug) ? t(`account.roles.${slug}`) : humanizeRoleSlug(slug)
 
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations(profileCopy)
+  return { title: t('title') }
+}
+
 export default async function ProfilePage(): Promise<JSX.Element> {
   return withPageSession(async (session) => {
     const t = await getTranslations(profileCopy)
@@ -48,7 +55,7 @@ export default async function ProfilePage(): Promise<JSX.Element> {
     const analyticsAvailable = Boolean(posthog.host && posthog.projectToken)
 
     const displayName = session.name || session.email || t('account.noName')
-    const initial = String(displayName).charAt(0).toUpperCase()
+    const initials = personInitials(String(displayName))
 
     const releaseNoticeEnabled = await getReleaseNoticePreference(session).then(
       (preference) => preference.enabled,
@@ -91,7 +98,7 @@ export default async function ProfilePage(): Promise<JSX.Element> {
                   {session.profilePictureUrl && (
                     <AvatarImage src={session.profilePictureUrl} alt="" />
                   )}
-                  <AvatarFallback className="text-base font-medium">{initial}</AvatarFallback>
+                  <AvatarFallback className="text-base font-medium">{initials}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0">
                   <p className="truncate text-base font-medium">{displayName}</p>

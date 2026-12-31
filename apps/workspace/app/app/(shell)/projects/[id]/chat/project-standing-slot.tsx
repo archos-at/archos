@@ -19,10 +19,12 @@ export async function ProjectStandingSlot({ projectId }: { projectId: string }):
       isCadConnectorEnabled(session) ? bestEffort('filed model', () => listSharedModels(session, projectId)) : null,
     ])
     return (
-      <ModelStart projectId={projectId} filed={newestFiled(filed ?? [])}>
-        {standing}
-        <CadOffer place="chat" />
-      </ModelStart>
+      <div className="arrives">
+        <ModelStart projectId={projectId} filed={newestFiled(filed ?? [])}>
+          {standing}
+          <CadOffer place="chat" />
+        </ModelStart>
+      </div>
     )
   })
 }

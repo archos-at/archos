@@ -4,6 +4,19 @@ import * as React from 'react'
 import { Toaster as Sonner, type ToasterProps } from 'sonner'
 
 const TOAST_DURATION_MS = 4000
+const TOAST_WIDTH = '25rem'
+const UNDER_THE_TOP = { top: 'var(--toast-top, 0.5rem)' }
+const UNDER_THE_BAR_OF_A_PHONE_AND_ANY_TITLE_BAR = [
+  '[--toast-top:calc(max(0.5rem,env(safe-area-inset-top))+3.5rem)]',
+  'md:[--toast-top:max(0.5rem,env(safe-area-inset-top))]',
+  '[body:has([data-title-bar])_&]:[--toast-top:calc(max(0.5rem,env(safe-area-inset-top))+3.5rem)]',
+].join(' ')
+const TWO_ANSWERS_ON_THEIR_OWN_LINE = [
+  '[&:has([data-cancel]):has([data-action])]:flex-wrap!',
+  '[&:has([data-cancel]):has([data-action])>[data-content]]:basis-[calc(100%-2rem)]!',
+  '[&:has([data-action])>[data-cancel]]:ml-auto!',
+  '[&:has([data-cancel])>[data-action]]:ml-0!',
+].join(' ')
 
 function moveOverList(event: React.FocusEvent, type: 'mousemove' | 'mouseout'): void {
   const list = event.target.closest('[data-sonner-toaster]')
@@ -32,14 +45,17 @@ function Toaster({ ...props }: ToasterProps) {
     <div className="contents" onFocus={(event) => moveOverList(event, 'mousemove')} onBlur={(event) => moveOverList(event, 'mouseout')}>
     <Sonner
       theme={theme}
-      position="top-right"
+      position="top-center"
+      offset={UNDER_THE_TOP}
+      mobileOffset={UNDER_THE_TOP}
+      style={{ '--width': TOAST_WIDTH } as React.CSSProperties}
       richColors={false}
       duration={TOAST_DURATION_MS}
       gap={8}
-      className="toaster group"
+      className={`toaster group ${UNDER_THE_BAR_OF_A_PHONE_AND_ANY_TITLE_BAR}`}
       toastOptions={{
         classNames: {
-          toast: 'text-popover-foreground rounded-surface shadow-md',
+          toast: `text-popover-foreground rounded-surface shadow-md py-3! ${TWO_ANSWERS_ON_THEIR_OWN_LINE}`,
           default: 'bg-popover',
           loading: 'bg-popover',
           success: 'bg-popover [&_[data-icon]]:text-success',

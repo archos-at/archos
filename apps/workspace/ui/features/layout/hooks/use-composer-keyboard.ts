@@ -19,6 +19,8 @@ interface ComposerKeyboardInput {
   composerRootRef: RefObject<HTMLDivElement | null>
   showStop: boolean
   cannotContribute: boolean
+  /** Puts the question asked last into the empty field; false when there is none. */
+  recallQuestion: () => boolean
 }
 
 export function useComposerKeyboard({
@@ -32,6 +34,7 @@ export function useComposerKeyboard({
   composerRootRef,
   showStop,
   cannotContribute,
+  recallQuestion,
 }: ComposerKeyboardInput) {
   const stopStreaming = useChatStore((s) => s.stopStreaming)
 
@@ -62,6 +65,11 @@ export function useComposerKeyboard({
         return
       }
 
+      if (e.key === 'ArrowUp' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && e.currentTarget.value === '') {
+        if (recallQuestion()) e.preventDefault()
+        return
+      }
+
       if (e.key !== 'Enter') return
       if (e.shiftKey || (entersNewlineByDefault() && !e.metaKey && !e.ctrlKey)) {
         const field = e.currentTarget
@@ -78,7 +86,7 @@ export function useComposerKeyboard({
       e.preventDefault()
       submit()
     },
-    [handleSubmit, mentionPickerOpen, slash, reference, showStop, cannotContribute]
+    [handleSubmit, mentionPickerOpen, slash, reference, showStop, cannotContribute, recallQuestion]
   )
 
   const composerHadFocusRef = useRef(false)

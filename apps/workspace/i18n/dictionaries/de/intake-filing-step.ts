@@ -15,19 +15,19 @@ export const intakeFilingStep: typeof en.intakeFilingStep = {
     inProject:
       '{count, plural, one {# Dokument liegt} other {# Dokumente liegen}} im Projekt. Weitere Ordner können Sie jederzeit dazunehmen.',
     closed: 'Dieses Projekt nimmt keine Dokumente mehr an.',
-    chosen: '{name} · {count, plural, one {# Datei} other {# Dateien}}. Ausgeschaltetes bleibt auf dem Büroserver.',
+    chosen: '{name} · {count, plural, one {# Datei} other {# Dateien}}. Ausgeschaltetes wird nicht hochgeladen.',
     sheetTitle: 'Welche Ordner soll {productName} lesen?',
     sheetChoose:
-      'Wählen Sie den Projektordner auf dem Büroserver. Bevor etwas hochgeladen wird, sehen Sie ihn als Baum und entscheiden Ordner für Ordner, was {productName} liest.',
+      'Wählen Sie den Projektordner auf Ihrem Computer oder einem Netzlaufwerk. Bevor etwas hochgeladen wird, sehen Sie ihn als Baum und entscheiden Ordner für Ordner, was {productName} liest.',
     sheetUploading: 'Prüfen Sie im Dialog, wohin jede Datei kommt. {productName} beginnt zu lesen, sobald sie angekommen sind.',
   },
   choose: {
-    title: 'Projektordner hierher ziehen',
-    description: 'oder auf dem Büroserver auswählen. Ganze Ordner und ZIP-Dateien gehen.',
+    title: 'Projektordner oder Dateien hierher ziehen',
+    description: 'oder auf dem Computer oder Netzlaufwerk auswählen. Ganze Ordner, einzelne Dateien und ZIP-Dateien gehen.',
     pickFolder: 'Projektordner wählen',
     pickFiles: 'Stattdessen einzelne Dateien wählen',
     addMore: 'Weitere Ordner wählen',
-    dropOverlay: 'Ordner hier ablegen',
+    dropOverlay: 'Hier ablegen',
     unsupportedOverlay: 'Dieser Dateityp wird nicht unterstützt',
   },
   tree: {

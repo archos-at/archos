@@ -42,13 +42,13 @@ export function LoadMore({
   return (
     <div ref={sentinel} className={cn('flex flex-col items-center gap-2 py-4', className)} data-testid="load-more">
       {loading ? (
-        <span className="text-muted-foreground inline-flex items-center gap-2 text-xs" role="status">
+        <span className="text-muted-foreground inline-flex min-h-8 animate-arrive items-center gap-2 text-xs pointer-coarse:min-h-11" role="status">
           <Spinner size="xs" aria-hidden />
           {loadingLabel}
         </span>
       ) : (
         <>
-          {failed && <p className="text-muted-foreground text-xs">{failedLabel}</p>}
+          {failed && <p className="text-muted-foreground arrives text-xs">{failedLabel}</p>}
           <Button type="button" variant="secondary" size="sm" onClick={onLoadMore} data-testid="load-more-button">
             {loadMoreLabel}
           </Button>

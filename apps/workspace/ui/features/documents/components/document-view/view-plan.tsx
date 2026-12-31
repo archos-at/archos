@@ -186,7 +186,7 @@ function PlanText({ state, fileMenu }: { state: DocumentViewState; fileMenu: rea
 }
 
 function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewState; meeting: ViewMeeting; well: HTMLElement | null; fileMenu: readonly ActionMenuEntry[] }): JSX.Element {
-  const { actions, calibration, changes, drawings, file, fileView, linkedLocus, plan, review, rooms, reportedPage, sentTo, shownFinding, shownPage, viewPage, viewerTarget } = state
+  const { actions, calibration, changes, drawings, file, fileView, linkedLocus, opensAt, plan, review, rooms, reportedPage, sentTo, shownFinding, shownPage, viewPage, viewerTarget } = state
   const { see } = rooms
   useEffect(() => {
     if (reportedPage !== null) see(reportedPage)
@@ -258,7 +258,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
         src={documentFileUrl(file.id)}
         picture={state.pagePicture}
         title={actions.name}
-        page={sentTo}
+        page={opensAt}
         highlight={
           viewerTarget?.passage ?? (shownPage === null ? (linkedLocus.highlight ?? shownFinding?.highlight ?? null) : null)
         }

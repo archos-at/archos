@@ -1,13 +1,14 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 
 import { useLocale, useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { formatAbsoluteTime } from '@/lib/format'
 import type { InboxItemView } from '@/lib/inbox/types'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Textarea } from '@/components/ui/textarea'
@@ -34,6 +35,8 @@ export function InboxReviewDecision({ item, reviewClient }: InboxReviewDecisionP
   const [reviewDecided, setReviewDecided] = useState(false)
   const [reviewVersion, setReviewVersion] = useState<DocumentVersionView | null>(null)
   const [reviewVersionError, setReviewVersionError] = useState(false)
+  const frame = useRef<HTMLDivElement>(null)
+  useHeightGlide(frame, [reviewing, reviewDecided, reviewFailed, reviewStale, reviewVersionError].join())
 
   useEffect(() => {
     if (!item.anchorId) return
@@ -99,10 +102,10 @@ export function InboxReviewDecision({ item, reviewClient }: InboxReviewDecisionP
   }
 
   return (
-    <div className="relative z-10 mt-2" data-testid="inbox-review-actions">
+    <div ref={frame} className="relative z-10 mt-2" data-testid="inbox-review-actions">
       {reviewDecided ? (
         <p
-          className="text-muted-foreground text-xs"
+          className="arrives text-muted-foreground text-xs"
           data-testid="inbox-review-decided"
         >
           {t('inbox.review.decided')}
@@ -168,7 +171,7 @@ export function InboxReviewDecision({ item, reviewClient }: InboxReviewDecisionP
         </div>
       ) : reviewing === 'approve' ? (
         <div
-          className="space-y-2 rounded-lg border p-2"
+          className="arrives space-y-2 rounded-lg border p-2"
           data-testid="inbox-review-approve-confirm"
         >
           <p className="text-xs font-medium" data-testid="inbox-review-approve-as-of">
@@ -250,7 +253,7 @@ export function InboxReviewDecision({ item, reviewClient }: InboxReviewDecisionP
           </div>
         </div>
       ) : (
-        <div className="space-y-2 rounded-lg border p-2" data-testid="inbox-review-comment">
+        <div className="arrives space-y-2 rounded-lg border p-2" data-testid="inbox-review-comment">
           <label
             htmlFor={`inbox-review-comment-${item.id}`}
             className="text-muted-foreground block text-xs"
@@ -267,6 +270,7 @@ export function InboxReviewDecision({ item, reviewClient }: InboxReviewDecisionP
             autoFocus
             rows={2}
             onChange={(event) => setReviewComment(event.target.value)}
+            onCommit={reviewComment.trim() === '' || reviewBusy ? undefined : () => void sendReview()}
           />
           <div className="flex items-center justify-end gap-1.5">
             <Button
@@ -295,7 +299,7 @@ export function InboxReviewDecision({ item, reviewClient }: InboxReviewDecisionP
         </div>
       )}
       {reviewStale && (
-        <p className="mt-1.5 text-xs" data-testid="inbox-review-stale">
+        <p className="arrives mt-1.5 text-xs" data-testid="inbox-review-stale">
           <span className="text-error">{t('inbox.review.stale')}</span>{' '}
           {item.href && (
             <Link
@@ -309,7 +313,7 @@ export function InboxReviewDecision({ item, reviewClient }: InboxReviewDecisionP
         </p>
       )}
       {reviewFailed && (
-        <p className="text-error mt-1.5 text-xs" data-testid="inbox-review-failed">
+        <p className="arrives text-error mt-1.5 text-xs" data-testid="inbox-review-failed">
           {t('inbox.review.failed')}
         </p>
       )}

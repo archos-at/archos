@@ -115,3 +115,102 @@ describe('a bar that arrives above the message field', () => {
     expect(await barArrives(1200)).toEqual([])
   })
 })
+
+function Opening({ live, mark, reduced }: { live: boolean; mark: string | true; reduced: boolean }) {
+  const scroll = useThreadScrollState()
+  useThreadFollow(scroll, {
+    activeConversationId: 'c',
+    listReady: true,
+    isEmpty: false,
+    isTargetPending: () => false,
+    turnLiveRef: { current: live },
+    stepsPhaseRef: { current: false },
+    reducedMotionRef: { current: reduced },
+  })
+  return (
+    <div ref={scroll.scrollContainerRef} data-testid="list">
+      <div ref={scroll.contentRef} data-testid="content">
+        <div data-opens-in-view={mark} data-testid="box">
+          <button type="button">details</button>
+        </div>
+      </div>
+      <div ref={scroll.anchorSpacerRef} />
+    </div>
+  )
+}
+
+function opening({ live = false, mark = true as string | true, reduced = false } = {}) {
+  const view = render(<Opening live={live} mark={mark} reduced={reduced} />)
+  const box = view.getByTestId('box')
+  const intoView = vi.fn()
+  box.scrollIntoView = intoView
+  let boxHeight = 30
+  let contentHeight = 500
+  vi.spyOn(box, 'getBoundingClientRect').mockImplementation(() => ({ height: boxHeight }) as DOMRect)
+  const grow = (by: number, inBox = by) => {
+    boxHeight += inBox
+    contentHeight += by
+    const target = view.getByTestId('content')
+    act(() => resized([{ target, contentRect: { height: contentHeight } } as unknown as ResizeObserverEntry], {} as ResizeObserver))
+  }
+  const press = () => {
+    fireEvent.pointerDown(view.getByRole('button'))
+    fireEvent.click(view.getByRole('button'))
+  }
+  return { ...view, box, intoView, grow, press }
+}
+
+describe('what a press opens at the foot of the thread', () => {
+  it('is kept above the composer as it grows, in step and without a second motion', () => {
+    const { box, intoView, grow, press } = opening()
+    press()
+    grow(100)
+    grow(100)
+    expect(intoView.mock.calls).toEqual([
+      [{ block: 'nearest', behavior: 'instant' }],
+      [{ block: 'nearest', behavior: 'instant' }],
+    ])
+    expect(box.style.scrollMarginTop).toContain('--chat-toolbar-clear')
+  })
+
+  it('is glided to when it lands whole, and set there at once under reduced motion', () => {
+    const behaviors = [false, true].map((reduced) => {
+      const { intoView, grow, press, unmount } = opening({ mark: 'whole', reduced })
+      press()
+      grow(400)
+      unmount()
+      return intoView.mock.calls[0]?.[0].behavior
+    })
+    expect(behaviors).toEqual(['smooth', 'instant'])
+  })
+
+  it('is brought into view after a press from the keyboard too', () => {
+    const { intoView, grow, getByRole } = opening()
+    fireEvent.keyDown(getByRole('button'), { key: 'Enter' })
+    fireEvent.click(getByRole('button'))
+    grow(100)
+    expect(intoView).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not move the thread for growth elsewhere', () => {
+    const { intoView, grow, press } = opening()
+    press()
+    grow(100, 0)
+    expect(intoView).not.toHaveBeenCalled()
+  })
+
+  it('lets go once the reader scrolls on', () => {
+    const { intoView, grow, press, getByTestId } = opening()
+    press()
+    fireEvent.wheel(getByTestId('list'))
+    grow(100)
+    expect(intoView).not.toHaveBeenCalled()
+  })
+
+  it('leaves a followed running answer to the follow', () => {
+    const { intoView, grow, press } = opening({ live: true })
+    press()
+    grow(100)
+    expect(intoView).not.toHaveBeenCalled()
+  })
+})

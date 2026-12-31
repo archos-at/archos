@@ -17,6 +17,7 @@ export const UNPLACED = '~'
 
 export interface CorpusPlacement {
   loaded: boolean
+  settled: boolean
   of: (fileName: string) => TextPlacementView | undefined
   groupOf: (fileName: string) => string
   compare: (left: string, right: string) => number
@@ -39,7 +40,7 @@ async function readPlacements(): Promise<TextPlacementView[] | null> {
 }
 
 export function useCorpusPlacement(): CorpusPlacement {
-  const [texts, setTexts] = useState<TextPlacementView[] | null>(null)
+  const [texts, setTexts] = useState<TextPlacementView[] | null | undefined>(undefined)
   useEffect(() => {
     let current = true
     void readPlacements().then((read) => (current ? setTexts(read) : undefined))
@@ -49,10 +50,11 @@ export function useCorpusPlacement(): CorpusPlacement {
   }, [])
   return useMemo(() => {
     const byFile = new Map((texts ?? []).map((text) => [text.corpusFile, text]))
-    const groupOf = (fileName: string) => (texts === null ? '' : (byFile.get(fileName)?.countryId ?? UNPLACED))
+    const groupOf = (fileName: string) => (texts ? (byFile.get(fileName)?.countryId ?? UNPLACED) : '')
     const order = (fileName: string) => (groupOf(fileName) === UNPLACED ? 'ZZZ' : groupOf(fileName))
     return {
-      loaded: texts !== null,
+      loaded: Boolean(texts),
+      settled: texts !== undefined,
       of: (fileName) => byFile.get(fileName),
       groupOf,
       compare: (left, right) => (order(left) < order(right) ? -1 : order(left) > order(right) ? 1 : 0),

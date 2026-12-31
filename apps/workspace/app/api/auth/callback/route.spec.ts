@@ -35,6 +35,11 @@ vi.mock('@workos-inc/authkit-nextjs', () => ({
 }))
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer }))
 
+const joinInvitedProjects = vi.hoisted(() => vi.fn(async (): Promise<string[]> => []))
+vi.mock('@/lib/onboarding/invited-projects', () => ({ joinInvitedProjects }))
+const setCookie = vi.hoisted(() => vi.fn())
+vi.mock('next/headers', () => ({ cookies: async () => ({ set: setCookie }) }))
+
 import { GET } from './route'
 
 afterEach(() => {
@@ -81,6 +86,33 @@ describe('/api/auth/callback', () => {
       })
 
       expect(JSON.stringify(captureServer.mock.calls)).not.toMatch(/a@b\.at|Anna|jwt|refresh/)
+    })
+  })
+
+  describe('a colleague who was invited to a project', () => {
+    const signIn = async (organizationId?: string) => {
+      setCookie.mockClear()
+      await GET(new NextRequest('https://app.piloti.at/api/auth/callback?code=c&state=s'))
+      await authkitOptions.onSuccess?.({ user: { id: 'user_1', createdAt: new Date() }, organizationId })
+    }
+
+    it('starts in the project that opened to them', async () => {
+      joinInvitedProjects.mockResolvedValueOnce(['p1'])
+      await signIn('org_1')
+      expect(joinInvitedProjects).toHaveBeenCalledWith({ organizationId: 'org_1', userId: 'user_1' })
+      expect(setCookie).toHaveBeenCalledWith('last_place', '/app/projects/p1/chat', { path: '/app', sameSite: 'lax' })
+    })
+
+    it('is signed in all the same when no project opened', async () => {
+      await signIn('org_1')
+      expect(setCookie).not.toHaveBeenCalled()
+    })
+
+    it('is signed in all the same when the projects could not be read', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      joinInvitedProjects.mockRejectedValueOnce(new Error('workos down'))
+      await signIn('org_1')
+      expect(setCookie).not.toHaveBeenCalled()
     })
   })
 

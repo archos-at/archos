@@ -1,5 +1,5 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { useCallback, useEffect, useLayoutEffect } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 
 import type { ContentTransform } from '../lib/content-transform'
@@ -28,6 +28,43 @@ export interface PdfZoomArgs {
   setZoom: Dispatch<SetStateAction<number>>
   maxZoom: number
   targetWidth: number
+  frameWidth: number
+}
+
+interface Spot {
+  x: number
+  y: number
+}
+
+/** What stands in the middle of the frame, as a share of its page, and the frame's width when it did. */
+interface HeldPlace {
+  page: number
+  fx: number
+  fy: number
+  atTop: boolean
+  frameWidth: number
+}
+
+const pointOn = (page: HTMLElement, share: { fx: number; fy: number }): Spot => ({
+  x: page.offsetLeft + share.fx * page.offsetWidth,
+  y: page.offsetTop + share.fy * page.offsetHeight,
+})
+
+function scrollUnder(frameNode: HTMLElement, content: HTMLElement, point: Spot, at: Spot): void {
+  const box = frameNode.getBoundingClientRect()
+  const stack = content.getBoundingClientRect()
+  frameNode.scrollTop = stack.top - box.top + frameNode.scrollTop + point.y - at.y
+  frameNode.scrollLeft = stack.left - box.left + frameNode.scrollLeft + point.x - at.x
+}
+
+const centreOfFrame = (frameNode: HTMLElement): Spot => ({ x: frameNode.clientWidth / 2, y: frameNode.clientHeight / 2 })
+
+function placeAtCentre(frameNode: HTMLElement, content: HTMLElement, pages: ReadonlyMap<number, HTMLElement>): HeldPlace | null {
+  const box = frameNode.getBoundingClientRect()
+  const stack = content.getBoundingClientRect()
+  const centre = centreOfFrame(frameNode)
+  const { page, fx, fy } = pageShare(pages, box.left + centre.x - stack.left, box.top + centre.y - stack.top)
+  return page === null ? null : { page, fx, fy, atTop: frameNode.scrollTop <= 0, frameWidth: frameNode.clientWidth }
 }
 
 export function usePdfZoom({
@@ -44,7 +81,9 @@ export function usePdfZoom({
   setZoom,
   maxZoom,
   targetWidth,
+  frameWidth,
 }: PdfZoomArgs) {
+  const placeRef = useRef<HeldPlace | null>(null)
   const setContentNode = useCallback(
     (node: HTMLDivElement | null) => {
       contentRef.current = node
@@ -52,6 +91,23 @@ export function usePdfZoom({
     },
     [stackTransform],
   )
+
+  const holdPlace = useCallback(() => {
+    const frameNode = scrollRef.current
+    const content = contentRef.current
+    if (!frameNode || !content || stackTransform.active) return
+    placeRef.current = placeAtCentre(frameNode, content, pageRefs.current)
+  }, [stackTransform])
+
+  const keepPlace = useCallback(() => {
+    const frameNode = scrollRef.current
+    const content = contentRef.current
+    const place = placeRef.current
+    const page = place && pageRefs.current.get(place.page)
+    if (!frameNode || !content || !place || !page || stackTransform.active) return
+    scrollUnder(frameNode, content, pointOn(page, place), centreOfFrame(frameNode))
+    if (place.atTop) frameNode.scrollTop = 0
+  }, [stackTransform])
 
   const applyAnchor = useCallback(() => {
     const anchor = anchorRef.current
@@ -63,17 +119,13 @@ export function usePdfZoom({
     }
     anchorRef.current = null
     stackTransform.clear()
-    const box = frameNode.getBoundingClientRect()
-    const before = content.getBoundingClientRect()
     const pageNode = anchor.page === null ? undefined : pageRefs.current.get(anchor.page)
     const point = pageNode
-      ? {
-          x: pageNode.offsetLeft + anchor.fx * pageNode.offsetWidth,
-          y: pageNode.offsetTop + anchor.fy * pageNode.offsetHeight,
-        }
+      ? pointOn(pageNode, anchor)
       : { x: anchor.contentX * anchor.ratio, y: anchor.contentY * anchor.ratio }
-    frameNode.scrollTop = before.top - box.top + frameNode.scrollTop + point.y - anchor.y
-    frameNode.scrollLeft = before.left - box.left + frameNode.scrollLeft + point.x - anchor.x
+    scrollUnder(frameNode, content, point, anchor)
+    holdPlace()
+    const box = frameNode.getBoundingClientRect()
     const after = content.getBoundingClientRect()
     stackTransform.settle(
       anchoredTransform({
@@ -84,7 +136,7 @@ export function usePdfZoom({
       }),
       { animate: !prefersReducedMotion() },
     )
-  }, [stackTransform])
+  }, [holdPlace, stackTransform])
 
   const commitZoom = useCallback(
     (commit: ZoomCommit) => {
@@ -117,8 +169,11 @@ export function usePdfZoom({
   )
 
   useLayoutEffect(() => {
+    const zooming = anchorRef.current !== null
+    if (!zooming) keepPlace()
     applyAnchor()
-  }, [targetWidth, applyAnchor])
+    if (!zooming) holdPlace()
+  }, [targetWidth, frameWidth, applyAnchor, keepPlace, holdPlace])
 
   const zoomTo = useCallback(
     (next: number, clientX?: number, clientY?: number) => {
@@ -168,14 +223,21 @@ export function usePdfZoom({
         if (!stackTransform.active) viewSignal.emit()
       }, DETAIL_SETTLE_MS)
     }
-    frameNode.addEventListener('scroll', schedule, { passive: true })
-    const stopRest = stackTransform.onRest(schedule)
+    const moved = (): void => {
+      // A scroll the browser made by clamping to a new width comes before the place is put back.
+      const held = placeRef.current
+      if (!held || held.frameWidth === frameNode.clientWidth) holdPlace()
+      schedule()
+    }
+    frameNode.addEventListener('scroll', moved, { passive: true })
+    const stopRest = stackTransform.onRest(moved)
     return () => {
+      placeRef.current = null
       if (timer !== null) window.clearTimeout(timer)
-      frameNode.removeEventListener('scroll', schedule)
+      frameNode.removeEventListener('scroll', moved)
       stopRest()
     }
-  }, [doc, stackTransform, viewSignal])
+  }, [doc, holdPlace, stackTransform, viewSignal])
 
   useEffect(() => {
     if (!doc || targetWidth <= 0) return

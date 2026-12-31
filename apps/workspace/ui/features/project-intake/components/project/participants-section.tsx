@@ -27,6 +27,7 @@ import { ColleagueForm, type ColleagueChoice } from './colleague-form'
 import { colleagueCandidates, participantRows, type ParticipantRow } from './participants'
 import { PersonForm, type PersonDraft } from './person-form'
 import { PersonDisc, StepCard, StepCardRow } from './step-card'
+import { useTypedTextGuard } from '@/components/ui/unsaved-edit-confirm'
 
 type SheetTask = { kind: 'colleague' } | { kind: 'external' } | { kind: 'describe'; row: ParticipantRow } | null
 
@@ -55,6 +56,8 @@ export function ParticipantsSection({ projectId, client, peopleRecord, roster, l
   const tMembers = useTranslations(membersCopy)
   const tCommon = useTranslations(commonCopy)
   const [task, setTask] = useState<SheetTask>(null)
+  const close = (): void => setTask(null)
+  const guard = useTypedTextGuard((open) => !open && close())
   const [pending, setPending] = useState<string | null>(null)
   const [removing, setRemoving] = useState<ProjectPersonView | null>(null)
   const [revoking, setRevoking] = useState<ParticipantRow | null>(null)
@@ -82,12 +85,13 @@ export function ParticipantsSection({ projectId, client, peopleRecord, roster, l
       <StepCard title={t('people.label')} data-testid="project-step-people">
         {loading ? (
           <div role="status" aria-label={t('people.loading')}>
-            {[0, 1, 2].map((index) => (
-              <StepCardRow key={index}>
-                <Skeleton className="size-8 rounded-full" />
-                <Skeleton className="h-8 flex-1" />
-              </StepCardRow>
-            ))}
+            <StepCardRow>
+              <Skeleton className="size-8 rounded-full" />
+              <Skeleton className="h-8 flex-1" />
+            </StepCardRow>
+            <StepCardRow className="py-3.5">
+              <Skeleton className="h-[34px] w-40 pointer-coarse:h-11" />
+            </StepCardRow>
           </div>
         ) : (
           <StepCardRow className="flex-wrap justify-between">
@@ -107,7 +111,6 @@ export function ParticipantsSection({ projectId, client, peopleRecord, roster, l
   const candidates = colleagueCandidates(roster)
   const canAddColleague = roster !== null && peopleRecord.canEdit
   const busy = pending !== null
-  const close = (): void => setTask(null)
 
   const addColleague = (choice: ColleagueChoice): void => {
     void run(
@@ -239,8 +242,8 @@ export function ParticipantsSection({ projectId, client, peopleRecord, roster, l
         </div>
       )}
 
-      <Sheet open={task !== null} onOpenChange={(open) => !open && close()}>
-        <SheetContent closeLabel={t('people.cancel')} data-testid="project-step-person-sheet">
+      <Sheet open={task !== null} onOpenChange={guard.onOpenChange}>
+        <SheetContent onInputCapture={guard.onInputCapture} closeLabel={t('people.cancel')} data-testid="project-step-person-sheet">
           {task?.kind === 'colleague' && (
             <>
               <SheetHeader>
@@ -286,6 +289,7 @@ export function ParticipantsSection({ projectId, client, peopleRecord, roster, l
           )}
         </SheetContent>
       </Sheet>
+      {guard.question}
 
       <ConfirmDialog
         open={removing !== null}

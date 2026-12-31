@@ -90,6 +90,17 @@ describe('PlatformModelDefaults', () => {
     expect(getCalls()).toBe(1)
   })
 
+  test('asks for confirmation on Enter in the change note', async () => {
+    route(200)
+    render(<PlatformModelDefaults />)
+    const row = await screen.findByTestId('model-row-small')
+    await userEvent.click(within(row).getByRole('button', { name: /Back to the workflow config/ }))
+    await userEvent.type(screen.getByLabelText('Note'), 'Trial{Enter}')
+
+    expect(await screen.findByRole('button', { name: 'Change defaults' })).toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+  })
+
   test('a slot whose jobs keep their own effort offers no effort to pick', async () => {
     route(200)
     render(<PlatformModelDefaults />)

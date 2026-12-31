@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 from knowledge_layer import stored_pages
 
+from agent.common.stored_file import StoredFile
 from agent.common.stored_file import StoredFileUnavailable
+from agent.common.tool_facts import collecting_facts
 from agent.common.version_ref import parse_selector
 
 
@@ -68,3 +72,32 @@ async def test_a_base_corpus_file_has_no_versions_to_name() -> None:
             read_chunks=_chunks_never_read,
             version=parse_selector("v2"),
         )
+
+
+async def _located(collection, file_name, document_id=None, version=None):
+    return StoredFile("org", "file")
+
+
+async def _never_answers(collection, file_name, document_id=None, version=None):
+    await asyncio.sleep(1)
+
+
+async def test_a_file_whose_pages_do_not_arrive_is_noted_as_not_reached(monkeypatch) -> None:
+    def down(*_args):
+        raise ConnectionError("down")
+
+    monkeypatch.setattr(stored_pages, "_served", down)
+
+    with collecting_facts() as facts, pytest.raises(ConnectionError):
+        await stored_pages.read_stored("proj_1", "Plan.pdf", locate=_located)
+
+    assert facts.file_access == [("Plan.pdf", "not_reached")]
+
+
+async def test_a_named_version_not_found_in_time_is_noted_as_not_reached(monkeypatch) -> None:
+    monkeypatch.setattr(stored_pages, "FETCH_TIMEOUT_SECONDS", 0.01)
+
+    with collecting_facts() as facts, pytest.raises(stored_pages.StoredReadRefused):
+        await stored_pages.read_stored("proj_1", "Plan.pdf", locate=_never_answers, version=parse_selector("v2"))
+
+    assert facts.file_access == [("Plan.pdf", "not_reached")]

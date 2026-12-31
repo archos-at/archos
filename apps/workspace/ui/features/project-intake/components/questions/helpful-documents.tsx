@@ -165,7 +165,7 @@ function DocumentRow({
         </div>
       </div>
       {answer ? (
-        <p role="status" className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-sm">
+        <p role="status" className="text-muted-foreground animate-text-lands flex min-h-9 shrink-0 items-center gap-1.5 text-sm motion-reduce:animate-none max-md:min-h-11">
           {answer === 'handedIn' && <Check className="text-success size-4" aria-hidden />}
           {t(answer === 'handedIn' ? 'value.handedIn' : 'help.notThere')}
         </p>

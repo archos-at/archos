@@ -83,7 +83,7 @@ export function CountryPage({ countryId }: { countryId: string }): JSX.Element {
   if (overview.load.state !== 'ready') {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader crumb={crumb} title={name} action={mapLink} />
+        <PageHeader crumb={crumb} title={name} subtitle={t('countryPages.page.subtitle')} action={mapLink} />
         <SectionCard loading={overview.load.state === 'loading'} error={overview.load.state === 'error'} onRetry={overview.reload} />
       </div>
     )

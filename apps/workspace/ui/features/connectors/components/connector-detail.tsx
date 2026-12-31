@@ -140,7 +140,7 @@ export function ConnectorDetail({ connector, connectors, problem, onProblem, onA
   ]
 
   return (
-    <article className="flex min-w-0 flex-col gap-8" aria-labelledby="connector-name" data-testid="connector-detail">
+    <article className="animate-arrive flex min-w-0 flex-col gap-8" aria-labelledby="connector-name" data-testid="connector-detail">
       <header className="flex flex-col gap-4">
         <div className="flex items-start justify-between gap-4 max-sm:flex-col max-sm:items-stretch">
           <div className="flex min-w-0 items-center gap-3">
@@ -239,7 +239,9 @@ export function ConnectorDetail({ connector, connectors, problem, onProblem, onA
           <h3 id="connector-tools" className="text-section font-medium">
             {t('tools.title')}
           </h3>
-          <p className="text-muted-foreground text-sm">{t(toolsLine(connector))}</p>
+          <p className="text-muted-foreground text-sm">
+            {t(toolsLine(connector))}
+          </p>
         </div>
         {tools.length > 0 && <ConnectorTools tools={tools} onChange={changeSetting} />}
       </section>

@@ -35,12 +35,13 @@ import {
   type ProjectMarkView,
 } from './project-types'
 import { annotationDirectory, documentAnnotationViews } from './service'
-import { ANNOTATION_STATUSES, LIVE_ANNOTATION_STATUSES, type AnnotationStatus } from './types'
+import { ANNOTATION_STATUSES, CLOSED_ANNOTATION_STATUSES, LIVE_ANNOTATION_STATUSES, type AnnotationStatus } from './types'
 
 const STATUSES: Record<ListedIssueStatus, { onDocuments: readonly AnnotationStatus[]; handedOver: readonly ProjectIssueStatus[] }> = {
   open: { onDocuments: ['open'], handedOver: ['open'] },
   proposed: { onDocuments: ['proposed'], handedOver: [] },
   'all-live': { onDocuments: LIVE_ANNOTATION_STATUSES, handedOver: ['open'] },
+  closed: { onDocuments: CLOSED_ANNOTATION_STATUSES, handedOver: ['resolved', 'dismissed'] },
   all: { onDocuments: ANNOTATION_STATUSES, handedOver: PROJECT_ISSUE_STATUSES },
 }
 

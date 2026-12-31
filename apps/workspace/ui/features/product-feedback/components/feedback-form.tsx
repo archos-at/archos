@@ -197,11 +197,13 @@ export function FeedbackForm({
               onUploadingChange={setImagesUploading}
               onSubmitShortcut={() => void send()}
             />
-            {imageNote && (
-              <p role="status" className="text-warning text-xs" data-testid="feedback-image-note">
-                {t(`dialog.images.${imageNote}`, { max: PRODUCT_FEEDBACK_IMAGES_MAX })}
-              </p>
-            )}
+            <Arrival>
+              {imageNote && (
+                <p role="status" className="text-warning text-xs" data-testid="feedback-image-note">
+                  {t(`dialog.images.${imageNote}`, { max: PRODUCT_FEEDBACK_IMAGES_MAX })}
+                </p>
+              )}
+            </Arrival>
             {showLengthHint && tooShort ? (
               <FieldError id={`${messageId}-hint`}>{t('dialog.tooShort', { min: PRODUCT_FEEDBACK_MESSAGE_MIN })}</FieldError>
             ) : (
@@ -231,9 +233,11 @@ export function FeedbackForm({
               <Label htmlFor={contactId} className="touch-target text-sm font-normal">
                 {t('dialog.allowContact')}
               </Label>
-              {userEmail && allowContact && (
-                <span className="text-muted-foreground text-xs">{t('dialog.allowContactHint', { email: userEmail })}</span>
-              )}
+              <Arrival>
+                {userEmail && allowContact && (
+                  <span className="text-muted-foreground text-xs">{t('dialog.allowContactHint', { email: userEmail })}</span>
+                )}
+              </Arrival>
             </div>
           </div>
 

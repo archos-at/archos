@@ -13,6 +13,7 @@ import { projectsCopy } from '@/i18n/namespaces/projects'
 import { maxBuildingNumber } from '../components/project-intake-buildings'
 import { draftShouldWinInEditMode, type Answers, type IntakeDraft } from '../components/project-intake-helpers'
 import { pendingBindsFromDraft, withMovedBuildings, type PendingRoleBind } from '../lib/pending-role-binds'
+import { answersKnownFromProject } from '../lib/known-answers'
 import { rebaseIntakeAnswers } from '../lib/rebase-intake-answers'
 
 interface UseProjectIntakeDraftOptions {
@@ -119,9 +120,14 @@ export function useProjectIntakeDraft({
             const seeded = answersFromProfile(initialProfile, data)
             setBuildings(seeded.buildings)
             buildingCounter.current = maxBuildingNumber(seeded.buildings)
-            setAnswers(pruneStaleConditionalAnswers(seeded.answers, data))
+            setAnswers(
+              pruneStaleConditionalAnswers(
+                { ...answersKnownFromProject(projectName, initialProfile), ...seeded.answers },
+                data
+              )
+            )
           } else if (projectName && !isEdit) {
-            setAnswers({ A1: projectName })
+            setAnswers(answersKnownFromProject(projectName, null))
           }
         }
         setLoading(false)

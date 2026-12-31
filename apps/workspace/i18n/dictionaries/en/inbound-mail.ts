@@ -780,7 +780,7 @@ export const inboundMail = {
       projectAddress: 'That is a {productName} address. Enter your office’s address.',
       tooMany: 'At most {max} addresses.',
       saved: 'Saved',
-      failed: 'The addresses could not be saved.',
+      failed: 'The addresses could not be saved. Please try again.',
     },
   },
 

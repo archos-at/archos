@@ -6,6 +6,7 @@ import type { RetrievalLedger } from './message-retrieval-ledger'
 import { sanitizeRetrievalLedger } from './message-retrieval-ledger'
 import { sanitizeQuoteStamps, type QuoteStamp } from './message-quote-stamps'
 import { sanitizeMeasure, type StoredMeasure } from './message-measure'
+import { sanitizeFilesNotRead, type FileNotRead } from './files-not-read'
 import { sanitizeOpenModel, type StoredOpenModel } from './message-open-model'
 import { sanitizeConfidenceCheck, type ConfidenceCheck } from './confidence-check'
 import { isChatEffort, type ChatEffort } from '@/lib/reasoning-settings/catalog'
@@ -56,7 +57,7 @@ export type ActionFailure = (typeof ACTION_FAILURES)[number]
 export const ACTION_MODES = ['meaning', 'exact', 'regex'] as const
 export type ActionMode = (typeof ACTION_MODES)[number]
 
-export const ACTION_MOUNTS = ['project', 'office', 'personal', 'chat', 'law', 'decisions', 'estate'] as const
+export const ACTION_MOUNTS = ['project', 'office', 'personal', 'chat', 'law', 'decisions', 'server', 'estate'] as const
 export type ActionMount = (typeof ACTION_MOUNTS)[number]
 
 export interface StoredActionCounts {
@@ -156,6 +157,7 @@ export interface MessageProvenance {
   skillsActivated?: string[]
   skillsHidden?: string[]
   citationsRemoved?: { count: number; reasons: string[] }
+  filesNotRead?: FileNotRead[]
   researchTruncated?: true
   stopped?: true
   interrupted?: true
@@ -184,6 +186,7 @@ export const PROVENANCE_WIRE_KEYS = {
   skillsActivated: 'skills_activated',
   skillsHidden: 'skills_hidden',
   citationsRemoved: 'citations_removed',
+  filesNotRead: 'files_not_read',
   researchTruncated: 'research_truncated',
   stopped: 'stopped',
   interrupted: 'interrupted',
@@ -559,6 +562,9 @@ export function sanitizeProvenance(input: unknown): MessageProvenance | null {
       reasons,
     }
   }
+
+  const filesNotRead = sanitizeFilesNotRead(input.filesNotRead)
+  if (filesNotRead) out.filesNotRead = filesNotRead
 
   if (input.researchTruncated === true) out.researchTruncated = true
   if (input.stopped === true) out.stopped = true

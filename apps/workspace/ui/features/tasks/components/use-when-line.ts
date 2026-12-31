@@ -4,6 +4,7 @@ import { jobsCopy } from '@/i18n/namespaces/jobs'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { OFFICE_TIME_ZONE, formatAbsoluteTime } from '@/lib/format'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
+import { isDone } from '../lib/one-off'
 
 /** „Jeden Montag um 07:00 Uhr · nächster Lauf …“, or for one without a schedule when it last ran. */
 export function useWhenLine(task: TaskView, lastRun: TaskRunView | null): string {
@@ -20,5 +21,6 @@ export function useWhenLine(task: TaskView, lastRun: TaskRunView | null): string
   }
   const summary = whenSummary(tj, task, locale, { withTimezone: task.scheduleTimezone !== OFFICE_TIME_ZONE })
   if (!task.enabled) return `${summary} · ${t('board.paused')}`
+  if (isDone(task, lastRun)) return `${summary} · ${tj('list.onceDone')}`
   return next && task.scheduleCron ? `${summary} · ${t('brief.nextRun', { when: formatAbsoluteTime(next, locale) })}` : summary
 }

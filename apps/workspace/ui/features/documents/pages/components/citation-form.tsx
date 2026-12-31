@@ -159,7 +159,7 @@ function PlaceFields({ chosen, before, action, onChooseAgain, onDone }: { chosen
     </Button>
   )
   return (
-    <form ref={form} className="space-y-3 p-3" onSubmit={submit}>
+    <form ref={form} className="animate-arrive space-y-3 p-3" onSubmit={submit}>
       <div className="max-md:bg-popover max-md:sticky max-md:top-0 max-md:z-1 flex items-center gap-2">
         <button
           type="button"

@@ -2,6 +2,8 @@
 
 import type { JSX } from 'react'
 import { useState } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
+import { TextSwap } from '@/components/motion/text-swap'
 import { useTranslations } from '@/i18n'
 import { lawMapCopy } from '@/i18n/namespaces/law-map'
 import { platformCopy } from '@/i18n/namespaces/platform'
@@ -139,31 +141,33 @@ export function Entries({ unit, map, captures }: { unit: ReviewUnit; map: LawMap
   return (
     <div className="flex flex-col gap-3">
       <button type="button" className="text-muted-foreground hover:text-foreground self-start text-xs underline underline-offset-2" aria-expanded={shown} onClick={() => setShown((now) => !now)} data-testid={`entries-${unit.key}`}>
-        {shown ? t('hideEntries') : t('entries', { count: unit.revisions.length })}
+        <TextSwap>{shown ? t('hideEntries') : t('entries', { count: unit.revisions.length })}</TextSwap>
       </button>
-      {shown ? (
-        <div className="flex flex-col gap-4 border-l pl-3">
-          {bindings.length > 0 ? (
-            <div className="flex flex-col gap-1.5">
-              <p className="text-muted-foreground text-xs">{t('bindings', { count: bindings.length })}</p>
-              <ul className="flex flex-col gap-1">
-                {bindings.map((revision) => (
-                  <Binding key={revision.revisionId} revision={revision} map={map} />
+      <Arrival>
+        {shown ? (
+          <div className="flex flex-col gap-4 border-l pl-3">
+            {bindings.length > 0 ? (
+              <div className="flex flex-col gap-1.5">
+                <p className="text-muted-foreground text-xs">{t('bindings', { count: bindings.length })}</p>
+                <ul className="flex flex-col gap-1">
+                  {bindings.map((revision) => (
+                    <Binding key={revision.revisionId} revision={revision} map={map} />
+                  ))}
+                </ul>
+                {bindings.some((revision) => revision.citations.length === 0) ? <p className="text-warning text-xs">{t('noSource')}</p> : null}
+              </div>
+            ) : null}
+            {records.length > 0 ? (
+              <ul className="flex flex-col gap-4">
+                {records.map((revision) => (
+                  <Record key={revision.revisionId} revision={revision} map={map} />
                 ))}
               </ul>
-              {bindings.some((revision) => revision.citations.length === 0) ? <p className="text-warning text-xs">{t('noSource')}</p> : null}
-            </div>
-          ) : null}
-          {records.length > 0 ? (
-            <ul className="flex flex-col gap-4">
-              {records.map((revision) => (
-                <Record key={revision.revisionId} revision={revision} map={map} />
-              ))}
-            </ul>
-          ) : null}
-          <Sources revisions={unit.revisions} captures={captures} />
-        </div>
-      ) : null}
+            ) : null}
+            <Sources revisions={unit.revisions} captures={captures} />
+          </div>
+        ) : null}
+      </Arrival>
     </div>
   )
 }

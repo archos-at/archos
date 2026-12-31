@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useEffect, type JSX } from 'react'
+import { useEffect, useState, type JSX } from 'react'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -8,6 +8,7 @@ import type { AnnotationView } from '@/lib/annotations/types'
 import { EMPTY_COMPONENTS } from '@/lib/annotations/viewpoint-wire'
 import type { BimViewerElement } from '../lib/model-index'
 import { dropModelView, handModelView } from '../lib/model-view-handoff'
+import type { Measured } from '../lib/viewer-measure'
 import type { ViewerHover } from './ifc-viewer-canvas-contract'
 import { ModelDetailsRows } from './model-details-rows'
 import type { ModelAdvancedSheetProps } from './model-advanced-sheet'
@@ -42,8 +43,16 @@ vi.mock('./ifc-viewer-canvas', () => ({
     fitNonce?: number
     newerSourceUrl?: string | null
     onNewerShown?: () => void
+    measurements?: readonly Measured[]
+    onMeasure?: (measured: Measured) => void
+    onMeasureTakenBack?: (id: string | null) => void
+    measureUndoNonce?: number
   }) => {
-    const { onStatus, onBounds } = props
+    const { onStatus, onBounds, onMeasureTakenBack, measureUndoNonce = 0 } = props
+    useEffect(() => {
+      if (measureUndoNonce > 0) onMeasureTakenBack?.(null)
+    }, [measureUndoNonce, onMeasureTakenBack])
+    const [mountedVeiled] = useState(() => props.className?.includes('opacity-0') === true)
     useEffect(() => {
       const reported = setTimeout(() => onBounds?.({ minMetres: -3, maxMetres: 9 }), 0)
       return () => clearTimeout(reported)
@@ -53,10 +62,22 @@ vi.mock('./ifc-viewer-canvas', () => ({
     }, [onStatus])
     return (
       <>
-        <canvas data-testid="ifc-canvas" className={props.className} data-boxed={props.boxedExpressId ?? ''} data-fit={props.fitNonce ?? 0} tabIndex={0} />
+        <canvas data-testid="ifc-canvas" data-mounted-veiled={mountedVeiled} className={props.className} data-boxed={props.boxedExpressId ?? ''} data-fit={props.fitNonce ?? 0} tabIndex={0} />
         <button type="button" data-testid="draw-newer" data-url={props.newerSourceUrl ?? ''} onClick={() => props.onNewerShown?.()} />
         <button type="button" data-testid="rest-on-wall" onClick={() => props.onHover?.({ element: WALL, x: 40, y: 30 })} />
         <button type="button" data-testid="leave-canvas" onClick={() => props.onHover?.(null)} />
+        <button
+          type="button"
+          data-testid="measure-length"
+          onClick={() => {
+            const length = (props.measurements?.length ?? 0) + 1
+            props.onMeasure?.({
+              id: `length-${length}`,
+              from: { point: { x: 0, y: 0, z: 0 }, snap: 'vertex' },
+              to: { point: { x: length, y: 0, z: 0 }, snap: 'vertex' },
+            })
+          }}
+        />
         <button type="button" data-testid="click-wall" onClick={() => props.onSelect?.(WALL)} />
         <button
           type="button"
@@ -316,6 +337,20 @@ describe('ModelView — the bar', () => {
     expect(measure).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it('takes the last measurement back and keeps the others', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+    await user.click(screen.getByTestId('model-tool-measure'))
+    await user.click(screen.getByTestId('measure-length'))
+    await user.click(screen.getByTestId('measure-length'))
+    expect(controller.viewport.measure.measurements.map(({ id }) => id)).toEqual(['length-1', 'length-2'])
+    await user.click(screen.getByTestId('model-measure-take-back'))
+    expect(controller.viewport.measure.measurements.map(({ id }) => id)).toEqual(['length-1'])
+    await user.click(screen.getByTestId('model-measure-take-back'))
+    expect(screen.queryByTestId('model-measure-take-back')).not.toBeInTheDocument()
+  })
+
   it('cuts the building with Section in 3D and lifts the cut again', async () => {
     const user = userEvent.setup()
     render(<Harness />)
@@ -358,6 +393,22 @@ describe('ModelView — Eigenschaften', () => {
     await user.click(await screen.findByRole('button', { name: 'Properties' }))
 
     await waitFor(() => expect(document.activeElement).toHaveAttribute('role', 'complementary'))
+  })
+
+  it('takes that focus without scrolling, while the panel is still sliding up', async () => {
+    const user = userEvent.setup()
+    const taken: (FocusOptions | undefined)[] = []
+    const real = HTMLElement.prototype.focus
+    const spy = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement, options?: FocusOptions) {
+      if (this.getAttribute('role') === 'complementary') taken.push(options)
+      real.call(this, options)
+    })
+    render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+    await user.click(await screen.findByRole('button', { name: 'Properties' }))
+
+    await waitFor(() => expect(taken).toEqual([{ preventScroll: true }]))
+    spy.mockRestore()
   })
 })
 
@@ -484,7 +535,7 @@ describe('ModelView — the view menu', () => {
 })
 
 describe('ModelView — the plan', () => {
-  const onPlan = () => waitFor(() => expect([controller.mode, controller.isAwaitingPlan]).toEqual(['plan', false]))
+  const onPlan = () => waitFor(() => expect([controller.mode, controller.isAwaitingDrawing]).toEqual(['plan', false]))
 
   it('opens on the ground storey, cut a metre above its floor, and keeps Section on', async () => {
     render(<Harness />)
@@ -515,6 +566,14 @@ describe('ModelView — the plan', () => {
     expect(seen[0]).toBe('plan whole veiled')
     expect(seen.at(-1)).toBe('plan cut shown')
     expect(seen).not.toContain('plan whole shown')
+  })
+
+  it('keeps a linked elevation veiled until it can be drawn, so no 3D building shows first', async () => {
+    handModelView('doc-1', { camera: { view: 'north', orthographic: true, section: null } })
+    render(<Harness />)
+    const canvas = screen.getByTestId('ifc-canvas')
+    expect(canvas).toHaveAttribute('data-mounted-veiled', 'true')
+    await waitFor(() => expect(canvas.closest('.opacity-0')).toBeNull())
   })
 
   it('says one height for the cut, and what it counts from', async () => {
@@ -1068,5 +1127,84 @@ describe('a newer version of the model while somebody looks at it', () => {
     rerender(<Harness />)
     act(() => handModelView('doc-1', { highlights: [{ globalIds: ['g-r1'], status: 'info' }] }))
     await waitFor(() => expect(waiting()).toBe(state.sourceUrl))
+  })
+})
+
+describe('ModelView — on a phone', () => {
+  const onPlan = () => waitFor(() => expect([controller.mode, controller.isAwaitingDrawing]).toEqual(['plan', false]))
+
+  it('keeps the cut height off the plan until Section is tapped, and leaves the cut as it is', async () => {
+    const user = userEvent.setup()
+    render(<Harness narrow />)
+    await onPlan()
+    const section = screen.getByTestId('model-tool-section')
+    expect(section).toBeEnabled()
+    expect(section).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+
+    await user.click(section)
+    expect(section).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('slider', { name: /cut/i })).toBeInTheDocument()
+
+    await user.click(section)
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+    expect([controller.mode, controller.section?.atMetres]).toEqual(['plan', 1])
+  })
+
+  it('counts its tool rail as covering the stage, so the plan is framed clear of it', async () => {
+    render(<Harness narrow />)
+    await onPlan()
+    expect(screen.getByTestId('model-tools').closest('[data-viewer-cover="right"]')).not.toBeNull()
+  })
+
+  it('names the storey beside the mode switch, and changes it from there', async () => {
+    const user = userEvent.setup()
+    render(<Harness narrow />)
+    await onPlan()
+    await user.click(screen.getByRole('button', { name: 'Storeys: Erdgeschoss' }))
+    expect(screen.queryByRole('menuitemradio', { name: /All storeys/ })).not.toBeInTheDocument()
+
+    await user.click(await screen.findByRole('menuitemradio', { name: /Obergeschoss/ }))
+    expect(controller.storey).toBe('Obergeschoss')
+    expect(screen.getByRole('button', { name: 'Storeys: Obergeschoss' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: '3D' }))
+    await user.click(screen.getByRole('button', { name: /^Storeys:/ }))
+    await user.click(await screen.findByRole('menuitemradio', { name: 'All storeys' }))
+    expect(controller.storey).toBeNull()
+  })
+})
+
+describe('ModelView — a panel that is closed', () => {
+  const played: { onfinish: (() => void) | null }[] = []
+
+  beforeEach(() => {
+    played.length = 0
+    Element.prototype.animate = () => {
+      const animation = { playState: 'running', cancel: () => undefined, onfinish: null }
+      played.push(animation)
+      return animation as unknown as Animation
+    }
+  })
+
+  afterEach(() => {
+    delete (Element.prototype as { animate?: unknown }).animate
+  })
+
+  it('stays above the travelling rail, out of reach, until it has faded', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+    await user.click(await screen.findByRole('button', { name: 'Properties' }))
+    const panel = screen.getByRole('complementary')
+    expect(panel.parentElement).toHaveClass('relative', 'z-10')
+
+    act(() => controller.closeProperties())
+
+    const frame = screen.getByTestId('side-panel-frame')
+    expect(frame).toHaveAttribute('inert')
+    expect(frame).toContainElement(panel)
+    act(() => played.forEach((animation) => animation.onfinish?.()))
+    await waitFor(() => expect(panel).not.toBeInTheDocument())
   })
 })

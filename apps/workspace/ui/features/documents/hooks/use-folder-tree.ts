@@ -5,6 +5,7 @@ import { undoToast } from '../lib/last-undo'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { useStableCallback } from '@/hooks/use-stable-callback'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { isProjectClosedBody } from '@/lib/projects/project-status'
@@ -18,7 +19,7 @@ export interface FolderTreeOptions {
   initialFolders?: readonly FolderItem[]
   initialRootAccess?: FolderAccessLevel
   selectedFolderId: string | null
-  onSelectFolder: (id: string | null) => void
+  onSelectFolder: (id: string | null, how?: { replace?: boolean }) => void
   reloadFiles: (quiet?: boolean) => Promise<unknown>
   binHref?: string
 }
@@ -26,7 +27,17 @@ export interface FolderTreeOptions {
 export interface FolderDeleteConfirm {
   question: string
   toBin: boolean
-  answer: (ok: boolean) => void
+  confirm: () => Promise<void>
+  cancel: () => void
+}
+
+const holds = (folders: readonly FolderItem[], folderId: string, within: string | null): boolean => {
+  const parents = new Map(folders.map((folder) => [folder.id, folder.parentId]))
+  for (let at = within, steps = 0; at && steps <= folders.length; steps += 1) {
+    if (at === folderId) return true
+    at = parents.get(at) ?? null
+  }
+  return false
 }
 
 export function useFolderTree({
@@ -242,25 +253,11 @@ export function useFolderTree({
     [foldersUrl, load, reloadFiles, t]
   )
 
-  const remove = useCallback(
-    async (folderId: string) => {
-      const folder = folders.find((f) => f.id === folderId)
-      if (!folder) return false
-      const parent = folder.parentId
-        ? (folders.find((f) => f.id === folder.parentId)?.name ?? t('folders.allFiles'))
-        : t('folders.allFiles')
-      const question = binHref
-        ? t('workspace.binFolderConfirm', { name: folder.name })
-        : t('workspace.deleteFolderConfirm', { name: folder.name, parent })
-      const confirmed = await new Promise<boolean>((resolve) =>
-        setDeleteConfirm({ question, toBin: Boolean(binHref), answer: (ok) => {
-          setDeleteConfirm(null)
-          resolve(ok)
-        } })
-      )
-      if (!confirmed) return false
+  const leaving = useRef<string | null>(null)
 
-      const response = await changeDocuments(`${foldersUrl}/${folderId}`, { method: 'DELETE' }).catch(() => null)
+  const deleteNow = useCallback(
+    async (folder: FolderItem, parent: string): Promise<boolean> => {
+      const response = await changeDocuments(`${foldersUrl}/${folder.id}`, { method: 'DELETE' }).catch(() => null)
       if (!response?.ok) {
         const body = (await response?.json().catch(() => null)) as { details?: { reason?: unknown } } | null
         const reason = typeof body?.details?.reason === 'string' ? body.details.reason : null
@@ -276,7 +273,10 @@ export function useFolderTree({
         return false
       }
       const answer = (await response.json().catch(() => ({}))) as { documentsMoved?: number; purgeAfter?: string }
-      if (selectedFolderId === folderId) onSelectFolder(folder.parentId ?? null)
+      if (holds(folders, folder.id, selectedFolderId)) {
+        leaving.current = selectedFolderId
+        onSelectFolder(folder.parentId ?? null, { replace: true })
+      }
       await Promise.all([load(), reloadFiles(true)])
       if (binHref) {
         toast.success(
@@ -300,6 +300,47 @@ export function useFolderTree({
     },
     [foldersUrl, binHref, t, locale, router, folders, selectedFolderId, onSelectFolder, load, reloadFiles, restoreBinned]
   )
+
+  const remove = useCallback(
+    async (folderId: string) => {
+      const folder = folders.find((f) => f.id === folderId)
+      if (!folder) return false
+      const parent = folder.parentId
+        ? (folders.find((f) => f.id === folder.parentId)?.name ?? t('folders.allFiles'))
+        : t('folders.allFiles')
+      const question = binHref
+        ? t('workspace.binFolderConfirm', { name: folder.name })
+        : t('workspace.deleteFolderConfirm', { name: folder.name, parent })
+      return new Promise<boolean>((resolve) =>
+        setDeleteConfirm({
+          question,
+          toBin: Boolean(binHref),
+          confirm: async () => {
+            resolve(await deleteNow(folder, parent))
+            setDeleteConfirm(null)
+          },
+          cancel: () => {
+            setDeleteConfirm(null)
+            resolve(false)
+          },
+        })
+      )
+    },
+    [folders, binHref, t, deleteNow]
+  )
+
+  const unknown = selectedFolderId !== null && !folders.some((folder) => folder.id === selectedFolderId)
+  const [reread, setReread] = useState<string | null>(null)
+  const dropSelection = useStableCallback(() => {
+    toast.error(t('folders.gone'), { id: 'folder-gone' })
+    onSelectFolder(null, { replace: true })
+  })
+  useEffect(() => {
+    if (selectedFolderId !== leaving.current) leaving.current = null
+    if (!unknown || !hasAnswer || error || selectedFolderId === leaving.current) return
+    if (reread !== selectedFolderId) void load().finally(() => setReread(selectedFolderId))
+    else if (!isLoading) dropSelection()
+  }, [unknown, hasAnswer, error, selectedFolderId, reread, isLoading, load, dropSelection])
 
   const isFirstLoad = isLoading && !hasAnswer
 

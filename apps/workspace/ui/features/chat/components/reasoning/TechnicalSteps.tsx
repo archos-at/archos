@@ -37,7 +37,7 @@ export const TechnicalSteps: FC<{ steps: StoredThinkingStep[]; t: Translator }> 
   steps,
   t,
 }) => (
-  <Collapsible>
+  <Collapsible data-opens-in-view>
     <CollapsibleTrigger asChild>
       <button
         type="button"

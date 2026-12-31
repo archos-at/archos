@@ -123,7 +123,7 @@ function TypefaceRow({ design, saved, editable, onChange, onOwnFont }: DesignPro
         </span>
         {editable ? (
           <>
-            <Button size="sm" variant="ghost" onClick={onOwnFont} data-attr="appearance-font-change">
+            <Button type="button" size="sm" variant="ghost" onClick={onOwnFont} data-attr="appearance-font-change">
               {t('basics.fonts.own')}
             </Button>
             <Select value={set} onValueChange={(lettering) => onChange((next) => chooseTypeface(next, lettering, saved))}>

@@ -44,6 +44,12 @@ describe('a setup the shell already knows', () => {
     expect(screen.getByTestId('setup-resume-card')).toHaveTextContent('Step 4 of 5 · 3 questions open')
   })
 
+  it('lets the step count stand still when the page reads on', () => {
+    inShell({ p1: 'questions' }, <SetupRailEntry projectId="p1" />)
+    act(() => publish('p1', { ...QUESTIONS, position: 5 }))
+    expect(screen.getByText('5 of 5')).not.toHaveClass('animate-text-lands')
+  })
+
   it('goes when the page reads that the setup is done', () => {
     inShell({ p1: 'profile' }, both)
     act(() => publish('p1', null))

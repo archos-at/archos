@@ -42,7 +42,7 @@ export const AnswerCost: FC<AnswerCostProps> = ({ conversationId, messageId }) =
   })
 
   return (
-    <span className="text-subtle text-xs" data-testid="answer-cost" title={breakdown}>
+    <span className="arrives text-subtle text-xs" data-testid="answer-cost" title={breakdown}>
       {label}
     </span>
   )

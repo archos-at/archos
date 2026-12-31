@@ -10,6 +10,7 @@ import { DateInput, everyFieldReads } from '@/components/ui/date-input'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { useTranslations } from '@/i18n'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { REVIEW_ROLES, type ReviewRole } from '@/lib/drawing-reviews/roles'
 import type { ReviewPersonInput, ReviewView } from '@/lib/drawing-reviews/wire'
@@ -17,6 +18,7 @@ import { localCalendarDay } from '@/lib/format'
 import type { FileAssignee } from '../../file-types'
 import { useDocumentAssignees } from '../../hooks/use-document-assignees'
 import type { ReviewRound } from '../../hooks/use-review-round'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 export interface RoundPerson {
   personId: string
@@ -80,12 +82,11 @@ export function StartReviewDialog({
   }, [open, editing, round.review, me])
 
   const matches = useMemo(() => {
-    const words = query.trim().toLocaleLowerCase()
-    if (!words) return []
+    if (query.trim() === '') return []
     const taken = new Set(people.map((person) => person.personId))
     return assignees
       .filter((candidate: FileAssignee) => !taken.has(candidate.userId))
-      .filter((candidate) => `${candidate.name ?? ''} ${candidate.email ?? ''}`.toLocaleLowerCase().includes(words))
+      .filter((candidate) => matchesEveryWord([candidate.name, candidate.email], query))
       .slice(0, 6)
   }, [assignees, people, query])
 
@@ -119,6 +120,7 @@ export function StartReviewDialog({
     }
   }
 
+  useBackCloses(open, () => onOpenChange(false))
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl" data-testid="start-review-dialog">

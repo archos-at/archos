@@ -8,6 +8,7 @@ from uuid import UUID
 
 from agent import project_context
 from agent.common.bff_http import SignedEnvelope
+from agent.common.file_access import note_unopened
 from agent.common.focus_file import get_focused_document_id
 from agent.common.focus_file import get_focused_file_name
 from agent.common.stored_file import UNCHECKED_REASONS
@@ -166,6 +167,7 @@ async def resolve_document(document: str) -> Resolved | str:
     except AmbiguousDocumentName as ambiguous:
         return ambiguous_name_message(ambiguous.file_name)
     except _Unchecked as unchecked:
+        note_unopened(unchecked.file_name, unchecked.reason)
         return unchecked_message(unchecked.file_name, unchecked.reason)
     return replace(resolved, version=version) if version is not None and isinstance(resolved, Resolved) else resolved
 

@@ -20,7 +20,7 @@ export function FoundValuesFeed({
 }): JSX.Element {
   const t = useTranslations(intakeReadingStepCopy)
   return (
-    <section aria-labelledby="reading-found-heading" data-testid="reading-found">
+    <section aria-labelledby="reading-found-heading" className="arrives" data-testid="reading-found">
       <div className="flex items-baseline justify-between gap-3">
         <SectionLabel as="h2" id="reading-found-heading" className="text-xs">
           {heading}

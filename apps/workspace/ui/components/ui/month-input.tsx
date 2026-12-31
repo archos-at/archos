@@ -95,11 +95,12 @@ export function MonthInput({
           ))}
         </SelectContent>
       </Select>
-      {clearLabel && (parts.month || parts.year) ? (
+      {clearLabel ? (
         <Button
           type="button"
           variant="ghost"
           size="icon"
+          className={parts.month || parts.year ? undefined : 'invisible'}
           aria-label={clearLabel}
           disabled={disabled}
           onClick={() => {

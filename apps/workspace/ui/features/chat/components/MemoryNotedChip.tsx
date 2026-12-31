@@ -122,7 +122,7 @@ function NoteOutcome({
   const t = useTranslations(chatCopy)
   if (removal === 'removed') {
     return (
-      <p className="mt-1" role="status" data-testid="memory-item-removed">
+      <p className="arrives mt-1" role="status" data-testid="memory-item-removed">
         {t('memory.removed')}
       </p>
     )

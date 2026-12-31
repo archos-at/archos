@@ -14,6 +14,7 @@ import { useFileDragDrop } from '@/features/documents'
 import { FileDropOverlay } from '@/features/documents/components/file-drop-overlay'
 import { useTranslations } from '@/i18n'
 import { researchCopy } from '@/i18n/namespaces/research'
+import { fileTypeNames } from '@/shared/config/file-upload'
 import { useAppConfig } from '@/shared/context'
 import { cn } from '@/lib/utils'
 import { UploadDestinationNote } from './UploadDestination'
@@ -76,7 +77,7 @@ export function ChatDropZone({
           hint={
             isUnsupportedDrag ? (
               <span className="text-muted-foreground text-xs">
-                {t('inputArea.accepts', { types: fileUpload.acceptedTypes })}
+                {t('inputArea.accepts', { types: fileTypeNames(fileUpload.acceptedTypes) })}
               </span>
             ) : (
               <UploadDestinationNote target="session" />

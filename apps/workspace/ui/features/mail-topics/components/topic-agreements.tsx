@@ -1,7 +1,9 @@
 'use client'
 
-import type { JSX } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { PresentRows } from '@/components/motion/presence-list'
+import type { JSX, ReactNode } from 'react'
+import { useEffect, useRef, useState, type Ref } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -108,7 +110,7 @@ export function TopicAgreements({ projectId, topicId, agreements, canEdit, clien
     <section className="flex flex-col gap-3" data-testid="topic-agreements">
       <h2 className="text-sm font-medium">{t('agreements.title')}</h2>
       {current ? (
-        <AgreementCard projectId={projectId} agreement={current} testId="topic-agreement-current">
+        <AgreementCard key={current.id} projectId={projectId} agreement={current} testId="topic-agreement-current">
           {mayRevoke(current) && (
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => setRevoking(current)} data-testid="topic-agreement-revoke">
               {t('agreements.revoke')}
@@ -123,31 +125,33 @@ export function TopicAgreements({ projectId, topicId, agreements, canEdit, clien
       {proposals.length > 0 && (
         <div className="flex flex-col gap-2" data-testid="topic-agreement-proposals">
           <p className="text-muted-foreground text-xs">{t('agreements.proposals')}</p>
-          {proposals.map((agreement) => (
-            <AgreementCard key={agreement.id} projectId={projectId} agreement={agreement} testId="topic-agreement-proposal">
-              {canEdit && (
-                <>
-                  <Button
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => void act(() => client.confirm(projectId, topicId, agreement.id), t('agreements.confirmed'))}
-                    data-testid="topic-agreement-confirm"
-                  >
-                    {t('agreements.confirm')}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={busy}
-                    onClick={() => void act(() => client.revoke(projectId, topicId, agreement.id, {}), t('agreements.revokedDone'))}
-                    data-testid="topic-agreement-discard"
-                  >
-                    {t('agreements.discard')}
-                  </Button>
-                </>
-              )}
-            </AgreementCard>
-          ))}
+          <PresentRows>
+            {proposals.map((agreement) => (
+              <AgreementCard key={agreement.id} projectId={projectId} agreement={agreement} testId="topic-agreement-proposal">
+                {canEdit && (
+                  <>
+                    <Button
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => void act(() => client.confirm(projectId, topicId, agreement.id), t('agreements.confirmed'))}
+                      data-testid="topic-agreement-confirm"
+                    >
+                      {t('agreements.confirm')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => void act(() => client.revoke(projectId, topicId, agreement.id, {}), t('agreements.revokedDone'))}
+                      data-testid="topic-agreement-discard"
+                    >
+                      {t('agreements.discard')}
+                    </Button>
+                  </>
+                )}
+              </AgreementCard>
+            ))}
+          </PresentRows>
         </div>
       )}
       {history.length > 0 && (
@@ -205,9 +209,10 @@ interface CardProps {
   testId: string
   muted?: boolean
   children?: JSX.Element | false
+  ref?: Ref<HTMLElement>
 }
 
-function AgreementCard({ projectId, agreement, testId, muted = false, children }: CardProps): JSX.Element {
+function AgreementCard({ ref, projectId, agreement, testId, muted = false, children }: CardProps): JSX.Element {
   const t = useTranslations(mailTopicsCopy)
   const { locale } = useLocale()
   const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' })
@@ -223,7 +228,7 @@ function AgreementCard({ projectId, agreement, testId, muted = false, children }
         : t('agreements.proposedBy', { name: nameOf(agreement.marked.name), date: day.format(new Date(agreement.marked.at)) })
 
   return (
-    <article className="flex flex-col gap-2" data-testid={testId}>
+    <article ref={ref} className="arrives flex flex-col gap-2" data-testid={testId}>
       <Quote variant="excerpt" className={muted ? 'text-muted-foreground' : undefined}>
         {agreement.quote}
       </Quote>
@@ -260,6 +265,7 @@ function AgreementCard({ projectId, agreement, testId, muted = false, children }
 }
 
 interface QuoteDialogProps {
+  open?: boolean
   projectId: string
   topicId: string
   mail: TopicMailView
@@ -268,7 +274,18 @@ interface QuoteDialogProps {
   onDone: () => Promise<void>
 }
 
-export function QuoteDialog({ projectId, topicId, mail, client, onClose, onDone }: QuoteDialogProps): JSX.Element {
+/** The mail lands in a height that follows. Its own component: the ref stands from the dialog's first frame. */
+function MailTextFrame({ shown, children }: { shown: string; children: ReactNode }): JSX.Element {
+  const frame = useRef<HTMLDivElement>(null)
+  useHeightGlide(frame, shown)
+  return (
+    <div ref={frame} className="min-w-0">
+      {children}
+    </div>
+  )
+}
+
+export function QuoteDialog({ open = true, projectId, topicId, mail, client, onClose, onDone }: QuoteDialogProps): JSX.Element {
   const t = useTranslations(mailTopicsCopy)
   const [text, setText] = useState<TopicMailTextView | null>(null)
   const [quote, setQuote] = useState('')
@@ -308,27 +325,29 @@ export function QuoteDialog({ projectId, topicId, mail, client, onClose, onDone 
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="sm:max-w-2xl" data-testid="topic-quote-dialog">
         <DialogHeader>
           <DialogTitle>{t('agreements.dialogTitle')}</DialogTitle>
           <DialogDescription>{t('agreements.dialogBody')}</DialogDescription>
         </DialogHeader>
-        {text === null ? (
-          <p className="text-muted-foreground text-sm">{t('agreements.loading')}</p>
-        ) : (
-          <div
-            ref={body}
-            className="rounded-surface bg-muted/40 max-h-72 overflow-y-auto whitespace-pre-wrap px-3 py-2 text-sm [overflow-wrap:anywhere]"
-            onMouseUp={() => {
-              const picked = quotedSelection(body.current, window.getSelection())
-              if (picked) setQuote(picked.slice(0, AGREEMENT_QUOTE_MAX))
-            }}
-            data-testid="topic-quote-mail-text"
-          >
-            {text.text}
-          </div>
-        )}
+        <MailTextFrame shown={text === null ? 'loading' : 'text'}>
+          {text === null ? (
+            <p className="text-muted-foreground text-sm">{t('agreements.loading')}</p>
+          ) : (
+            <div
+              ref={body}
+              className="arrives rounded-surface bg-muted/40 max-h-72 overflow-y-auto whitespace-pre-wrap px-3 py-2 text-sm [overflow-wrap:anywhere]"
+              onMouseUp={() => {
+                const picked = quotedSelection(body.current, window.getSelection())
+                if (picked) setQuote(picked.slice(0, AGREEMENT_QUOTE_MAX))
+              }}
+              data-testid="topic-quote-mail-text"
+            >
+              {text.text}
+            </div>
+          )}
+        </MailTextFrame>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="topic-quote-text">{t('agreements.quote')}</Label>
           <Textarea

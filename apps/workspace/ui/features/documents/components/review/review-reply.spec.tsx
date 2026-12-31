@@ -39,6 +39,26 @@ describe('one’s own reply in the thread', () => {
     return screen.findByTestId('review-thread')
   }
 
+  it('fades in only the reply that arrives while the card is open, not those it opened on', async () => {
+    const mark = view({ id: 'ann_1', replies: [reply()] })
+    serve([mark])
+    server.use(
+      http.post('/api/documents/:id/annotations/:annotationId/replies', () =>
+        HttpResponse.json({ annotation: { ...mark, replies: [reply(), reply({ id: 'rep_2', body: 'Erledigt' })] } })
+      )
+    )
+    render(<Harness transport={scriptedRoom().transport} />)
+    const thread = await openThread()
+    expect(within(thread).getByTestId('thread-reply-entry')).not.toHaveClass('arrives')
+
+    await userEvent.type(within(thread).getByTestId('thread-reply'), 'Erledigt{Enter}')
+
+    await waitFor(() => expect(within(screen.getByTestId('review-thread')).getAllByTestId('thread-reply-entry')).toHaveLength(2))
+    const [before, sent] = within(screen.getByTestId('review-thread')).getAllByTestId('thread-reply-entry')
+    expect(before).not.toHaveClass('arrives')
+    expect(sent).toHaveClass('arrives')
+  })
+
   it('lets its author reword it in the thread’s composer, keeping whom it mentions, and says it was edited', async () => {
     const mark = view({ id: 'ann_1', replies: [reply()] })
     serve([mark])

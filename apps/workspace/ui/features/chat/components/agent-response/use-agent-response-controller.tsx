@@ -12,7 +12,7 @@ import {
   useMotionToken,
 } from '@/components/motion'
 import { WhileOpen } from '@/components/ui/while-open'
-import { HeightArrival } from '@/components/motion/height-arrival'
+import { Arrival, HeightArrival } from '@/components/motion/height-arrival'
 import { cn } from '@/lib/utils'
 import type { PluggableList } from 'unified'
 import { useTranslations } from '@/i18n'
@@ -95,6 +95,7 @@ export function useAgentResponseController({
   lookupFoundNothing,
   restsOnRecords,
   citationsRemoved,
+  filesNotRead,
   readSources,
   researchTruncated,
   truncationReason,
@@ -356,6 +357,7 @@ export function useAgentResponseController({
     Boolean(researchTruncated) ||
     (degradedReasons?.length ?? 0) > 0 ||
     (citationsRemoved?.count ?? 0) > 0 ||
+    (filesNotRead?.length ?? 0) > 0 ||
     hasRenderableReadSources
 
   const diagramFilingTarget = useMemo(
@@ -538,18 +540,15 @@ export function useAgentResponseController({
     failed && 'opacity-60'
   )
 
-  const stoppedMarker =
-    stopped && !live ? (
-      <p
-        className={cn(
-          'text-muted-foreground text-xs',
-          mountedLive && 'animate-in fade-in-0 duration-quick ease-out motion-reduce:animate-none'
-        )}
-        data-testid="answer-stopped"
-      >
-        {t(interrupted ? 'thinking.interrupted' : 'answerStoppedMarker')}
-      </p>
-    ) : null
+  const stoppedMarker = (
+    <Arrival>
+      {stopped && !live ? (
+        <p className="text-muted-foreground text-xs" data-testid="answer-stopped">
+          {t(interrupted ? 'thinking.interrupted' : 'answerStoppedMarker')}
+        </p>
+      ) : null}
+    </Arrival>
+  )
 
   const viewerActionRow = !readOnly && messageId ? <ViewerActionRow messageId={messageId} /> : null
   const placeDialog = (
@@ -602,6 +601,7 @@ export function useAgentResponseController({
     lookupFoundNothing: lookupFoundNothing && !proposesModelChange(cards),
     restsOnRecords,
     citationsRemoved,
+    filesNotRead,
     readSources,
     researchTruncated,
     truncationReason,

@@ -5,6 +5,7 @@ import { useRef, useState, type MouseEvent, type RefObject } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowRight } from 'lucide-react'
+import { LoadError } from '@/components/ui/load-error'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
@@ -35,12 +36,16 @@ function Glance({ onLeave }: { onLeave: (href: string) => void }): JSX.Element {
   return (
     <div className="flex flex-col" data-testid="inbox-glance">
       <p className="border-base flex items-baseline gap-2 border-b px-4 py-3">
-        <span className="text-foreground text-base font-semibold" data-testid="inbox-glance-head">{list.loading || list.error ? t('inbox.title') : headlineOf(askers, t)}</span>
-        {late > 0 && <span className="text-error text-sm font-medium">{t('inbox.bell.late', { count: late })}</span>}
+        <span className="text-foreground text-base font-semibold" data-testid="inbox-glance-head">
+          {list.loading || list.error ? t('inbox.title') : headlineOf(askers, t)}
+        </span>
+        {late > 0 && <span className="arrives text-error text-sm font-medium">{t('inbox.bell.late', { count: late })}</span>}
       </p>
       {list.error ? (
-        <p className="text-muted-foreground px-4 py-4 text-sm">{t('inbox.errors.loadFailed')}</p>
-      ) : waiting.length === 0 && !list.loading ? (
+        <div className="p-3">
+          <LoadError title={t('inbox.errors.loadFailed')} onRetry={list.refresh} />
+        </div>
+      ) : list.loading ? null : waiting.length === 0 ? (
         <p className="text-muted-foreground px-4 py-4 text-sm">{t('inbox.askers.nobody')}</p>
       ) : (
         <ul className="divide-base flex flex-col divide-y">

@@ -17,7 +17,7 @@ export const feedbackExport = {
     date: 'Date, UTC (YYYY-MM-DD)',
     week: 'ISO week (YYYY-Www)',
     url: 'Link',
-    list: 'List, separated by ";"',
+    list: 'List, separated by “;”',
     percent: 'Share 0–1 (shown as % in Excel)',
   },
   dictionaryHeader: {
@@ -44,11 +44,11 @@ export const feedbackExport = {
     },
     vote_date: { label: 'Date (UTC)', description: 'Calendar day of the first vote, UTC.' },
     iso_week: { label: 'ISO week', description: 'ISO week of the first vote, UTC — matches the weekly sheet.' },
-    verdict: { label: 'Verdict (key)', description: '"up" (helpful) or "down" (not helpful). Stable for scripts.' },
+    verdict: { label: 'Verdict (key)', description: '“up” (helpful) or “down” (not helpful). Stable for scripts.' },
     helpful: { label: 'Helpful', description: '1 for a helpful vote, 0 for a not-helpful one. Its average is the helpful rate.' },
     reason: {
       label: 'Reason (key)',
-      description: 'Why a not-helpful vote was cast. A down-vote without a chosen reason counts as "other", as on the page. Empty on helpful votes.',
+      description: 'Why a not-helpful vote was cast. A down-vote without a chosen reason counts as “other”, as on the page. Empty on helpful votes.',
     },
     reason_label: { label: 'Reason', description: 'The reason as the voter saw it.' },
     organization_name: { label: 'Organization', description: 'Display name of the voter’s organization; empty when it could not be resolved.' },
@@ -57,7 +57,7 @@ export const feedbackExport = {
     project_id: { label: 'Project ID', description: 'Project id.' },
     bundesland: {
       label: 'Federal state',
-      description: 'The project’s federal state from its profile (key, e.g. "tirol"); empty when the profile has none.',
+      description: 'The project’s federal state from its profile (key, e.g. “tirol”); empty when the profile has none.',
     },
     conversation_title: { label: 'Conversation', description: 'Title of the conversation; empty when it was deleted or never saved.' },
     conversation_id: {
@@ -84,7 +84,7 @@ export const feedbackExport = {
     answer_chars: { label: 'Answer length', description: 'Characters in the stored answer.' },
     answer_mode: {
       label: 'Answer mode',
-      description: '"shallow" (quick answer), "deep" (researched), "meta" (about {productName} itself), "error", or "report" for a deep-research run.',
+      description: '“shallow” (quick answer), “deep” (researched), “meta” (about {productName} itself), “error”, or “report” for a deep-research run.',
     },
     answer_confidence: { label: 'Confidence', description: 'The confidence {productName} showed with the answer: low, medium or high.' },
     confidence_capped_reason: {
@@ -113,7 +113,7 @@ export const feedbackExport = {
     lesson_id: { label: 'Lesson ID', description: 'The platform lesson distilled from this vote, if any.' },
     lesson_status: {
       label: 'Lesson status',
-      description: '"candidate", "active", "retired", or "skipped" when the pipeline looked at the vote and made no lesson. Empty when it has not looked yet.',
+      description: '“candidate”, “active”, “retired”, or “skipped” when the pipeline looked at the vote and made no lesson. Empty when it has not looked yet.',
     },
     lessons_holdout: {
       label: 'Lessons holdout',
@@ -128,7 +128,7 @@ export const feedbackExport = {
   },
   topicColumn: {
     label: 'Topic: {topic}',
-    description: '1 when the conversation is tagged "{topic}", else 0.',
+    description: '1 when the conversation is tagged “{topic}”, else 0.',
   },
   weeklyColumns: {
     organization_name: { label: 'Organization', description: 'Display name of the organization.' },
@@ -167,7 +167,7 @@ export const feedbackExport = {
     filterHasExpected: 'only with an expected answer',
     filterQuery: 'Search: {value}',
     filterOr: ' or ',
-    weeksFilters: 'Filters on the "{sheet}" sheet',
+    weeksFilters: 'Filters on the “{sheet}” sheet',
     weeksAllApplied: 'All filters applied.',
     weeksIgnored:
       'Date range, organizations, projects and topic applied. Not applied: {filters}. A rate needs both verdicts and every answer as its denominator, and these filters describe a vote, not an answer.',
@@ -187,7 +187,7 @@ export const feedbackExport = {
     helpfulRate: 'Helpful rate',
     voters: 'People who voted',
     organizations: 'Organizations',
-    rows: 'Rows on the "{sheet}" sheet',
+    rows: 'Rows on the “{sheet}” sheet',
     rowCap: 'Row limit',
     rowCapHit: 'Row limit reached (newest votes kept)',
     weeksCapHit: 'Weekly sheet cut (oldest weeks dropped)',

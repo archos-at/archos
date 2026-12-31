@@ -283,7 +283,7 @@ describe('FileSourcesTab', () => {
 
     render(<FileSourcesTab />)
 
-    expect(screen.getByText('Checking for files...')).toBeInTheDocument()
+    expect(screen.getByText('Checking for files…')).toBeInTheDocument()
     expect(screen.queryByText(/no files/i)).not.toBeInTheDocument()
   })
 
@@ -305,7 +305,7 @@ describe('FileSourcesTab', () => {
 
     render(<FileSourcesTab />)
 
-    expect(screen.queryByText('Checking for files...')).not.toBeInTheDocument()
+    expect(screen.queryByText('Checking for files…')).not.toBeInTheDocument()
     expect(screen.getByText('No Attached Files')).toBeInTheDocument()
   })
 
@@ -324,7 +324,7 @@ describe('FileSourcesTab', () => {
     render(<FileSourcesTab />)
 
     expect(await screen.findByText('Upload Zone')).toBeInTheDocument()
-    expect(screen.queryByText('Checking for files...')).not.toBeInTheDocument()
+    expect(screen.queryByText('Checking for files…')).not.toBeInTheDocument()
     localStorage.clear()
     vi.unstubAllGlobals()
   })

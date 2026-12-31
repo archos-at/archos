@@ -10,6 +10,7 @@ import type { FileItem } from './project-file-workspace'
 import { DocumentStatusBadge, showsStatusBadge } from './document-status'
 import { RowCheck } from './row-check'
 import { DocumentVersionStateBadge, documentVersionStateLabel } from './document-version-badge'
+import { NewerOnServerBadge, useNewerOnServer } from './newer-on-server'
 import { RevisionCount, OlderRevisionBadge, UnconfirmedNewerBadge, isOlderRevisionEntry, useNewestWords } from './revision-badge'
 import { documentBadgeState } from '../lib/document-lifecycle'
 import { approvalSubjectOf, indexCodeOf, listColumns, type FileListColumns } from './file-list-columns'
@@ -21,6 +22,7 @@ import { fileExtensionLabel, isPageFile } from '../document-kind'
 import { MarkedSnippet } from './semantic-match'
 import { DEFAULT_FILE_SORT, RELEVANCE_SORT, nextSort, sortFiles, type FileSort, type FileSortKey } from '../lib/file-sort'
 import { useLocale, useTranslations } from '@/i18n'
+import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { CLAUSE_JOIN, formatAbsoluteTime, formatBytes, formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -40,6 +42,7 @@ import type { FilePlace } from '../hooks/use-file-place'
 import { WAITS_FOR_THE_ORDER } from './file-list-layout'
 import { FolderPlace } from './folder-place'
 
+import { opensInNewTabOnMiddleClick } from '../lib/explorer-link'
 import { documentKey, type SelectionKey } from '../lib/selection-key'
 import type { FileBrowserSelection } from '../lib/file-browser-contract'
 
@@ -294,12 +297,14 @@ const FileListRowItem = memo(function FileListRowItem({
   const approvalState = documentBadgeState(approvalSubject)
   const older = isOlderRevisionEntry(file)
   const newest = useNewestWords()(file)
+  const newerOnServer = useNewerOnServer(file.id)
+  const serverT = useTranslations(fileServerCopy)
   const indexCode = indexCodeOf(file)
   const narrowFacts = [
     place?.of(file.folderId),
     parentPage && t('list.inPage', { title: parentPage.title }),
     indexCode && t('list.indexNamed', { index: indexCode }),
-    older ? t('revisionBadge.older') : newest ? newest.label : approvalState && !file.mailThread ? documentVersionStateLabel(approvalState, t) : null,
+    older ? t('revisionBadge.older') : newerOnServer ? serverT('origin.newerBadge') : newest ? newest.label : approvalState && !file.mailThread ? documentVersionStateLabel(approvalState, t) : null,
     threadFacts ?? (page ? t('preview.formats.page') : typeof file.fileSize === 'number' ? formatBytes(file.fileSize, locale) : null),
     !file.modelCopy && formatRelativeTime(date, locale),
   ]
@@ -319,6 +324,7 @@ const FileListRowItem = memo(function FileListRowItem({
       {...roving}
       aria-selected={ariaSelected}
       onClick={() => onSelectFile(file.id)}
+      onAuxClick={opensInNewTabOnMiddleClick({ folderId: file.folderId, documentId: file.id })}
       onKeyDown={(event) => onRowKeyDown(event, file.id)}
       className={cn(
         'group/row cursor-pointer border-b-0 [--row-end:8px] [--row-lead:50px]', TABLE_ROW_HAIRLINE,
@@ -438,6 +444,8 @@ const FileListRowItem = memo(function FileListRowItem({
           {/* The editorial state in the card badge's words, silent by the same rule; an older Fassung is one badge. */}
           {older ? (
             <OlderRevisionBadge file={file} className="max-w-full truncate" />
+          ) : newerOnServer ? (
+            <NewerOnServerBadge newer={newerOnServer} className="max-w-full truncate" />
           ) : newest ? (
             <UnconfirmedNewerBadge file={file} className="max-w-full truncate" />
           ) : approvalState && !file.mailThread ? (

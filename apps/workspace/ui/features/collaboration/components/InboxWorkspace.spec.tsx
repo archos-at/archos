@@ -2,7 +2,8 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
+import { usePhoneBarPlace } from '@/components/shell/phone-bar-actions'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@/test-utils'
 import { AnnotationRequestError, getAnnotation } from '@/lib/annotations/client'
 import { PRODUCT_NAME } from '@/lib/brand'
 import type { AnnotationView } from '@/lib/annotations/types'
@@ -47,6 +48,7 @@ import { useArrivingUploads } from '@/features/uploads'
 import { listAssignmentCandidates } from '@/lib/assignments/client'
 import { useInboxList, type UseInboxListResult } from '../hooks/use-inbox'
 import { useWaitingOn } from '../hooks/use-waiting-on'
+import type { InboxIssueClient } from '../hooks/use-inbox-issue'
 import type { InboxMarkClient } from '../hooks/use-mark-answer'
 import { InboxWorkspace } from './InboxWorkspace'
 
@@ -143,7 +145,7 @@ beforeEach(() => {
   router.replace.mockImplementation(() => {})
   vi.mocked(useInboxList).mockImplementation((_enabled, filter) => lists[filter] ?? hook([]))
   vi.mocked(useArrivingUploads).mockReturnValue([])
-  vi.mocked(useWaitingOn).mockReturnValue({ waiting: [], loading: false, failed: false, remind: vi.fn() })
+  vi.mocked(useWaitingOn).mockReturnValue({ waiting: [], loading: false, failed: false, refresh: vi.fn(), remind: vi.fn() })
   vi.mocked(getAnnotation).mockImplementation(async (documentId, id) => annotation(documentId, id))
 })
 afterEach(() => vi.clearAllMocks())
@@ -159,6 +161,7 @@ describe('InboxWorkspace', () => {
     expect(screen.getByTestId('inbox-standing')).toHaveTextContent('Three are waiting for you')
     expect(screen.getAllByTestId('inbox-asker').map((asker) => within(asker).getByRole('heading').textContent)).toEqual(['Anna Weber', PRODUCT_NAME, 'Lukas Berger'])
     expect(ids()).toEqual(['old', 'agent', 'young'])
+    expect(screen.getByTestId('inbox-list')).toHaveClass('md:pt-9')
   })
 
   test('two questions of one person are one who waits', () => {
@@ -225,6 +228,47 @@ describe('InboxWorkspace', () => {
     expect(screen.getByTestId('inbox-news-entry')).toHaveAttribute('aria-current', 'true')
   })
 
+  test('says once that the inbox did not load, and one press reads every failed part again', async () => {
+    const reread = vi.fn()
+    vi.mocked(useWaitingOn).mockReturnValue({ waiting: [], loading: false, failed: true, refresh: reread, remind: vi.fn() })
+    const requests = serve('requests', [], { error: true })
+    const happened = serve('news', [], { error: true })
+    render(<InboxWorkspace />)
+
+    expect(screen.getAllByText('Your inbox could not be loaded.')).toHaveLength(1)
+    expect(screen.queryByTestId('inbox-changed')).toBeNull()
+    expect(screen.queryByTestId('inbox-waiting')).toBeNull()
+
+    await userEvent.click(screen.getByTestId('load-error-retry'))
+    expect(requests.refresh).toHaveBeenCalledTimes(1)
+    expect(happened.refresh).toHaveBeenCalledTimes(1)
+    expect(reread).toHaveBeenCalledTimes(1)
+  })
+
+  test('a shelf that did not load offers the same way again', async () => {
+    page.search = 'tab=later'
+    const later = serve('later', [], { error: true })
+    render(<InboxWorkspace />)
+
+    await userEvent.click(screen.getByTestId('load-error-retry'))
+    expect(later.refresh).toHaveBeenCalledTimes(1)
+  })
+
+  test('a list that did not load is not one to keep still, so what a retry reads is there at once', async () => {
+    serve('requests', [], { error: true })
+    serve('news', [], { error: true })
+    const view = render(<InboxWorkspace />)
+    await userEvent.click(screen.getByTestId('load-error-retry'))
+
+    serve('requests', [newer])
+    serve('news', [news])
+    view.rerender(<InboxWorkspace />)
+
+    expect(ids()).toEqual(['newer'])
+    expect(newsIds()).toEqual(['news'])
+    expect(screen.queryByTestId('inbox-show-waiting')).toBeNull()
+  })
+
   test('with nothing at all the pane says so', () => {
     serve('requests', [])
     render(<InboxWorkspace />)
@@ -232,7 +276,7 @@ describe('InboxWorkspace', () => {
   })
 
   test('shows each part only once the one above it is there, so none moves when one arrives late', () => {
-    vi.mocked(useWaitingOn).mockReturnValue({ waiting: [], loading: true, failed: false, remind: vi.fn() })
+    vi.mocked(useWaitingOn).mockReturnValue({ waiting: [], loading: true, failed: false, refresh: vi.fn(), remind: vi.fn() })
     vi.mocked(useArrivingUploads).mockReturnValue(null)
     serve('requests', [], { loading: true })
     serve('news', [news])
@@ -249,7 +293,7 @@ describe('InboxWorkspace', () => {
     view.rerender(<InboxWorkspace />)
     expect(parts()).toEqual(['inbox-askers', 'inbox-changed', 'inbox-news-block'])
 
-    vi.mocked(useWaitingOn).mockReturnValue({ waiting: [], loading: false, failed: true, remind: vi.fn() })
+    vi.mocked(useWaitingOn).mockReturnValue({ waiting: [], loading: false, failed: true, refresh: vi.fn(), remind: vi.fn() })
     view.rerender(<InboxWorkspace />)
     expect(parts()).toEqual(['inbox-askers', 'inbox-changed', 'inbox-news-block', 'inbox-shelf-later'])
   })
@@ -437,6 +481,22 @@ describe('InboxWorkspace', () => {
     })
   })
 
+  test('on a phone the bar carries the one way back, first to the shelf and then to the inbox', async () => {
+    const matchMedia = window.matchMedia
+    window.matchMedia = ((query: string) => ({ matches: /width < (64|48)rem/.test(query), media: query, addEventListener: () => {}, removeEventListener: () => {} })) as never
+    try {
+      page.search = 'tab=later'
+      serve('requests', [newer, older])
+      const bar = renderHook(() => usePhoneBarPlace())
+      render(<InboxWorkspace />)
+      expect(bar.result.current?.title).toMatch(/^(Later|Später)$/)
+      act(() => bar.result.current?.up.onSelect())
+      expect(router.push).toHaveBeenLastCalledWith('/app/inbox', { scroll: false })
+    } finally {
+      window.matchMedia = matchMedia
+    }
+  })
+
   test('opening a shelf goes to it and lets go of the opened entry', async () => {
     page.search = 'item=newer'
     serve('requests', [newer])
@@ -552,6 +612,24 @@ describe('InboxWorkspace', () => {
     expect(marks.update).not.toHaveBeenCalled()
   })
 
+  test('an open point from a chat is closed where it lives, not only put away here, and „Undo“ reopens it', async () => {
+    const issue = { id: 'issue-1', projectId: 'p1', body: 'Shorten the escape route', status: 'open' }
+    const issueClient = {
+      read: vi.fn(async () => ({ issue, canChange: true, replies: [], answer: null, answerWithheld: false, chat: null })),
+      reply: vi.fn(),
+      update: vi.fn(async () => issue),
+    } as unknown as InboxIssueClient
+    const list = serve('requests', [row('x', { resourceType: 'project', resourceId: 'p1', anchorId: 'issue-1', href: '/app/projects/p1/open-points?issue=issue-1', variant: 'issue' })])
+    render(<InboxWorkspace markClient={markClient()} issueClient={issueClient} />)
+    await userEvent.click(await screen.findByTestId('inbox-opened-done'))
+    expect(vi.mocked(toast).mock.calls.at(-1)?.[0]).toBe('Point resolved.')
+    await hideTab()
+    expect(issueClient.update).toHaveBeenLastCalledWith('p1', 'issue-1', { status: 'resolved', expectedStatus: 'open' })
+    expect(list.archive).not.toHaveBeenCalled()
+    pressUndo()
+    await waitFor(() => expect(issueClient.update).toHaveBeenLastCalledWith('p1', 'issue-1', { status: 'open', expectedStatus: 'resolved' }))
+  })
+
   const hideTab = async (): Promise<void> => {
     const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
     await act(async () => void document.dispatchEvent(new Event('visibilitychange')))
@@ -582,14 +660,24 @@ describe('InboxWorkspace', () => {
     await waitFor(() => expect(list.unarchive).toHaveBeenCalledWith('x'))
   })
 
+  test('finishing an entry opens the one that stands below it, also where the server sorts otherwise', async () => {
+    followTheUrl()
+    const by = (id: string, actor: string, updatedAt: string) => onDocument(id, `doc-${id}`, { type: 'annotation.mentioned', actorName: actor, actorUserId: actor, updatedAt })
+    serve('requests', [by('b2', 'Berta', '2026-10-29T08:00:00Z'), by('c1', 'Clara', '2026-10-28T08:00:00Z'), by('b1', 'Berta', '2026-10-27T08:00:00Z')])
+    render(<InboxWorkspace markClient={markClient()} />)
+    await screen.findByTestId('inbox-opened-done')
+    const [first, second] = ids()
+    await userEvent.click(document.querySelector(`[data-item-id="${first}"]`)!)
+    await userEvent.keyboard('e')
+    expect(router.replace).toHaveBeenLastCalledWith(`/app/inbox?item=${second}`, { scroll: false })
+  })
+
   test('says when what was called done could not be written, and does not take back what never happened', async () => {
     const list = serve('requests', [onDocument('x', 'doc-1', { type: 'annotation.mentioned' })], { archive: vi.fn(async () => false) })
     render(<InboxWorkspace markClient={markClient()} />)
     await screen.findByTestId('inbox-opened-done')
     await userEvent.keyboard('e')
-    expect(toast.error).not.toHaveBeenCalled()
-    await hideTab()
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith('That action could not be completed. Your inbox is unchanged.')
+    await waitFor(() => expect(toast.error).toHaveBeenCalledExactlyOnceWith('That action could not be completed. Your inbox is unchanged. Please try again.'))
     pressUndo()
     await act(async () => {})
     expect(list.unarchive).not.toHaveBeenCalled()
@@ -607,7 +695,7 @@ describe('InboxWorkspace', () => {
     else await hideTab()
     await waitFor(() => expect(toast).toHaveBeenCalled())
     pressUndo()
-    await waitFor(() => expect(toast.error).toHaveBeenCalledExactlyOnceWith('That action could not be completed. Your inbox is unchanged.'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledExactlyOnceWith('That action could not be completed. Your inbox is unchanged. Please try again.'))
   })
 
   test('an answered question of the agent leaves „To do“, and the next entry opens', async () => {

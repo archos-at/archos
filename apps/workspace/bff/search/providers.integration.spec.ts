@@ -475,7 +475,14 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
       expect(found.hits.map((hit) => [hit.title, hit.excerpt])).toEqual([
         ['Stiegenhaus', 'Die Parapethöhe beträgt 85 cm.'],
       ])
+      expect(found.hits[0]?.messageId).toBeTruthy()
       expect((await providers.searchConversations(session, reach, 'Pa', page)).hits).toEqual([])
+    })
+
+    it('finds words that stand apart in one message, and none that no single message holds', async () => {
+      const found = await providers.searchConversations(session, reach, 'cm Parapethöhe', page)
+      expect(titles(found.hits)).toEqual(['Stiegenhaus'])
+      expect((await providers.searchConversations(session, reach, 'Parapethöhe Kellerdecke', page)).hits).toEqual([])
     })
 
     it('does not find another person’s private conversation', async () => {

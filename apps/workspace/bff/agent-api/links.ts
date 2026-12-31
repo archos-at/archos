@@ -63,7 +63,7 @@ interface Page {
 const PAGES: Readonly<Record<PageKind, Page>> = {
   project: {
     idOf: (row) => text(row.id),
-    path: (id) => `/app/projects/${enc(id)}`,
+    path: (id) => `/app/projects/${enc(id)}/chat`,
   },
   document: {
     idOf: (row) => text(row.id) ?? text(row.documentId),

@@ -10,6 +10,7 @@ import { PRESSABLE } from '@/components/ui/press'
 import { Quote } from '@/components/ui/quote'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Spinner } from '@/components/ui/spinner'
+import { TextSwap } from '@/components/motion/text-swap'
 import { useDelayedFlag } from '@/hooks/use-transient-flag'
 import { SourceSignalLabel } from '@/features/layout/source-signal'
 import { isTextFileName } from '@/lib/documents/text-file-name'
@@ -133,7 +134,7 @@ export const PeekDownloadButton: FC<{
       ) : (
         <Download aria-hidden="true" className="size-3.5" />
       )}
-      {t(showBusy ? 'citationPeek.downloading' : 'citationPeek.download')}
+      <TextSwap>{t(showBusy ? 'citationPeek.downloading' : 'citationPeek.download')}</TextSwap>
     </button>
   )
 }

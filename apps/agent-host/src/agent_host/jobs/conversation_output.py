@@ -30,6 +30,7 @@ _TRANSPARENCY_METADATA_KEYS = (
     "truncation_reason",
     "degraded_reasons",
     "citations_removed",
+    "files_not_read",
     "answer_confidence",
     "answer_confidence_capped_reason",
     "answer_meta",

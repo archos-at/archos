@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { FileArchive, Lock, Plus, Tags, Trash2, Toolbox } from 'lucide-react'
 import { toast } from 'sonner'
 import { Arrival } from '@/components/motion/height-arrival'
+import { PresentRows } from '@/components/motion/presence-list'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -207,9 +208,11 @@ export function PlatformSkillCatalog(): JSX.Element {
       <SectionCard
         title={t('skills.catalogTitle')}
         description={
-          skills && skills.length > 0
-            ? t('skills.catalogCount', { total: skills.length, published: publishedCount })
-            : undefined
+          skills === null && !error
+            ? '\u00a0'
+            : skills && skills.length > 0
+              ? t('skills.catalogCount', { total: skills.length, published: publishedCount })
+              : undefined
         }
         action={headerActions}
         loading={skills === null && !error}
@@ -234,80 +237,79 @@ export function PlatformSkillCatalog(): JSX.Element {
           ) : null}
         </Arrival>
         <ul className="flex flex-col divide-y" data-testid="platform-skill-list">
-          {(skills ?? []).map((skill) => {
-            const busy = pending.includes(skill.id)
-            const category = categoryName(skill.categoryId)
-            return (
-              <li
-                key={skill.id}
-                className="flex flex-col gap-3 py-4 first:pt-1 sm:flex-row sm:items-start sm:gap-6"
-                data-testid={`platform-skill-${skill.name}`}
-              >
-                <div
-                  className={cn(
-                    'duration-quick min-w-0 flex-1 space-y-1 transition-opacity ease-out motion-reduce:transition-none',
-                    !skill.published && 'opacity-70'
-                  )}
+          <PresentRows>
+            {(skills ?? []).map((skill) => {
+              const busy = pending.includes(skill.id)
+              const category = categoryName(skill.categoryId)
+              return (
+                <li
+                  key={skill.id}
+                  className="flex flex-col gap-3 py-4 first:pt-1 sm:flex-row sm:items-start sm:gap-6"
+                  data-testid={`platform-skill-${skill.name}`}
                 >
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <Link
-                      href={`/app/platform/skills/${encodeURIComponent(skill.id)}`}
-                      className="text-foreground min-w-0 truncate font-mono text-sm font-medium hover:underline"
-                      aria-label={t('skills.openAria', { name: skill.name })}
-                    >
-                      <span aria-hidden className="text-muted-foreground">
-                        /
-                      </span>
-                      {skill.name}
-                    </Link>
-                    {skill.delivery === 'always' ? (
-                      <Badge variant="outline" title={t('skills.page.deliveryAlwaysHint')}>
-                        {t('skills.page.deliveryAlways')}
-                      </Badge>
-                    ) : null}
-                    {/* The category, and only when there is one: most rows
-                        start unsorted, and a badge every row carries tells
-                        you nothing anyway. */}
-                    {category ? <Badge variant="secondary">{category}</Badge> : null}
-                  </div>
-                  <p className="text-muted-foreground line-clamp-2 text-sm">{skill.description}</p>
-                  {skill.fileCount !== undefined ? (
-                    <p className="text-meta text-muted-foreground" data-testid="platform-skill-file-count">
-                      {t('skills.fileCount', { count: skill.fileCount })}
-                    </p>
-                  ) : null}
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Switch
-                    checked={skill.published}
-                    disabled={busy || !canManage}
-                    onCheckedChange={(next) => onSwitch(skill, next)}
-                    aria-label={t('skills.publishAria', { name: skill.name })}
-                  />
-                  {/* The switch's state in words, so a draft is named without
-                      a second badge repeating it on the title line. */}
-                  <span className="text-muted-foreground ml-2 mr-2 w-24 text-xs" aria-hidden>
-                    {skill.published ? t('skills.publishLabel') : t('skills.draft')}
-                  </span>
-                  {canManage ? (
-                    <>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="text-destructive hover:text-destructive"
-                        disabled={busy}
-                        onClick={() => setConfirmDelete(skill)}
-                        aria-label={t('skills.deleteAria', { name: skill.name })}
-                        title={t('skills.delete')}
+                  <div
+                    className={cn(
+                      'duration-quick min-w-0 flex-1 space-y-1 transition-opacity ease-out motion-reduce:transition-none',
+                      !skill.published && 'opacity-70'
+                    )}
+                  >
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <Link
+                        href={`/app/platform/skills/${encodeURIComponent(skill.id)}`}
+                        className="text-foreground min-w-0 truncate font-mono text-sm font-medium hover:underline"
+                        aria-label={t('skills.openAria', { name: skill.name })}
                       >
-                        <Trash2 aria-hidden />
-                      </Button>
-                    </>
-                  ) : null}
-                </div>
-              </li>
-            )
-          })}
+                        <span aria-hidden className="text-muted-foreground">
+                          /
+                        </span>
+                        {skill.name}
+                      </Link>
+                      {skill.delivery === 'always' ? (
+                        <Badge variant="outline" title={t('skills.page.deliveryAlwaysHint')}>
+                          {t('skills.page.deliveryAlways')}
+                        </Badge>
+                      ) : null}
+                      {/* No "unsorted" badge: one that every row carries says nothing. */}
+                      {category ? <Badge variant="secondary">{category}</Badge> : null}
+                    </div>
+                    <p className="text-muted-foreground line-clamp-2 text-sm">{skill.description}</p>
+                    {skill.fileCount !== undefined ? (
+                      <p className="text-meta text-muted-foreground" data-testid="platform-skill-file-count">
+                        {t('skills.fileCount', { count: skill.fileCount })}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Switch
+                      checked={skill.published}
+                      disabled={busy || !canManage}
+                      onCheckedChange={(next) => onSwitch(skill, next)}
+                      aria-label={t('skills.publishAria', { name: skill.name })}
+                    />
+                    {/* The switch's state in words names a draft, so the title line needs no badge for it. */}
+                    <span className="text-muted-foreground ml-2 mr-2 w-24 text-xs" aria-hidden>
+                      {skill.published ? t('skills.publishLabel') : t('skills.draft')}
+                    </span>
+                    {canManage ? (
+                      <>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="text-destructive hover:text-destructive"
+                          disabled={busy}
+                          onClick={() => setConfirmDelete(skill)}
+                          aria-label={t('skills.deleteAria', { name: skill.name })}
+                          title={t('skills.delete')}
+                        >
+                          <Trash2 aria-hidden />
+                        </Button>
+                      </>
+                    ) : null}
+                  </div>
+                </li>
+              )
+            })}
+          </PresentRows>
         </ul>
       </SectionCard>
 

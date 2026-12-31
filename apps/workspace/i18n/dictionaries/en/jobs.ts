@@ -21,7 +21,7 @@ export const jobs = {
     disabled: 'Paused',
     enableAria: 'Resume automation “{name}”',
     disableAria: 'Pause automation “{name}”',
-    toggleError: 'The automation could not be updated.',
+    toggleError: 'The automation could not be updated. Please try again.',
     withSkill: 'Skill: {name}',
     noSkill: 'No skill',
     output: {
@@ -44,11 +44,27 @@ export const jobs = {
       weekly: 'Weekly',
       monthly: 'Monthly',
     },
-    summaryHourly: 'Every hour at :{minute}',
-    summaryDaily: 'Daily at {time}',
-    summaryWeekly: 'Every {weekday} at {time}',
-    summaryWeekdays: 'Monday to Friday at {time}',
-    summaryMonthly: 'Monthly on day {day} at {time}',
+    days: {
+      daily: 'daily {times}',
+      weekdays: 'Monday to Friday {times}',
+      weekly: 'every {weekday} {times}',
+      monthly: 'monthly on day {day} {times}',
+      monthlyMany: 'monthly on days {day} {times}',
+      ofMonths: 'on day {day} of {months} {times}',
+      ordinal: '{day}',
+    },
+    times: {
+      clock: 'at {time}',
+      hourly: 'every hour at :{minute}',
+      hourlyBetween: 'every hour from {from} to {to}',
+      hours: 'every {count} hours',
+      hoursBetween: 'every {count} hours from {from} to {to}',
+      minutes: '{count, plural, one {every minute} other {every # minutes}}',
+      minutesBetween: '{count, plural, one {every minute} other {every # minutes}} from {from} to {to}',
+    },
+    only: '{sentence}, only in {only}',
+    onlyMonths: '{months}',
+    onlyLongMonths: 'months that have that day',
     summaryCustom: 'On a custom schedule ({cron})',
     inTimezone: '{summary} · {timezone}',
   },
@@ -57,8 +73,7 @@ export const jobs = {
     submitted: 'Started.',
     submittedDetail: 'It is running now — follow it under Automations.',
     skipped: 'Skipped',
-    error: 'That could not be started.',
-    disabled: 'Resume the automation before running it.',
+    error: 'That could not be started. Please try again.',
   },
 
   deleteDialog: {
@@ -66,7 +81,7 @@ export const jobs = {
     description: 'No new run starts. The chats so far stay in the project.',
     confirm: 'Delete',
     cancel: 'Cancel',
-    error: 'The automation could not be deleted.',
+    error: 'The automation could not be deleted. Please try again.',
   },
 
   builder: {
@@ -152,7 +167,7 @@ export const jobs = {
     timezoneHint: 'The automation starts by the clock in this time zone, also after daylight saving changes.',
 
     enabledLabel: 'Active',
-    enabledHint: 'A paused automation does not start, not even by hand.',
+    enabledHint: 'A paused automation does not start by itself. You can still run it by hand.',
 
     reviewSentence: '{cadence}, {productName} writes a report. You then find it on this automation.',
     reviewSentenceOnce: 'Once, on {dueAt}, {productName} writes a report. You then find it on this automation.',
@@ -165,7 +180,7 @@ export const jobs = {
 
     createSuccess: 'Automation created.',
     updateSuccess: 'Automation saved.',
-    saveError: 'The automation could not be saved.',
+    saveError: 'The automation could not be saved. Please try again.',
 
     preview: {
       title: 'Show the request',

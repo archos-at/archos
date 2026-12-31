@@ -23,10 +23,12 @@ export function ReplyEntry({
   review,
   annotation,
   reply,
+  arriving = false,
 }: {
   review: DocumentReview
   annotation: AnnotationView
   reply: AnnotationReplyView
+  arriving?: boolean
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const [editing, setEditing] = useState(false)
@@ -96,7 +98,7 @@ export function ReplyEntry({
     },
   ]
   return (
-    <div data-testid="thread-reply-entry">
+    <div className={arriving ? 'arrives' : undefined} data-testid="thread-reply-entry">
       <Message
         authorKind={reply.authorKind}
         name={reply.createdByName}

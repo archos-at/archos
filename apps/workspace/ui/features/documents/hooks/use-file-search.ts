@@ -15,6 +15,8 @@ export interface FileSearch {
   canSearch: boolean
   semantic: SemanticSearchState
   suggestion?: string | null
+  /** What was typed has not been asked for yet: what is loaded can say what matches, not that nothing does. */
+  unasked?: boolean
 }
 
 export function useFileSearch(scope?: SearchScope, folderId: string | null = null): FileSearch {

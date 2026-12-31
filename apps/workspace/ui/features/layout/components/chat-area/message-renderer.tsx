@@ -22,6 +22,7 @@ interface MessageRendererProps {
   promptAddresseeName?: string | null
   previousFindings?: Findings
   files?: readonly MessageFile[]
+  onAskAgain?: (message: ChatMessage) => void
 }
 
 const MessageRendererComponent: FC<MessageRendererProps> = ({
@@ -36,6 +37,7 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
   promptAddresseeName,
   previousFindings,
   files,
+  onAskAgain,
 }) => {
   const tCommon = useTranslations(commonCopy)
   const messageType = message.messageType || (message.role === 'user' ? 'user' : 'assistant')
@@ -52,6 +54,7 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
           currentUserId={currentUserId}
           answerExcerpt={message.answerExcerpt?.text}
           sentAutomatically={message.sentAutomatically}
+          onAskAgain={onAskAgain && !message.sentAutomatically && (!author || author.isYou) ? () => onAskAgain(message) : undefined}
           files={files && <MessageFiles files={files} conversationId={conversationId} />}
         />
       )
@@ -114,6 +117,7 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
             lookupFoundNothing={message.lookupFoundNothing}
             restsOnRecords={message.restsOnRecords}
             citationsRemoved={message.citationsRemoved}
+            filesNotRead={message.filesNotRead}
             readSources={message.readSources}
             researchTruncated={message.researchTruncated}
             truncationReason={message.truncationReason}
@@ -193,6 +197,7 @@ const areMessageRendererPropsEqual = (
   prev.author?.name === next.author?.name &&
   prev.author?.avatarUrl === next.author?.avatarUrl &&
   prev.author?.isYou === next.author?.isYou &&
+  prev.onAskAgain === next.onAskAgain &&
   prev.onErrorDismiss === next.onErrorDismiss &&
   prev.onErrorRetry === next.onErrorRetry
 

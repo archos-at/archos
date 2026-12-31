@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { useMemo, useState, useTransition } from 'react'
+import { useMemo, useState, useTransition, type RefObject } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { Search } from 'lucide-react'
 import { RisoPrint } from '@/components/brand/riso-print'
@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils'
 import { CreateProjectDialog } from './create-project-dialog'
 import { ProjectActivity, ProjectOpenLink, ProjectSettingsLink } from './project-atoms'
 import { getProjectStatus } from './project-status'
+import { switchProjectHref } from '@/components/shell/project-switch-target'
 
 export interface ProjectOverviewProps {
   projects: OverviewProject[]
@@ -29,6 +30,9 @@ export interface ProjectOverviewProps {
   autoOpenCreate?: boolean
   officeCountry?: string | null
   closeAction?: ReactNode
+  searchRef?: RefObject<HTMLInputElement | null>
+  /** Enter in the search opens the first project, which a window around the list closes on. */
+  onOpen?: () => void
   /** What scrolls with the projects under the standing title and search (the office's „Kürzlich gelöscht“). */
   after?: ReactNode
 }
@@ -42,10 +46,13 @@ export function ProjectOverview({
   autoOpenCreate = false,
   officeCountry,
   closeAction,
+  searchRef,
+  onOpen,
   after,
 }: ProjectOverviewProps): JSX.Element {
   const t = useTranslations(projectsCopy)
-  const currentId = projectIdFromPathname(usePathname() ?? '')
+  const pathname = usePathname() ?? ''
+  const currentId = projectIdFromPathname(pathname)
   const router = useRouter()
   const [reading, startReading] = useTransition()
   const [query, setQuery] = useState('')
@@ -70,7 +77,7 @@ export function ProjectOverview({
           data-testid="project-overview-header"
         >
           <h1 className={cn('grow text-balance', PAGE_TITLE_CLASS)}>{t('portfolio.title')}</h1>
-          <div className="shrink-0">
+          <div className="shrink-0 max-[24rem]:order-last max-[24rem]:basis-full">
             <CreateProjectDialog defaultOpen={autoOpenCreate} initial={{ country: officeCountry }} />
           </div>
           {closeAction}
@@ -82,6 +89,13 @@ export function ProjectOverview({
             placeholder={t('portfolio.searchPlaceholder')}
             label={t('list.searchAria')}
             clearLabel={t('list.searchReset')}
+            inputRef={searchRef}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing || !needle || !shown[0]) return
+              event.preventDefault()
+              onOpen?.()
+              router.push(switchProjectHref(pathname, '', shown[0].id))
+            }}
             className="w-full"
           />
         )}
@@ -254,9 +268,9 @@ function ProjectOverviewList({
             <ProjectActivity
               project={project}
               activityAt={viewerActivity[project.id]}
-              className="relative z-10 w-24 shrink-0 sm:w-28 max-sm:[&>svg]:hidden"
+              className="relative z-10 w-24 shrink-0 justify-end sm:w-28 max-sm:[&>svg]:hidden"
             />
-            <ProjectSettingsLink project={project} className="shrink-0" />
+            <ProjectSettingsLink project={project} className="shrink-0 pointer-coarse:-mr-2" />
           </Item>
         )
       })}

@@ -123,51 +123,60 @@ export const LimitEditor: FC<{
           <DialogTitle>{t('budgets.setLimit')}</DialogTitle>
           {subjectLabel && <DialogDescription>{subjectLabel}</DialogDescription>}
         </DialogHeader>
-        <div className="flex flex-col gap-3">
-          <Field>
-            <FieldLabel htmlFor={`limit-daily-${subjectId}`}>
-              {t('budgets.dailyLimit', { unit: unitWord })}
-            </FieldLabel>
-            <Input
-              id={`limit-daily-${subjectId}`}
-              inputMode="decimal"
-              value={daily}
-              onChange={(e) => setDaily(e.target.value)}
-              placeholder={t('budgets.noLimitPlaceholder')}
-              aria-invalid={!dailyInput.ok || undefined}
-            />
-            <Arrival>
-              {!dailyInput.ok && <FieldError>{t('budgets.limitInvalid')}</FieldError>}
-            </Arrival>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={`limit-monthly-${subjectId}`}>
-              {t('budgets.monthlyLimit', { unit: unitWord })}
-            </FieldLabel>
-            <Input
-              id={`limit-monthly-${subjectId}`}
-              inputMode="decimal"
-              value={monthly}
-              onChange={(e) => setMonthly(e.target.value)}
-              placeholder={t('budgets.noLimitPlaceholder')}
-              aria-invalid={!monthlyInput.ok || undefined}
-            />
-            <Arrival>
-              {!monthlyInput.ok && <FieldError>{t('budgets.limitInvalid')}</FieldError>}
-            </Arrival>
-          </Field>
-        </div>
-        <DialogFooter>
-          <Button onClick={() => void save()} disabled={busy || !limitsValid}>
-            {tCommon('actions.save')}
-          </Button>
-          {current && (
-            <Button variant="ghost" onClick={() => void remove()} disabled={busy}>
-              <Trash2 className="mr-1 size-3.5" aria-hidden />
-              {t('budgets.removePolicy')}
+        <form
+          className="contents"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!busy) void save()
+          }}
+        >
+          <div className="flex flex-col gap-3">
+            <Field>
+              <FieldLabel htmlFor={`limit-daily-${subjectId}`}>
+                {t('budgets.dailyLimit', { unit: unitWord })}
+              </FieldLabel>
+              <Input
+                id={`limit-daily-${subjectId}`}
+                inputMode="decimal"
+                value={daily}
+                onChange={(e) => setDaily(e.target.value)}
+                placeholder={t('budgets.noLimitPlaceholder')}
+                aria-invalid={!dailyInput.ok || undefined}
+              />
+              <Arrival>
+                {!dailyInput.ok && <FieldError>{t('budgets.limitInvalid')}</FieldError>}
+              </Arrival>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor={`limit-monthly-${subjectId}`}>
+                {t('budgets.monthlyLimit', { unit: unitWord })}
+              </FieldLabel>
+              <Input
+                id={`limit-monthly-${subjectId}`}
+                inputMode="decimal"
+                value={monthly}
+                onChange={(e) => setMonthly(e.target.value)}
+                placeholder={t('budgets.noLimitPlaceholder')}
+                aria-invalid={!monthlyInput.ok || undefined}
+              />
+              <Arrival>
+                {!monthlyInput.ok && <FieldError>{t('budgets.limitInvalid')}</FieldError>}
+              </Arrival>
+            </Field>
+          </div>
+          <DialogFooter>
+            <Button type="submit" disabled={busy || !limitsValid}>
+              {tCommon('actions.save')}
             </Button>
-          )}
-        </DialogFooter>
+            {current && (
+              <Button type="button" variant="ghost" onClick={() => void remove()} disabled={busy}>
+                <Trash2 className="mr-1 size-3.5" aria-hidden />
+                {t('budgets.removePolicy')}
+              </Button>
+            )}
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   )

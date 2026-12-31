@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, Ref } from 'react'
 import { useRef } from 'react'
 import Link from 'next/link'
 import { MessageSquare } from 'lucide-react'
@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button'
 import { LoadError } from '@/components/ui/load-error'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
-import { useHeightGlide } from '@/components/motion/height-glide'
 import { useSwapFade } from '@/hooks/use-swap-fade'
 import { cn } from '@/lib/utils'
 import { useLocale, useTranslations } from '@/i18n'
@@ -16,6 +15,7 @@ import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { formatAbsoluteTime } from '@/lib/format'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import { newerSinceRun } from '../lib/grounding-diff'
+import { hadItsTurn } from '../lib/one-off'
 import { orderTasks } from '../lib/task-order'
 import { taskThreadHref } from '../lib/task-view'
 import { RunState } from './run-state'
@@ -38,6 +38,22 @@ interface TaskBoardProps {
 
 const SHEET = 'bg-sheet overflow-hidden rounded-lg shadow-sm'
 
+export function TaskBoardSkeleton(): JSX.Element {
+  return (
+    <div className="listing-container px-4 pt-6 md:px-8" aria-hidden="true" data-testid="task-board-loading">
+      <div className={SHEET}>
+        <div className="min-h-16.5 max-sm:min-h-20.5 flex items-center gap-4 px-4">
+          <div className="min-w-0 flex-1">
+            <Skeleton className="h-4 w-2/5" />
+            <Skeleton className="mt-2 h-3 w-1/4" />
+          </div>
+          <Skeleton className="h-5 w-9 rounded-full" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function TaskBoard({
   projectId,
   tasks,
@@ -54,25 +70,13 @@ export function TaskBoard({
 }: TaskBoardProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const { pinned, rest } = orderTasks(tasks)
+  const ordered = [...pinned, ...rest]
+  const listRef = useRef<HTMLUListElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const stateKey = loading ? 'loading' : failed ? 'failed' : tasks.length === 0 ? 'empty' : 'board'
   useSwapFade(frameRef, stateKey)
-  useHeightGlide(frameRef, stateKey)
 
-  if (loading) {
-    return (
-      <div className="listing-container px-4 pt-6 md:px-8" aria-hidden="true" data-testid="task-board-loading">
-        <div className={SHEET}>
-          {[0, 1, 2, 3].map((row) => (
-            <div key={row} className="border-hairline flex min-h-19 flex-col justify-center border-b px-4 last:border-b-0">
-              <Skeleton className="h-4 w-2/5" />
-              <Skeleton className="mt-2 h-3 w-1/4" />
-            </div>
-          ))}
-        </div>
-      </div>
-    )
-  }
+  if (loading) return <TaskBoardSkeleton />
 
   return (
     <div key="settled" ref={frameRef}>
@@ -87,8 +91,8 @@ export function TaskBoard({
             <p className="text-muted-foreground max-w-prose text-sm">{t('board.emptyHint')}</p>
           </div>
         ) : (
-          <ul className={cn('@container/board', SHEET)} data-testid="task-board-all">
-            {[...pinned, ...rest].map((task) => (
+          <ul ref={listRef} className={cn('@container/board', SHEET)} data-testid="task-board-all">
+            {ordered.map((task) => (
               <TaskBoardRow
                 key={task.id}
                 projectId={projectId}
@@ -119,13 +123,13 @@ function LastRun({ projectId, run }: { projectId: string; run: TaskRunView }): J
       <span className="flex min-w-0 flex-1 flex-col">
         <RunState run={run} />
         <time className="text-meta text-muted-foreground truncate pl-4" dateTime={run.createdAt}>
-          {when}
+          <span className="inline-block max-w-full truncate align-bottom">{when}</span>
         </time>
       </span>
       {href && <MessageSquare className="text-muted-foreground size-4 shrink-0" aria-hidden />}
     </>
   )
-  const box = 'bg-desk flex min-h-12 w-full items-center gap-3 rounded-control px-3 py-1.5'
+  const box = 'arrives bg-desk flex min-h-12 w-full items-center gap-3 rounded-control px-3 py-1.5'
   return href ? (
     <Link
       href={href}
@@ -143,6 +147,7 @@ function LastRun({ projectId, run }: { projectId: string; run: TaskRunView }): J
 }
 
 function TaskBoardRow({
+  ref,
   projectId,
   task,
   lastRun,
@@ -153,6 +158,7 @@ function TaskBoardRow({
   onRun,
   onToggle,
 }: {
+  ref?: Ref<HTMLLIElement>
   projectId: string
   task: TaskView
   lastRun: TaskRunView | null
@@ -166,10 +172,10 @@ function TaskBoardRow({
   const t = useTranslations(tasksCopy)
   const newer = newerSinceRun(task.grounding, groundedRun?.grounding ?? null).length
   const when = useWhenLine(task, lastRun)
-  const scheduled = task.scheduleCron !== null || task.dueAt !== null
+  const scheduled = (task.scheduleCron !== null || task.dueAt !== null) && !hadItsTurn(task, lastRun)
 
   return (
-    <li className="border-hairline hover:bg-hover relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 border-b px-4 py-3.5 transition-colors duration-snap ease-out last:border-b-0 motion-reduce:transition-none @min-[42rem]/board:grid-cols-[minmax(0,1fr)_16rem_5.5rem]">
+    <li ref={ref} className="border-hairline hover:bg-hover relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 border-b px-4 py-3.5 transition-colors duration-snap ease-out last:border-b-0 motion-reduce:transition-none @min-[42rem]/board:grid-cols-[minmax(0,1fr)_16rem_5.5rem]">
       <button
         type="button"
         onClick={() => onSelect(task)}
@@ -180,7 +186,7 @@ function TaskBoardRow({
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-name min-w-0 break-words">{task.name}</span>
           {newer > 0 && (
-            <span className="bg-selected text-meta text-muted-foreground inline-flex h-5 shrink-0 items-center rounded-full px-2" data-testid="task-board-newer">
+            <span className="arrives bg-selected text-meta text-muted-foreground inline-flex h-5 shrink-0 items-center rounded-full px-2 tabular-nums" data-testid="task-board-newer">
               {t('board.newer', { count: newer })}
             </span>
           )}

@@ -74,9 +74,11 @@ class ImageViewBudget:
     def remaining_text(self) -> str:
         if not self.of_a_turn:
             return ""
+        period = _PERIOD_WORDS[self.period]
+        if self.remaining == 0:
+            return f"0 looks left {period}, and no more come: go on without them and name what you did not look at."
         looks = "look" if self.remaining == 1 else "looks"
         sheets = "contact sheet" if self.sheets_remaining == 1 else "contact sheets"
-        period = _PERIOD_WORDS[self.period]
         return (
             f"{self.remaining} {looks} left {period} ({self.overviews_remaining} of them whole pages, "
             f"{self.sheets_remaining} {sheets})."
@@ -163,7 +165,7 @@ def spent_text(tool: str, kind: ViewKind) -> str:
             f"[{tool}] Whole-page cap reached: at most {MAX_OVERVIEW_VIEWS_PER_TURN} whole pages {span}. "
             f"Look at a region instead (region=[x, y, w, h]); {budget.remaining_text()}"
         )
-    again = "" if period == "turn" else " You may look again once they have passed."
+    again = "" if period == "turn" else " Do not wait for them to pass: answer now and name what you did not look at."
     return (
         f"[{tool}] Look cap reached: at most {MAX_IMAGE_VIEWS_PER_TURN} looks {span}. "
         f"Answer from the text and the images already seen.{again}"

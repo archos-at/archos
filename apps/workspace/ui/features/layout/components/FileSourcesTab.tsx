@@ -6,7 +6,7 @@ import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { AnimatePresence } from '@/components/motion'
+import { PresentRows } from '@/components/motion/presence-list'
 import { FileSourceCard, FileSourceCardSkeleton } from './FileSourceCard'
 import { DeleteConfirmationModal } from './DeleteConfirmationModal'
 import { useUploadDestination } from './UploadDestination'
@@ -240,7 +240,7 @@ export const FileSourcesTab: FC = () => {
   if (targetFiles.length === 0) {
     if (isAwaitingFiles) {
       return (
-        <div className="flex flex-1 flex-col gap-2" aria-busy="true">
+        <div key="loading" className="flex flex-1 flex-col gap-2" aria-busy="true">
           <span className="sr-only">{t('fileSourcesTab.checkingFiles')}</span>
           {Array.from({ length: 3 }).map((_, i) => (
             <FileSourceCardSkeleton key={i} />
@@ -250,7 +250,7 @@ export const FileSourcesTab: FC = () => {
     }
 
     return (
-      <div className="flex flex-1 flex-col gap-4">
+      <div key="empty" className="arrives flex flex-1 flex-col gap-4">
         {uploadTargetControls}
 
         <Arrival>
@@ -273,7 +273,7 @@ export const FileSourcesTab: FC = () => {
           />
         )}
 
-        {uploadError && <UploadErrorAlert message={uploadError} onClose={clearError} />}
+        <Arrival>{uploadError && <UploadErrorAlert message={uploadError} onClose={clearError} />}</Arrival>
 
         {knowledgeLayerAvailable && (
           <FileUploadZone
@@ -286,7 +286,7 @@ export const FileSourcesTab: FC = () => {
   }
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto">
+    <div key="list" className="arrives flex min-w-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto">
       <input
         ref={fileInputRef}
         type="file"
@@ -296,12 +296,12 @@ export const FileSourcesTab: FC = () => {
         onChange={handleFileChange}
       />
 
-      {uploadError && <UploadErrorAlert message={uploadError} onClose={clearError} />}
+      <Arrival>{uploadError && <UploadErrorAlert message={uploadError} onClose={clearError} />}</Arrival>
 
       {uploadTargetControls}
 
       <div className="mb-1 flex items-center justify-between">
-        <span className="text-xs font-medium text-muted-foreground">
+        <span className="text-xs font-medium text-muted-foreground tabular-nums">
           {t('fileSourcesTab.filesCount', { target: uploadTargetLabel, count: targetFiles.length })}
         </span>
         <Button
@@ -321,9 +321,7 @@ export const FileSourcesTab: FC = () => {
         </Button>
       </div>
 
-      {/* File list — AnimatePresence lets deleted cards fade out; initial={false}
-          keeps hydrated lists static while newly uploaded files animate in */}
-      <AnimatePresence initial={false}>
+      <PresentRows key={isProjectTarget ? 'project' : 'session'}>
         {targetFiles.map((file) => (
           <FileSourceCard
             key={file.id}
@@ -342,7 +340,7 @@ export const FileSourcesTab: FC = () => {
             onOpen={handleOpenPreview}
           />
         ))}
-      </AnimatePresence>
+      </PresentRows>
 
       <DeleteConfirmationModal
         what="file"

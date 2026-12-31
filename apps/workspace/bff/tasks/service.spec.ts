@@ -27,7 +27,7 @@ vi.mock('@/lib/documents/lifecycle', () => ({
 }))
 vi.mock('@/lib/documents/revision', () => ({ openDraftForRevision: vi.fn() }))
 vi.mock('@/lib/documents/repository', () => ({ findDocumentInOrg: vi.fn() }))
-vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn() }))
+vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn(), holdsUnsettledItemOfMatter: vi.fn(async () => false) }))
 vi.mock('@/lib/runs/service', () => ({ settleRunLedger: vi.fn() }))
 const captureServer = vi.hoisted(() => vi.fn(() => true))
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer }))
@@ -38,12 +38,14 @@ import { listDraftPathsInBackend } from '@/lib/conversations/draft-backend'
 import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
+import { SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
+import { RUN_REFUSED_BECAUSE } from './run-refusals'
 import type { TaskRun } from '@/lib/db/schema/task-model'
 import { fileAgentDocumentDraft } from '@/lib/documents/agent-document'
 import { replaceVersionContent, transitionDocumentVersion } from '@/lib/documents/lifecycle'
 import { findDocumentInOrg } from '@/lib/documents/repository'
 import { openDraftForRevision } from '@/lib/documents/revision'
-import { emitInboxItems } from '@/lib/inbox/service'
+import { emitInboxItems, holdsUnsettledItemOfMatter } from '@/lib/inbox/service'
 import { settleRunLedger } from '@/lib/runs/service'
 import type { SkillSnapshot } from '@/lib/skills/types'
 import * as repository from './repository'
@@ -54,6 +56,7 @@ import {
   PREVIOUS_RESULT_HEADER,
   PREVIOUS_RESULT_MAX_CHARS,
   previousResultBlock,
+  announceScheduledRunNotStarted,
   recordRunOutcome,
   toTaskRunViews,
 } from './service'
@@ -398,6 +401,28 @@ describe('completeRunForOutcome, by kind', () => {
       expect(filed).toBeNull()
       expect(fileAgentDocumentDraft).not.toHaveBeenCalled()
     }
+  })
+})
+
+describe('announceScheduledRunNotStarted', () => {
+  const missed = (over: Partial<TaskRun> = {}) => ({ ...run, id: 'run-9', status: 'error', error: 'worker down', ...over }) as TaskRun
+
+  it('tells the requester, with the automation on the row so the next success settles it', async () => {
+    await announceScheduledRunNotStarted(missed())
+
+    const [[[emission]]] = vi.mocked(emitInboxItems).mock.calls
+    expect(emission).toMatchObject({ recipientUserId: 'user_owner', type: 'task_run.failed', payload: { jobId: 'job-1', runId: 'run-9', variant: 'not_started' } })
+  })
+
+  it.each([
+    ['they were told and it has not worked since', missed(), true],
+    ['the project was paused', missed({ status: 'skipped', error: SCHEDULE_SKIPPED_BECAUSE.paused }), false],
+    ['the run before it was still going', missed({ status: 'skipped', error: RUN_REFUSED_BECAUSE.previousRunning }), false],
+    ['the requester has left', missed({ status: 'skipped', error: RUN_REFUSED_BECAUSE.requesterLeft }), false],
+  ] as const)('says nothing when %s', async (_why, run, told) => {
+    vi.mocked(holdsUnsettledItemOfMatter).mockResolvedValueOnce(told)
+    await announceScheduledRunNotStarted(run)
+    expect(emitInboxItems).not.toHaveBeenCalled()
   })
 })
 

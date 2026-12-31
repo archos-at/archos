@@ -82,6 +82,14 @@ export function addMeasurement(
   return [...existing.filter((candidate) => candidate.id !== next.id), next]
 }
 
+/** Without the one named, or without the last one taken; an area goes with its sides. */
+export function takeBackMeasurement(measurements: readonly Measured[], id: string | null): readonly Measured[] {
+  const last = id === null ? measurements.at(-1) : measurements.find((measured) => measured.id === id)
+  if (!last) return measurements
+  const sides = isArea(last) ? sidesOf(last) : new Set<string>()
+  return measurements.filter((measured) => measured !== last && (isArea(measured) || !sides.has(sideKey(measured.from, measured.to))))
+}
+
 export interface AreaMeasurement {
   id: string
   corners: readonly MeasureAnchor[]
@@ -147,13 +155,16 @@ export function stepChain(
 /** What the strip adds up, each once there are two: areas, and lengths that are not the sides of one. */
 export function measuredTotals(measurements: readonly Measured[], locale: string): string[] {
   const areas = measurements.filter(isArea)
-  const sides = new Set(areas.flatMap((area) => area.corners.map((corner, index) => sideKey(corner, area.corners[(index + 1) % area.corners.length]!))))
+  const sides = new Set(areas.flatMap((area) => [...sidesOf(area)]))
   const lengths = measurements.filter((measured): measured is Measurement => !isArea(measured) && !sides.has(sideKey(measured.from, measured.to)))
   const totals: string[] = []
   if (lengths.length > 1) totals.push(formatMetres(lengths.reduce((sum, { from, to }) => sum + distanceMetres(from.point, to.point), 0), locale))
   if (areas.length > 1) totals.push(formatSquareMetres(areas.reduce((sum, area) => sum + area.squareMetres, 0), locale))
   return totals
 }
+
+const sidesOf = ({ corners }: AreaMeasurement): Set<string> =>
+  new Set(corners.map((corner, index) => sideKey(corner, corners[(index + 1) % corners.length]!)))
 
 function sideKey(a: MeasureAnchor, b: MeasureAnchor): string {
   return [pointKey(a.point), pointKey(b.point)].sort().join('>')

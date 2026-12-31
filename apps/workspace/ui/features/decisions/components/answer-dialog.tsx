@@ -218,7 +218,7 @@ function Question({
       {which}
       <div className={asked ? 'hidden' : 'flex min-w-0 flex-col'}>
         <p className="text-muted-foreground h-5 text-sm tabular-nums">{place}</p>
-        <div className="flex flex-1 flex-col justify-center gap-3 py-10">
+        <div className="arrives flex flex-1 flex-col justify-center gap-3 py-10">
           {decision.question && <p className="text-muted-foreground text-base break-words">{decision.question}</p>}
           <DialogTitle ref={sentence} tabIndex={-1} className="text-2xl leading-8 font-medium break-words outline-none!">
             <Statement of={decision} />

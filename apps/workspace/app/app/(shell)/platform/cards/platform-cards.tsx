@@ -99,8 +99,8 @@ const CatalogEntry: FC<{ card: CatalogCardDto }> = ({ card }) => {
         <CollapsibleTrigger asChild>
           <Button variant="ghost" size="sm" className="self-start px-2">
             {open
-              ? t('cards.hideValues')
-              : t('cards.showValues', { count: String(card.fields.length) })}
+                ? t('cards.hideValues')
+                : t('cards.showValues', { count: String(card.fields.length) })}
           </Button>
         </CollapsibleTrigger>
         <CollapsibleContent>

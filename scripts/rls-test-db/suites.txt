@@ -18,6 +18,8 @@ run          bff/cad/office-computers.integration.spec.ts
 run          bff/cad/update-outcomes.integration.spec.ts
 run          bff/cad/change-approval.integration.spec.ts
 run          bff/cad/states/states.integration.spec.ts
+run          bff/file-server/file-server.integration.spec.ts
+run          bff/agent-api/server-files.integration.spec.ts
 run          bff/cad/states/issued-states.integration.spec.ts
 run          bff/documents/model-facts.integration.spec.ts
 run          bff/projects/memory-service.integration.spec.ts
@@ -59,6 +61,7 @@ run          bff/conversations/private-project-chat-rls.integration.spec.ts
 run          bff/feedback/restricted-feedback.integration.spec.ts
 run          bff/tasks/subject-access.integration.spec.ts
 run          bff/tasks/active-runs.integration.spec.ts
+run          bff/tasks/run-order.integration.spec.ts
 run          bff/tasks/run-chat.integration.spec.ts
 run          bff/conversations/cross-project-use.integration.spec.ts
 run          bff/conversation-context/record.integration.spec.ts
@@ -145,6 +148,7 @@ run          bff/base-knowledge/platform/organization-countries.integration.spec
 run          bff/skills/code-mode-skill.integration.spec.ts
 run          bff/skills/platform-folder.integration.spec.ts
 run          bff/skills/served-tool-names.integration.spec.ts
+run          bff/skills/stated-facts.integration.spec.ts
 run          bff/document-design/repository.integration.spec.ts
 run          bff/base-knowledge/time/time.integration.spec.ts
 run          bff/agent-api/onboarding-door.integration.spec.ts
@@ -185,3 +189,4 @@ run          bff/connectors/connectors.integration.spec.ts
 run          bff/connectors/chat-use.integration.spec.ts
 run          bff/connectors/directory/directory.integration.spec.ts
 run          bff/user-preferences/user-preferences.integration.spec.ts
+run          bff/organizations/invitation-projects.integration.spec.ts

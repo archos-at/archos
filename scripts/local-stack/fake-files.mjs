@@ -243,7 +243,7 @@ function page({ org, params }) {
   return { status: 200, body: found }
 }
 
-const signatureOf = (said) => crypto.createHmac('sha256', token).update(said).digest('base64url')
+const signatureOf = (said) => crypto.createHmac('sha256', env('FILES_GRANT_TOKEN')).update(said).digest('base64url')
 
 async function link({ org, params, json }) {
   const file = fileIn(org, params.id)

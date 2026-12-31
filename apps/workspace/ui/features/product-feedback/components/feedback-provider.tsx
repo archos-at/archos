@@ -55,7 +55,7 @@ function useUpdatedCount(
     lastRead.current = Date.now()
     list()
       .then((page) => {
-        if (alive.current) setCount(page.updatedCount)
+        if (alive.current) React.startTransition(() => setCount(page.updatedCount))
       })
       .catch(() => undefined)
   }, [list])

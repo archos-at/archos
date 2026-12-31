@@ -11,19 +11,36 @@ const stoodForLoading = (node: Node): boolean =>
 const fades = (node: Node): node is HTMLElement =>
   node instanceof HTMLElement && !stoodForLoading(node) && node.closest('button') === null && node.getAnimations().length === 0
 
+const TITLE = '[data-slot="page-header"]'
+
+const titled = (node: Node): boolean =>
+  node instanceof Element && (node.matches(TITLE) || node.querySelector(`:scope > ${TITLE}`) !== null)
+
+/** A title the placeholder already showed stays where it is; what arrives beside it is what fades. */
+function newBesideTheTitle(node: Node, titleStood: boolean): Node[] {
+  if (!titleStood || !titled(node)) return [node]
+  const element = node as Element
+  return element.matches(TITLE) ? [] : [...element.children].filter((child) => !child.matches(TITLE))
+}
+
 export function fadeInWhatWasLoading(records: readonly MutationRecord[]): void {
   const places = new Set<Node>()
+  const titledPlaces = new Set<Node>()
   const moved = new Set<Node>()
   for (const { target, removedNodes } of records) {
     const removed = [...removedNodes]
     for (const node of removed) if (node.isConnected) moved.add(node)
     if (removed.some((node) => !node.isConnected && stoodForLoading(node))) places.add(target)
+    if (removed.some(titled)) titledPlaces.add(target)
   }
   if (places.size === 0 || prefersReducedMotion()) return
   for (const { target, addedNodes } of records) {
     if (!places.has(target)) continue
-    for (const node of addedNodes) {
-      if (node.isConnected && !moved.has(node) && fades(node)) node.animate([{ opacity: 0 }, {}], asWebAnimation(motionQuick))
+    for (const added of addedNodes) {
+      if (!added.isConnected || moved.has(added)) continue
+      for (const node of newBesideTheTitle(added, titledPlaces.has(target))) {
+        if (fades(node)) node.animate([{ opacity: 0 }, {}], asWebAnimation(motionQuick))
+      }
     }
   }
 }

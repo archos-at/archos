@@ -1,9 +1,10 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, Ref } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ChevronDown, ChevronRight, RotateCcw } from 'lucide-react'
+import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { LoadError } from '@/components/ui/load-error'
@@ -15,7 +16,7 @@ import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { formatAbsoluteTime, formatShortDay, localCalendarDay } from '@/lib/format'
 import { isActiveTaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import type { GroundingSnapshot, GroundingSnapshotView, TaskGroundingView } from '@/lib/tasks/grounding'
-import type { TaskRunView } from '@/lib/tasks/task-wire'
+import { TASK_PAGE_MAX_LIMIT, type TaskRunView } from '@/lib/tasks/task-wire'
 import { listJobRuns } from '@/adapters/api/jobs-client'
 import { HiddenBasis } from './hidden-basis'
 import { chatlessRunProblem } from '../lib/run-problem'
@@ -27,6 +28,27 @@ import { groundingChange, latestGrounded, newerSinceRun, versionsAsOf, type Grou
 const RUN_LIMIT = 20
 const ACTIVE_POLL_MS = 10_000
 
+interface LedgerPage {
+  runs: TaskRunView[]
+  shown: number
+  olderUnread: boolean
+}
+
+/** Reads all rows shown in one go, so that statuses, order and the place where older ones begin always fit each other. One row more is read to compare the last with. */
+async function readLedger(projectId: string, taskId: string, shown: number): Promise<LedgerPage> {
+  const byId = new Map<string, TaskRunView>()
+  let cursor: string | null = null
+  do {
+    const page: Awaited<ReturnType<typeof listJobRuns>> = await listJobRuns(projectId, taskId, {
+      limit: Math.min(shown + 1 - byId.size, TASK_PAGE_MAX_LIMIT),
+      ...(cursor ? { cursor } : {}),
+    })
+    for (const run of page.runs) byId.set(run.id, run)
+    cursor = page.nextCursor
+  } while (cursor && byId.size <= shown)
+  return { runs: [...byId.values()], shown, olderUnread: cursor !== null }
+}
+
 interface RunLedgerProps {
   projectId: string
   taskId: string
@@ -36,56 +58,84 @@ interface RunLedgerProps {
   onRepeat: (run: TaskRunView) => void
   onLoaded?: (runs: TaskRunView[]) => void
   latestKnown: TaskRunView | null
+  neverRan?: boolean
 }
 
-export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat, onRepeat, onLoaded, latestKnown }: RunLedgerProps): JSX.Element {
+export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat, onRepeat, onLoaded, latestKnown, neverRan = false }: RunLedgerProps): JSX.Element {
   const t = useTranslations(tasksCopy)
-  const [runs, setRuns] = useState<TaskRunView[] | null>(null)
+  const [page, setPage] = useState<LedgerPage | null>(null)
   const [failed, setFailed] = useState(false)
   const [missedPolls, setMissedPolls] = useState(0)
+  const [loadingOlder, setLoadingOlder] = useState(false)
+  const wanted = useRef(RUN_LIMIT)
+  const latestRead = useRef(0)
+
+  const pageRef = useRef(page)
+  pageRef.current = page
+  const runs = page?.runs ?? null
+
+  const read = useCallback(async (): Promise<boolean> => {
+    const mine = ++latestRead.current
+    const isLatest = () => latestRead.current === mine
+    try {
+      const next = await readLedger(projectId, taskId, wanted.current)
+      if (!isLatest()) return true
+      setPage(next)
+      onLoaded?.(next.runs)
+    } catch {
+      if (isLatest()) return false
+    } finally {
+      if (isLatest()) setLoadingOlder(false)
+    }
+    return true
+  }, [projectId, taskId, onLoaded])
 
   const load = useCallback(
-    (quiet: boolean) => {
+    async (quiet: boolean) => {
       if (!quiet) {
-        setRuns(null)
+        wanted.current = RUN_LIMIT
+        setPage(null)
         setFailed(false)
       }
-      listJobRuns(projectId, taskId, { limit: RUN_LIMIT + 1 })
-        .then((rows) => {
-          setRuns(rows)
-          onLoaded?.(rows)
-        })
-        .catch(() => {
-          if (quiet) setMissedPolls((count) => count + 1)
-          else setFailed(true)
-        })
+      if (await read()) return
+      if (quiet) setMissedPolls((count) => count + 1)
+      else setFailed(true)
     },
-    [projectId, taskId, onLoaded],
+    [read],
   )
 
-  useEffect(() => load(false), [load, refreshToken])
+  useEffect(() => void load(pageRef.current !== null), [load, refreshToken])
+
+  const showOlder = async () => {
+    const before = wanted.current
+    wanted.current = before + RUN_LIMIT
+    setLoadingOlder(true)
+    if (await read()) return
+    wanted.current = before
+    toast.error(t('runs.loadError'))
+  }
 
   const frameRef = useRef<HTMLDivElement>(null)
   const stateKey = failed ? 'failed' : runs === null ? 'loading' : runs.length === 0 ? 'empty' : 'ready'
   useSwapFade(frameRef, stateKey)
-  useHeightGlide(frameRef, stateKey)
 
   const anyActive = runs?.some((run) => isActiveTaskRunStatus(run.status)) ?? false
   useEffect(() => {
     if (!anyActive) return
-    const timer = setTimeout(() => load(true), ACTIVE_POLL_MS)
+    const timer = setTimeout(() => void load(true), ACTIVE_POLL_MS)
     return () => clearTimeout(timer)
-  }, [anyActive, runs, missedPolls, load])
+  }, [anyActive, page, missedPolls, load])
 
-  const runsRef = useRef(runs)
-  runsRef.current = runs
   useEffect(() => {
-    const known = runsRef.current
-    if (latestKnown && known && !known.some((run) => run.id === latestKnown.id)) load(true)
+    const known = pageRef.current?.runs
+    if (latestKnown && known && !known.some((run) => run.id === latestKnown.id)) void load(true)
   }, [latestKnown, load])
 
-  if (failed) return <div ref={frameRef}><LoadError title={t('runs.loadError')} onRetry={() => load(false)} /></div>
-  if (runs === null) {
+  if (failed) return <div ref={frameRef}><LoadError title={t('runs.loadError')} onRetry={() => void load(false)} /></div>
+  if (page === null && neverRan) {
+    return <div ref={frameRef}><p className="text-meta invisible" aria-hidden="true">{t('runs.empty')}</p></div>
+  }
+  if (page === null) {
     return (
       <div ref={frameRef}>
         <div className="bg-sheet rounded-lg shadow-sm" aria-hidden="true">
@@ -99,35 +149,41 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
       </div>
     )
   }
-  if (runs.length === 0) return <div ref={frameRef}><p className="text-meta text-muted-foreground">{t('runs.empty')}</p></div>
+  if (page.runs.length === 0) return <div ref={frameRef}><p className="text-meta text-muted-foreground">{t('runs.empty')}</p></div>
 
   return (
     <div ref={frameRef}>
       <ul className="@container/runs bg-sheet overflow-hidden rounded-lg shadow-sm" data-testid="run-ledger">
-        {runs.slice(0, RUN_LIMIT).map((run, index) => (
+        {page.runs.slice(0, page.shown).map((run, index) => (
           <RunRow
             key={run.id}
             projectId={projectId}
             run={run}
-            change={changeSince(runs, index)}
+            change={changeSince(page.runs, index, page.olderUnread)}
             newer={newerSinceRun(current, run.grounding ?? null)}
             canRepeat={canRepeat && run.grounding != null && !isActiveTaskRunStatus(run.status)}
             onRepeat={onRepeat}
           />
         ))}
       </ul>
+      {(page.runs.length > page.shown || page.olderUnread) && (
+        <Button type="button" size="sm" variant="secondary" className="mt-3" loading={loadingOlder} onClick={() => void showOlder()} data-testid="run-ledger-older">
+          {t('runs.older')}
+        </Button>
+      )}
     </div>
   )
 }
 
 /** Null when the run to compare with lies further back than the rows that were loaded. */
-function changeSince(runs: readonly TaskRunView[], index: number): GroundingChange | null {
+function changeSince(runs: readonly TaskRunView[], index: number, olderExist: boolean): GroundingChange | null {
   const before = latestGrounded(runs.slice(index + 1))?.grounding ?? null
-  if (!before && runs.length > RUN_LIMIT) return null
+  if (!before && olderExist) return null
   return groundingChange(before, runs[index].grounding ?? null)
 }
 
 function RunRow({
+  ref,
   projectId,
   run,
   change,
@@ -135,6 +191,7 @@ function RunRow({
   canRepeat,
   onRepeat,
 }: {
+  ref?: Ref<HTMLLIElement>
   projectId: string
   run: TaskRunView
   change: GroundingChange | null
@@ -155,11 +212,12 @@ function RunRow({
   const pinned = grounding?.pinnedFrom != null
   const filesRef = useRef<HTMLDivElement>(null)
   const filesKey = grounding ? (open ? 'open' : 'closed') : 'none'
-  useHeightGlide(filesRef, filesKey)
+  useHeightGlide(filesRef, open)
   useSwapFade(filesRef, filesKey)
 
   return (
     <li
+      ref={ref}
       className={cn(
         'border-hairline group relative border-b transition-colors duration-snap ease-out last:border-b-0 motion-reduce:transition-none',
         chatHref && 'hover:bg-hover',

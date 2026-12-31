@@ -4,6 +4,7 @@ import type { MouseEvent } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useStableCallback } from '@/hooks/use-stable-callback'
 import { fetchDocumentRow } from '@/lib/documents/level-client'
+import { openServerFile } from '@/shared/navigation/server-file-link'
 import { isPlainClick } from '@/shared/utils/plain-click'
 import { addressOfRow } from '../lib/document-address'
 import { openInPlace, storedDocumentIn } from '../open-linked'
@@ -22,7 +23,9 @@ function useFollowing(onGone: () => void): { inChat: boolean; follow: (href: str
 export function useOpenInPlace(onGone: () => void): (event: MouseEvent<HTMLAnchorElement>, href: string) => void {
   const { inChat, follow } = useFollowing(onGone)
   return useStableCallback((event, href) => {
-    if (!inChat || !isPlainClick(event) || !storedDocumentIn(href)) return
+    if (!inChat || !isPlainClick(event)) return
+    if (openServerFile(href)) return event.preventDefault()
+    if (!storedDocumentIn(href)) return
     event.preventDefault()
     void follow(href)
   })

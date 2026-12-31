@@ -8,6 +8,7 @@ import { SuggestInput, type SuggestOption } from '@/components/ui/suggest-input'
 import { useTranslations } from '@/i18n'
 import { memoryTopicsCopy } from '@/i18n/namespaces/memory-topics'
 import { resolveTopic } from '@/lib/memory-topics/topic'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 const NO_TOPIC = ''
 
@@ -97,12 +98,11 @@ function TopicField({
   const noTopicLabel = t('noTopic')
 
   const options = useMemo<SuggestOption[]>(() => {
-    const query = draft.trim().toLocaleLowerCase('de')
-    if (query === '') {
+    if (draft.trim() === '') {
       return [{ value: NO_TOPIC, label: noTopicLabel }, ...topics.map((name) => ({ value: name, label: name }))]
     }
     return topics
-      .filter((name) => name.toLocaleLowerCase('de').includes(query))
+      .filter((name) => matchesEveryWord([name], draft))
       .map((name) => ({ value: name, label: name }))
   }, [draft, topics, noTopicLabel])
 
@@ -134,7 +134,7 @@ function TopicField({
         aria-describedby={tooLong ? errorId : undefined}
       />
       {tooLong && (
-        <p id={errorId} className="text-destructive mt-1 text-xs">
+        <p id={errorId} className="text-destructive pt-1 text-xs">
           {t('topicTooLong')}
         </p>
       )}

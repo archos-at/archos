@@ -11,7 +11,7 @@ EXECUTE_DESCRIPTION = (
     "writes. Use it to calculate exactly, to work over documents and other tools' results, and to make real "
     "files (Word, Excel, PowerPoint, PDF, charts). Read the `making-files` skill before a file (what a run can import, "
     "how data gets in and files get out); a run without a file needs no skill. `code` is "
-    "`export default async function () { … }`; its return value comes back as `value` and must be plain JSON. "
+    "`export default async function () { … }`; its return value comes back as `value`. "
     f"{DRAFT_ROOT} is /workspace/ inside the run; `documents` named here appear read-only under "
     "/workspace/in/ (the report names each path and version); a name may end in `@v3` or `@<version id>` for that "
     "version, else the current one is read. `data` takes the /large_tool_results/ path a "

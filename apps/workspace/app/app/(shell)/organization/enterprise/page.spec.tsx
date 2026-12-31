@@ -3,7 +3,8 @@ import { render, screen } from '@/test-utils'
 
 const session = vi.hoisted(() => ({ role: 'member', permissions: [] as string[] }))
 vi.mock('@/lib/auth/require-auth', () => ({ withPageSession: (page: (of: typeof session) => unknown) => page(session) }))
-vi.mock('@/i18n/server', () => ({ getTranslations: async () => (key: string) => key }))
+vi.mock('@/i18n/server', () => ({ getLocale: async () => 'de', getTranslations: async () => (key: string) => key }))
+vi.mock('@/lib/organizations/colleagues-to-ask', () => ({ colleaguesToAsk: async () => [] }))
 vi.mock('../org-widgets', () => ({ OrgWidgets: () => null }))
 vi.mock('../org-reingest-failed-card', () => ({ OrgReingestFailedCard: () => <div>reingest-card</div> }))
 

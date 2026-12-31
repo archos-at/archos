@@ -852,6 +852,10 @@
                           },
                           "suggestedName": {
                             "type": "string"
+                          },
+                          "samePlan": {
+                            "description": "The names differ: the existing document is another state of the same plan.",
+                            "const": true
                           }
                         },
                         "required": [
@@ -1254,6 +1258,10 @@
                           },
                           "suggestedName": {
                             "type": "string"
+                          },
+                          "samePlan": {
+                            "description": "The names differ: the existing document is another state of the same plan.",
+                            "const": true
                           }
                         },
                         "required": [
@@ -1517,6 +1525,10 @@
                           },
                           "suggestedName": {
                             "type": "string"
+                          },
+                          "samePlan": {
+                            "description": "The names differ: the existing document is another state of the same plan.",
+                            "const": true
                           }
                         },
                         "required": [
@@ -1767,6 +1779,10 @@
                           },
                           "suggestedName": {
                             "type": "string"
+                          },
+                          "samePlan": {
+                            "description": "The names differ: the existing document is another state of the same plan.",
+                            "const": true
                           }
                         },
                         "required": [
@@ -2307,6 +2323,10 @@
                 ]
               }
             },
+            "timeZone": {
+              "description": "For an automation: the time zone of the office, which a new schedule takes when it names none. A changed schedule keeps the zone it had.",
+              "type": "string"
+            },
             "officeWide": {
               "description": "For an automation: whether this reader may offer it to the whole office.",
               "type": "boolean"
@@ -2441,6 +2461,10 @@
                           },
                           "suggestedName": {
                             "type": "string"
+                          },
+                          "samePlan": {
+                            "description": "The names differ: the existing document is another state of the same plan.",
+                            "const": true
                           }
                         },
                         "required": [
@@ -2715,6 +2739,10 @@
                               },
                               "suggestedName": {
                                 "type": "string"
+                              },
+                              "samePlan": {
+                                "description": "The names differ: the existing document is another state of the same plan.",
+                                "const": true
                               }
                             },
                             "required": [
@@ -3117,6 +3145,10 @@
                               },
                               "suggestedName": {
                                 "type": "string"
+                              },
+                              "samePlan": {
+                                "description": "The names differ: the existing document is another state of the same plan.",
+                                "const": true
                               }
                             },
                             "required": [
@@ -3380,6 +3412,10 @@
                               },
                               "suggestedName": {
                                 "type": "string"
+                              },
+                              "samePlan": {
+                                "description": "The names differ: the existing document is another state of the same plan.",
+                                "const": true
                               }
                             },
                             "required": [
@@ -3630,6 +3666,10 @@
                               },
                               "suggestedName": {
                                 "type": "string"
+                              },
+                              "samePlan": {
+                                "description": "The names differ: the existing document is another state of the same plan.",
+                                "const": true
                               }
                             },
                             "required": [
@@ -4170,6 +4210,10 @@
                     ]
                   }
                 },
+                "timeZone": {
+                  "description": "For an automation: the time zone of the office, which a new schedule takes when it names none. A changed schedule keeps the zone it had.",
+                  "type": "string"
+                },
                 "officeWide": {
                   "description": "For an automation: whether this reader may offer it to the whole office.",
                   "type": "boolean"
@@ -4304,6 +4348,10 @@
                               },
                               "suggestedName": {
                                 "type": "string"
+                              },
+                              "samePlan": {
+                                "description": "The names differ: the existing document is another state of the same plan.",
+                                "const": true
                               }
                             },
                             "required": [

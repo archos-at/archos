@@ -449,7 +449,7 @@ describe('a cadence turns the delegation into a schedule', () => {
     expect(insertedDefinition).toMatchObject({
       trigger: 'schedule',
       scheduleCron: '0 8 * * 1',
-      scheduleTimezone: 'UTC',
+      scheduleTimezone: 'Europe/Vienna',
       dueAt: null,
     })
     expect(insertedDefinition.nextRunAt).toBeInstanceOf(Date)
@@ -544,7 +544,7 @@ describe('nothing is handed over from a conversation that drew on a restricted f
 
     expect(error).toBeInstanceOf(ConversationConfinedError)
     expect((error as ConversationConfinedError).action).toBe('task')
-    expect((error as ConversationConfinedError).message).toContain('cannot create a task')
+    expect((error as ConversationConfinedError).message).toContain('cannot create an automation')
     expect(repository.insertDefinition).not.toHaveBeenCalled()
     expect(repository.insertDefinitionWithRun).not.toHaveBeenCalled()
   })

@@ -71,7 +71,7 @@ describe('the link of a search hit', () => {
     const documents = Array.from({ length: 12 }, (_, at) => documentHit(3, { id: uuid(3, at), name: `Plan ${at}.pdf`, passage: { text: `door ${at}`, page: at + 1 } }))
     const { text } = read('workspace-search', searchBody([HITS[0] as Row, ...documents]))
     expect(linesFrom(text, 'Open one')).toEqual([
-      `Open one (project): ${ORIGIN}/app/projects/<id>`,
+      `Open one (project): ${ORIGIN}/app/projects/<id>/chat`,
       `Open one (document): ${ORIGIN}/app/projects/<projectId>/files?doc=<id>&page=<page>`,
     ])
     expect(text).not.toContain('| url')
@@ -156,7 +156,7 @@ describe('project names that only come close', () => {
     expect(text).toMatch(/^No project name contains "Cornr"\. These names are similar, not matches\./)
     expect(text).toContain('id | name')
     expect(text).toContain('Corner Shop')
-    expect(text).toContain(`Open one: ${ORIGIN}/app/projects/<id>`)
+    expect(text).toContain(`Open one: ${ORIGIN}/app/projects/<id>/chat`)
     expect(text).not.toContain('No projects.')
   })
 })

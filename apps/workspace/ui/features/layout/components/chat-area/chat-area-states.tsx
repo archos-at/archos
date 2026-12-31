@@ -18,7 +18,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { presenceCopy } from '@/i18n/namespaces/presence'
 import { useSignInLink } from '@/shared/hooks/use-sign-in-link'
 import { researchCopy } from '@/i18n/namespaces/research'
-import { WELCOME_FLOOR, WELCOME_REST } from '../../hooks/use-composer-metrics'
+import { PHONE_STANDING_ROOM, WELCOME_FLOOR, WELCOME_REST } from '../../hooks/use-composer-metrics'
 import { TOOLBAR_CLEAR_PADDING } from '../../lib/toolbar-clearance'
 import { SetupResumeCard } from '@/components/shell/setup-entries'
 import { LIST_END } from './chat-area-helpers'
@@ -207,7 +207,7 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
       </div>
 
       {!inside && <SetupResumeCard projectId={projectId} />}
-      {standing && <div className="mt-6 min-h-11 w-full md:hidden [[data-keyboard=up]_&]:hidden">{standing}</div>}
+      {standing && <div className={cn(PHONE_STANDING_ROOM, '[[data-keyboard=up]_&]:hidden')}>{standing}</div>}
       <div
         aria-hidden
         className="min-h-0 w-full flex-1 md:hidden"
@@ -223,8 +223,8 @@ const WelcomeFace: FC<{ shown: boolean; testId: string; children: ReactNode }> =
     aria-hidden={shown ? undefined : true}
     inert={!shown}
     className={cn(
-      'col-start-1 row-start-1 flex w-full flex-col items-center transition-opacity duration-quick ease-out motion-reduce:transition-none',
-      shown ? 'opacity-100' : 'pointer-events-none absolute bottom-0 opacity-0'
+      'col-start-1 row-start-1 flex w-full flex-col items-center',
+      shown ? 'opacity-100 transition-opacity duration-quick ease-out motion-reduce:transition-none' : 'pointer-events-none absolute bottom-0 opacity-0'
     )}
   >
     {children}

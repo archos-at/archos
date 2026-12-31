@@ -35,6 +35,17 @@ const uploaded = ({ sent, body }: Made): Partial<RouteCall> | null => {
   return { route: 'document-bin' }
 }
 
+/** Only what is new in the project goes to its bin: a file that was there before stays. */
+const keptFromServer = ({ body }: Made): Partial<RouteCall> | null => {
+  const documentIds = (Array.isArray(body.files) ? body.files : []).filter(isRecord).flatMap(({ status, documentId }) => (status === 'kept' ? (text(documentId) ?? []) : []))
+  if (documentIds.length === 0) return null
+  return documentIds.length === 1 ? { route: 'document-bin', input: { params: { id: documentIds[0] } } } : { route: 'document-bin-run-start', input: { body: { documentIds } } }
+}
+
+/** Follows and stops a run by the project it belongs to and its own id. */
+const keepRun = (route: OperationName) => ({ body, params }: Made): Partial<RouteCall> => ({ route, input: { params: { id: params.id, runId: String(body.id) } } })
+const keepRunOf = keepRun('server-files-keep-run-get')
+
 const noteWritten = ({ sent, body }: Made): Partial<RouteCall> | null => {
   const scope = text(sent.scope)
   if (body.created === false) return null
@@ -111,6 +122,10 @@ export const UNDO: NextTable = {
   'design-system-create': 'design-system-delete',
   'organization-role-create': 'organization-role-delete',
   'hold-create': 'hold-release',
+  'server-files-keep': keptFromServer,
+  'server-files-keep-run-start': keepRun('server-files-keep-run-stop'),
+  'server-folder-link': ({ sent, params }) => ({ route: 'server-folder-unlink', input: { params, body: sent } }),
+  'server-folder-unlink': ({ sent, params }) => ({ route: 'server-folder-link', input: { params, body: sent } }),
 }
 
 /** What only the person takes back, and where. */
@@ -121,6 +136,8 @@ export const REPLACES_WITHOUT_SAYING: ReadonlySet<string> = new Set<OperationNam
 export const FOLLOW: NextTable = {
   'document-bin-run-start': 'document-bin-run-get',
   'document-copy-run-start': 'document-copy-run-get',
+  'server-files-keep-run-start': keepRunOf,
+  'server-files-keep-run-continue': keepRunOf,
   'document-move-run-start': 'document-move-run-get',
   'bin-entry-run-start': 'bin-entry-run-get',
   'office-shelf-root-sort-start': 'root-sort-run-get',

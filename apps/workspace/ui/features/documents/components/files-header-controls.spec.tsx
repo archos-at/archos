@@ -15,7 +15,7 @@ function german(ui: ReactElement): ReturnType<typeof render> {
 }
 
 function controls(
-  search: { placeholder?: string; onSubmit: () => void; value?: string },
+  search: { placeholder?: string; onSubmit: () => void; value?: string; onStepIn?: () => void },
   phone = false,
   neighbours: { filter?: () => ReactElement; add?: ReactElement } = {}
 ): ReactElement {
@@ -26,7 +26,7 @@ function controls(
       onViewChange={() => {}}
       renderFilter={neighbours.filter ?? (() => null)}
       add={neighbours.add}
-      search={{ value: search.value ?? '', onChange: () => {}, onSubmit: search.onSubmit, onClear: () => {}, placeholder: search.placeholder }}
+      search={{ value: search.value ?? '', onChange: () => {}, onSubmit: search.onSubmit, onClear: () => {}, onStepIn: search.onStepIn, placeholder: search.placeholder }}
     />
   )
 }
@@ -40,5 +40,11 @@ describe('FilesHeaderControls', () => {
     expect(screen.queryByRole('button', { name: 'Suche' })).toBeNull()
     await userEvent.type(field, '{Enter}')
     expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+  it('steps from the search into the results with the arrow down', async () => {
+    const onStepIn = vi.fn()
+    german(controls({ onSubmit: vi.fn(), value: 'EP-03', onStepIn }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Dateien durchsuchen' }), '{ArrowDown}')
+    expect(onStepIn).toHaveBeenCalledTimes(1)
   })
 })

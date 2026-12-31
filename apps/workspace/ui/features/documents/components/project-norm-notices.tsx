@@ -36,7 +36,7 @@ export function ProjectNormNotices(props: ProjectNormNoticesProps): JSX.Element 
   return <FolderNormNotices key={`${props.projectId}/${props.folderId ?? ''}`} {...props} />
 }
 
-function FolderNormNotices({ projectId, folderId, revision, run, awaiting, onAwaited }: ProjectNormNoticesProps): JSX.Element | null {
+function FolderNormNotices({ projectId, folderId, revision, run, awaiting, onAwaited }: ProjectNormNoticesProps): JSX.Element {
   const t = useTranslations(filesCopy)
   const [norms, setNorms] = useState<ProjectNormsResponse | null>(null)
   const [asked, setAsked] = useState<readonly NormOffer[] | null>(null)
@@ -87,23 +87,26 @@ function FolderNormNotices({ projectId, folderId, revision, run, awaiting, onAwa
       onPlaced={(placing) => void placed(placing)}
     />
   )
-  if (!norms || (norms.offers.length === 0 && norms.references.length === 0)) return dialog
   return (
-    <div className="grid grid-cols-1 gap-2" data-testid="project-norm-notices">
-      {norms.offers.length > 0 && norms.canWrite && (
-        <NormOfferPanel
-          projectId={projectId}
-          offers={norms.offers}
-          canManageOfficeShelf={norms.canManageOfficeShelf}
-          blocked={blocked}
-          run={run}
-          onAsk={() => setAsked(norms.offers)}
-          onPlaced={load}
-        />
+    <>
+      {norms && (norms.offers.length > 0 || norms.references.length > 0) && (
+        <div className="grid grid-cols-1 gap-2" data-testid="project-norm-notices">
+          {norms.offers.length > 0 && norms.canWrite && (
+            <NormOfferPanel
+              projectId={projectId}
+              offers={norms.offers}
+              canManageOfficeShelf={norms.canManageOfficeShelf}
+              blocked={blocked}
+              run={run}
+              onAsk={() => setAsked(norms.offers)}
+              onPlaced={load}
+            />
+          )}
+          {norms.references.length > 0 && <ShelfReferenceLines references={norms.references} />}
+        </div>
       )}
-      {norms.references.length > 0 && <ShelfReferenceLines references={norms.references} />}
       {dialog}
-    </div>
+    </>
   )
 }
 

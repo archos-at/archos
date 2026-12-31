@@ -241,6 +241,9 @@ export const documentName = (action: Pick<StoredAction, 'title' | 'target'>): st
   (action.target && draftLinkPath(action.target) ? draftFileName(action.target) : nameForPerson(action.target)) ||
   ''
 
+const onServer = (t: Translator, action: StoredAction, object: string): string =>
+  action.mount === 'server' ? `${object} ${placeIn(t, { mount: 'server', folder: '' })}`.trim() : object
+
 const placeObject = (
   t: Translator,
   target: string,
@@ -298,9 +301,9 @@ const verbAndObject = (
     case 'list':
       return { verb: t('thinking.work.verb.list'), object: target ? breadcrumb(target) : '' }
     case 'read':
-      return { verb: t('thinking.work.verb.read'), object: placeObject(t, named, pages) }
+      return { verb: t('thinking.work.verb.read'), object: onServer(t, action, placeObject(t, named, pages)) }
     case 'look':
-      return { verb: t('thinking.work.verb.look'), object: placeObject(t, named, pages, where) }
+      return { verb: t('thinking.work.verb.look'), object: onServer(t, action, placeObject(t, named, pages, where)) }
     case 'law':
       return { verb: t('thinking.work.verb.law'), object: target ? bindAbbreviations(target) : '' }
     case 'model':

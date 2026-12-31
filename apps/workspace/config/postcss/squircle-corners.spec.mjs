@@ -69,6 +69,6 @@ describe('squircle-corners', () => {
 
 describe('postcss.config.js', () => {
   it('runs it right after Tailwind, so it sees every radius Tailwind writes', () => {
-    expect(Object.keys(postcssConfig.plugins)).toEqual(['@tailwindcss/postcss', require.resolve('./squircle-corners.cjs')])
+    expect(Object.keys(postcssConfig.plugins).slice(0, 2)).toEqual(['@tailwindcss/postcss', require.resolve('./squircle-corners.cjs')])
   })
 })

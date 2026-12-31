@@ -28,7 +28,7 @@ export function ProjectIntakeWizardView({ controller }: { controller: ProjectInt
   const { beginning, heading } = useStepBeginning(loading ? null : currentStep)
   const { form, goToUnanswered } = useFirstUnanswered()
   const advanceRef = useRef<HTMLButtonElement>(null)
-  if (loading) return <IntakeSkeleton isEdit={isEdit} checksBeforeSaving={conflictCheckEnabled} />
+  if (loading) return <IntakeSkeleton afterPlaceholder isEdit={isEdit} checksBeforeSaving={conflictCheckEnabled} />
 
   if (error && !definition) {
     return (
@@ -143,7 +143,7 @@ export function ProjectIntakeWizardView({ controller }: { controller: ProjectInt
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="shrink-0"
+                  className="-me-2.5 shrink-0"
                   disabled={counts.answered === counts.total}
                   onClick={() => {
                     advanceRef.current?.focus({ preventScroll: true })

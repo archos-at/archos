@@ -43,6 +43,20 @@ export const docs = {
     ],
     ask: 'Do we have a template for the site report in the office library?',
   },
+  office_server: {
+    summary: 'Find and read documents that are on your office server, without uploading them.',
+    when: [
+      'The project’s correspondence has been on the server for years, and you are looking for a promise in it.',
+      'You need the structural plan in the project, but not the whole folder.',
+      'Someone asks what an official decision says, and it lies only on the server.',
+    ],
+    steps: [
+      'An administrator connects the office server under Organization and assigns the folder to the project.',
+      'Open [[nav.sections.files]] in the project. The project’s folders are under [[fileServer.place.heading]].',
+      'Open a file you need in the project, or tick several. Then choose [[fileServer.place.keep]].',
+    ],
+    ask: 'Search the office server for what was agreed about the load capacity of the floors.',
+  },
   personal_shelf: {
     summary: 'File your own documents that only you can see.',
     when: [
@@ -282,6 +296,7 @@ export const docs = {
     steps: [
       'Choose [[files.actions.download]] in a file’s menu.',
       'For Word and similar files the menu also offers [[files.actions.downloadPdf]].',
+      '[[files.actions.print]] sends a drawing straight to the printer; with the file open, Ctrl+P does the same.',
       'Select several files and choose [[files.zipDownload.action]].',
     ],
   },

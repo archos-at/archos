@@ -13,6 +13,7 @@ vi.mock('@/lib/annotations/project-repository', () => ({ countProjectAnnotations
 vi.mock('@/lib/project-issues/repository', () => ({ countProjectIssues: handedOver }))
 vi.mock('@/lib/documents/repository', () => ({ listProjectDocumentsAddedSince: listed }))
 vi.mock('@/lib/documents/revision-links-loader', () => ({ loadRevisionLinks: links }))
+vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: async () => 'Europe/Vienna' }))
 vi.mock('./overview-reader', () => ({ projectOverviewReader: async () => SEES }))
 
 import { projectShelf } from '@/lib/documents/shelf'
@@ -76,14 +77,21 @@ describe('what is new and open for the person who opens a project', () => {
   test('the points are this person’s own open ones, on documents they may see', async () => {
     counted.mockResolvedValue(2)
     expect((await getProjectStanding(session, 'p1')).yourPoints).toBe(2)
-    expect(counted).toHaveBeenCalledWith('org-1', [projectShelf('p1')], { ...SEES, statuses: ['open'], assigneeUserId: 'me' })
+    expect(counted).toHaveBeenCalledWith('org-1', [projectShelf('p1')], { ...SEES, statuses: ['open'], assigneeUserId: 'me', due: null })
   })
 
   test('answers handed over to this person count beside the points on documents', async () => {
     counted.mockResolvedValue(2)
     handedOver.mockResolvedValue(3)
     expect((await getProjectStanding(session, 'p1')).yourPoints).toBe(5)
-    expect(handedOver).toHaveBeenCalledWith('org-1', ['p1'], { assigneeUserId: 'me' })
+    expect(handedOver).toHaveBeenCalledWith('org-1', ['p1'], { assigneeUserId: 'me', due: null })
+  })
+
+  test('overdue are the ones whose date is before the office’s today, not the server’s', async () => {
+    counted.mockImplementation(async (_org, _shelves, { due }) => (due ? 1 : 2))
+    handedOver.mockImplementation(async (_org, _projects, { due }) => (due ? 1 : 3))
+    expect(await getProjectStanding(session, 'p1', new Date('2026-12-30T23:30:00Z'))).toMatchObject({ yourPoints: 5, yourOverduePoints: 2 })
+    expect(handedOver).toHaveBeenCalledWith('org-1', ['p1'], { assigneeUserId: 'me', due: { before: '2026-12-31' } })
   })
 
   test('nobody without access to the project reads it', async () => {

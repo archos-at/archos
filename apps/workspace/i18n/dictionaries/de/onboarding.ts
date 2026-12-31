@@ -19,7 +19,7 @@ export const onboarding: typeof en.onboarding = {
     signedIn: 'Sie sind angemeldet.',
   },
   errors: {
-    createFailed: 'Organisation konnte nicht erstellt werden.',
+    createFailed: 'Organisation konnte nicht erstellt werden. Bitte versuchen Sie es erneut.',
     selfServeDisabled: 'Das Erstellen neuer Organisationen ist auf dieser Plattform deaktiviert. Bitten Sie Ihren Administrator um eine Einladung.',
     generic: 'Etwas ist schiefgelaufen.',
     title: 'Organisationseinrichtung fehlgeschlagen',
@@ -71,7 +71,7 @@ export const onboarding: typeof en.onboarding = {
   success: {
     title: 'Organisation erstellt',
     description: '{name} ist bereit, und Sie sind ihr Administrator.',
-    redirecting: 'Ihr Arbeitsbereich wird geöffnet…',
+    redirecting: 'Ihr Arbeitsbereich wird geöffnet …',
   },
   tour: {
     progress: '{current} von {total}',
@@ -132,7 +132,7 @@ export const onboarding: typeof en.onboarding = {
       },
       projectWelcome: {
         title: 'Ihr Projekt ist eingerichtet',
-        body: '{productName} kennt jetzt die Eckdaten dieses Gebäudes. Hier findet die Arbeit statt.',
+        body: '{productName} kennt jetzt den Steckbrief dieses Gebäudes. Hier findet die Arbeit statt.',
       },
       projectWelcomeJoined: {
         title: 'In einem Projekt',
@@ -168,11 +168,11 @@ export const onboarding: typeof en.onboarding = {
       },
       projectSettings: {
         title: 'Projekte wechseln, Projekt einstellen',
-        body: 'Der Projektname öffnet die Liste Ihrer Projekte. Das Zahnrad neben einem Projekt führt zu seinen Einstellungen: Beteiligte einladen, Eckdaten anpassen.',
+        body: 'Der Projektname öffnet die Liste Ihrer Projekte. Das Zahnrad neben einem Projekt führt zu seinen Einstellungen: Beteiligte einladen, Steckbrief anpassen.',
       },
       projectSettingsPhone: {
-        title: 'Beteiligte und Eckdaten',
-        body: 'Im Menü unter „Projekteinstellungen“ sehen Sie, wo dieses Projekt steht. Dort laden Sie Beteiligte ein und passen die Eckdaten an.',
+        title: 'Beteiligte und Steckbrief',
+        body: 'Im Menü unter „Projekteinstellungen“ sehen Sie, wo dieses Projekt steht. Dort laden Sie Beteiligte ein und passen den Steckbrief an.',
       },
     },
   },

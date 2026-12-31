@@ -13,11 +13,13 @@ import { projects } from '@/lib/db/schema/projects'
 
 export type NewAccessLogEntry = Omit<NewDocumentAccessLogRow, 'id' | 'occurredAt'>
 
-export async function insertAccessLogEntry(entry: NewAccessLogEntry): Promise<void> {
+export const insertAccessLogEntry = (entry: NewAccessLogEntry): Promise<void> => insertAccessLogEntries(entry, [entry])
+
+/** Several files one person was handed at once. */
+export async function insertAccessLogEntries(who: Pick<NewAccessLogEntry, 'organizationId' | 'userId'>, entries: readonly Omit<NewAccessLogEntry, 'organizationId' | 'userId'>[]): Promise<void> {
+  const { organizationId, userId } = who
   const db = getDb()
-  await withTenant({ organizationId: entry.organizationId, userId: entry.userId }, () =>
-    db.insert(documentAccessLog).values(entry)
-  )
+  await withTenant({ organizationId, userId }, () => db.insert(documentAccessLog).values(entries.map((entry) => ({ ...entry, organizationId, userId }))))
 }
 
 export interface AccessLogFilter {
@@ -72,12 +74,14 @@ export interface AccessLogRow {
   projectId: string | null
   projectName: string | null
   projectStatus: ProjectStatus | null
-  documentId: string
+  documentId: string | null
   documentName: string
   versionId: string | null
   folderId: string | null
   folderPath: string | null
   ownList: boolean
+  serverName: string | null
+  serverPath: string | null
 }
 
 function likePattern(text: string): string {
@@ -124,6 +128,8 @@ export async function listAccessLog(
         folderId: documentAccessLog.folderId,
         folderPath: projectFolders.path,
         ownList: documentAccessLog.ownList,
+        serverName: documentAccessLog.serverName,
+        serverPath: documentAccessLog.serverPath,
       })
       .from(documentAccessLog)
       .leftJoin(
@@ -154,5 +160,7 @@ export async function listAccessLog(
     folderId: row.folderId,
     folderPath: row.folderPath,
     ownList: row.ownList,
+    serverName: row.serverName,
+    serverPath: row.serverPath,
   }))
 }

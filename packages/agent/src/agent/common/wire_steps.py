@@ -90,6 +90,7 @@ class ToolStep(_StepBase):
             "chat",
             "law",
             "decisions",
+            "server",
             "estate",
             "results",
             "history",
@@ -170,7 +171,7 @@ class ActionStep(_StepBase):
     )
     pages: str | None = Field(default=None, max_length=40, description="Pages or Punkt served: '2-3', 'Pkt. 3.5'.")
     shelf: str | None = Field(default=None, max_length=40, description="Which shelf: project, office, base, web.")
-    mount: Literal["project", "office", "personal", "chat", "law", "decisions", "estate"] | None = Field(
+    mount: Literal["project", "office", "personal", "chat", "law", "decisions", "server", "estate"] | None = Field(
         default=None,
         description=(
             "The place a path-based call reached (ADR-0133), `estate` for every place the person may see. "

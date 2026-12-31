@@ -38,6 +38,7 @@ export const FEATURE_FLAGS = {
   reviewInvites: 'review-invites',
   reviewMeetings: 'review-meetings',
   cadConnector: 'cad-connector',
+  fileServer: 'file-server',
   connectors: 'connectors',
   decisionLog: 'decision-log',
   projectSetupWindow: 'project-setup-window',
@@ -68,6 +69,7 @@ export const FLAG_KINDS: Readonly<Record<KnownFeatureFlag, 'entitlement' | 'roll
   'inbound-mail': 'entitlement',
   'site-resolution': 'rollout',
   'cad-connector': 'rollout',
+  'file-server': 'rollout',
   'source-monitors': 'entitlement',
   'office-standards': 'entitlement',
   'review-invites': 'entitlement',
@@ -138,6 +140,10 @@ export function isReviewMeetingsEnabled(session: Pick<UserSession, 'featureFlags
 
 export function isCadConnectorEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
   return isFeatureEnabled(session, FEATURE_FLAGS.cadConnector)
+}
+
+export function isFileServerEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
+  return isFeatureEnabled(session, FEATURE_FLAGS.fileServer)
 }
 
 export function isConnectorsEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {

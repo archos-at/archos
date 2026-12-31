@@ -9,6 +9,7 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { intakeReadingStepCopy } from '@/i18n/namespaces/intake-reading-step'
 import { cn } from '@/lib/utils'
+import { useArrivesOnChange } from '../../hooks/use-arrives-on-change'
 import { usePressed } from '../../hooks/use-pressed'
 import { ASIDE_ACTION_CLASS, PRIMARY_ACTION_CLASS, StepFooter } from '../setup-frame'
 import { foundValues, useArrivalOrder } from '../reading/found-values'
@@ -66,6 +67,8 @@ export function ReadingStep({
   const tools: DocumentTools = {
     reread: canDecide && phase === 'ready' ? { busy, onReread } : undefined,
   }
+  const summary = readingOver(phase) ? view.summary : null
+  const summaryArrives = useArrivesOnChange(String(Boolean(summary)))
   const feedHeading = shown.some((value) => value.fresh)
     ? t('found.fresh')
     : readingOver(phase)
@@ -74,8 +77,12 @@ export function ReadingStep({
 
   return (
     <div data-testid="setup-step-reading" data-phase={phase}>
-      <h1 className={cn(PAGE_TITLE_CLASS, 'lg:pr-10')}>{t(`heading.${phase}`)}</h1>
-      <p className="text-muted-foreground mt-1.5 text-pretty text-sm">{t(`lead.${phase}`)}</p>
+      <h1 className={cn(PAGE_TITLE_CLASS, 'lg:pr-10')}>
+        {t(`heading.${phase}`)}
+      </h1>
+      <p className="text-muted-foreground mt-1.5 text-pretty text-sm">
+        {t(`lead.${phase}`)}
+      </p>
 
       <div className="mt-6 grid items-start gap-7 md:grid-cols-[minmax(0,1fr)_minmax(0,1.85fr)] md:gap-6">
         <div className="space-y-6">
@@ -101,10 +108,10 @@ export function ReadingStep({
           {shown.length > 0 && (
             <FoundValuesFeed values={shown} heading={feedHeading} total={values.length} onShowAll={() => onGoTo('profile')} />
           )}
-          {readingOver(phase) && view.summary && (
-            <section aria-labelledby="reading-summary" data-testid="reading-summary">
+          {summary && (
+            <section aria-labelledby="reading-summary" className={summaryArrives} data-testid="reading-summary">
               <SectionLabel as="h2" id="reading-summary">{t('summary.heading')}</SectionLabel>
-              <p className="mt-2 max-w-prose whitespace-pre-line text-sm leading-relaxed">{view.summary}</p>
+              <p className="mt-2 max-w-prose whitespace-pre-line text-sm leading-relaxed">{summary}</p>
             </section>
           )}
         </div>

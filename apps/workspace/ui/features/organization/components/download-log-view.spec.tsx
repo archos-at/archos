@@ -62,8 +62,18 @@ describe('DownloadLogView', () => {
     stubApi(() => page([entry(1, { projectStatus: 'closed' }), entry(2, { projectStatus: 'active', projectName: 'Lände 3' })]))
     render(<DownloadLogView people={PEOPLE} />)
 
-    expect(await screen.findByText('Wohnbau Nord · closed')).toBeInTheDocument()
+    const table = within(await screen.findByRole('table'))
+    expect(table.getByText('Wohnbau Nord · closed')).toBeInTheDocument()
     expect(screen.queryByText('Lände 3 · closed')).not.toBeInTheDocument()
+  })
+
+  it('says of a file on the office’s server which server and which way', async () => {
+    stubApi(() => page([entry(1, { documentId: null, folderId: null, folderPath: null, serverName: 'SRV-BUERO', serverPath: 'Projekte/2024_017/Plan 1.pdf' })]))
+    render(<DownloadLogView people={PEOPLE} />)
+
+    const where = 'Wohnbau Nord · SRV-BUERO: Projekte/2024_017/Plan 1.pdf'
+    expect(within(await screen.findByRole('table')).getByText(where)).toBeInTheDocument()
+    expect(within(screen.getByTestId('download-log-cards')).getByText(where)).toBeInTheDocument()
   })
 
   it('lists who, what, which document and where, and flags a folder with its own list', async () => {
@@ -105,6 +115,23 @@ describe('DownloadLogView', () => {
     expect(within(rows[2]).getByTestId('download-log-name-withheld')).toHaveTextContent('Name withheld')
     expect(within(rows[2]).getByText(/Wohnbau Nord · a folder you may not read/)).toBeInTheDocument()
     expect(within(rows[2]).queryByText(/Folder no longer exists/)).toBeNull()
+  })
+
+  it('gives a phone one card per entry, and keeps the table for wider screens', async () => {
+    stubApi(() => page([entry(1, { ownList: true }), entry(2, { documentName: null, nameWithheld: true })]))
+    render(<DownloadLogView people={PEOPLE} />)
+
+    const cards = within(await screen.findByTestId('download-log-cards'))
+    const [first, second] = cards.getAllByRole('listitem')
+    expect(within(first).getByText('Plan 1.pdf')).toBeInTheDocument()
+    expect(within(first).getByText('Anna Weber (anna@buero.at)')).toBeInTheDocument()
+    expect(within(first).getByText('Download')).toBeInTheDocument()
+    expect(within(first).getByText(/Wohnbau Nord · Pläne/)).toBeInTheDocument()
+    expect(within(first).getByText('Own access list')).toBeInTheDocument()
+    expect(first.querySelector('time')).toHaveAttribute('dateTime', '2026-10-01T10:00:00.000Z')
+    expect(within(second).getByTestId('download-log-name-withheld')).toBeInTheDocument()
+    expect(screen.getByTestId('download-log-cards')).toHaveClass('sm:hidden')
+    expect(screen.getByRole('table').closest('.max-sm\\:hidden')).not.toBeNull()
   })
 
   it('sends the typed filters, with the first page again', async () => {

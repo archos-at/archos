@@ -21,13 +21,13 @@ export function DiagramFilingControls({ filing, className }: { filing: DiagramFi
 
   return (
     <span className={cn('inline-flex flex-wrap items-center gap-x-3', className)} data-testid="diagram-filing">
-      {state.kind === 'filing' ? <span>{t('file.pending')}</span> : null}
+      {state.kind === 'filing' ? <span className="animate-text-lands">{t('file.pending')}</span> : null}
       {/* What landed, in words, before any action: „das PDF fehlt" is the fact,
           and the controls after it are what to do about it. A partial filing
           says the smaller true thing rather than „abgelegt". */}
-      {state.kind === 'filed' ? <span>{t('file.done')}</span> : null}
-      {state.kind === 'partial' ? <span>{t('file.partial')}</span> : null}
-      {state.kind === 'failed' ? <span className="text-destructive">{state.message}</span> : null}
+      {state.kind === 'filed' ? <span className="animate-text-lands">{t('file.done')}</span> : null}
+      {state.kind === 'partial' ? <span className="animate-text-lands">{t('file.partial')}</span> : null}
+      {state.kind === 'failed' ? <span className="animate-text-lands text-destructive">{state.message}</span> : null}
       {href && documentId ? (
         <a
           href={href}

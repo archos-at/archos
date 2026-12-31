@@ -145,7 +145,7 @@ export function ManifestationText({ requestId, countryId, recordId, text, canAtt
                 aria-label={t('countryKnowledge.text.urlLabel')}
                 required
               />
-              <Button type="submit" size="sm" disabled={busy || !sourceId.trim() || !url.trim()} data-testid="manifestation-text-url-fetch">
+              <Button type="submit" size="field" disabled={busy || !sourceId.trim() || !url.trim()} data-testid="manifestation-text-url-fetch">
                 {t('countryKnowledge.text.fetch')}
               </Button>
             </form>

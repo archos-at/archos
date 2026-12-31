@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import Image from 'next/image'
 import { ExternalLink, MoreHorizontal, Search, X } from 'lucide-react'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
@@ -21,6 +21,8 @@ import {
   useDocumentFrameWide,
 } from '@/components/ui/document-frame'
 import { InsetStage } from '@/components/ui/inset-stage'
+import { FittedName } from '@/components/ui/fitted-name'
+import { DesktopLayoutOnly, MobileLayoutOnly } from '@/components/ui/layout-only'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { useBackCloses } from '@/hooks/use-back-closes'
 import { useIsMobile } from '@/hooks/use-is-mobile'
@@ -59,10 +61,12 @@ export interface PdfViewerDialogProps {
   children?: ReactNode
   aside?: ReactNode | ((frame: { wide: boolean }) => ReactNode)
   returnFocusTo?: HTMLElement | null
+  onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
+  /** A picture the browser could not load. A PDF says so itself. */
+  onImageError?: () => void
 }
 
-/** A file read by name or address, in the frame, header and bar of the one document view (ADR-0218). */
-export function PdfViewerDialog({ open, onOpenChange, fileName, page, title, src: srcOverride, isImage, picture, highlight, highlightColor, regions, zoomToRegion, pageOverlay, quoteFormat, onFindSimilar, headerChip, headerActions, menu = [], description, toolbarLead, children, aside, returnFocusTo }: PdfViewerDialogProps) {
+export function PdfViewerDialog({ open, onOpenChange, fileName, page, title, src: srcOverride, isImage, picture, highlight, highlightColor, regions, zoomToRegion, pageOverlay, quoteFormat, onFindSimilar, headerChip, headerActions, menu = [], description, toolbarLead, children, aside, returnFocusTo, onKeyDown, onImageError }: PdfViewerDialogProps) {
   const t = useTranslations(knowledgeCopy)
   const tCommon = useTranslations(commonCopy)
   const root = useRef<HTMLDivElement | null>(null)
@@ -109,14 +113,19 @@ export function PdfViewerDialog({ open, onOpenChange, fileName, page, title, src
           returnFocusTo.focus()
         }}
         className={DOCUMENT_DIALOG_FRAME}
+        onKeyDown={onKeyDown}
       >
         <div ref={root} className={DOCUMENT_FRAME_ROOT}>
           <DocumentHeader testId="pdf-viewer-header">
             <div className="flex min-w-20 flex-1 items-center gap-1.5 @max-sm:min-w-12">
-              {/* Cut in the middle, so an edition or a revision at the end of
-                  the name (`…_Ausgabe_2023.pdf`) survives the narrow header. */}
-              <DialogTitle className={cn(DOCUMENT_HEADER_NAME, 'flex leading-normal')}>
-                <MiddleTruncate text={name} />
+              {/* Cut in the middle, so an edition or a revision at the end of the name survives; a phone gives it two lines. */}
+              <DialogTitle className={cn(DOCUMENT_HEADER_NAME, 'flex leading-normal phone:flex-1 phone:leading-[1.2]')}>
+                <MobileLayoutOnly as="span">
+                  <FittedName text={name} lines={2} className="w-full" />
+                </MobileLayoutOnly>
+                <DesktopLayoutOnly as="span">
+                  <MiddleTruncate text={name} />
+                </DesktopLayoutOnly>
               </DialogTitle>
               {headerChip && <span className="flex shrink-0 @max-md:hidden">{headerChip}</span>}
             </div>
@@ -167,6 +176,7 @@ export function PdfViewerDialog({ open, onOpenChange, fileName, page, title, src
                       height={0}
                       sizes="95vw"
                       unoptimized
+                      onError={onImageError}
                       className="block h-auto w-auto max-w-full"
                     />
                     {regions?.length ? <RegionMarks regions={regions} color={highlightColor} /> : null}

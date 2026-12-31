@@ -1,7 +1,9 @@
 'use client'
 
 import { useRef, type JSX, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { X } from 'lucide-react'
+import { Copy, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { ReceiptGlyph } from '@/components/motion/swap'
 import { MeasureEnd, MeasureLabel, MeasureLine } from '@/components/ui/measure-mark'
 import {
   labelAnchor,
@@ -13,13 +15,16 @@ import {
 } from '@/components/ui/measure-mark-recipe'
 import { useModifierLabel } from '@/components/shell/shortcut-keys'
 import { useLocale, useTranslations } from '@/i18n'
+import { commonCopy } from '@/i18n/namespaces/common'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { useTransientFlag } from '@/hooks/use-transient-flag'
 import { isKeptMeasure, type PagePoint } from '@/lib/annotations/measure-shapes'
 import { isLive, type AnnotationView } from '@/lib/annotations/types'
 import { cn } from '@/lib/utils'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import type { PageSize } from '../../../hooks/use-sheet-tape'
 import { px, share } from '../../../lib/sheet-pointing'
+import { focusPages } from '../../../lib/step-key'
 import { DetectedRoomsLayer } from './detected-rooms-layer'
 import { formatOnSheet, formatProvisional, formatRounded } from '../../../lib/tape-format'
 import { spreadLabels } from './label-spread'
@@ -172,6 +177,16 @@ function MeasuredChip({
   onDiscard: () => void
 }): JSX.Element {
   const t = useTranslations(filesCopy)
+  const tCommon = useTranslations(commonCopy)
+  const [copied, raiseCopied] = useTransientFlag()
+  const copy = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(value)
+      raiseCopied()
+    } catch {
+      toast.error(tCommon('copyableValue.failed'))
+    }
+  }
   return (
     <div
       role="group"
@@ -185,6 +200,18 @@ function MeasuredChip({
       style={{ left: x, top: y }}
     >
       <span className="px-2 py-1 font-semibold whitespace-nowrap tabular-nums pointer-coarse:flex pointer-coarse:items-center">{value}</span>
+      <button
+        type="button"
+        aria-label={copied ? tCommon('copyableValue.copied') : tCommon('copyableValue.copy', { value })}
+        data-attr="measure-copy"
+        data-testid="measure-copy"
+        className={CHIP_PART}
+        onClick={alone(() => void copy())}
+      >
+        <ReceiptGlyph done={copied} checkClassName="size-3.5">
+          <Copy className="size-3.5" aria-hidden />
+        </ReceiptGlyph>
+      </button>
       {onNote && (
         <button
           type="button"
@@ -271,7 +298,7 @@ export function MeasureLayer({
   const unscaled = tape.unscaled(page) && tape.mode === 'room'
   const keptLabels = spreadLabels(
     labelled && lead.length >= 2
-      ? [{ x: lx, y: ly, text: engineValue ? `${labelled} ${t('review.measure.asNote')} ×` : labelled }]
+      ? [{ x: lx, y: ly, text: engineValue ? `${labelled} ⧉ ${t('review.measure.asNote')} ×` : labelled }]
       : [],
     kept.map((annotation) => {
       const points = px(annotation.points ?? [], size)
@@ -281,6 +308,7 @@ export function MeasureLayer({
     size.width
   )
   const onDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    focusPages(event.currentTarget)
     const at = share(event.currentTarget, event)
     const fresh = tape.points.length === 0 || tape.phase !== 'placing'
     press.current =

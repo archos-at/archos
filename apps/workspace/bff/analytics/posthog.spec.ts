@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { CapturedNetworkRequest } from 'posthog-js'
+import { connectServerHref } from '@/shared/navigation/connect-server-href'
 import { SERVICE_HEADERS } from '../proxy/ws-upgrade-headers.js'
 import {
   DISABLED_POSTHOG_CONFIG,
@@ -160,6 +161,13 @@ describe('session replay privacy options', () => {
     expect(buildSessionRecordingOptions(1).maskAttributeFn?.('class', 'flex')).toBe('flex')
   })
 
+  test('a recorded attribute loses the code of a link', () => {
+    const href = connectServerHref('https://app.example', '7K3QD-M9XTB-4RWHZ-P2VCE')
+    for (const attribute of ['href', 'action', 'value']) {
+      expect(buildSessionRecordingOptions(1).maskAttributeFn?.(attribute, href)).toBe('https://app.example/connect-server')
+    }
+  })
+
   test('keeps timing, drops the query and the bodies of a successful request', () => {
     const masked = maskReplayNetworkRequest(request({ name: '/api/images/abc?sig=deadbeef', method: 'GET' }))
 
@@ -264,6 +272,10 @@ describe('posthog init options', () => {
     expect(options.custom_personal_data_properties).toEqual(['sig', 'token', 'secret', 'key', 'code', 'state'])
   })
 
+  test('the SDK never records the part of an address that no server is sent', () => {
+    expect(buildPosthogInitOptions(enabledConfig).disable_capture_url_hashes).toBe(true)
+  })
+
   test('autocapture keeps element text and attributes; the secrets are handled by exception', () => {
     const options = buildPosthogInitOptions(enabledConfig)
     expect(options.mask_all_text).toBe(false)
@@ -341,6 +353,25 @@ describe('scrubEvent (before_send)', () => {
     })
   })
 
+  test('an event in a chat carries no page title, because the tab names what the person asked', () => {
+    const titles = { $title: 'Fluchtweg im Hof · Chat', title: 'Fluchtweg im Hof · Chat' }
+    for (const $pathname of ['/app/projects/p1/chat', '/app/personal/chat', '/app/chat']) {
+      expect(scrubEvent(capture({ ...titles, $pathname }))?.properties).toEqual({ $pathname })
+    }
+    expect(scrubEvent(capture({ ...titles, $pathname: '/app/projects' }))?.properties).toMatchObject(titles)
+  })
+
+  test('the code of a link is in no key and no value of an event', () => {
+    const href = connectServerHref('https://app.example', '7K3QD-M9XTB-4RWHZ-P2VCE')
+    const scrubbed = scrubEvent({
+      ...capture({ $heatmap_data: { [href]: [{ x: 1, y: 2 }] }, $current_url: href, $prev_pageview_url: href, nested: [{ [href]: { [href]: href } }] }, '$$heatmap'),
+      $set: { [href]: href },
+      $set_once: { $initial_current_url: href },
+    } as NonNullable<Parameters<typeof scrubEvent>[0]>)
+    expect(JSON.stringify(scrubbed)).not.toMatch(/7K3QD|code/)
+    expect(scrubbed?.properties.$heatmap_data).toEqual({ 'https://app.example/connect-server': [{ x: 1, y: 2 }] })
+  })
+
   test('drops an unhandled rejection that is only a redirect() (Error: NEXT_REDIRECT)', () => {
     expect(scrubEvent(capture({ $exception_list: [{ type: 'Error', value: 'NEXT_REDIRECT' }] }, '$exception'))).toBeNull()
     expect(scrubEvent(capture({ $exception_list: [{ type: 'Error', value: 'boom' }] }, '$exception'))).not.toBeNull()
@@ -412,6 +443,19 @@ describe('posthog enabled path', () => {
       disable_session_recording: true,
     })
     expect(mod.isPosthogEnabled()).toBe(true)
+  })
+
+  test.each(['', '/'])('does not start at all on the page of a link, which is for somebody without an account, with "%s" at its end', async (end) => {
+    window.history.replaceState(null, '', connectServerHref('', '7K3QD-M9XTB-4RWHZ-P2VCE').replace('#', `${end}#`))
+    try {
+      const mod = await load()
+      mod.capturePosthog('project_created')
+      mod.identifyPosthog('user_01')
+      expect(mod.isPosthogEnabled()).toBe(false)
+      for (const [name, call] of Object.entries(sdk)) expect(call, name).not.toHaveBeenCalled()
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
   })
 
   test('context is registered as non-personal super properties and the office joins the organization group', async () => {

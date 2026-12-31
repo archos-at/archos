@@ -147,3 +147,44 @@ def test_an_address_the_cut_went_through_is_not_handed_on() -> None:
 )
 def test_an_address_that_is_not_public_or_carries_a_key_is_not_handed_on(url: str) -> None:
     assert links_in(json.dumps({"url": url})) == []
+
+
+FILE = "https://office.example.org/app/projects/p1/files/server/Pl%C3%A4ne/S-101%20D.pdf?page=1"
+KEPT = "https://office.example.org/app/projects/p1/files?doc=d1&page=3"
+
+
+def shown_files(text: str, *urls: str) -> str:
+    links = HandedLinks()
+    links.add_files(urls)
+    return sanitize_report(text, links).sanitized_report
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        FILE,
+        FILE.replace("page=1", "page=4"),
+        FILE + "&highlight=Grenzmauer%20zu%20Gst.",
+        KEPT + "&highlight=1%2C80%20m",
+        FILE.removesuffix("?page=1"),
+    ],
+)
+def test_a_file_that_was_read_is_opened_at_any_page_and_wording(written: str) -> None:
+    assert shown_files(f"Laut [Plan D]({written}) gilt es.", FILE, KEPT) == f"Laut [Plan D]({written}) gilt es."
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        FILE + "&data=secret",
+        FILE.replace("page=1", "page=secret"),
+        FILE + "&highlight=a&highlight=b",
+        FILE + "&highlight=" + "a" * 301,
+        FILE + "#secret",
+        FILE.replace("S-101", "S-102"),
+        FILE.replace("office.", "evil."),
+        KEPT.replace("doc=d1", "doc=d2"),
+    ],
+)
+def test_nothing_else_can_be_added_to_the_link_of_a_file(written: str) -> None:
+    assert shown_files(f"Laut [Plan D]({written}) gilt es.", FILE, KEPT) == "Laut Plan D gilt es."

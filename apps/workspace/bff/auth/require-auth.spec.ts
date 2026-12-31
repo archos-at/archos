@@ -108,4 +108,14 @@ describe('withPageSession', () => {
       })
     ).rejects.toBeInstanceOf(NotFoundSignal)
   })
+
+  it('answers an address whose id is not a uuid with the 404 page too', async () => {
+    const refused = new Error('Failed query', { cause: new Error('invalid input syntax for type uuid: "abc"') })
+
+    await expect(
+      withPageSession(async () => {
+        throw refused
+      })
+    ).rejects.toBeInstanceOf(NotFoundSignal)
+  })
 })

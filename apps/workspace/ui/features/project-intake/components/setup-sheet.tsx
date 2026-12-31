@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { LoadError } from '@/components/ui/load-error'
 import { PageSheet } from '@/components/ui/page-sheet'
 import { useTranslations } from '@/i18n'
+import { commonCopy } from '@/i18n/namespaces/common'
 import { intakeShellCopy } from '@/i18n/namespaces/intake-shell'
 import { RequestError } from '@/lib/api/json-client'
 import { createProjectIntakeClient, type ProjectIntakeClient } from '@/lib/project-intake/client'
@@ -113,7 +114,7 @@ function SetupSheetHost({
   }
   if (loaded.kind === 'idle') return null
   return (
-    <SetupSheetFrame open={open} title={title} onClose={close}>
+    <SetupSheetFrame open={open} title={title} onClose={close} titled>
       {loaded.kind === 'none' ? (
         <NoIntakeSetup projectId={projectId} />
       ) : (
@@ -129,14 +130,18 @@ function SetupSheetFrame({
   open,
   title,
   onClose,
+  titled = false,
   children,
 }: {
   open: boolean
   title: string
   onClose: () => void
+  /** The setup's own steps carry a head; without them the sheet needs its title and its close button. */
+  titled?: boolean
   children: ReactNode
 }): JSX.Element {
   const tShell = useTranslations(intakeShellCopy)
+  const tCommon = useTranslations(commonCopy)
   return (
     <PageSheet
       open={open}
@@ -144,8 +149,8 @@ function SetupSheetFrame({
         if (!next) onClose()
       }}
       title={title}
-      closeLabel={tShell('head.later')}
-      headerless
+      closeLabel={titled ? tCommon('actions.close') : tShell('head.later')}
+      headerless={!titled}
       presentation="window"
       bodyClassName="flex flex-col"
     >

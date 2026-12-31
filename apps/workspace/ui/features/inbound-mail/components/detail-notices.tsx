@@ -1,7 +1,8 @@
 'use client'
 
+import { useHeightGlide } from '@/components/motion/height-glide'
 import type { JSX } from 'react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ArchiveRestore, ChevronDown, X, type LucideIcon } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { BusyButton } from '@/components/ui/busy-button'
@@ -28,10 +29,12 @@ export interface Notice {
 export function DetailNotices({ notices }: { notices: Notice[] }): JSX.Element | null {
   const t = useTranslations(inboundMailCopy)
   const [open, setOpen] = useState(false)
+  const frame = useRef<HTMLDivElement>(null)
+  useHeightGlide(frame, open)
   if (notices.length === 0) return null
   if (notices.length === 1 || open) {
     return (
-      <div className="flex flex-col gap-2" data-testid="detail-notices" data-folded="false">
+      <div ref={frame} className="flex flex-col gap-2" data-testid="detail-notices" data-folded="false">
         {notices.map((notice) => (
           <NoticeAlert key={notice.key} notice={notice} />
         ))}
@@ -47,7 +50,7 @@ export function DetailNotices({ notices }: { notices: Notice[] }): JSX.Element |
   const [first] = notices
   const Icon = first.icon
   return (
-    <div data-testid="detail-notices" data-folded="true">
+    <div ref={frame} data-testid="detail-notices" data-folded="true">
       <button
         type="button"
         aria-expanded={false}
@@ -74,10 +77,8 @@ export function RestorablePanel({ parts, restoring, onRestore }: { parts: readon
   const { locale } = useLocale()
   const ended = parts.filter((part) => part.state === 'dismissed' || part.state === 'expired')
   const until = parts.map((part) => part.restorableUntil).find((date): date is string => !!date)
-  if (ended.length === 0 || !until) return null
   const expired = ended.some((part) => part.state === 'expired')
-  const date = formatDate(until, locale)
-  return (
+  const panel = (date: string): JSX.Element => (
     <QuietPanel className="sm:flex-row sm:items-center sm:justify-between" data-testid="detail-restorable">
       <p className="text-sm">
         {/* A mail of which something was filed was not thrown away: say how many parts were, not „Verworfen“. */}
@@ -99,6 +100,7 @@ export function RestorablePanel({ parts, restoring, onRestore }: { parts: readon
       </BusyButton>
     </QuietPanel>
   )
+  return ended.length > 0 && until ? panel(formatDate(until, locale)) : null
 }
 
 function NoticeAlert({ notice }: { notice: Notice }): JSX.Element {

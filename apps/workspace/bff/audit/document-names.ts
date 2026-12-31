@@ -10,12 +10,17 @@ export const DOCUMENT_NAME_ACTIONS = [
   'document.unarchived',
   'document.generated',
   'document.renamed',
+  'file_server.save_started',
+  'file_server.save_ended',
 ] as const satisfies readonly AuditAction[]
 export type DocumentNameAction = (typeof DOCUMENT_NAME_ACTIONS)[number]
 
 export const UNRESTRICTED_NAME_ACTIONS: Partial<Record<AuditAction, string>> = {
   'org.created': 'an organization name; nothing above a folder is restricted',
   'cad.device.ended': 'the network name of a computer; it is filed nowhere',
+  'file_server.connected': 'the network name of the office’s server; it is filed nowhere',
+  'file_server.disconnected': 'the network name of the office’s server; it is filed nowhere',
+  'file_server.removed': 'the network name of the office’s server; it is filed nowhere',
   'project.created': 'a project name; projects are not folder-restricted',
   'project.deleted': 'a project name; projects are not folder-restricted',
   'project.closed': 'a project name; projects are not folder-restricted',

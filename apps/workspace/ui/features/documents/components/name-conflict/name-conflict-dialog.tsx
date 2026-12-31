@@ -54,15 +54,17 @@ function QuestionBody({
   )
   const rows = question.rows.map((row) => ({ ...row, choice: choices.get(row.key) ?? row.choice }))
   const { operation } = question
+  const plans = rows.filter(({ samePlan }) => samePlan).length
+  const asked = plans === 0 ? null : plans === rows.length ? (['title', 'description'] as const) : (['mixedTitle', 'mixedDescription'] as const)
   const sending = rows.filter((row) => row.choice !== 'skip').length
 
   return (
     <>
       <DialogHeader className="px-4 pt-6 pb-4 pr-12 text-left sm:px-6">
         <DialogTitle className="leading-snug">
-          {t(`nameConflicts.dialog.${operation}Title`, { count: rows.length, folder: question.folderName })}
+          {asked ? t(`nameConflicts.samePlan.${asked[0]}`, { count: rows.length }) : t(`nameConflicts.dialog.${operation}Title`, { count: rows.length, folder: question.folderName })}
         </DialogTitle>
-        <DialogDescription>{t('nameConflicts.dialog.description')}</DialogDescription>
+        <DialogDescription>{t(asked ? `nameConflicts.samePlan.${asked[1]}` : 'nameConflicts.dialog.description')}</DialogDescription>
       </DialogHeader>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-1 pb-3 sm:px-6">
         <NameConflictList

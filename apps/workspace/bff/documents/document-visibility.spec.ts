@@ -64,6 +64,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
 
   'lib/documents/placement-repository.ts#listPlacementRows':
     "Placement moves every document whose folder's access changed into the right collection, held ones too, or a held file stays in a collection readers it should not have can search once it passes.",
+  'lib/projects/project-to-delete.ts#requireEmptyProject':
+    'Whether a project holds any document, held ones too: one that waits for review keeps the project from being deleted as empty. Yes or no, no row leaves it.',
   'lib/projects/folder-bin-repository.ts#listDocumentIdsInFolders': 'The Papierkorb moves a folder with every document in it.',
   'lib/projects/subpage-bin-repository.ts#listLivingSubpages':
     'Deleting a page takes the pages inside it along, held ones too; `lib/projects/subpage-bin.ts` asks for each whether the person may delete it. Ids only.',
@@ -89,12 +91,16 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/upload-batches/repository.ts#forgetEmptyUploadBatch': 'Takes back a batch only while no row at all names it, held ones included. No row leaves.',
   'lib/upload-batches/repository.ts#latestBatchDocumentAt':
     'The upload sweep: when the last row came into an unsealed batch, held or not. A timestamp only.',
+  'lib/file-server/newer-notices.ts#keepersNow':
+    'The sweep for newer states on file servers: only who created a recognised copy. Each then looks through their own session, which applies the reader.',
 }
 
 const AT_HOME_IN_A_PROJECT =
   "Issues of a project the service read first, or joined to it: an issue at home on a document has no project, so none of its rows is a document's fact."
 
 const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
+  'lib/file-server/kept-repository.ts#heldContents|documentVersions':
+    'Size, hash and dates of the versions of a document `getAccessibleDocument` or `findProjectDocumentsByIds` reads for this person, to compare it with the file on the office server. A row the person may not see is dropped with them.',
   'lib/project-decisions/sources-repository.ts#versionsOfStates|documentVersions':
     'Which kept version holds the state a decision was attached to, for the documents `seenSources` just found open to this person. An id, no fact.',
   'lib/documents/repository/levels.ts#lastEditOfPageOrNewestVersion|documentVersions':
@@ -333,6 +339,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/document-roles/repository.ts#findBindingsForRole': {
     makes: ['internal:identity'],
     why: "Whether a role is taken, which the unique index answers over every row; returns no held document's facts.",
+  },
+  'lib/file-server/kept-repository.ts#documentsFromNowhere': {
+    makes: ['internal:identity'],
+    why: 'Which file on the office server a document is, by name, size and hash. The match is stored on the document and nothing is returned to a person; its origin is shown only behind `getAccessibleDocument`.',
   },
   'lib/documents/repository/lookup-by-ref.ts#findDocumentAuthoredByRef': {
     makes: ['internal:identity'],

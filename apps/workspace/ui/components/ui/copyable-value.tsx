@@ -58,7 +58,7 @@ export function CopyableValue({ value, className, onCopied, children }: Copyable
           <Copy className="text-muted-foreground size-3.5" aria-hidden="true" />
         </ReceiptGlyph>
         {said && (
-          <span className="shrink-0 font-sans font-medium break-normal" aria-hidden="true">
+          <span className="animate-text-lands shrink-0 font-sans font-medium break-normal" aria-hidden="true">
             {said}
           </span>
         )}

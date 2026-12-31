@@ -1,7 +1,8 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 
-import { messageIdFromHash, useMessageAnchor } from './use-message-anchor'
+import { goToLinkedMessage, goToMessage, messageIdFromHash } from '@/shared/utils/message-link'
+import { useMessageAnchor } from './use-message-anchor'
 
 const setHash = (hash: string) => {
   window.history.replaceState(null, '', `/app/projects/p1/chat?session=s1${hash}`)
@@ -37,6 +38,45 @@ describe('messageIdFromHash', () => {
     expect(messageIdFromHash('')).toBeNull()
     expect(messageIdFromHash(null)).toBeNull()
     expect(messageIdFromHash('#message-')).toBeNull()
+  })
+})
+
+describe('goToMessage', () => {
+  test('waits for the chat being opened when the chat still shown lacks the message', () => {
+    const { result, rerender } = renderHook(
+      ({ ids, conversationId, ready }) => useMessageAnchor(ids, { conversationId, ready }).highlightedId,
+      { initialProps: { ids: ['msg_1'], conversationId: 's1', ready: true } }
+    )
+
+    act(() => goToMessage('msg_7', 's2'))
+    expect(scrollIntoView).not.toHaveBeenCalled()
+
+    rerender({ ids: [], conversationId: 's2', ready: false })
+    mountMessage('msg_7')
+    rerender({ ids: ['msg_7'], conversationId: 's2', ready: true })
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    expect(result.current).toBe('msg_7')
+  })
+})
+
+describe('goToLinkedMessage', () => {
+  test('lands on the message a link names in the chat already open', () => {
+    mountMessage('msg_7')
+    const { result } = renderHook(() => useMessageAnchor(['msg_7'], { conversationId: 's1', ready: true }).highlightedId)
+
+    act(() => goToLinkedMessage('/app/projects/p1/chat?session=s1#message-msg_7'))
+
+    expect(result.current).toBe('msg_7')
+  })
+
+  test('leaves the chat where it is for a link without a message', () => {
+    mountMessage('msg_7')
+    renderHook(() => useMessageAnchor(['msg_7'], { conversationId: 's1', ready: true }))
+
+    act(() => goToLinkedMessage('/app/projects/p1/chat?session=s1'))
+
+    expect(scrollIntoView).not.toHaveBeenCalled()
   })
 })
 

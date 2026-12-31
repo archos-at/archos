@@ -24,7 +24,7 @@ const copy: UploadFailureCopy = {
   tooLarge: (name, limit) =>
     limit === null ? t('errors.uploadTooLarge', { name }) : t('errors.uploadTooLargeLimit', { name, limit: '100 MB' }),
   empty: (name) => t('errors.validation.fileEmpty', { name }),
-  invalidType: (name, accepted) => t('errors.validation.invalidType', { name, accepted: accepted.join(', ') }),
+  invalidType: (name, accepted) => `${t('errors.validation.invalidType', { name })}: ${accepted.join(', ')}`,
 }
 
 const answer = (status: number, body: unknown): XhrUploadError =>
@@ -57,10 +57,10 @@ describe('uploadFailureSentence', () => {
     )
   })
 
-  it('names an empty file and asks for it again', () => {
+  it('names an empty file', () => {
     const error = answer(422, { code: 'FILE_EMPTY', details: { filename: 'Einreichplan.pdf' } })
     expect(uploadFailureSentence(error, copy, 'Einreichplan.pdf')).toBe(
-      '„Einreichplan.pdf“ ist leer (0 Byte). Bitte laden Sie die Datei erneut hoch.'
+      '„Einreichplan.pdf“ ist leer (0 Byte)'
     )
   })
 })

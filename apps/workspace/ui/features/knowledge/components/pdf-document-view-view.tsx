@@ -62,6 +62,7 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
     <div
       className={cn('@container flex min-h-0 min-w-0 flex-1 flex-col', REPLAY_BLOCK_CLASS, className)}
       onKeyDown={onKeyDown}
+      data-pdf-viewer=""
     >
       <InsetStage className={cn('flex min-h-0 flex-1 flex-row', bleed && 'phone:rounded-none phone:border-0')}>
         {/* A rail of one thumbnail is a 150px column that says „1". */}
@@ -80,7 +81,7 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <PageAhead isHere={isHere} bleed={bleed}>
             {!doc && (
-              <span className="animate-in fade-in-0 fill-mode-backwards inline-flex items-center gap-2 self-start text-sm text-muted-foreground delay-700 motion-reduce:animate-none">
+              <span className="animate-in fade-in-0 fill-mode-backwards inline-flex items-center gap-2 self-start text-sm text-neutral-600 delay-700 motion-reduce:animate-none">
                 <Spinner size="sm" />
                 {t('viewer.loading')}
               </span>
@@ -100,7 +101,7 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
             aria-label={title}
             aria-keyshortcuts="Plus - Control+0 Meta+0 Control+F Meta+F"
             className={cn(
-              'isolate flex min-h-0 w-full flex-1 flex-col touch-pan-x touch-pan-y overflow-auto overscroll-contain px-3 pt-4 pb-16 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset',
+              'isolate flex min-h-0 w-full flex-1 flex-col touch-pan-x touch-pan-y overflow-auto overscroll-contain px-3 pt-4 pb-16 data-panning:select-none data-panning:**:cursor-grabbing! focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset',
               bleed &&
                 'phone:pt-2 phone:pr-[max(0.25rem,env(safe-area-inset-right))] phone:pl-[max(0.25rem,env(safe-area-inset-left))]',
             )}
@@ -172,7 +173,13 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
               be found. Over the document rather than in a row above it, so the
               row never steals the document's height. */}
           {(searchOpen || passageMissing || stageHead) && (
-            <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex flex-col items-center gap-2 px-3">
+            <div
+              data-testid="pdf-stage-head"
+              className={cn(
+                'pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center gap-2 px-3',
+                stageCorner ? 'top-14 pointer-coarse:top-17' : 'top-3',
+              )}
+            >
               {!searchOpen && !passageMissing && stageHead}
               {searchOpen && (
                 <PdfSearchBar

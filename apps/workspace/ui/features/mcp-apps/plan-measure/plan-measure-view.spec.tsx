@@ -62,7 +62,7 @@ describe('PlanMeasureView', () => {
     const { asked } = shows(rooms(room('Bath', false)))
     await userEvent.click(screen.getByTestId('measured-room-show'))
     await userEvent.click(screen.getByTestId('ask-about'))
-    expect(asked[0]).toMatch(/"Bath" on page 2.*8\.0 m².*8,1 m²|"Bath" on page 2.*8\.00 m².*8,1 m²/)
+    expect(asked[0]).toMatch(/“Bath” on page 2.*8\.0 m².*8,1 m²|“Bath” on page 2.*8\.00 m².*8,1 m²/)
   })
 
   it('keeps a width as a line on the points the engine moved it to', async () => {

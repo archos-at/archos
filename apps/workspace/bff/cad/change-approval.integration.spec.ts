@@ -87,7 +87,8 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
     const { token } = await connector.enroll({ code, deviceName: 'PC-07', platform: 'windows', deviceModel: null, connectorVersion: '0.1.0', telemetry: 'on' })
     const request = new Request('https://office.test', { headers: { authorization: `Bearer ${token}` } })
     const instanceId = randomUUID()
-    const sync = async (over: Partial<CadSyncRequest> = {}) =>
+    const leaving = new AbortController()
+    const sync = async (over: Partial<CadSyncRequest> = {}, signal = new AbortController().signal) =>
       connector.sync(
         await connector.requireDevice(request),
         {
@@ -95,14 +96,13 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
           instances: [{ instanceId, projectName, projectKey: openKey, projectKind: 'solo', archicadVersion: '29', tapirVersion: '3.0.0', warning: null, modelRevision: '1', selection: { count: 0, guids: [] }, waiting: null, highlighted: false, stateHash: null }],
           ...over,
         },
-        new AbortController().signal
+        signal
       )
     await sync()
     await connection.linkModel(ANNA, projectId, openKey, { shares: true })
-    let working = true
     const loop = (async () => {
-      while (working) {
-        const { call } = await sync({ waitSeconds: 1 })
+      while (!leaving.signal.aborted) {
+        const { call } = await sync({ waitSeconds: 1 }, leaving.signal)
         if (!call) continue
         const answer = async () =>
           connector.acceptResult(await connector.requireDevice(request), call.id, program.answer(call.kind as CadCallKind, call.input as Record<string, unknown>))
@@ -113,7 +113,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
     })()
     let stopping: Promise<void> | null = null
     const stopWorking = () => {
-      working = false
+      leaving.abort()
       return (stopping ??= loop)
     }
     leaveOffice.push(stopWorking)

@@ -72,6 +72,7 @@ describe('EffortDial', () => {
     fireEvent.change(slider, { target: { value: '4' } })
 
     expect(screen.getByTestId('effort-dial-level')).toHaveTextContent('Maximum')
+    expect(screen.getByTestId('effort-dial-level').querySelector('.animate-text-lands')).toBeNull()
     expect(slider).toHaveAttribute('aria-valuetext', 'Maximum')
     expect(useEffortStore.getState().levelForSend('c1')).toBe('xhigh')
     expect(useEffortStore.getState().levelForSend('c2')).toBe('medium')

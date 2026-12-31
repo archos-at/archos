@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { useWindowDragGuard } from './file-drop-overlay'
+import { render, screen } from '@/test-utils'
+import { FileDropOverlay, useWindowDragGuard } from './file-drop-overlay'
 
 const dragEventOn = (type: string, types: string[]) => {
   const event = new Event(type, { bubbles: true, cancelable: true })
@@ -33,5 +34,13 @@ describe('useWindowDragGuard', () => {
     expect(over.defaultPrevented).toBe(false)
     expect(over.dataTransfer?.dropEffect).toBe('copy')
     expect(drop.defaultPrevented).toBe(false)
+  })
+})
+
+describe('FileDropOverlay', () => {
+  it('leaves the folders under it sharp to aim at, and keeps its words on their own ground', () => {
+    render(<FileDropOverlay show isUnsupported={false} uploadLabel="Drop here" unsupportedLabel="No" testId="drop" />)
+    expect(screen.getByTestId('drop').className).not.toContain('backdrop-blur')
+    expect(screen.getByText('Drop here').parentElement).toHaveClass('bg-sheet')
   })
 })

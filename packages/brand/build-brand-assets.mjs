@@ -286,6 +286,7 @@ const setupIcon = ico(
 write(MASTER, masterSvg)
 write(SETUP_WORDMARK, setupWordmark())
 write(resolve(setupArt, 'setup.ico'), setupIcon)
+write(resolve(repoRoot, 'apps/file-server/build/setup.ico'), setupIcon)
 for (const [file, ground, ink] of [['background', INK, PAPER], ['background-dark', PAPER, INK]])
   write(resolve(setupArt, `../../macos/art/${file}.png`), await lowerLeftOfInstaller(await png(launcher(ground, ink, RADIUS), 112)))
 for (const path of SVG_COPIES) write(path, named)

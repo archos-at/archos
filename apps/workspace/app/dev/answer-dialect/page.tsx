@@ -207,7 +207,7 @@ Gemessen vom entferntesten Aufenthaltsraum bis zum Stiegenhaus, entlang der Gang
 |---|---|---|---|
 | Planer | Brandwand an Achse C in die Einreichpläne aufnehmen | vor Einreichung | [2] |
 | Brandschutzplaner | Brandschutzkonzept auf Stand 4 bringen | vor Einreichung | [1] |
-| Bauwerber | Bruttogrundfläche im Projektprofil ergänzen | — | — |
+| Bauwerber | Bruttogrundfläche im Steckbrief ergänzen | — | — |
 :::`
 
 const NOT_REGULATED_META: AnswerMeta = {
@@ -253,6 +253,27 @@ const BLOCKS: { title: string; note: string; source: string }[] = [
 | Geländerhöhe | 1,10 m | ≥ 1,00 m | erfüllt |
 | U-Wert Dach | 0,15 W/m²K | ≤ 0,20 W/m²K | erfüllt |
 | Trittschall | 57 dB | ≥ 55 dB | erfüllt |
+:::`,
+  },
+  {
+    title: ':::check — eine Prüfung je Bauteil',
+    note: 'Eine Antwort trägt so viele Blöcke, wie sie braucht; jeder bleibt, was er ist.',
+    source: `:::check[Trennwände]
+| Anforderung | Ist | Soll | Stand |
+|---|---|---|---|
+| Feuerwiderstand | REI 90 | REI 90 | erfüllt |
+:::
+
+:::check[Decken]
+| Anforderung | Ist | Soll | Stand |
+|---|---|---|---|
+| Feuerwiderstand | REI 60 | REI 90 | nicht erfüllt |
+:::
+
+:::check[Fluchtweg]
+| Anforderung | Ist | Soll | Stand |
+|---|---|---|---|
+| Länge bis zum Ausgang | 38 m | ≤ 40 m | erfüllt |
 :::`,
   },
   {

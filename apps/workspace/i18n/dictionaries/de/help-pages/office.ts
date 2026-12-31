@@ -11,8 +11,8 @@ export const office: typeof en.helpPages.features.office = {
     steps: [
       'Öffnen Sie über Ihr Konto [[nav.userMenu.organization]].',
       'Unter [[organization.nav.access]] sehen Sie alle Personen und ihre Rollen.',
-      'Geben Sie dort eine E-Mail-Adresse ein, wählen Sie die Rolle und dann [[organization.invite.submit]].',
-      'Projekte öffnen Sie der neuen Person danach in den Projekteinstellungen unter den Mitgliedern.',
+      'Geben Sie dort eine E-Mail-Adresse ein, wählen Sie die Rolle und auf Wunsch ein Projekt, das der Person mit dem Beitritt offensteht. Wählen Sie dann [[organization.invite.submit]].',
+      'Weitere Projekte öffnen Sie der neuen Person in den Projekteinstellungen unter den Mitgliedern.',
       'Diese Verwaltung steht nur Administratorinnen und Administratoren oder Personen mit der passenden Rolle offen.',
     ],
   },

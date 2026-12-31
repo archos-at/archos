@@ -10,9 +10,9 @@ export const projects: typeof en.projects = {
   list: {
     heading: 'Projekte',
     description:
-      'Jedes Bauprojekt in einem Arbeitsbereich: Dokumente, Mitglieder, Aufgaben, Recherche und Chat, mit Bürobibliothek und Baurecht zur Hand.',
-    loading: 'Projekte werden geladen…',
-    searchPlaceholder: 'Name, Ort oder Bauherr…',
+      'Jedes Bauprojekt in einem Arbeitsbereich: Dokumente, Mitglieder, Automatisierungen, Recherche und Chat, mit Bürobibliothek und Baurecht zur Hand.',
+    loading: 'Projekte werden geladen …',
+    searchPlaceholder: 'Name, Ort oder Bauherr …',
     searchAria: 'Projekte nach Name, Adresse oder Bauherr durchsuchen',
     searchReset: 'Suche zurücksetzen',
     resume: {
@@ -53,7 +53,7 @@ export const projects: typeof en.projects = {
     },
   },
   section: {
-    loading: 'Wird geladen…',
+    loading: 'Wird geladen …',
   },
   projectRecord: {
     heading: 'Steckbrief',
@@ -150,12 +150,12 @@ export const projects: typeof en.projects = {
       endedIn: 'Abschluss {month}.',
       closedOn: 'In {productName} abgeschlossen am {date}.',
       cancelled: 'Es wurde nicht realisiert.',
-      body: 'Dateien, Ordner, Briefing und Projektgedächtnis sind schreibgeschützt. Fragen im Chat bleiben möglich.',
+      body: 'Dateien, Ordner, Steckbrief und Projektgedächtnis sind schreibgeschützt. Fragen im Chat bleiben möglich.',
       outsider:
         'Sie sehen dieses Projekt, weil abgeschlossene Projekte für das ganze Büro lesbar sind. Ordner mit eigener Zugriffsliste bleiben für Sie verborgen.',
       pausedTitle: 'Ruhendes Projekt',
       pausedOn: 'Ruht seit {date}.',
-      pausedBody: 'Alles bleibt bearbeitbar. Geplante Aufgaben laufen erst wieder, wenn es fortgesetzt wird.',
+      pausedBody: 'Alles bleibt bearbeitbar. Geplante Automatisierungen laufen erst wieder, wenn es fortgesetzt wird.',
     },
     card: {
       heading: 'Projektstatus',
@@ -202,9 +202,9 @@ export const projects: typeof en.projects = {
       },
       changes: {
         heading: 'Was sich ändert',
-        readOnly: 'Dateien, Ordner, Briefing und Projektgedächtnis werden schreibgeschützt.',
-        office: 'Alle im Büro können das Projekt lesen und dazu fragen. Ordner mit eigener Zugriffsliste bleiben eingeschränkt.',
-        stops: 'Geplante Aufgaben laufen nicht mehr.',
+        readOnly: 'Dateien, Ordner, Steckbrief und Projektgedächtnis werden schreibgeschützt.',
+        office: 'Alle im Büro können das Projekt lesen und dazu fragen, auch die geteilten Chats mit allem, was darin zitiert ist. Ordner mit eigener Zugriffsliste bleiben eingeschränkt.',
+        stops: 'Geplante Automatisierungen laufen nicht mehr.',
         reopen: 'Sie können es jederzeit wieder öffnen.',
       },
     },
@@ -214,13 +214,13 @@ export const projects: typeof en.projects = {
       fingerprint: {
         heading: 'Woran {productName} es wiederfindet',
         description:
-          'Nach diesen Angaben findet {productName} vergleichbare Projekte, und Ihr Büro findet dieses unter „Ähnliche Projekte“. Fehlende ergänzen Sie im Briefing.',
+          'Nach diesen Angaben findet {productName} vergleichbare Projekte, und Ihr Büro findet dieses unter „Ähnliche Projekte“. Fehlende ergänzen Sie im Steckbrief.',
         missing: '{count, plural, one {# Angabe fehlt} other {# Angaben fehlen}}',
         complete: 'Vollständig',
         open: 'offen',
         notApplicable: 'trifft nicht zu',
-        derivedOpen: 'offen (wird nicht im Briefing erfasst)',
-        edit: 'Im Briefing ergänzen',
+        derivedOpen: 'offen (wird nicht im Steckbrief erfasst)',
+        edit: 'Im Steckbrief ergänzen',
         suggested: 'Vorschlag aus den Unterlagen',
         accept: 'Übernehmen',
         labels: {
@@ -246,7 +246,7 @@ export const projects: typeof en.projects = {
       decisions: {
         heading: 'Was das Büro behalten soll',
         description:
-          'Entscheidungen und Vorgaben aus dem Projektgedächtnis. Bestätigte nennt {productName} in anderen Projekten „von einer Person bestätigt".',
+          'Entscheidungen und Vorgaben aus dem Projektgedächtnis. Bestätigte nennt {productName} in anderen Projekten „von einer Person bestätigt“.',
         empty: '{productName} hat für dieses Projekt noch keine Entscheidungen festgehalten.',
         confirm: 'Bestätigen',
         confirmed: 'Bestätigt',
@@ -258,7 +258,7 @@ export const projects: typeof en.projects = {
       },
       lesson: {
         label: 'Erkenntnis festhalten',
-        placeholder: 'z. B. „Die Behörde verlangte die Fluchtwegbreite in jedem Grundriss bemaßt."',
+        placeholder: 'z. B. „Die Behörde verlangte die Fluchtwegbreite in jedem Grundriss bemaßt.“',
         add: 'Festhalten',
         added: 'Erkenntnis festgehalten.',
       },
@@ -266,7 +266,7 @@ export const projects: typeof en.projects = {
         'Entscheidungen bestätigen und Erkenntnisse festhalten können nur Personen, die das Projektgedächtnis bearbeiten dürfen. Abschließen können Sie trotzdem.',
       errors: {
         load: 'Das Projektgedächtnis konnte nicht geladen werden.',
-        save: 'Das konnte nicht gespeichert werden.',
+        save: 'Das konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
       },
     },
     reopenDialog: {
@@ -281,7 +281,7 @@ export const projects: typeof en.projects = {
       undo: 'Rückgängig',
       closed: 'Projekt abgeschlossen.',
       reopened: 'Projekt wieder geöffnet.',
-      error: 'Der Projektstatus konnte nicht geändert werden.',
+      error: 'Der Projektstatus konnte nicht geändert werden. Bitte versuchen Sie es erneut.',
       conflict: 'Jemand hat den Projektstatus inzwischen geändert. Die Seite zeigt jetzt den aktuellen Stand.',
     },
   },
@@ -337,7 +337,7 @@ export const projects: typeof en.projects = {
     addressLabel: 'Adresse',
     addressPlaceholder: 'Straße und Hausnummer oder Ort',
     address: {
-      searching: 'Suche läuft…',
+      searching: 'Suche läuft …',
       suggestions: 'Adressvorschläge',
       nothing: 'Keine passende Adresse gefunden.',
       unreachable: 'Das Adressregister ist gerade nicht erreichbar.',
@@ -408,7 +408,7 @@ export const projects: typeof en.projects = {
       'Projekt gelöscht. Ein Organisationsadministrator kann es bis {date} wiederherstellen.',
     deleteSuccessNoDate:
       'Projekt gelöscht. Ein Organisationsadministrator kann es während der Kulanzfrist wiederherstellen.',
-    deleteError: 'Projekt konnte nicht gelöscht werden.',
+    deleteError: 'Projekt konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.',
     heading: 'Gefahrenzone',
     description:
       'Das Löschen eines Projekts entfernt dessen Dokumente, Chats, Rechercheverlauf und Wissensdatenbank überall. Für eine begrenzte Kulanzfrist wiederherstellbar, danach endgültig gelöscht.',
@@ -422,7 +422,7 @@ export const projects: typeof en.projects = {
   },
   recentlyDeleted: {
     restoreSuccess: '„{name}“ wiederhergestellt.',
-    restoreError: 'Wiederherstellung fehlgeschlagen.',
+    restoreError: 'Wiederherstellung fehlgeschlagen. Bitte versuchen Sie es erneut.',
     heading: 'Kürzlich gelöscht',
     purgeFailed: 'Löschung fehlgeschlagen — Support kontaktieren',
     purgeAfter: 'Endgültig gelöscht nach {date}',
@@ -462,19 +462,19 @@ export const projects: typeof en.projects = {
     errors: {
       loadFailed: 'Wir konnten die Projektfragen nicht laden.',
       saveConflict:
-        'Dieses Briefing wurde an anderer Stelle geändert. Bitte aktualisieren Sie und versuchen Sie es erneut.',
-      saveClosed: "Dieses Projekt ist abgeschlossen und kann nur gelesen werden. Öffnen Sie es wieder, um das Briefing zu ändern.",
-      saveForbidden: "Sie dürfen das Briefing dieses Projekts nicht ändern. Bitten Sie eine Person mit Bearbeitungsrechten um die Änderung.",
+        'Dieser Steckbrief wurde an anderer Stelle geändert. Bitte aktualisieren Sie und versuchen Sie es erneut.',
+      saveClosed: "Dieses Projekt ist abgeschlossen und kann nur gelesen werden. Öffnen Sie es wieder, um den Steckbrief zu ändern.",
+      saveForbidden: "Sie dürfen den Steckbrief dieses Projekts nicht ändern. Bitten Sie eine Person mit Bearbeitungsrechten um die Änderung.",
       saveFailed:
-        'Wir konnten das Projekt-Briefing nicht speichern. Bitte versuchen Sie es erneut.',
+        'Wir konnten den Steckbrief nicht speichern. Bitte versuchen Sie es erneut.',
     },
     conflictReload: 'Aktualisieren',
     conflictMerged: 'Der Steckbrief wurde inzwischen geändert. Die neuen Angaben sind übernommen, bitte vor dem Speichern prüfen.',
     draftSaved: 'Entwurf auf diesem Gerät gespeichert',
     salvage: {
       partial:
-        'Teile des bestehenden Projekt-Briefings konnten nicht geladen werden und werden beim Speichern ersetzt.',
-      full: 'Das bestehende Projekt-Briefing konnte nicht geladen werden. Ihre Eingaben ersetzen es beim Speichern.',
+        'Teile des bestehenden Steckbriefs konnten nicht geladen werden und werden beim Speichern ersetzt.',
+      full: 'Der bestehende Steckbrief konnte nicht geladen werden. Ihre Eingaben ersetzen ihn beim Speichern.',
     },
     moduleName: 'Modul {module}',
     moduleNav: 'Module',
@@ -506,7 +506,7 @@ export const projects: typeof en.projects = {
       dropOnlyOne: 'Hier wird ein Dokument geführt: {name} wurde übernommen, die übrigen Dateien nicht.',
       actionFailed: 'Aktion fehlgeschlagen. Bitte erneut versuchen.',
       bindFailed: 'Dokument konnte nicht zugeordnet werden.',
-      unbindFailed: 'Zuordnung konnte nicht entfernt werden.',
+      unbindFailed: 'Zuordnung konnte nicht entfernt werden. Bitte versuchen Sie es erneut.',
       replaced: '{name} ist nicht mehr {role}.',
       uploadFailed: '{name} konnte nicht hochgeladen werden.',
       uploadedUnbound: '{name} wurde abgelegt, aber nicht zugeordnet.',
@@ -531,9 +531,9 @@ export const projects: typeof en.projects = {
       'Bestätigen Sie, was {productName} über dieses Projekt verstanden hat, bevor Sie speichern.',
     back: 'Zurück',
     stepCounter: 'Schritt {current} von {total}',
-    saving: 'Wird gespeichert…',
+    saving: 'Wird gespeichert …',
     saveSuccess:
-      'Projektprofil gespeichert — {count, plural, one {# Angabe} other {# Angaben}} erfasst',
+      'Steckbrief gespeichert — {count, plural, one {# Angabe} other {# Angaben}} erfasst',
     saved: 'Gespeichert',
     bindRefused: '{files} konnte nicht zugeordnet werden. Bitte in den Projektgrundlagen erneut wählen.',
     saveChanges: 'Änderungen speichern',
@@ -548,7 +548,7 @@ export const projects: typeof en.projects = {
     no: 'Nein',
     open: 'noch offen',
     why: 'Warum fragen wir das?',
-    selectPlaceholder: 'Auswählen…',
+    selectPlaceholder: 'Auswählen …',
     mode: {
       aria: 'Antwortmodus',
       wert: 'Wert',
@@ -561,15 +561,15 @@ export const projects: typeof en.projects = {
       add: 'Bauwerk hinzufügen',
     },
     derived: {
-      badge: 'aus dem Profil',
+      badge: 'aus dem Steckbrief',
     },
     classification: {
-      title: 'Wozu dieses Profil da ist',
+      title: 'Wozu dieser Steckbrief da ist',
       description:
-        'Die Gebäudeklasse steht hier, wenn sie bestätigt ist. Fehlt sie, fragt {productName} im Chat nach, bevor eine Antwort fällt, die an der Klasse hängt. Das Profil ist die Arbeitsgrundlage dafür, welche Regeln gelten und was noch offen ist.',
+        'Die Gebäudeklasse steht hier, wenn sie bestätigt ist. Fehlt sie, fragt {productName} im Chat nach, bevor eine Antwort fällt, die an der Klasse hängt. Der Steckbrief ist die Arbeitsgrundlage dafür, welche Regeln gelten und was noch offen ist.',
     },
     consistency: {
-      checking: 'Angaben werden geprüft…',
+      checking: 'Angaben werden geprüft …',
       title: 'Ein paar Dinge zum Prüfen',
       subtitle:
         'Einige Angaben passen möglicherweise nicht zusammen. Bitte prüfen — oder trotzdem speichern.',
@@ -613,11 +613,10 @@ export const projects: typeof en.projects = {
         'Das Sprachmodell, das über den Leserkreis entscheidet, gab keine verwertbare Antwort. Deshalb ist die Notiz auf alle eingeschränkten Ordner des Chats beschränkt.',
     },
     errors: {
-      requestFailed: 'Anfrage fehlgeschlagen ({status})',
-      loadFailed: 'Das Projektgedächtnis konnte nicht geladen werden',
-      updateFailed: 'Aktualisierung fehlgeschlagen',
-      deleteFailed: 'Löschen fehlgeschlagen',
-      addFailed: 'Die Notiz konnte nicht hinzugefügt werden',
+      loadFailed: 'Die Notizen konnten nicht geladen werden. Versuchen Sie es noch einmal.',
+      updateFailed: 'Die Notiz wurde nicht geändert. Versuchen Sie es noch einmal.',
+      deleteFailed: 'Die Notiz wurde nicht entfernt. Versuchen Sie es noch einmal.',
+      addFailed: 'Die Notiz wurde nicht hinzugefügt. Versuchen Sie es noch einmal.',
       title: 'Beim Projektgedächtnis ist etwas schiefgelaufen',
     },
     added: 'Notiz hinzugefügt.',
@@ -631,7 +630,7 @@ export const projects: typeof en.projects = {
     scopeAria: 'Geltungsbereich der Notiz',
     scopeProject: 'Dieses Projekt',
     scopeOrganization: 'Alle meine Projekte',
-    addPlaceholder: 'Eine prägnante, in sich geschlossene Erkenntnis zu diesem Projekt…',
+    addPlaceholder: 'Eine prägnante, in sich geschlossene Erkenntnis zu diesem Projekt …',
     cancel: 'Abbrechen',
     add: 'Hinzufügen',
     emptyTitle: 'Noch nichts erfasst',
@@ -668,19 +667,19 @@ export const projects: typeof en.projects = {
         'Geben Sie diesem Projekt einen klaren Namen. Er ist zugleich die zur Bestätigung der Löschung erforderliche Eingabe.',
       nameLabel: 'Projektname',
       save: 'Speichern',
-      saving: 'Wird gespeichert…',
+      saving: 'Wird gespeichert …',
       cancel: 'Abbrechen',
       success: 'Projekt umbenannt.',
       error: 'Das Projekt konnte nicht umbenannt werden. Bitte versuchen Sie es erneut.',
       forbidden: 'Sie haben keine Berechtigung, dieses Projekt umzubenennen.',
     },
     brief: {
-      heading: 'Projekt-Briefing',
-      edit: 'Briefing bearbeiten',
+      heading: 'Steckbrief',
+      edit: 'Steckbrief bearbeiten',
       summaryGenerate: 'Zusammenfassung erstellen',
       summaryRegenerate: 'Neu erstellen',
-      summaryGenerating: 'Wird erstellt…',
-      summaryWriting: '{productName} schreibt die Projekt-Zusammenfassung…',
+      summaryGenerating: 'Wird erstellt …',
+      summaryWriting: '{productName} schreibt die Projekt-Zusammenfassung …',
       summarySuccess: 'Zusammenfassung aktualisiert.',
       summaryError:
         'Die Zusammenfassung konnte nicht erstellt werden. Bitte versuchen Sie es erneut.',
@@ -692,27 +691,27 @@ export const projects: typeof en.projects = {
       captured: '{answered} von {total} erfasst',
       focus: 'Fokus',
       startedNoDetailsBefore:
-        'Das Briefing wurde begonnen, aber es sind noch keine Details erfasst. ',
-      completeBrief: 'Briefing vervollständigen',
+        'Der Steckbrief wurde begonnen, aber es sind noch keine Details erfasst. ',
+      completeBrief: 'Steckbrief vervollständigen',
       startedNoDetailsAfter: ', damit {productName} seine Antworten fundieren kann.',
       missingHeading: '{productName} weiß noch nicht',
       assumptionsHeading:
         'Von {productName} vorgeschlagen — bestätigen, um es als Projektfakt zu übernehmen',
       assumptionConfirm: 'Bestätigen',
       assumptionDismiss: 'Verwerfen',
-      assumptionError: 'Das Briefing konnte nicht aktualisiert werden. Bitte erneut versuchen.',
-      assumptionForbidden: 'Sie haben keine Berechtigung, das Briefing zu aktualisieren.',
+      assumptionError: 'Der Steckbrief konnte nicht aktualisiert werden. Bitte erneut versuchen.',
+      assumptionForbidden: 'Sie haben keine Berechtigung, den Steckbrief zu aktualisieren.',
       assumptionConflict:
-        'Dieses Briefing wurde an anderer Stelle geändert. Bitte aktualisieren Sie und versuchen Sie es erneut.',
+        'Dieser Steckbrief wurde an anderer Stelle geändert. Bitte aktualisieren Sie und versuchen Sie es erneut.',
       provenance: {
         onboarding: 'Im Intake-Assistenten erfasst',
         user_confirmed: 'Von Ihnen bestätigt',
         admin_edit: 'Von einer Administratorin bearbeitet',
       },
-      emptyTitle: 'Projekt-Briefing einrichten',
+      emptyTitle: 'Steckbrief einrichten',
       emptyDescription:
-        'Erzählen Sie {productName} von diesem Gebäude — Nutzung, Klasse, Geschosse und Ziele. Ein vollständiges Briefing lässt {productName} jede Antwort im realen Kontext Ihres Projekts fundieren.',
-      emptyAction: 'Projektkontext einrichten',
+        'Erzählen Sie {productName} von diesem Gebäude — Nutzung, Klasse, Geschosse und Ziele. Ein vollständiger Steckbrief lässt {productName} jede Antwort im realen Kontext Ihres Projekts fundieren.',
+      emptyAction: 'Steckbrief einrichten',
     },
     stats: {
       files: 'Dateien',

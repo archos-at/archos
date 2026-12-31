@@ -4,9 +4,8 @@ import type { JSX, KeyboardEvent, ReactNode } from 'react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowUpNarrowWide, BookOpenCheck, FilterX, History, Hourglass, List, SearchX, SlidersHorizontal, Table2 } from 'lucide-react'
+import { ArrowUpNarrowWide, BookOpenCheck, FilterX, HardDrive, History, Hourglass, List, SearchX, SlidersHorizontal, Table2 } from 'lucide-react'
 
-import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { LoadError } from '@/components/ui/load-error'
@@ -18,6 +17,7 @@ import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useLocale, useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
+import { PRODUCT_NAME } from '@/lib/brand'
 import type { SearchView } from '@/lib/search/saved-search-wire'
 import { SEARCH_KINDS, type DocumentHit, type SearchFacetDimension, type SearchHit, type SearchKind, type SearchResponse } from '@/lib/search/search-wire'
 import { clearFilters } from '../lib/active-filters'
@@ -27,7 +27,7 @@ import { hitHref } from '../lib/search-hrefs'
 import { useFilterNames } from '../hooks/use-filter-names'
 import { useSearchPageLink, useSearchReturn } from '../hooks/use-search-return'
 import { surfaceScope, type SearchSurface } from '../lib/search-surface'
-import { activeFilterCount, filtersByReading, officeSearchHref, preferredProject, severalKinds, withOlderRevisions, type SearchUrlState } from '../lib/search-url'
+import { activeFilterCount, filtersByReading, officeSearchHref, preferredProject, narrowsDocuments, severalKinds, withOlderRevisions, type SearchUrlState } from '../lib/search-url'
 import { kindCountsKnown, type SectionView } from '../lib/sections'
 import { HitMenuProvider, type HitMenuState } from './hit-actions-menu'
 import { SearchActiveFilters } from './search-active-filters'
@@ -45,6 +45,7 @@ import {
   SearchFrame,
   SearchNote,
   SearchToolbar,
+  useAnsweredChoice,
   useSwitchedView,
 } from './search-atoms'
 import { SearchExportMenu } from './search-export-menu'
@@ -74,6 +75,8 @@ export interface SearchWorkspaceViewProps {
   currentUserId?: string
   autoFocus?: boolean
   filtersOpen?: boolean
+  /** What the office’s server has under these words. Asked for only where a project in reach has folders there. */
+  onServer?: (words: string, projectId: string | null) => ReactNode
 }
 
 function walkOrder(view: SearchView, sections: Partial<Record<SearchKind, SectionView>>): SearchHit[] {
@@ -105,6 +108,7 @@ export function SearchWorkspaceView({
   currentUserId,
   autoFocus = false,
   filtersOpen = false,
+  onServer,
 }: SearchWorkspaceViewProps): JSX.Element {
   const t = useTranslations(searchCopy)
   const { locale } = useLocale()
@@ -116,7 +120,9 @@ export function SearchWorkspaceView({
   const [sheetOpen, setSheetOpen] = useState(filtersOpen)
   const field = useRef<HTMLInputElement | null>(null)
   const filterCount = activeFilterCount(state)
-  const switched = useSwitchedView(state.view)
+  const answeredKinds = useAnsweredChoice(response, state.kinds?.join() ?? '')
+  const shownAs = `${state.view}:${answeredKinds}`
+  const switched = useSwitchedView(shownAs)
   const officeWide = surface.kind === 'office'
 
   useEffect(() => {
@@ -318,6 +324,23 @@ export function SearchWorkspaceView({
           ? t('empty.oneKind', { kind: t(`kinds.${oneKind}`) })
           : emptyTip
 
+  const words = state.text.trim()
+  const beside = !onServer || !response?.projectsOnServer || words === '' ? null : narrowsDocuments(state) ? (
+    <SearchNote
+      icon={HardDrive}
+      testId="search-note-on-server"
+      action={
+        <Button type="button" variant="link" size="sm" onClick={() => onStateChange({ ...clearFilters(state), projectId: state.projectId, view: 'list' })} data-testid="search-on-server">
+          {t('onServer.search')}
+        </Button>
+      }
+    >
+      {t('onServer.narrowed')}
+    </SearchNote>
+  ) : (
+    onServer(response.understood?.parts.length ? response.understood.terms.join(' ') || words : words, state.projectId)
+  )
+
   return (
     <SearchFrame
       rail={rail}
@@ -378,8 +401,10 @@ export function SearchWorkspaceView({
               </>
             }
           />
-          {state.text.trim() ? (
-            <UnderstoodChips understood={response?.understood} text={state.text} onText={(text) => onStateChange({ ...state, text })} />
+          {response ? (
+            state.text.trim() && response.understood?.parts.length ? (
+            <UnderstoodChips understood={response.understood} text={state.text} onText={(text) => onStateChange({ ...state, text })} />
+          ) : null
           ) : null}
           {sheetLayout ? (
             <FilterSheet
@@ -436,82 +461,83 @@ export function SearchWorkspaceView({
         <SearchRegisterBar state={state} onStateChange={onStateChange} hideProject={!officeWide} />
       )}
       <ResultsStatus busy={loading && !failed}>
-        {statusLine}
+        {statusLine ? statusLine : null}
         {status && anyHits && fieldFocused && activeKey === null ? <KeysHint>{` · ${t('keys')}`}</KeysHint> : null}
       </ResultsStatus>
       <SearchActiveFilters state={state} onChange={onStateChange} names={names} />
-      {setAsideNote.map((note) => (
-        <SearchNote key={note} icon={FilterX} testId="search-note-set-aside">
-          {note}
-        </SearchNote>
-      ))}
-      <Arrival>
-        {contentFailed && anyHits && !failed ? (
-          <SearchNote
-            icon={SearchX}
-            testId="search-note-content-failed"
-            action={
-              <Button type="button" variant="link" size="sm" onClick={onRetry} data-testid="search-content-retry">
-                {t('retry')}
-              </Button>
-            }
-          >
-            {t('contentFailed.hits')}
-          </SearchNote>
-        ) : null}
-      </Arrival>
-      <Arrival>
-        {response?.contentPartial && !contentFailed ? (
-          <SearchNote icon={BookOpenCheck} testId="search-note-partial">
-            {t('notes.contentPartial')}
-          </SearchNote>
-        ) : null}
-      </Arrival>
-      <Arrival>
-        {near && anyHits && !failed ? (
-          <SearchNote
-            icon={ArrowUpNarrowWide}
-            testId="search-note-near"
-            action={
-              <Button type="button" variant="link" size="sm" onClick={() => onStateChange({ ...state, nearProjectId: null })} data-testid="search-near-off">
-                {t('near.off')}
-              </Button>
-            }
-          >
-            {nearName ? t('near.named', { project: nearName }) : t('near.unnamed')}
-          </SearchNote>
-        ) : null}
-      </Arrival>
-      <Arrival>
-        {olderHidden && anyHits && !failed ? (
-          <SearchNote
-            icon={History}
-            testId="search-note-older"
-            action={
-              <Button type="button" variant="link" size="sm" onClick={showOlder} data-testid="search-show-older">
-                {t('older.show')}
-              </Button>
-            }
-          >
-            {t('older.hidden')}
-          </SearchNote>
-        ) : null}
-      </Arrival>
+      {/* Mounted with the first answer, so what it already says is simply there. */}
+      {response ? (
+        <>
+          {setAsideNote.length > 0 ? (
+            <div className="flex flex-col gap-3">
+              {setAsideNote.map((note) => (
+                <SearchNote key={note} icon={FilterX} testId="search-note-set-aside">
+                  {note}
+                </SearchNote>
+              ))}
+            </div>
+          ) : null}
+          {contentFailed && anyHits && !failed ? (
+            <SearchNote
+              icon={SearchX}
+              testId="search-note-content-failed"
+              action={
+                <Button type="button" variant="link" size="sm" onClick={onRetry} data-testid="search-content-retry">
+                  {t('retry')}
+                </Button>
+              }
+            >
+              {t('contentFailed.hits')}
+            </SearchNote>
+          ) : null}
+          {response?.contentPartial && !contentFailed ? (
+            <SearchNote icon={BookOpenCheck} testId="search-note-partial">
+              {t('notes.contentPartial')}
+            </SearchNote>
+          ) : null}
+          {near && anyHits && !failed ? (
+            <SearchNote
+              icon={ArrowUpNarrowWide}
+              testId="search-note-near"
+              action={
+                <Button type="button" variant="link" size="sm" onClick={() => onStateChange({ ...state, nearProjectId: null })} data-testid="search-near-off">
+                  {t('near.off')}
+                </Button>
+              }
+            >
+              {nearName ? t('near.named', { project: nearName }) : t('near.unnamed')}
+            </SearchNote>
+          ) : null}
+          {olderHidden && anyHits && !failed ? (
+            <SearchNote
+              icon={History}
+              testId="search-note-older"
+              action={
+                <Button type="button" variant="link" size="sm" onClick={showOlder} data-testid="search-show-older">
+                  {t('older.show')}
+                </Button>
+              }
+            >
+              {t('older.hidden')}
+            </SearchNote>
+          ) : null}
+        </>
+      ) : null}
       {failed ? (
         <LoadError title={t('error')} description={t('errorHint')} onRetry={onRetry} />
       ) : response === null ? (
-        loading ? <ResultsSkeleton /> : null
+        loading ? <ResultsSkeleton headed={state.view === 'list'} /> : null
       ) : !anyHits ? (
         <EmptyState
           icon={!contentFailed && building + stillReading > 0 ? Hourglass : SearchX}
-          title={contentFailed ? t('contentFailed.title') : building + stillReading > 0 ? t('empty.readingTitle') : t('empty.title')}
+          title={contentFailed ? t('contentFailed.title') : building + stillReading > 0 ? t('empty.readingTitle') : beside ? t('empty.titleBeside', { productName: PRODUCT_NAME }) : t('empty.title')}
           description={emptyDescription}
           action={emptyActions.length > 0 ? <EmptyActions>{emptyActions}</EmptyActions> : undefined}
           variant="bare"
           data-testid="search-empty"
         />
       ) : (
-        <ResultsBody key={state.view} switched={switched} stale={loading}>
+        <ResultsBody key={shownAs} switched={switched} stale={loading}>
           <HitMenuProvider value={hitMenus}>
           {state.view === 'register' ? (
             <SearchRegister
@@ -538,6 +564,7 @@ export function SearchWorkspaceView({
           </HitMenuProvider>
         </ResultsBody>
       )}
+      {!failed && beside}
     </SearchFrame>
   )
 }

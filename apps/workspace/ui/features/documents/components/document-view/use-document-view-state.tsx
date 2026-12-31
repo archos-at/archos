@@ -2,7 +2,9 @@ import { documentTitle } from '@/lib/documents/display-name'
 import { surfaceOf } from '@/lib/documents/file-surface'
 import { useMarksTally, useOpenMarks } from './marks-in-the-list'
 import { useOpensAsPage } from './opens-as-page'
+import { useViewPage } from './use-view-page'
 import { citedPlace } from '../../lib/cited-place'
+import { useServerOrigin } from '../../hooks/use-server-origin'
 import { useOpenLinked } from '../../hooks/use-open-linked'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { firstFinding, quarantineVerdictOf, type QuarantineFinding } from '@/lib/upload-screening/quarantine'
@@ -311,11 +313,9 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     planFocus: plan.focus,
     dropFrame: frame.dropOffered,
   })
-  const [reported, setReported] = useState<{ file: string; page: number } | null>(null)
-  if (reported !== null && (reported.file !== file.id || isLoading)) setReported(null)
-  const reportPage = (page: number) => setReported((held) => (held?.file === file.id && held.page === page ? held : { file: file.id, page }))
   const sentTo = shownPage === 'turning' ? null : (shownPage ?? plan.linkedLocus.page ?? shownFinding?.page ?? null)
-  const viewPage = reported?.page ?? sentTo ?? 1
+  const isLedElsewhere = shownPage !== null || sentTo !== null || viewerTarget !== null || answer !== null || comparison !== null || review.selectedId !== null
+  const { reportedPage, reportPage, opensAt, viewPage } = useViewPage({ fileId: file.id, isLoading, sentTo, isLedElsewhere })
   const fileView = useFileView({ review, calibration, frame, rooms, arm: plan.arm, page: viewPage, answer })
   const modelProjectId = scope === 'officeShelf' ? null : (projectId ?? null)
   const modelLinkRoute = useMemo<ModelLinkRoute>(
@@ -541,7 +541,10 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
         })
     : undefined
 
+  const serverOrigin = useServerOrigin(scope === 'officeShelf' ? undefined : projectId, file.id, () => onReingested?.(file.id, 'pending'))
+
   return {
+    serverOrigin,
     actions,
     assigneeNames,
     canCollaborate,
@@ -633,8 +636,9 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     refusedTools,
     fileView,
     sentTo,
+    opensAt,
     viewPage,
-    reportedPage: reported?.page ?? null,
+    reportedPage,
     reportPage,
     takeRoom,
     takesRooms,

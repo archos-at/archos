@@ -1,3 +1,4 @@
+import type { JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
@@ -105,6 +106,89 @@ describe('PdfDocumentView', () => {
       await waitFor(() => expect(pageField().value).toBe('3'))
       fireEvent.keyDown(frame, { key: 'Home' })
       await waitFor(() => expect(pageField().value).toBe('1'))
+    })
+
+    it('takes the keys once the pages are up, from the panel that opened around it', async () => {
+      threePages()
+      const view = (shown: boolean) => (
+        <div tabIndex={-1} data-testid="host">
+          {shown && <PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />}
+        </div>
+      )
+      const { rerender } = render(view(false))
+      screen.getByTestId('host').focus()
+      rerender(view(true))
+      await laidOut()
+
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('pdf-scroll')))
+      fireEvent.keyDown(document.activeElement!, { key: '+' })
+      expect(await screen.findByText('125%')).toBeTruthy()
+    })
+
+    it('leaves the focus in a field someone is writing in while the pages come up', async () => {
+      threePages()
+      render(
+        <>
+          <input aria-label="a field" autoFocus />
+          <PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />
+        </>,
+      )
+      await laidOut()
+
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'a field' }))
+    })
+
+    describe('in a window with a bar of its own', () => {
+      const inWindow = async (): Promise<void> => {
+        threePages()
+        render(
+          <div role="dialog" aria-label="doc.pdf" tabIndex={-1}>
+            <button type="button">Details</button>
+            <input aria-label="a comment" />
+            <PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />
+          </div>,
+        )
+        await laidOut()
+      }
+      const bar = (): HTMLElement => screen.getByRole('button', { name: 'Details' })
+
+      it('opens its search and zooms while the focus is still in the bar', async () => {
+        await inWindow()
+        expect(fireEvent.keyDown(bar(), { key: 'f', ctrlKey: true })).toBe(false)
+        expect(await screen.findByRole('searchbox')).toBeTruthy()
+        fireEvent.keyDown(bar(), { key: '+' })
+        expect(await screen.findByText('125%')).toBeTruthy()
+      })
+
+      it('takes the keys of a panel that was filled before it was shown', async () => {
+        threePages()
+        const panel = (shown: boolean): JSX.Element => (
+          <div role={shown ? 'complementary' : undefined}>
+            <button type="button">Details</button>
+            <PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />
+          </div>
+        )
+        const { rerender } = render(panel(false))
+        await laidOut()
+        rerender(panel(true))
+        fireEvent.keyDown(bar(), { key: '+' })
+        expect(await screen.findByText('125%')).toBeTruthy()
+      })
+
+      it('turns pages from the window itself, not from the bar', async () => {
+        await inWindow()
+        fireEvent.keyDown(bar(), { key: 'End' })
+        expect(pageField().value).toBe('1')
+        fireEvent.keyDown(screen.getByRole('dialog'), { key: 'End' })
+        await waitFor(() => expect(pageField().value).toBe('3'))
+      })
+
+      it('zooms one rung a press inside the pages, and leaves what is typed beside them alone', async () => {
+        await inWindow()
+        fireEvent.keyDown(screen.getByRole('textbox', { name: 'a comment' }), { key: '+' })
+        fireEvent.keyDown(screen.getByTestId('pdf-scroll'), { key: '+' })
+        expect(await screen.findByText('125%')).toBeTruthy()
+      })
     })
 
     it('leaves the keys alone outside the viewer', async () => {

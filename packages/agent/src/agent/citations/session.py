@@ -38,6 +38,7 @@ _REGISTRY_CACHE_TTL_SECONDS = int(os.environ.get("CITATION_REGISTRY_TTL_SECONDS"
 
 
 _PASSAGES_KEY = "passages"
+_OPENABLE_KEY = "openable_links"
 
 
 def _entry_from_cached(item: dict[str, Any]) -> SourceEntry:
@@ -56,6 +57,7 @@ def _registry_from_cached_entries(entries: Any) -> SourceRegistry:
             continue
         if _PASSAGES_KEY in item:
             passages = item[_PASSAGES_KEY] if isinstance(item[_PASSAGES_KEY], list) else []
+            registry.openable_links.add(url for url in item.get(_OPENABLE_KEY) or [] if isinstance(url, str))
             continue
         try:
             registry.add(_entry_from_cached(item))
@@ -75,14 +77,15 @@ def persist_session_registry(session_id: str | None) -> None:
         return
     with _session_registries_lock:
         registry = _session_registries.get(session_id)
-    if registry is None or not registry._all:
+    if registry is None or not (registry._all or registry.openable_links.all()):
         return
     from agent.common import cache
 
     passages = [{"id": passage.id, "entry": dataclasses.asdict(passage.entry)} for passage in registry.passages()]
+    openable = registry.openable_links.all()
     cache.set_json(
         f"{_REGISTRY_CACHE_PREFIX}{session_id}",
-        [*(dataclasses.asdict(entry) for entry in registry._all), {_PASSAGES_KEY: passages}],
+        [*(dataclasses.asdict(entry) for entry in registry._all), {_PASSAGES_KEY: passages, _OPENABLE_KEY: openable}],
         _REGISTRY_CACHE_TTL_SECONDS,
     )
 

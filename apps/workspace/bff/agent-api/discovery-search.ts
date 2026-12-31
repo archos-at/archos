@@ -16,7 +16,6 @@ import { choiceLine, inputLine } from './input-line'
 import { whyIssues } from './refusal-reason'
 import { foundText } from './print'
 import {
-  type AgentOperation,
   type DoorOperation,
   type MergedOperation,
   type VariantRoutes,
@@ -30,7 +29,7 @@ import {
   routesOf,
 } from './operation'
 import { variantKey } from './variants'
-import { canSee, doorOfPrincipal, isOnDoor, visibleBackendOperations, visibleDomains, visibleOperations, visibleVariants } from './policy'
+import { doorOfPrincipal, isLeftToThePerson, isOnDoor, visibleBackendOperations, visibleDomains, visibleOperations, visibleVariants } from './policy'
 import type { AgentPrincipal } from './principal'
 import { SCRIPT_READ, SCRIPT_RUN, offersScriptRun } from './script-run-offer'
 import { CLASS_TOOLS, classOf, toolsOf } from './operation-class'
@@ -251,7 +250,7 @@ function backendHit(principal: AgentPrincipal, op: BackendOperation): Hit {
     readOnly: op.annotations.readOnlyHint,
     destructive: op.annotations.destructiveHint,
     ...callWith(principal, () => CLASS_TOOLS[classOf(op.annotations)]),
-    input: inputLine(op.inputSchema as JsonSchemaNode),
+    input: op.inputShown ?? inputLine(op.inputSchema as JsonSchemaNode),
   }
 }
 
@@ -338,8 +337,7 @@ export function personsMatchNote({ summary, outranks }: PersonsMatch): string {
 }
 
 function personsValues(principal: AgentPrincipal, op: MergedOperation): string[] {
-  const isPersons = (route: AgentOperation) => route.sensitivity !== undefined && isOnDoor(route.name, doorOfPrincipal(principal)) && !canSee(principal, route)
-  return Object.keys(op.variants).filter((value) => routesOf(op.variants[value] as VariantRoutes).every(isPersons))
+  return Object.keys(op.variants).filter((value) => routesOf(op.variants[value] as VariantRoutes).every((route) => isLeftToThePerson(principal, route)))
 }
 
 function personsMatch(ctx: McpCallContext, standing: Standing, domain: string | undefined, best: number, mayBeAnyWord: boolean): PersonsMatch | null {
@@ -347,8 +345,7 @@ function personsMatch(ctx: McpCallContext, standing: Standing, domain: string | 
   const matches = DOOR_OPERATIONS.flatMap((op) => {
     if (domain && op.domain !== domain) return []
     if (!isMerged(op)) {
-      const persons = op.sensitivity !== undefined && isOnDoor(op.name, doorOfPrincipal(principal)) && !canSee(principal, op)
-      return persons ? [{ summary: op.summary, score: standing.of(op, [op.name]) }] : []
+      return isLeftToThePerson(principal, op) ? [{ summary: op.summary, score: standing.of(op, [op.name]) }] : []
     }
     const values = personsValues(principal, op)
     const keys = values.map((value) => variantKey(op.name, value))

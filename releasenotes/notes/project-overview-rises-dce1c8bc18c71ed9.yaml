@@ -1,0 +1,8 @@
+---
+# area: projects
+# date: 2026-12-28
+improvements:
+  - >
+    On the phone, the project overview now slides up smoothly over the menu
+    when you tap Project before you have opened one. Closing it, or going back,
+    returns you to the menu where you tapped.

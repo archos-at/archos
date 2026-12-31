@@ -32,7 +32,7 @@ function ResizableHandle({
     <ResizablePrimitive.Separator
       data-slot="resizable-handle"
       className={cn(
-        'group/separator relative flex w-px items-center justify-center bg-border after:absolute after:inset-y-0 after:left-1/2 after:w-2 after:-translate-x-1/2',
+        'group/separator relative z-10 flex w-px items-center justify-center bg-border after:absolute after:inset-y-0 after:left-1/2 after:w-2 after:-translate-x-1/2',
         'transition-colors duration-quick ease-out motion-reduce:transition-none',
         'hover:bg-foreground/40 active:bg-foreground/70 data-[separator=active]:bg-foreground/70',
         FOCUS_RING,

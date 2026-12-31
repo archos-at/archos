@@ -10,6 +10,7 @@ import { validateAnswerCards, type AnswerCard } from '@/shared/cards/schemas'
 import { sanitizeAnswerMeta } from '@/lib/conversations/message-answer-meta'
 import { isChatEffort } from '@/lib/reasoning-settings/catalog'
 import { sanitizeRetrievalLedger } from '@/lib/conversations/message-retrieval-ledger'
+import { sanitizeFilesNotRead } from '@/lib/conversations/files-not-read'
 import { sanitizeQuoteStamps } from '@/lib/conversations/message-quote-stamps'
 import { sanitizeConfidenceCheck } from '@/lib/conversations/confidence-check'
 import {
@@ -64,6 +65,7 @@ const resultFields = (view: TurnView): Partial<ChatMessage> => {
     answerConfidenceCappedReason: result.answer_confidence_capped_reason ?? undefined,
     routingDecision: result.routing_decision ?? undefined,
     citationsRemoved: result.citations_removed ?? undefined,
+    filesNotRead: sanitizeFilesNotRead(result.files_not_read),
     readSources: nonEmpty(citationsFromWireList(result.read_sources)),
     researchTruncated: result.research_truncated ? true : undefined,
     interrupted: result.interrupted ? true : undefined,

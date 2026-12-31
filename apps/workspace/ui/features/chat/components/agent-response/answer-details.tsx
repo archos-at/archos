@@ -9,11 +9,13 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { formatTime } from '@/shared/utils/format-time'
 import { formatDurationElapsed } from '@/lib/format'
 import type { CitationSource } from '../../types'
+import type { FileNotRead } from '@/lib/conversations/files-not-read'
 import type { AnswerConfidenceCappedReason } from '@/lib/conversations/message-provenance'
 import { SkillsUsedDisclosure } from '@/features/skills/components/SkillsUsedDisclosure'
 import { ConfidenceChip, type AnswerConfidence } from '../ConfidenceChip'
 import type { ConfidenceCheck } from '@/lib/conversations/confidence-check'
 import { CitationsRemovedNote, ResearchTruncatedNote, AnswerDegradedNote } from './answer-notes'
+import { FilesNotReadSection } from './files-not-read'
 import { ReadSourcesSection } from './read-sources'
 import { AnswerTrailSection } from './answer-trail'
 
@@ -31,6 +33,7 @@ export interface AnswerDetailsProps {
   truncationReason?: string
   degradedReasons?: string[]
   citationsRemoved?: { count: number; reasons: string[] }
+  filesNotRead?: FileNotRead[]
   readSources?: CitationSource[]
   hasAnswerSources: boolean
   timestamp?: Date | string
@@ -44,15 +47,17 @@ export const detailsNeedAttention = ({
   researchTruncated,
   degradedReasons,
   citationsRemoved,
+  filesNotRead,
   answerConfidence,
 }: Pick<
   AnswerDetailsProps,
-  'researchTruncated' | 'degradedReasons' | 'citationsRemoved' | 'answerConfidence'
+  'researchTruncated' | 'degradedReasons' | 'citationsRemoved' | 'filesNotRead' | 'answerConfidence'
 >): boolean =>
   Boolean(
     researchTruncated ||
     degradedReasons?.length ||
     citationsRemoved?.count ||
+    filesNotRead?.some((file) => file.reason !== 'pages') ||
     answerConfidence === 'low'
   )
 
@@ -121,6 +126,7 @@ export const AnswerDetailsBody = memo(function AnswerDetailsBody({
   truncationReason,
   degradedReasons,
   citationsRemoved,
+  filesNotRead,
   readSources,
   hasAnswerSources,
   timestamp,
@@ -153,24 +159,27 @@ export const AnswerDetailsBody = memo(function AnswerDetailsBody({
       />
       <AnswerDegradedNote degradedReasons={degradedReasons} />
       <CitationsRemovedNote citationsRemoved={citationsRemoved} />
+      <FilesNotReadSection files={filesNotRead} />
       <ReadSourcesSection readSources={readSources} />
       {conversationId && messageId ? (
         <AnswerTrailSection conversationId={conversationId} messageId={messageId} />
       ) : null}
-      {(Boolean(timestamp) || Boolean(answerDurationMs)) && (
-        <span className="text-subtle text-xs" data-testid="answer-time">
-          {timestamp && formatTime(timestamp, locale)}
-          {timestamp && answerDurationMs ? ' · ' : null}
-          {answerDurationMs
-            ? t('answerDetails.duration', {
-                duration: formatDurationElapsed(answerDurationMs / 1000, locale),
-              })
-            : null}
-        </span>
-      )}
-      {conversationId && messageId ? (
-        <AnswerCost conversationId={conversationId} messageId={messageId} />
-      ) : null}
+      <div className="flex flex-wrap items-baseline gap-x-3 empty:hidden">
+        {(Boolean(timestamp) || Boolean(answerDurationMs)) && (
+          <span className="text-subtle text-xs" data-testid="answer-time">
+            {timestamp && formatTime(timestamp, locale)}
+            {timestamp && answerDurationMs ? ' · ' : null}
+            {answerDurationMs
+              ? t('answerDetails.duration', {
+                  duration: formatDurationElapsed(answerDurationMs / 1000, locale),
+                })
+              : null}
+          </span>
+        )}
+        {conversationId && messageId ? (
+          <AnswerCost conversationId={conversationId} messageId={messageId} />
+        ) : null}
+      </div>
     </div>
   )
 })

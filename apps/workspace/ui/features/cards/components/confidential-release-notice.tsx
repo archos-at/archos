@@ -2,6 +2,7 @@
 
 import { useId, useState, type FC } from 'react'
 import { TriangleAlert } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Checkbox } from '@/components/ui/checkbox'
 import { StackedLabel } from '@/components/ui/stacked-label'
@@ -23,8 +24,11 @@ function useSourceLabel(): (source: ConfidentialSource) => string {
 
 type Releasing = Pick<DraftFiling, 'releaseSources' | 'releaseRequest' | 'isFiling' | 'keepConfidential'> & { release: () => Promise<unknown> }
 
-export const ConfidentialReleaseNotice: FC<{ filing: Releasing }> = ({ filing }) =>
-  filing.releaseSources ? <ReleaseRequest key={filing.releaseRequest} filing={filing} sources={filing.releaseSources} /> : null
+export const ConfidentialReleaseNotice: FC<{ filing: Releasing }> = ({ filing }) => (
+  <Arrival>
+    {filing.releaseSources ? <ReleaseRequest key={filing.releaseRequest} filing={filing} sources={filing.releaseSources} /> : null}
+  </Arrival>
+)
 
 const ReleaseRequest: FC<{ filing: Releasing; sources: ConfidentialSource[] }> = ({ filing, sources }) => {
   const t = useTranslations(chatCopy)

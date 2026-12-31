@@ -26,12 +26,13 @@ import { cn } from '@/lib/utils'
 import type { ReviewCalibration } from '../../hooks/use-review-calibration'
 import type { DraftEnd } from '../../lib/calibration-draft'
 import { at, box, pointIn } from '../../lib/review-overlay-geometry'
+import { focusPages } from '../../lib/step-key'
 
 const MIN_REGION = 0.012
 const POINT_SLOP = 8
 
 export const MEASURE_LABEL =
-  'bg-sheet text-foreground shadow-xs pointer-events-none absolute rounded-full px-1.5 text-meta font-medium whitespace-nowrap tabular-nums'
+  'bg-paper-ink-foreground text-paper-ink shadow-xs pointer-events-none absolute rounded-full px-1.5 text-meta font-medium whitespace-nowrap tabular-nums'
 
 export function usePageSizePt(ref: RefObject<HTMLElement | null>): PageSizePt | null {
   const [size, setSize] = useState<PageSizePt | null>(null)
@@ -210,6 +211,7 @@ function EndHandle({
         if (event.button !== 0 || !finger) return
         event.preventDefault()
         event.stopPropagation()
+        focusPages(event.currentTarget)
         event.currentTarget.setPointerCapture?.(event.pointerId)
         setGrab({ x: finger.x - point.x, y: finger.y - point.y })
       }}
@@ -271,6 +273,7 @@ function ShownLayer({
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
     event.preventDefault()
+    focusPages(event.currentTarget)
     const held = press.current
     held.pointers.add(event.pointerId)
     if (held.pointers.size > 1) {

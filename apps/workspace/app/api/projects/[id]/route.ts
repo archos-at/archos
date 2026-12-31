@@ -1,5 +1,6 @@
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
 import { deleteProjectSchema, renameProjectSchema } from '@/lib/projects/project-wire'
+import { requireEmptyProject } from '@/lib/projects/project-to-delete'
 import { deleteProject, getProject, updateProjectName } from '@/lib/projects/service'
 
 type Params = { id: string }
@@ -18,7 +19,8 @@ export const PATCH = apiRoute<Params>(
 
 export const DELETE = apiRoute<Params>(
   async ({ session, params, request }) => {
-    const { confirmName } = await parseJsonBody(request, deleteProjectSchema)
+    const { confirmName, onlyIfEmpty } = await parseJsonBody(request, deleteProjectSchema)
+    if (onlyIfEmpty) await requireEmptyProject(session, params.id)
     const { purgeAfter } = await deleteProject(session, params.id, confirmName, request)
     return { status: 'pending', purgeAfter: purgeAfter.toISOString() }
   },

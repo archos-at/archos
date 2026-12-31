@@ -201,14 +201,7 @@ export const QuarantineQueue: FC = () => {
       />
     )
   }
-  if (!items) {
-    return (
-      <div className="flex flex-col gap-2" aria-busy="true" aria-label={tc('states.loading')}>
-        <Skeleton className="h-20 w-full" />
-        <Skeleton className="h-20 w-full" />
-      </div>
-    )
-  }
+  if (!items) return <QuarantineSkeleton />
   if (items.length === 0) {
     return (
       <EmptyState
@@ -216,6 +209,7 @@ export const QuarantineQueue: FC = () => {
         title={t(more ? 'quarantine.more' : 'quarantine.empty')}
         description={more ? undefined : t('quarantine.emptyHint')}
         data-testid="quarantine-empty"
+        className="animate-arrive"
       />
     )
   }
@@ -238,7 +232,7 @@ export const QuarantineQueue: FC = () => {
         onDelete={() => ask({ kind: 'deleteMany', ids: selectedShown })}
         onRecheck={() => void decideMany('recheck', selectedShown)}
       />
-      <ItemList as="ul" aria-label={t('quarantine.listLabel')} data-testid="quarantine-queue">
+      <ItemList as="ul" className="animate-arrive" aria-label={t('quarantine.listLabel')} data-testid="quarantine-queue">
         <PresentRows>
           {shown.map((item) => (
             <QuarantineRow
@@ -306,6 +300,16 @@ export const QuarantineQueue: FC = () => {
         }}
       />
     </>
+  )
+}
+
+export const QuarantineSkeleton: FC = () => {
+  const tc = useTranslations(commonCopy)
+  return (
+    <div className="flex flex-col gap-2" aria-busy="true" aria-label={tc('states.loading')}>
+      <Skeleton className="h-20 w-full" />
+      <Skeleton className="h-20 w-full" />
+    </div>
   )
 }
 

@@ -1,13 +1,11 @@
 'use client'
 
-import { type FC } from 'react'
+import { type FC, type Ref } from 'react'
 import { Ban, Check, FileText, ShieldAlert, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
-import type { Transition } from 'motion/react'
-import { motion, motionQuick, springDrawer, useMotionToken } from '@/components/motion'
 import { useIsCurrentSessionBusy } from '@/features/chat'
 import { useLocale, useTranslations } from '@/i18n'
 import { researchCopy } from '@/i18n/namespaces/research'
@@ -38,6 +36,7 @@ export interface FileSourceCardProps {
   replacesHeld?: TrackedFile['replacesHeld']
   onDelete?: (id: string) => void
   onOpen?: (id: string) => void
+  ref?: Ref<HTMLDivElement>
 }
 
 const STATUS_CONFIG: Record<
@@ -91,8 +90,6 @@ const formatDateTime = (date: Date | string, locale?: string): string => {
   })
 }
 
-const cardTransition: Transition = { ...springDrawer, opacity: motionQuick }
-
 export const FileSourceCard: FC<FileSourceCardProps> = ({
   id,
   title,
@@ -105,10 +102,10 @@ export const FileSourceCard: FC<FileSourceCardProps> = ({
   replacesHeld,
   onDelete,
   onOpen,
+  ref,
 }) => {
   const t = useTranslations(researchCopy)
   const { locale } = useLocale()
-  const cardMotion = useMotionToken(cardTransition)
   const config = STATUS_CONFIG[status]
   const label = t(config.labelKey)
   const isBusy = useIsCurrentSessionBusy()
@@ -125,11 +122,13 @@ export const FileSourceCard: FC<FileSourceCardProps> = ({
   const rowBody = (
     <>
       {config.showSpinner ? (
-        <Spinner size="sm" label={label} />
+        <span className="flex size-8 shrink-0 items-center justify-center">
+          <Spinner size="sm" label={label} />
+        </span>
       ) : (
         <FileText
           className={cn(
-            'size-8',
+            'size-8 shrink-0',
             status === 'error' ? 'text-error' : status === 'held' ? 'text-warning' : 'text-muted-foreground'
           )}
           aria-hidden="true"
@@ -197,15 +196,12 @@ export const FileSourceCard: FC<FileSourceCardProps> = ({
   )
 
   return (
-    <motion.div
+    <div
+      ref={ref}
       className={cn(
         'group flex items-start justify-between rounded-surface bg-card p-3 transition-colors duration-quick ease-out shadow-xs',
         status === 'error' && 'ring-1 ring-error/40'
       )}
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.97 }}
-      transition={cardMotion}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
         {canOpen ? (
@@ -249,16 +245,20 @@ export const FileSourceCard: FC<FileSourceCardProps> = ({
           </Button>
         )}
       </div>
-    </motion.div>
+    </div>
   )
 }
 
 export const FileSourceCardSkeleton: FC = () => (
   <div className="flex items-center gap-3 rounded-surface bg-card p-3 shadow-xs">
     <Skeleton className="size-8 shrink-0 rounded-control" />
-    <div className="flex min-w-0 flex-1 flex-col gap-2">
-      <Skeleton className="h-3.5 w-1/2" />
-      <Skeleton className="h-3 w-1/4" />
+    <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="flex h-5 items-center">
+        <Skeleton className="h-3.5 w-1/2" />
+      </div>
+      <div className="mt-1 flex h-4 items-center">
+        <Skeleton className="h-3 w-1/4" />
+      </div>
     </div>
   </div>
 )

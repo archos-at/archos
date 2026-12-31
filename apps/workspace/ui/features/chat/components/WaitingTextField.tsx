@@ -113,7 +113,7 @@ export function WaitingTextField(): JSX.Element {
       ref={cardRef}
       className={cn(
         shown || kept.length > 0
-          ? 'bg-popover text-popover-foreground fixed inset-x-4 top-16 z-50 flex flex-col sm:left-auto sm:w-96 gap-3 rounded-overlay p-4 text-sm shadow-md'
+          ? 'animate-arrive bg-popover text-popover-foreground fixed inset-x-4 top-16 z-50 flex flex-col sm:left-auto sm:w-96 gap-3 rounded-overlay p-4 text-sm shadow-md'
           : 'sr-only'
       )}
     >

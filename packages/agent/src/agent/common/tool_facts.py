@@ -30,7 +30,11 @@ PERSON_ASKED_KEY = "person_asked"
 
 LINKS_KEY = "links"
 
-_BESIDE_THE_FACTS = ("hits", "plan", "settled", "awaited", "person_asked", "links")
+FILE_LINKS_KEY = "file_links"
+
+FILE_ACCESS_KEY = "file_access"
+
+_BESIDE_THE_FACTS = ("hits", "plan", "settled", "awaited", "person_asked", "links", "file_links", "file_access")
 
 EVIDENCE_MAX_CHARS = 12_000
 
@@ -66,6 +70,8 @@ class ToolFacts:
     plan: dict[str, Any] | None = None
     settled: SettledRow | None = None
     links: list[str] = field(default_factory=list)
+    file_links: list[str] = field(default_factory=list)
+    file_access: list[tuple[str, str]] = field(default_factory=list)
 
 
 _collected: ContextVar[ToolFacts | None] = ContextVar("tool_facts", default=None)
@@ -109,6 +115,10 @@ def note_links(urls: Iterable[str]) -> None:
     noted_facts().links.extend(urls)
 
 
+def note_file_links(urls: Iterable[str]) -> None:
+    noted_facts().file_links.extend(urls)
+
+
 def note_awaited(call: Awaited) -> None:
     noted_facts().awaited = call
 
@@ -129,7 +139,9 @@ def with_facts(artifact: Any, facts: ToolFacts) -> Any:
     awaited = {AWAITED_KEY: asdict(facts.awaited)} if facts.awaited is not None else {}
     asked = {PERSON_ASKED_KEY: True} if facts.person_asked else {}
     links = {LINKS_KEY: list(facts.links)} if facts.links else {}
-    return {**carried, **cited, **settled, **awaited, **asked, **links, FACTS_KEY: stated}
+    files = {FILE_LINKS_KEY: list(facts.file_links)} if facts.file_links else {}
+    access = {FILE_ACCESS_KEY: [list(tried) for tried in facts.file_access]} if facts.file_access else {}
+    return {**carried, **cited, **settled, **awaited, **asked, **links, **files, **access, FACTS_KEY: stated}
 
 
 def without_citations(artifact: Any) -> Any:
@@ -164,9 +176,22 @@ def person_was_asked(message: Any) -> bool:
     return _beside_the_facts(message, PERSON_ASKED_KEY) is True
 
 
-def links_of(message: Any) -> list[str]:
-    stated = _beside_the_facts(message, LINKS_KEY)
+def _urls_beside(message: Any, key: str) -> list[str]:
+    stated = _beside_the_facts(message, key)
     return [url for url in stated if isinstance(url, str)] if isinstance(stated, list) else []
+
+
+def links_of(message: Any) -> list[str]:
+    return _urls_beside(message, LINKS_KEY)
+
+
+def file_links_of(message: Any) -> list[str]:
+    return _urls_beside(message, FILE_LINKS_KEY)
+
+
+def file_access_of(message: Any) -> list[tuple[str, str]]:
+    stated = _beside_the_facts(message, FILE_ACCESS_KEY)
+    return [(str(name), str(reason)) for name, reason in stated] if isinstance(stated, list) else []
 
 
 def settled_row_of(message: Any) -> SettledRow | None:

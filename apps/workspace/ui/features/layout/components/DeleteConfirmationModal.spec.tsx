@@ -1,6 +1,7 @@
 import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect } from 'vitest'
+import { research as german } from '@/i18n/dictionaries/de/research'
 import { DeleteConfirmationModal } from './DeleteConfirmationModal'
 
 describe('DeleteConfirmationModal', () => {
@@ -24,10 +25,17 @@ describe('DeleteConfirmationModal', () => {
       <DeleteConfirmationModal what="session" name={name} open onOpenChange={vi.fn()} onConfirm={vi.fn()} />
     )
     const { rerender } = render(asked(' Dachausbau '))
-    expect(screen.getByText('“Dachausbau”')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toHaveTextContent('“Dachausbau” and the files attached to it are deleted. This cannot be undone.')
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('Are you sure')
 
     rerender(asked('  '))
-    expect(screen.getByRole('dialog')).toHaveTextContent('You are about to delete this chat. You will lose')
+    expect(screen.getByRole('dialog')).toHaveTextContent('This chat and the files attached to it are deleted.')
     expect(screen.getByRole('button', { name: 'Delete chat' })).toBeInTheDocument()
+  })
+})
+
+describe('the question before a chat is deleted', () => {
+  test('quotes the name the German way', () => {
+    expect(german.deleteModals.session.named).toContain('„{name}“')
   })
 })

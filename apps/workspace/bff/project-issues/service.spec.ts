@@ -21,7 +21,7 @@ vi.mock('@/lib/sharing/directory', () => ({
 }))
 vi.mock('@/lib/authz/folder-access', () => ({ getHiddenFolderIds: vi.fn() }))
 vi.mock('@/lib/documents/repository', () => ({ findDocumentTenancy: vi.fn() }))
-vi.mock('./notices', () => ({ onIssueHeld: vi.fn(), onIssueClosed: vi.fn(), onIssueReplied: vi.fn() }))
+vi.mock('./notices', () => ({ onIssueHeld: vi.fn(), onIssueClosed: vi.fn(), onIssueReplied: vi.fn(), onIssueReworded: vi.fn() }))
 vi.mock('./repository', () => ({
   AnswerAlreadyHandedOverError: class extends Error {},
   TooManyOpenIssuesError: class extends Error {},
@@ -46,7 +46,7 @@ import { findMessageInConversation } from '@/lib/conversations/repository'
 import type { ProjectIssueRow } from '@/lib/db/schema/project-issues'
 import type { Message } from '@/lib/db/schema/messages'
 import { requireResourceAccess, resolveResourceAccess, type ResourceAccess } from '@/lib/sharing/access'
-import { onIssueClosed, onIssueHeld, onIssueReplied } from './notices'
+import { onIssueClosed, onIssueHeld, onIssueReplied, onIssueReworded } from './notices'
 import {
   AnswerAlreadyHandedOverError,
   findProjectIssue,
@@ -161,6 +161,15 @@ describe('changing a point', () => {
     const { issue } = await changeProjectIssue(sessionOf('bert'), 'p1', 'i1', { status: 'resolved', expectedStatus: 'open' })
     expect(issue).toMatchObject({ status: 'resolved', closedByName: 'Bert' })
     expect(onIssueClosed).toHaveBeenCalledWith(expect.objectContaining({ createdBy: 'anna' }), 'resolved', 'bert')
+  })
+
+  it('has the holder’s entry say the new wording, and stays quiet when the text is the same', async () => {
+    await changeProjectIssue(sessionOf('anna'), 'p1', 'i1', { body: 'Fluchtweg um 3 m kürzen' })
+    expect(onIssueReworded).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1', body: 'Fluchtweg um 3 m kürzen' }))
+    expect(onIssueHeld).not.toHaveBeenCalled()
+    vi.mocked(onIssueReworded).mockClear()
+    await changeProjectIssue(sessionOf('anna'), 'p1', 'i1', { body: ROW.body })
+    expect(onIssueReworded).not.toHaveBeenCalled()
   })
 
   it('refuses a change on a status somebody moved meanwhile', async () => {

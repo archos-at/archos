@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FC } from 'react'
 import { Download } from 'lucide-react'
 import { Arrival } from '@/components/motion/height-arrival'
-import { AnimatePresence, motion, motionInstant, motionQuick, motionSnapExit } from '@/components/motion'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { FittedName } from '@/components/ui/fitted-name'
@@ -14,7 +13,6 @@ import { LookOfferUnderFile } from '@/features/chat/look-offers'
 import { LazyHtmlView as HtmlView } from '@/features/html-views/lazy'
 import { useChatStore } from '@/features/chat/store'
 import { useIsMobile } from '@/hooks/use-is-mobile'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useSeenOnce } from '@/hooks/use-seen-once'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -182,7 +180,6 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
   const { title, path, bytes, version } = props
   const t = useTranslations(chatCopy)
   const { locale } = useLocale()
-  const reduced = useReducedMotion()
   const isMobile = useIsMobile()
   const filing = useDraftFiling(props)
   const life = useDraftLife(props)
@@ -269,22 +266,13 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
           </p>
           <AuthorshipLine authoredBy="agent" />
           <p className="card-caption text-muted-foreground" aria-live="polite">
-            <AnimatePresence mode="wait" initial={false}>
-              {life.superseded ? (
-                <span data-testid="file-draft-superseded">{t('cards.fileDraft.superseded')}</span>
-              ) : filing.filedKnown ? (
-                <motion.span
-                  key={stateLabel}
-                  className="inline-block"
-                  data-testid="document-draft-state"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1, transition: reduced ? motionInstant : motionQuick }}
-                  exit={{ opacity: 0, transition: reduced ? motionInstant : motionSnapExit }}
-                >
-                  {stateLabel}
-                </motion.span>
-              ) : null}
-            </AnimatePresence>
+            {life.superseded ? (
+              <span data-testid="file-draft-superseded">{t('cards.fileDraft.superseded')}</span>
+            ) : (
+              <span data-testid={filing.filedKnown ? 'document-draft-state' : undefined}>
+                {filing.filedKnown ? stateLabel : ''}
+              </span>
+            )}
           </p>
         </div>
       </div>

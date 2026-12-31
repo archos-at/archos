@@ -29,7 +29,7 @@ describe('FileSourceCard', () => {
 
     expect(screen.getByText('Canceled')).toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
-    expect(screen.queryByText('Uploading...')).not.toBeInTheDocument()
+    expect(screen.queryByText('Uploading…')).not.toBeInTheDocument()
 
     const dismiss = screen.getByRole('button', { name: 'Dismiss document.pdf' })
     expect(dismiss).toBeEnabled()

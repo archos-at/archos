@@ -62,6 +62,7 @@ export const USE_CASES = {
     'mail.topics',
     'mail.archive_import',
     'docs.office_shelf',
+    'docs.office_server',
     'docs.personal_shelf',
     'docs.bin',
   ],

@@ -113,7 +113,7 @@ export function ComposerField({ controller, resting = false }: { controller: Inp
           <HeightArrival key="upload-error">
             <Alert variant="destructive" className="mt-2">
               <AlertDescription className="flex w-full items-start justify-between gap-2">
-                <span>
+                <span className="whitespace-pre-line">
                   {controller.uploadError}
                   <UploadAnywayButton className="flex" />
                 </span>

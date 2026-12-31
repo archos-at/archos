@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 from typing import Literal
 
 from agent.common.legacy_document_namespace import LEGACY_AGENT_FILED_PREFIX
 
-Mount = Literal["drafts", "skills", "project", "office", "personal", "chat", "law", "decisions"]
+Mount = Literal["drafts", "skills", "project", "office", "personal", "chat", "law", "decisions", "server"]
 
 ESTATE_MOUNTS: tuple[Mount, ...] = ("project", "office", "personal", "chat", "law")
 
@@ -19,6 +20,7 @@ MOUNT_ROOTS: dict[Mount, str] = {
     "chat": "/chat/",
     "law": "/law/oib/",
     "decisions": "/decisions/",
+    "server": "/server/",
     "drafts": "/drafts/",
     "skills": "/skills/",
 }
@@ -26,6 +28,8 @@ MOUNT_ROOTS: dict[Mount, str] = {
 READ_ONLY_MOUNTS: tuple[Mount, ...] = (*ESTATE_MOUNTS, "decisions")
 
 OFFICE_ROOTS: tuple[str, ...] = tuple(MOUNT_ROOTS[mount] for mount in READ_ONLY_MOUNTS)
+
+SERVER_ROOT = MOUNT_ROOTS["server"]
 
 LEGACY_DRAFT_ROOT = "/entwuerfe/"
 
@@ -123,6 +127,11 @@ def is_skill_path(path: str | None) -> bool:
     return candidate == root.rstrip("/") or candidate.startswith(root)
 
 
+def is_server_path(path: str | None) -> bool:
+    candidate = nfc((path or "").strip())
+    return candidate == SERVER_ROOT.rstrip("/") or candidate.startswith(SERVER_ROOT)
+
+
 def agent_file_mount(path: str | None) -> AgentFileMount | None:
     candidate = (path or "").strip()
     for mount, root in AGENT_FILE_ROOTS.items():
@@ -136,6 +145,8 @@ def mount_of_path(path: str | None) -> Mount | None:
         return "drafts"
     if is_skill_path(path):
         return "skills"
+    if is_server_path(path):
+        return "server"
     candidate = nfc((path or "").strip())
     if not candidate.startswith("/"):
         return None
@@ -255,3 +266,14 @@ def asked_document(path: str | None) -> str:
         return ""
     leaf = text.rsplit("/", 1)[-1]
     return leaf[:-3] if leaf.lower().endswith(".md") and len(leaf) > 3 else leaf
+
+
+SERVER_NAMES_AT_MOST = 3
+
+
+def server_documents(paths: Iterable[Any]) -> dict[str, str]:
+    """A row's words for files on the office's server: never a target, which a citation takes for a document."""
+    names = [nfc(path.strip()).rstrip("/").rsplit("/", 1)[-1] for path in paths if isinstance(path, str)]
+    shown = ", ".join(name for name in names[:SERVER_NAMES_AT_MOST] if name)
+    more = ", …" if len(names) > SERVER_NAMES_AT_MOST else ""
+    return {"mount": "server", **({"title": f"{shown}{more}"} if shown else {})}

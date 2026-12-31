@@ -87,14 +87,17 @@ export function BallActions({ review, annotation }: { review: DocumentReview; an
       )
     }
   }
-  if (buttons.length === 0) return null
   return (
-    <div className="space-y-2 border-t px-3 py-2.5" data-testid="thread-ball-actions">
-      <div className="flex flex-wrap items-center gap-2">{buttons}</div>
-      <Arrival>
-        {failed && <FieldError>{t('review.actionFailed')}</FieldError>}
-      </Arrival>
-    </div>
+    <Arrival>
+      {buttons.length > 0 ? (
+        <div className="space-y-2 border-t px-3 py-2.5" data-testid="thread-ball-actions">
+          <div className="flex flex-wrap items-center gap-2">{buttons}</div>
+          <Arrival>
+            {failed && <FieldError>{t('review.actionFailed')}</FieldError>}
+          </Arrival>
+        </div>
+      ) : null}
+    </Arrival>
   )
 }
 

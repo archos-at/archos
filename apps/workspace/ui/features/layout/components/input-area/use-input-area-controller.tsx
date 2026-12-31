@@ -10,16 +10,12 @@ import {
   useMemo,
   useId,
 } from 'react'
-import {
-  motionQuick,
-  motionQuickExit,
-  useIconSwapTransition,
-  useMotionToken,
-} from '@/components/motion'
+import { useIconSwapTransition } from '@/components/motion'
 import { useWebSocketChat, useIsCurrentSessionBusy } from '@/features/chat'
 import { useAgentQuestions } from '@/features/chat/agent-questions'
 import { useChatStore } from '@/features/chat/store'
 import { excerptFor } from '@/features/chat/answer-excerpt'
+import { askAgain, lastQuestionOf } from '@/features/chat/ask-again'
 import { useRestrictingOtherProjects } from '@/features/chat/hooks/use-restricting-other-projects'
 import { useChatScreening } from '@/features/chat/hooks/use-chat-screening'
 import { composerCapabilities } from '@/features/collaboration/lib/composer-capabilities'
@@ -209,8 +205,6 @@ export function useInputAreaController({
     sendControlSwappedAtRef.current = performance.now()
   }, [showStop])
   const { enter: glyphEnter, exit: glyphExit } = useIconSwapTransition()
-  const holdEnter = useMotionToken(motionQuick)
-  const holdExit = useMotionToken(motionQuickExit)
 
   const otherPersonsTurn = useTurnActor(canCollaborate ? currentSessionId : null)
 
@@ -514,6 +508,14 @@ export function useInputAreaController({
     questions: answering, message, dropWaiting, sendReply, answerLater, textareaRef,
   })
 
+  const viewerId = user?.id ?? null
+  const recallQuestion = useCallback((): boolean => {
+    if (answering !== null || isResponseMode) return false
+    const question = lastQuestionOf(useChatStore.getState().currentConversation?.messages ?? [], viewerId)
+    if (question) askAgain(question)
+    return question !== undefined
+  }, [answering, isResponseMode, viewerId])
+
   const { handleKeyDown } = useComposerKeyboard({
     slash,
     reference,
@@ -525,6 +527,7 @@ export function useInputAreaController({
     composerRootRef,
     showStop,
     cannotContribute,
+    recallQuestion,
   })
 
   const { handleMentionSomeone, handleMentionSelect } = useMentionInsertion({
@@ -610,8 +613,6 @@ export function useInputAreaController({
     sendGlyph,
     glyphEnter,
     glyphExit,
-    holdEnter,
-    holdExit,
     isDisabledByAuth,
     cannotContribute,
     disabled,

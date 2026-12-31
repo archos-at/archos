@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type JSX } from 'react'
 import { Download, SquareDashed } from 'lucide-react'
+import { TextSwap } from '@/components/motion/text-swap'
 import { Button } from '@/components/ui/button'
 import { InspectorGroup, InspectorSection } from '@/components/ui/inspector-group'
 import { useTranslations } from '@/i18n'
@@ -89,7 +90,7 @@ export function RoomsDetails({
               onClick={() => (open ? rooms.closeTable() : rooms.openTable('details'))}
               className="text-foreground hover:bg-hover text-meta h-7 rounded-full px-2 font-medium pointer-coarse:h-11"
             >
-              {open ? t('table.close') : t('table.open')}
+              <TextSwap>{open ? t('table.close') : t('table.open')}</TextSwap>
             </button>
           )}
         </span>
@@ -116,7 +117,7 @@ export function RoomsDetails({
               onClick={() => rooms.retry(page.page)}
               className="text-foreground hover:bg-hover h-7 shrink-0 rounded-full px-2 font-medium disabled:opacity-50 pointer-coarse:h-11"
             >
-              {rooms.reading.has(page.page) ? t('table.retrying') : t('table.retry')}
+              <TextSwap>{rooms.reading.has(page.page) ? t('table.retrying') : t('table.retry')}</TextSwap>
             </button>
           </p>
         ))}

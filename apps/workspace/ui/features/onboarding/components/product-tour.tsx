@@ -51,11 +51,17 @@ export interface ProductTourProps extends TourFlags {
   tourAt?: (pathname: string) => TourId | null
 }
 
+/** The tour stands beside the page: the library's context is new on every render, which above a page still hydrating would throw its server HTML away. */
 export function ProductTour({ children, ...options }: ProductTourProps): JSX.Element {
+  const startRef = React.useRef(noop)
+  const start = React.useCallback(() => startRef.current(), [])
   return (
-    <NextStepProvider>
-      <ProductTourRunner {...options}>{children}</ProductTourRunner>
-    </NextStepProvider>
+    <StartTourContext.Provider value={start}>
+      {children}
+      <NextStepProvider>
+        <ProductTourRunner {...options} startRef={startRef} />
+      </NextStepProvider>
+    </StartTourContext.Provider>
   )
 }
 
@@ -66,13 +72,13 @@ export function useStartProductTour(): () => void {
 function noop(): void {}
 
 function ProductTourRunner({
-  children,
+  startRef,
   canAccessOfficeShelf,
   canAccessInbox,
   canManageOrganization,
   eligible = NO_TOURS,
   tourAt = tourForPath,
-}: ProductTourProps): JSX.Element {
+}: Omit<ProductTourProps, 'children'> & { startRef: React.RefObject<() => void> }): JSX.Element {
   const pathname = usePathname() ?? ''
   const router = useRouter()
   const reduceMotion = useReducedMotion()
@@ -111,6 +117,9 @@ function ProductTourRunner({
     pendingReplayRef.current = 'welcome'
     router.push(TOUR_HOME)
   }, [here, router, startHere])
+  React.useLayoutEffect(() => {
+    startRef.current = start
+  }, [start, startRef])
 
   const search = useSearchParams()?.toString() ?? ''
   const autoStart = here !== null && eligible[here] && !isSetupPage(pathname, search)
@@ -136,7 +145,11 @@ function ProductTourRunner({
               tour: active.tour,
               steps: active.stops.map((stop) => ({
                 title: t(`stops.${stop.id}.title`),
-                content: <StopBody stop={stop} />,
+                content: (
+                  <div key={stop.id} className="animate-arrive motion-reduce:animate-none">
+                    <StopBody stop={stop} />
+                  </div>
+                ),
                 selector: stop.side && stop.anchor ? tourAnchorSelector(stop.anchor) : undefined,
                 side: stop.side,
                 pointerPadding: 12,
@@ -151,8 +164,7 @@ function ProductTourRunner({
   const stopCount = active?.stops.length ?? 0
 
   return (
-    <StartTourContext.Provider value={start}>
-      <PlacedStopsContext.Provider value={active?.stops ?? EMPTY_STOPS}>
+    <PlacedStopsContext.Provider value={active?.stops ?? EMPTY_STOPS}>
       <NextStep
         steps={tours}
         cardComponent={ProductTourCard}
@@ -172,10 +184,9 @@ function ProductTourRunner({
           })
         }
       >
-        {children}
+        {null}
       </NextStep>
-      </PlacedStopsContext.Provider>
-    </StartTourContext.Provider>
+    </PlacedStopsContext.Provider>
   )
 }
 
@@ -255,12 +266,19 @@ function ProductTourCard({
   const middleY = placed?.middleY
   const cardRef = React.useRef<HTMLDivElement>(null)
   const [shiftY, setShiftY] = React.useState(0)
+  const [openedAt] = React.useState(currentStep)
+  const [moved, setMoved] = React.useState(false)
+  if (!moved && currentStep !== openedAt) setMoved(true)
   React.useLayoutEffect(() => {
     const height = cardRef.current?.offsetHeight
     setShiftY(middleY === undefined || !height ? 0 : cardShiftY(middleY, height, window.innerHeight))
   }, [middleY, currentStep])
   return (
-    <div ref={cardRef} style={shiftY ? { transform: `translateY(${shiftY}px)` } : undefined}>
+    <div
+      ref={cardRef}
+      className={moved ? 'duration-deliberate transition-transform ease-out motion-reduce:transition-none' : undefined}
+      style={shiftY ? { transform: `translateY(${shiftY}px)` } : undefined}
+    >
     <TourCard
       title={step.title}
       step={currentStep}

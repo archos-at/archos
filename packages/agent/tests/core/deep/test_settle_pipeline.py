@@ -109,15 +109,15 @@ async def test_the_drawing_the_table_and_the_task_list_reach_the_reader_intact()
     assert "topic:" not in settled.content
 
 
-async def test_a_direct_answer_is_unwrapped_by_its_derived_kind_and_a_walkthrough_keeps_its_block():
+async def test_a_block_reaches_the_reader_whatever_the_kind_of_the_answer():
     check = CHECK.format(a="1", b="2")
     answer = f"Der Abschnitt bleibt unter der Grenze [1][2].\n\n{check}\n\n{SOURCES}"
 
     direct = await settle(answer, _sources())
     walkthrough = await settle(TOPIC + answer, _sources())
 
-    assert direct.kind == "direct" and ":::check" not in direct.content
-    assert direct.final.dialect_repairs == ({"repair": "unwrap_over_budget", "name": "check"},)
+    assert direct.kind == "direct" and check in direct.content
+    assert direct.final.dialect_repairs == ()
     assert walkthrough.kind == "walkthrough" and check in walkthrough.content
 
 

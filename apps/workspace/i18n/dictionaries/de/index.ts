@@ -23,6 +23,7 @@ import { jobs } from './jobs'
 import { tasks } from './tasks'
 import { runs } from './runs'
 import { members } from './members'
+import { membersWidget } from './members-widget'
 import { onboarding } from './onboarding'
 import { organization } from './organization'
 import { platform } from './platform'
@@ -68,6 +69,7 @@ import { personalMemory } from './personal-memory'
 import { memoryNotes } from './memory-notes'
 import { memoryTopics } from './memory-topics'
 import { connectors } from './connectors'
+import { fileServer } from './file-server'
 import type { Dictionary } from '../index'
 
 export const de: Dictionary = {
@@ -100,6 +102,7 @@ export const de: Dictionary = {
   tasks,
   runs,
   members,
+  membersWidget,
   onboarding,
   organization,
   platform,
@@ -141,4 +144,5 @@ export const de: Dictionary = {
   memoryNotes,
   memoryTopics,
   connectors,
+  fileServer,
 }

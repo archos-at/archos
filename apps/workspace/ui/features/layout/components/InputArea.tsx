@@ -3,6 +3,7 @@
 import { type FC, memo } from 'react'
 import { useChatStarted } from '../hooks/use-chat-started'
 import { useComposerRest } from '../hooks/use-composer-rest'
+import { useStandsBeforeGlide } from '../hooks/use-stands-before-glide'
 import { useHeightGlide } from '@/components/motion/height-glide'
 import { useKeyboardUp } from '@/components/shell/use-keyboard-up'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -39,7 +40,9 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
     holdsMaterial: composerHoldsMaterial(controller),
     saysSomething: composerSaysSomething(controller),
   })
-  useHeightGlide(controller.composerRef, resting)
+  const glideKey = `${resting} ${controller.coversField}`
+  useStandsBeforeGlide(controller.composerRef, glideKey)
+  useHeightGlide(controller.composerRef, glideKey)
 
   return (
     <div
@@ -91,7 +94,9 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
               <ComposerControls controller={controller} />
 
               {/* One slot: the first applicable hint, announced politely. */}
-              <div aria-live="polite">{controller.composerHint}</div>
+              <div aria-live="polite">
+                {controller.composerHint}
+              </div>
             </div>
           </div>
         </PopoverAnchor>

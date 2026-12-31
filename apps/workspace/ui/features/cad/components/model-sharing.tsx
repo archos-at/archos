@@ -148,8 +148,8 @@ export function ShareOpenModel({
   }
   return (
     <>
-    {question && <p className="min-w-40 flex-1 text-pretty [overflow-wrap:anywhere]">{question}</p>}
-    <div className="flex flex-wrap items-center gap-2">
+    {question && <p className="arrives min-w-40 flex-1 text-pretty [overflow-wrap:anywhere]">{question}</p>}
+    <div className="arrives flex flex-wrap items-center gap-2">
       <BusyButton
         type="button"
         size="sm"

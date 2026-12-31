@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-30
+fixes:
+  - >
+    An answer that checks several things in several tables now shows every one of them as a check. Until now the
+    later ones, or in a short answer all of them, turned into plain tables.

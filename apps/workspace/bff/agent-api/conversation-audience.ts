@@ -71,6 +71,9 @@ export const READ_REFUSALS = {
   otherConversation:
     'That conversation drew on other projects, so ' + PRODUCT_NAME + ' does not read it here: their content would land in this ' +
     'conversation without the record that keeps it to their readers. Tell the person to open it themselves.',
+  officeServerElsewhere:
+    'The folders of the office’s own server belong to one project, and ' + PRODUCT_NAME + ' looks into them only in that ' +
+    'project’s own conversation. Tell the person to ask there.',
   spansProjects:
     'That read reaches across the office\'s projects, so ' + PRODUCT_NAME + ' does not run it in this project\'s conversation: ' +
     'it answers with every project the person sees, not with what this conversation may read. Narrow it to one ' +

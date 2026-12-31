@@ -68,6 +68,7 @@ export interface AgentOperation {
   readonly endsProposal?: (result: OperationResult) => ProposalEnd
   readonly onDismissed?: (session: AuthorizedSession, input: OperationInput) => Promise<void>
   readonly keepsAnswerOnProposal?: true
+  readonly needsYes?: (session: AuthorizedSession, input: OperationInput) => Promise<string | null>
   readonly checkBeforeAsking?: (session: AuthorizedSession, input: OperationInput) => Promise<unknown>
   readonly askedInWords?: (session: AuthorizedSession, input: OperationInput) => Promise<string | null>
   readonly idempotent?: boolean
@@ -78,6 +79,7 @@ export interface AgentOperation {
   readonly requiresPersonConfirmation?: PersonConfirmation
   readonly spansProjects?: SpansProjects
   readonly selfJudged?: true
+  readonly ownProjectOnly?: true
   readonly links?: LinkKind
   readonly generatedContent?: GeneratedContent
   readonly tier?: OperationTier

@@ -5,6 +5,8 @@ import { PROJECT_STATUSES } from './project-status'
 import { projectRecordViewSchema, type ProjectPersonInput, type ProjectRecordView } from './project-record-types'
 
 export const PROJECT_MEMBER_ROLES = ['project-viewer', 'project-contributor', 'project-editor', 'project-admin'] as const
+/** Where a new member starts: the least role that can ask. */
+export const DEFAULT_PROJECT_MEMBER_ROLE = 'project-contributor'
 export type ProjectMemberRoleSlug = (typeof PROJECT_MEMBER_ROLES)[number]
 
 const projectBasicsSchema = z.object({

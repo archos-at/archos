@@ -66,15 +66,17 @@ export function useLevelScroll<T extends HTMLElement>({
     level.current = levelOf(folderId)
     const child = childTowards(folders, folderId, from)
     if (child === null) {
-      if (ref.current) ref.current.scrollTop = 0
-      positions.current.set(level.current, 0)
+      if (!loading) {
+        if (ref.current) ref.current.scrollTop = 0
+        positions.current.set(level.current, 0)
+      }
       const active = document.activeElement
       const inPane = active === document.body || (active instanceof Node && ref.current?.contains(active) === true)
-      pending.current = inPane ? { top: 0, focus: FIRST_ITEM, sawLoading: false } : null
+      pending.current = inPane || loading ? { top: 0, focus: inPane ? FIRST_ITEM : null, sawLoading: false } : null
       return
     }
     pending.current = { top: positions.current.get(level.current) ?? 0, focus: child, sawLoading: false }
-  }, [folderId, folders])
+  }, [folderId, folders, loading])
 
   useLayoutEffect(() => {
     const restore = pending.current

@@ -5,7 +5,7 @@
  *
  *   website    tokens.css (shared tokens only), components.css, motion.css, covers.css, status.css, blocks.css, fonts/, identity.json
  *   workspace  tokens.vars.css (shared and app-scoped tokens as --ds-*), fonts/, identity.json
- *   agent      identity.json alone, which `agent.common.brand` reads the product's name from
+ *   agent      identity.json alone; file-server also the text font, for the page it shows offline
  *   drawings   fonts/ and identity.json, for the sheet the backend draws a DXF onto
  *
  * so the app's shadows and radius ladder never reach the website, and the website's
@@ -40,6 +40,7 @@ export const TARGETS = [
   { dir: 'apps/website/src/styles/brand', files: ['tokens.css', 'components.css', 'motion.css', 'covers.css', 'status.css', 'blocks.css', 'fonts/', 'identity.json'] },
   { dir: 'apps/workspace/shared/brand', files: ['tokens.vars.css', 'fonts/', 'identity.json'] },
   { dir: 'packages/agent/src/agent/common', files: ['identity.json'], shared: true },
+  { dir: 'apps/file-server/src/config', files: ['identity.json', 'fonts/GeneralSans-Variable.woff2'], shared: true },
   { dir: 'apps/agent-host/src/agent_host/drawings/brand', files: ['fonts/', 'identity.json'] },
   { dir: 'apps/workspace/shared/document-design', files: ['default/', 'compiler/'], from: 'documentDesign' },
 ]

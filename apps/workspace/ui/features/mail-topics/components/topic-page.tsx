@@ -1,5 +1,9 @@
 'use client'
 
+import { Arrival } from '@/components/motion/height-arrival'
+import { PresentRows } from '@/components/motion/presence-list'
+import { SECTION_CONTENT_WIDTH, SECTION_HEADER_CLASS } from '@/components/shell/section-layout'
+import { WhileOpen } from '@/components/ui/while-open'
 import type { JSX } from 'react'
 import { useCallback, useState } from 'react'
 import Link from 'next/link'
@@ -16,6 +20,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { mailTopicsCopy } from '@/i18n/namespaces/mail-topics'
 import { partyLabel } from '@/lib/project-parties/party-vocabulary'
 import type { ProjectTopicPageView, ProjectTopicSplitInput, ProjectTopicView, TopicMailView } from '@/lib/project-topics/project-topics-wire'
+import { cn } from '@/lib/utils'
 import { agreementClient, QuoteDialog, TopicAgreements, type AgreementClient } from './topic-agreements'
 import { TopicForm } from './topic-form'
 import { TopicTags } from './topics-overview'
@@ -92,8 +97,8 @@ export function TopicPage({ projectId, initial, client = topicPageClient, agreem
   }
 
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="listing-container flex flex-col gap-6 px-4 pb-4 pt-2 md:gap-8 md:px-8" data-testid="topic-page">
+    <div className="@container/section flex h-full min-h-0 flex-col">
+      <div data-titled-above="" className={cn(SECTION_HEADER_CLASS, SECTION_CONTENT_WIDTH)}>
         <PageHeader
           crumb={
             <Link href={topicsHref(projectId)} className="hover:underline" data-attr="topic-page-all">
@@ -104,63 +109,73 @@ export function TopicPage({ projectId, initial, client = topicPageClient, agreem
           subtitle={topic.definition ?? undefined}
           subtitleOnPhone
         />
-        <TopicTags tags={topic.tags} />
-        <TopicAgreements projectId={projectId} topicId={topic.id} agreements={view.agreements} canEdit={view.canEdit} client={agreements} onChanged={reload} />
-        <section className="flex flex-col gap-2">
-          <p className="text-muted-foreground text-xs" data-testid="topic-page-count">
-            {t('mails', { count: mails.length })}
-          </p>
-          {view.truncated && <p className="text-muted-foreground text-xs">{t('truncated', { count: mails.length })}</p>}
-          {mails.length === 0 ? (
-            <p className="text-muted-foreground text-sm" data-testid="topic-page-empty">
-              {t('noMails')}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="listing-container flex flex-col gap-6 px-4 pb-4 pt-2 md:gap-8 md:px-8" data-testid="topic-page">
+          <TopicTags tags={topic.tags} />
+          <TopicAgreements projectId={projectId} topicId={topic.id} agreements={view.agreements} canEdit={view.canEdit} client={agreements} onChanged={reload} />
+          <section className="flex flex-col gap-2">
+            <p className="text-muted-foreground text-xs tabular-nums" data-testid="topic-page-count">
+              {t('mails', { count: mails.length })}
             </p>
-          ) : (
-            <ol className="divide-border flex flex-col divide-y" data-testid="topic-page-mails">
-              {mails.map((mail) => (
-                <li key={mail.entryId} className="flex items-start gap-3 py-2.5" data-testid="topic-page-mail">
-                  {view.canEdit && (
-                    <Checkbox
-                      className="mt-1"
-                      checked={chosen.has(mail.entryId)}
-                      onCheckedChange={() => setChosen((current) => toggledChoice(mails, current, mail))}
-                      aria-label={mail.heading}
-                      data-testid="topic-page-choose"
-                    />
-                  )}
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <p className="text-sm [overflow-wrap:anywhere]">
-                      <span className="tabular-nums">{dateTime.format(new Date(mail.sentAt))}</span>
-                      {' · '}
-                      <span className="font-medium">{mail.party ? partyLabel(mail.party, locale) : mail.sender}</span>
-                    </p>
-                    <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                      <Link href={documentFilesHref(projectId, mail.documentId)} className="hover:underline [overflow-wrap:anywhere]" data-attr="topic-page-open-thread">
-                        {mail.threadName}
-                      </Link>
-                      <Chip variant="muted" size="sm">
-                        {mail.via === 'thread' ? t('viaThread') : t('viaMail')}
-                      </Chip>
-                    </p>
-                  </div>
-                  {view.canEdit && (
-                    <Button size="sm" variant="ghost" onClick={() => setQuoting(mail)} data-testid="topic-page-quote">
-                      {t('agreements.quoteMail')}
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-        {view.canEdit && chosen.size > 0 && (
-          <section className="flex max-w-xl flex-col gap-2" data-testid="topic-page-split">
-            <p className="text-sm font-medium">{t('split')}</p>
-            <p className="text-muted-foreground text-xs">{t('splitHint')}</p>
-            <TopicForm testId="topic-split" submitLabel={t('split')} busy={busy} onSubmit={(values) => void split(values)} />
+            {view.truncated && <p className="text-muted-foreground text-xs">{t('truncated', { count: mails.length })}</p>}
+            {mails.length === 0 ? (
+              <p className="text-muted-foreground text-sm" data-testid="topic-page-empty">
+                {t('noMails')}
+              </p>
+            ) : (
+              <ol className="divide-border flex flex-col divide-y" data-testid="topic-page-mails">
+                <PresentRows>
+                  {mails.map((mail) => (
+                    <li key={mail.entryId} className="flex items-start gap-3 py-2.5" data-testid="topic-page-mail">
+                      {view.canEdit && (
+                        <Checkbox
+                          className="mt-1"
+                          checked={chosen.has(mail.entryId)}
+                          onCheckedChange={() => setChosen((current) => toggledChoice(mails, current, mail))}
+                          aria-label={mail.heading}
+                          data-testid="topic-page-choose"
+                        />
+                      )}
+                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <p className="text-sm [overflow-wrap:anywhere]">
+                          <span className="tabular-nums">{dateTime.format(new Date(mail.sentAt))}</span>
+                          {' · '}
+                          <span className="font-medium">{mail.party ? partyLabel(mail.party, locale) : mail.sender}</span>
+                        </p>
+                        <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                          <Link href={documentFilesHref(projectId, mail.documentId)} className="hover:underline [overflow-wrap:anywhere]" data-attr="topic-page-open-thread">
+                            {mail.threadName}
+                          </Link>
+                          <Chip variant="muted" size="sm">
+                            {mail.via === 'thread' ? t('viaThread') : t('viaMail')}
+                          </Chip>
+                        </p>
+                      </div>
+                      {view.canEdit && (
+                        <Button size="sm" variant="ghost" onClick={() => setQuoting(mail)} data-testid="topic-page-quote">
+                          {t('agreements.quoteMail')}
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </PresentRows>
+              </ol>
+            )}
           </section>
-        )}
-        {quoting && <QuoteDialog projectId={projectId} topicId={topic.id} mail={quoting} client={agreements} onClose={stopQuoting} onDone={reload} />}
+          <Arrival>
+            {view.canEdit && chosen.size > 0 && (
+              <section className="flex max-w-xl flex-col gap-2" data-testid="topic-page-split">
+                <p className="text-sm font-medium">{t('split')}</p>
+                <p className="text-muted-foreground text-xs">{t('splitHint')}</p>
+                <TopicForm testId="topic-split" submitLabel={t('split')} busy={busy} onSubmit={(values) => void split(values)} />
+              </section>
+            )}
+          </Arrival>
+          <WhileOpen value={quoting}>
+            {(mail, open) => <QuoteDialog open={open} projectId={projectId} topicId={topic.id} mail={mail} client={agreements} onClose={stopQuoting} onDone={reload} />}
+          </WhileOpen>
+        </div>
       </div>
     </div>
   )

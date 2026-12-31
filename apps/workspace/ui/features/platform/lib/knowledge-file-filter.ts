@@ -1,5 +1,6 @@
 import { DOC_CLASSES, isOibBinding, resolveDocClass, type DocClass } from '@/lib/knowledge/doc-class'
 import type { KnowledgeFile, KnowledgeFileState } from '@/lib/knowledge/service'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 export const ALL = 'all'
 
@@ -50,7 +51,7 @@ export function filterAndSortKnowledgeFiles(
     }
     if (stateFilter === 'issues' && !ATTENTION_STATES.has(f.state)) return false
     if (stateFilter === 'pending' && f.state !== 'pending') return false
-    if (needle && !`${f.fileName} ${f.displayTitle ?? ''}`.toLowerCase().includes(needle))
+    if (!matchesEveryWord([f.fileName, f.displayTitle], needle))
       return false
     return true
   })

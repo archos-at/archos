@@ -18,6 +18,7 @@ import { useUnsentPages } from '@/features/documents/pages/hooks/use-unsent-page
 import type { ThemeMode } from '@/features/layout'
 import { I18nProvider, useLocale, type Locale } from '@/i18n'
 import { THEME_COLOR } from './theme-boot'
+import type { InitialAuth } from './initial-auth'
 import { fetchUserPreferences, patchUserPreferences } from '@/lib/user-preferences/client'
 import { useAuth } from '@/adapters/auth'
 import {
@@ -33,6 +34,7 @@ interface ProvidersProps {
   children: ReactNode
   config: AppConfig
   locale: Locale
+  initialAuth?: InitialAuth
 }
 
 const THEME_MODES: ReadonlySet<string> = new Set(['system', 'light', 'dark'])
@@ -193,7 +195,7 @@ const reloadIntoSignIn = (): void => {
   if (!pageHoldsTypedText()) window.location.reload()
 }
 
-export const Providers = ({ children, config, locale }: ProvidersProps): ReactNode => {
+export const Providers = ({ children, config, locale, initialAuth }: ProvidersProps): ReactNode => {
   const content = (
     <ThemeWrapper>
       <ConversationsHydrator>
@@ -205,7 +207,7 @@ export const Providers = ({ children, config, locale }: ProvidersProps): ReactNo
   return (
     <AppConfigProvider config={config}>
       <I18nProvider initialLocale={locale}>
-        <AuthKitProvider onSessionExpired={reloadIntoSignIn}>
+        <AuthKitProvider initialAuth={initialAuth} onSessionExpired={reloadIntoSignIn}>
           <SessionStanding>
           {/* reducedMotion="user" disables transform/layout animations for users
               with prefers-reduced-motion, app-wide. */}

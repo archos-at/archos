@@ -670,6 +670,7 @@ services:
       - CAD_INSTALLER_WINDOWS_URL=${CAD_INSTALLER_WINDOWS_URL:-}
       - CAD_INSTALLER_MACOS_URL=${CAD_INSTALLER_MACOS_URL:-}
       - CAD_RELEASE_URL=${CAD_RELEASE_URL:-}
+      - FILE_SERVER_RELEASE_URL=${FILE_SERVER_RELEASE_URL:-}
       # BYOK LLM credentials (ADR-0022): secret backend for tenant API keys.
       # Default: WorkOS Vault when WORKOS_API_KEY is set, else local AES-GCM
       # under BYOK_LOCAL_KEK (32 bytes, base64).

@@ -23,6 +23,7 @@ import { useBackCloses } from '@/hooks/use-back-closes'
 import { PageSheet } from '@/components/ui/page-sheet'
 import { AnimatePresence } from '@/components/motion'
 import { useIsMobile } from '@/hooks/use-is-mobile'
+import { useSaidInChats } from '../hooks/use-said-in-chats'
 import { useLocale, useTranslations } from '@/i18n'
 import { researchCopy } from '@/i18n/namespaces/research'
 import { useLayoutStore } from '../store'
@@ -37,12 +38,14 @@ import { SessionItem } from './sessions-panel/session-item'
 interface SessionsPanelProps {
   sessions?: Session[]
   selectedSessionId?: string
-  onSelectSession?: (sessionId: string) => void
+  onSelectSession?: (sessionId: string, messageId?: string) => void
   onNewSession?: () => void
   onDeleteSession?: (sessionId: string) => void | Promise<void>
   onDeleteAllSessions?: () => void | Promise<void>
   onRenameSession?: (sessionId: string, newTitle: string) => void
   side?: 'personal' | 'project'
+  /** The project whose chats these are; none on the personal side. */
+  projectId?: string | null
 }
 
 export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel({
@@ -54,6 +57,7 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
   onDeleteAllSessions,
   onRenameSession,
   side = 'personal',
+  projectId = null,
 }) {
   const t = useTranslations(researchCopy)
   const { locale } = useLocale()
@@ -104,13 +108,6 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
     handleClose()
   }, [onNewSession, handleClose])
 
-  const handleSessionClick = useCallback(
-    (sessionId: string) => {
-      onSelectSession?.(sessionId)
-      handleClose()
-    },
-    [onSelectSession, handleClose]
-  )
 
   const handleClearSearch = useCallback(() => {
     setSearchQuery('')
@@ -120,6 +117,18 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
   const untitledLabel = t('sessionsPanel.untitledSession')
   const trimmedQuery = searchQuery.trim()
   const isSearching = trimmedQuery !== ''
+  const said = useSaidInChats(isSessionsPanelOpen ? trimmedQuery : '', projectId)
+  const saidIn = said.byChat
+
+  const handleSessionClick = useCallback(
+    (sessionId: string) => {
+      const messageId = saidIn.get(sessionId)?.messageId
+      if (messageId) onSelectSession?.(sessionId, messageId)
+      else onSelectSession?.(sessionId)
+      handleClose()
+    },
+    [onSelectSession, handleClose, saidIn]
+  )
 
   const railChats = useRailChats()
   const recentChats = useMemo(
@@ -139,16 +148,16 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
   const scope: HistoryScope = scopes.some((offered) => offered.scope === scopeFilter) ? scopeFilter : 'all'
 
   const filteredSessions = useMemo(() => {
-    const query = trimmedQuery.toLowerCase()
+    const words = trimmedQuery.toLowerCase().split(/\s+/).filter(Boolean)
     const shownAbove = new Set(recentChats.map((chat) => chat.id))
     return sessions.filter((s) => {
       if (shownAbove.has(s.id)) return false
       if (!inHistoryScope(s, scope)) return false
-      if (!query) return true
-      const title = s.title.trim() || untitledLabel
-      return title.toLowerCase().includes(query)
+      if (saidIn.has(s.id)) return true
+      const title = (s.title.trim() || untitledLabel).toLowerCase()
+      return words.every((word) => title.includes(word))
     })
-  }, [sessions, scope, trimmedQuery, untitledLabel, recentChats])
+  }, [sessions, scope, trimmedQuery, untitledLabel, recentChats, saidIn])
 
   const todayLabel = t('sessionsPanel.today')
   const groupedSessions = useMemo(
@@ -226,10 +235,12 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
                   screen-reader user learns it without scanning the list. */}
               {isSearching && (
                 <p className="text-muted-foreground px-0.5 text-xs" aria-live="polite">
-                  {t('sessionsPanel.searchResults', {
-                    count: filteredSessions.length,
-                    total: sessions.length,
-                  })}
+                  {said.looking
+                    ? t('sessionsPanel.searching')
+                    : t(said.failed ? 'sessionsPanel.searchResultsTitlesOnly' : 'sessionsPanel.searchResults', {
+                        count: filteredSessions.length,
+                        total: sessions.length,
+                      })}
                 </p>
               )}
             </div>
@@ -291,6 +302,8 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
                         session={session}
                         isSelected={selectedSessionId === session.id}
                         showRelativeTime={dateLabel === todayLabel}
+                        excerpt={saidIn.get(session.id)?.excerpt}
+                        query={trimmedQuery}
                         onSelect={handleSessionClick}
                         onDelete={handleDeleteClick}
                         onRename={onRenameSession}
@@ -301,7 +314,7 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
               </div>
             ))}
 
-          {isEmptyState && (
+          {isEmptyState && !said.looking && (
             <div className="flex flex-1 flex-col items-center justify-center py-8">
               {isSearching ? (
                 <EmptyState

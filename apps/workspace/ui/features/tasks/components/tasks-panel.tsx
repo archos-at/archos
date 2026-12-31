@@ -30,7 +30,7 @@ import {
   writePlaceToUrl,
   type PanelPlace,
 } from '../lib/panel-url'
-import { Suggestions } from './suggestions'
+import { Suggestions, SuggestionsSkeleton } from './suggestions'
 import { TaskList } from './task-list'
 import { runProblem } from '../lib/run-problem'
 import { taskThreadHref, type TaskFilter, type TaskRunView } from '../lib/task-view'
@@ -375,6 +375,12 @@ export function TasksPanel({
   useEffect(() => {
     if (awaitingTask && !firstLoadRef.current) void load(true)
   }, [awaitingTask, place.taskId, load])
+  const taskIsGone = place.taskId !== null && shownTask === null && goneTaskId === place.taskId && !loading && !jobsFailed
+  useEffect(() => {
+    if (!taskIsGone) return
+    toast.error(t('detail.goneUnresolved'), { id: 'task-gone' })
+    go(TASK_LIST_PLACE, 'replace')
+  }, [taskIsGone, t, go])
   const view = shownTask || awaitingTask ? 'task' : place.runId !== null ? 'run' : place.allRuns ? 'runs' : 'board'
   const onBoard = isList && view === 'board'
   const paneRef = useRef<HTMLDivElement>(null)
@@ -428,9 +434,9 @@ export function TasksPanel({
         {isList ? (
           <>
             {canEdit ? (
-              <Button size="sm" onClick={() => askInChat(t('start.message'))} data-testid="tasks-new">
+              <Button size="sm" className="phone:size-11 phone:p-0" onClick={() => askInChat(t('start.message'))} data-testid="tasks-new">
                 <Plus className="size-4" aria-hidden />
-                {t('create.task')}
+                <span className="phone:sr-only">{t('create.task')}</span>
               </Button>
             ) : null}
           </>
@@ -509,9 +515,9 @@ export function TasksPanel({
                   onRun={(job) => void rerunFromList(job)}
                   onToggle={(job, enabled) => void toggleSchedule(job, enabled)}
                 />
-                {!loading && canEdit && <Suggestions onPick={askInChat} />}
+                {canEdit && (loading ? <SuggestionsSkeleton /> : <Suggestions onPick={askInChat} />)}
                 {!loading && (
-                  <div className="listing-container px-4 pb-8 pt-6 md:px-8">
+                  <div className="arrives listing-container px-4 pb-8 pt-6 md:px-8">
                     <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => go({ taskId: null, runId: null, allRuns: true })} data-testid="task-board-runs">
                       {t('board.allRuns')}
                     </Button>

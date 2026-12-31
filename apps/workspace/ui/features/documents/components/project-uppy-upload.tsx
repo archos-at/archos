@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils'
 import { Plus, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
+import { GlyphSwap } from '@/components/motion/swap'
 import { useInSectionToolRow, useSectionToolTier } from '@/components/shell/project-section-frame'
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer'
 import type { NewPage } from '@/hooks/use-new-page-offer'
@@ -13,6 +14,7 @@ import { captureCopy } from '@/i18n/namespaces/capture'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { formatBytes } from '@/lib/format'
+import { fileTypeNames } from '@/shared/config/file-upload'
 import { useAppConfig } from '@/shared/context'
 import { withZipAccepted } from '../lib/zip-types'
 import { withMailArchivesAccepted } from '../lib/mail-archive'
@@ -168,11 +170,7 @@ export function ProjectUppyUpload({
     </>
   )
 
-  const typesLabel = acceptedTypes
-    .split(',')
-    .map((ext) => ext.trim().replace(/^\./, '').toUpperCase())
-    .filter(Boolean)
-    .join(', ')
+  const typesLabel = fileTypeNames(acceptedTypes)
 
   const trigger = (
     <Button
@@ -185,8 +183,12 @@ export function ProjectUppyUpload({
       className={cn('gap-2', compact && 'gap-1 px-2.5')}
       title={compact ? buttonLabel : undefined}
     >
-      {waits || creating ? <Spinner size="sm" /> : <Glyph className="size-4" aria-hidden />}
-      <span className={cn((glyphOnly || compact) && 'sr-only')}>{waits ? t('upload.uploading') : creating ? tPages('creating') : buttonLabel}</span>
+      <GlyphSwap name={waits || creating ? 'busy' : 'idle'}>
+        {waits || creating ? <Spinner size="sm" /> : <Glyph className="size-4" aria-hidden />}
+      </GlyphSwap>
+      <span className={cn((glyphOnly || compact) && 'sr-only')}>
+        {waits ? t('upload.uploading') : creating ? tPages('creating') : buttonLabel}
+      </span>
     </Button>
   )
 

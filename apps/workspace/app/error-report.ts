@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 
 import { CONTACT_EMAIL } from '@/lib/brand'
 import type { Translator } from '@/i18n/translate'
+import { scrubSensitiveQuery } from '@/lib/analytics/posthog-scrub'
 
 export function errorReportHref(t: Translator, address: string, digest?: string): string {
   const body = [
@@ -18,7 +19,7 @@ export function errorReportHref(t: Translator, address: string, digest?: string)
 export function useCurrentAddress(): string {
   return useSyncExternalStore(
     () => () => {},
-    () => window.location.href,
+    () => scrubSensitiveQuery(window.location.href),
     () => '',
   )
 }

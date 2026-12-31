@@ -10,8 +10,12 @@ export type IdName = (id: string) => string | null | undefined
 
 export const PREVIEW_LENGTH = 160
 
+const isPlainList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === 'string' && item.trim() !== '' && !item.includes('\n'))
+
 function show(value: unknown): string {
   if (typeof value === 'string') return value
+  if (isPlainList(value)) return value.join('\n')
   return JSON.stringify(value, null, 2) ?? String(value)
 }
 
@@ -100,10 +104,21 @@ export const NAMED_INPUT_KEYS = [
   'visibility',
   'permissions',
   'sortOrder',
+  'path',
+  'paths',
+  'sameName',
+  'confirmed',
 ] as const
 
 export type NamedInputKey = (typeof NAMED_INPUT_KEYS)[number]
 
 export const isNamedInputKey = (key: string): key is NamedInputKey => (NAMED_INPUT_KEYS as readonly string[]).includes(key)
+
+const SAME_NAME_ANSWERS = ['keep_both', 'replace', 'ask'] as const
+
+export type SameNameAnswer = (typeof SAME_NAME_ANSWERS)[number]
+
+export const sameNameAnswerOf = ({ key, value }: OperationInputRow): SameNameAnswer | undefined =>
+  key === 'sameName' ? SAME_NAME_ANSWERS.find((answer) => answer === value) : undefined
 
 export const rowKey = (row: OperationInputRow, index: number) => `${index}:${row.key}`

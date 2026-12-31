@@ -20,7 +20,7 @@ import { humanizeKey } from '@/lib/text/humanize-key'
 import { useCurrentProfile } from '../hooks/use-current-profile'
 import { useServerProposal } from '../hooks/use-server-proposal'
 import { notifyIfAnyApplied, type FileOperationItem, type FileOperationKind } from '../lib/file-operations'
-import { isNamedInputKey, operationInputRows, previewOf, rowKey, type OperationInputRow } from '../lib/operation-input'
+import { isNamedInputKey, operationInputRows, previewOf, rowKey, sameNameAnswerOf, type OperationInputRow } from '../lib/operation-input'
 import { OperationList } from './FileOperationRows'
 import { useProposalGroup } from './OperationProposalGroup'
 import { ProfilePatchTable } from './ProfilePatchTable'
@@ -123,6 +123,10 @@ function OperationInput({
     if (target) return t(`cards.operationProposal.targetType.${target.type}`)
     return isNamedInputKey(row.key) ? t(`cards.operationProposal.inputKeys.${row.key}`) : humanizeKey(row.key)
   }
+  const valueOf = (row: OperationInputRow): string => {
+    const answer = sameNameAnswerOf(row)
+    return answer ? t(`cards.operationProposal.sameName.${answer}`) : row.value
+  }
   return (
     <dl
       ref={rowsRef}
@@ -141,7 +145,7 @@ function OperationInput({
             </dt>
             {/* A value shown by name keeps its id on hover, as the field keeps its technical name. */}
             <dd className="min-w-0 break-words" data-testid="operation-input-value" title={row.ids}>
-              {open ? <span className="whitespace-pre-wrap">{row.value}</span> : previewOf(row)}
+              {open ? <span className="whitespace-pre-wrap">{valueOf(row)}</span> : previewOf(row)}
               {row.long && (
                 <Button
                   type="button"
@@ -152,8 +156,8 @@ function OperationInput({
                   onClick={() => onToggle(key)}
                 >
                   {open
-                    ? t('cards.operationProposal.showLess')
-                    : t('cards.operationProposal.showAll', { length: row.value.length })}
+                      ? t('cards.operationProposal.showLess')
+                      : t('cards.operationProposal.showAll', { length: row.value.length })}
                 </Button>
               )}
             </dd>

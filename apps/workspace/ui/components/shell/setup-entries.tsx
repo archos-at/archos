@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { ArrowRight, ClipboardList } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { useTranslations, type Translator } from '@/i18n'
@@ -20,8 +21,11 @@ function useResumeHref({ projectId, progress }: ShownSetup): string {
 
 export function SetupRailEntry({ projectId }: { projectId: string | null }): JSX.Element | null {
   const shown = useShownSetup(projectId)
-  if (shown === null) return null
-  return <RailEntry shown={shown} />
+  return (
+    <Arrival key={projectId} className="shrink-0">
+      {shown && <RailEntry shown={shown} />}
+    </Arrival>
+  )
 }
 
 function RailEntry({ shown }: { shown: ShownSetup }): JSX.Element {

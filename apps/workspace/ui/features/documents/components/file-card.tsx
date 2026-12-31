@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useEffect, useState, type CSSProperties, type JSX, type ReactNode } from 'react'
+import { memo, useEffect, useState, type CSSProperties, type JSX, type MouseEventHandler, type ReactNode } from 'react'
 import Image from 'next/image'
 import { useSeenOnce } from '@/hooks/use-seen-once'
 import { isOptimizerEligible } from '@/lib/images/optimizable'
@@ -24,6 +24,7 @@ import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
 import { ModelCopyNote } from './model-copy-note'
 import { isModelRead } from '../lib/in-flight-wording'
 import { DocumentVersionStateBadge } from './document-version-badge'
+import { NewerOnServerBadge, useNewerOnServer } from './newer-on-server'
 import { RevisionCount, OlderRevisionBadge, UnconfirmedNewerBadge, hasUnconfirmedNewer, isOlderRevisionEntry } from './revision-badge'
 import { revisionCount } from '../lib/revision-chain'
 import { documentBadgeState } from '../lib/document-lifecycle'
@@ -150,6 +151,7 @@ export interface FileCardProps {
   file: FileItem
   isSelected: boolean
   onSelect: () => void
+  onAuxClick?: MouseEventHandler<HTMLButtonElement>
   locale: string
   match?: { snippet: string; page: number | null; query?: string | null }
   source?: 'project' | 'office' | null
@@ -169,6 +171,7 @@ export const FileCard = memo(function FileCard({
   file,
   isSelected,
   onSelect,
+  onAuxClick,
   locale,
   match,
   source,
@@ -184,6 +187,7 @@ export const FileCard = memo(function FileCard({
   onWhere,
 }: FileCardProps) {
   const t = useTranslations(filesCopy)
+  const newerOnServer = useNewerOnServer(file.id)
   const name = listedFileName(file)
   const thread = Boolean(file.mailThread)
   const threadLabel = useMailThreadKindLabel()
@@ -228,6 +232,7 @@ export const FileCard = memo(function FileCard({
         type="button"
         {...roving}
         onClick={onSelect}
+        onAuxClick={onAuxClick}
         aria-current={isSelected && !selection ? 'true' : undefined}
         aria-pressed={selection ? selection.checked : undefined}
         aria-label={ariaLabel}
@@ -300,6 +305,10 @@ export const FileCard = memo(function FileCard({
             ) : isOlderRevisionEntry(file) ? (
               <div className="mt-1 flex min-h-5 flex-wrap items-center gap-1.5">
                 <OlderRevisionBadge file={file} />
+              </div>
+            ) : newerOnServer ? (
+              <div className="mt-1 flex min-h-5 flex-wrap items-center gap-1.5">
+                <NewerOnServerBadge newer={newerOnServer} className="max-w-full truncate" />
               </div>
             ) : hasUnconfirmedNewer(file) ? (
               <div className="mt-1 flex min-h-5 flex-wrap items-center gap-1.5">

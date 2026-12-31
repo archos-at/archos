@@ -85,11 +85,12 @@ export function folderHitHref(hit: Pick<FolderHit, 'id' | 'shelf' | 'projectId'>
 }
 
 export function projectHitHref(hit: Pick<ProjectHit, 'id'>): string {
-  return `/app/projects/${encodeURIComponent(hit.id)}`
+  return `/app/projects/${encodeURIComponent(hit.id)}/chat`
 }
 
-export function conversationHitHref(hit: Pick<ConversationHit, 'id' | 'projectId'>): string {
-  const session = `?session=${encodeURIComponent(hit.id)}`
+export function conversationHitHref(hit: Pick<ConversationHit, 'id' | 'projectId' | 'messageId'>): string {
+  const message = hit.messageId ? `#message-${encodeURIComponent(hit.messageId)}` : ''
+  const session = `?session=${encodeURIComponent(hit.id)}${message}`
   return hit.projectId ? `/app/projects/${encodeURIComponent(hit.projectId)}/chat${session}` : `/app/chat${session}`
 }
 

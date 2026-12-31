@@ -57,6 +57,14 @@
         "jemanden an eine offene Zuweisung erinnern"
       ]
     },
+    "assignment-change#ask-server-folder": {
+      "en": [
+        "ask an administrator to link the project's server folder"
+      ],
+      "de": [
+        "die Administration bitten, den Serverordner zu verknüpfen"
+      ]
+    },
     "base-knowledge-change#bulk": {
       "en": [
         "check or move many base knowledge entries at once"
@@ -685,6 +693,14 @@
         "welche Dateinamen hat die Ablage schon"
       ]
     },
+    "document-find#on-server": {
+      "en": [
+        "find files on the office server across all projects"
+      ],
+      "de": [
+        "Dateien nach Dateinamen auf dem Büroserver finden"
+      ]
+    },
     "document-find#quotes": {
       "en": [
         "check a quote against its document"
@@ -787,6 +803,14 @@
       ],
       "de": [
         "Einlesestatus eines Dokuments"
+      ]
+    },
+    "document-get#server-file": {
+      "en": [
+        "get the file itself from the office's server"
+      ],
+      "de": [
+        "die Datei selbst vom Server des Büros holen"
       ]
     },
     "document-list#documents": {
@@ -1240,6 +1264,30 @@
         "neuen Planstand hochladen"
       ]
     },
+    "document-upload#web": {
+      "en": [
+        "file the documents behind a link into a project"
+      ],
+      "de": [
+        "Unterlagen hinter einem Link ins Projekt holen"
+      ]
+    },
+    "document-upload#server": {
+      "en": [
+        "keep the files from the office's server in the project"
+      ],
+      "de": [
+        "Dateien vom Server des Büros ins Projekt übernehmen"
+      ]
+    },
+    "document-upload#to-server": {
+      "en": [
+        "save this document on the office's server"
+      ],
+      "de": [
+        "dieses Dokument auf dem Server des Büros speichern"
+      ]
+    },
     "document-upload-batch#open": {
       "en": [
         "announce an upload of many files"
@@ -1679,7 +1727,9 @@
         "read page 3 of a document by its path",
         "see the folder tree of a project with the current revisions",
         "list the revisions of a file by its path",
-        "browse the files of a folder by document type, newest first"
+        "browse the files of a folder by document type, newest first",
+        "read files on the office server",
+        "server files"
       ],
       "de": [
         "Welche Dokumente liegen im Projekt",
@@ -1769,6 +1819,22 @@
       "de": [
         "Ordnerstruktur des Projekts anzeigen",
         "Ordner der persönlichen Ablage anzeigen"
+      ]
+    },
+    "folder-list#server-choices": {
+      "en": [
+        "which folders on the file server can I link to a project"
+      ],
+      "de": [
+        "welche Ordner auf dem Server kann ich mit einem Projekt verknüpfen"
+      ]
+    },
+    "folder-list#server-linked": {
+      "en": [
+        "which folders of the office's server are linked to this project"
+      ],
+      "de": [
+        "welche Ordner vom Server mit dem Projekt verknüpft sind"
       ]
     },
     "ifc-measure": {
@@ -2599,6 +2665,14 @@
       ],
       "de": [
         "Speicherplatz des Büros"
+      ]
+    },
+    "organization-get#file-servers": {
+      "en": [
+        "which file servers of the office are connected"
+      ],
+      "de": [
+        "welche Dateiserver des Büros verbunden sind"
       ]
     },
     "passage-read": {
@@ -3746,6 +3820,54 @@
       "de": [
         "Wie funktioniert das in der App"
       ]
+    },
+    "file-run-start#server": {
+      "en": [
+        "copy a whole folder from the office's server into the project"
+      ],
+      "de": [
+        "einen ganzen Ordner vom Server des Büros ins Projekt kopieren"
+      ]
+    },
+    "file-run-get#server": {
+      "en": [
+        "status of the copy from the office's server"
+      ],
+      "de": [
+        "Stand der Kopie vom Server des Büros"
+      ]
+    },
+    "file-run-get#server-list": {
+      "en": [
+        "list my copies from the office's server"
+      ],
+      "de": [
+        "meine Kopien vom Server des Büros auflisten"
+      ]
+    },
+    "file-run-get#server-plan": {
+      "en": [
+        "how many files would copying this server folder bring"
+      ],
+      "de": [
+        "wie viele Dateien brächte das Kopieren dieses Serverordners"
+      ]
+    },
+    "file-run-change#continue-server": {
+      "en": [
+        "go on with the stopped copy from the office's server"
+      ],
+      "de": [
+        "die angehaltene Kopie vom Server des Büros fortsetzen"
+      ]
+    },
+    "file-run-change#stop-server": {
+      "en": [
+        "stop the copy from the office's server"
+      ],
+      "de": [
+        "das Kopieren vom Server des Büros stoppen"
+      ]
     }
   },
   "persons": {
@@ -3811,6 +3933,22 @@
       ],
       "de": [
         "Kollegin ins Büro einladen"
+      ]
+    },
+    "organization-change#invitation-resend": {
+      "en": [
+        "send an open invitation again"
+      ],
+      "de": [
+        "Einladung erneut senden"
+      ]
+    },
+    "organization-change#invitation-withdraw": {
+      "en": [
+        "withdraw an open invitation"
+      ],
+      "de": [
+        "Einladung zurückziehen"
       ]
     },
     "access-change#role-create": {
@@ -3883,6 +4021,38 @@
       ],
       "de": [
         "E-Mail-Verlauf verfolgen, damit Antworten abgelegt werden"
+      ]
+    },
+    "folder-change#server-link": {
+      "en": [
+        "link a folder of the file server to the project"
+      ],
+      "de": [
+        "einen Ordner vom Server mit dem Projekt verknüpfen"
+      ]
+    },
+    "folder-change#server-unlink": {
+      "en": [
+        "unlink the file server folder from the project"
+      ],
+      "de": [
+        "den Serverordner vom Projekt lösen"
+      ]
+    },
+    "organization-change#file-server-end": {
+      "en": [
+        "disconnect the office's file server"
+      ],
+      "de": [
+        "den Dateiserver des Büros trennen"
+      ]
+    },
+    "organization-change#file-server-link-end": {
+      "en": [
+        "withdraw the open link that connects a file server"
+      ],
+      "de": [
+        "den offenen Link zum Verbinden des Büroservers zurückziehen"
       ]
     }
   },

@@ -15,17 +15,25 @@ export function FoldersThenFiles({
   folderTile,
   fileCard,
   foldersTestId,
+  heading,
 }: {
   folders: readonly FolderItem[]
   files: readonly FileItem[]
   folderTile: (folder: FolderItem) => ReactNode
   fileCard: (file: FileItem) => ReactNode
   foldersTestId: string
+  /** Said once over both, where files of another place stand beside them. */
+  heading?: string
 }): ReactNode {
   const t = useTranslations(filesCopy)
-  const bothKinds = folders.length > 0 && files.length > 0
+  const bothKinds = !heading && folders.length > 0 && files.length > 0
   return (
     <RovingGrid>
+      {heading && (
+        <SectionLabel as="h2" className="mb-1.5 px-0" data-testid="files-own-heading">
+          {heading}
+        </SectionLabel>
+      )}
       {folders.length > 0 && (
         <section aria-label={t('folders.heading')} data-testid={foldersTestId}>
           {bothKinds && (
@@ -41,7 +49,7 @@ export function FoldersThenFiles({
         </section>
       )}
       {files.length > 0 && (
-        <section aria-label={t('browser.recentlyUploaded')} className={cn(bothKinds && 'mt-8')}>
+        <section aria-label={t('browser.recentlyUploaded')} className={cn(folders.length > 0 && (heading ? 'mt-3' : 'mt-8'))}>
           {bothKinds && (
             <SectionLabel as="p" className="mb-1.5 px-0">
               {t('browser.recentlyUploaded')}

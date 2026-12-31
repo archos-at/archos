@@ -456,6 +456,7 @@ export function DocumentReviewControls({
             autoFocus
             rows={3}
             onChange={(event) => setComment(event.target.value)}
+            onCommit={comment.trim() === '' || pending !== null ? undefined : () => void send()}
             placeholder={t('lifecycle.comment.placeholder')}
           />
           <div className="flex flex-wrap items-center justify-end gap-1.5">

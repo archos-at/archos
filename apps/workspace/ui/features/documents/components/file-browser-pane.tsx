@@ -15,6 +15,7 @@ import { pagesCopy } from '@/i18n/namespaces/pages'
 import type { NewPage } from '@/hooks/use-new-page-offer'
 import type { FileSearch } from '../hooks/use-file-search'
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer'
+import { useUntilLoaded } from '../hooks/use-until-loaded'
 import { useLevelDirection } from '../hooks/use-level-direction'
 import { motion } from '@/components/motion'
 import { ActionMenu } from '@/components/ui/action-menu'
@@ -22,12 +23,13 @@ import type { FileCardProps } from './file-card'
 import { FileTile } from './file-browser-tile'
 import { SemanticSearchResults } from './file-browser-semantic-results'
 import { NameSearchResults } from './file-browser-search-results'
-import { useSearchHits } from '../hooks/use-search-hits'
+import { useNothingLoadedMatches, useSearchHits } from '../hooks/use-search-hits'
 import { useSearchSpelling } from '../hooks/use-search-spelling'
 import { BriefSliceListing } from './file-browser-slice-listing'
 import { FilingViewBar } from './filing-bar'
 import { WAITS_FOR_THE_ORDER } from './file-list-layout'
 import { FileListView } from './file-list-view'
+import { SectionLabel } from '@/components/ui/section-label'
 import { FoldersThenFiles } from './folders-then-files'
 import { LevelFolder } from './level-folder'
 import { ListingEndRoom } from './listing-end-room'
@@ -38,6 +40,7 @@ import { listingActionEntries } from './listing-action-entries'
 import { NewFolderDialog } from './new-folder-dialog'
 import { NewPageButton } from './new-page-button'
 import type { FileShelf } from '../lib/file-shelf'
+import type { FilesBeside } from '../lib/files-beside'
 import { DEFAULT_FILE_SORT, sortFiles, sortFolders, type FileSort } from '../lib/file-sort'
 import type { KnowledgeTally } from '../lib/folder-knowledge'
 import { folderRollupsOf } from '../lib/folder-rollups'
@@ -98,9 +101,19 @@ interface FileBrowserPaneProps {
   rootToolsInMenu?: boolean
   onShowInFolder?: (file: FileItem) => void
   searchFolderId?: string | null
+  beside?: FilesBeside
 }
 
-export function FileBrowserPane({
+export function FileBrowserPane(props: FileBrowserPaneProps) {
+  const { search, files, searchFiles, folderNav, searchFolderId = null } = props
+  const nothingYet = useNothingLoadedMatches({ query: search.query, files, searchFiles, folders: folderNav?.folders, searchFolderId })
+  const isLoading = props.isLoading || (nothingYet && search.unasked === true)
+  const { shown, waiting } = useUntilLoaded({ ...props, isLoading }, isLoading)
+  return <FileBrowserLevel {...shown} waiting={waiting} />
+}
+
+function FileBrowserLevel({
+  waiting,
   files,
   selectedFileId,
   onSelectFile,
@@ -141,7 +154,8 @@ export function FileBrowserPane({
   rootToolsInMenu = false,
   onShowInFolder,
   searchFolderId = null,
-}: FileBrowserPaneProps) {
+  beside,
+}: FileBrowserPaneProps & { waiting: boolean }) {
   const t = useTranslations(filesCopy)
   const nav = useTranslations(navCopy)
   const tPages = useTranslations(pagesCopy)
@@ -288,14 +302,20 @@ export function FileBrowserPane({
 
   const folderDepth = useMemo(() => folderDepthOf(folderNav, currentFolderId), [folderNav, currentFolderId])
 
-  const navDirection = useLevelDirection(folderDepth)
-
   const { canAcceptFolder, canMoveFolderTo } = useFolderDropRules(folderNav)
 
   const childFolders = useMemo(
     () => sortFolders((folderNav?.folders ?? []).filter((f) => f.parentId === currentFolderId), shownSort, locale),
     [folderNav?.folders, currentFolderId, shownSort, locale]
   )
+
+  const levelEmpty = files.length === 0 && childFolders.length === 0 && !paging?.hasMore
+  const listingShape = `${currentFolderId}:${view}:${searching}:${semantic.active}:${Boolean(slice)}:${!isLoading && levelEmpty}`
+  const navDirection = useLevelDirection(folderDepth, listingShape)
+  const arrivesInPlace = navDirection === 0 && 'arrives'
+  const [drawnAs, setDrawnAs] = useState(isLoading ? null : listingShape)
+  if (drawnAs !== null && drawnAs !== listingShape) setDrawnAs(null)
+  const atOnce = drawnAs !== null || undefined
 
   const folderAggregates = useMemo(
     () => folderRollupsOf(folderStats, files, searchFiles, folderNav?.folders, showOlderRevisions),
@@ -310,13 +330,18 @@ export function FileBrowserPane({
 
   if (isLoading) {
     return (
-      <FileBrowserSkeleton view={view} withFolders={folderNav !== undefined} />
+      <>
+        {folderNav?.folders.some((folder) => folder.id === currentFolderId) && !semantic.active && (
+          <FolderBreadcrumbRow folders={folderNav.folders} currentFolderId={currentFolderId} onNavigate={folderNav.onNavigate} />
+        )}
+        <FileBrowserSkeleton view={view} withFolders={folderNav !== undefined} />
+      </>
     )
   }
 
   if (filterEmptyNotice) {
     return (
-      <div className="flex h-full items-center justify-center p-8 phone:pb-32">
+      <div key="filter-empty" className="arrives flex h-full items-center justify-center p-8 phone:pb-32">
         <EmptyState
           variant="bare"
           icon={FilterX}
@@ -334,7 +359,7 @@ export function FileBrowserPane({
 
   const newPageControl = newPage && writableHere && <NewPageButton newPage={newPage} attr="files-empty-new-page" />
   const emptyLevelActions = newPageControl ? (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center justify-center gap-2">
       {uploadControl}
       {newPageControl}
     </div>
@@ -343,9 +368,10 @@ export function FileBrowserPane({
   )
 
   const corpusEmpty = shelfEmpty ?? (searchFiles ?? files).length === 0
-  if (corpusEmpty && (folderNav?.folders ?? []).length === 0) {
+  if (corpusEmpty && (folderNav?.folders ?? []).length === 0 && !(beside && searching)) {
+    if (beside) return <p className={cn(CONTENT_MAX, 'text-muted-foreground px-4 pt-6 text-sm')} data-testid="files-beside-empty">{beside.whileEmpty}</p>
     return (
-      <div className="flex h-full items-center justify-center p-8 phone:pb-32">
+      <div key="shelf-empty" className="arrives flex h-full items-center justify-center p-8 phone:pb-32">
         <EmptyState variant="bare"
           art={<RisoPrint id="vignetten/planschrank/empty" />}
           title={t('browser.noDocumentsTitle')}
@@ -358,7 +384,6 @@ export function FileBrowserPane({
 
   const currentFolder =
     folderNav && currentFolderId ? (folderNav.folders.find((folder) => folder.id === currentFolderId) ?? null) : null
-  const levelEmpty = files.length === 0 && childFolders.length === 0 && !paging?.hasMore
   const nothingToPick = searching ? hits.keys.length === 0 : orderedFiles.length === 0 && childFolders.length === 0
 
   const pagingFooter = paging ? (
@@ -374,7 +399,7 @@ export function FileBrowserPane({
   ) : null
 
   return (
-    <div ref={gestures.ref} {...gestures.handlers} tabIndex={-1} className="arrives flex min-h-full flex-col">
+    <div ref={gestures.ref} {...gestures.handlers} tabIndex={-1} aria-busy={waiting || undefined} className={cn('arrives flex min-h-full flex-col', waiting && 'pointer-events-none')} data-after-placeholder={atOnce}>
       {gestures.overlay}
       {/* The path, Finder-style: where the reader stands, every ancestor a
           click back out, and "New folder" for the level they are in. Hidden
@@ -469,6 +494,8 @@ export function FileBrowserPane({
           fileCard={fileCard}
           folderTile={(folder, asRow) => folderTile(folder, asRow, true)}
           whereOf={(folderId) => place?.of(folderId)}
+          beside={searchFolderId === null ? beside?.search(query.trim()) : undefined}
+          heading={searchFolderId === null ? beside?.heading : undefined}
         />
       ) : slice ? (
         <BriefSliceListing
@@ -488,7 +515,7 @@ export function FileBrowserPane({
         <motion.div
           key={`empty-${currentFolderId ?? 'root'}`}
           {...levelTransition(navDirection, 16)}
-          className={cn(CONTENT_MAX, 'px-4 pt-6')}
+          className={cn(CONTENT_MAX, 'px-4 pt-6', arrivesInPlace)}
         >
           <EmptyState variant="bare" className="items-start py-0 text-left"
             icon={FolderOpen}
@@ -501,8 +528,14 @@ export function FileBrowserPane({
         <motion.div
           key={`list-${currentFolderId ?? 'root'}`}
           {...levelTransition(navDirection, 16)}
-          className={CONTENT_MAX}
+          className={cn(CONTENT_MAX, arrivesInPlace)}
+          data-after-placeholder={atOnce}
         >
+            {beside && !currentFolderId && (
+              <SectionLabel as="h2" className="px-4 pt-6" data-testid="files-own-heading">
+                {beside.heading}
+              </SectionLabel>
+            )}
             {(orderedFiles.length > 0 || (folderNav && childFolders.length > 0)) && (
               <FileListView
                 folderRows={folderNav && childFolders.length > 0 ? childFolders.map((folder) => <Fragment key={folder.id}>{folderTile(folder, true)}</Fragment>) : undefined}
@@ -526,7 +559,8 @@ export function FileBrowserPane({
           key={`grid-${currentFolderId ?? 'root'}`}
           {...levelTransition(navDirection, 20)}
           aria-busy={isSorting || undefined}
-          className={cn(CONTENT_MAX, 'px-4 pb-4 pt-6')}
+          className={cn(CONTENT_MAX, 'px-4 pb-4 pt-6', arrivesInPlace)}
+          data-after-placeholder={atOnce}
         >
             {/* ONE ENTRANCE FOR THE LEVEL, NOT ONE PER TILE. A `motion.div` per cell compounded with the level's own
                 slide, and motion writes `initial` into the server's HTML, so every card shipped at `opacity: 0`
@@ -538,13 +572,14 @@ export function FileBrowserPane({
                 folderTile={(folder) => folderTile(folder, false)}
                 fileCard={fileCard}
                 foldersTestId="folder-tiles"
+                heading={currentFolderId ? undefined : beside?.heading}
               />
             </div>
             {pagingFooter}
         </motion.div>
       )}
       </ActionMenu>
-      {brief && !semantic.active && !searching && <div className={cn(CONTENT_MAX, 'px-4 pb-8')}>{brief}</div>}
+      {brief && !semantic.active && !searching && <div className={cn(CONTENT_MAX, 'arrives px-4 pb-8')} data-after-placeholder={atOnce}>{brief}</div>}
       {selection && <ListingEndRoom taken={picking} />}
       {folderNav && !folderNav.readOnly && (
         <NewFolderDialog

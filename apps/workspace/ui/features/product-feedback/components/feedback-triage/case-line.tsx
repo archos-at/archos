@@ -44,7 +44,7 @@ export function CaseLine({
         className={cn('inline-flex min-w-0 items-center gap-1', !assignee && 'text-foreground')}
       >
         <HolderIcon className="size-3.5 shrink-0" aria-hidden />
-        <span className="truncate">{holder}</span>
+        <span className="inline-block max-w-full truncate">{holder}</span>
       </span>
       {ticket.awaiting ? (
         <Chip

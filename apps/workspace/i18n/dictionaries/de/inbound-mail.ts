@@ -794,7 +794,7 @@ export const inboundMail: typeof en.inboundMail = {
       projectAddress: 'Das ist eine Adresse von {productName}. Tragen Sie die Adresse Ihres Büros ein.',
       tooMany: 'Höchstens {max} Adressen.',
       saved: 'Gespeichert',
-      failed: 'Die Adressen konnten nicht gespeichert werden.',
+      failed: 'Die Adressen konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.',
     },
   },
 

@@ -6,6 +6,7 @@ import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { getNavFlags, type NavFlags } from '@/lib/authz/nav'
 import {
   isCadConnectorEnabled,
+  isFileServerEnabled,
   isInboundMailEnabled,
   isAutomationEnabled,
   isSkillsEnabled,
@@ -52,6 +53,7 @@ export interface ShellChrome {
   personInks: PersonInks
   cadSetupOffered: boolean
   cadAvailable: boolean
+  officeServer: boolean
   officeLook: OfficeLookRights
   featureOffers: OffersToPerson | null
 }
@@ -93,6 +95,7 @@ function emptyChrome(): ShellChrome {
     personInks: {},
     cadSetupOffered: false,
     cadAvailable: false,
+    officeServer: false,
     officeLook: NO_OFFICE_LOOK,
     featureOffers: null,
   }
@@ -197,6 +200,7 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     personInks: (await personInks) ?? {},
     cadSetupOffered: (await cadSetupOffered) ?? false,
     cadAvailable: Boolean(organizationId) && isCadConnectorEnabled(session),
+    officeServer: Boolean(organizationId) && isFileServerEnabled(session),
     officeLook: organizationId
       ? {
           canManage: hasPermission(session, ORG_PERMISSIONS.designSystemsManage),

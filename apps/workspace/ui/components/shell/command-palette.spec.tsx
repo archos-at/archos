@@ -10,11 +10,14 @@ import type { SearchBody, SearchResponse } from '@/lib/search/search-wire'
 import { SEARCH_FIXTURE_RESPONSE } from '@/app/dev/_fixtures/search'
 import type { FileItem } from '@/features/documents/file-types'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
+import { PRODUCT_NAME } from '@/lib/brand'
+import { askHref } from '@/shared/navigation/ask-href'
 import { CadWayIn } from './cad-way-in'
 import { useLayoutStore } from '@/features/layout/store'
 import { useOfferNewPageInFiles, useOfferNewPageInOwnFiles, useOfferNewPageInProject, type NewPage } from '@/hooks/use-new-page-offer'
 import { jumpTargets } from './shortcuts'
 import { CommandPalette } from './command-palette'
+import { useShellOverlays } from './shell-overlays'
 
 const push = vi.fn()
 let pathname = '/app/projects'
@@ -87,6 +90,16 @@ describe('CommandPalette: the workspace search', () => {
     expect(asked[0]).toEqual({ query: '?scope=office_and_own', body: { text: 'Fluchtweg GK 4', limit: 3, facets: false, filters: { currentOnly: true } } })
     await new Promise((resolve) => setTimeout(resolve, 250))
     expect(asked).toHaveLength(1)
+  })
+
+  it('closes the drawer under it with the choice, not when it is only closed', async () => {
+    useShellOverlays.setState({ menuOpen: true })
+    const user = userEvent.setup()
+    render(palette())
+    await user.keyboard('{Escape}')
+    expect(useShellOverlays.getState().menuOpen).toBe(true)
+    await user.click(screen.getByRole('option', { name: /Alle Projekte/ }))
+    expect(useShellOverlays.getState().menuOpen).toBe(false)
   })
 
   it('searches the whole office from inside a project too, and says so', async () => {
@@ -253,6 +266,30 @@ describe('CommandPalette: the workspace search', () => {
     await userEvent.keyboard('{Control>}{Enter}{/Control}')
     expect(push).toHaveBeenCalledTimes(1)
     expect(push).toHaveBeenCalledWith('/app/search?q=Fluchtweg')
+  })
+
+  it('keeps one height from the first letter on: waiting, answered and narrowed', async () => {
+    const user = userEvent.setup()
+    render(palette())
+    const dialog = screen.getByRole('dialog')
+    const list = screen.getByRole('listbox')
+    const oneHeight = 'md:h-[min(calc(60dvh+8rem),40rem)]'
+    expect(dialog).not.toHaveClass(oneHeight)
+    expect(list).toHaveClass('md:max-h-[min(60dvh,32rem)]')
+
+    await user.type(field(), 'F')
+    expect(screen.getByTestId('palette-skeleton')).toBeInTheDocument()
+    const heights = (): string[] => [dialog.className, list.className.replace(/\S*scroll-fade\S*/g, '').trim(), list.getAttribute('style') ?? '']
+    const whileWaiting = heights()
+    expect(dialog).toHaveClass(oneHeight)
+    expect(list).toHaveClass('md:flex-1', 'md:max-h-none')
+
+    await screen.findByTestId(`palette-search-hit-document-${CONCEPT}`)
+    expect(heights()).toEqual(whileWaiting)
+    expect(list.firstElementChild).not.toHaveAttribute('style')
+
+    await user.clear(field())
+    expect(dialog).not.toHaveClass(oneHeight)
   })
 
   it('says when nothing was found, and still offers the search page', async () => {
@@ -445,14 +482,44 @@ describe('CommandPalette: the workspace search', () => {
     if (typed === 'Büro') expect(names.some((name) => name.startsWith('Bürobibliothek'))).toBe(true)
   })
 
-  it('always has a row chosen: a hit the next words no longer find hands over to the search page', async () => {
+  it('always has a row chosen: a hit the next words no longer find hands over to a question in the chat', async () => {
     render(palette())
     await userEvent.type(field(), 'Fluchtweg')
     await screen.findByTestId('palette-group-document')
     await waitFor(() => expect(chosen()).toMatch(/^Brandschutzkonzept/))
     server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })))
     await userEvent.type(field(), 'zz')
-    await waitFor(() => expect(chosen()).toMatch(/^Suche mit Filtern öffnen/))
+    await waitFor(() => expect(chosen()).toBe(`${PRODUCT_NAME} fragen: „Fluchtwegzz“`))
+  })
+
+  it.each([
+    ['the project’s chat', true, PROJECT],
+    ['the personal chat', false, null],
+  ])('carries words nothing was found for into %s on Enter, also held', async (_, insideProject, projectId) => {
+    server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })))
+    render(insideProject ? inProject() : palette())
+    typeWithoutPause('Dachneigung prüfen')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(push).toHaveBeenCalledWith(askHref(projectId, 'Dachneigung prüfen')))
+    expect(push).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers the question below the hits, and never in place of one', async () => {
+    render(palette())
+    await userEvent.type(field(), 'Fluchtweg')
+    await screen.findByTestId('palette-group-document')
+    await waitFor(() => expect(chosen()).toMatch(/^Brandschutzkonzept/))
+    const names = screen.getAllByRole('option').map((option) => option.textContent ?? '')
+    expect(names.findIndex((name) => name.startsWith(`${PRODUCT_NAME} fragen`))).toBeGreaterThan(names.findIndex((name) => name.startsWith('Brandschutzkonzept')))
+  })
+
+  it('does not put a question first where only one kind was searched', async () => {
+    server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })))
+    render(palette())
+    await userEvent.click(screen.getByTestId('palette-kind-chats'))
+    await userEvent.type(field(), 'Dachneigung')
+    await waitFor(() => expect(screen.getByTestId('palette-search-status')).toHaveTextContent(/gefunden/))
+    expect(chosen()).not.toContain(`${PRODUCT_NAME} fragen`)
   })
 
   it.each(['Abm', 'Design', 'umschalten'])('never signs out or switches the theme for a part of the name: „%s“ and Enter, also held', async (typed) => {
@@ -469,9 +536,9 @@ describe('CommandPalette: the workspace search', () => {
     )
     render(palette())
     typeWithoutPause(typed)
-    expect(screen.getByRole('option', { name: typed === 'Abm' ? 'Abmelden' : 'Design umschalten' })).toBeInTheDocument()
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(answer).not.toBeNull())
+    expect(await screen.findByRole('option', { name: typed === 'Abm' ? 'Abmelden' : 'Design umschalten' })).toBeInTheDocument()
     answer!()
     await waitFor(() => expect(push).toHaveBeenCalledWith(`/app/search?q=${typed}`))
     expect(chosen()).toMatch(/^Suche mit Filtern öffnen/)
@@ -479,6 +546,14 @@ describe('CommandPalette: the workspace search', () => {
     expect(push).toHaveBeenCalledTimes(2)
     expect(signOut).not.toHaveBeenCalled()
     expect(useLayoutStore.getState().theme).toBe(theme)
+  })
+
+  it('says that the office’s server was not searched, and leads to where it is', async () => {
+    server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {}, stillReading: 0, projectsOnServer: 2 })))
+    render(palette())
+    typeWithoutPause('Bewehrungsplan')
+    expect(await screen.findByText('Auf dem Büroserver wurde hier noch nicht gesucht.')).toBeInTheDocument()
+    expect(screen.getByTestId('palette-workspace-search')).toHaveTextContent('Auf dem Büroserver suchen')
   })
 
   it('offers the spelling that finds something, and Enter searches for it, also when it was pressed early', async () => {

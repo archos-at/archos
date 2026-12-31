@@ -49,7 +49,7 @@ export function KeepMeasured({ app, tool, args, label, kept }: KeepProps) {
   if (!presses) return null
   if (done) {
     return (
-      <p role="status" className="flex items-center gap-2 text-sm" data-testid="measured-kept">
+      <p role="status" className="animate-arrive flex items-center gap-2 text-sm" data-testid="measured-kept">
         <Check aria-hidden className="text-success size-4" />
         {done}
       </p>

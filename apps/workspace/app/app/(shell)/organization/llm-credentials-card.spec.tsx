@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from '@/test-utils'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
 import { LlmCredentialsCard } from './llm-credentials-card'
@@ -26,6 +27,18 @@ describe('LlmCredentialsCard BYOK key input', () => {
     await waitFor(() => expect(document.getElementById('byok-api-key')).not.toBeNull())
     return document.getElementById('byok-api-key')!
   }
+
+  test('connects on Enter once the key is long enough, and not before', async () => {
+    const input = await keyInput()
+    const posts = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'POST')
+
+    await userEvent.type(input, 'short{Enter}')
+    expect(posts()).toHaveLength(0)
+
+    await userEvent.type(input, '-and-long{Enter}')
+    await waitFor(() => expect(posts()).toHaveLength(1))
+    expect(JSON.parse(String(posts()[0]?.[1]?.body))).toMatchObject({ apiKey: 'short-and-long' })
+  })
 
   test('carries ph-no-capture and data-ph-no-capture', async () => {
     const input = await keyInput()

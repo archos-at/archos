@@ -18,7 +18,7 @@ import type { NewDocument, ProjectStanding as Standing } from '@/lib/projects/pr
 
 export function ProjectStanding({ standing }: { standing: Standing }): JSX.Element | null {
   const t = useTranslations(chatCopy)
-  const { projectId, newDocuments, moreNew, yourPoints } = standing
+  const { projectId, newDocuments, moreNew, yourPoints, yourOverduePoints } = standing
   if (newDocuments.length === 0 && yourPoints === 0) return null
   const openPoints = `/app/projects/${encodeURIComponent(projectId)}/open-points?assignee=${ME}`
 
@@ -28,7 +28,7 @@ export function ProjectStanding({ standing }: { standing: Standing }): JSX.Eleme
       {yourPoints > 0 && (
         <Button asChild variant="secondary" size="sm" data-attr="project-start-points-open">
           <Link href={openPoints} data-testid="standing-points">
-            {yourPoints === 1 ? t('standing.onePoint') : t('standing.points', { count: yourPoints })}
+            {t(yourOverduePoints > 0 ? 'standing.pointsOverdue' : 'standing.points', { count: yourPoints, overdue: yourOverduePoints })}
           </Link>
         </Button>
       )}

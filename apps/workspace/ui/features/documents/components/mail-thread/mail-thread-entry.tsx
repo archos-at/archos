@@ -10,6 +10,8 @@ import { FactLine } from '@/components/ui/fact-line'
 import { FittedName } from '@/components/ui/fitted-name'
 import { Item } from '@/components/ui/item'
 import { usePrefersReducedMotion } from '@/components/motion'
+import { Arrival } from '@/components/motion/height-arrival'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { useLocale, useTranslations } from '@/i18n'
 import type { DocumentVersionView } from '@/lib/documents/lifecycle-types'
 import type { MailThreadEntryView, MailThreadFiledVia } from '@/lib/mail-thread/mail-thread-wire'
@@ -65,6 +67,8 @@ export function MailThreadEntryItem({
   useImperativeHandle(handed, () => ref.current as HTMLLIElement)
   const [comparison, setComparison] = useState<TextComparison | null>(null)
   const reduceMotion = usePrefersReducedMotion()
+  const compareFrame = useRef<HTMLDivElement>(null)
+  useHeightGlide(compareFrame, comparison?.status)
   const trust = filedSenderTrust(entry.senderTrust)
   const compared = versions ? comparedVersions(entry, versions) : null
   const ViaIcon = FILED_VIA_ICON[entry.filedVia]
@@ -211,24 +215,26 @@ export function MailThreadEntryItem({
 
       {!originalOnLine && original}
 
-      {comparison && (
-        <div className="flex flex-col gap-2" data-testid="mail-thread-entry-comparison" data-state={comparison.status}>
-          <div className="flex items-baseline justify-between gap-2">
-            <p className="text-muted-foreground text-xs font-medium">{t('entry.compare')}</p>
-            <Button
-              type="button"
-              variant="inline"
-              className="touch-target h-auto p-0 text-xs"
-              aria-label={t('entry.compareCloseLabel', { heading: entry.heading })}
-              onClick={() => setComparison(null)}
-              data-testid="mail-thread-entry-compare-close"
-            >
-              {t('entry.compareClose')}
-            </Button>
+      <Arrival>
+        {comparison && (
+          <div ref={compareFrame} className="flex flex-col gap-2" data-testid="mail-thread-entry-comparison" data-state={comparison.status}>
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-muted-foreground text-xs font-medium">{t('entry.compare')}</p>
+              <Button
+                type="button"
+                variant="inline"
+                className="touch-target h-auto p-0 text-xs"
+                aria-label={t('entry.compareCloseLabel', { heading: entry.heading })}
+                onClick={() => setComparison(null)}
+                data-testid="mail-thread-entry-compare-close"
+              >
+                {t('entry.compareClose')}
+              </Button>
+            </div>
+            <TextComparisonView comparison={comparison} />
           </div>
-          <TextComparisonView comparison={comparison} />
-        </div>
-      )}
+        )}
+      </Arrival>
     </Item>
   )
 }

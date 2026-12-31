@@ -303,6 +303,13 @@ def test_python_and_ui_runners_in_parallel_share_the_machine(verify_plan) -> Non
     )
 
 
+def test_the_tests_leave_the_memory_lint_and_the_infra_suite_take_beside_them(verify_plan) -> None:
+    gib = 2**30
+    assert verify_plan.memory_for_tests(("be:verify:fast", "workspace:types"), 12 * gib) == 12 * gib
+    assert verify_plan.memory_for_tests(("workspace:lint", "infra:test", "workspace:test"), 12 * gib) == 5.5 * gib
+    assert verify_plan.memory_for_tests(("workspace:lint", "infra:test"), 2 * gib) == 0
+
+
 def test_a_dry_run_prints_the_plan_and_runs_nothing(verify_plan, monkeypatch, tmp_path) -> None:
     ran: list[list[str]] = []
     _diff(verify_plan, monkeypatch, tmp_path, ["docs/README.md"])

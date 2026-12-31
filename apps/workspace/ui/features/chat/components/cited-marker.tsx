@@ -3,7 +3,6 @@
 import { useId, useRef, type FC, type KeyboardEvent, type MutableRefObject, type ReactNode } from 'react'
 import { PRESSABLE } from '@/components/ui/press'
 import { cn } from '@/lib/utils'
-import { useBackCloses } from '@/hooks/use-back-closes'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { commonCopy } from '@/i18n/namespaces/common'
@@ -162,7 +161,6 @@ export const CitationSheet: FC<{
 }> = ({ open, onOpenChange, onInteractOutside, title, description, onReturnFocus, children }) => {
   const t = useTranslations(chatCopy)
   const tCommon = useTranslations(commonCopy)
-  useBackCloses(open, () => onOpenChange(false))
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent

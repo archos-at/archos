@@ -3,14 +3,26 @@ from __future__ import annotations
 import gc
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
+from typing import Any
 
 import pytest
 import venv_state
 import xdist_workers
 
 MISSING_MODULE = "ModuleNotFoundError"
+_connect = sqlite3.connect
+
+
+def _connect_without_disk_syncs(*args: Any, **kwargs: Any) -> sqlite3.Connection:
+    connection = _connect(*args, **kwargs)
+    connection.execute("PRAGMA synchronous=OFF")
+    return connection
+
+
+sqlite3.connect = sqlite3.dbapi2.connect = _connect_without_disk_syncs
 
 
 @pytest.hookimpl(optionalhook=True)

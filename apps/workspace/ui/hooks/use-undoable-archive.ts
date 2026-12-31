@@ -55,10 +55,8 @@ export function useUndoableArchive(
       if (timers.current.has(itemId)) return
       sent.current.delete(itemId)
       setPendingIds((current) => new Set(current).add(itemId))
-      timers.current.set(
-        itemId,
-        afterUnheld(() => commit(itemId), delayMs),
-      )
+      timers.current.set(itemId, delayMs > 0 ? afterUnheld(() => commit(itemId), delayMs) : () => undefined)
+      if (delayMs <= 0) commit(itemId)
     },
     [commit, delayMs],
   )

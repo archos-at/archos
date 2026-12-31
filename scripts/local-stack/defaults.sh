@@ -34,6 +34,7 @@ LOCAL_STACK_FILES_PORT="${LOCAL_STACK_FILES_PORT:-$((8700 + _step))}" # the file
 LOCAL_STACK_QDRANT_PORT="${LOCAL_STACK_QDRANT_PORT:-$((56333 + _step))}" # the vector store beside the real file service
 LOCAL_STACK_QDRANT_GRPC_PORT="${LOCAL_STACK_QDRANT_GRPC_PORT:-$((56334 + _step))}"
 LOCAL_STACK_S3_PORT="${LOCAL_STACK_S3_PORT:-$((18330 + _step))}" # its object store: this port to the third after it, and each plus 10000
+LOCAL_STACK_RUNNER_PORT="${LOCAL_STACK_RUNNER_PORT:-$((8600 + _step))}" # the code runner, unless CODE_RUNNER_URL names one
 LOCAL_STACK_PREVIEW_PORT="${LOCAL_STACK_PREVIEW_PORT:-$((3311 + _step))}" # `previews`: next dev alone, for /dev/* and captures
 
 # Free disk `previews` and `up` insist on before starting next dev. Turbopack's
@@ -83,6 +84,8 @@ FILES_CALLER_KEY="${FILES_CALLER_KEY:-IUiFeuMQrCW3VIXOnxOMoqHo6sksi-0F04kCNLhAnw
 # office has. `task local:flags` and the sign-in page change them while it runs.
 LOCAL_STACK_FLAGS="${LOCAL_STACK_FLAGS:-}"
 LOCAL_STACK_CLIENT_ID="client_local_stack"
+# Issues the tokens of `local-stack.sh token`. No such host: workos-redirect.cjs sends its key set to fake-workos.mjs.
+LOCAL_STACK_AUTHKIT_DOMAIN="authkit.testwerk.example"
 
 # The backend builds its model clients as it boots, and an empty key stops it
 # there (`Missing credentials. Please pass an api_key`). Without a key of your
@@ -105,6 +108,10 @@ LOCAL_STACK_LLM="${LOCAL_STACK_LLM:-fake}"
 LOCAL_STACK_FILES="${LOCAL_STACK_FILES:-auto}"
 # What cargo compiled for it, 2 GB that every checkout of this machine shares.
 LOCAL_STACK_FILES_BUILD="${LOCAL_STACK_FILES_BUILD:-${XDG_CACHE_HOME:-$HOME/.cache}/local-stack-files-build}"
+
+# The code runner (apps/code-runner) behind script-run, script-read and the
+# agent's `execute`. `auto`: once `task runner:install` has installed it. `true`, `false`.
+LOCAL_STACK_RUNNER="${LOCAL_STACK_RUNNER:-auto}"
 
 # `true`: `up` starts a runner that works the jobs the app queues. `false`:
 # they wait for whoever takes them, as the door benchmark does.

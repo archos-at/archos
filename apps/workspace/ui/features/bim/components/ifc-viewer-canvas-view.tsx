@@ -39,9 +39,10 @@ export function IfcViewerCanvasView({
     overlayLabelsRef,
     overlaySvgRef,
     t,
+    unpictured,
   } = controller
   return (
-    <div className={cn('relative', REPLAY_BLOCK_CLASS, className)}>
+    <div className={cn('relative', REPLAY_BLOCK_CLASS, className, unpictured && 'opacity-0')}>
       <canvas
         ref={canvasRef}
         className={cn(

@@ -117,6 +117,14 @@ export async function openRecipientsOfGroup(
   return rows.map((row) => row.recipientUserId)
 }
 
+export async function openAskersOfGroup(organizationId: string, groupKey: string): Promise<string[]> {
+  const rows = await getDb()
+    .selectDistinct({ askedBy: inboxItems.askedBy })
+    .from(inboxItems)
+    .where(and(eq(inboxItems.organizationId, organizationId), eq(inboxItems.groupKey, groupKey), isNotNull(inboxItems.askedBy), isNull(inboxItems.resolvedAt), isNull(inboxItems.inertAt)))
+  return rows.flatMap(({ askedBy }) => askedBy ?? [])
+}
+
 export interface InboxCursor {
   micros: string
   id: string
@@ -355,6 +363,30 @@ export async function findLiveInboxGroupKeys(
       ),
     )
   return new Set(rows.map((row) => `${row.recipientUserId}\n${row.groupKey}`))
+}
+
+export async function holdsUnsettledItemOfMatter(input: {
+  organizationId: string
+  recipientUserId: string
+  type: InboxItemType
+  matterKey: string
+  variant: string
+}): Promise<boolean> {
+  const rows = await getDb()
+    .select({ id: inboxItems.id })
+    .from(inboxItems)
+    .where(
+      and(
+        eq(inboxItems.organizationId, input.organizationId),
+        eq(inboxItems.recipientUserId, input.recipientUserId),
+        inArray(inboxItems.type, storedInboxTypesOf([input.type])),
+        eq(inboxItems.matterKey, input.matterKey),
+        sql`${inboxItems.payload}->>'variant' = ${input.variant}`,
+        isNull(inboxItems.resolvedAt),
+      ),
+    )
+    .limit(1)
+  return rows.length > 0
 }
 
 /** Which of these were ever raised, read, done or not, for as long as the inbox keeps them: what must be said only once. */

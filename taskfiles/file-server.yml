@@ -1,0 +1,55 @@
+version: '3'
+
+tasks:
+  file-server:install:
+    desc: 'apps/file-server: install what it is built and tested with'
+    dir: apps/file-server
+    cmds:
+      - bun install --frozen-lockfile
+
+  file-server:test:
+    desc: 'apps/file-server: types and tests'
+    dir: apps/file-server
+    cmds:
+      - node_modules/.bin/tsc -p tsconfig.json
+      - node_modules/.bin/vitest run {{.CLI_ARGS}}
+
+  file-server:build:
+    desc: 'apps/file-server: one executable for this system into dist/ (-- --for all for every system, --build N for its number)'
+    dir: apps/file-server
+    cmds:
+      - node build/build.mjs {{.CLI_ARGS}}
+
+  file-server:release-key:
+    desc: 'apps/file-server: once, make the key releases are signed with: into GitHub, into -- --backup FILE, and its public half into the code'
+    dir: apps/file-server
+    cmds:
+      - node build/release-key.mjs {{.CLI_ARGS}}
+
+  file-server:e2e:
+    desc: 'apps/file-server: install a build as a service here, kill, update and remove it (Linux: for you, without root)'
+    dir: apps/file-server
+    cmds:
+      - node build/test-releases.mjs
+      - node tests/e2e/installed.ts --releases dist/test-releases
+
+  file-server:image:
+    desc: 'apps/file-server: the container image for a NAS, as file-server:latest (ENGINE=podman)'
+    dir: apps/file-server
+    vars:
+      ENGINE: '{{.ENGINE | default "docker"}}'
+      ARCH: '{{.ARCH | default "x64"}}'
+    cmds:
+      - rm -f dist/file-server-linux-{{.ARCH}}-*
+      - node build/build.mjs --for linux-{{.ARCH}} {{.CLI_ARGS}}
+      - '{{.ENGINE}} build --platform linux/{{if eq .ARCH "x64"}}amd64{{else}}arm64{{end}} --build-arg PROGRAM="$(ls dist/file-server-linux-{{.ARCH}}-*)" --tag file-server:latest .'
+
+  file-server:image:test:
+    desc: 'apps/file-server: build the image, then run it without root on a read-only disk (ENGINE=podman)'
+    dir: apps/file-server
+    vars:
+      ENGINE: '{{.ENGINE | default "docker"}}'
+    cmds:
+      - task: file-server:image
+        vars: { ENGINE: '{{.ENGINE}}' }
+      - node tests/e2e/container.ts --engine {{.ENGINE}}

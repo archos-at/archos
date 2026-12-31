@@ -71,7 +71,9 @@ export function NotificationSettingsView({ push }: { push: UsePushNotificationsR
           <Field orientation="horizontal">
             <div className="flex min-w-0 flex-col gap-1">
               <FieldLabel htmlFor="push-this-device">{t('device.label')}</FieldLabel>
-              <FieldDescription>{push.busy ? t('device.working') : t('device.hint')}</FieldDescription>
+              <FieldDescription>
+                {push.busy ? t('device.working') : t('device.hint')}
+              </FieldDescription>
             </div>
             <Switch
               id="push-this-device"

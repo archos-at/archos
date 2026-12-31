@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { formatBytes } from '@/lib/format'
 import { useDocumentsStore } from '../store'
+import { fileTypeNames } from '@/shared/config/file-upload'
 import { useAppConfig } from '@/shared/context'
 import { mayRetryUpload, type TrackedFile, type UploadIntent } from '../types'
 import { isReadingOnServer, trackedPatchFromStatus } from '../lib/document-status-reads'
@@ -71,7 +72,8 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
           ? t('errors.uploadTooLarge', { name })
           : t('errors.uploadTooLargeLimit', { name, limit: formatBytes(limitBytes, locale) }),
       empty: (name) => t('errors.validation.fileEmpty', { name }),
-      invalidType: (name, accepted) => t('errors.validation.invalidType', { name, accepted: accepted.join(', ') }),
+      invalidType: (name, accepted) =>
+        `${t('errors.validation.invalidType', { name })}. ${t('errors.validation.accepted', { types: fileTypeNames(accepted) })}`,
     }),
     [t, locale]
   )
@@ -157,11 +159,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
       }
 
       if (validationResult.validFiles.length === 0) {
-        if (validationResult.fileErrors.every((e) => e.code === 'FILE_EMPTY')) {
-          setError(localizedSummary, { toast: false })
-        } else {
-          setError(imageVlmBlocked ? imageVlmMessage : localizedSummary)
-        }
+        setError(imageVlmBlocked ? imageVlmMessage : localizedSummary)
         return 0
       }
 
@@ -190,11 +188,8 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
         setError(screenedMessage)
       } else if (validationResult.fileErrors.length > 0) {
         const skippedCount = validationResult.fileErrors.length
-        const uploadingCount = validFiles.length
         setError(
           t('errors.uploadingSkipped', {
-            uploading: uploadingCount,
-            fileLabel: uploadingCount > 1 ? t('errors.filePlural') : t('errors.fileSingular'),
             skipped: skippedCount,
             summary: imageVlmBlocked ? imageVlmMessage : (localizedSummary ?? ''),
           })

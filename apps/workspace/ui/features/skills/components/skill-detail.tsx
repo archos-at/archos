@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import type { JSX } from 'react'
 import { BookOpen, Pencil, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -29,17 +30,13 @@ interface SkillDetailProps {
   onClose: () => void
 }
 
-export function SkillDetail({
-  skill,
-  categoryName,
-  open,
-  canManage,
-  onEdit,
-  onToggle,
-  onDelete,
-  toggling,
-  onClose,
-}: SkillDetailProps): JSX.Element {
+export function SkillDetail(props: SkillDetailProps): JSX.Element {
+  const { open, onEdit, onToggle, onDelete, onClose } = props
+  const [held, setHeld] = useState(props)
+  if (open && (held.skill !== props.skill || held.categoryName !== props.categoryName || held.canManage !== props.canManage)) {
+    setHeld(props)
+  }
+  const { skill, categoryName, canManage, toggling } = open ? props : held
   const t = useTranslations(skillsCopy)
   const isOrg = skill !== null && skill.id !== null
 
@@ -65,7 +62,7 @@ export function SkillDetail({
                   /
                 </span>
                 {!skill.enabled && (
-                  <Badge variant="outline">{t('toolbox.origin.disabled')}</Badge>
+                  <Badge variant="outline" className="arrives">{t('toolbox.origin.disabled')}</Badge>
                 )}
               </div>
               <SheetTitle className="mt-2 text-left font-mono">{skill.name}</SheetTitle>

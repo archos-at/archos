@@ -1,0 +1,18 @@
+---
+# area: general
+# date: 2026-12-28
+improvements:
+  - >
+    The project briefing starts with the name and the address the project was
+    created with, so nobody types them twice.
+fixes:
+  - >
+    What's new names the product where some entries showed a raw placeholder
+    instead.
+  - >
+    On the phone, titles and labels are no longer cut off on the automation
+    page and in the figures on the knowledge page, the inbox has one way back
+    instead of two, and dates and buttons in the project overview line up.
+  - >
+    Storage without a quota no longer shows a full bar, and the empty bin says
+    that it holds files as well as folders.

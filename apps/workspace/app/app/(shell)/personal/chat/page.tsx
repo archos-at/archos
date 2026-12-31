@@ -11,7 +11,9 @@ import { chatRouteElsewhere } from '@/lib/conversations/chat-route'
 import { chatArrivalResumes } from '@/lib/conversations/chat-arrival'
 import { runWithTenantSlot } from '@/lib/db/tenant-context'
 import { CadOffer, OpenModelProvider } from '@/features/cad'
+import { StartOffer } from '@/features/file-server'
 import { officeBesideModel } from '@/lib/cad/office'
+import { nextFileServerStep } from '@/lib/file-server/start-offer'
 import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { PersonalChatClient } from './personal-chat-client'
 
@@ -33,13 +35,19 @@ const PersonalChatPage = async ({ searchParams }: PersonalChatPageProps): Promis
       session?.organizationId && session.organizationMembershipId
         ? await bestEffort('first steps', () => firstStepsFor(session as AuthorizedSession))
         : null
+    const serverStep =
+      session?.organizationId && session.organizationMembershipId
+        ? await bestEffort('next step with the file server', () => nextFileServerStep(session as AuthorizedSession))
+        : null
+    const lookOffer = steps ? null : <LookOfferOnArrival />
     const arrival = {
       resumes: await chatArrivalResumes(null, search),
       greetingName: session?.name ?? null,
       officeTimeZone: session?.organizationId ? await officeTimeZone(session.organizationId) : undefined,
       standing: (
         <div className="flex flex-col items-center gap-4">
-          {steps ? <FirstSteps {...steps} /> : <LookOfferOnArrival />}
+          {steps && <FirstSteps {...steps} />}
+          {serverStep ? <StartOffer next={serverStep}>{lookOffer}</StartOffer> : lookOffer}
           <CadOffer place="chat" />
         </div>
       ),

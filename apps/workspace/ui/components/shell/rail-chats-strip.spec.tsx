@@ -8,7 +8,7 @@ const row = (id: string, over: Partial<RailChat> = {}): RailChat => ({ id, title
 const show = (items: RailChat[]) =>
   render(
     <SidebarProvider>
-      <RailChatsStrip chats={{ items, allHref: '/app/personal/chat' }} pillId="pill" />
+      <RailChatsStrip chats={{ items, allHref: '/app/personal/chat' }} />
     </SidebarProvider>
   )
 

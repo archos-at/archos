@@ -6,14 +6,18 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
 
+import httpx
+import jwt
 import pytest
 
 from agent.common.decisions import Decision
@@ -50,6 +54,34 @@ def test_the_workos_redirect_loads_in_the_local_stacks_production_ui():
     result = _load_redirect(NODE_ENV="production", LOCAL_STACK_UI_MODE="production")
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "loaded"
+
+
+@needs_node
+@pytest.mark.parametrize(
+    ("asked", "reached"),
+    [
+        ("https://api.workos.com/users", "http://127.0.0.1:4010/users"),
+        ("https://authkit.example/oauth2/jwks", "http://127.0.0.1:4010/oauth2/jwks"),
+        ("https://authkit.example.org/oauth2/jwks", "https://authkit.example.org/oauth2/jwks"),
+    ],
+)
+def test_the_workos_redirect_sends_both_sign_in_hosts_and_no_other_to_the_stack(asked, reached):
+    program = (
+        "globalThis.fetch = async (url) => console.log(url);"
+        f"require({json.dumps(str(STACK / 'workos-redirect.cjs'))}); fetch({json.dumps(asked)})"
+    )
+    result = subprocess.run(
+        ["node", "-e", program],
+        env={
+            "PATH": os.environ["PATH"],
+            "LOCAL_STACK_WORKOS_ORIGIN": "http://127.0.0.1:4010",
+            "LOCAL_STACK_AUTHKIT_DOMAIN": "authkit.example",
+        },
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.strip() == reached
 
 
 def test_explore_refuses_a_stack_whose_ui_is_next_dev(tmp_path):
@@ -263,11 +295,15 @@ def test_the_ui_asks_the_stand_in_for_models_unless_the_provider_is_chosen():
     assert "OPENROUTER_BASE_URL" not in provider
 
 
-@pytest.fixture
-def stand_in_model():
+def _free_port() -> int:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
+        return probe.getsockname()[1]
+
+
+@pytest.fixture
+def stand_in_model():
+    port = _free_port()
     env = {"PATH": os.environ["PATH"], "LOCAL_STACK_LLM_PORT": str(port)}
     process = subprocess.Popen(["node", str(STACK / "fake-llm.mjs")], env=env, stdout=subprocess.PIPE, text=True)
     assert process.stdout is not None
@@ -388,7 +424,7 @@ def test_previews_drops_a_dev_build_of_another_commit_and_keeps_its_own(tmp_path
                 "HOME": str(tmp_path),
                 "LOCAL_STACK_DIR": str(tmp_path / "stack"),
                 "LOCAL_STACK_UI_DIR": str(ui),
-                "LOCAL_STACK_PREVIEW_PORT": "3399",
+                "LOCAL_STACK_PREVIEW_PORT": str(_free_port()),
             },
             capture_output=True,
             text=True,
@@ -436,6 +472,7 @@ def _workos_env(stack: Path, port: int = 4010) -> dict[str, str]:
         "LOCAL_STACK_DIR": str(stack),
         "LOCAL_STACK_UI_DIR": str(UI_DIR),
         "LOCAL_STACK_UI_ORIGIN": "http://localhost:3000",
+        "LOCAL_STACK_AUTHKIT_DOMAIN": "authkit.example",
         "LOCAL_STACK_WORKOS_PORT": str(port),
         "WORKOS_CLIENT_ID": "client_local_stack",
         "WORKOS_COOKIE_PASSWORD": "local-stack-cookie-password-0123456789",  # pragma: allowlist secret
@@ -474,6 +511,12 @@ def test_flags_change_for_the_next_reader_and_an_unknown_one_is_refused(tmp_path
     assert _on(_flags(tmp_path, "default")) == usual
 
 
+def _free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
 class _StayHere(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *_args):
         return None
@@ -492,9 +535,7 @@ def _ask(url: str, body: dict[str, Any] | None = None) -> tuple[int, str, str]:
 
 @pytest.fixture
 def workos(tmp_path):
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
+    port = _free_port()
     process = subprocess.Popen(
         ["node", str(STACK / "fake-workos.mjs"), "serve"],
         env=_workos_env(tmp_path, port),
@@ -506,6 +547,28 @@ def workos(tmp_path):
     yield f"http://127.0.0.1:{port}/user_management"
     process.terminate()
     process.communicate(timeout=10)
+
+
+@needs_ui_modules
+def test_a_client_token_is_signed_with_the_served_key_for_this_stacks_door(workos, tmp_path):
+    token = subprocess.run(
+        ["node", str(STACK / "fake-workos.mjs"), "token", "clara"],
+        env=_workos_env(tmp_path),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    _, _, keys = _ask(f"{workos.removesuffix('/user_management')}/oauth2/jwks")
+    [key] = jwt.PyJWKSet.from_json(keys).keys
+    claims = jwt.decode(
+        token,
+        key,
+        algorithms=["RS256"],
+        issuer="https://authkit.example",
+        audience="http://localhost:3000/api/mcp",
+    )
+    assert claims["sub"].startswith("user_01LOCALCLARA")
+    assert claims["org_id"]
 
 
 def _authorize(workos: str, redirect: str, **asked: str) -> tuple[int, str, str]:
@@ -606,3 +669,105 @@ def test_a_running_process_restarts_when_its_code_or_settings_changed(tmp_path):
     """
     result = _processes(tmp_path, script)
     assert result.stdout.split() == ["kept", "restarted", "stopped"], result.stderr
+
+
+@needs_node
+def test_the_stand_in_file_service_links_to_a_file_it_keeps(tmp_path):
+    keys = _defaults(
+        'printf "%s\n" "$FILES_SIGNING_KEY" "$FILES_CALLER_KEY" "$FILES_GRANT_TOKEN"',
+        FILES_SIGNING_KEY="",
+        FILES_CALLER_KEY="",
+        FILES_GRANT_TOKEN="",
+    )
+    signing, caller, grant = keys.split()
+    port = _free_port()
+    service = f"http://127.0.0.1:{port}"
+    process = subprocess.Popen(
+        ["node", str(STACK / "fake-files.mjs")],
+        env={
+            "PATH": os.environ["PATH"],
+            "LOCAL_STACK_DIR": str(tmp_path),
+            "LOCAL_STACK_FILES_PORT": str(port),
+            "FILES_CALLER_KEY": caller,
+            "FILES_GRANT_TOKEN": grant,
+        },
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert process.stdout is not None
+        assert "TEST DOUBLE" in process.stdout.readline()
+        pem = f"-----BEGIN PRIVATE KEY-----\n{signing}\n-----END PRIVATE KEY-----\n"
+        now = int(time.time())
+        bearer = jwt.encode({"aud": "files", "org": "org_1", "exp": now + 60}, pem, algorithm="EdDSA")
+        headers = {"authorization": f"Bearer {bearer}", "content-type": "text/plain"}
+        file = f"{service}/v1/files/6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b"
+        with httpx.Client(trust_env=False, headers=headers) as client:
+            kept = client.put(file, params={"home": "upload.user_1"}, content=b"Tuer T04")
+            assert kept.status_code == 201, kept.text
+            made = client.post(f"{file}/link", json={"name": "notes.txt", "seconds": 60})
+            assert made.status_code == 200, made.text
+            link = made.json()["url"].replace("localhost", "127.0.0.1")
+        assert httpx.get(link, trust_env=False).content == b"Tuer T04"
+        assert httpx.get(f"{link}x", trust_env=False).status_code == 403
+    finally:
+        process.terminate()
+        process.communicate(timeout=10)
+
+
+def _can_box() -> bool:
+    if shutil.which("pasta") is None or shutil.which("bwrap") is None:
+        return False
+    tried = subprocess.run(
+        ["pasta", "--splice-only", "-f", "--", "bwrap", "--unshare-user", "--ro-bind", "/", "/", "true"],
+        capture_output=True,
+        check=False,
+    )
+    return tried.returncode == 0
+
+
+@needs_node
+@pytest.mark.skipif(not _can_box(), reason="no pasta or bwrap that may run here")
+def test_the_box_of_the_code_runner_reaches_no_port_file_or_setting_of_this_machine(tmp_path):
+    runner = tmp_path / "runner"
+    (runner / "bin").mkdir(parents=True)
+    (tmp_path / "secret").write_text("not for a script")
+    (runner / "bin" / "server.mjs").write_text("""
+import fs from 'node:fs'
+import http from 'node:http'
+const reaches = (address) => fetch(address).then(() => true, () => false)
+const works = (act) => { try { act(); return true } catch { return false } }
+http.createServer(async (request, response) => {
+  const asked = new URL(request.url, 'http://box').searchParams
+  response.end(JSON.stringify({
+    port: await reaches(asked.get('port')),
+    file: works(() => fs.readFileSync(asked.get('file'))),
+    ownCode: works(() => fs.writeFileSync('bin/server.mjs', '')),
+    storage: works(() => fs.writeFileSync(`${process.env.CODE_RUNNER_STORAGE_DIR}/a`, '')),
+    setting: 'OPENROUTER_API_KEY' in process.env,
+  }))
+}).listen(Number(process.env.PORT), process.env.HOST)
+""")
+    port, other = _free_port(), socket.create_server(("127.0.0.1", 0))
+    box = subprocess.Popen(
+        ["bash", str(STACK / "runner-box.sh"), str(runner), str(port), str(tmp_path / "storage")],
+        env={"PATH": os.environ["PATH"], "HOME": os.environ["HOME"], "OPENROUTER_API_KEY": "sk-real"},
+        start_new_session=True,
+    )
+    try:
+        asked = {"port": f"http://127.0.0.1:{other.getsockname()[1]}", "file": str(tmp_path / "secret")}
+        transport = httpx.HTTPTransport(retries=0)
+        with httpx.Client(transport=transport, timeout=10) as client:
+            for _ in range(100):
+                try:
+                    found = client.get(f"http://127.0.0.1:{port}", params=asked).json()
+                    break
+                except httpx.TransportError:
+                    time.sleep(0.1)
+            else:
+                pytest.fail("the box never answered")
+        assert found == {"port": False, "file": False, "ownCode": False, "storage": True, "setting": False}
+    finally:
+        os.killpg(box.pid, signal.SIGTERM)
+        box.wait(timeout=10)
+        other.close()

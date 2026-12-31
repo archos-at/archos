@@ -5,9 +5,11 @@ import { Trash2 } from 'lucide-react'
 import type { ActionMenuItemEntry } from '@/components/ui/action-menu'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useLocale, useTranslations } from '@/i18n'
+import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { formatDate } from '@/lib/format'
 import { fetchDocumentBinTerms } from '@/lib/projects/document-bin-runs/client'
+import { useServerLinked } from './newer-on-server'
 import type { DocumentSelection } from '../hooks/use-document-selection'
 import { folderIdsOf, type SelectionKey } from '../lib/selection-key'
 
@@ -42,6 +44,8 @@ export function useRestorableUntil(asking: boolean): string | null {
 
 export function useSelectionDelete({ selection, binMany, mayWriteFolder }: SelectionDeleteOptions): SelectionDelete {
   const t = useTranslations(filesCopy)
+  const tServer = useTranslations(fileServerCopy)
+  const onServer = useServerLinked()
   const { locale } = useLocale()
   const [open, setOpen] = useState(false)
   const until = useRestorableUntil(open)
@@ -62,7 +66,7 @@ export function useSelectionDelete({ selection, binMany, mayWriteFolder }: Selec
   const binCopy = until
     ? t(`${copy}.binConfirm`, { count, date: formatDate(until, locale) })
     : t(`${copy}.binConfirmUndated`, { count })
-  const description = readOnly > 0 ? `${binCopy} ${t('bulkDelete.readOnlyStay', { count: readOnly })}` : binCopy
+  const description = [binCopy, readOnly > 0 && t('bulkDelete.readOnlyStay', { count: readOnly }), onServer && tServer('place.deletedCopies')].filter(Boolean).join(' ')
 
   const entry = useMemo<ActionMenuItemEntry>(
     () => ({

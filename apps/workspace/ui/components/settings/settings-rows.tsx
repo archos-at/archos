@@ -64,7 +64,11 @@ export function SettingsRow({
       <ItemContent className="flex flex-col gap-0.5">
         <span className="flex min-w-0 items-baseline justify-between gap-4">
           <span className="shrink-0">{label}</span>
-          {value !== undefined && <span className="text-muted-foreground min-w-0 truncate tabular-nums">{value}</span>}
+          {value !== undefined && (
+            <span className="text-muted-foreground min-w-0 truncate tabular-nums">
+              {typeof value === 'string' || typeof value === 'number' ? <span className="inline-block max-w-full truncate align-bottom">{value}</span> : value}
+            </span>
+          )}
         </span>
         {detail && <span className={cn('text-muted-foreground text-pretty text-[13px]/5', opens && 'line-clamp-2')}>{detail}</span>}
       </ItemContent>

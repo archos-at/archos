@@ -10,6 +10,7 @@ import { useTranslations } from '@/i18n'
 import { membersCopy } from '@/i18n/namespaces/members'
 import { cn } from '@/lib/utils'
 import type { Member, ProjectRole } from './member-types'
+import { matchesEveryWord } from '@/shared/utils/every-word'
 
 const MAX_SUGGESTIONS = 6
 
@@ -38,11 +39,11 @@ export function MemberSuggestField({
   const [open, setOpen] = useState(false)
   const [highlight, setHighlight] = useState(0)
 
-  const query = (field.state.value ?? '').trim().toLowerCase()
+  const query = field.state.value ?? ''
   const inputRef = useRef<HTMLInputElement>(null)
   const suggestions = members
     .filter((member) => member.email)
-    .filter((member) => `${member.name} ${member.email}`.toLowerCase().includes(query))
+    .filter((member) => matchesEveryWord([member.name, member.email], query))
     .sort(
       (a, b) =>
         Number(hasAccess(a)) - Number(hasAccess(b)) || a.name.localeCompare(b.name)

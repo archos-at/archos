@@ -8,10 +8,10 @@ export const bim = {
     revisions: 'Revisions',
     complianceNeedsProject: 'Available inside a project',
     complianceNeedsProjectDescription:
-      'Which requirements apply depends on the site and the project data. Open this model inside a project to see the values and have them judged. Structure, quantities and revisions are fully available here.',
+      'Which requirements apply depends on the site and the project profile. Open this model inside a project to see the values and have them judged. Structure, quantities and revisions are fully available here.',
   },
   ask: {
-    profile: 'Take over the project data that can be derived from the model {model} into the project data.',
+    profile: 'Take over the project data that can be derived from the model {model} into the project profile.',
     check:
       'Judge the model {model}: which requirements apply here for stairs, doors, room heights, fire resistance, U-values and sound insulation, and are they met? Name the passage for each verdict and show the elements you judged in the model.',
   },
@@ -280,7 +280,7 @@ export const bim = {
   profile: {
     title: 'Project data from the model',
     description:
-      'Derived from storey elevations and the room mix. Proposals, not measurements — the assistant applies them to the project brief only after you confirm.',
+      'Derived from storey elevations and the room mix. Proposals, not measurements — the assistant applies them to the project profile only after you confirm.',
     ask: 'Apply via the assistant',
     empty: 'No project data can be derived from this model.',
     failed: 'The project data could not be derived.',
@@ -318,7 +318,7 @@ export const bim = {
   link: {
     copy: 'Copy link for people in the project',
     copied: 'Copied',
-    failed: 'The link could not be copied',
+    failed: 'The link could not be copied. Please try again.',
   },
   stage: {
     isolatedClass: 'Only {class} ({count})',
@@ -413,7 +413,7 @@ export const bim = {
     },
     capture: {
       action: 'Save image',
-      failed: 'The image could not be captured',
+      failed: 'The image could not be captured. Please try again.',
     },
     section: {
       toggle: 'Section',
@@ -439,6 +439,7 @@ export const bim = {
       second: 'Click the next point · the first point closes an area · Esc ends',
       firstTouch: 'Tap the first point',
       secondTouch: 'Tap the next point · the first closes an area · Measure ends',
+      takeBack: 'Undo last',
       clear: 'Clear measurements',
       count: '{count} measurements',
       countOne: '1 measurement',
@@ -460,6 +461,10 @@ export const bim = {
           'The graphics card stopped drawing, for example because the tab was in the background.',
         unknown: 'Something went wrong while building the model.',
       },
+    },
+    noGeometry: {
+      title: 'This model holds no geometry',
+      description: 'The file describes no shapes to draw. You can still see its rooms and elements.',
     },
     noGraphics: {
       title: 'No 3D picture can be drawn here',
@@ -613,7 +618,7 @@ export const bim = {
       download30: 'BCF 3.0',
       import: 'Import a BCF file …',
       importing: 'Reading the BCF file …',
-      exportFailed: 'The BCF file could not be made.',
+      exportFailed: 'The BCF file could not be made. Please try again.',
       importFailed: 'The BCF file could not be read.',
       importRefused: 'This is not a BCF file that can be read safely.',
       notReady: 'The model is still being read. Import the file once it is ready.',

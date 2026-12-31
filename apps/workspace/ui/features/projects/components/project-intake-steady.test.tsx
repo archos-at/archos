@@ -171,7 +171,7 @@ describe('the walk through the project questions', () => {
     expect(anyway).toHaveFocus()
 
     await act(async () => answer(json({}, 500)))
-    expect(await within(screen.getByTestId('intake-bar')).findByText(/could not save the project brief/)).toBeInTheDocument()
+    expect(await within(screen.getByTestId('intake-bar')).findByText(/could not save the project profile/)).toBeInTheDocument()
     expect(anyway).toBeInTheDocument()
     expect(anyway).not.toHaveAttribute('aria-busy')
   })

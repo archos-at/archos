@@ -47,8 +47,8 @@ describe('the document menu — another way to download', () => {
 
 describe('the document menu — a link', () => {
   it.each([
-    ['files', 'For everyone who may see this file in the project'],
-    ['officeShelf', 'For everyone in the office who may see this file'],
+    ['files', 'For everyone with access'],
+    ['officeShelf', 'For the office, with access'],
     ['personal', 'Opens only for you'],
   ] as const)('says where it is copied who can open it (%s)', async (scope, who) => {
     const user = userEvent.setup()

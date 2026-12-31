@@ -1,9 +1,8 @@
 'use client'
 
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { motionBase, motionInstant, useMotionToken } from '@/components/motion'
-import { useHeightGlide } from '@/components/motion/height-glide'
 import { HorizontalScroll } from '@/components/ui/horizontal-scroll'
 import { CodeBlock } from '@/shared/components/CodeBlock'
 import { useTranslations } from '@/i18n'
@@ -50,8 +49,6 @@ export function MermaidDiagram({ source, isStreaming = false }: MermaidDiagramPr
       : 'drawn'
 
   const fellBack = settledForm === 'svg' && failed
-  const frameRef = useRef<HTMLDivElement>(null)
-  useHeightGlide(frameRef, fellBack)
   const [sketching, setSketching] = useState(false)
   const sketchable = isSketchable(model) && filing.target !== null
   const sketchElements = useMemo(() => (sketching && isSketchable(model) ? sketchFromModel(model) : null), [sketching, model])
@@ -156,7 +153,7 @@ export function MermaidDiagram({ source, isStreaming = false }: MermaidDiagramPr
   }
 
   return (
-    <div ref={frameRef} className="relative my-4 flow-root">
+    <div className="relative my-4 flow-root">
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.div
           key={fellBack ? 'fallback' : 'figure'}

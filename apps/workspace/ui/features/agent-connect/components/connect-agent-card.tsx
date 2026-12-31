@@ -1,8 +1,9 @@
 'use client'
 
-import type { JSX } from 'react'
+import { useRef, useState, type JSX } from 'react'
 import { BookOpen, Check, Plug, ShieldCheck, Info } from 'lucide-react'
 
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -106,6 +107,9 @@ function Bullets({ group, keys }: { group: 'can' | 'stays'; keys: readonly strin
 export function ConnectAgentCard({ state, guideHref }: ConnectAgentCardProps): JSX.Element {
   const t = useTranslations(profileCopy, 'connectAgent')
   const url = state.availability === 'ready' ? state.url : null
+  const [client, setClient] = useState<string>(CLIENTS[0].id)
+  const steps = useRef<HTMLDivElement>(null)
+  useHeightGlide(steps, client)
 
   return (
     <Card data-testid="connect-agent">
@@ -129,44 +133,46 @@ export function ConnectAgentCard({ state, guideHref }: ConnectAgentCardProps): J
 
             <section className="flex flex-col gap-2">
               <SectionLabel as="h3">{t('steps.title')}</SectionLabel>
-              <Tabs defaultValue={CLIENTS[0].id}>
-                <TabsList className="flex-wrap">
+              <div ref={steps}>
+                <Tabs value={client} onValueChange={setClient}>
+                  <TabsList className="flex-wrap">
+                    {CLIENTS.map((client) => (
+                      <ClientTab key={client.id} id={client.id} />
+                    ))}
+                  </TabsList>
                   {CLIENTS.map((client) => (
-                    <ClientTab key={client.id} id={client.id} />
+                    <TabsContent key={client.id} value={client.id} className="pt-2">
+                      <ClientSteps client={client} url={url} />
+                    </TabsContent>
                   ))}
-                </TabsList>
-                {CLIENTS.map((client) => (
-                  <TabsContent key={client.id} value={client.id} className="pt-2">
-                    <ClientSteps client={client} url={url} />
-                  </TabsContent>
-                ))}
-              </Tabs>
+                </Tabs>
+              </div>
               <p className="text-muted-foreground text-xs">{t('steps.signIn')}</p>
             </section>
+
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+              <section className="flex flex-col gap-2">
+                <SectionLabel as="h3">{t('can.title')}</SectionLabel>
+                <p className="text-muted-foreground text-sm">{t('can.intro')}</p>
+                <Bullets group="can" keys={CAN_KEYS} />
+              </section>
+              <section className="flex flex-col gap-2">
+                <SectionLabel as="h3">{t('stays.title')}</SectionLabel>
+                <Bullets group="stays" keys={STAYS_KEYS} />
+              </section>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Button asChild variant="secondary" size="sm">
+                <a href={guideHref} target="_blank" rel="noreferrer">
+                  <BookOpen aria-hidden />
+                  {t('guide')}
+                </a>
+              </Button>
+              <span className="text-muted-foreground text-xs">{t('guideHint')}</span>
+            </div>
           </>
         )}
-
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-          <section className="flex flex-col gap-2">
-            <SectionLabel as="h3">{t('can.title')}</SectionLabel>
-            <p className="text-muted-foreground text-sm">{t('can.intro')}</p>
-            <Bullets group="can" keys={CAN_KEYS} />
-          </section>
-          <section className="flex flex-col gap-2">
-            <SectionLabel as="h3">{t('stays.title')}</SectionLabel>
-            <Bullets group="stays" keys={STAYS_KEYS} />
-          </section>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <Button asChild variant="secondary" size="sm">
-            <a href={guideHref} target="_blank" rel="noreferrer">
-              <BookOpen aria-hidden />
-              {t('guide')}
-            </a>
-          </Button>
-          <span className="text-muted-foreground text-xs">{t('guideHint')}</span>
-        </div>
       </CardContent>
     </Card>
   )

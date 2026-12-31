@@ -64,7 +64,7 @@ export function SemanticSearchResults({
         </div>
       )
     ) : semantic.error || (semantic.contentFailed && nothing) ? (
-      <div className="p-8">
+      <div key="failed" className="arrives p-8">
         <EmptyState
           variant="bare"
           icon={SearchX}
@@ -86,7 +86,7 @@ export function SemanticSearchResults({
         />
       </div>
     ) : nothing ? (
-      <div className="p-8">
+      <div key="nothing" className="arrives p-8">
         <EmptyState
           variant="bare"
           icon={SearchX}
@@ -102,7 +102,7 @@ export function SemanticSearchResults({
     ) : view === 'list' ? (
       <>
         {contentNote}
-        <div className={CONTENT_MAX}>
+        <div className={`${CONTENT_MAX} arrives`}>
         <FileListView
           key={semantic.query ?? ''}
           semantic
@@ -119,7 +119,7 @@ export function SemanticSearchResults({
     ) : (
       <>
         {contentNote}
-        <div className={`${CONTENT_MAX} p-4`}>
+        <div className={`${CONTENT_MAX} arrives p-4`}>
         <FileGrid>
           {semantic.hits.map((hit) => (
             <Fragment key={hit.id}>

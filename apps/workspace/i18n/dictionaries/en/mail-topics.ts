@@ -9,7 +9,7 @@ export const mailTopics = {
   nameTaken: 'A topic of this name exists already.',
   name: 'Name',
   definition: 'Definition (one sentence)',
-  tags: 'Drawing numbers or building parts, comma-separated',
+  tags: 'Drawing numbers or parts, with commas',
   create: 'Add topic',
   save: 'Save',
   cancel: 'Cancel',

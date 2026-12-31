@@ -61,6 +61,7 @@ export function AnswerFooter({
     truncationReason: controller.truncationReason,
     degradedReasons: controller.degradedReasons,
     citationsRemoved: controller.citationsRemoved,
+    filesNotRead: controller.filesNotRead,
     readSources: controller.readSources,
     hasAnswerSources: controller.hasAnswerSources,
     timestamp: controller.timestamp,

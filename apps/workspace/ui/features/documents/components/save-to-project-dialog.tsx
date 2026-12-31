@@ -184,7 +184,7 @@ export function SaveToProjectDialog({
             <ChangeNoteField revisionOf={revisionOf} value={changeNote} onChange={setChangeNote} disabled={pending} />
           )}
 
-          <Field hidden={asRevision}>
+          <Field hidden={asRevision} className="animate-arrive">
             <FieldLabel htmlFor="save-to-project-name">{t('saveTo.name')}</FieldLabel>
             <div className="flex items-center gap-2">
               <Input
@@ -222,7 +222,7 @@ export function SaveToProjectDialog({
             )}
           </Field>
 
-          <div className="flex min-w-0 flex-col gap-1.5" hidden={asRevision}>
+          <div className="animate-arrive flex min-w-0 flex-col gap-1.5" hidden={asRevision}>
             <span className="text-sm font-medium" id="save-to-project-location">
               {t('saveTo.location')}
             </span>
@@ -239,14 +239,17 @@ export function SaveToProjectDialog({
                 ))}
               </BreadcrumbList>
             </Breadcrumb>
-            <FolderLevel
-              status={locating ? 'loading' : status}
-              hereLabel={hereLabel}
-              folders={children}
-              disabled={pending}
-              onOpen={moveTo}
-              onRetry={() => void load()}
-            />
+            <div className="min-h-[min(25dvh,11.5rem)]">
+              <FolderLevel
+                status={locating ? 'loading' : status}
+                hereLabel={hereLabel}
+                folders={children}
+                disabled={pending}
+                onOpen={moveTo}
+                onRetry={() => void load()}
+              />
+            </div>
+            {!ready && status !== 'failed' && <div aria-hidden className="h-8 pointer-coarse:h-11" />}
             {ready && writable && (
               <NewFolderRow
                 disabled={pending}
@@ -334,9 +337,12 @@ function FolderLevel({
   const t = useTranslations(filesCopy)
   if (status === 'loading') {
     return (
-      <div className="flex flex-col gap-1 py-1" aria-busy="true" aria-label={t('saveTo.loading')}>
-        <Skeleton className="h-9 w-full" />
-        <Skeleton className="h-9 w-4/5" />
+      <div className="flex flex-col" aria-busy="true" aria-label={t('saveTo.loading')}>
+        {['w-full', 'w-4/5'].map((width) => (
+          <div key={width} className="flex h-11 items-center">
+            <Skeleton className={cn('h-9', width)} />
+          </div>
+        ))}
       </div>
     )
   }
@@ -355,7 +361,7 @@ function FolderLevel({
   }
   return (
     <ul
-      className="-mx-2 max-h-[min(40dvh,18rem)] overflow-y-auto overscroll-contain"
+      className="arrives -mx-2 max-h-[min(40dvh,18rem)] overflow-y-auto overscroll-contain"
       aria-label={t('saveTo.folders', { folder: hereLabel })}
       data-testid="save-to-project-folders"
     >

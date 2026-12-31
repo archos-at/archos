@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@/test-utils'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { RootSortRunView, RootSortSummary } from '@/lib/filing/root-sort-types'
 import { RootSortDialog } from './root-sort-dialog'
@@ -41,6 +42,19 @@ afterEach(() => {
 })
 
 describe('RootSortDialog', () => {
+  it('starts every place a file can move to in one column', async () => {
+    const summary: RootSortSummary = { files: 2, folders: 1, unreadable: 0, truncated: false, run: READY }
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(summary)))
+    render(<RootSortDialog shelf={{ kind: 'office_shelf' }} open onOpenChange={() => {}} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Expand “Pläne”' }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Choose a folder for “Grundriss.pdf”' }))
+
+    const places = await screen.findAllByRole('menuitem')
+    expect(places.length).toBeGreaterThan(1)
+    expect(places.filter((place) => !place.querySelector('svg'))).toEqual([])
+  })
+
   it('names the files that could not be moved when it was opened on a proposal that was ready', async () => {
     const summary: RootSortSummary = { files: 2, folders: 1, unreadable: 0, truncated: false, run: READY }
     const applied: RootSortRunView = {

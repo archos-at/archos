@@ -69,6 +69,11 @@ describe('the organization target', () => {
     expect(access!.deepLink({ itemType: 'cad.computer_outdated', anchorId: 'dev_7:1.4.0' })).toBe(CAD_PLACES.officeComputers.path)
   })
 
+  it.each(['file_server.connected_by_link', 'file_server.away', 'file_server.read_through'] as const)('opens the office’s servers for %s', async (itemType) => {
+    const access = await organizationTarget.resolve(makeSession(), 'org_1')
+    expect(access!.deepLink({ itemType, anchorId: 'server_1:now' })).toBe('/app/organization/file-server')
+  })
+
   it('redacts a row addressed to a DIFFERENT organization', async () => {
     expect(await organizationTarget.resolve(makeSession('org_1'), 'org_other')).toBeNull()
   })
@@ -122,6 +127,12 @@ describe('the project target', () => {
       '/app/projects/proj_1/automation?tab=jobs',
     )
     expect(requireProjectAccess).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user_1' }), 'proj_1', 'project:view')
+  })
+
+  it.each(['file_server.newer_state', 'file_server.folder_requested', 'file_server.project_folder_linked'] as const)('opens the project’s files, where its server folder is, for %s', async (itemType) => {
+    vi.mocked(requireProjectAccess).mockResolvedValueOnce({ role: 'project-viewer', closed: false, readsBecauseClosed: false })
+    const access = await projectTarget.resolve(makeSession(), 'proj_1')
+    expect(access!.deepLink({ itemType, anchorId: 'proj_1' })).toBe('/app/projects/proj_1/files')
   })
 
   it('lands on the task detail when the payload names the delegated task', async () => {

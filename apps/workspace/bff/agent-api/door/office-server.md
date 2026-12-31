@@ -1,0 +1,3 @@
+## The office's own server
+
+`files-browse` under `/server/`: the folders of the office's own file server that are linked to the project, with files nobody uploaded. A folder of another project is not seen there: say that it is not linked, and that an administrator of the office links it. `list`, `glob`, `grep` and `read` work there as anywhere, a `grep` or `glob` without a `path` looks there too, and `read` takes several `paths` at once. `grep` names the files it could not search, such as scans, which `document-look` shows. A file that was read comes with its `url`: link it. An answer needs no copy. When the person wants a file in the project, `document-upload` `as: server` copies it, and from then on it has versions like any document; the server keeps its own.

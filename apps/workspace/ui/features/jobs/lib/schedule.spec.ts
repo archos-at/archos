@@ -4,6 +4,7 @@
 
 import { describe, expect, test } from 'vitest'
 import { jobsCopy } from '@/i18n/namespaces/jobs'
+import { createTranslator } from '@/i18n/translate'
 import {
   cadenceOf,
   whenSummary,
@@ -72,7 +73,6 @@ describe('parseCronParts', () => {
     for (const cron of [
       '*/15 * * * *', // stepped minute
       '0 */2 * * *', // stepped hour
-      '0 6 * * 1-5',
       '0 6,18 * * *', // an hour list
       '0 6 1 3 *', // a specific month
       '0 6 1 * 1', // day-of-month AND weekday
@@ -81,6 +81,12 @@ describe('parseCronParts', () => {
     ]) {
       expect(parseCronParts(cron), cron).toBeNull()
     }
+  })
+
+  test('weekdays written as a range, by name or with 7 for Sunday are still plain weekdays', () => {
+    expect(parseCronParts('0 6 * * 1-5')?.weekdays).toEqual([1, 2, 3, 4, 5])
+    expect(parseCronParts('0 6 * * MON,WED')?.weekdays).toEqual([1, 3])
+    expect(parseCronParts('0 6 * * 7')?.weekdays).toEqual([0])
   })
 
   test('null and undefined are "no schedule", not a parse failure to report', () => {
@@ -107,7 +113,8 @@ describe('isPlausibleCron', () => {
     expect(isPlausibleCron('0 6 * * 1')).toBe(true)
     expect(isPlausibleCron('*/15 9-17 * * 1-5')).toBe(true)
     expect(isPlausibleCron('0 6 * *')).toBe(false)
-    expect(isPlausibleCron('0 6 * * MON')).toBe(false)
+    expect(isPlausibleCron('0 6 * * MON')).toBe(true)
+    expect(isPlausibleCron('0 6 * * Mo.')).toBe(false)
   })
 })
 
@@ -133,7 +140,7 @@ describe('scheduleSummary', () => {
     const summary = scheduleSummary(t, '30 8 * * 3', 'Europe/Vienna', 'de-AT', {
       withTimezone: false,
     })
-    expect(summary).toContain('schedule.summaryWeekly')
+    expect(summary).toContain('chedule.days.weekly')
     expect(summary).toContain('weekday=Mittwoch')
   })
 
@@ -152,12 +159,7 @@ describe('scheduleSummary', () => {
 describe('the schedule in each language', () => {
   const say = (locale: 'de' | 'en', cron: string) => {
     const words = jobsCopy.messages[locale]
-    const t = (key: string, values: Record<string, string | number> = {}) =>
-      Object.entries(values).reduce(
-        (text, [name, value]) => text.replace(`{${name}}`, String(value)),
-        words.schedule[key.replace('schedule.', '') as 'summaryWeekly'],
-      )
-    return scheduleSummary(t, cron, 'Europe/Vienna', locale, { withTimezone: false })
+    return scheduleSummary(createTranslator(words), cron, 'Europe/Vienna', locale, { withTimezone: false })
   }
 
   test.each([
@@ -212,7 +214,7 @@ describe('whenSummary', () => {
       'de-AT',
       { withTimezone: false },
     )
-    expect(summary).toContain('schedule.summaryDaily')
+    expect(summary).toContain('chedule.days.daily')
   })
 })
 

@@ -1,0 +1,134 @@
+{
+  "protocol": 1,
+  "about": "The wire between the program on an office's own file server (apps/file-server) and the workspace (apps/workspace/app/api/file-server). The program only dials out. A call is an MCP tool call, `name` and `arguments`, and its answer is that tool's `structuredContent`, so the same server answers a local MCP client over stdio and the workspace over this wire. Both suites parse every example here.",
+  "limits": {
+    "waitSeconds": 25,
+    "liveSeconds": 60,
+    "callsAtOnce": 8,
+    "resultBytes": 8000000,
+    "rows": 5000,
+    "readPaths": 100,
+    "readCharacters": 4000000,
+    "codeMinutes": 60
+  },
+  "endpoints": {
+    "connect": { "method": "POST", "path": "/api/file-server/connection", "auth": "none, the code is the credential: single use, `codeMinutes`" },
+    "office": { "method": "GET", "path": "/api/file-server/connection", "auth": "Authorization: Bearer <code>, answers whose code it is and does not use it up" },
+    "leave": { "method": "DELETE", "path": "/api/file-server/connection", "auth": "Authorization: Bearer <token>" },
+    "sync": { "method": "POST", "path": "/api/file-server/sync", "auth": "Authorization: Bearer <token>" },
+    "result": { "method": "POST", "path": "/api/file-server/calls/{callId}/result", "auth": "Authorization: Bearer <token>" },
+    "sendFile": { "method": "PUT", "path": "/api/file-server/calls/{callId}/file", "auth": "Authorization: Bearer <token>, raw bytes, Content-Length, Content-Type application/octet-stream" },
+    "fetchFile": { "method": "GET", "path": "/api/file-server/calls/{callId}/file", "auth": "Authorization: Bearer <token>, answers raw bytes" }
+  },
+  "code": "Four groups of five characters of Crockford base32 without I, L, O, U, joined by hyphens: 100 bits, short enough to type at another machine. Case and hyphens do not matter when it is entered.",
+  "machine": "A random id the program makes once and keeps in its data folder. The workspace recognises a server by it alone, so that a machine set up again keeps its linked folders and two machines of one name stay two. `name` is only shown.",
+  "notConnected": "A token the workspace does not know is answered 401 with the JSON body `code: FILE_SERVER_NOT_CONNECTED`. Only that ends a connection. Any other 401 comes from something in between, or from a workspace of another version, and passes like a 503. Even an ended connection is tried again once an hour.",
+  "undelivered": "A call the program was given and does not name in `workingOn` never arrived or was lost with a restart. One that only reads is given once more, `save` fails.",
+  "abandoned": "Calls named in `workingOn` that nobody waits for any more. The program stops those that only read and answers nothing for them, `save` it finishes.",
+  "examples": {
+    "officeResponse": { "organizationName": "Berger Architekten" },
+    "connectRequest": {
+      "protocol": 1,
+      "code": "7K3QD-M9XTB-4RWHZ-P2VCE",
+      "machine": "2b6f0c1e-8f0a-4c57-9d3e-51c7a0b9e6d4",
+      "name": "SRV-BUERO",
+      "platform": "windows",
+      "version": "0.1.0",
+      "folders": [{ "name": "Projekte", "saves": true }]
+    },
+    "connectResponse": { "token": "Jm3kQ0c1T2u5v8xYzA1b2C0a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8s9T0u1", "organizationName": "Berger Architekten" },
+    "syncRequest": {
+      "protocol": 1,
+      "version": "0.1.0",
+      "waitSeconds": 25,
+      "free": 7,
+      "workingOn": ["0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11"],
+      "folders": [
+        { "name": "Projekte", "saves": true, "problem": null },
+        { "name": "Archiv", "saves": false, "problem": "unreachable" }
+      ],
+      "reading": { "files": 48210, "read": 31990, "withoutText": 2204, "waiting": 14016 },
+      "update": { "version": "0.2.0", "state": "stuck", "problem": "update_failed", "host": "downloads.example.com" }
+    },
+    "syncResponse": {
+      "calls": [
+        {
+          "id": "6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b",
+          "name": "grep",
+          "arguments": { "folder": "Projekte/2024_017 Lindengasse", "pattern": "T04" },
+          "deadlineAt": "2026-12-28T16:00:30.000Z"
+        }
+      ],
+      "abandoned": ["0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11"],
+      "update": null
+    },
+    "resultCompleted": { "outcome": "completed", "result": { "files": [], "total": 0, "complete": true } },
+    "resultFailed": { "outcome": "failed", "error": { "code": "not_found", "message": "There is no folder “Pläne/Statik” in “2024_017 Lindengasse”." } }
+  },
+  "errorCodes": {
+    "not_found": "no file or folder of this name inside `folder`",
+    "refused": "outside `folder`, a link that leaves it, or a write the office did not allow",
+    "invalid": "the arguments do not fit the tool; nothing ran",
+    "exists": "`save` found a file of this name; nothing was written",
+    "unreachable": "the shared folder itself cannot be read now, a disk or a network drive is away",
+    "timeout": "the deadline passed",
+    "internal": "a fault in the program"
+  },
+  "paths": "Always forward slashes. `folder` is where a call may look: the name of a shared folder, then the way below it. Every other path is relative to `folder`, and the program resolves links before it checks that the file really lies inside `folder`. A name is answered as the disk spells it and found under any spelling of its accents.",
+  "tools": {
+    "list": {
+      "about": "One folder, or everything below it with `depth`.",
+      "input": { "folder": "string", "path": "string?", "depth": "integer 1-20 = 1", "name_contains": "string?", "changed_since": "date or date-time?", "with_ids": "boolean?", "id": "string?", "sort": "name | newest = name", "offset": "integer = 0", "limit": "integer 1-5000 = 500" },
+      "example": {
+        "entries": [
+          { "path": "Pläne", "kind": "folder", "files": 214, "modified": "2026-12-18T09:12:00.000Z" },
+          { "path": "Protokoll 14.pdf", "kind": "file", "size": 182311, "modified": "2026-12-11T15:40:00.000Z" }
+        ],
+        "total": 2,
+        "complete": true
+      },
+      "note": "`complete` is false when more rows follow (`next_offset`) or a folder could not be opened (`unopened` names it). With `name_contains`, `changed_since` or `sort: newest` only files are answered. `name_contains`: every word has to be in the name, in any order. A folder has no `files` when counting would have held up the answer. `with_ids` adds an `id` to each folder and to the answer itself: it stays when the folder is renamed or moved on its disk, and is missing where the disk cannot tell. With `id` only that folder is answered, wherever it lies down to `depth`. A program from before both leaves them out."
+    },
+    "glob": {
+      "about": "Files by name, below `folder` or `path`.",
+      "input": { "folder": "string", "pattern": "string", "path": "string?", "sort": "name | newest = name", "offset": "integer = 0", "limit": "integer 1-5000 = 500" },
+      "example": { "files": [{ "path": "Pläne/Schnitte/S-101_D.pdf", "size": 1822110, "modified": "2026-11-20T08:00:00.000Z" }], "total": 1, "complete": true },
+      "note": "`*`, `**`, `?`, `[abc]`, `{a,b}`; case, accents and the two-letter forms of umlauts are folded."
+    },
+    "grep": {
+      "about": "Wording inside files: PDF, Word, Excel, PowerPoint, plain text.",
+      "input": { "folder": "string", "pattern": "string", "path": "string?", "glob": "string?", "mode": "exact | regex = exact", "output_mode": "files_with_matches | content | count = files_with_matches", "context": "integer 0-3 = 0", "max_count": "integer?", "offset": "integer = 0", "limit": "integer 1-5000 = 500" },
+      "example": {
+        "files": [{ "path": "Brandschutz/Konzept.pdf", "size": 912001, "modified": "2026-10-02T10:00:00.000Z", "count": 3, "pages": [4, 11], "lines": [{ "page": 4, "text": "Die Tür T04 wird als EI2 30-C ausgeführt." }] }],
+        "total": 1,
+        "complete": true,
+        "searched": 412,
+        "without_text": { "count": 5, "paths": ["Pläne/Bestand/Scan 1972.pdf"] },
+        "not_read_yet": { "count": 0, "paths": [] }
+      },
+      "note": "`lines` only with `output_mode: content`. A file of a kind that never holds text (a photo, a CAD drawing) is not counted as searched. `without_text`: a scan, only a look tells what it says. `not_read_yet`: the program had no time to read these before the deadline; asking again continues. Both `paths` name at most 50."
+    },
+    "read": {
+      "about": "The text of files, page by page.",
+      "input": { "folder": "string", "paths": "string[] 1-100", "pages": "string? such as 3, 3-5 or 3,7,11", "max_characters": "integer = 4000000 over all files" },
+      "example": {
+        "files": [
+          { "path": "Protokoll 14.pdf", "size": 182311, "modified": "2026-12-11T15:40:00.000Z", "pages": 3, "text": [{ "page": 1, "text": "Protokoll der 14. Baubesprechung" }], "cut": false },
+          { "path": "Pläne/Bestand/Scan 1972.pdf", "size": 8211002, "modified": "1998-03-02T10:00:00.000Z", "pages": 1, "text": [], "cut": false, "problem": "no_text" }
+        ]
+      },
+      "note": "One file that cannot be read never fails the others: its `problem` is `not_found`, `refused`, `no_text`, `unreadable`, `locked` (password) or `kind` (holds no text). `cut` is true when `max_characters` ended it early."
+    },
+    "send": {
+      "about": "Sends one file itself over `sendFile`. Offered over the wire only, not to a local MCP client.",
+      "input": { "folder": "string", "path": "string", "max_bytes": "integer", "fingerprint": "boolean?" },
+      "example": { "path": "Pläne/Schnitte/S-101_D.pdf", "size": 1822110, "modified": "2026-11-20T08:00:00.000Z", "sha256": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f" },
+      "note": "A file that could not be sent has `problem` in place of `sha256`: `not_found`, `refused`, `unreadable`, `too_large` or `changed` (it changed while it was read). With `fingerprint` nothing is sent: only `sha256`, `size` and `modified` are answered, whatever `max_bytes` says. A program from before it takes `max_bytes` for its word, so with 1 it answers `too_large` with `size` and `modified`."
+    },
+    "save": {
+      "about": "Puts one new file into a folder. Never replaces, renames or removes one. Only where the office allowed it (`saves`).",
+      "input": { "folder": "string", "path": "string", "size": "integer", "sha256": "string" },
+      "example": { "path": "Protokolle/Protokoll 15.pdf", "size": 192011, "modified": "2026-12-28T16:00:00.000Z" }
+    }
+  }
+}

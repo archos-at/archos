@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@/test-utils'
+import { fireEvent, render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { FileListView } from './file-list-view'
+import { NewerOnServerProvider } from './newer-on-server'
 import { FolderRow } from './folder-table-row'
 import type { FolderItem } from '../file-types'
 import type { FileItem } from './project-file-workspace'
@@ -44,6 +45,16 @@ const NEWEST = { at: '2026-06-03T11:22:00Z', by: 'Anna Berger' }
 const copyOf = (copying: ModelCopying): ModelCopy => ({ name: 'Haus', standing: { newest: NEWEST, copying, answers: { kind: 'newest' } } })
 
 describe('FileListView', () => {
+  it('opens a file in a new tab on a middle click, and leaves the list where it is', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const onSelectFile = vi.fn()
+    renderList([doc('Plan_1.pdf', { folderId: 'f-1' })], { onSelectFile })
+    fireEvent(screen.getByTestId('file-list-row'), new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }))
+    expect(open).toHaveBeenCalledWith(expect.stringMatching(/folder=f-1&doc=Plan_1\.pdf/), '_blank', expect.anything())
+    expect(onSelectFile).not.toHaveBeenCalled()
+    open.mockRestore()
+  })
+
   it('shows the newest first without being asked', () => {
     renderList()
     expect(rowNames()).toEqual(['Plan_10.pdf', 'Plan_2.pdf', 'Plan_1.pdf'])
@@ -280,6 +291,17 @@ describe('FileListView — the plan’s Index and who has it', () => {
     expect(within(line.parentElement!).getByText('Anna Erste')).toBeInTheDocument()
   })
 
+  it('says on that line too that the office’s server has something newer', () => {
+    const newer = new Map([['S-101_D.pdf', { documentId: 'S-101_D.pdf', name: 'S-101_D.pdf', path: '/server/Lindengasse/S-101_E.pdf', modified: '2026-12-21T08:00:00.000Z', isNextIndex: true }]])
+    render(
+      <NewerOnServerProvider newer={newer} linked>
+        <FileListView files={[doc('S-101_D.pdf'), doc('S-102_A.pdf')]} selectedFileId={null} onSelectFile={vi.fn()} />
+      </NewerOnServerProvider>
+    )
+    const lines = screen.getAllByTestId('file-list-meta').map((line) => line.textContent?.includes('Newer on the office server'))
+    expect(lines).toEqual([true, false])
+  })
+
   it('names one time for a model that is copied by itself: when its current version came', () => {
     renderList([doc('Haus 2.ifc', { fileSize: 300, modelCopy: copyOf({ kind: 'on', since: '2026-06-01T08:00:00Z' }) })])
     expect(screen.getByTestId('file-list-meta')).toHaveTextContent(/^300 B$/)
@@ -292,7 +314,7 @@ describe('FileListView — the plan’s Index and who has it', () => {
     const paused = copyOf({ kind: 'paused', since: '2026-06-03T12:51:00Z', by: 'Anna Berger' })
     renderList([doc('Haus 2.ifc', { versionState: 'published', versionCount: 3, modelCopy: paused })])
     expect(screen.getByText(/^Last version: .+, Anna Berger · Copying switched off .+, Anna Berger$/)).toBeInTheDocument()
-    expect(screen.queryByText('Published')).not.toBeInTheDocument()
+    expect(screen.queryByText('Current')).not.toBeInTheDocument()
   })
 
   it('says no approval of a copy even where the approval column stands for the files beside it', () => {
@@ -302,7 +324,7 @@ describe('FileListView — the plan’s Index and who has it', () => {
       doc('Plan.pdf', { id: 'plan', versionState: 'draft', versionCount: 2 }),
     ])
     expect(screen.getAllByText('Draft').length).toBeGreaterThan(0)
-    expect(screen.queryByText('Published')).not.toBeInTheDocument()
+    expect(screen.queryByText('Current')).not.toBeInTheDocument()
   })
 
   it('lets the current drawing stand out from the one it replaced', () => {

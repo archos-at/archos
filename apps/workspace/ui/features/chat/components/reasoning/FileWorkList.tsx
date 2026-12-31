@@ -149,8 +149,8 @@ const PhaseList: FC<{ work: FileWork }> = ({ work }) => {
             <PhaseDot state={phase.state} />
           </span>
           <span className={cn(phase.state !== 'done' && 'text-foreground')}>
-            {t(`thinking.files.phase.${phase.kind}.${phase.state}`)}
-            {phase.state === 'running' && phase.attempts > 1 && ` · ${t('thinking.files.retrying')}`}
+            {t(`thinking.files.phase.${phase.kind}.${phase.state}`) +
+              (phase.state === 'running' && phase.attempts > 1 ? ` · ${t('thinking.files.retrying')}` : '')}
           </span>
           {longEnough(phase.elapsedMs) && (
             <span className="tabular-nums">{formatElapsed(Math.round(phase.elapsedMs / 1000))}</span>
@@ -194,6 +194,7 @@ export const FileWorkRow: FC<{ work: FileWork; defaultOpen?: boolean }> = ({ wor
   return (
     <li
       data-testid="file-work-row"
+      data-opens-in-view
       data-outcome={work.outcome}
       className="flex min-w-0 flex-col"
     >
@@ -219,7 +220,9 @@ export const FileWorkRow: FC<{ work: FileWork; defaultOpen?: boolean }> = ({ wor
                   className="bg-foreground animate-caret-breathe mr-1.5 inline-block size-1.5 rounded-full align-[1px] motion-reduce:animate-none"
                 />
               )}
-              <span className={cn('text-foreground', failed && 'font-medium')}>{headline}</span>
+              <span className={cn('text-foreground', failed && 'font-medium')}>
+                <span className="inline">{headline}</span>
+              </span>
               {meta.length > 0 && (
                 <span data-testid="file-work-meta" className="text-muted-foreground tabular-nums">
                   {` · ${meta.join(' · ')}`}

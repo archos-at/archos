@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { LoadMore } from '@/components/ui/load-more'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useEscapeEndsSelection } from '@/hooks/use-escape-ends-selection'
 import { useTranslations } from '@/i18n'
 import { baseKnowledgeCopy } from '@/i18n/namespaces/base-knowledge'
 import type { BaseKnowledgeEntry, BaseKnowledgeFolders, BaseKnowledgeList, BulkEntriesBody, EntryCounts } from '@/lib/base-knowledge/wire'
@@ -138,13 +140,27 @@ function MoveTo({ folders, onMove }: { folders: BaseKnowledgeFolders; onMove: (f
   )
 }
 
+export function EntryListSkeleton(): JSX.Element {
+  return (
+    <div className="flex min-w-0 flex-col gap-2" data-testid="base-knowledge-list-skeleton" aria-hidden>
+      <div className="flex min-h-11 items-center gap-2">
+        <Skeleton className="h-8 w-64 rounded-full" />
+      </div>
+      {Array.from({ length: 5 }, (_, index) => (
+        <Skeleton key={index} className="h-11 w-full" />
+      ))}
+    </div>
+  )
+}
+
 export function EntryList(props: EntryListProps): JSX.Element {
   const { list, folders, filters, onFilters, selected } = props
   const t = useTranslations(baseKnowledgeCopy)
+  useEscapeEndsSelection(selected.size > 0 ? props.onClearSelection : undefined)
   const filtered = filters.attention !== null || filters.kind !== null || filters.search.trim() !== ''
   const topicName = new Map(props.topics.map((topic) => [topic.id, topic.name]))
   return (
-    <section aria-label={t('list.label')} className="flex min-w-0 flex-col gap-2" data-testid="base-knowledge-list">
+    <section aria-label={t('list.label')} className="arrives flex min-w-0 flex-col gap-2" data-testid="base-knowledge-list">
       {selected.size > 0 ? (
         <SelectionBar count={selected.size} onClear={props.onClearSelection}>
           <Button size="sm" variant="secondary" onClick={() => props.onBulk({ type: 'check', result: 'current' })}>
@@ -156,7 +172,7 @@ export function EntryList(props: EntryListProps): JSX.Element {
           </Button>
         </SelectionBar>
       ) : (
-        <div className="arrives flex min-h-8 min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="arrives flex min-h-11 min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           <AttentionFilters counts={list.counts} value={filters.attention} onChange={(attention) => onFilters({ attention })} />
           <TopicAndKind topics={props.topics} topic={filters.folderId} onTopic={props.onTopic} kind={filters.kind} onKind={(kind) => onFilters({ kind })} />
         </div>
@@ -200,7 +216,9 @@ function SelectionBar({ count, onClear, children }: { count: number; onClear: ()
   const t = useTranslations(baseKnowledgeCopy)
   return (
     <div className="arrives bg-desk flex min-h-11 flex-wrap items-center gap-2 rounded-surface px-3 py-1.5" data-testid="data-toolbar-selection">
-      <p className="text-sm font-medium tabular-nums">{t('bulk.selected', { count })}</p>
+      <p className="text-sm font-medium tabular-nums">
+        {t('bulk.selected', { count })}
+      </p>
       <div className="ml-auto flex flex-wrap items-center gap-1.5">
         {children}
         <Button variant="ghost" size="sm" onClick={onClear}>

@@ -202,7 +202,7 @@ function ColumnMenu({ state, onStateChange, hideProject }: { state: SearchUrlSta
         {state.columns !== null ? (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => onStateChange({ ...state, columns: null })} data-testid="search-register-columns-reset">
+            <DropdownMenuItem inset onSelect={() => onStateChange({ ...state, columns: null })} data-testid="search-register-columns-reset">
               {t('register.columnsReset')}
             </DropdownMenuItem>
           </>

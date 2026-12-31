@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { ArrowDownToLine, ArrowUpToLine, Footprints, MessageSquarePlus, Ruler, Scissors } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { RailTool, ToolbarRail } from '@/components/ui/toolbar-rail'
@@ -14,12 +14,16 @@ import type { ModelViewController } from './use-model-view-controller'
 import { ViewerSlider, ViewerSurface } from './viewer'
 
 /** The model's tools in the shared rail at the right edge of the stage; what the armed one needs stands beside it. */
-export function ModelRail({ model, touch }: { model: ModelViewController; touch: boolean }): JSX.Element {
+export function ModelRail({ model, touch, narrow = false }: { model: ModelViewController; touch: boolean; narrow?: boolean }): JSX.Element {
   const { marks, measures, section, t, viewport } = model
   const ready = viewport.status.phase === 'ready'
   const measuring = viewport.measure.active
   const measured = (touch && measuring) || viewport.measure.measurements.length > 0 ? <MeasureBeside model={model} touch={touch} /> : null
-  const cutting = section && viewport.bounds && viewport.cutExtent && !viewport.walk.standing ? <SectionBeside model={model} /> : null
+  const inPlan = model.mode === 'plan'
+  const cutOnDemand = narrow && inPlan
+  const [cutAsked, setCutAsked] = useState(false)
+  const cutShown = !cutOnDemand || cutAsked
+  const cutting = cutShown && section && viewport.bounds && viewport.cutExtent && !viewport.walk.standing ? <SectionBeside model={model} /> : null
   return (
     <ToolbarRail label={t('view.tools')} data-testid="model-tools">
       {measures && (
@@ -39,11 +43,11 @@ export function ModelRail({ model, touch }: { model: ModelViewController; touch:
         label={t('view.section')}
         hint={t('view.hint.section')}
         icon={Scissors}
-        armed={section !== null}
-        disabled={!ready || model.mode === 'plan'}
+        armed={cutOnDemand ? cutAsked : section !== null}
+        disabled={!ready || (inPlan && !narrow)}
         data-attr="model-section"
         data-testid="model-tool-section"
-        onClick={model.toggleSection}
+        onClick={cutOnDemand ? () => setCutAsked((asked) => !asked) : model.toggleSection}
         beside={
           cutting && measured ? (
             <span className="relative flex">
@@ -60,7 +64,7 @@ export function ModelRail({ model, touch }: { model: ModelViewController; touch:
         hint={t('view.hint.walk')}
         icon={Footprints}
         armed={viewport.walk.active}
-        disabled={!ready || model.mode === 'plan'}
+        disabled={!ready || inPlan}
         data-attr="model-walk"
         data-testid="model-tool-walk"
         onClick={() => {
@@ -110,6 +114,21 @@ function MeasureBeside({ model, touch }: { model: ModelViewController; touch: bo
               {t('viewer.measure.total', { value: totals.join(' · ') })}
             </span>
           )}
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs"
+            aria-keyshortcuts="Backspace"
+            data-attr="model-measure-take-back"
+            data-testid="model-measure-take-back"
+            onClick={() => {
+              viewport.measure.takeBack()
+              model.focusViewport()
+            }}
+          >
+            {t('viewer.measure.takeBack')}
+          </Button>
           <Button
             type="button"
             size="sm"

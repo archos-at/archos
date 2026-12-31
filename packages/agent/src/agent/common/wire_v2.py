@@ -33,6 +33,8 @@ from agent.common.reply_in_thread import REPLY_IN_THREAD_ABOUT
 from agent.common.reply_in_thread import REPLY_IN_THREAD_FIELD
 from agent.common.reply_in_thread import REPLY_IN_TRIGGER_THREAD_FIELD
 from agent.common.source_kinds import LEGACY_SHELF_VALUES
+from agent.common.wire_answer_gaps import CitationsRemoved
+from agent.common.wire_answer_gaps import FileNotRead
 from agent.common.wire_confidence import ConfidenceCheck
 from agent.common.wire_interaction import InteractionRequestValue
 from agent.common.wire_model import OpenWireModel as _OpenModel
@@ -69,11 +71,6 @@ class AnswerSnapshot(_Model):
     answer_meta: dict[str, Any] | None = Field(default=None, description="Absent: the re-gate dropped the masthead.")
 
 
-class CitationsRemoved(_Model):
-    count: int = Field(ge=1)
-    reasons: list[str]
-
-
 class QuoteStamp(_Model):
     text: str = Field(description="The wording between the quote marks, as the final text writes it.")
     status: Literal["verbatim", "not_found", "unchecked"]
@@ -91,6 +88,7 @@ class TurnResult(_Model):
     cards: list[KeyedCard] = Field(default_factory=list)
     sources: list[WireSource] = Field(default_factory=list)
     read_sources: list[dict[str, Any]] = Field(default_factory=list)
+    files_not_read: list[FileNotRead] = Field(default_factory=list)
     answer_meta: dict[str, Any] | None = None
     answer_confidence: Literal["low", "medium", "high"] | None = None
     answer_confidence_capped_reason: CappedReason | None = Field(default=None, json_schema_extra=_UNKNOWN_AS_NULL)

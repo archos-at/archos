@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import { ArrowLeft, ArrowRight, Check, Play } from 'lucide-react'
 
+import { ReceiptWord } from '@/components/motion/swap'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
@@ -55,7 +56,7 @@ export function WizardNav({
         {stepIndex === 0 ? t('builder.cancel') : t('builder.back')}
       </Button>
       {last ? (
-        <div key="submit" className="flex items-center gap-2 max-sm:flex-col-reverse max-sm:items-stretch">
+        <div key="submit" className="arrives flex items-center gap-2 max-sm:flex-col-reverse max-sm:items-stretch">
           {blockedReason && (
             <span className="text-meta text-muted-foreground min-w-0 text-right" data-testid="wizard-next-reason">
               {blockedReason}
@@ -75,34 +76,25 @@ export function WizardNav({
             {editing ? t('builder.saveAndRun') : t('builder.createAndRun')}
           </Button>
           <Button type="submit" disabled={blocked || !canSubmit || isSubmitting} aria-busy={isSubmitting} data-attr="job-save">
-            {/* Both labels stay mounted so the button width does not jump when
-                "Speichern" becomes "Wird gespeichert…". */}
-            <span className="inline-grid justify-items-start">
-              <span
-                className={cn(
-                  'col-start-1 row-start-1 inline-flex items-center gap-2',
-                  isSubmitting && 'invisible',
-                )}
-                aria-hidden={isSubmitting}
-              >
-                <Check className="size-4" aria-hidden />
-                {editing ? t('builder.save') : t('builder.create')}
-              </span>
-              <span
-                className={cn(
-                  'col-start-1 row-start-1 inline-flex items-center gap-2',
-                  !isSubmitting && 'invisible',
-                )}
-                aria-hidden={!isSubmitting}
-              >
-                <Spinner size="sm" aria-hidden />
-                {t('builder.saving')}
-              </span>
-            </span>
+            <ReceiptWord
+              done={isSubmitting}
+              word={
+                <span className="inline-flex items-center gap-2">
+                  <Check className="size-4" aria-hidden />
+                  {editing ? t('builder.save') : t('builder.create')}
+                </span>
+              }
+              doneWord={
+                <span className="inline-flex items-center gap-2">
+                  <Spinner size="sm" aria-hidden />
+                  {t('builder.saving')}
+                </span>
+              }
+            />
           </Button>
         </div>
       ) : (
-        <div key="next" className="flex min-w-0 items-center gap-3">
+        <div key="next" className="arrives flex min-w-0 items-center gap-3">
           {blockedReason && (
             <span className="text-meta text-muted-foreground min-w-0 text-right" data-testid="wizard-next-reason">
               {blockedReason}

@@ -126,7 +126,7 @@ export function ConnectorStore({ search, forOffice, connectors, onPick, onOpenCo
     }
     return (
       <>
-        <ul className={COLUMNS} onKeyDown={betweenCards}>
+        <ul className={cn('animate-arrive', COLUMNS)} onKeyDown={betweenCards}>
           {address && (
             <li className="col-span-full flex min-w-0">
               <AddressCard address={address} onChoose={() => onAddAddress(address)} />

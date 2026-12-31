@@ -322,6 +322,28 @@ describe('InputArea', () => {
     expect(mockDeleteFile).toHaveBeenCalledWith('file-1')
   })
 
+  test('a chip stays the same element when a sync gives its file the server id', () => {
+    const withId = (id: string) =>
+      vi.mocked(useFileUpload).mockReturnValue({
+        uploadFiles: mockUploadFiles,
+        deleteFile: mockDeleteFile,
+        retryFile: mockRetryFile,
+        sessionFiles: [{ id, fileName: 'doc.pdf', status: 'success', collectionName: 'session-1' }],
+        isUploading: false,
+        error: null,
+        clearError: vi.fn(),
+      } as unknown as ReturnType<typeof useFileUpload>)
+    withId('local-1')
+    const { rerender } = render(<InputArea isAuthenticated={true} />)
+    const chip = screen.getByRole('button', { name: /open file: doc\.pdf/i })
+
+    withId('server-1')
+    rerender(<InputArea isAuthenticated={false} />)
+    rerender(<InputArea isAuthenticated={true} />)
+
+    expect(screen.getByRole('button', { name: /open file: doc\.pdf/i })).toBe(chip)
+  })
+
   const lastDropZone = () => vi.mocked(useFileDragDrop).mock.calls.at(-1)?.[0]
 
   test('offers the chat panel its attach path while the reader may attach', () => {

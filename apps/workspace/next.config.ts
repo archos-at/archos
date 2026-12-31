@@ -24,6 +24,13 @@ export const nextConfig: NextConfig = {
     return [
       { source: '/app/archiv', destination: '/app/office-shelf', permanent: true },
       { source: '/app/archiv/:path*', destination: '/app/office-shelf/:path*', permanent: true },
+      { source: '/app/projects/:id', destination: '/app/projects/:id/chat', permanent: false },
+      { source: '/app/projects/:id/history', destination: '/app/projects/:id/chat', permanent: false },
+      { source: '/app/projects/:id/research', destination: '/app/projects/:id/chat', permanent: false },
+      { source: '/app/projects/:id/jobs', destination: '/app/projects/:id/automation?tab=tasks', permanent: false },
+      { source: '/app/projects/:id/model', destination: '/app/projects/:id/files', permanent: false },
+      { source: '/app/projects/:id/referenzen', destination: '/app/projects/:id/settings/references', permanent: false },
+      { source: '/app/projects/:id/skills', destination: '/app/projects/:id/settings/skills', permanent: false },
       { source: '/app/projects/:id/files/open-points', destination: '/app/projects/:id/open-points', permanent: true },
       { source: '/app/platform/norms', destination: '/app/platform/countries', permanent: true },
       { source: '/app/platform/knowledge', destination: '/app/platform/maintenance', permanent: true },

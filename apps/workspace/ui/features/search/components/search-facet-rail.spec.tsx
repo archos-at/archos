@@ -47,6 +47,13 @@ describe('the values of a filter while a person chooses among them', () => {
     expect(listed()).toEqual(['md', 'pdf'])
   })
 
+  it('show their new numbers in place, since the person typed and pressed nothing on them', () => {
+    const { rerender, container } = render(rail({ text: 'roof' }, types({ pdf: 9 })))
+    rerender(rail({ text: 'roof tile' }, types({ pdf: 4 })))
+    expect(screen.getByTestId('search-facet-fileType-pdf')).toHaveTextContent(/^PDF4$/i)
+    expect(container.querySelector('.animate-text-lands')).toBeNull()
+  })
+
   it('show one that is ticked from the start first, and never hide one that is ticked behind “show all”', () => {
     const many = types({ a: 9, b: 8, c: 7, d: 6, e: 5, f: 4, g: 3, h: 2 })
     const { rerender } = render(rail(ticked('h'), many))

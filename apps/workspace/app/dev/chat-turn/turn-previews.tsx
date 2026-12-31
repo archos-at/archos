@@ -66,6 +66,10 @@ export function CompletedTurn() {
         citations={citations}
         answerConfidence="high"
         answerConfidenceReason="OIB-RL 2 direkt als Quelle belegt"
+        filesNotRead={[
+          { fileName: 'Statik_Gesamtmodell.pdf', reason: 'too_large' },
+          { fileName: 'Baubescheid_2024.pdf', reason: 'pages', pages: 3 },
+        ]}
         routingDecision="shallow"
         messageId="msg-a1"
       />

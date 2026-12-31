@@ -53,4 +53,17 @@ describe('LoadError', () => {
     await act(async () => fail())
     expect(button).not.toHaveAttribute('aria-busy')
   })
+
+  test('retries without submitting a form it stands in', async () => {
+    const submit = vi.fn((event: React.FormEvent) => event.preventDefault())
+    const retry = vi.fn()
+    render(
+      <form onSubmit={submit}>
+        <LoadError title="Could not load" onRetry={retry} />
+      </form>
+    )
+    await userEvent.click(screen.getByTestId('load-error-retry'))
+    expect(retry).toHaveBeenCalledTimes(1)
+    expect(submit).not.toHaveBeenCalled()
+  })
 })

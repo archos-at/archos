@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useSyncExternalStore, type MouseEvent, type PointerEvent } from 'react'
 import { Loader2, Mic, Square } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
+import { GlyphSwap } from '@/components/motion/swap'
 import { AudioWave } from '@/components/ui/audio-wave'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -178,7 +180,9 @@ export function DictationControl({
         data-testid="dictation-recording"
         data-attr="dictation-stop"
       >
-        <Square className="size-3 fill-current" aria-hidden="true" />
+        <GlyphSwap name="stop" className="pointer-events-none">
+          <Square className="size-3 fill-current" aria-hidden="true" />
+        </GlyphSwap>
         <AudioWave levels={state.levels} className="pointer-coarse:hidden @max-md:hidden" />
         <span aria-hidden="true" className="pointer-coarse:hidden @max-sm:hidden">
           {elapsed}
@@ -197,7 +201,7 @@ export function DictationControl({
     <Button
       variant="ghost"
       size="icon"
-      className={cn('text-subtle size-[34px] rounded-lg', HOLDABLE)}
+      className={cn('text-subtle relative size-[34px] rounded-lg', HOLDABLE)}
       {...press}
       disabled={starting ? false : disabled || busy}
       aria-label={
@@ -219,11 +223,13 @@ export function DictationControl({
       data-testid="dictation-button"
       data-attr="dictation-start"
     >
-      {busy ? (
-        <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-      ) : (
-        <Mic className="size-4" aria-hidden="true" />
-      )}
+      <GlyphSwap name={busy ? 'busy' : 'idle'} className="pointer-events-none">
+        {busy ? (
+          <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+        ) : (
+          <Mic className="size-4" aria-hidden="true" />
+        )}
+      </GlyphSwap>
     </Button>
   )
 }
@@ -310,5 +316,6 @@ export function useDictationUnderWay(channel: DictationChannel): boolean {
 
 export function LiveDictationStrip({ channel, locale }: { channel: DictationChannel; locale: string }) {
   const { state, toggle } = useSyncExternalStore(channel.subscribe, channel.get, channel.get)
-  return <DictationStrip state={state} locale={locale} onToggle={toggle} />
+  const shown = state.phase === 'recording' || state.phase === 'transcribing'
+  return <Arrival>{shown && <DictationStrip state={state} locale={locale} onToggle={toggle} />}</Arrival>
 }

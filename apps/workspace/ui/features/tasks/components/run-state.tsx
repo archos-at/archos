@@ -29,7 +29,7 @@ export function RunDot({ run }: { run: Shown }): JSX.Element {
   return dot === null ? (
     <Spinner size="sm" className="shrink-0" aria-hidden />
   ) : (
-    <span className={cn('size-2 shrink-0 rounded-full', dot)} aria-hidden data-testid="run-dot" />
+    <span className={cn('arrives size-2 shrink-0 rounded-full', dot)} aria-hidden data-testid="run-dot" />
   )
 }
 
@@ -44,7 +44,7 @@ export function RunState({ run, className, testId }: { run: Shown; className?: s
       data-outcome={outcome}
     >
       <RunDot run={run} />
-      <span className="truncate">{t(`status.${outcome}`)}</span>
+      <span className="inline-block max-w-full truncate align-bottom">{t(`status.${outcome}`)}</span>
     </span>
   )
 }

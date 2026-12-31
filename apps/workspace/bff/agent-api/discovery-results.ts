@@ -164,7 +164,7 @@ export function recordsIn(answer: CallToolResult): Records {
 
 export const RECORD_KEYS = ['reads', 'measurements', 'read', 'data', 'counts', 'looks', 'literal', 'grounding', 'plan', EVIDENCE_KEY] as const
 
-const SIGNED_TURN_KEYS = ['collections', 'spans'] as const
+const SIGNED_TURN_KEYS = ['collections', 'spans', 'file_access'] as const
 
 type Records = Readonly<Record<string, unknown>>
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 
 import { capturePosthog } from '@/lib/analytics/posthog'
@@ -8,7 +8,8 @@ import { useMediaQuery } from '@/hooks/use-media-query'
 
 import { ContentTransform } from '../lib/content-transform'
 import type { PassageIndex } from '../lib/passage-highlight'
-import { fitWidth, maxZoomFor, stepZoom, viewerKeyAction, type FitMode } from '../lib/pdf-zoom'
+import { fitWidth, maxZoomFor, reachesPagesFromOutside, stepZoom, viewerKeyAction, type FitMode, type ViewerKeyAction } from '../lib/pdf-zoom'
+import { useWheelButtonPan } from '../lib/use-wheel-button-pan'
 
 import { usePdfDocumentLoad } from '../hooks/use-pdf-document-load'
 import { usePdfPagePaints } from '../hooks/use-pdf-page-paints'
@@ -42,6 +43,10 @@ import {
 import type { PdfDocumentViewProps } from './pdf-document-view-props'
 
 export type { PdfDocumentViewProps } from './pdf-document-view-props'
+
+/** The viewer itself, and the window or panel it stands in, which has a role only once it is shown. */
+const VIEWER = '[data-pdf-viewer]'
+const WINDOW_AROUND = '[role="dialog"], [role="complementary"]'
 
 export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   const {
@@ -168,6 +173,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     setZoom,
     maxZoom,
     targetWidth,
+    frameWidth: frame.width,
   })
 
   const candidatePages =
@@ -281,12 +287,14 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     if (searchRequest > 0) openSearch()
   }, [searchRequest, openSearch])
 
-  const onKeyDown = useCallback(
-    (event: ReactKeyboardEvent<HTMLDivElement>) => {
-      if (!doc || event.defaultPrevented) return
+  useWheelButtonPan(scrollRef, Boolean(doc))
+
+  const actionOf = useCallback(
+    (event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'target'>): ViewerKeyAction | null => {
+      if (!doc) return null
       const target = event.target as HTMLElement
       const frameNode = scrollRef.current
-      const action = viewerKeyAction(event, {
+      return viewerKeyAction(event, {
         inField: target.closest('input, textarea, [contenteditable="true"]') !== null,
         overflowsSideways: frameNode ? frameNode.scrollWidth > frameNode.clientWidth + 1 : false,
         atFirstPage: currentPageRef.current <= 1,
@@ -294,8 +302,12 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
           currentPageRef.current >= doc.numPages ||
           (frameNode !== null && frameNode.scrollHeight > 0 && frameNode.scrollTop + frameNode.clientHeight >= frameNode.scrollHeight - 1),
       })
-      if (!action) return
-      event.preventDefault()
+    },
+    [doc],
+  )
+  const act = useCallback(
+    (action: ViewerKeyAction): void => {
+      if (!doc) return
       if (action.kind === 'search') return openSearch()
       if (action.kind === 'fit') return fitAgain()
       if (action.kind === 'zoom') return zoomTo(stepZoom(zoomRef.current, action.direction, maxZoomRef.current))
@@ -309,6 +321,33 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     },
     [doc, openSearch, fitAgain, zoomTo, goToPage],
   )
+  const onKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      const action = event.defaultPrevented ? null : actionOf(event.nativeEvent)
+      if (!action) return
+      event.preventDefault()
+      act(action)
+    },
+    [actionOf, act],
+  )
+
+  const outsideKey = useRef<(event: KeyboardEvent) => void>(() => {})
+  useLayoutEffect(() => {
+    outsideKey.current = (event) => {
+      const pages = scrollRef.current?.parentElement?.closest(VIEWER)
+      if (event.defaultPrevented || !pages || !(event.target instanceof Element) || pages.contains(event.target)) return
+      if (!pages.closest(WINDOW_AROUND)?.contains(event.target)) return
+      const action = actionOf(event)
+      if (!action || !reachesPagesFromOutside(action, { key: event.key, aroundPages: event.target.contains(pages) })) return
+      event.preventDefault()
+      act(action)
+    }
+  })
+  useEffect(() => {
+    const listener = (event: KeyboardEvent): void => outsideKey.current(event)
+    document.addEventListener('keydown', listener)
+    return () => document.removeEventListener('keydown', listener)
+  }, [])
 
   const pages = useMemo(
     () => (doc ? Array.from({ length: doc.numPages }, (_, index) => index + 1) : []),

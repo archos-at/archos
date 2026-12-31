@@ -73,15 +73,17 @@ export function StatCard({
       <div className="text-muted-foreground flex min-w-0 items-center gap-2 text-sm">
         {icon ? (
           <span
-            className="bg-muted flex size-7 shrink-0 items-center justify-center rounded-control [&_svg]:size-3.5"
+            className="bg-muted -my-1 flex size-7 shrink-0 items-center justify-center rounded-control [&_svg]:size-3.5"
             aria-hidden
           >
             {icon}
           </span>
         ) : null}
-        <span className="min-w-0 truncate">{label}</span>
+        <span className="min-w-0 text-pretty break-words">{label}</span>
       </div>
-      <div className="mt-3 text-2xl font-medium tabular-nums">{value}</div>
+      <div className="mt-auto pt-3 text-2xl font-medium tabular-nums">
+        {value}
+      </div>
       {hint && <div className="text-muted-foreground mt-1 text-pretty text-xs">{hint}</div>}
     </div>
   )
@@ -90,9 +92,17 @@ export function StatCard({
 export function StatCardSkeleton({ className }: { className?: string }): JSX.Element {
   return (
     <div className={cn(STAT_CARD_CLASS, className)} aria-hidden>
-      <Skeleton className="h-4 w-24" />
-      <Skeleton className="mt-4 h-6 w-16" />
-      <Skeleton className="mt-2 h-3 w-32" />
+      <div className="flex h-5 items-center">
+        <Skeleton className="h-4 w-24" />
+      </div>
+      <div className="mt-auto pt-3">
+        <div className="flex h-8 items-center">
+          <Skeleton className="h-6 w-16" />
+        </div>
+      </div>
+      <div className="mt-1 flex h-4 items-center">
+        <Skeleton className="h-3 w-32" />
+      </div>
     </div>
   )
 }

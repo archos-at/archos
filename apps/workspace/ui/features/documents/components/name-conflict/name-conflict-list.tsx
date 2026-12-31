@@ -41,6 +41,7 @@ export function NameConflictList({ rows, operation, onChoose, disabled = false }
 
   const outcome = (row: ConflictRow): string => {
     if (row.choice === 'replace') return t(`nameConflicts.outcome.${operation}Replace`, { name: row.existingName ?? row.name })
+    if (row.choice === 'keep_both' && row.samePlan) return t('nameConflicts.samePlan.beside', { name: row.existingName ?? row.name })
     if (row.choice === 'keep_both') return t('nameConflicts.outcome.keepBoth', { name: row.keepBothAs })
     return t(`nameConflicts.outcome.${operation}Skip`)
   }
@@ -61,7 +62,7 @@ export function NameConflictList({ rows, operation, onChoose, disabled = false }
         ) : (
           <span />
         )}
-        <CopyPathsButton paths={rows.map((row) => row.path)} testId="name-conflict-copy" />
+        {(operation !== 'copy' || rows.length > 1) && <CopyPathsButton paths={rows.map((row) => row.path)} testId="name-conflict-copy" />}
       </div>
       <ul className="divide-y">
         {rows.map((row) => (
@@ -106,7 +107,7 @@ export function NameConflictList({ rows, operation, onChoose, disabled = false }
                     title={choice === 'keep_both' ? t('nameConflicts.keepBothAs', { name: row.keepBothAs }) : undefined}
                     data-testid={`name-conflict-${choice}`}
                   >
-                    {t(`nameConflicts.${CHOICE_LABEL[choice]}`)}
+                    {t(row.samePlan && choice !== 'skip' ? `nameConflicts.samePlan.${CHOICE_LABEL[choice]}` : `nameConflicts.${CHOICE_LABEL[choice]}`)}
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>

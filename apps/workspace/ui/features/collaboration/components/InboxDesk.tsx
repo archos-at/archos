@@ -3,7 +3,7 @@
 import type { JSX, ReactNode } from 'react'
 import type { ArrivingUpload } from '@/adapters/api/upload-batches-client'
 import { Button } from '@/components/ui/button'
-import { EmptyState } from '@/components/ui/empty-state'
+import { LoadError } from '@/components/ui/load-error'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import type { InboxItemView } from '@/lib/inbox/types'
@@ -50,23 +50,30 @@ export function InboxDesk({ askers, arriving, changed, openId, viewerId, request
   const t = useTranslations(collaborationCopy)
   const newsLoading = news.loading || arriving === null
   const quiet = !newsLoading && !news.error && changed.length === 0 && arriving.length === 0
+  const requestsFailed = !requests.loading && requests.error
+  const newsFailed = !newsLoading && news.error
+  const waitingFailed = !waitingOn.loading && waitingOn.failed && waitingOn.waiting.length === 0
+  const failed = requestsFailed || newsFailed || waitingFailed
+  const retry = (): Promise<unknown> =>
+    Promise.all([requestsFailed && requests.refresh(), newsFailed && news.refresh(), waitingFailed && waitingOn.refresh()])
   return (
     <div className="arrives flex flex-col gap-9">
+      {failed && <LoadError title={t('inbox.errors.loadFailed')} onRetry={retry} />}
       {requests.loading ? (
         <InboxQueueSkeleton />
-      ) : requests.error ? (
-        <EmptyState title={t('inbox.errors.loadFailed')} />
-      ) : askers.length === 0 ? (
-        <p className="text-muted-foreground text-pretty" data-testid="inbox-nobody-waits">
-          {t('inbox.askers.nobody')}
-        </p>
-      ) : (
+      ) : requestsFailed ? null : (
         <div>
           <InboxAskers askers={askers} viewerId={viewerId} openId={openId} onPick={onPick} />
-          <InboxMore list={requests} />
+          {askers.length === 0 ? (
+            <p className="arrives text-muted-foreground text-pretty" data-testid="inbox-nobody-waits">
+              {t('inbox.askers.nobody')}
+            </p>
+          ) : (
+            <InboxMore list={requests} />
+          )}
         </div>
       )}
-      {!requests.loading && (
+      {!requests.loading && !(newsFailed && !arriving?.length && changed.length === 0) && (
         <Part
           id="inbox-changed"
           title={t('inbox.news.title')}
@@ -78,14 +85,14 @@ export function InboxDesk({ askers, arriving, changed, openId, viewerId, request
             )
           }
         >
-          {newsLoading ? <InboxQueueSkeleton /> : news.error ? <EmptyState title={t('inbox.errors.loadFailed')} /> : <InboxNews arriving={arriving} blocks={changed} openId={openId} onPick={onPick} onPickUpload={onPickUpload} />}
+          {newsLoading ? <InboxQueueSkeleton /> : <InboxNews arriving={arriving} blocks={changed} openId={openId} onPick={onPick} onPickUpload={onPickUpload} />}
           {quiet && <p className="arrives text-muted-foreground">{t('inbox.news.empty')}</p>}
           <InboxMore list={news} />
         </Part>
       )}
-      {!requests.loading && !newsLoading && (waitingOn.waiting.length > 0 || waitingOn.failed) && (
+      {!requests.loading && !newsLoading && waitingOn.waiting.length > 0 && (
         <Part id="inbox-waiting" title={t('inbox.waitingOn.title')}>
-          {waitingOn.failed && waitingOn.waiting.length === 0 ? <p className="text-muted-foreground">{t('inbox.waitingOn.failed')}</p> : <InboxWaitingOn {...waitingOn} />}
+          <InboxWaitingOn {...waitingOn} />
         </Part>
       )}
     </div>

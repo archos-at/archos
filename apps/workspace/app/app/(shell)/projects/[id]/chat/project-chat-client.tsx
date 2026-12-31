@@ -2,7 +2,10 @@
 
 import { type ReactNode, Suspense, useCallback, useEffect, useEffectEvent, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { toast } from 'sonner'
 import { useAuth } from '@/adapters/auth'
+import { useTranslations } from '@/i18n'
+import { filesCopy } from '@/i18n/namespaces/files'
 import { useAskedModelStart } from '@/features/cards/hooks/use-asked-model-start'
 import { useTaskOfProgram } from '@/features/cards/hooks/use-task-of-program'
 import { MainLayout } from '@/features/layout'
@@ -49,6 +52,7 @@ const ProjectChatContent = ({
 
   const searchParams = useSearchParams()
   const router = useRouter()
+  const tFiles = useTranslations(filesCopy)
 
   const askPrefill = searchParams?.get('ask') ?? null
   const docPrefill = searchParams?.get('doc') ?? null
@@ -135,7 +139,11 @@ const ProjectChatContent = ({
   useEffect(() => {
     if (reviewDoc) {
       reviewDocRef.current = reviewDoc
-      void showDocumentBeside(reviewDoc, { projectId, projectName, canCollaborate })
+      void showDocumentBeside(reviewDoc, { projectId, projectName, canCollaborate }).then((shown) => {
+        if (shown) return
+        toast.error(tFiles('linkGone.document'), { id: 'link-gone' })
+        dropUrlParams('doc', REVIEW_PARAM)
+      })
       return
     }
     const held = reviewDocRef.current
@@ -145,7 +153,7 @@ const ProjectChatContent = ({
       return
     }
     dropUrlParams('doc')
-  }, [reviewDoc, docPrefill, projectId, projectName, canCollaborate])
+  }, [reviewDoc, docPrefill, projectId, projectName, canCollaborate, tFiles])
 
   useEffect(() => {
     if (reviewDoc || (docPrefill !== null && docPrefill === reviewDocRef.current)) return

@@ -3,6 +3,7 @@ import type { WorkspaceRead } from '@/lib/conversation-context/types'
 import { cadStandingLines } from './cad-standing'
 import type { CadStanding } from '@/lib/cad/turn-standing'
 import { overviewLines } from './open-model-overview'
+import type { LinkedFolder } from '@/lib/file-server/wire'
 import type { CadModelNames } from '@/lib/cad/wire'
 import { oneLine, quotedWord } from '@/lib/agent-api/print/cell'
 import { isRecord } from '@/lib/agent-api/json-record'
@@ -21,6 +22,8 @@ export const MAX_MODEL_CHANGE_CHARS = 600
 export const MAX_WORKSPACE_CONNECTORS = 20
 
 const MAX_CONNECTOR_NAME_CHARS = 80
+
+export const MAX_SERVER_FOLDERS = 10
 
 const MAX_ANSWER_CLIP_CHARS = 120
 
@@ -45,6 +48,7 @@ export interface WorkspaceFacts {
   inboxWaiting: number | null
   activeRuns: number | null
   connectors?: readonly WorkspaceConnectorFact[] | null
+  serverFolders?: readonly ServerFolderFact[] | null
   proposals: WorkspaceProposalFact[]
   proposalsTruncated: boolean
   officeConventions?: readonly string[] | null
@@ -54,6 +58,8 @@ export interface WorkspaceFacts {
   modelChanges?: readonly string[] | null
   cadStanding?: CadStanding | null
 }
+
+export type ServerFolderFact = Pick<LinkedFolder, 'path' | 'connected' | 'problem'>
 
 export interface FiledModelFact {
   name: string
@@ -124,6 +130,18 @@ function connectorsLine(connectors: readonly WorkspaceConnectorFact[]): string {
   )
 }
 
+function serverFoldersLine(folders: readonly ServerFolderFact[]): string {
+  const shown = folders
+    .slice(0, MAX_SERVER_FOLDERS)
+    .map(({ path, connected, problem }) => `${quotedWord(oneLine(path))}${connected && problem === null ? '' : ' (not reachable now)'}`)
+  const more = folders.length - shown.length
+  return (
+    `this project has folders on the office's own server: ${shown.join(', ')}${more > 0 ? ` and ${more} more` : ''}. When the project's ` +
+    'documents do not settle a question, look there too, with files-browse on these paths: `how: grep` finds wording in files nobody uploaded. ' +
+    'Name such a file as one on the office\'s server, never as a document of the project, unless it was kept with document-upload `as: server`'
+  )
+}
+
 export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
   const lines = [
     `${WORKSPACE_BLOCK_HEADER} (the workspace as of this turn; the proposal list is the newest ${MAX_WORKSPACE_PROPOSALS})`,
@@ -135,6 +153,7 @@ export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
     audienceLine(facts.conversation),
   ]
   if (facts.connectors && facts.connectors.length > 0) lines.push(connectorsLine(facts.connectors))
+  if (facts.serverFolders && facts.serverFolders.length > 0) lines.push(serverFoldersLine(facts.serverFolders))
   if (facts.inboxWaiting !== null) lines.push(`inbox: ${facts.inboxWaiting} item(s) wait for the asker`)
   if (facts.activeRuns !== null) lines.push(`runs: ${facts.activeRuns} queued or running in this project`)
   if (facts.conversation) {

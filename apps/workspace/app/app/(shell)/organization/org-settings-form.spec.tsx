@@ -50,3 +50,18 @@ describe('the web-search switch', () => {
     expect(calls()[0]?.url).toBe('/api/organization/settings')
   })
 })
+
+describe('the office name', () => {
+  test('is saved on Enter once it changed, and not before', async () => {
+    const user = userEvent.setup()
+    render(form())
+    const name = screen.getByLabelText(/display name/i)
+
+    await user.type(name, '{Enter}')
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    await user.type(name, ' West{Enter}')
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    expect(calls()[0]?.body.displayName).toBe('Büro Nord West')
+  })
+})

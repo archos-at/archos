@@ -168,7 +168,7 @@ export function QuantityInput({
       </span>
       {/* Polite, and only once the reader has paused or left the field: an
           error announced on every keystroke is noise. */}
-      <span id={errorId} role="status" className="card-meta text-error empty:hidden">
+      <span id={errorId} role="status" className="arrives card-meta text-error empty:hidden">
         {shown && invalidMessage ? invalidMessage(shown) : ''}
       </span>
     </span>

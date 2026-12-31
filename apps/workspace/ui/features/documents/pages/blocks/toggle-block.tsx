@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, type JSX } from 'react'
+import { useCallback, useEffect, useState, type JSX } from 'react'
 import { NodeViewContent, NodeViewWrapper, useEditorState, type ReactNodeViewProps } from '@tiptap/react'
 import { ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -35,6 +35,7 @@ export function ToggleBlock({ node, editor, getPos }: ReactNodeViewProps): JSX.E
     },
     [editor, getPos]
   )
+  const [isArriving, setIsArriving] = useState(false)
   useEffect(() => {
     if (holdsShown) setOpen(true)
   }, [holdsShown, setOpen])
@@ -51,11 +52,17 @@ export function ToggleBlock({ node, editor, getPos }: ReactNodeViewProps): JSX.E
         aria-label={t(isOpen ? 'toggle.close' : 'toggle.open')}
         data-attr="page-toggle"
         onMouseDown={(event) => event.preventDefault()}
-        onClick={() => setOpen(!isOpen)}
+        onClick={() => {
+          setIsArriving(!isOpen && node.childCount > 1)
+          setOpen(!isOpen)
+        }}
       >
         <ChevronRight className={cn('transition-[rotate] duration-(--motion-quick) motion-reduce:transition-none', isOpen && 'rotate-90')} />
       </Button>
-      <NodeViewContent className={cn('min-w-0 flex-1', !isOpen && '[&>div>*:not(:first-child)]:hidden')} />
+      <NodeViewContent
+        className={cn('min-w-0 flex-1', !isOpen && '[&>div>*:not(:first-child)]:hidden', isArriving && '[&>div>*:not(:first-child)]:animate-arrive')}
+        onAnimationEnd={() => setIsArriving(false)}
+      />
     </NodeViewWrapper>
   )
 }

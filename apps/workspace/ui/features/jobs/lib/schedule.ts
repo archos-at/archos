@@ -1,4 +1,9 @@
 import { formatAbsoluteTime } from '@/lib/format'
+import { clamp } from './calendar-words'
+import { readCronFields } from './cron-fields'
+import { cronInWords } from './cron-words'
+
+export { formatTimeOfDay, weekdayName } from './calendar-words'
 
 export type ScheduleFrequency = 'hourly' | 'daily' | 'weekly' | 'monthly'
 
@@ -41,46 +46,24 @@ export function buildCron(parts: CronParts): string {
 }
 
 export function parseCronParts(cron: string | null | undefined): CronParts | null {
-  if (!cron) return null
-  const fields = cron.trim().split(/\s+/)
-  if (fields.length !== 5) return null
-  const [minuteField, hourField, dayField, monthField, weekdayField] = fields
-  if (monthField !== '*') return null
-
-  const minute = numberField(minuteField, 0, 59)
-  if (minute === null) return null
-
-  if (hourField === '*') {
-    return dayField === '*' && weekdayField === '*'
-      ? { ...DEFAULT_CRON_PARTS, frequency: 'hourly', minute }
-      : null
-  }
-
-  const hour = numberField(hourField, 0, 23)
-  if (hour === null) return null
-
-  if (dayField === '*' && weekdayField === '*') {
-    return { ...DEFAULT_CRON_PARTS, frequency: 'daily', minute, hour }
-  }
-  if (dayField === '*') {
-    const weekdays = weekdayListField(weekdayField)
-    return weekdays === null
-      ? null
-      : { ...DEFAULT_CRON_PARTS, frequency: 'weekly', minute, hour, weekdays }
-  }
-  if (weekdayField === '*') {
-    const monthDay = numberField(dayField, 1, 28)
-    return monthDay === null
-      ? null
-      : { ...DEFAULT_CRON_PARTS, frequency: 'monthly', minute, hour, monthDay }
-  }
+  const fields = cron ? readCronFields(cron) : null
+  if (!fields || fields.minutes.length !== 1 || fields.months.length !== 12) return null
+  const { hours, weekdays, monthDays } = fields
+  const everyDay = weekdays.length === 7 && monthDays.length === 31
+  const parts = { ...DEFAULT_CRON_PARTS, minute: fields.minutes[0] }
+  if (hours.length === 24) return everyDay ? { ...parts, frequency: 'hourly' } : null
+  if (hours.length !== 1) return null
+  const [hour] = hours
+  if (everyDay) return { ...parts, frequency: 'daily', hour }
+  if (monthDays.length === 31) return { ...parts, frequency: 'weekly', hour, weekdays }
+  if (weekdays.length === 7 && monthDays.length === 1 && monthDays[0] <= 28) return { ...parts, frequency: 'monthly', hour, monthDay: monthDays[0] }
   return null
 }
 
 export function isPlausibleCron(cron: string): boolean {
   const fields = cron.trim().split(/\s+/)
   if (fields.length !== 5) return false
-  return fields.every((field) => /^[0-9*/,\-]+$/.test(field))
+  return fields.every((field) => /^[0-9A-Z*/,#\-]+$/i.test(field))
 }
 
 export function partsToTimeValue(parts: CronParts): string {
@@ -117,20 +100,6 @@ export function supportedTimezones(): string[] {
   return ['UTC', 'Europe/Vienna', 'Europe/Berlin', 'Europe/London', 'America/New_York']
 }
 
-export function weekdayName(weekday: number, locale: string, width: 'long' | 'short' = 'long'): string {
-  const reference = new Date(Date.UTC(2024, 0, 7 + clamp(weekday, 0, 6)))
-  return new Intl.DateTimeFormat(locale, { weekday: width, timeZone: 'UTC' }).format(reference)
-}
-
-export function formatTimeOfDay(hour: number, minute: number, locale: string): string {
-  const reference = new Date(Date.UTC(2024, 0, 1, clamp(hour, 0, 23), clamp(minute, 0, 59)))
-  return new Intl.DateTimeFormat(locale, {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'UTC',
-  }).format(reference)
-}
-
 type Translate = (key: string, values?: Record<string, string | number>) => string
 
 export function scheduleSummary(
@@ -141,8 +110,7 @@ export function scheduleSummary(
   options: { withTimezone?: boolean } = {},
 ): string {
   if (!cron) return t('list.manualOnly')
-  const parts = parseCronParts(cron)
-  const summary = parts ? describeParts(t, parts, locale) : t('schedule.summaryCustom', { cron })
+  const summary = cronInWords(t, cron, locale) ?? t('schedule.summaryCustom', { cron })
   return options.withTimezone === false
     ? summary
     : t('schedule.inTimezone', { summary, timezone })
@@ -164,60 +132,9 @@ export function whenSummary(
   return scheduleSummary(t, job.scheduleCron, job.scheduleTimezone, locale, options)
 }
 
-function describeParts(t: Translate, parts: CronParts, locale: string): string {
-  const time = formatTimeOfDay(parts.hour, parts.minute, locale)
-  switch (parts.frequency) {
-    case 'hourly':
-      return t('schedule.summaryHourly', { minute: pad(parts.minute) })
-    case 'daily':
-      return t('schedule.summaryDaily', { time })
-    case 'weekly': {
-      const days = normalizeWeekdays(parts.weekdays)
-      if (days.length === 7) return t('schedule.summaryDaily', { time })
-      if (isWeekdays(days)) return t('schedule.summaryWeekdays', { time })
-      return t('schedule.summaryWeekly', {
-        weekday: new Intl.ListFormat(locale, { type: 'conjunction' }).format(mondayFirst(days).map((day) => weekdayName(day, locale))),
-        time,
-      })
-    }
-    case 'monthly':
-      return t('schedule.summaryMonthly', { day: parts.monthDay, time })
-  }
-}
-
-function weekdayListField(field: string): number[] | null {
-  const parts = field.split(',')
-  const days: number[] = []
-  for (const part of parts) {
-    const value = numberField(part, 0, 6)
-    if (value === null) return null
-    if (!days.includes(value)) days.push(value)
-  }
-  return days.length > 0 ? days.sort((a, b) => a - b) : null
-}
-
 export function normalizeWeekdays(weekdays: readonly number[]): number[] {
   const days = [...new Set(weekdays.map((day) => clamp(day, 0, 6)))].sort((a, b) => a - b)
   return days.length > 0 ? days : [1]
-}
-
-function mondayFirst(days: readonly number[]): number[] {
-  return [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
-}
-
-function isWeekdays(days: readonly number[]): boolean {
-  return days.length === 5 && days.every((day) => day >= 1 && day <= 5)
-}
-
-function numberField(field: string, min: number, max: number): number | null {
-  if (!/^\d{1,2}$/.test(field)) return null
-  const value = Number(field)
-  return value >= min && value <= max ? value : null
-}
-
-function clamp(value: number, min: number, max: number): number {
-  if (!Number.isFinite(value)) return min
-  return Math.min(max, Math.max(min, Math.round(value)))
 }
 
 function pad(value: number): string {

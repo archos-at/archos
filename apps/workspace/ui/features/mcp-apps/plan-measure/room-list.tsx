@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { Check, TriangleAlert } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { useLocale, useTranslations } from '@/i18n'
@@ -57,11 +58,13 @@ export function RoomList({ app, page, rows, picked, onPick }: RoomListProps) {
         {shown.map((row) => (
           <li key={row.id} data-tone={row.tone} data-testid="measured-room" className={cn('rounded-surface', picked === row.id && 'bg-desk')}>
             <RoomButton row={row} active={picked === row.id} onPick={() => onPick(row.id)} />
-            {picked === row.id && (
-              <div className="px-3 pb-3">
-                <RoomAsk app={app} page={page} row={row} />
-              </div>
-            )}
+            <Arrival evenly>
+              {picked === row.id && (
+                <div className="px-3 pb-3">
+                  <RoomAsk app={app} page={page} row={row} />
+                </div>
+              )}
+            </Arrival>
           </li>
         ))}
       </ul>

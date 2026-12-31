@@ -3,8 +3,8 @@
 import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Lock, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
-
 import { Arrival } from '@/components/motion/height-arrival'
+
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -206,157 +206,169 @@ export const PlatformRetrievalSettings: FC = () => {
         ) : null}
       </Arrival>
 
-      <ul className="flex flex-col divide-y">
-        {definitions.map((definition) => {
-          const raw = draft[definition.key] ?? String(definition.defaultValue)
-          const value = parsed.get(definition.key) ?? null
-          const setting = settingsByKey.get(definition.key)
-          const adjusted = value !== null && value !== definition.defaultValue
-          const isSwitch = isSwitchSetting(definition)
-          const inputId = `retrieval-${definition.key}`
-          const hintId = `${inputId}-hint`
-          const defaultText = isSwitch
-            ? switchWord(definition.defaultValue)
-            : number(definition.defaultValue)
-          const hint = definition.allowedValues
-            ? t('retrieval.defaultHint', { value: defaultText })
-            : t('retrieval.rangeDefaultHint', {
-                min: number(definition.min),
-                max: number(definition.max),
-                value: defaultText,
-              })
-          const setValue = (next: string): void =>
-            setDraft((prev) => ({ ...prev, [definition.key]: next }))
-          return (
-            <li
-              key={definition.key}
-              className="grid gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_13rem] sm:items-start sm:gap-6"
-              data-testid={`retrieval-row-${definition.key}`}
-            >
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <FieldLabel htmlFor={inputId}>{definition.label}</FieldLabel>
-                  {adjusted ? (
-                    <Badge variant="secondary" className="font-normal">
-                      {t('retrieval.pinnedBadge')}
-                    </Badge>
-                  ) : null}
-                </div>
-                <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
-                  {definition.description}
-                </p>
-                {adjusted && setting?.updatedByEmail ? (
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    {t('retrieval.updatedBy', { email: setting.updatedByEmail })}
+      <form
+        className="contents"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (canManage && dirty && !invalid && !saving) setConfirmOpen(true)
+        }}
+      >
+        <ul className="flex flex-col divide-y">
+          {definitions.map((definition) => {
+            const raw = draft[definition.key] ?? String(definition.defaultValue)
+            const value = parsed.get(definition.key) ?? null
+            const setting = settingsByKey.get(definition.key)
+            const adjusted = value !== null && value !== definition.defaultValue
+            const isSwitch = isSwitchSetting(definition)
+            const inputId = `retrieval-${definition.key}`
+            const hintId = `${inputId}-hint`
+            const defaultText = isSwitch
+              ? switchWord(definition.defaultValue)
+              : number(definition.defaultValue)
+            const hint = definition.allowedValues
+              ? t('retrieval.defaultHint', { value: defaultText })
+              : t('retrieval.rangeDefaultHint', {
+                  min: number(definition.min),
+                  max: number(definition.max),
+                  value: defaultText,
+                })
+            const setValue = (next: string): void =>
+              setDraft((prev) => ({ ...prev, [definition.key]: next }))
+            return (
+              <li
+                key={definition.key}
+                className="grid gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_13rem] sm:items-start sm:gap-6"
+                data-testid={`retrieval-row-${definition.key}`}
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <FieldLabel htmlFor={inputId}>{definition.label}</FieldLabel>
+                    {adjusted ? (
+                      <Badge variant="secondary" className="arrives font-normal">
+                        {t('retrieval.pinnedBadge')}
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
+                    {definition.description}
                   </p>
-                ) : null}
-              </div>
-
-              <Field className="gap-1">
-                <div className="flex items-center gap-2">
-                  {isSwitch ? (
-                    <Switch
-                      id={inputId}
-                      disabled={disabled}
-                      aria-describedby={hintId}
-                      checked={value === 1}
-                      onCheckedChange={(on) => setValue(on ? '1' : '0')}
-                    />
-                  ) : definition.allowedValues ? (
-                    <Select disabled={disabled} value={raw} onValueChange={setValue}>
-                      <SelectTrigger
-                        id={inputId}
-                        size="sm"
-                        className="w-28 tabular-nums [&>span]:min-w-0 [&>span]:truncate"
-                        aria-describedby={hintId}
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {definition.allowedValues.map((option) => (
-                          <SelectItem key={option} value={String(option)}>
-                            {number(option)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <Input
-                      id={inputId}
-                      inputMode="numeric"
-                      disabled={disabled}
-                      className="h-8 w-28 tabular-nums"
-                      aria-describedby={hintId}
-                      aria-invalid={value === null || undefined}
-                      value={raw}
-                      onChange={(event) => setValue(event.target.value)}
-                    />
-                  )}
-                  {adjusted && canManage ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="ml-auto"
-                      disabled={saving}
-                      title={t('retrieval.reset')}
-                      aria-label={`${t('retrieval.reset')}: ${definition.label}`}
-                      onClick={() => setValue(String(definition.defaultValue))}
-                    >
-                      <RotateCcw className="size-3.5" aria-hidden />
-                      {t('retrieval.resetShort')}
-                    </Button>
+                  {adjusted && setting?.updatedByEmail ? (
+                    <p className="text-muted-foreground mt-1 text-xs">
+                      {t('retrieval.updatedBy', { email: setting.updatedByEmail })}
+                    </p>
                   ) : null}
                 </div>
-                {value === null ? (
-                  <FieldError id={hintId}>
-                    {t('retrieval.invalidRange', {
-                      min: number(definition.min),
-                      max: number(definition.max),
-                    })}
-                  </FieldError>
-                ) : (
-                  <FieldDescription id={hintId} className="tabular-nums">
-                    {hint}
-                  </FieldDescription>
-                )}
-              </Field>
-            </li>
-          )
-        })}
-      </ul>
 
-      {canManage && dirty ? (
-        <div
-          className="mt-2 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-end"
-          data-testid="retrieval-save-bar"
-        >
-          <Field className="min-w-0 flex-1">
-            <FieldLabel htmlFor="platform-retrieval-settings-note">
-              {t('retrieval.note')}
-            </FieldLabel>
-            <Input
-              id="platform-retrieval-settings-note"
-              disabled={saving}
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              placeholder={t('retrieval.notePlaceholder')}
-              maxLength={500}
-            />
-          </Field>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row">
-            <Button
-              variant="ghost"
-              onClick={() => payload && setDraft(draftOf(payload))}
-              disabled={saving}
-            >
-              {t('retrieval.discard')}
-            </Button>
-            <Button onClick={() => setConfirmOpen(true)} loading={saving} disabled={invalid}>
-              {t('retrieval.save')}
-            </Button>
+                <Field className="gap-1">
+                  <div className="flex items-center gap-2">
+                    {isSwitch ? (
+                      <Switch
+                        id={inputId}
+                        disabled={disabled}
+                        aria-describedby={hintId}
+                        checked={value === 1}
+                        onCheckedChange={(on) => setValue(on ? '1' : '0')}
+                      />
+                    ) : definition.allowedValues ? (
+                      <Select disabled={disabled} value={raw} onValueChange={setValue}>
+                        <SelectTrigger
+                          id={inputId}
+                          size="sm"
+                          className="w-28 tabular-nums [&>span]:min-w-0 [&>span]:truncate"
+                          aria-describedby={hintId}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {definition.allowedValues.map((option) => (
+                            <SelectItem key={option} value={String(option)}>
+                              {number(option)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Input
+                        id={inputId}
+                        inputMode="numeric"
+                        disabled={disabled}
+                        className="h-8 w-28 tabular-nums"
+                        aria-describedby={hintId}
+                        aria-invalid={value === null || undefined}
+                        value={raw}
+                        onChange={(event) => setValue(event.target.value)}
+                      />
+                    )}
+                    {adjusted && canManage ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="arrives ml-auto"
+                        disabled={saving}
+                        title={t('retrieval.reset')}
+                        aria-label={`${t('retrieval.reset')}: ${definition.label}`}
+                        onClick={() => setValue(String(definition.defaultValue))}
+                      >
+                        <RotateCcw className="size-3.5" aria-hidden />
+                        {t('retrieval.resetShort')}
+                      </Button>
+                    ) : null}
+                  </div>
+                  {value === null ? (
+                    <FieldError id={hintId}>
+                      {t('retrieval.invalidRange', {
+                        min: number(definition.min),
+                        max: number(definition.max),
+                      })}
+                    </FieldError>
+                  ) : (
+                    <FieldDescription id={hintId} className="tabular-nums">
+                      {hint}
+                    </FieldDescription>
+                  )}
+                </Field>
+              </li>
+            )
+          })}
+        </ul>
+
+        {canManage && dirty ? (
+          <div
+            className="mt-2 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-end"
+            data-testid="retrieval-save-bar"
+          >
+            <Field className="min-w-0 flex-1">
+              <FieldLabel htmlFor="platform-retrieval-settings-note">
+                {t('retrieval.note')}
+              </FieldLabel>
+              <Input
+                id="platform-retrieval-settings-note"
+                disabled={saving}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder={t('retrieval.notePlaceholder')}
+                maxLength={500}
+              />
+            </Field>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              <Button
+                type="button"
+                size="field"
+                variant="ghost"
+                onClick={() => payload && setDraft(draftOf(payload))}
+                disabled={saving}
+              >
+                {t('retrieval.discard')}
+              </Button>
+              <Button type="submit" size="field" loading={saving} disabled={invalid}>
+                {t('retrieval.save')}
+              </Button>
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </form>
     </SectionCard>
   )
 }

@@ -5,6 +5,7 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { isLive } from '@/lib/annotations/types'
 import { cn } from '@/lib/utils'
+import { Lingers } from '@/components/motion/lingers'
 import { COMMENT_PIN_ON_POINT, CommentPin } from '@/components/ui/comment-pin'
 import type { PassageMarks } from '../../hooks/use-passage-marks'
 import { useCopyLink } from '../review/document-review/copy-link'
@@ -43,7 +44,7 @@ export function PassageThreads({
   children?: ReactNode
 }): JSX.Element {
   const t = useTranslations(filesCopy)
-  const cardRef = useRef<HTMLDivElement | null>(null)
+  const cardRef = useRef<HTMLElement | null>(null)
   const { review } = marks
   const { select } = review
   const { copyLink } = useCopyLink({ popoutHref: linkBase, documentId: review.documentId })
@@ -94,7 +95,8 @@ export function PassageThreads({
         )
       })}
       {card && (
-        <div
+        <Lingers
+          key={opened}
           ref={cardRef}
           className={cn(
             'pointer-events-auto absolute z-30 scroll-my-2 w-[min(28rem,calc(100%-1rem))] [&>[data-review-card]]:w-full',
@@ -103,7 +105,7 @@ export function PassageThreads({
           style={{ left: cardLeft, top: cardTop }}
         >
           {card}
-        </div>
+        </Lingers>
       )}
       {children}
     </div>
