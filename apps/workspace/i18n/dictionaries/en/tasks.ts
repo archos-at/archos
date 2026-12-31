@@ -126,7 +126,7 @@ export const tasks = {
     howItWorks: 'How it works',
   },
   proposal: {
-    createAndStart: 'Create and start',
+    createAndStart: 'Create and run',
     createOnly: 'Only create',
     creating: 'Creating …',
     apply: 'Apply the change',
@@ -181,7 +181,7 @@ export const tasks = {
     lastRun: 'last {when}',
     neverRun: 'not run yet',
     run: 'Run now: {name}',
-    start: 'Start',
+    start: 'Run now',
     schedule: 'Schedule of “{name}”',
     resume: 'Resume “{name}”',
     paused: 'paused',

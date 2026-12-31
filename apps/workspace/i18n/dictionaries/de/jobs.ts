@@ -34,7 +34,7 @@ export const jobs: typeof en.jobs = {
 
   actions: {
     edit: 'Bearbeiten',
-    runNow: 'Jetzt ausführen',
+    runNow: 'Jetzt starten',
     delete: 'Löschen',
   },
 
@@ -100,6 +100,7 @@ export const jobs: typeof en.jobs = {
       scheduleHint: 'Einmal, regelmäßig oder nur, wenn Sie sie selbst starten.',
       reviewTitle: 'Passt das so?',
       reviewHint: 'Noch ist nichts gespeichert.',
+      reviewHintEditing: 'Ihre Änderungen sind noch nicht gespeichert.',
     },
     next: 'Weiter',
     back: 'Zurück',
@@ -142,7 +143,7 @@ export const jobs: typeof en.jobs = {
       recurring: 'Wiederkehrend',
       recurringHint: 'Zum Beispiel jeden Montag, bis Sie sie pausieren.',
       manual: 'Nur manuell',
-      manualHint: 'Läuft nur, wenn Sie „Jetzt ausführen“ drücken.',
+      manualHint: 'Läuft nur, wenn Sie „Jetzt starten“ drücken.',
     },
     dueAtLabel: 'Datum und Uhrzeit',
     dueAtHint: 'Nach Ihrer Ortszeit. Die Automatisierung läuft genau einmal.',
@@ -173,11 +174,11 @@ export const jobs: typeof en.jobs = {
     reviewSentence: '{cadence} schreibt {productName} einen Bericht. Sie finden ihn dann bei dieser Automatisierung.',
     reviewSentenceOnce: 'Einmal am {dueAt} schreibt {productName} einen Bericht. Sie finden ihn dann bei dieser Automatisierung.',
     reviewSentenceManual:
-      'Jedes Mal, wenn Sie „Jetzt ausführen“ drücken, schreibt {productName} einen Bericht. Sie finden ihn dann bei dieser Automatisierung.',
+      'Jedes Mal, wenn Sie „Jetzt starten“ drücken, schreibt {productName} einen Bericht. Sie finden ihn dann bei dieser Automatisierung.',
     reviewSentenceSkill: 'Dabei arbeitet {productName} mit {skill}.',
 
-    createAndRun: 'Anlegen und jetzt ausführen',
-    saveAndRun: 'Speichern und jetzt ausführen',
+    createAndRun: 'Anlegen und jetzt starten',
+    saveAndRun: 'Speichern und jetzt starten',
     runNowFailed: 'Die Automatisierung ist gespeichert, der erste Lauf konnte nicht gestartet werden.',
 
     createSuccess: 'Automatisierung angelegt.',

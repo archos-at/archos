@@ -43,7 +43,7 @@ export function Advanced({
         <button
           type="button"
           className={cn(
-            'text-muted-foreground hover:text-foreground flex w-full origin-left items-center gap-2 rounded-control text-sm',
+            'touch-target text-muted-foreground hover:text-foreground flex w-full origin-left items-center gap-2 rounded-control text-sm',
             PRESSABLE,
             FOCUS_RING
           )}

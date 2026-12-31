@@ -98,6 +98,7 @@ export const jobs = {
       scheduleHint: 'Once, regularly, or only when you start it yourself.',
       reviewTitle: 'Does this look right?',
       reviewHint: 'Nothing has been saved yet.',
+      reviewHintEditing: 'Your changes have not been saved yet.',
     },
     next: 'Continue',
     back: 'Back',
