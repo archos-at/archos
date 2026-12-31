@@ -1309,6 +1309,26 @@ def test_on_the_cluster_the_file_tests_and_the_local_stack_need_no_daemon():
     assert evaluate(fetch["env"]["FETCH_PARTS"]) == "1"
 
 
+def test_the_file_service_binary_is_kept_apart_per_runner_image_and_by_what_it_is_built_from():
+    steps = JOBS["chat-path"]["steps"]
+    restore = next(step for step in steps if step.get("id") == "file-service")
+    save = next(step for step in steps if step.get("name") == "Keep the file service for the next run")
+    built = next(step for step in steps if step.get("uses") == "./.github/actions/setup-rust")
+
+    assert "vars.CI_RUNNER && 'cluster-'" in restore["with"]["key"]
+    assert "'!apps/files/**/tests/**'" in restore["with"]["key"]
+    assert built["if"] == "steps.file-service.outputs.cache-hit != 'true'"
+
+    def saves(event: str, variables: dict) -> object:
+        missed = {"file-service": {"outputs": {"cache-hit": "false"}}}
+        return evaluate(
+            save["if"], vars=variables, matrix={"flags": "usual"}, github={"event_name": event}, steps=missed
+        )
+
+    assert saves("push", {}) and not saves("pull_request", {})
+    assert saves("push", CLUSTER) and saves("pull_request", CLUSTER)
+
+
 def test_the_detector_sees_docker_inside_a_local_action():
     assert _step_reasons({"uses": "./.github/actions/build-image"}, CLUSTER)
     assert not _step_reasons({"uses": "./.github/actions/setup-python-env"}, CLUSTER)

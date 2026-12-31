@@ -652,7 +652,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/local-stack-files
-          key: local-stack-files-${{ runner.os }}-${{ vars.CI_RUNNER && 'cluster-' || '' }}${{ hashFiles('apps/files/**') }}
+          key: local-stack-files-${{ runner.os }}-${{ vars.CI_RUNNER && 'cluster-' || '' }}${{ hashFiles('apps/files/**', '!apps/files/**/tests/**') }}
       - uses: ./.github/actions/setup-rust
         if: steps.file-service.outputs.cache-hit != 'true'
         with:
@@ -666,7 +666,7 @@ jobs:
         if: steps.file-service.outputs.cache-hit != 'true'
         run: bash ci/beside.sh wait file-service
       - name: Keep the file service for the next run
-        if: matrix.flags == 'usual' && github.event_name == 'push' && steps.file-service.outputs.cache-hit != 'true'
+        if: matrix.flags == 'usual' && (github.event_name == 'push' || vars.CI_RUNNER) && steps.file-service.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
