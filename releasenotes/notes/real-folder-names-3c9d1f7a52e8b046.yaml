@@ -1,0 +1,9 @@
+---
+# area: projects
+# date: 2026-12-31
+fixes:
+  - >
+    When you link a folder on the office server, ARCHOS no longer takes a
+    folder inside one project, such as its letters sorted by year, for a
+    folder of many projects. It now also recognises names such as
+    “Projekte 2020-2024”.
