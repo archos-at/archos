@@ -17,9 +17,9 @@ fixes:
     Archicad carried it out, and it can still be taken back.
   - >
     With the same project open in two Archicad windows, or on two computers,
-    ARCHOS works in the one you used last. Taking a change back happens in the
-    window it was made in. Before, ARCHOS could say it was taken back while it
-    still stood in the other window.
+    ARCHOS works in the one you used last and takes a change back where it was
+    made. Before, it could say a change was taken back while it still stood in
+    the other window.
   - >
     When you start to draw in Archicad and the time for a change runs out, the
     card now says which parts were not carried out, and what was done can be

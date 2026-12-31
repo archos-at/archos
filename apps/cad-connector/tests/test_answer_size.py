@@ -50,3 +50,11 @@ def test_new_elements_are_named_as_long_as_they_can_be():
     found = never_too_large(whole, "Türen")
     assert size(whole) > RESULT_BYTES >= size(found)
     assert (found["changes"], found["alsoChanged"]) == (whole["changes"], [])
+
+
+def test_failures_are_named_whole_or_left_out_and_never_told_as_none():
+    failures = {"notConfirmed": ROWS[:3], "missed": ROWS[:2]}
+    kept = never_too_large(answer(changes=1, trail=3) | failures, "Türen")
+    assert (kept["notConfirmed"], kept["missed"], "trail" in kept) == (ROWS[:3], ROWS[:2], False)
+    left_out = never_too_large(answer(changes=1, trail=1) | {"notConfirmed": ROWS, "missed": ROWS[:2]}, "Türen")
+    assert (left_out.keys() & {"notConfirmed", "missed"}, len(left_out["trail"]["before"])) == (set(), 1000)

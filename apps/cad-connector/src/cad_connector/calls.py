@@ -2,7 +2,7 @@ import asyncio
 import json
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Set
 from dataclasses import dataclass
 from typing import Any
 
@@ -32,7 +32,8 @@ ANSWER_SPARE_SECONDS = 2.0
 TIMED = frozenset({"rehearse", "apply", "zones", "undo"})
 WRITES = frozenset({"apply", "undo"})
 PICTURES = frozenset({"plan", "composites"})
-LISTED = ("changes", "alsoChanged", "notConfirmed", "missed")
+LISTED = ("changes", "alsoChanged")
+FAILURES = frozenset({"notConfirmed", "missed"})
 
 
 @dataclass(frozen=True)
@@ -154,9 +155,17 @@ def never_too_large(applied: dict, title: str) -> dict:
         if _bytes(applied) <= RESULT_BYTES:
             return applied
         applied = applied | ({name: []} if name in applied else {})
-    if _bytes(applied) <= RESULT_BYTES:
-        return applied
-    return {name: one for name, one in applied.items() if name != "trail"} | {"takeBack": "not", "stays": [title]}
+    lost = {"takeBack": "not", "stays": [title]}
+    shorter = [
+        _without(applied, FAILURES),
+        _without(applied, {"trail"}) | lost,
+        _without(applied, {"trail"} | FAILURES) | lost,
+    ]
+    return next((one for one in [applied, *shorter] if _bytes(one) <= RESULT_BYTES), shorter[-1])
+
+
+def _without(result: dict, names: Set[str]) -> dict:
+    return {name: value for name, value in result.items() if name not in names}
 
 
 def _small_enough(result: dict) -> dict:
