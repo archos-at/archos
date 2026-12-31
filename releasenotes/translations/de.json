@@ -2576,6 +2576,10 @@
     "de": "Eine Suche im Baurecht zeigt jetzt zuerst die allgemeine Regel und den Kommentar direkt hinter der erläuterten Stelle – auch wenn eine Abbildung am besten passt."
   },
   {
+    "en": "A search in the documents or the decisions stays when you reload the page or open a result and go back. You can also send a colleague the link to it.",
+    "de": "Eine Suche in den Dokumenten oder Entscheidungen bleibt erhalten, wenn Sie die Seite neu laden oder ein Ergebnis öffnen und zurückgehen. Sie können den Link dazu auch an eine Kollegin oder einen Kollegen senden."
+  },
+  {
     "en": "A search in your files now shows where each found file lies: the list has a \"Location\" column with the folder path, and a card names its folder. Click the place, or choose \"Show in folder\" in the file's menu, and the folder opens with the file open in it.",
     "de": "Eine Suche in Ihren Dateien zeigt jetzt, wo sich jede gefundene Datei befindet: Die Liste enthält eine Spalte „Speicherort“ mit dem Ordnerpfad, und auf einer Karte wird der Ordner angezeigt. Klicken Sie auf den Speicherort oder wählen Sie im Dateimenü „Im Ordner anzeigen“, um den Ordner zu öffnen und die Datei darin anzuzeigen."
   },
@@ -3628,6 +3632,10 @@
     "de": "Eine Antwort enthält nicht mehr die Tags „Input“ und „Result“, und Labels in einer Antwort zeigen nicht mehr die Icons, die sie wiederholen. Die Erklärung unter einer angesehenen Textstelle ist eingeklappt und lässt sich per Klick öffnen."
   },
   {
+    "en": "An answer no longer carries a doubt that gives no reason.",
+    "de": "Eine Antwort enthält keine unbegründeten Zweifel mehr."
+  },
+  {
     "en": "An answer no longer jumps back and retypes itself when its sources are renumbered at the end. The finished answer now appears as the derivation folds away, and the first words show at once.",
     "de": "Eine Antwort springt nicht mehr zurück und schreibt sich neu, wenn am Ende ihre Quellen neu nummeriert werden. Die fertige Antwort erscheint jetzt, während sich die Herleitung zusammenklappt, und die ersten Wörter erscheinen sofort."
   },
@@ -3654,6 +3662,10 @@
   {
     "en": "An answer on which OIB edition binds in a Land now keeps the building-technology ordinance it cites as a source, where it used to drop it when the answer wrote the ordinance's name or section a little differently.",
     "de": "Eine Antwort darauf, welche Ausgabe der OIB-Richtlinien in einem Bundesland verbindlich ist, behält die Bautechnikverordnung, die sie zitiert, jetzt als Quelle. Bisher fiel sie weg, wenn die Antwort Titel oder Paragraf der Verordnung etwas anders schrieb."
+  },
+  {
+    "en": "An answer read from a scanned letter is no longer marked as doubtful for a letter the assistant did look at.",
+    "de": "Eine aus einem gescannten Brief ausgelesene Antwort wird bei einem vom Assistenten geprüften Brief nicht mehr als zweifelhaft markiert."
   },
   {
     "en": "An answer read from your workspace, such as who is on a project or which approvals are open, no longer shows as low confidence. The confidence tooltip now says what the answer rests on, for example „3 Aussagen belegt · 1 Rechtsaussage ohne Beleg\".",
@@ -3730,6 +3742,10 @@
   {
     "en": "An answer that was cut off now offers one way on instead of two.",
     "de": "Eine unterbrochene Antwort bietet jetzt nur noch eine statt zwei Möglichkeiten, weiterzumachen."
+  },
+  {
+    "en": "An answer to a note that you have not sent is still there when you open the note again.",
+    "de": "Eine nicht gesendete Antwort bleibt erhalten, wenn Sie die Notiz erneut öffnen."
   },
   {
     "en": "An answer to a question asked by a connected agent, woken by a reply, or still running when you closed the chat now shows its steps after a reload, like an answer you watched arrive. An answer that failed or was handed to a run still shows none.",
@@ -7630,6 +7646,10 @@
   {
     "en": "On a phone, the search register opens as the stacked list straight away. It used to show the desktop table for a moment and then jump to the list.",
     "de": "Auf dem Smartphone öffnet sich das Suchregister jetzt sofort als Liste. Bisher wird kurz die Desktop-Tabelle angezeigt, bevor die Ansicht zur Liste wechselt."
+  },
+  {
+    "en": "On a phone, the search shows the kinds with results first.",
+    "de": "Auf dem Smartphone zeigt die Suche zuerst die Typen an, für die es Treffer gibt."
   },
   {
     "en": "On a phone, the sentences of the home page's drawing stand clear of the lines again.",
@@ -12428,6 +12448,10 @@
     "de": "Wenn eine Frage an die Tiefenrecherche geht, nennt Piloti jetzt in eigenen Worten, warum, und zeigt den Grund in der Herleitung."
   },
   {
+    "en": "When a question needs files from the office's server that are not linked to the project, the assistant now says so and names what can be done about it. Until now it only said that it had found nothing.",
+    "de": "Wenn für eine Frage Dateien vom Büroserver benötigt werden, die nicht mit dem Projekt verknüpft sind, weist der Assistent jetzt darauf hin und nennt mögliche nächste Schritte. Bisher hat er nur gesagt, dass er nichts gefunden hat."
+  },
+  {
     "en": "When a reference or quote fails the check, Piloti searches for the passage once more and rewrites the answer before you see it. If it still fails, the mark stays on it.",
     "de": "Besteht eine Quellenangabe oder ein Zitat die Prüfung nicht, sucht Piloti die Textstelle noch einmal und schreibt die Antwort um, bevor Sie sie sehen. Besteht sie auch dann nicht, bleibt die Markierung daran."
   },
@@ -13180,6 +13204,10 @@
     "de": "Wenn Sie eine Datei bearbeiten, während ARCHOS sie verarbeitet, bleibt Ihre Version erhalten."
   },
   {
+    "en": "When you edit a note on a plan from its menu, you can type at once.",
+    "de": "Wenn Sie eine Notiz auf einem Plan über das Menü bearbeiten, können Sie sofort tippen."
+  },
+  {
     "en": "When you end a decision and then record what holds now, the ended one names the new one, so nobody records it a second time.",
     "de": "Wenn Sie eine Entscheidung beenden und anschließend festhalten, was nun gilt, verweist die beendete Entscheidung auf die neue, damit niemand diese ein zweites Mal erfassen muss."
   },
@@ -13794,6 +13822,10 @@
   {
     "en": "Words typed right after starting a new chat were lost, and recent chats were missing when a project was opened on its files. Both work now.",
     "de": "Wörter, die direkt nach dem Start eines neuen Chats eingegeben wurden, gingen verloren. Außerdem fehlten zuletzt verwendete Chats, wenn ein Projekt in der Dateienansicht geöffnet wurde. Beides funktioniert jetzt."
+  },
+  {
+    "en": "Words you have typed no longer disappear with a stray Escape. When you edit a note on a plan, start a review, add a source to a page or quote an email, ARCHOS asks before it drops them.",
+    "de": "Ihre Eingaben verschwinden nicht mehr durch versehentliches Drücken der Esc-Taste. Wenn Sie eine Notiz in einem Plan bearbeiten, ein Review starten, einer Seite eine Quelle hinzufügen oder eine E-Mail zitieren, fragt ARCHOS nach, bevor Ihre Eingaben verworfen werden."
   },
   {
     "en": "Working with ARCHOS from Claude, Cursor or another assistant, you can get the same questions there as a card. An assistant that draws no cards asks in its reply.",
