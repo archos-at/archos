@@ -533,8 +533,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
-        with:
-          save-cache: "true"
       - run: task workspace:cards:check
       - run: task files:clients:check
       - run: task --output=group workspace:checks -- --format=github
@@ -615,7 +613,7 @@ jobs:
     name: Local stack, ${{ matrix.flags }} flags (${{ matrix.checks }})
     needs: changes
     if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.workspace == 'true' || needs.changes.outputs.files == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 35
     permissions:
       contents: read
@@ -640,12 +638,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Fetch Redis and Turbopack's cache beside the next steps
+      - name: Fetch Redis beside the next steps
+        if: ${{ !vars.CI_RUNNER }}
+        run: bash ci/beside.sh start redis bash -c 'command -v redis-server || { sudo apt-get update -qq && sudo apt-get install -y -qq redis-server; }'
+      - name: Fetch Turbopack's cache beside the next steps
         env:
           GHCR_TOKEN: ${{ github.token }}
-        run: |
-          bash ci/beside.sh start redis bash -c 'command -v redis-server || { sudo apt-get update -qq && sudo apt-get install -y -qq redis-server; }'
-          bash ci/beside.sh start turbopack-cache bash ci/pull_turbopack_cache.sh
+          FETCH_PARTS: ${{ vars.CI_RUNNER && '16' || '1' }}
+        run: bash ci/beside.sh start turbopack-cache bash ci/pull_turbopack_cache.sh
       - name: Restore the file service built from this code
         id: file-service
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -672,6 +672,7 @@ jobs:
           path: ~/.cache/local-stack-files
           key: ${{ steps.file-service.outputs.cache-primary-key }}
       - name: Redis, which stands in for Dragonfly, is installed
+        if: ${{ !vars.CI_RUNNER }}
         run: bash ci/beside.sh wait redis
       - name: Turbopack's cache is there; without it the build starts cold
         continue-on-error: true
@@ -746,6 +747,11 @@ jobs:
           OTELCOL_VERSION: "0.166.0"
           OTELCOL_SHA256: "928cb39c115d428c53211818b7e33cd8b26810b8896dc74e0bd13b8d1457c391"
         run: |
+          installed="$(command -v otelcol-contrib || true)"
+          if [ -n "$installed" ] && "$installed" --version | grep -qF "$OTELCOL_VERSION"; then
+            echo "OTELCOL_BIN=$installed" >> "$GITHUB_ENV"
+            exit 0
+          fi
           curl -sSfL -o "$RUNNER_TEMP/otelcol.tar.gz" \
             "https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v${OTELCOL_VERSION}/otelcol-contrib_${OTELCOL_VERSION}_linux_amd64.tar.gz"
           echo "${OTELCOL_SHA256}  $RUNNER_TEMP/otelcol.tar.gz" | sha256sum -c -
@@ -880,6 +886,7 @@ jobs:
           CARGO_DENY_VERSION: "0.22.1"
           CARGO_DENY_SHA256: "13f7e825e9cb811c2f8de63f29b0f45851dfb53004029f0f2501af524728364d"
         run: |
+          if [ "$(cargo-deny --version 2>/dev/null)" = "cargo-deny $CARGO_DENY_VERSION" ]; then exit 0; fi
           curl -sSfL --retry 3 -o "$RUNNER_TEMP/cargo-deny.tar.gz" \
             "https://github.com/EmbarkStudios/cargo-deny/releases/download/${CARGO_DENY_VERSION}/cargo-deny-${CARGO_DENY_VERSION}-x86_64-unknown-linux-musl.tar.gz"
           echo "${CARGO_DENY_SHA256}  $RUNNER_TEMP/cargo-deny.tar.gz" | sha256sum -c -
@@ -908,7 +915,7 @@ jobs:
     name: Files (tests, index and contract on real stores)
     needs: changes
     if: needs.changes.outputs.files == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
     permissions:
       contents: read
@@ -917,6 +924,7 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
       CARGO_TERM_COLOR: always
+      FILES_TEST_STORES: ${{ vars.CI_RUNNER && 'binaries' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -926,7 +934,11 @@ jobs:
         with:
           kept: tests
       - name: Start the vector store and the cache beside the next step
+        if: ${{ !vars.CI_RUNNER }}
         run: bash ci/beside.sh start stores task files:stores:up
+      - name: Start the test stores from their binaries beside the next step
+        if: ${{ vars.CI_RUNNER }}
+        run: bash ci/beside.sh start stores task files:stores:up:binaries
       - name: Tests that need no store
         run: task files:test:code
       - name: Keep the contract and fixture the service writes, when the committed ones differ

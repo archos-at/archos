@@ -218,6 +218,8 @@ backend:
   - 'ci/checks/validate_skills.py'
   - 'ci/comment_baseline.json'
   - 'ci/english_names_baseline_py.json'
+  - 'ci/image_inputs.py'
+  - 'ci/pull_turbopack_cache.sh'
   - 'ci/size_baseline.json'
   - 'contracts/cards/schemas.json'
   - 'contracts/thread-index.json'
