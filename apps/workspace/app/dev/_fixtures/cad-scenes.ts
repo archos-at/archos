@@ -102,6 +102,7 @@ export const SCENES = {
   'other-office': inside({ connection: nothing, host: { state: 'connected', organizationName: 'Atelier Nord' } }),
   'other-account': inside({ connection: nothing, host: { state: 'connected', organizationName: 'Studio Ost' } }),
   'not-connected': inside({ connection: nothing, host: { state: 'not-connected' } }),
+  'sign-in-failed': inside({ connection: nothing, host: { state: 'not-connected', reason: 'sign_in_unreachable' } }),
   'browser-new': { connection: nothing, office: OFFICE },
   'browser-admin': { connection: nothing, office: { ...OFFICE, managesOffice: true } },
   'browser-no-file': { connection: { ...nothing, installers: [] }, office: OFFICE },

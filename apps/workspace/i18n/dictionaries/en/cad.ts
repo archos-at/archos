@@ -541,6 +541,10 @@ export const cad = {
     pasteLabel: 'Paste code',
     pasteAction: 'Connect with code',
     refused: 'The connection was not made. Try again and confirm it in Archicad.',
+    codeRefused: 'This code no longer works. Connect again, and a new one is made.',
+    unreachable:
+      'Archicad could not reach {productName}. Try again in a moment. If it stays that way, ask your IT to let “{productName} in Archicad” through the firewall.',
+    noKeyStore: 'This computer could not store the sign-in safely. On a Mac, unlock the keychain; on Windows, your IT can help. Then connect again.',
     devices: 'Your connected computers',
     connectedSince: 'Connected since {date}',
     device: 'Computer',

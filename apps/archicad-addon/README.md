@@ -194,5 +194,9 @@ success, 1618 is "retry" (the default in Intune and Configuration Manager), and 
 updater on, a computer runs a later version than the one deployed; detect "this version or later" so that the
 deployment does not take it back.
 
+A removal ends the sign-in and deletes what the connector kept (`dataFolder` in `contracts/cad-addon-pipe.json`) for the
+person who starts it, on macOS for the person at the screen. A removal as SYSTEM reaches no person: their sign-in ends
+when the office ends the connection, and their folder stays.
+
 On macOS, deploy the package with Jamf as it is, and the address as in "Installing silently on macOS". A computer is
 recognised by the receipt `pkgutil --pkg-info <package id>`.

@@ -1,0 +1,12 @@
+---
+# area: bim
+# date: 2026-12-31
+fixes:
+  - >
+    When connecting Archicad does not work, the window now says why and offers a way on, instead of going back to the same button without a word. A failed or declined attempt no longer drops the connection you already had.
+  - >
+    Archicad can now also be connected by people whose profile has no name yet.
+  - >
+    An Archicad update on a Mac that breaks off keeps the version you had working and is tried again. Removing it now also ends your sign-in there and deletes what the connection program had stored for you.
+  - >
+    A Wi-Fi sign-in page or a company proxy that answers in place of the workspace no longer signs Archicad out or asks you to install a new version. The connection comes back by itself.

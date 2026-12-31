@@ -43,7 +43,7 @@ namespace PanelSetup
         public static string Workspace(Options options, IEnumerable<Archicad> archicads) =>
             options.Workspace != null && Options.IsWorkspaceAddress(options.Workspace)
                 ? options.Workspace
-                : archicads.Select(one => OwnConnection.AddressIn(one.Panel)).FirstOrDefault(address => address != null) ?? Facts.DefaultWorkspace;
+                : archicads.Select(one => one.Workspace).FirstOrDefault(address => address != null) ?? Facts.DefaultWorkspace;
 
         /// <summary>In the background: the program may end once it is sent or Patience has passed, whichever comes first, and the run never learns whether it arrived.</summary>
         public static void Send(Result result, Options options, string? install, DateTime at)
@@ -59,7 +59,7 @@ namespace PanelSetup
             IEnumerable<int> versions = search == null ? Enumerable.Empty<int>() : search.Supported.Select(one => one.Version).Concat(search.Unsupported);
             string body = Text(install, result, options.Remove, options.Quiet, versions, at);
             string workspace = Workspace(options, search?.Supported ?? Array.Empty<Archicad>());
-            Log.Write("Reporting to " + workspace);
+            Log.Write("Reporting to " + workspace + " as " + install);
             var sender = new Thread(() => Post(workspace + Route, body)) { IsBackground = true };
             sender.Start();
             new Thread(() => sender.Join(Patience)) { IsBackground = false }.Start();
