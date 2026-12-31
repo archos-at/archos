@@ -91,6 +91,7 @@ vi.mock('@/lib/skills/service', () => ({
 }))
 
 vi.mock('@/lib/tasks/service', () => ({
+  announceScheduledRunNotStarted: vi.fn(async () => undefined),
   previousDecisionsBlock: vi.fn(async () => ''),
   previousResultBlock: vi.fn(async () => ''),
   decodeCursorParam: vi.fn(() => null),

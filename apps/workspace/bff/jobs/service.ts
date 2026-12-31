@@ -32,7 +32,7 @@ import { JobSubmitError, JobSubmitSkippedError, type JobPriority } from './backe
 import * as repository from '@/lib/tasks/repository'
 import { dropScheduledRun, syncScheduledRun } from '@/lib/scheduling/scheduled-runs'
 import { requireMaySeeSubject, withoutUnreadableSubjects } from '@/lib/tasks/subject-access'
-import { decodeCursorParam, previousDecisionsBlock, previousResultBlock, toTaskRunViews } from '@/lib/tasks/service'
+import { announceScheduledRunNotStarted, decodeCursorParam, previousDecisionsBlock, previousResultBlock, toTaskRunViews } from '@/lib/tasks/service'
 import type { TaskListQuery, TaskPage, TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import { encodeDocumentListCursor } from '@/lib/documents/list-cursor'
 import { briefBlock } from '@/lib/tasks/brief'
@@ -573,5 +573,6 @@ export async function fireScheduledJob(
     })
     return { fired: true, jobId: run.backendJobId ?? undefined }
   }
+  await announceScheduledRunNotStarted(run)
   return { fired: false, reason: run.status === 'skipped' ? 'skipped' : 'error' }
 }

@@ -13,6 +13,7 @@ vi.mock('./repository', () => ({
   listRejectedReviewsForDefinition: vi.fn(),
   findPreviousResult: vi.fn(),
   findRunById: vi.fn(),
+  findRunBefore: vi.fn(async () => null),
 }))
 vi.mock('@/lib/conversations/draft-backend', () => ({ listDraftPathsInBackend: vi.fn() }))
 vi.mock('./basis-access', () => ({ readableBasis: vi.fn(async () => new Map()), sessionBasisReader: vi.fn((session: { userId: string }, projectId: string) => ({ userId: session.userId, projectId })) }))
@@ -38,6 +39,8 @@ import { listDraftPathsInBackend } from '@/lib/conversations/draft-backend'
 import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
+import { SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
+import { RUN_REFUSED_BECAUSE } from './run-refusals'
 import type { TaskRun } from '@/lib/db/schema/task-model'
 import { fileAgentDocumentDraft } from '@/lib/documents/agent-document'
 import { replaceVersionContent, transitionDocumentVersion } from '@/lib/documents/lifecycle'
@@ -54,6 +57,7 @@ import {
   PREVIOUS_RESULT_HEADER,
   PREVIOUS_RESULT_MAX_CHARS,
   previousResultBlock,
+  announceScheduledRunNotStarted,
   recordRunOutcome,
   toTaskRunViews,
 } from './service'
@@ -398,6 +402,28 @@ describe('completeRunForOutcome, by kind', () => {
       expect(filed).toBeNull()
       expect(fileAgentDocumentDraft).not.toHaveBeenCalled()
     }
+  })
+})
+
+describe('announceScheduledRunNotStarted', () => {
+  const missed = (over: Partial<TaskRun> = {}) => ({ ...run, id: 'run-9', status: 'error', error: 'worker down', ...over }) as TaskRun
+
+  it('tells the requester, with the automation on the row so the next success settles it', async () => {
+    await announceScheduledRunNotStarted(missed())
+
+    const [[[emission]]] = vi.mocked(emitInboxItems).mock.calls
+    expect(emission).toMatchObject({ recipientUserId: 'user_owner', type: 'task_run.failed', payload: { jobId: 'job-1', runId: 'run-9', variant: 'not_started' } })
+  })
+
+  it.each([
+    ['the run before it failed to start as well', missed(), { status: 'skipped', error: 'Budget exhausted' }],
+    ['the project was paused', missed({ status: 'skipped', error: SCHEDULE_SKIPPED_BECAUSE.paused }), null],
+    ['the run before it was still going', missed({ status: 'skipped', error: RUN_REFUSED_BECAUSE.previousRunning }), null],
+    ['the requester has left', missed({ status: 'skipped', error: RUN_REFUSED_BECAUSE.requesterLeft }), null],
+  ] as const)('says nothing when %s', async (_why, run, before) => {
+    vi.mocked(repository.findRunBefore).mockResolvedValueOnce(before)
+    await announceScheduledRunNotStarted(run)
+    expect(emitInboxItems).not.toHaveBeenCalled()
   })
 })
 

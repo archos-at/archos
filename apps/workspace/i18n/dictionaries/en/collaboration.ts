@@ -653,6 +653,9 @@ export const collaboration = {
       taskRunFailed: {
         title: '{productName} could not finish “{subject}”',
         body: 'Open it to see what went wrong.',
+        variants: {
+          not_started: { title: '“{subject}” did not start on schedule', body: 'Open it to see why. Until it works again, you get no further notice.' },
+        },
       },
       taskRunWaiting: {
         title: '{productName} has a question about “{subject}”',
