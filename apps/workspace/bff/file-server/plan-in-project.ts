@@ -31,8 +31,8 @@ export async function planInProject(session: AuthorizedSession, projectId: strin
   })
   if (alike.length === 0) return null
   const fromServer = await documentsKept(organizationId, projectId, alike.map(({ row }) => row.id))
-  if (alike.some(({ row, isSameSheet }) => isSameSheet && fromServer.has(row.id))) return null
-  for (const { row, own, other } of alike.filter(({ row }) => !fromServer.has(row.id)).toSorted((one, two) => two.other - one.other)) {
+  const copiedUpTo = Math.max(-1, ...alike.flatMap(({ row, other, isSameSheet }) => (isSameSheet && fromServer.has(row.id) ? [other] : [])))
+  for (const { row, own, other } of alike.filter(({ row, other }) => !fromServer.has(row.id) && other > copiedUpTo).toSorted((one, two) => two.other - one.other)) {
     const replaced = await isReplaced(row)
     if (!replaced || own === other) return { row, isReplaced: replaced }
   }

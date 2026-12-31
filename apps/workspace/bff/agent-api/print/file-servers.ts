@@ -94,7 +94,7 @@ export const serverCopyPlan: Chosen = (body) =>
         noun: 'files',
         rows: [],
         columns: [],
-        facts: [`${body.files} files to copy, ${byteSize(Number(body.bytes))}; ${String(body.alreadyThere)} are in the project already.${body.complete === false ? ' There are more than were counted.' : ''} One copy takes at most ${String(body.most)}.`],
-        aside: ['files', 'bytes', 'alreadyThere', 'unopened', 'complete', 'most'],
+        facts: [`${body.files} files to copy, ${byteSize(Number(body.bytes))}; ${String(body.alreadyThere)} are in the project already.${Number(body.notTaken) > 0 ? ` ${String(body.notTaken)} more are of a kind no project takes and stay on the server.` : ''}${body.complete === false ? ' There are more than were counted.' : ''} One copy takes at most ${String(body.most)}.`],
+        aside: ['files', 'bytes', 'alreadyThere', 'notTaken', 'unopened', 'complete', 'most'],
       }
     : null

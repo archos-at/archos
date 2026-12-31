@@ -18,7 +18,7 @@ import { useCopyRuns } from '../hooks/use-copy-runs'
 import { useTellCopied } from '../hooks/use-tell-copied'
 import { lastStep, stepsBelowMount } from '../lib/address'
 import type { CopyRuns as Store } from '../lib/copy-runs'
-import { byStatus, copiedHref, mayUndoAll, newCopies, problemWord } from '../lib/keeping'
+import { byStatus, copiedHref, hasFailed, mayUndoAll, newCopies, problemWord } from '../lib/keeping'
 import { takeBack } from '../lib/take-back'
 
 export interface CopyRunsProps {
@@ -100,7 +100,8 @@ function Ended({ projectId, onFiles, run, store }: RunProps & Required<CopyRunsP
   const taken = run.files.flatMap(({ path, conflict }) => (conflict ? [uploadConflictRow({ key: path, path: stepsBelowMount(path).join('/'), name: conflict.name }, conflict)] : []))
   const why = whyNot(run)
   const told = say(run.files)
-  const Icon = why || run.counts.failed > 0 ? TriangleAlert : taken.length > 0 ? FolderInput : Check
+  const isTrouble = why !== null || hasFailed(run.files)
+  const Icon = isTrouble ? TriangleAlert : taken.length > 0 ? FolderInput : Check
 
   const settleNames = async (): Promise<void> => {
     const answer = await conflicts.ask({ operation: 'copy', folderName: t('place.files'), rows: taken })
@@ -119,7 +120,7 @@ function Ended({ projectId, onFiles, run, store }: RunProps & Required<CopyRunsP
   return (
     <>
       <SuggestionPanelLine>
-        <Icon className={why || run.counts.failed > 0 ? 'text-warning size-3.5 shrink-0' : 'text-muted-foreground size-3.5 shrink-0'} aria-hidden />
+        <Icon className={isTrouble ? 'text-warning size-3.5 shrink-0' : 'text-muted-foreground size-3.5 shrink-0'} aria-hidden />
         <div className="min-w-0 flex-[1_1_14rem]" role="status">
           <p className="text-foreground font-medium [overflow-wrap:anywhere]">{why ? t('run.stopped', { done: count(run.done), total: count(run.total) }) : told || t('run.nothing')}</p>
           <p className="text-muted-foreground mt-0.5 [overflow-wrap:anywhere]">{[why && t(why), taken.length > 0 && t('run.taken', { count: taken.length }), !why && describe(run.files)].filter(Boolean).join(' ')}</p>
