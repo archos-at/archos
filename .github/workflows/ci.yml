@@ -611,7 +611,7 @@ jobs:
       - run: task workspace:e2e
 
   chat-path:
-    name: Local stack, ${{ matrix.flags }} flags (${{ matrix.checks }})
+    name: Local stack (browser, files, chat, every page with the usual and all flags)
     needs: changes
     if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.workspace == 'true' || needs.changes.outputs.files == 'true'
     runs-on: ubuntu-latest
@@ -619,14 +619,6 @@ jobs:
     permissions:
       contents: read
       packages: read # what Turbopack compiled for the last push
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - flags: usual
-            checks: browser, files, chat, every page
-          - flags: all
-            checks: every page, ask -> answer, stub model
     env:
       LOCAL_STACK_DIR: ${{ github.workspace }}/../local-stack
       LOCAL_STACK_LLM: fake
@@ -664,7 +656,7 @@ jobs:
         if: steps.file-service.outputs.cache-hit != 'true'
         run: bash ci/beside.sh wait file-service
       - name: Keep the file service for the next run
-        if: matrix.flags == 'usual' && github.event_name == 'push' && steps.file-service.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && steps.file-service.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -677,13 +669,13 @@ jobs:
         run: bash ci/beside.sh wait turbopack-cache
       - name: The whole stack, the backend verifying tokens and request contexts as staging does
         run: task local:up
-      - name: Open every page; the usual flags also read a file and chat, all flags also ask from another agent
-        run: task local:check -- ${{ matrix.flags }}
+      - name: Read a file, chat, open every page with both sets of flags, ask from another agent
+        run: task local:check
       - name: The stack's logs
         if: failure()
         run: for log in "$LOCAL_STACK_DIR"/logs/*.log; do echo "::group::$log"; tail -n 150 "$log"; echo "::endgroup::"; done
       - name: Stop the stack
-        if: always()
+        if: ${{ !cancelled() }}
         run: task local:down
 
   site:

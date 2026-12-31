@@ -1008,9 +1008,14 @@ def test_both_frontend_builds_start_from_turbopack_cache_and_only_a_push_writes_
 
 
 def test_the_local_stack_job_opens_the_pages_with_both_sets_of_flags_on_the_real_file_service():
-    assert [half["flags"] for half in JOBS["chat-path"]["strategy"]["matrix"]["include"]] == ["usual", "all"]
     assert JOBS["chat-path"]["env"]["LOCAL_STACK_FILES"] == "real"
-    assert "task local:check -- ${{ matrix.flags }}" in [step.get("run") for step in JOBS["chat-path"]["steps"]]
+    assert "task local:check" in [step.get("run") for step in JOBS["chat-path"]["steps"]]
+
+
+def test_the_app_is_built_once_and_a_cancelled_run_does_not_wait_for_that_build():
+    assert "strategy" not in JOBS["chat-path"]
+    stop = next(step for step in JOBS["chat-path"]["steps"] if step.get("run") == "task local:down")
+    assert stop["if"] == "${{ !cancelled() }}"
 
 
 def test_the_local_stack_job_builds_with_the_settings_turbopack_cache_was_written_with():
