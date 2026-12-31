@@ -91,7 +91,7 @@ async function orForget<T>(session: AuthorizedSession, fileId: string, run: () =
 export async function stageServerFile(session: AuthorizedSession, projectId: string, path: string, signal?: AbortSignal): Promise<{ stagedFileId: string; name: string }> {
   const { place, sent } = await fetchFrom(session, projectId, path, signal)
   const { fileId, name } = sent
-  await orForget(session, fileId, () => recordServerFileAccess(session, [asLogged(place)], 'preview'))
+  await orForget(session, fileId, () => recordServerFileAccess(session, [asLogged(place)], 'text'))
   return { stagedFileId: fileId, name }
 }
 

@@ -3011,6 +3011,13 @@
       "when": 1798720800000,
       "tag": "0429_task_starts_survive_a_killed_worker",
       "breakpoints": true
+    },
+    {
+      "idx": 430,
+      "version": "7",
+      "when": 1798725600000,
+      "tag": "0430_download_log_says_copied",
+      "breakpoints": true
     }
   ]
 }

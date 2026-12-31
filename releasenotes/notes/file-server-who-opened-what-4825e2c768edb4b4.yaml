@@ -1,0 +1,17 @@
+---
+# area: documents
+# date: 2026-12-31
+features:
+  - >
+    The office server's page now shows who connected it and which of its files
+    lie in projects as copies, with who copied them. One click leads to who
+    opened which file.
+improvements:
+  - >
+    Before you assign a server folder to a project, you can look at the files
+    in it. You also see the names of everyone who will be able to look in, and
+    that whoever asked for the folder gets a message.
+fixes:
+  - >
+    The download log no longer says a file from the office server was read for
+    an answer when somebody only opened it, or only opened the project.

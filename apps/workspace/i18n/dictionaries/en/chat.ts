@@ -1623,6 +1623,7 @@ export const chat = {
         serverFilesKeep: { doing: 'Copies files from the office server into the project', done: 'Files copied from the office server into the project', name: 'Copy files from the office server into the project' },
         serverCopyStop: { doing: 'Stops the copying from the office server', done: 'Copying from the office server stopped', name: 'Stop the copying from the office server' },
         serverFilesSearch: { doing: 'Searches for files on the office server', done: 'Files on the office server searched', name: 'Search for files on the office server' },
+        serverCopiesRead: { doing: 'Looks for the copies from the office server', done: 'Copies from the office server listed', name: 'List the copies from the office server' },
         serverFoldersRead: { doing: 'Reads the folders on the office server', done: 'Folders on the office server read', name: 'Read the folders on the office server' },
         serverFolderLink: { doing: 'Assigns a folder from the office server to the project', done: 'Folder from the office server assigned to the project', name: 'Assign a folder from the office server to the project' },
         serverFolderRequest: { doing: 'Asks the administrators for the server folder', done: 'Administrators asked for the server folder', name: 'Ask the administrators for the server folder' },

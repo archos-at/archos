@@ -16272,11 +16272,66 @@
         }
       }
     },
+    "/api/organization/file-servers/{serverId}/copies": {
+      "get": {
+        "operationId": "server-copies-get",
+        "summary": "List what was copied from a file server into the office’s projects",
+        "description": "Every document of a project that somebody copied from this server: its `path` there, the project, who copied it and when, the newest first. All other files stay on the server alone. Only documents the person finds in their project themselves are named: say so. Needs an administrator of the office.",
+        "tags": [
+          "folders"
+        ],
+        "parameters": [
+          {
+            "name": "serverId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The file server’s id (a UUID), from organization-get `view: file-servers`."
+            },
+            "description": "The file server’s id (a UUID), from organization-get `view: file-servers`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List what was copied from a file server into the office’s projects",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/organization/file-servers/{serverId}/folders": {
       "get": {
         "operationId": "server-folder-choices",
         "summary": "List the folders of a file server that can be linked to a project",
-        "description": "What an administrator of the office can link: the shared folders of one server or, with `path`, the folders inside one, each with its number of files, the projects it is linked to and those it probably belongs to (`likely`, 0 to 1). `holds`: a folder of many projects with so many folders in it; link the ones in it, not it. Link one with folder-change `act: server-link`.",
+        "description": "What an administrator of the office can link: the shared folders of one server or, with `path`, the folders inside one, each with its number of files, the projects it is linked to and those it probably belongs to (`likely`, 0 to 1). `holds`: a folder of many projects with so many folders in it; link the ones in it, not it. `files` names what lies directly in `path`. Link one with folder-change `act: server-link`.",
         "tags": [
           "folders"
         ],
@@ -47775,7 +47830,7 @@
       "get": {
         "operationId": "file-servers-get",
         "summary": "List the office’s own file servers that are connected",
-        "description": "Every file server the office connected: name, system, when it was last seen and whether it is reachable now, the folders it shares, how far its files are read, and which folder is linked to which project; and `invitations`, the links that still connect one, with who made each and until when it holds, never the link itself. A person connects a server, with a code or a link from the office’s settings: no agent makes either. Needs an administrator of the office.",
+        "description": "Every file server the office connected: name, system, who connected it, when it was last seen and whether it is reachable now, the folders it shares, how far its files are read, and which folder is linked to which project; and `invitations`, the links that still connect one, with who made each and until when it holds, never the link itself. A person connects a server, with a code or a link from the office’s settings: no agent makes either. Needs an administrator of the office.",
         "tags": [
           "organization"
         ],
@@ -49089,9 +49144,24 @@
                 "pdf",
                 "text",
                 "version",
-                "model"
+                "model",
+                "copy",
+                "beginning"
               ]
             }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "`server`: only files outside the workspace, on a connected computer of the office.",
+              "type": "string",
+              "enum": [
+                "server"
+              ]
+            },
+            "description": "`server`: only files outside the workspace, on a connected computer of the office."
           },
           {
             "name": "from",

@@ -6,7 +6,7 @@ import type { FoldersToLink } from '@/lib/file-server/wire'
 import { ARCHIVE_FOLDERS, PROJECT_FOLDERS, SHARED_FOLDERS } from '../fixtures'
 import { listGroups } from './use-folders-to-link'
 
-const answer = (path: string, folders: FoldersToLink['folders'], missing: string[] = []): FoldersToLink => ({ serverId: 's', serverName: 'SRV', path, folders, missing, complete: true })
+const answer = (path: string, folders: FoldersToLink['folders'], missing: string[] = []): FoldersToLink => ({ serverId: 's', serverName: 'SRV', path, folders, files: [], missing, complete: true })
 
 describe('the start of the list', () => {
   const ask = (failing?: string) => (path: string) =>

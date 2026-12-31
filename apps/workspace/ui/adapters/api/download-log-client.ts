@@ -40,9 +40,11 @@ export interface DownloadLogFilters {
   from: string
   to: string
   kind: string
+  /** `server`: only files on the office's own server. */
+  source: string
 }
 
-export const NO_FILTERS: DownloadLogFilters = { userId: '', document: '', from: '', to: '', kind: '' }
+export const NO_FILTERS: DownloadLogFilters = { userId: '', document: '', from: '', to: '', kind: '', source: '' }
 
 export async function fetchDownloadLog(
   filters: DownloadLogFilters,

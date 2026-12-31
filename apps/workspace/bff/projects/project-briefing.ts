@@ -92,7 +92,7 @@ export function openingWords(text: string): string | null {
 
 async function openingWordsOf(session: AuthorizedSession, projectId: string, paths: readonly string[]): Promise<Map<string, string | null>> {
   const question = { how: 'read' as const, paths: [...paths], max_characters: BEGINS_CHARACTERS * 4 * paths.length }
-  const { files } = await browseServer(session, projectId, question, undefined, SERVER_ANSWERS_WITHIN_MS)
+  const { files } = await browseServer(session, projectId, question, undefined, SERVER_ANSWERS_WITHIN_MS, 'page')
   return new Map((files as Read[]).map(({ path, text }) => [path, openingWords(text?.[0]?.text ?? '')]))
 }
 

@@ -42,6 +42,7 @@ export function placeOnServer(server: FileServer, folder: string): { folder: str
 const LOOKED_INTO_AT_MOST = 24
 const LOOKED_INTO_AT_ONCE = 6
 const LEVELS_OF_SORTING = 3
+const FILES_NAMED = 200
 
 export interface Listing {
   session: AuthorizedSession
@@ -53,10 +54,11 @@ export interface Listing {
 
 export const listingOf = (session: AuthorizedSession, server: FileServer, sight: Sight, signal?: AbortSignal): Listing => ({ session, server, sight, signal, left: LOOKED_INTO_AT_MOST })
 
-export async function foldersIn({ session, server, sight, signal }: Listing, folder: string): Promise<{ folders: FolderToLink[]; unopened: string[]; complete: boolean }> {
+export async function foldersIn({ session, server, sight, signal }: Listing, folder: string): Promise<{ folders: FolderToLink[]; files: string[]; unopened: string[]; complete: boolean }> {
   const { result } = await ask(session, server, { tool: 'list', arguments: { folder, limit: FILE_SERVER_LIMITS.rows }, timeoutMs: LISTING_MS }, signal)
   const folders = result.entries.filter(({ kind }) => kind === 'folder').map((entry) => folderToLink(server.id, joined(folder, entry.path), entry, sight))
-  return { folders, unopened: result.unopened ?? [], complete: result.next_offset == null }
+  const files = result.entries.filter(({ kind }) => kind === 'file').map(({ path }) => lastNameOf(path)).slice(0, FILES_NAMED)
+  return { folders, files, unopened: result.unopened ?? [], complete: result.next_offset == null }
 }
 
 const isSure = ({ likely }: FolderToLink): boolean => likely.some(({ sure }) => sure)

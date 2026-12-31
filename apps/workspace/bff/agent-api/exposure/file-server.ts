@@ -8,6 +8,7 @@ export const FILE_SERVER_EXPOSURE = {
   'document-find#on-server': OFFERED,
   'folder-list#server-linked': OFFERED,
   'folder-list#server-choices': OFFERED,
+  'folder-list#server-copies': OFFERED,
   'folder-change#server-link': SENSITIVE,
   'folder-change#server-unlink': SENSITIVE,
   'organization-get#file-servers': OFFERED,

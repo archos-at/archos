@@ -31,7 +31,8 @@ vi.mock('@/lib/projects/document-bin-runs/client', () => bin)
 const nav = vi.hoisted(() => ({ pathname: '', search: '', push: vi.fn(), replace: vi.fn() }))
 const downloadFetched = vi.hoisted(() => vi.fn())
 vi.mock('@/adapters/api/file-server-client', () => ({ ...api, serverFileHref: (project: string, path: string) => `/api/projects/${project}/server-files/content?path=${encodeURIComponent(path)}`, serverFileShownHref: (project: string, path: string) => `/api/projects/${project}/server-files/content?path=${encodeURIComponent(path)}&viewer=1` }))
-vi.mock('@/adapters/api/project-members-client', () => ({ listPeopleWithAccess: () => Promise.resolve([{ userId: 'anna', name: 'Anna' }]) }))
+const members = vi.hoisted(() => ({ listPeopleWithAccess: vi.fn() }))
+vi.mock('@/adapters/api/project-members-client', () => members)
 vi.mock('../hooks/use-office-events', () => ({ useOfficeEvents: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => nav, usePathname: () => nav.pathname, useSearchParams: () => new URLSearchParams(nav.search) }))
 vi.mock('next/link', () => ({ default: ({ replace: _, ...props }: ComponentProps<'a'> & { replace?: boolean }) => <a {...props} /> }))
@@ -95,6 +96,7 @@ const kept = (path: string, more: Partial<KeptFile> = {}): KeptFile => ({ path, 
 
 beforeEach(() => {
   vi.clearAllMocks()
+  members.listPeopleWithAccess.mockResolvedValue([{ userId: 'anna', name: 'Anna' }])
   window.localStorage.clear()
   forgetListings()
   forgetLikelyFolders()
@@ -175,7 +177,7 @@ describe('among the project’s files', () => {
   const onServer = (projekte = PROJECT_FOLDERS) => {
     api.listFileServers.mockResolvedValue(serversFixture(serverFixture()))
     api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
-      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? projekte : ARCHIVE_FOLDERS })
+      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], files: [], complete: true, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? projekte : ARCHIVE_FOLDERS })
     )
   }
 
@@ -186,7 +188,7 @@ describe('among the project’s files', () => {
     await userEvent.click(screen.getByTestId('server-folder-offer-dismiss'))
     unmount()
     files({ ...ADMIN, folders: [], askedBy: ['Lukas Steiner', 'Mira Hofer'] })
-    expect(await screen.findByTestId('server-folder-offer')).toHaveTextContent('Lukas Steiner and one more person are waiting for the folder of this project.')
+    expect(await screen.findByTestId('server-folder-offer')).toHaveTextContent('Lukas Steiner and one more person are waiting for the folder of this project and get a message once it is there.')
   })
 
   it('names the folder that fits, links it with one press, and takes that back with another', async () => {
@@ -194,7 +196,7 @@ describe('among the project’s files', () => {
     api.linkServerFolder.mockResolvedValue({ folders: [linkedFolder()] })
     api.unlinkServerFolder.mockResolvedValue({ folders: [] })
     files({ ...ADMIN, folders: [] })
-    expect(await screen.findByTestId('server-folder-offer')).toHaveTextContent('“2024_017 Lindengasse” on SRV-BUERO looks like the folder of this project. Assign it, and everyone in the project can look into it.')
+    expect(await screen.findByTestId('server-folder-offer')).toHaveTextContent('“2024_017 Lindengasse” on SRV-BUERO looks like the folder of this project. Then Anna can look into it. Nobody can change or delete anything there.')
     expect(api.linkServerFolder).not.toHaveBeenCalled()
     await userEvent.click(screen.getByTestId('server-folder-offer-take'))
     expect(api.linkServerFolder).toHaveBeenCalledExactlyOnceWith(PROJECT, { serverId: 'server-1', folder: 'Projekte/2024_017 Lindengasse' })
@@ -204,6 +206,29 @@ describe('among the project’s files', () => {
     act(() => options.action.onClick())
     await waitFor(() => expect(screen.queryByTestId('server-folder')).toBeNull())
     expect(api.unlinkServerFolder).toHaveBeenCalledExactlyOnceWith(PROJECT, { serverId: 'server-1', folder: 'Projekte/2024_017 Lindengasse' })
+  })
+
+  it('names who will be able to look in, and says after the press that whoever asked is told', async () => {
+    onServer()
+    members.listPeopleWithAccess.mockResolvedValue([{ userId: 'a', name: 'Anna' }, { userId: 'c', name: 'Clara' }])
+    api.linkServerFolder.mockResolvedValue({ folders: [linkedFolder()] })
+    files({ ...ADMIN, folders: [], askedBy: ['Clara'] })
+    expect(await screen.findByText(/Then Anna and Clara can look into it\./)).toHaveTextContent('Clara is waiting for the folder of this project and gets a message once it is there.')
+    await userEvent.click(screen.getByTestId('server-folder-offer-take'))
+    await waitFor(() => expect(vi.mocked(toast.success).mock.calls.at(-1)?.[0]).toContain('Clara gets a message.'))
+  })
+
+  it('lets an administrator look at the files of the folder that fits, and link it from there', async () => {
+    onServer()
+    files({ ...ADMIN, folders: [] })
+    const look = await screen.findByTestId('server-folder-offer-look')
+    api.listFoldersToLink.mockImplementation((_server: string, path: string) => Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], files: ['Lageplan.pdf', 'Raumprogramm.docx'], complete: true, folders: [] }))
+    api.linkServerFolder.mockResolvedValue({ folders: [linkedFolder()] })
+    await userEvent.click(look)
+    expect(await screen.findByTestId('server-folder-files')).toHaveTextContent('Lageplan.pdfRaumprogramm.docx')
+    expect(screen.queryByText('There are no folders here.')).toBeNull()
+    await userEvent.click(screen.getByTestId('server-folder-link-here'))
+    expect(api.linkServerFolder).toHaveBeenCalledExactlyOnceWith(PROJECT, { serverId: 'server-1', folder: 'Projekte/2024_017 Lindengasse' })
   })
 
   it('asks before the folder that fits opens those of other projects', async () => {
@@ -235,13 +260,13 @@ describe('among the project’s files', () => {
   it('links the likely folder first, and says who will see it', async () => {
     api.listFileServers.mockResolvedValue(serversFixture(serverFixture()))
     api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
-      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? PROJECT_FOLDERS : ARCHIVE_FOLDERS })
+      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], files: [], complete: true, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? PROJECT_FOLDERS : ARCHIVE_FOLDERS })
     )
     api.linkServerFolder.mockResolvedValue({ folders: [linkedFolder()] })
     files({ ...ADMIN, folders: [] })
     await userEvent.click(await screen.findByTestId('server-folder-link'))
     const window = await screen.findByRole('dialog')
-    expect(window).toHaveTextContent(/[Ee]veryone in the project/)
+    expect(window).toHaveTextContent('Then Anna can look into it.')
     const likely = await within(window).findByTestId('server-folder-likely')
     await userEvent.click(within(likely).getAllByTestId('server-folder-link-take')[0])
     expect(api.linkServerFolder).toHaveBeenCalledWith(PROJECT, { serverId: 'server-1', folder: 'Projekte/2024_017 Lindengasse' })
@@ -257,7 +282,7 @@ describe('among the project’s files', () => {
     unmount()
 
     api.listFileServers.mockResolvedValue(serversFixture(serverFixture()))
-    api.listFoldersToLink.mockImplementation((_server: string, path: string) => Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? PROJECT_FOLDERS : ARCHIVE_FOLDERS, missing: [], complete: true }))
+    api.listFoldersToLink.mockImplementation((_server: string, path: string) => Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? PROJECT_FOLDERS : ARCHIVE_FOLDERS, missing: [], files: [], complete: true }))
     api.linkServerFolder.mockResolvedValue({ folders: [linkedFolder({ folder: PROJECT_FOLDERS[1].folder })] })
     files({ ...ADMIN, folders: [lost] })
     await userEvent.click(screen.getByTestId('server-folder-find'))

@@ -19,6 +19,7 @@ import type { FoldersNow } from '../hooks/use-linked-folders'
 import { useFolderRequest } from '../hooks/use-folder-request'
 import { useLikelyFolder, type LikelyFolder } from '../hooks/use-likely-folder'
 import { useLinkFolder } from '../hooks/use-link-folder'
+import { usePeopleWithAccess } from '../hooks/use-people-with-access'
 import { useOffer } from '../hooks/use-offer'
 import { FILE_SERVER_SETTINGS, lastStep, pathSteps } from '../lib/address'
 import { readAhead } from '../lib/listings'
@@ -41,11 +42,12 @@ export interface LinkedFoldersProps {
 /** The folders of the office's server that belong to this project, where its own files are. */
 export function LinkedFolders({ projectId, projectName, place, now: { folders, replace } }: LinkedFoldersProps): JSX.Element | null {
   const t = useTranslations(fileServerCopy)
-  const [linking, setLinking] = useState<{ replaces: LinkedFolder | null } | null>(null)
+  const [linking, setLinking] = useState<{ replaces: LinkedFolder | null; start?: LikelyFolder } | null>(null)
   const [leaving, setLeaving] = useState<LinkedFolder | null>(null)
   const mayLink = place.mayLink && place.serverName !== null
   const severalServers = new Set(folders.map(({ serverId }) => serverId)).size > 1
-  const link = (): void => setLinking({ replaces: null })
+  const waiting = folders.length === 0 ? place.askedBy : NOBODY
+  const link = (start?: LikelyFolder): void => setLinking({ replaces: null, start })
 
   const shown = (): JSX.Element | null => {
     if (folders.length > 0) {
@@ -56,7 +58,7 @@ export function LinkedFolders({ projectId, projectName, place, now: { folders, r
               {t('place.heading')}
             </SectionLabel>
             {mayLink && (
-              <Button type="button" variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={link} aria-label={t('place.linkMore')} title={t('place.linkMore')} data-attr="server-folder-link-more" data-testid="server-folder-link-more">
+              <Button type="button" variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={() => link()} aria-label={t('place.linkMore')} title={t('place.linkMore')} data-attr="server-folder-link-more" data-testid="server-folder-link-more">
                 <Plus aria-hidden />
               </Button>
             )}
@@ -78,7 +80,7 @@ export function LinkedFolders({ projectId, projectName, place, now: { folders, r
     <>
       {shown()}
       <WhileOpen value={linking}>
-        {({ replaces }, open) => <LinkFolderDialog projectId={projectId} projectName={projectName} open={open} linked={folders} replaces={replaces} onLinked={replace} onClose={() => setLinking(null)} />}
+        {({ replaces, start }, open) => <LinkFolderDialog projectId={projectId} projectName={projectName} open={open} linked={folders} replaces={replaces} start={start} askedBy={waiting} onLinked={replace} onClose={() => setLinking(null)} />}
       </WhileOpen>
       <WhileOpen value={leaving}>
         {(folder, open) => <UnlinkDialog projectId={projectId} folder={folder} open={open} onClose={() => setLeaving(null)} onUnlinked={replace} />}
@@ -87,6 +89,7 @@ export function LinkedFolders({ projectId, projectName, place, now: { folders, r
   )
 }
 
+const NOBODY: readonly string[] = []
 const dismissedKey = (projectId: string): string => `file-server.offer.dismissed:${projectId}`
 
 function LinkOffer(props: LinkOfferProps): JSX.Element | null {
@@ -99,7 +102,7 @@ interface LinkOfferProps {
   projectName: string
   serverName: string
   askedBy: readonly string[]
-  onChoose: () => void
+  onChoose: (start?: LikelyFolder) => void
   onLinked: (now: readonly LinkedFolder[]) => void
 }
 
@@ -107,21 +110,28 @@ function OpenOffer({ projectId, projectName, serverName, askedBy, onChoose, onLi
   const t = useTranslations(fileServerCopy)
   const { count } = useNumberFormats(useLocale().locale)
   const { likely, looking } = useLikelyFolder(projectId)
-  const { busy, link, whole } = useLinkFolder({ id: projectId, name: projectName }, onLinked)
+  const { busy, link, whole } = useLinkFolder({ id: projectId, name: projectName }, onLinked, askedBy)
+  const people = usePeopleWithAccess(projectId)
   if (looking) return null
   const asked = askedBy.length > 0 && t(askedBy.length > 1 ? 'place.askedByMore' : 'place.askedBy', { name: askedBy[0], count: askedBy.length - 1, formatted: count(askedBy.length - 1) })
   const offer = likely ? t(likely.sure ? 'place.offerLikely' : 'place.offerPossible', { folder: likely.folder.name, name: likely.server.name }) : t('place.offer', { name: serverName })
-  const take = async ({ server, folder }: LikelyFolder): Promise<void> => {
-    if ((await link(server.id, folder)) === 'look-inside') onChoose()
+  const opens = people ? t('place.offerOpensTo', { names: people.names }) : t('place.offerOpens')
+  const take = async ({ server, folder, sure }: LikelyFolder): Promise<void> => {
+    if ((await link(server.id, folder)) === 'look-inside') onChoose({ server, folder, sure })
   }
   return (
-    <OfferPanel text={[asked, offer].filter(Boolean).join(' ')} onDismiss={onDismiss}>
+    <OfferPanel text={[asked, offer, opens].filter(Boolean).join(' ')} onDismiss={onDismiss}>
       {likely && (
         <Button type="button" size="sm" variant="secondary" loading={busy !== null} onClick={() => void take(likely)} title={likely.folder.folder} data-attr="server-folder-offer-take" data-testid="server-folder-offer-take">
           {t('place.offerTake')}
         </Button>
       )}
-      <Button type="button" variant="inline" className="touch-target" onClick={onChoose} data-attr="server-folder-link" data-testid="server-folder-link">
+      {likely && (
+        <Button type="button" variant="inline" className="touch-target" onClick={() => onChoose(likely)} data-attr="server-folder-offer-look" data-testid="server-folder-offer-look">
+          {t('place.offerLook')}
+        </Button>
+      )}
+      <Button type="button" variant="inline" className="touch-target" onClick={() => onChoose()} data-attr="server-folder-link" data-testid="server-folder-link">
         {t(likely ? 'place.offerOther' : 'place.link')}
       </Button>
       <WholeFolderDialog asking={whole} />
