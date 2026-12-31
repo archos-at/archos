@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { lastNameOf } from './mount'
-import { nextIndexAmong, samePlan } from './next-index'
+import { mayBeNextStateInProject, nextIndexAmong, samePlan } from './next-index'
 
 const COPIED = new Date('2026-12-01T08:00:00Z')
 const LATER = new Date('2026-12-20T08:00:00Z')
@@ -52,5 +52,20 @@ describe('one plan under two names', () => {
     ['LG12_AP_XEG_Grundriss_Index_C.pdf', 'EG_Grundriss_Index_C.pdf', null],
   ])('%s and %s: %j', (name, other, expected) => {
     expect(samePlan(name, other)).toEqual(expected)
+  })
+})
+
+describe('a file that may be the next state of one without an index', () => {
+  it.each([
+    ['Fire concept.pdf', 'Fire concept_v2.pdf', true],
+    ['Fire concept.pdf', 'Fire concept_Mill Lane_v2.pdf', true],
+    ['Fire concept.pdf', 'Fire concept_Mill Lane.pdf', false],
+    ['Fire concept.pdf', 'Fire concept_v1.pdf', false],
+    ['Fire concept.pdf', 'Fire concept_draft_v2.pdf', false],
+    ['Fire concept.pdf', 'Fire concept_v2.docx', false],
+    ['Ground floor.pdf', 'Electrics_Ground floor_Index C.pdf', false],
+    ['Fire concept_v3.pdf', 'Fire concept_v2.pdf', false],
+  ])('after %s comes %s: %s', (name, other, follows) => {
+    expect(mayBeNextStateInProject(name, other, 'House Mill Lane')).toBe(follows)
   })
 })

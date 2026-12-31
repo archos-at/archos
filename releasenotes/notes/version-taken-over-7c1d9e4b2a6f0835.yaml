@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-31
+fixes:
+  - >
+    A file taken over from the office server as a new version is shown as version 2 right away, with the older one beside it. Before, it called itself version 1 until you opened it again.

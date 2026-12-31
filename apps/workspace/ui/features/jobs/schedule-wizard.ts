@@ -1,1 +1,1 @@
-export { ScheduleWizard } from './components/schedule-wizard'
+export { ScheduleWizard, type ScheduleWizardHandle } from './components/schedule-wizard'

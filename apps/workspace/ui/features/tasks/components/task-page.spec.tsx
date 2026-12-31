@@ -6,10 +6,12 @@ import type { GroundingSnapshot, TaskGroundingView } from '@/lib/tasks/grounding
 
 const listJobRuns = vi.fn()
 const runJob = vi.fn()
+const stopRun = vi.fn()
 vi.mock('@/adapters/api/jobs-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/adapters/api/jobs-client')>()),
   listJobRuns: (...args: unknown[]) => listJobRuns(...args),
   runJob: (...args: unknown[]) => runJob(...args),
+  stopRun: (...args: unknown[]) => stopRun(...args),
 }))
 
 const { TaskPage } = await import('./task-page')
@@ -117,7 +119,30 @@ async function renderPage(runs: TaskRunView[], shown: TaskView = task, nextCurso
 beforeEach(() => {
   listJobRuns.mockReset()
   runJob.mockReset()
+  stopRun.mockReset().mockResolvedValue(undefined)
   back.mockReset()
+})
+
+describe('stopping a run', () => {
+  const stop = () => screen.queryByTestId('run-ledger-stop')
+
+  test('is offered while it runs, and asks once however often it is pressed', async () => {
+    await renderPage([run({ status: 'running' }), run({ id: 'r0' })])
+    expect(screen.getAllByTestId('run-ledger-stop')).toHaveLength(1)
+    listJobRuns.mockResolvedValue(runPage([run({ status: 'interrupted' }), run({ id: 'r0' })]))
+    fireEvent.click(stop()!)
+    fireEvent.click(stop()!)
+    await waitFor(() => expect(stop()).not.toBeInTheDocument())
+    expect(stopRun.mock.calls).toEqual([['p1', 'r1']])
+  })
+
+  test('can be tried again after it failed', async () => {
+    stopRun.mockRejectedValueOnce(new Error('away'))
+    await renderPage([run({ status: 'queued' })])
+    await act(async () => fireEvent.click(stop()!))
+    await act(async () => fireEvent.click(stop()!))
+    expect(stopRun).toHaveBeenCalledTimes(2)
+  })
 })
 
 describe('a file with a newer version since the last run', () => {

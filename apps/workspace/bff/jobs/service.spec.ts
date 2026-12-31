@@ -104,10 +104,10 @@ vi.mock('@/lib/tasks/service', () => ({
 vi.mock('@/lib/tasks/repository', () => ({
   insertDefinition: vi.fn(),
   listDefinitionPage: vi.fn(),
+  listLastRuns: vi.fn(async () => []),
   findDefinition: vi.fn(),
   updateDefinition: vi.fn(),
   deleteDefinition: vi.fn(),
-  touchDefinitionLastRun: vi.fn(),
   insertRun: vi.fn(),
   findRunByBackendJobId: vi.fn(),
   ranWhenDelegated: vi.fn(),
@@ -153,15 +153,16 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { TaskDefinition, TaskRun } from '@/lib/db/schema/task-model'
 import type { SkillSnapshot } from '@/lib/skills/types'
 import {
+  RunPostponedError,
   createJob,
   deleteJob,
   fireJob,
   fireScheduledJob,
   listJobs,
   runJobNow,
-  submitAgentRun,
   updateJob,
 } from './service'
+import { submitAgentRun } from './submit-agent-run'
 import { AGENT_RUN_INPUT_MAX_CHARS } from './types'
 import { RUN_REFUSED_BECAUSE } from '@/lib/tasks/run-refusals'
 import { getBudgetStatus } from '@/lib/budgets/service'
@@ -665,6 +666,31 @@ describe('listJobs', () => {
     expect(page.nextCursor).toEqual(expect.any(String))
     expect(repository.listDefinitionPage).toHaveBeenCalledWith(PROJECT, 'org_1', { limit: 1, cursor: null })
   })
+
+  it('says of each how its last run went, and which run last had a basis when that one had none', async () => {
+    const ran = { lastRunAt: new Date('2026-10-01T07:00:00.000Z') }
+    const grounding = { documents: [], guidelines: [] }
+    const plan = { ...definitionRow().plan, grounding }
+    vi.mocked(repository.listDefinitionPage).mockResolvedValue({
+      rows: [definitionRow({ id: 'skipped', plan, ...ran }), definitionRow({ id: 'read', plan, ...ran }), definitionRow({ id: 'new', plan })],
+      next: null,
+    })
+    const runOf = (definitionId: string, id: string, groundingSnapshot?: object) =>
+      ({ id, definitionId, status: groundingSnapshot ? 'succeeded' : 'skipped', plan: { groundingSnapshot } }) as unknown as TaskRun
+    vi.mocked(repository.listLastRuns).mockImplementation(async (_organizationId, ids, { grounded } = {}) =>
+      grounded ? ids.map((id) => runOf(id, `${id}-grounded`, grounding)) : [runOf('skipped', 'skipped-last'), runOf('read', 'read-last', grounding)],
+    )
+
+    const { tasks } = await listJobs(session, PROJECT, { limit: 3 })
+
+    expect(tasks.map((task) => [task.id, task.lastRun?.id, task.lastGroundedRun?.id])).toEqual([
+      ['skipped', 'skipped-last', 'skipped-grounded'],
+      ['read', 'read-last', undefined],
+      ['new', undefined, undefined],
+    ])
+    expect(vi.mocked(repository.listLastRuns).mock.calls.map(([, ids]) => ids)).toEqual([['skipped', 'read', 'new'], ['skipped']])
+    vi.mocked(repository.listLastRuns).mockResolvedValue([])
+  })
 })
 
 describe('runJobNow', () => {
@@ -691,7 +717,7 @@ describe('fireJob', () => {
   it('submits the composed prompt and records ONE running run with the backend id', async () => {
     vi.mocked(previousDecisionsBlock).mockResolvedValue('### PREVIOUS_DECISIONS v1\n- [abgelehnt] zu kurz')
 
-    const run = await fireJob(definitionRow(), 'schedule', 'scheduler')
+    await fireJob(definitionRow(), 'schedule', 'scheduler')
 
     const submitted = vi.mocked(submitJob).mock.calls[0][0]
     expect(submitted.input).toContain('Prüf das')
@@ -710,7 +736,6 @@ describe('fireJob', () => {
       title: 'Wochencheck',
     })
     expect(inserted.plan?.prompt).toContain('PREVIOUS_DECISIONS v1')
-    expect(repository.touchDefinitionLastRun).toHaveBeenCalledWith(DEFINITION, run.createdAt)
   })
 
   it('names the attached skill in the prompt, as the chat composer does', async () => {
@@ -869,6 +894,42 @@ describe('fireJob', () => {
 
     expect(run.status).toBe('error')
     expect(run.error).toBe('db gone')
+  })
+})
+
+describe('a scheduled run that cannot start yet', () => {
+  const until = new Date('2026-12-07T08:01:00.000Z')
+  const mayWait = { waitUntil: () => until }
+  const away = new JobSubmitError('no healthy upstream', 503, true)
+
+  it.each([
+    ['the queue is full', new JobSubmitSkippedError('cap', 30, true)],
+    ['nobody answered', away],
+  ])('waits without a trace while %s', async (_why, error) => {
+    vi.mocked(submitJob).mockRejectedValueOnce(error)
+
+    await expect(fireScheduledJob(definitionRow(), mayWait)).rejects.toMatchObject({ name: 'RunPostponedError', until })
+
+    expect(repository.insertRun).not.toHaveBeenCalled()
+  })
+
+  it('waits too when the project cannot be read, and says so once there is no waiting left', async () => {
+    vi.mocked(findProjectInOrg).mockRejectedValueOnce(new Error('connection terminated')).mockRejectedValueOnce(new Error('connection terminated'))
+
+    await expect(fireScheduledJob(definitionRow(), mayWait)).rejects.toBeInstanceOf(RunPostponedError)
+    expect(repository.insertRun).not.toHaveBeenCalled()
+
+    await expect(fireScheduledJob(definitionRow(), { waitUntil: () => null })).resolves.toEqual({ fired: false, reason: 'error' })
+    expect(vi.mocked(repository.insertRun).mock.calls.at(-1)?.[0]).toMatchObject({ status: 'error', error: 'connection terminated' })
+  })
+
+  it('never starts twice what may have arrived, and answers a person at once', async () => {
+    vi.mocked(submitJob).mockRejectedValueOnce(new JobSubmitError('reset', 503))
+    await expect(fireScheduledJob(definitionRow(), mayWait)).resolves.toMatchObject({ fired: false, reason: 'error' })
+
+    vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow())
+    vi.mocked(submitJob).mockRejectedValueOnce(away)
+    await expect(runJobNow(session, PROJECT, DEFINITION)).resolves.toMatchObject({ run: { status: 'error' } })
   })
 })
 

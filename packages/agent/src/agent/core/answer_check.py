@@ -11,6 +11,7 @@ from langchain_core.messages import ToolMessage
 from agent.citations.entries import SourceEntry
 from agent.citations.entries import is_look_place
 from agent.citations.quote_matching import MIN_QUOTE_LEN
+from agent.citations.quote_matching import QUOTE_MATCH_THRESHOLD
 from agent.citations.quote_matching import UnverifiedQuote
 from agent.citations.quote_verification import _answer_body_before_sources
 from agent.citations.quote_verification import _quoted_spans
@@ -24,6 +25,7 @@ from agent.common.message_utils import turn_question_index
 from agent.common.quoted_lines import one_line
 from agent.common.source_records import SourceRevision
 from agent.common.tool_facts import hits_from_artifact
+from agent.common.tool_facts import looked_at_of
 from agent.common.workspace_records import WorkspaceRecord
 from agent.common.workspace_records import records_from_messages
 from agent.common.workspace_records import refused_calls
@@ -75,6 +77,7 @@ CHECKED_CONTEXT = (
     "folder_descriptions",
     "office_folder_descriptions",
     "office_standards",
+    "workspace_block",
 )
 
 
@@ -145,6 +148,11 @@ def lookup_notes(messages: Sequence[Any]) -> list[str]:
     return notes
 
 
+def pages_looked_at(messages: Sequence[Any]) -> list[str]:
+    seen = (page for m in messages if isinstance(m, ToolMessage) for page in looked_at_of(m))
+    return list(dict.fromkeys(seen))
+
+
 def _with_input(asked: str, text: str) -> str:
     return f"{asked} -> {text}" if asked else text
 
@@ -160,7 +168,7 @@ def _earlier_records(messages: Sequence[Any]) -> list[str]:
 
 def evidence_for(answered: Answered, context: Sequence[str] = (), reason: str | None = None) -> Evidence:
     passages = _passages(answered)
-    not_found = [quote.quote for quote in answered.unverified_quotes]
+    not_found = [q.quote for q in answered.unverified_quotes if q.best_coverage < QUOTE_MATCH_THRESHOLD]
     not_found += [stamp["text"] for stamp in answered.quote_stamps if stamp.get("status") == "not_found"]
     found = [stamp["text"] for stamp in answered.quote_stamps if stamp.get("status") == "verbatim"]
     if passages:
@@ -179,6 +187,7 @@ def evidence_for(answered: Answered, context: Sequence[str] = (), reason: str | 
         refused_calls=refused[-MAX_REFUSED_CALLS:],
         lookup_notes=lookup_notes(answered.turn),
         context=list(context),
+        pages_looked_at=pages_looked_at(answered.turn),
         measurements=[value for value in answered.measured_values if value],
         readings=[*answered.readings, *(f"[{s.number}] {s.entry.read}" for s in answered.cited if s.entry.read)],
         quotes_found=found,

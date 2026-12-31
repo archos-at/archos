@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, exists, inArray, isNotNull, isNull, max, ne, notExists, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, exists, inArray, isNotNull, isNull, max, min, ne, notExists, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbExecutor } from '@/lib/db/executor'
 import { stripJsonNullBytes } from '@/lib/text/jsonb'
@@ -169,6 +169,16 @@ export async function lastProjectActivityByUser(
     if (row.lastActivityAt) activity[row.projectId] = row.lastActivityAt.toISOString()
   }
   return activity
+}
+
+/** When a person first and last wrote in a project; null when they never did. */
+export async function writingSpanInProject(organizationId: string, userId: string, projectId: string): Promise<{ first: Date; last: Date } | null> {
+  const [span] = await getDb()
+    .select({ first: min(messages.createdAt), last: max(messages.createdAt) })
+    .from(messages)
+    .innerJoin(conversations, and(eq(conversations.id, messages.conversationId), eq(conversations.organizationId, messages.organizationId)))
+    .where(and(eq(conversations.organizationId, organizationId), eq(conversations.projectId, projectId), isNull(conversations.deletedAt), writtenBy(userId)))
+  return span?.first && span.last ? { first: span.first, last: span.last } : null
 }
 
 export async function findConversationTenancy(

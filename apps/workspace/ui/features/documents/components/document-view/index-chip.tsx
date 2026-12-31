@@ -2,12 +2,15 @@
 
 import { useRef, type JSX } from 'react'
 import { ChevronRight } from 'lucide-react'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
+import { CLAUSE_JOIN, formatCalendarDay } from '@/lib/format'
+import type { OriginNow } from '@/lib/file-server/wire'
 import { printedRevisionCode } from '@/lib/documents/revision-facts'
 import { cn } from '@/lib/utils'
 import type { FileItem } from '../../file-types'
 import type { DocumentReview } from '../../hooks/use-document-review'
+import { serverHasNothingNewer } from '../../lib/nothing-newer'
 import { revisionName, type ChangePage } from '../../lib/revision-change-list'
 import { indexOf, useComparedNames, useComparedWords, useNewerIndex, useRevisionWords } from './revision-names'
 import { useChipFit } from './index-chip-fit'
@@ -28,14 +31,19 @@ export function IndexChip({
   file,
   review,
   changes,
+  serverOrigin,
+  inProject = false,
   onOpenDocument,
 }: {
   file: Pick<FileItem, 'id' | 'revisionFacts' | 'revision'>
   review: Pick<DocumentReview, 'revisions' | 'revisionChanges'>
   changes: Pick<PlanChanges, 'pages' | 'summary' | 'newest' | 'open' | 'openList' | 'close'>
+  serverOrigin?: OriginNow | null
+  inProject?: boolean
   onOpenDocument?: (documentId: string) => void
 }): JSX.Element | null {
   const t = useTranslations(documentChangesCopy)
+  const { locale } = useLocale()
   const comparedWords = useComparedWords()
   const { revisions } = review
   const facts = file.revisionFacts ?? null
@@ -90,12 +98,13 @@ export function IndexChip({
   }
 
   const { summary } = changes
-  if (summary.state === 'none' && lead.length === 0 && !shownIndex) return null
-  const tail = comparedWords(summary, compared.older)
+  const day = facts?.revisionDate ? formatCalendarDay(facts.revisionDate, locale) : null
+  if (summary.state === 'none' && lead.length === 0 && !shownIndex && !day) return null
+  const tail = comparedWords(summary, compared.older) ?? (shownIndex && inProject ? t(serverOrigin && serverHasNothingNewer(serverOrigin, facts?.revisionDate ?? null) ? 'chip.newestAnywhere' : 'chip.newest') : null)
   return (
     <ChipFace
       lead={lead}
-      index={shown}
+      index={[shown, day].filter(Boolean).join(CLAUSE_JOIN) || null}
       tail={tail}
       state={summary.state}
       label={changes.open ? t('list.close') : t('chip.openList')}

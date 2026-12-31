@@ -273,6 +273,27 @@ describe('the rail', () => {
   })
 })
 
+describe('editing', () => {
+  const edit = (job: TaskView = storedJob) => {
+    render(<ScheduleWizard projectId="p1" job={job} onSaved={vi.fn()} onCancel={vi.fn()} />)
+    return userEvent.setup()
+  }
+
+  test('saves from the first step, and sends only what was changed', async () => {
+    const user = edit()
+    await user.clear(screen.getByLabelText(/^Name/))
+    await user.type(screen.getByLabelText(/^Name/), 'Honorarstand')
+    await user.click(screen.getByTestId('wizard-save'))
+    await waitFor(() => expect(updateJob).toHaveBeenCalledWith('p1', 't1', { name: 'Honorarstand' }))
+  })
+
+  test('opens any step at once', async () => {
+    const user = edit()
+    await user.click(screen.getByRole('button', { name: '2. When' }))
+    expect(screen.getByTestId('wizard-save')).toBeEnabled()
+  })
+})
+
 describe('a wizard set up from a template that needs files', () => {
   const draft = {
     name: 'Dateien abgleichen',

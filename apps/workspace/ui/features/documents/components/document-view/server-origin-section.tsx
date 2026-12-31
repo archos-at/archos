@@ -14,13 +14,16 @@ import { cn } from '@/lib/utils'
 import { askHref } from '@/shared/navigation/ask-href'
 import { serverHref } from '@/shared/navigation/server-href'
 import type { ServerOriginNow } from '../../hooks/use-server-origin'
+import { serverHasNothingNewer } from '../../lib/nothing-newer'
 
 export interface ServerOriginSectionProps extends ServerOriginNow {
   projectId: string
+  documentId: string
   documentName: string
   mayTake: boolean
   /** Whether a later state may lie under another name, as the next revision of a plan does. */
   mayHaveSuccessor: boolean
+  planDate: string | null
   className?: string
 }
 
@@ -37,13 +40,20 @@ const inParts = (path: string): JSX.Element[] =>
 const ICONS: Record<ServerStanding['state'], LucideIcon> = { same: Check, newer: History, behind: Check, differs: FileDiff, gone: CircleDashed }
 
 /** Says in one line how a document stands to the file on the office's own server, and leads to where that lies. */
-export function ServerOriginSection({ origin, standing, away, alike = [], linked, taking, take, projectId, documentName, mayTake, mayHaveSuccessor, className }: ServerOriginSectionProps): JSX.Element | null {
+export function ServerOriginSection({ origin, standing, away, alike = [], sawEveryAlike, linked, taking, take, projectId, documentId, documentName, mayTake, mayHaveSuccessor, planDate, className }: ServerOriginSectionProps): JSX.Element | null {
   const t = useTranslations(fileServerCopy)
   const { locale } = useLocale()
-  const wonders = linked && mayHaveSuccessor && standing?.state !== 'newer' && !standing?.likely
-  const shownAlike = wonders && !origin ? alike : []
+  const mayTakeAlike = alike[0]?.newer || alike[0]?.perhapsNewer
+  const wonders = linked && (mayHaveSuccessor || mayTakeAlike) && standing?.state !== 'newer' && !standing?.likely
+  const shownAlike = wonders && !origin ? (alike[0]?.perhapsNewer ? alike.slice(0, 1) : alike) : []
   const asks = wonders && !away && shownAlike.length === 0
   if (!origin && !wonders) return null
+  const alikeWords = (): 'origin.alikeNewer' | 'origin.alikePerhapsNewer' | 'origin.alikeNotNewer' | 'origin.alikeDiffers' | 'origin.alike' => {
+    if (shownAlike[0].newer) return 'origin.alikeNewer'
+    if (shownAlike[0].perhapsNewer) return 'origin.alikePerhapsNewer'
+    if (!shownAlike.every(({ differs }) => differs)) return 'origin.alike'
+    return serverHasNothingNewer({ origin, standing, sawEveryAlike, alike }, planDate) ? 'origin.alikeNotNewer' : 'origin.alikeDiffers'
+  }
   const day = (moment: string): string => formatDate(moment, locale)
   const { likely = null } = standing ?? {}
   const state = standing && (standing.state === 'gone' || !likely) ? standing.state : 'known'
@@ -70,7 +80,7 @@ export function ServerOriginSection({ origin, standing, away, alike = [], linked
                 </p>
               )}
               {likely && (
-                <Link href={serverHref(projectId, likely.path)} title={t('place.openFile', { name: nameOf(likely.path) })} className={cn('hover:text-foreground rounded-inline mt-2 [overflow-wrap:anywhere] text-pretty tabular-nums underline-offset-2 hover:underline', FOCUS_RING)} data-attr="server-origin-likely" data-testid="server-origin-likely">
+                <Link href={serverHref(projectId, likely.path, { seenFrom: documentId })} title={t('place.openFile', { name: nameOf(likely.path) })} className={cn('hover:text-foreground rounded-inline mt-2 [overflow-wrap:anywhere] text-pretty tabular-nums underline-offset-2 hover:underline', FOCUS_RING)} data-attr="server-origin-likely" data-testid="server-origin-likely">
                   {origin && nameOf(likely.path).toLowerCase() !== nameOf(origin.path).toLowerCase()
                     ? t('origin.nextIndex', { name: nameOf(likely.path), modified: day(likely.modified) })
                     : t('origin.likely', { folder: nameOf(folderOf(likely.path)), modified: day(likely.modified) })}
@@ -94,13 +104,13 @@ export function ServerOriginSection({ origin, standing, away, alike = [], linked
         )}
         {shownAlike.length > 0 && (
           <div className="flex flex-col items-start gap-1.5 p-3" data-testid="server-origin-alike">
-            <p className="font-medium text-pretty">{t(shownAlike[0].newer ? 'origin.alikeNewer' : 'origin.alike')}</p>
+            <p className="font-medium text-pretty">{t(alikeWords())}</p>
             {shownAlike.map(({ path, modified }) => (
-              <Link key={path} href={serverHref(projectId, path)} title={path} className={cn('text-muted-foreground hover:text-foreground rounded-inline [overflow-wrap:anywhere] tabular-nums underline-offset-2 hover:underline', FOCUS_RING)} data-attr="server-origin-alike">
+              <Link key={path} href={serverHref(projectId, path, { seenFrom: documentId })} title={path} className={cn('text-muted-foreground hover:text-foreground rounded-inline [overflow-wrap:anywhere] tabular-nums underline-offset-2 hover:underline', FOCUS_RING)} data-attr="server-origin-alike">
                 {t('origin.alikeFile', { name: nameOf(path), modified: day(modified) })}
               </Link>
             ))}
-            {shownAlike[0].newer && mayTake && (
+            {mayTakeAlike && mayTake && (
               <BusyButton type="button" size="sm" variant="secondary" className="mt-1" busy={taking} busyLabel={t('origin.taking')} onClick={() => void take(shownAlike[0].path)} data-attr="server-origin-take" data-testid="server-origin-take">
                 {t('origin.takeLikely')}
               </BusyButton>

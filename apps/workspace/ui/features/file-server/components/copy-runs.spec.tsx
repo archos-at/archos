@@ -14,6 +14,7 @@ import type { KeepRunView } from '@/lib/file-server/keep-runs/types'
 import type { KeptFile } from '@/lib/file-server/wire'
 import { copyRun } from '../fixtures'
 import { copyRunsOf, forgetCopyRuns } from '../lib/copy-runs'
+import { hasFailed } from '../lib/keeping'
 import { CopyRuns } from './copy-runs'
 
 const PROJECT = 'lindengasse'
@@ -68,6 +69,15 @@ describe('a copy of many files', () => {
     await userEvent.click(within(line).getByRole('button', { name: 'Copy the remaining 183' }))
     expect(api.continueKeepRun).toHaveBeenCalledExactlyOnceWith(PROJECT, 'copy-run', {})
     expect(line).toHaveAttribute('data-status', 'copying')
+  })
+
+  it('says calmly which files a project does not take, and warns only of a real failure', async () => {
+    const left = (name: string, problem = 'file_type'): KeptFile => kept(0, { name, path: `/server/L/${name}`, status: 'failed', documentId: null, problem })
+    const line = await shows(copyRun({ status: 'copied', total: 4, done: 4, files: [...SOME, left('plot.log'), left('S-1.bak')] }))
+    expect(line).toHaveTextContent('2 copies are now in the project. 2 stay on the server only: projects do not take files like these (.bak, .log).')
+    expect(line.querySelector('.text-warning')).toBeNull()
+    expect(hasFailed([left('plot.log')])).toBe(false)
+    expect(hasFailed([left('plot.log'), left('S-2.pdf', 'internal')])).toBe(true)
   })
 
   it('settles the names the project already has', async () => {

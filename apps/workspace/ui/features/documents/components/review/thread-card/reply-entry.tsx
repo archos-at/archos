@@ -15,6 +15,7 @@ import type { DocumentReview } from '../../../hooks/use-document-review'
 import { agentAskingIn, takenUpByAgent } from '../../../lib/reply-taken-up'
 import { Composer, type ComposerSend } from '../composer'
 import { useFocusBackOnClose } from '../focus-return'
+import { useEditEscape } from '../use-edit-escape'
 import { MessagePhotos } from '../photos/message-photos'
 import { Message } from './message'
 import { markRef } from '../../../lib/mark-ref'
@@ -32,6 +33,7 @@ export function ReplyEntry({
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const [editing, setEditing] = useState(false)
+  const editEscape = useEditEscape(() => setEditing(false))
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   const mayChange =
@@ -72,8 +74,9 @@ export function ReplyEntry({
           initialMentions={reply.mentions}
           describeFailure={(error) => failureOf(error) ?? t('review.saveFailed')}
           onSubmit={save}
-          onEscape={() => setEditing(false)}
+          onEscape={editEscape.onEscape}
         />
+        {editEscape.question}
         <div className="flex items-center gap-2">
           <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setEditing(false)}>
             {t('review.editCancel')}
@@ -87,7 +90,7 @@ export function ReplyEntry({
   }
 
   const actions: ActionMenuEntry[] = [
-    { type: 'item', id: 'edit', label: t('review.edit'), icon: Pencil, onSelect: () => setEditing(true) },
+    { type: 'item', id: 'edit', label: t('review.edit'), icon: Pencil, movesFocus: true, onSelect: () => setEditing(true) },
     {
       type: 'item',
       id: 'delete',

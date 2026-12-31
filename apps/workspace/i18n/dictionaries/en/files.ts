@@ -982,6 +982,8 @@ export const files = {
   },
   list: {
     indexNamed: 'Index {index}',
+    indexDated: 'Index {index} of {date}',
+    planDated: 'As of {date}',
     inPage: 'In “{title}”',
     columns: {
       index: 'Index',

@@ -15,6 +15,7 @@ import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { formatAbsoluteTime } from '@/lib/format'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import { newerSinceRun } from '../lib/grounding-diff'
+import { lastGroundedRunOf, lastRunOf } from '../lib/last-run'
 import { hadItsTurn } from '../lib/one-off'
 import { orderTasks } from '../lib/task-order'
 import { taskThreadHref } from '../lib/task-view'
@@ -24,12 +25,10 @@ import { useWhenLine } from './use-when-line'
 interface TaskBoardProps {
   projectId: string
   tasks: readonly TaskView[]
-  lastRunOf: (taskId: string) => TaskRunView | null
   loading: boolean
   failed?: boolean
   onRetry?: () => void
   mayManage: (task: TaskView) => boolean
-  groundedRunOf?: (taskId: string) => TaskRunView | null
   startingIds?: ReadonlySet<string>
   onSelect: (task: TaskView) => void
   onRun: (task: TaskView) => void
@@ -57,12 +56,10 @@ export function TaskBoardSkeleton(): JSX.Element {
 export function TaskBoard({
   projectId,
   tasks,
-  lastRunOf,
   loading,
   failed,
   onRetry,
   mayManage,
-  groundedRunOf = lastRunOf,
   startingIds,
   onSelect,
   onRun,
@@ -97,8 +94,8 @@ export function TaskBoard({
                 key={task.id}
                 projectId={projectId}
                 task={task}
-                lastRun={lastRunOf(task.id)}
-                groundedRun={groundedRunOf(task.id)}
+                lastRun={lastRunOf(task)}
+                groundedRun={lastGroundedRunOf(task)}
                 starting={startingIds?.has(task.id) ?? false}
                 manage={mayManage(task)}
                 onSelect={onSelect}

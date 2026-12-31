@@ -30,7 +30,7 @@ import { findProjectInOrg } from '@/lib/projects/repository'
 import { countActiveRunsInProject } from '@/lib/tasks/repository'
 import { buildConversationRunBlock } from '@/lib/tasks/run-chat'
 import { isConnectorsEnabled, isFileServerEnabled } from '@/lib/authz/feature-flags'
-import { linkedFolders } from '@/lib/file-server/service'
+import { serverInProject } from '@/lib/file-server/service'
 import { connectorsForTurn } from '@/lib/connectors/turn-facts'
 import { officeConventionsForTurn } from '@/lib/office-conventions/service'
 import { baseKnowledgeForTurn, type TurnKnowledge } from '@/lib/base-knowledge/office/service'
@@ -93,7 +93,7 @@ async function loadWorkspaceBlock(
 ): Promise<string> {
   const { organizationId, projectId, conversationId, userId } = context
   const ownChat = conversationId && decided.solo && kind === 'chat' && isConnectorsEnabled(session) ? conversationId : null
-  const [project, inboxWaiting, activeRuns, proposals, officeConventions, models, modelChanges, cadStanding, connectors, serverFolders] = await Promise.all([
+  const [project, inboxWaiting, activeRuns, proposals, officeConventions, models, modelChanges, cadStanding, connectors, officeServer] = await Promise.all([
     projectId ? advisory('load the project', () => findProjectInOrg(projectId, organizationId)) : Promise.resolve(null),
     advisory('count the inbox', async () => (await countInboxBadge(organizationId, userId, EVERY_INBOX_TYPE)).pending),
     projectId
@@ -116,7 +116,7 @@ async function loadWorkspaceBlock(
     ),
     ownChat ? advisory('list the connectors', () => connectorsForTurn(session, ownChat)) : Promise.resolve(null),
     projectId && decided.workspaceRead === 'all' && isFileServerEnabled(session)
-      ? advisory('list the folders on the office’s server', () => linkedFolders(session, projectId))
+      ? advisory('see what the project reaches of the office’s server', () => serverInProject(session, projectId))
       : Promise.resolve(null),
   ])
   const toldAsChange = new Set(modelChanges?.map(({ changeId }) => changeId))
@@ -128,7 +128,7 @@ async function loadWorkspaceBlock(
     inboxWaiting,
     activeRuns,
     connectors,
-    serverFolders,
+    officeServer,
     proposals: (proposals ?? [])
       .slice(0, MAX_WORKSPACE_PROPOSALS)
       .filter((row) => !toldAsChange.has(appliedModelChangeOf(row.kind, row.payload) ?? ''))

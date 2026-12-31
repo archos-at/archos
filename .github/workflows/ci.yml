@@ -683,7 +683,7 @@ jobs:
         if: failure()
         run: for log in "$LOCAL_STACK_DIR"/logs/*.log; do echo "::group::$log"; tail -n 150 "$log"; echo "::endgroup::"; done
       - name: Stop the stack
-        if: always()
+        if: ${{ !cancelled() }}
         run: task local:down
 
   site:

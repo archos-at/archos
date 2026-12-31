@@ -17,7 +17,7 @@ it.each([true, false])('says nothing about the next document that was said about
     return Response.json({ serverOrigin: originOf(id), serverLinked: id === 'first' || linked })
   })
   const onTaken = vi.fn()
-  const { result, rerender } = renderHook(({ id }) => useServerOrigin('project', id, onTaken), { initialProps: { id: 'first' } })
+  const { result, rerender } = renderHook(({ id }) => useServerOrigin('project', { id, filename: `${id}.pdf` }, onTaken), { initialProps: { id: 'first' } })
   await waitFor(() => expect(result.current?.standing?.state).toBe('same'))
   rerender({ id: 'next' })
   expect(result.current).toBeUndefined()
@@ -29,7 +29,7 @@ it('asks nothing in an office that has no server of its own to link', () => {
   const asked = vi.fn()
   vi.stubGlobal('fetch', asked)
   const wrapper = ({ children }: { children: ReactNode }) => <OfficeServerReach open={false}>{children}</OfficeServerReach>
-  const { result } = renderHook(() => useServerOrigin('project', 'first', vi.fn()), { wrapper })
+  const { result } = renderHook(() => useServerOrigin('project', { id: 'first', filename: 'first.pdf' }, vi.fn()), { wrapper })
   expect(result.current).toBeNull()
   expect(asked).not.toHaveBeenCalled()
 })

@@ -993,6 +993,8 @@ export const files: typeof en.files = {
   },
   list: {
     indexNamed: 'Index {index}',
+    indexDated: 'Index {index} vom {date}',
+    planDated: 'Stand {date}',
     inPage: 'In „{title}“',
     columns: {
       index: 'Index',

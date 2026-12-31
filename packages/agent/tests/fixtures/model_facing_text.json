@@ -10772,12 +10772,12 @@
               "additionalProperties": false,
               "properties": {
                 "not_read": {
-                  "description": "One line, in the answer's language and in plain words: the document, list or place the statement depends on that was not read; 'none' when everything it depends on was.",
+                  "description": "One line, in the answer's language and in plain words: the document, list or place the statement depends on that was not read; the English word 'none', in every language, when everything it depends on was.",
                   "title": "Not Read",
                   "type": "string"
                 },
                 "read_in": {
-                  "description": "The operation of each record and the label of each passage that was read for it, copied exactly; empty when none was.",
+                  "description": "The operation of each record, the label of each passage and the file and page of each page looked at that was read for it, copied exactly; empty when none was.",
                   "items": {
                     "type": "string"
                   },
@@ -10788,12 +10788,23 @@
                   "description": "The statement as the answer words it, shortened to one line.",
                   "title": "Statement",
                   "type": "string"
+                },
+                "verdict": {
+                  "description": "covered: what was read bears the statement out. workspace_state: turn_context itself states it about the workspace, such as which server folders are linked. not_covered: something it depends on was not read, and not_read names it.",
+                  "enum": [
+                    "covered",
+                    "workspace_state",
+                    "not_covered"
+                  ],
+                  "title": "Verdict",
+                  "type": "string"
                 }
               },
               "required": [
                 "statement",
                 "read_in",
-                "not_read"
+                "not_read",
+                "verdict"
               ],
               "title": "_Absence",
               "type": "object"

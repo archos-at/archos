@@ -75,6 +75,9 @@ export interface TaskView {
   dueAt: string | null
   nextRunAt: string | null
   lastRunAt: string | null
+  lastRun?: TaskRunView | null
+  /** Sent only where the last run kept no basis: the newest run that did. */
+  lastGroundedRun?: TaskRunView | null
   createdBy: string
   createdAt: string
   updatedAt: string

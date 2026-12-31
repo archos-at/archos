@@ -53,7 +53,7 @@ describe.skipIf(!url)('taking a due occurrence against Postgres', () => {
   }
 
   const advance = (id: string, dueAt: Date, nextRunAt: Date | null = NEXT) =>
-    inTenant(() => repo.advanceDueDefinition(id, ORG, dueAt, () => ({ nextRunAt, enabled: true, fire: true })))
+    inTenant(() => repo.advanceDueDefinition(id, ORG, dueAt, () => ({ nextRunAt, enabled: true, fire: true }), () => ({ runId: crypto.randomUUID(), dueAt: dueAt.toISOString(), takenAt: dueAt.toISOString() })))
 
   beforeAll(async () => {
     vi.stubEnv('APP_DATABASE_URL', url)
@@ -112,6 +112,25 @@ describe.skipIf(!url)('taking a due occurrence against Postgres', () => {
 
     expect(await advance(moved, DUE)).toBeNull()
     expect(await advance(paused, DUE)).toBeNull()
+  })
+
+  it.each([
+    ['a schedule, before its next turn', 'schedule', NEXT],
+    ['a one-off, which has none', 'once', null],
+  ] as const)('lets %s wait, unless it was paused or moved meanwhile', async (_what, trigger, next) => {
+    const until = new Date('2026-01-05T08:01:00.000Z')
+    const taken = async () => (await advance(await insertDefinition(trigger, DUE), DUE, next))!.definition
+    const postpone = (definition: Awaited<ReturnType<typeof taken>>) => inTenant(() => repo.postponeDefinition(definition, until))
+
+    expect((await postpone(await taken()))?.nextRunAt?.toISOString()).toBe(until.toISOString())
+
+    const paused = await taken()
+    await inTenant(() => db.execute(sql`UPDATE task_definitions SET enabled = false WHERE id = ${paused.id}::uuid`))
+    expect(await postpone(paused)).toBeNull()
+
+    const moved = await taken()
+    await inTenant(() => db.execute(sql`UPDATE task_definitions SET next_run_at = '2026-02-01T08:00:00Z' WHERE id = ${moved.id}::uuid`))
+    expect(await postpone(moved)).toBeNull()
   })
 
   it('finds an overdue row across organizations, and records the scheduled run it is given', async () => {

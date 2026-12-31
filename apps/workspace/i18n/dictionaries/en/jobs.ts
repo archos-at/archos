@@ -103,7 +103,7 @@ export const jobs = {
     back: 'Back',
     cancel: 'Cancel',
     create: 'Create automation',
-    save: 'Save automation',
+    save: 'Save',
     saving: 'Saving…',
 
     nameLabel: 'Name',

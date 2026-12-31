@@ -73,6 +73,8 @@ export interface KeepPlan {
   files: number
   bytes: number
   alreadyThere: number
+  /** Files of a kind no project takes, such as a plot log: they stay on the server. */
+  notTaken: number
   unopened: number
   complete: boolean
   most: number

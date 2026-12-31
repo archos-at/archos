@@ -271,6 +271,15 @@ export interface LinkedFolders {
 
 export interface FolderRequest {
   asked: boolean
+  askedOf: string[]
+}
+
+export type MissingFolder = 'may_link' | 'may_ask' | 'asked'
+
+export interface ServerInProject {
+  folders: LinkedFolder[]
+  missing: MissingFolder | null
+  mayLink: boolean
 }
 
 export interface ProjectFolders extends LinkedFolders {
@@ -388,7 +397,8 @@ export interface OriginNow {
   origin: ServerOrigin | null
   standing: ServerStanding | null
   away?: true
-  alike?: { path: string; modified: string; newer: boolean }[]
+  sawEveryAlike?: true
+  alike?: { path: string; modified: string; newer: boolean; perhapsNewer?: true; differs: boolean }[]
 }
 
 export interface OfficeServerHit {

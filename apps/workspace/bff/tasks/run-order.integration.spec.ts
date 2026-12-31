@@ -88,6 +88,21 @@ describe.skipIf(!url)('the runs of one automation against Postgres', () => {
     expect(await inTenant(() => repo.hasRunInProgress(other, ORG))).toBe(false)
   })
 
+  it('answers the last run of each automation, or the last one that kept a basis, and no other organization’s', async () => {
+    const [often, once, never] = [await automation(), await automation(), await automation()]
+    const based = await run(often, 'succeeded', '2026-12-01T07:00:00Z')
+    await inTenant(() => db.execute(sql`UPDATE task_runs SET plan = plan || '{"groundingSnapshot":{"documents":[],"guidelines":[]}}'::jsonb WHERE id = ${based}::uuid`))
+    await run(often, 'failed', '2026-12-02T07:00:00Z')
+    const skipped = await run(often, 'skipped', '2026-12-03T07:00:00Z')
+    const only = await run(once, 'failed', '2026-10-01T07:00:00Z')
+    const last = async (options = {}, organizationId = ORG) =>
+      (await inTenant(() => repo.listLastRuns(organizationId, [often, once, never], options), organizationId)).map(({ id }) => id).sort()
+
+    expect(await last()).toEqual([skipped, only].sort())
+    expect(await last({ grounded: true })).toEqual([based])
+    expect(await last({}, OTHER)).toEqual([])
+  })
+
   it('a missed start is told once, by the schedule alone, until a run succeeds', async () => {
     const id = await automation()
     const owner = `user_told_${STAMP}`
