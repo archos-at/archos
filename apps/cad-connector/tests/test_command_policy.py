@@ -6,18 +6,17 @@ from collections.abc import AsyncIterator, Iterator, Mapping
 import pytest
 import pytest_asyncio
 
-from cad_connector.command_policy import Command, Policy, command_policy, schema_hash
+from cad_connector.command_policy import Command, Policy, command_policy, policy_under, schema_hash
 from cad_connector.official_server import OfficialServer, start_official_server
-from cad_connector.step_schema import resolved, withholding
+from cad_connector.step_schema import requiring, resolved, withholding
 from cad_connector.wire import CallFailed
-from cad_simulator.schema_check import DEFINITIONS
+from cad_simulator.schema_check import DEFINITIONS, SCHEMA_PINS, TAPIR_VERSION, available_since, input_schema
 
 CATALOGUE = """
 import json, sys
 import tapir_archicad_mcp.server
-from tapir_archicad_mcp.tools.tool_registry import TOOL_CALLABLE_REGISTRY, TOOL_DISCOVERY_CATALOG
-rows = {name: [one["title"], one["description"], TOOL_CALLABLE_REGISTRY[name].pagination_field,
-               ".official." in TOOL_CALLABLE_REGISTRY[name].callable.__module__]
+from tapir_archicad_mcp.tools.tool_registry import COMMAND_REGISTRY, TOOL_DISCOVERY_CATALOG
+rows = {name: [one["title"], one["description"], (COMMAND_REGISTRY[name].identity or [""])[0] == "official"]
         for name, one in TOOL_DISCOVERY_CATALOG.items()}
 json.dump(rows, sys.stdout)
 """
@@ -43,6 +42,7 @@ PLACES_IN_THE_PROJECT = {
     "ifc_set_ifc_classification_references_of_elements elementIFCClassificationReferences.referencedSource.location",
     "project_get_hotlinks sourceLocation",
 }
+OLDER_TAPIR = [one for one in SCHEMA_PINS if one != TAPIR_VERSION]
 REPLACES = re.compile(r"^overwrite", re.IGNORECASE)
 
 
@@ -242,3 +242,71 @@ def test_the_view_image_is_offered_on_every_archicad_and_stood_in_for_where_tapi
     offered = [version for version in range(25, 31) if policy.why_not_offered(look.name, version) is None]
     assert offered == [25, 26, 27, 28, 29, 30]
     assert [version for version in range(25, 31) if policy.stands_in(look, version)] == [25, 26, 27, 28, 29]
+
+
+def of_tapir(version: str) -> list[Command]:
+    offered = [one for one in policy_under(version).commands.values() if one.access != "refused" and not one.official]
+    return [one for one in offered if one.name != "elements_query"]
+
+
+@pytest.mark.parametrize("tapir", SCHEMA_PINS)
+def test_a_command_is_offered_only_where_the_installed_tapir_has_it(tapir):
+    offered = {one.title: one for one in of_tapir(tapir)}
+    had = {title: available_since(title, tapir) for title in offered}
+    assert {title for title, one in offered.items() if one.needs_tapir} == {
+        one for one, since in had.items() if not since
+    }
+    early = {title: one.since for title, one in offered.items() if had[title] and one.since < had[title]}
+    assert early == {}
+
+
+@pytest.mark.parametrize("tapir", OLDER_TAPIR)
+@pytest.mark.asyncio(loop_scope="module")
+async def test_an_older_tapir_is_offered_only_what_it_takes(server, tapir):
+    """An older Tapir would ignore a field it does not know, a dry run above all, and change the model."""
+
+    async def untaken(command: Command) -> list[str]:
+        answer = await server.call_tool("archicad_get_command_schema", {"command_name": command.name})
+        whole = requiring(withholding(answer.content["input_schema"], command.withheld), command.needs)
+        offered = shape_of(whole["properties"].get("params", {}), whole.get("$defs", {}))
+        assert not filled_in_though_withheld(answer.content["input_schema"], command)
+        published = input_schema(command.title, tapir)
+        return [f"{command.name} {one}" for one in untold(offered, shape_of(published, published["$defs"]))]
+
+    found = await asyncio.gather(*(untaken(one) for one in of_tapir(tapir) if not one.needs_tapir))
+    assert [one for some in found for one in some] == []
+
+
+def shape_of(schema: Mapping, definitions: Mapping) -> dict[str, tuple[set, set]]:
+    """The choices of each field, and the fields that are always sent with it: the server fills in a default."""
+    found: dict[str, tuple[set, set]] = {}
+    for path, kind in fields_of(schema, definitions):
+        choices, required = found.setdefault(path, (set(), set()))
+        choices.update(kind.get("enum", ()))
+        filled = [name for name, one in kind.get("properties", {}).items() if one.get("default") is not None]
+        required.update(kind.get("required", ()), filled)
+    return found
+
+
+def filled_in_though_withheld(schema: Mapping, command: Command) -> list[str]:
+    kinds = {kind: schema["$defs"][kind].get("properties", {}) for kind in command.withheld}
+    given = [(kind, name) for kind, names in command.withheld.items() for name in names if name in kinds[kind]]
+    return [f"{kind}.{name}" for kind, name in given if kinds[kind][name].get("default") is not None]
+
+
+def untold(offered: Mapping, taken: Mapping) -> Iterator[str]:
+    for path, (choices, required) in offered.items():
+        if path not in taken:
+            yield f"{path}: not taken"
+            continue
+        if taken[path][0] and choices - taken[path][0]:
+            yield f"{path}: choices {sorted(choices - taken[path][0])}"
+        if taken[path][1] - required:
+            yield f"{path}: requires {sorted(taken[path][1] - required)}"
+
+
+def test_a_command_the_installed_tapir_lacks_names_the_one_that_has_it():
+    with pytest.raises(CallFailed, match="needs Tapir 3.2.0 or later; Tapir 3.1.0 is installed"):
+        policy_under("3.1.0").allowed("elements_create_wall_ends", ("change",), 30)
+    for tapir in ("3.2.0", "3.2.1", "3.10.0"):
+        assert policy_under(tapir).allowed("elements_create_wall_ends", ("change",), 30)

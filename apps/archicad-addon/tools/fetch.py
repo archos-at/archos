@@ -70,9 +70,10 @@ def tapir_schema_folder(version: str) -> Path:
 
 
 def fetch_tapir_schemas(pins: dict) -> None:
-    version = pins["tapir"]["version"]
-    for name, sha256 in pins["tapir"]["schemaSha256"].items():
-        download(TAPIR_SCHEMA_URL.format(version=version, name=name), sha256, tapir_schema_folder(version) / name)
+    pin = pins["tapir"]
+    for version, files in {pin["version"]: pin["schemaSha256"], **pin["olderSchemaSha256"]}.items():
+        for name, sha256 in files.items():
+            download(TAPIR_SCHEMA_URL.format(version=version, name=name), sha256, tapir_schema_folder(version) / name)
 
 
 def main() -> None:

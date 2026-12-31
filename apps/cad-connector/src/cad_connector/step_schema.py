@@ -1,6 +1,6 @@
 import difflib
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 
 GUID = re.compile(r"^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")
@@ -29,7 +29,15 @@ def holds_reference(value: Any) -> bool:
 
 def params_of(schema: Mapping) -> Mapping:
     """The parameters a command takes, by name."""
-    return resolved(schema.get("properties", {}).get("params", {}), schema.get("$defs", {})).get("properties", {})
+    params = resolved(schema.get("properties", {}).get("params", {}), schema.get("$defs", {}))
+    return {name: one for name, one in params.get("properties", {}).items() if one.get("not") != {}}
+
+
+def requiring(schema: dict, fields: Mapping[str, Sequence[str]]) -> dict:
+    kinds = schema.get("$defs", {})
+    required = {kind: [*kinds[kind].get("required", ()), *names] for kind, names in fields.items()}
+    told = {kind: kinds[kind] | {"required": names} for kind, names in required.items()}
+    return schema | {"$defs": kinds | told} if fields else schema
 
 
 def withholding(schema: dict, fields: Mapping[str, Mapping[str, str]]) -> dict:

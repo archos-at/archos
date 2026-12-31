@@ -37,7 +37,7 @@ class ObjectSettings:
             "parameterNames": sorted({one["name"] for settings in told.values() for one in settings}),
             "includePossibleValues": False,
         }
-        answer = await instance.archicad.everything(READ, asked, "gdlParametersOfElements")
+        answer = await instance.archicad.call(READ, asked)
         listed = zip(told, answer["gdlParametersOfElements"], strict=True)
         return cls({guid: _titles(found.get("parameters", ())) for guid, found in listed}, attributes)
 

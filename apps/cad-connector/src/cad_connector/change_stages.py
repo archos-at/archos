@@ -18,6 +18,7 @@ SPARE_SECONDS = 2.0
 OUTCOME_UNKNOWN = "The change was sent to Archicad, but no answer came back. Look at the model or its undo list."
 NO_REHEARSAL = "Archicad cannot rehearse this command."
 RESTS_ON = "It uses what step {} makes, which Archicad cannot rehearse."
+UNPROVEN = "Archicad checked the elements. Whether it accepts the new ones shows only when it makes them."
 ONLY_AFTER = "Archicad refuses it in the rehearsal, where step {} has not run: {}"
 NOT_TRIED = "This was not carried out."
 TOO_LATE = "Too little time was left."
@@ -124,7 +125,7 @@ def _why_not(step: PlannedStep, left_out: Mapping[int, str]) -> str | None:
 
 async def _check_dry(instance: Instance, plan: Plan, step: PlannedStep, tried: Tried, remaining: Remaining) -> None:
     try:
-        found = await instance.archicad.send(step.command, step.as_dry_run, None, remaining())
+        found = await instance.archicad.send(step.command, step.as_dry_run, remaining())
     except NoAnswer as error:
         raise CallFailed("timeout", "Archicad did not finish the rehearsal in time.") from error
     answer = dict(found.content)
@@ -136,8 +137,11 @@ async def _check_dry(instance: Instance, plan: Plan, step: PlannedStep, tried: T
             raise _refused(plan, refusals)
         tried.left_out[step.number] = ONLY_AFTER.format(max(before) + 1, refusals[0].message)
         return
-    tried.left_out.pop(step.number, None)
     tried.checked[step.number] = answer
+    if step.recreates:
+        tried.left_out[step.number] = UNPROVEN
+    else:
+        tried.left_out.pop(step.number, None)
 
 
 async def run_steps(
@@ -221,7 +225,7 @@ async def run_stage(
         if step.command == UPDATE_ZONES:
             answer = await update_named_rooms(instance, params or {}, remaining)
         else:
-            answer = dict((await instance.archicad.send(step.command, params, None, remaining())).content)
+            answer = dict((await instance.archicad.send(step.command, params, remaining())).content)
     ran.alone += 1
     ran.answers[step.number] = answer
     ran.refused += _refusals(step, ran.answers[step.number])
@@ -240,7 +244,7 @@ async def _batch(
     commands = [*_together(steps, before), *([last.command] if last else [])]
     asked = {"commands": commands, "undoName": name} | ({DRY_RUN: True} if dry else {})
     try:
-        answer = dict((await instance.archicad.send(EXECUTE, asked, None, remaining())).content)
+        answer = dict((await instance.archicad.send(EXECUTE, asked, remaining())).content)
     except NoAnswer as error:
         if dry:
             raise CallFailed("timeout", "Archicad did not finish the rehearsal in time.") from error

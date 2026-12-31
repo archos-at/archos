@@ -90,6 +90,11 @@ stops it with an error, and none given means that something stays. Enter
    `python3 ../archicad-addon/tools/fetch.py tapir-schemas` names when they differ.
 3. `uv run pytest tests/test_command_policy.py` names each new, removed and changed
    command. Review it, then enter its access and the hash the test prints.
+4. The installers keep a Tapir that is already there, so keep the pins of the last one
+   in `olderSchemaSha256`. `before_tapir` in `command_policy.json` says what a command
+   was before a version of Tapir: `missing`, its first Archicad (`since`), the fields it
+   `lacks` and those it `needs`. `tests/test_command_policy.py` compares it with the
+   older schemas, and `tests/test_older_tapir_end_to_end.py` runs against them.
 
 Nothing that writes the model, a file, the undo history, the person's view or
 Teamwork may be `read`, and nothing that takes a path or a script: a read runs

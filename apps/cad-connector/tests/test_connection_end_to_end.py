@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from cad_simulator.building import FIRST_DOOR
+from cad_simulator.schema_check import TAPIR_VERSION
 from change_requests import RATED, change, fire_of, rehearsed, setting
 from fake_workspace import CODE, OFFICE, TOKEN
 from running_connector import RunningConnector, run_cli
@@ -32,7 +33,7 @@ def test_a_sync_reports_the_open_project(office):
     office.workspace.wait_for(lambda request: request.instances and request.instances[0].model_revision)
     seen = office.workspace.instance()
     assert (seen.project_name, seen.project_kind) == ("Wohnhaus Lindengasse", "solo")
-    assert (seen.archicad_version, seen.tapir_version, seen.warning) == ("30", "3.1.0", None)
+    assert (seen.archicad_version, seen.tapir_version, seen.warning) == ("30", TAPIR_VERSION, None)
     assert len(seen.project_key) == 64
     assert (seen.selection.count, seen.selection.guids) == (0, [])
 

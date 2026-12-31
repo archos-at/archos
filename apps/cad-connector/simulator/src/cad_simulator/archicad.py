@@ -7,7 +7,7 @@ from cad_simulator.attributes import PLINTH, PROFILE_SIZE
 from cad_simulator.building import Element, apartment_building
 from cad_simulator.layer_states import shown_layers
 from cad_simulator.layouts import Layout, layout_book
-from cad_simulator.schema_check import TAPIR_VERSION
+from cad_simulator.schema_check import TAPIR_VERSION, pinned
 
 FIRST_VERSION, LAST_VERSION = 25, 30
 FLOOR_PLAN = "D5D16DD4-093F-4674-895D-410D634D8C7E"
@@ -147,6 +147,10 @@ class Archicad:
         if found.window not in (FLOOR_PLAN_WINDOW, self.window):
             raise CommandError("The element is in another database than the current one. Activate its window first.")
         return found
+
+    @property
+    def schemas(self) -> str:
+        return pinned(self.tapir_version)
 
     @property
     def plan_area(self) -> dict[str, float] | None:

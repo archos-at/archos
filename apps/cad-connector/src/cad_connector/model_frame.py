@@ -47,7 +47,7 @@ async def _on_hidden_layers(archicad: ArchicadPort, guids: Sequence[str]) -> lis
     for some in batched(guids, ELEMENTS_AT_ONCE):
         asked = {"elements": as_elements(some), "filters": ["IsVisibleByLayer"]}
         try:
-            answer = await archicad.everything("elements_filter_elements", asked, "elements")
+            answer = await archicad.call("elements_filter_elements", asked)
         except CallFailed as error:
             if error.code != "refused":
                 raise
@@ -60,7 +60,7 @@ async def read_surfaces(archicad: ArchicadPort, guids: Iterable[str]) -> dict[st
     found: dict[str, dict] = {}
     for some in batched(sorted(guids), SURFACES_AT_ONCE):
         asked = {"attributeIds": [{"attributeId": {"guid": one}} for one in some]}
-        answer = await archicad.everything("attributes_get_surfaces", asked, "surfaces")
+        answer = await archicad.call("attributes_get_surfaces", asked)
         found |= _shown(some, answer["surfaces"])
     return found
 
