@@ -839,7 +839,12 @@ jobs:
       matrix:
         include:
           - packages: browser-renderer
+          - packages: code-runner skills
+            shard: skills
+          - packages: code-runner looks
+            shard: looks
           - packages: code-runner, document-design
+            shard: rest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -855,10 +860,10 @@ jobs:
         if: matrix.packages == 'browser-renderer'
         run: task browser:test
       - name: code-runner (workerd isolate suite)
-        if: matrix.packages != 'browser-renderer'
-        run: task runner:test
+        if: matrix.shard
+        run: task runner:test SHARD=${{ matrix.shard }}
       - name: document-design (the compiler against the runner's libraries and Typst)
-        if: matrix.packages != 'browser-renderer'
+        if: matrix.shard == 'rest'
         run: task pkg:test:document-design
 
   files-lint:

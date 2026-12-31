@@ -97,6 +97,7 @@ backend:
   - 'apps/archicad-addon/addon.json'
   - 'apps/cad-connector/pyproject.toml'
   - 'apps/code-runner/README.md'
+  - 'apps/code-runner/test/skill-scripts.test.mjs'
   - 'apps/file-server/package.json'
   - 'apps/file-server/src/config/identity.json'
   - 'apps/files/openapi.json'
@@ -216,6 +217,7 @@ backend:
   - 'ci/checks/check_spec_source_reads.py'
   - 'ci/checks/declaration_inputs.py'
   - 'ci/checks/validate_skills.py'
+  - 'ci/code_runner_shard.sh'
   - 'ci/comment_baseline.json'
   - 'ci/english_names_baseline_py.json'
   - 'ci/image_inputs.py'
@@ -410,6 +412,7 @@ packages:
   # and Typst (task pkg:test:document-design).
   - 'packages/document-design/**'
   - 'ci/hatchet_engine.sh'
+  - 'ci/code_runner_shard.sh'
   - 'apps/code-runner/**'
   - 'apps/browser-renderer/**'
   - 'Taskfile.yml'
