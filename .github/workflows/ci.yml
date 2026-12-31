@@ -130,6 +130,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           TESTED: ${{ steps.owed.outputs.tested }}
           BASE: ${{ github.event.pull_request.base.sha || steps.green.outputs.sha }}
+          CI_RUNNER: ${{ vars.CI_RUNNER }}
         run: python3 ci/pr_selection.py "$BASE"
 
       - name: Image pins this change adds
