@@ -25,6 +25,7 @@ import { resourceAssignments } from '@/lib/db/schema/resource-assignments'
 import { reviewGuestLinks } from '@/lib/db/schema/review-guest-links'
 import { reviewMeetingRecords, reviewMeetings, reviewMinutes } from '@/lib/db/schema/review-meetings'
 import { withTenant } from '@/lib/db/tenant-context'
+import { documentVisibleTo, SCREENED_ONLY } from '@/lib/documents/visibility'
 import { personFactKey } from '@/lib/documents/person-facts'
 import type { DocumentListRow } from '@/lib/documents/repository'
 import { RECOGNISED } from './kept-repository'
@@ -73,7 +74,7 @@ const asCopied = (organizationId: string, ids: readonly string[], serverId: stri
       and(
         eq(documents.organizationId, organizationId),
         inArray(documents.id, [...ids]),
-        ne(documents.status, 'quarantined'),
+        documentVisibleTo(SCREENED_ONLY),
         isNull(sql`${documents.metadata} -> ${personFactKey.tags}::text`),
         isNull(sql`${documents.metadata} -> ${personFactKey.topics}::text`),
         exists(versionsOf().where(ofThisDocument)),
