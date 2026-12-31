@@ -2868,6 +2868,10 @@
     "de": "Ein Standard, den Sie entfernen, oder eine neue Ausgabe, die Sie hinzufügen, wird sofort in den Quellen eines geöffneten Chats berücksichtigt."
   },
   {
+    "en": "A stopped run is called \"Stopped\" on the automation's page and in its chat.",
+    "de": "Ein gestoppter Lauf wird auf der Automatisierungsseite und in ihrem Chat als „Gestoppt“ angezeigt."
+  },
+  {
     "en": "A subfolder can only narrow what its parent allows, and someone who may only read a folder sees it marked „Nur lesen“, without upload, rename, move or delete. Only a project admin who may edit a folder can change who may read or edit it.",
     "de": "Ein Unterordner kann nur einschränken, was sein übergeordneter Ordner erlaubt, und wer einen Ordner nur lesen darf, sieht ihn als „Nur lesen“ markiert, ohne Hochladen, Umbenennen, Verschieben oder Löschen. Nur ein Projekt-Admin, der einen Ordner bearbeiten darf, kann ändern, wer ihn lesen oder bearbeiten darf."
   },
@@ -3950,6 +3954,10 @@
   {
     "en": "An automation's page now shows its older runs too, beyond the last 20.",
     "de": "Auf der Seite einer Automation werden jetzt auch ältere Durchläufe angezeigt, nicht nur die letzten 20."
+  },
+  {
+    "en": "An automation's page shows within seconds that a run has started and when it is done.",
+    "de": "Die Seite einer Automatisierung zeigt innerhalb weniger Sekunden an, dass ein Durchlauf gestartet wurde und wann er abgeschlossen ist."
   },
   {
     "en": "An automation's schedule now reads as a sentence, such as Monday to Friday at 08:00, 12:00 and 16:00.",
@@ -7924,6 +7932,10 @@
     "de": "Auf dem Handy gleitet die Hervorhebung unter den unteren Tabs ebenso ruhig zu dem Tab, den Sie antippen."
   },
   {
+    "en": "On the phone, the menu of a run's chat leads to all runs of its automation.",
+    "de": "Auf dem Smartphone führt das Chat-Menü eines Runs zu allen Runs seiner Automatisierung."
+  },
+  {
     "en": "On the phone, the project overview now slides up smoothly over the menu when you tap Project before you have opened one. Closing it, or going back, returns you to the menu where you tapped.",
     "de": "Auf dem Smartphone gleitet die Projektübersicht jetzt flüssig über das Menü, wenn Sie auf „Projekt“ tippen, bevor Sie ein Projekt geöffnet haben. Wenn Sie die Übersicht schließen oder zurückgehen, kehren Sie zu dem Menü zurück, in dem Sie auf „Projekt“ getippt haben."
   },
@@ -8906,6 +8918,10 @@
   {
     "en": "Revision compare keeps statements about the whole page apart from single changes and scrolls to the marked change. A page number past the end no longer stays in the page box, and a link search that fails says so instead of finding nothing.",
     "de": "Der Revisionsvergleich trennt Aussagen zur gesamten Seite von einzelnen Änderungen und scrollt zur markierten Änderung. Eine Seitenzahl jenseits der letzten Seite bleibt nicht mehr im Seitenfeld stehen, und bei einer erfolglosen Linksuche wird dies angezeigt, statt einfach keine Ergebnisse zu finden."
+  },
+  {
+    "en": "Right after an automation is set up in a chat, ARCHOS no longer offers to set one up.",
+    "de": "Direkt nachdem eine Automation in einem Chat eingerichtet wurde, bietet ARCHOS nicht mehr an, eine weitere einzurichten."
   },
   {
     "en": "Right after an update, ARCHOS could answer that no edition of an OIB-Richtlinie bound in a Land on a past day, and leave a Land out, although the binding data held the edition. It now reads the binding data of the running version only.",
@@ -10246,6 +10262,10 @@
   {
     "en": "The chat now tells you before a usage budget runs out: at 80 and 95 percent, when the month's pace would use it up early, and once it is spent, with when it renews and who can raise it.",
     "de": "Der Chat informiert Sie jetzt, bevor Ihr Nutzungskontingent aufgebraucht ist: bei 80 und 95 Prozent, wenn es bei aktuellem Verbrauchstempo vor Monatsende erschöpft wäre, und nach dem Verbrauch – mit Angabe, wann es erneuert wird und wer es erhöhen kann."
+  },
+  {
+    "en": "The chat of a stopped run shows how long the run took. The time no longer keeps counting.",
+    "de": "Im Chat eines gestoppten Runs wird angezeigt, wie lange der Run gedauert hat. Die Zeit läuft nicht mehr weiter."
   },
   {
     "en": "The chat shows a step as failed only when its result is missing from the answer. A step that ARCHOS corrected itself no longer looks like an error.",
@@ -13966,6 +13986,10 @@
   {
     "en": "While the agent rereads what it already knows about your project, the status no longer says it is searching your documents. It names a search only when one runs.",
     "de": "Während der Agent erneut durchgeht, was er bereits über Ihr Projekt weiß, zeigt der Status nicht mehr an, dass er Ihre Dokumente durchsucht. Eine Suche wird nur angezeigt, wenn tatsächlich eine läuft."
+  },
+  {
+    "en": "While the chat of a run is open, the sidebar no longer marks \"New chat\" as the open page.",
+    "de": "Während der Chat eines Runs geöffnet ist, markiert die Seitenleiste „Neuer Chat“ nicht mehr als aktuelle Seite."
   },
   {
     "en": "While the model is cut, each component fades from the colour covering most of its surface, so a blue couch no longer turns white and a wooden door no longer turns dark from its handle.",
