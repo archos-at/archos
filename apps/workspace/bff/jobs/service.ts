@@ -36,6 +36,7 @@ import { announceScheduledRunNotStarted, decodeCursorParam, previousDecisionsBlo
 import type { TaskListQuery, TaskPage, TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import { encodeDocumentListCursor } from '@/lib/documents/list-cursor'
 import { briefBlock } from '@/lib/tasks/brief'
+import { lateStartBlock } from '@/lib/tasks/late-start'
 import { approverNames, checkedBrief } from '@/lib/tasks/brief-view'
 import { saveTaskAsTemplate } from '@/lib/task-templates/service'
 import { discardRunChat, openRunChat } from '@/lib/tasks/run-chat'
@@ -273,7 +274,7 @@ export async function runJobNow(
   await requireMaySeeSubject(session, projectId, definition, 'Task not found.')
   if (!definition.enabled) throw new ConflictError('This task is disabled.')
   const pinned = body.mode === 'exact' ? await pinnedBasis(definition, body.fromRunId) : undefined
-  const run = await fireJob(definition, 'manual', session.userId, pinned)
+  const run = await fireJob(definition, 'manual', session.userId, { pinned })
   const [view] = await toTaskRunViews(session, projectId, [run])
   return { run: view }
 }
@@ -373,7 +374,7 @@ async function fireForRequester(
   stored: TaskDefinition,
   trigger: TaskRunTrigger,
   actor: string,
-  pinned?: PinnedBasis,
+  { pinned, dueAt }: { pinned?: PinnedBasis; dueAt?: Date } = {},
 ): Promise<TaskRun> {
   const definition = await withFollowedPrompt(stored)
   const { organizationId, projectId } = definition
@@ -385,7 +386,7 @@ async function fireForRequester(
     const filesChosen = pinned?.filesChosen ?? (definition.plan.grounding?.documents.length ?? 0) > 0
     const decisions = await previousDecisionsBlock(definition)
     const fired = buildFirePrompt({ prompt: definition.plan.prompt, skillName: definition.plan.skill.name })
-    const instructions = [fired, briefBlock(definition.plan.brief), groundingBlock(basis, { newer: pinned?.newer, filesChosen }), decisions]
+    const instructions = [fired, lateStartBlock(dueAt), briefBlock(definition.plan.brief), groundingBlock(basis, { newer: pinned?.newer, filesChosen }), decisions]
       .filter(Boolean)
       .join(PROMPT_SEPARATOR)
     const room = AGENT_RUN_INPUT_MAX_CHARS - instructions.length - PROMPT_SEPARATOR.length
@@ -517,6 +518,7 @@ export async function requireFireableNow(definitionId: string, organizationId: s
 
 export async function fireScheduledJob(
   definition: TaskDefinition,
+  dueAt?: Date,
 ): Promise<{
   fired: boolean
   jobId?: string
@@ -558,7 +560,7 @@ export async function fireScheduledJob(
     })
     return { fired: false, reason: 'previous-running' }
   }
-  const run = await fireJob(definition, 'schedule', 'scheduler')
+  const run = await fireJob(definition, 'schedule', 'scheduler', { dueAt })
   if (isActiveTaskRunStatus(run.status)) {
     captureServer({
       event: 'job_run_started',
