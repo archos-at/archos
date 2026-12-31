@@ -4,7 +4,7 @@ import { useRef, type JSX } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { useLocale, useTranslations } from '@/i18n'
 import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
-import { CLAUSE_JOIN, formatCalendarDay } from '@/lib/format'
+import { formatCalendarDay } from '@/lib/format'
 import type { OriginNow } from '@/lib/file-server/wire'
 import { printedRevisionCode } from '@/lib/documents/revision-facts'
 import { cn } from '@/lib/utils'
@@ -104,7 +104,7 @@ export function IndexChip({
   return (
     <ChipFace
       lead={lead}
-      index={[shown, day].filter(Boolean).join(CLAUSE_JOIN) || null}
+      index={shown ?? day}
       tail={tail}
       state={summary.state}
       label={changes.open ? t('list.close') : t('chip.openList')}

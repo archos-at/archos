@@ -51,7 +51,7 @@ describe('the index chip on a Fassung that is not the newest', () => {
     const { rerender } = render(chip({ inProject: true }))
     expect(screen.getByTestId('document-index-chip')).toHaveTextContent('Index A·newest in the project')
     rerender(chip({ inProject: true, serverOrigin: { origin: null, standing: { state: 'same', modified: null, likely: null } } }))
-    expect(screen.getByTestId('document-index-chip')).toHaveTextContent('Index A·newest, also on the server')
+    expect(screen.getByTestId('document-index-chip')).toHaveTextContent('Index A·newest')
     rerender(chip({ inProject: false }))
     expect(screen.getByTestId('document-index-chip')).toHaveTextContent(/^Index A$/)
   })

@@ -70,8 +70,6 @@ export const onboarding: typeof en.onboarding = {
   },
   newcomer: {
     title: 'Ihre Projekte',
-    more: '{count, plural, one {und # weiteres} other {und # weitere}} unter „Projekt“',
-    tour: 'Neu hier? Kurzer Rundgang',
   },
   success: {
     title: 'Organisation erstellt',

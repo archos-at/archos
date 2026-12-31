@@ -35,7 +35,6 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
   const temporary = useTemporarySwitch(controller.currentConversationId).pressed
   const keyboardUp = useKeyboardUp()
   const { resting, engage } = useComposerRest(controller.composerRef, {
-    chatStarted,
     message: controller.message,
     holdsMaterial: composerHoldsMaterial(controller),
     saysSomething: composerSaysSomething(controller),
