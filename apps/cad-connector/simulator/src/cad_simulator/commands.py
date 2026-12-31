@@ -33,6 +33,7 @@ TAPIR: dict[str, Handler] = {
     "ModifyColumns": alone.modify_columns,
     "ModifyDoors": alone.modify_doors,
     "SetGDLParametersOfElements": library_settings.set_parameters,
+    "SaveProject": alone.save_project,
     "SetProjectInfoField": alone.set_project_info,
     "SetSuspendGroupsMode": alone.suspend_groups,
     "CreateCircles": windows.create_circles,

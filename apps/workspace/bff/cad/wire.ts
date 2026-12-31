@@ -15,7 +15,7 @@ export const CAD_LIMITS = {
   resultBytes: 2_000_000,
   rows: 500,
   steps: 25,
-  propertyValues: 500,
+  propertyValues: 2000,
 } as const
 
 export const CAD_CALL_KINDS = [

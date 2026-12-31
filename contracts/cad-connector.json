@@ -7,7 +7,7 @@
     "resultBytes": 2000000,
     "rows": 500,
     "steps": 25,
-    "propertyValues": 500
+    "propertyValues": 2000
   },
   "endpoints": {
     "enroll": {

@@ -1,0 +1,13 @@
+---
+# area: bim
+# date: 2026-12-31
+upgrade:
+  - >
+    One change in Archicad can now set up to 2,000 values, four times as many
+    as before, so numbering or renaming a large building needs fewer cards.
+  - >
+    ARCHOS can bring rooms up to date that you left behind after moving walls
+    yourself. The card names the rooms, and undo gives them back.
+  - >
+    ARCHOS can save the Archicad project after a change, once you agree on the
+    card. It saves the project where it is, never under another name.

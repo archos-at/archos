@@ -43743,7 +43743,7 @@
                   "properties": {
                     "default": [],
                     "description": "Property values to set, one element and property each. Only properties `view: properties` calls editable.",
-                    "maxItems": 500,
+                    "maxItems": 2000,
                     "type": "array",
                     "items": {
                       "type": "object",

@@ -2,6 +2,8 @@ import asyncio
 import re
 import time
 from collections.abc import Callable, Mapping
+from types import MappingProxyType
+from typing import Any
 
 from cad_connector.asked_elements import as_elements
 from cad_connector.element_details import exists, leaves_of, read_details
@@ -19,6 +21,8 @@ UPDATE_SECONDS = 10.0
 LOOK_SECONDS = 0.3
 LEAST_SECONDS = 10.0
 GUID = re.compile(r"[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}")
+NO_ROOM = "It is no room of this project."
+NOT_UPDATED = "Archicad did not bring it up to date in the time there was."
 Zones = Mapping[str, dict]
 
 
@@ -42,6 +46,41 @@ async def update_zones(
     return result | ({"trail": trail.model_dump(by_alias=True)} if trail else {})
 
 
+async def update_named_rooms(
+    instance: Instance, params: Mapping[str, Any], remaining: Callable[[], float]
+) -> dict[str, Any]:
+    """Archicad's own command answers before it updates: this one answers once it did, with one result per room."""
+    named = [one["elementId"]["guid"].upper() for one in params["zones"]]
+    details = await read_details(instance, list(dict.fromkeys(named)))
+    zones = {guid: one for guid, one in details.items() if exists(one) and one["type"] == "Zone"}
+    refused = dict.fromkeys(details.keys() - zones.keys(), NO_ROOM)
+    if zones:
+        settings = {name: one for name, one in params.items() if name != "zones"}
+        async with story_view(instance) as view:
+            refused |= await _updated_or_why_not(view, zones, settings, remaining)
+    return {
+        "executionResults": [
+            {"success": False, "error": {"message": refused[guid]}} if guid in refused else {"success": True}
+            for guid in named
+        ]
+    }
+
+
+async def _updated_or_why_not(
+    view: StoryView, zones: Zones, settings: Mapping[str, Any], remaining: Callable[[], float]
+) -> dict[str, str]:
+    instance = view.instance
+    await view.show(most_common_story(int(one["floorIndex"]) for one in zones.values()))
+    before = await selected(instance)
+    asked, why = await _ask(instance, zones, settings)
+    refused = {guid: why or "" for guid in zones if guid not in asked}
+    if not asked:
+        return refused
+    done, _ = await _left_after(instance, asked, min(UPDATE_SECONDS, remaining() - LEAST_SECONDS / 2))
+    await select_again(instance, before, but_only_over=asked)
+    return refused if done else refused | dict.fromkeys(asked, NOT_UPDATED)
+
+
 async def _measured(instance: Instance, zones: Zones) -> Zones:
     """The area of each room's outline before and after Archicad worked it out anew."""
     now = await read_details(instance, list(zones)) if zones else {}
@@ -63,11 +102,11 @@ async def _updated(view: StoryView, zones: Zones, remaining: Callable[[], float]
         await view.show(most_common_story(int(one["floorIndex"]) for one in zones.values()))
     with phase("ask"):
         before = await selected(instance)
-        asked = await _ask(instance, zones)
+        asked, _ = await _ask(instance, zones)
     if not asked:
         return zones
     with phase("wait"):
-        left = await _left_after(instance, asked, min(UPDATE_SECONDS, remaining() - LEAST_SECONDS / 2))
+        _, left = await _left_after(instance, asked, min(UPDATE_SECONDS, remaining() - LEAST_SECONDS / 2))
     if len(left) == len(asked):
         return zones
     instance.changed()
@@ -76,35 +115,38 @@ async def _updated(view: StoryView, zones: Zones, remaining: Callable[[], float]
     return {guid: one for guid, one in zones.items() if guid in left or guid not in asked}
 
 
-async def _left_after(instance: Instance, asked: Zones, seconds: float) -> Zones:
-    """Archicad works all of them out at once and then selects nothing: whichever shows first ends the wait."""
+async def _left_after(instance: Instance, asked: Zones, seconds: float) -> tuple[bool, Zones]:
+    """Archicad works all of them out at once and then selects nothing: whichever shows first ends the wait. Gives
+    whether it did, and the ones that look as before."""
     ends = time.monotonic() + seconds
     while True:
         await asyncio.sleep(LOOK_SECONDS)
         done = not await selected(instance)
         left = await still_as_before(instance, asked)
         if done or len(left) < len(asked):
-            return {guid: one for guid, one in left.items() if not _is_drawn_by_hand(one)}
+            return True, {guid: one for guid, one in left.items() if not _is_drawn_by_hand(one)}
         if time.monotonic() >= ends:
-            return left
+            return False, left
 
 
-async def _ask(instance: Instance, zones: Zones) -> Zones:
+async def _ask(
+    instance: Instance, zones: Zones, settings: Mapping[str, Any] = MappingProxyType({})
+) -> tuple[Zones, str | None]:
     """Archicad updates all of the zones or none, so the ones it names as not editable are left out."""
-    refused = await _refusal(instance, zones)
+    refused = await _refusal(instance, zones, settings)
     if refused is None:
-        return zones
+        return zones, None
     named = set(GUID.findall(refused.upper()))
     others = {guid: one for guid, one in zones.items() if guid not in named}
     if len(others) in (0, len(zones)):
-        return {}
-    return others if await _refusal(instance, others) is None else {}
+        return {}, refused
+    return (others if await _refusal(instance, others, settings) is None else {}), refused
 
 
-async def _refusal(instance: Instance, zones: Zones) -> str | None:
+async def _refusal(instance: Instance, zones: Zones, settings: Mapping[str, Any]) -> str | None:
     if not zones:
         raise ValueError("Without a zone Archicad would update every zone of the project.")
-    asked = {"zones": as_elements(zones), "keepStampPosition": True}
+    asked = {"keepStampPosition": True, **settings, "zones": as_elements(zones)}
     try:
         result = await instance.archicad.call(UPDATE, asked)
     except CallFailed as error:
