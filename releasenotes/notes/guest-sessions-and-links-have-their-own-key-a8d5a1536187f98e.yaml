@@ -1,0 +1,8 @@
+---
+# area: general
+# date: 2026-12-31
+operators:
+  - >
+    Guest sessions, confirmations, upload links and image links can be signed with a key that only the workspace
+    holds, so that a leaked internal token no longer opens them. Nothing changes until a stack sets bffSigningKey and
+    moves internalAuthStage from accept to issue and then to only. The deploy guide lists the steps.
