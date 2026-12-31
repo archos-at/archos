@@ -37,6 +37,7 @@ if [ -z "${PGBIN:-}" ] && [ -x "/usr/lib/postgresql/$PRODUCTION_MAJOR/bin/initdb
 fi
 PGBIN="${PGBIN:-$(find /usr/lib/postgresql -mindepth 2 -maxdepth 2 -type d -name bin 2>/dev/null | sort -V | tail -1 || true)}"
 WORKDIR="$(mktemp -d)"
+CHECKS_PID=""  # the per-migration checks, while they run beside the suites
 RUNTIME_PASSWORD="rls_test_pw"  # pragma: allowlist secret (throwaway cluster, destroyed on exit)
 
 if [ "${1:-}" = "--can-run" ]; then
@@ -57,6 +58,11 @@ cleanup() {
   # unprivileged, which is why it never showed there.) run_pg is defined after
   # this trap is armed, so the early exits above it fall back to the direct call.
   local data stop
+  # The checks first, or they could start a server after the loop below.
+  if [ -n "$CHECKS_PID" ]; then
+    kill -- "-$CHECKS_PID" 2>/dev/null || true
+    wait "$CHECKS_PID" 2>/dev/null || true
+  fi
   for data in "$WORKDIR"/pgdata*/; do
     stop="'$PGBIN/pg_ctl' -D '$data' -m immediate stop"
     if declare -F run_pg >/dev/null; then run_pg "$stop"; else sh -c "$stop"; fi >/dev/null 2>&1 || true
@@ -124,9 +130,7 @@ provision_roles() {
     -c "GRANT grid_app_platform TO grid_app_rw;"
 }
 provision_roles
-$PSQL -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE grid_app OWNER grid_app_owner;"
 
-echo "==> applying the migration chain as grid_app_owner (no CREATEROLE, no BYPASSRLS)"
 cd "$UI_DIR"
 mapfile -t JOURNAL < <(node -e 'process.stdout.write(require("./migrations/meta/_journal.json").entries.map((e) => e.tag).join("\n"))')
 # One psql session for all of them: a process per migration was most of the
@@ -141,14 +145,18 @@ migrate_with() {
     exit 1
   }
 }
-migrate_with grid_app "${JOURNAL[@]}"
+migrate_app_database() {
+  $PSQL -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE grid_app OWNER grid_app_owner;"
+  echo "==> applying the migration chain as grid_app_owner (no CREATEROLE, no BYPASSRLS)"
+  migrate_with grid_app "${JOURNAL[@]}"
+}
 
 # The deploy renames the row-level-security roles once the migrations have run
 # (ADR-0145 row 10d): the migrations written before the rename grant to their
 # old names, which is why the chain above ran under those. The app steps up to
 # the NEW platform name, so the suites run after the same rename the deploy
-# does, with the deploy's own script. The per-migration checks further down
-# replay old migrations into fresh databases, so they get the old names back.
+# does, with the deploy's own script. The per-migration checks replay old
+# migrations into fresh databases, so their cluster keeps the old names.
 RLS_RENAMES="grid_app_owner:app_owner grid_app_platform:app_platform grid_app_rw:app_rw"
 OWNER=grid_app_owner  # the schema owner's and the runtime role's current names, for the helpers below
 RUNTIME=grid_app_rw
@@ -204,10 +212,33 @@ bun_test() {
 # the runtime role may not, and production's statistics are autovacuum's.
 if [ "${1:-}" = "--only" ]; then
   shift
+  migrate_app_database
   rename_rls_roles
   echo "==> running $* as app_rw"
   run_specs "$@"
   exit 0
+fi
+
+# The per-migration checks re-prove one migration of the chain at a time: a database
+# migrated to just before it, seeded with the old shapes, checked row by row,
+# then taken down. Those claims read nothing but apps/workspace/migrations/ and this
+# script, and nothing the suites write, so they run beside the suites in a
+# cluster of their own. CI's Plan sets RLS_MIGRATION_CHECKS=0 when neither changed
+# (the `migrations` tier in .github/filters.yml); unset, as locally, they run.
+migration_checks() {
+  PORT="$(free_port)"
+  start_cluster
+  provision_roles
+  migrate_app_database
+  . "$PARTS/migration-checks.sh"
+  run_migration_checks "$PARTS"/migrations/*.sh
+  . "$PARTS/registered-backfills.sh"
+}
+if [ "${RLS_MIGRATION_CHECKS:-1}" != "0" ]; then
+  set -m # a process group of their own, which cleanup can end as a whole
+  (migration_checks) >"$WORKDIR/migration-checks.log" 2>&1 </dev/null &
+  CHECKS_PID=$!
+  set +m
 fi
 
 # Every suite here needs the same cluster and the same restricted role. The BIM
@@ -218,38 +249,36 @@ fi
 # that mocked it. (The memory suite is the one that found the semantic gate
 # reading `.rows` off a postgres-js array, which every mock had agreed with.)
 # `integration-suite-coverage.spec.ts` fails a spec the list does not name.
+migrate_app_database
 echo "==> renaming the row-level-security roles as the deploy does, after the migrations"
 rename_rls_roles
 mapfile -t specs < <(awk '$1 == "run" { print $2 }' "$PARTS/suites.txt")
+# Without recorded times Bun hands each worker a contiguous stretch of the list and the
+# slow suites wait for one another: 60 s instead of 35. `task db:test:rls:durations` records them.
+ordered=(--parallel --timings=tests/rls-test-timings.json)
+[ -z "${RLS_UPDATE_TIMINGS:-}" ] || ordered+=(--update-timings)
 # RLS_SINCE: the commit ci/pr_selection.py diffs from, for the suites whose imports reach a file changed
 # since (`bun test --changed`). The suites of bff/db/ prove the isolation itself and always run.
 if [ -n "${RLS_SINCE:-}" ]; then
   mapfile -t always < <(printf '%s\n' "${specs[@]}" | grep '^bff/db/')
   mapfile -t reachable < <(printf '%s\n' "${specs[@]}" | grep -v '^bff/db/')
   echo "==> running the ${#always[@]} suites of bff/db/ and those of ${#reachable[@]} more that the change since $RLS_SINCE reaches, as app_rw, each in its own copy of the database; every push to develop runs them all"
-  [ ${#always[@]} -eq 0 ] || run_specs --parallel "${always[@]}"
-  [ ${#reachable[@]} -eq 0 ] || run_specs --parallel --changed="$RLS_SINCE" --pass-with-no-tests "${reachable[@]}"
+  [ ${#always[@]} -eq 0 ] || run_specs "${ordered[@]}" "${always[@]}"
+  [ ${#reachable[@]} -eq 0 ] || run_specs "${ordered[@]}" --changed="$RLS_SINCE" --pass-with-no-tests "${reachable[@]}"
 else
   echo "==> running ${#specs[@]} suites as app_rw, each in its own copy of the database"
-  run_specs --parallel "${specs[@]}"
+  run_specs "${ordered[@]}" "${specs[@]}"
 fi
 
 . "$PARTS/ownership-check.sh"
 
-# Everything below re-proves one migration of the chain at a time: a database
-# migrated to just before it, seeded with the old shapes, checked row by row,
-# then taken down. Those claims read nothing but apps/workspace/migrations/ and this
-# script. CI's Plan sets
-# RLS_MIGRATION_CHECKS=0 when neither changed (the `migrations` tier in
-# .github/filters.yml); unset, as locally, they run.
-echo "==> the old role names again, for the migrations replayed below"
-restore_rls_role_names
-
-if [ "${RLS_MIGRATION_CHECKS:-1}" = "0" ]; then
+if [ -z "$CHECKS_PID" ]; then
   echo "==> per-migration backfill and down checks skipped: no migration and not this script changed"
   exit 0
 fi
-
-. "$PARTS/migration-checks.sh"
-run_migration_checks "$PARTS"/migrations/*.sh
-. "$PARTS/registered-backfills.sh"
+echo "==> the per-migration checks, which ran beside the suites"
+checks_status=0
+wait "$CHECKS_PID" || checks_status=$?
+CHECKS_PID=""
+cat "$WORKDIR/migration-checks.log"
+exit "$checks_status"
