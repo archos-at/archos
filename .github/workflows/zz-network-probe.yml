@@ -2,8 +2,9 @@ name: ZZ network probe
 on:
   push:
     branches: [claude/project-thread-tol2n1]
+    paths: [.github/workflows/zz-network-probe.yml, apps/file-server/tests/probe/nas.ts, apps/file-server/tests/probe/probe.ts, 'apps/file-server/src/**']
 permissions: { contents: read }
-concurrency: { group: zz-probe, cancel-in-progress: true }
+concurrency: { group: zz-nas, cancel-in-progress: true }
 env: { NODE_VERSION: "24.24.0" }
 jobs:
   build:
@@ -22,6 +23,7 @@ jobs:
         with: { name: probe-windows, path: apps/file-server/dist/test-releases, retention-days: 1, compression-level: 1 }
   windows:
     needs: build
+    strategy: { fail-fast: false, matrix: { probe: [nas] } }
     runs-on: windows-latest
     timeout-minutes: 30
     defaults: { run: { working-directory: apps/file-server, shell: powershell } }
@@ -34,18 +36,12 @@ jobs:
       - run: bun install --frozen-lockfile
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with: { name: probe-windows, path: apps/file-server/dist/test-releases }
+      - run: |
+          wsl --install -d Ubuntu-24.04 --no-launch --web-download
+          wsl -d Ubuntu-24.04 -u root -- sh -c 'apt-get update -qq && apt-get install -y -qq samba iptables >/dev/null 2>&1; smbd --version'
+          exit 0
       - name: Probe
         run: |
           $env:FILE_SERVER_TEST_PASSWORD = 'Aa1!' + [guid]::NewGuid().ToString('N')
-          node tests/probe/probe.ts
+          node tests/probe/${{ matrix.probe }}.ts
           exit $LASTEXITCODE
-  wsl:
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - shell: powershell
-        run: |
-          wsl --status; wsl --version; wsl --list --verbose
-          wsl --install -d Ubuntu-24.04 --no-launch --web-download
-          wsl -d Ubuntu-24.04 -u root -- sh -c 'uname -a; ip -4 addr; apt-get update -qq && apt-get install -y -qq samba >/dev/null 2>&1; smbd --version'
-          exit 0
