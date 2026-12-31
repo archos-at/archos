@@ -18,8 +18,6 @@ import { useAhead } from '../hooks/use-ahead'
 import type { FoldersNow } from '../hooks/use-linked-folders'
 import { useFolderRequest } from '../hooks/use-folder-request'
 import { useLikelyFolder, type LikelyFolder } from '../hooks/use-likely-folder'
-import { useLinkFolder } from '../hooks/use-link-folder'
-import { usePeopleWithAccess } from '../hooks/use-people-with-access'
 import { useOffer } from '../hooks/use-offer'
 import { FILE_SERVER_SETTINGS, lastStep, pathSteps } from '../lib/address'
 import { readAhead } from '../lib/listings'
@@ -27,7 +25,6 @@ import { isAway, isMissing, type ServerPlace } from '../lib/place'
 import { LinkFolderDialog } from './link-folder-dialog'
 import { OfferPanel } from './offer-panel'
 import { UnlinkDialog } from './unlink-dialog'
-import { WholeFolderDialog } from './whole-folder-dialog'
 
 /** A project's folder is told by its number and its name together, so a tile holds both. */
 const WHOLE_NAMES = '[grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))] md:[grid-template-columns:repeat(auto-fill,minmax(320px,1fr))] phone:gap-y-0'
@@ -73,7 +70,7 @@ export function LinkedFolders({ projectId, projectName, place, now: { folders, r
     }
     if (place.mayConnect) return <ConnectOffer />
     if (place.request) return <AskOffer projectId={projectId} initial={place.request} />
-    return mayLink && place.serverName ? <LinkOffer projectId={projectId} projectName={projectName} serverName={place.serverName} askedBy={place.askedBy} onChoose={link} onLinked={replace} /> : null
+    return mayLink && place.serverName ? <LinkOffer projectId={projectId} serverName={place.serverName} askedBy={place.askedBy} onChoose={link} /> : null
   }
 
   return (
@@ -99,42 +96,24 @@ function LinkOffer(props: LinkOfferProps): JSX.Element | null {
 
 interface LinkOfferProps {
   projectId: string
-  projectName: string
   serverName: string
   askedBy: readonly string[]
   onChoose: (start?: LikelyFolder) => void
-  onLinked: (now: readonly LinkedFolder[]) => void
 }
 
-function OpenOffer({ projectId, projectName, serverName, askedBy, onChoose, onLinked, onDismiss }: LinkOfferProps & { onDismiss: () => void }): JSX.Element | null {
+function OpenOffer({ projectId, serverName, askedBy, onChoose, onDismiss }: LinkOfferProps & { onDismiss: () => void }): JSX.Element | null {
   const t = useTranslations(fileServerCopy)
   const { count } = useNumberFormats(useLocale().locale)
   const { likely, looking } = useLikelyFolder(projectId)
-  const { busy, link, whole } = useLinkFolder({ id: projectId, name: projectName }, onLinked, askedBy)
-  const people = usePeopleWithAccess(projectId)
   if (looking) return null
-  const asked = askedBy.length > 0 && t(askedBy.length > 1 ? 'place.askedByMore' : 'place.askedBy', { name: askedBy[0], count: askedBy.length - 1, formatted: count(askedBy.length - 1) })
-  const offer = likely ? t(likely.sure ? 'place.offerLikely' : 'place.offerPossible', { folder: likely.folder.name, name: likely.server.name }) : t('place.offer', { name: serverName })
-  const opens = people ? t('place.offerOpensTo', { names: people.names }) : t('place.offerOpens')
-  const take = async ({ server, folder, sure }: LikelyFolder): Promise<void> => {
-    if ((await link(server.id, folder)) === 'look-inside') onChoose({ server, folder, sure })
-  }
+  const more = askedBy.length - 1
+  const asked = askedBy.length > 0 && t(more > 0 ? 'place.askedByMore' : 'place.askedBy', { name: askedBy[0], count: more, formatted: count(more) })
+  const offer = likely ? t(asked ? 'place.offerIsIt' : 'place.offerPossible', { folder: likely.folder.name, name: likely.server.name }) : !asked && t('place.offer', { name: serverName })
   return (
-    <OfferPanel text={[asked, offer, opens].filter(Boolean).join(' ')} onDismiss={onDismiss}>
-      {likely && (
-        <Button type="button" size="sm" variant="secondary" loading={busy !== null} onClick={() => void take(likely)} title={likely.folder.folder} data-attr="server-folder-offer-take" data-testid="server-folder-offer-take">
-          {t('place.offerTake')}
-        </Button>
-      )}
-      {likely && (
-        <Button type="button" variant="inline" className="touch-target" onClick={() => onChoose(likely)} data-attr="server-folder-offer-look" data-testid="server-folder-offer-look">
-          {t('place.offerLook')}
-        </Button>
-      )}
-      <Button type="button" variant="inline" className="touch-target" onClick={() => onChoose()} data-attr="server-folder-link" data-testid="server-folder-link">
-        {t(likely ? 'place.offerOther' : 'place.link')}
+    <OfferPanel text={[asked, offer].filter(Boolean).join(' ')} onDismiss={onDismiss}>
+      <Button type="button" size="sm" variant="secondary" onClick={() => onChoose(likely ?? undefined)} data-attr="server-folder-link" data-testid="server-folder-link">
+        {t(likely ? 'place.offerLook' : 'place.offerChoose')}
       </Button>
-      <WholeFolderDialog asking={whole} />
     </OfferPanel>
   )
 }

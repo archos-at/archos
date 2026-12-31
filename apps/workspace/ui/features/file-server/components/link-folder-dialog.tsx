@@ -112,8 +112,9 @@ function Folders({ server, projectId, projectName, linked, replaces, start, aske
       state={isLinkedHere(folder.folder) ? 'linked' : busy === folder.folder ? 'busy' : 'free'}
       blocked={busy !== null}
       projectId={projectId}
+      place={place}
       onOpen={() => goTo([...trail, folder.folder])}
-      onLink={() => void link(folder)}
+      onLink={place === '' || replaces ? () => void link(folder) : null}
     />
   )
 
@@ -127,7 +128,7 @@ function Folders({ server, projectId, projectName, linked, replaces, start, aske
     )
   }
   const suggested = query.trim() === '' ? likely : []
-  const latest = query.trim() === '' ? changedLast(data.groups.flatMap(({ folders }) => folders).filter((folder) => !likely.includes(folder) && folder.linkedTo.length === 0)) : []
+  const latest = query.trim() === '' && place === '' ? changedLast(data.groups.flatMap(({ folders }) => folders).filter((folder) => !likely.includes(folder) && folder.linkedTo.length === 0)) : []
   const onTop = new Set([...suggested, ...latest])
   const groups = data.groups.map(({ within, folders }) => ({ within, folders: folders.filter((folder) => !onTop.has(folder) && (!onlySorts(folder) || query.trim() !== '') && matchesEveryWord([folder.name], query)) })).filter(({ folders }) => folders.length > 0)
   const files = data.files.filter((name) => matchesEveryWord([name], query))
@@ -149,7 +150,7 @@ function Folders({ server, projectId, projectName, linked, replaces, start, aske
           </Button>
           <p className="min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">{place}</p>
           {!isLinkedHere(place) && (
-            <Button type="button" size="sm" variant="secondary" className="shrink-0" loading={busy === place} disabled={busy !== null && busy !== place} onClick={() => void link({ folder: place, name: lastStep(place) })} data-attr="server-folder-link-here" data-testid="server-folder-link-here">
+            <Button type="button" size="sm" className="shrink-0" loading={busy === place} disabled={busy !== null && busy !== place} onClick={() => void link({ folder: place, name: lastStep(place) })} data-attr="server-folder-link-here" data-testid="server-folder-link-here">
               {t('linking.linkHere')}
             </Button>
           )}
@@ -215,16 +216,17 @@ interface FolderRowProps {
   state: 'free' | 'busy' | 'linked'
   blocked: boolean
   projectId: string
+  place: string
   onOpen: () => void
-  onLink: () => void
+  onLink: (() => void) | null
 }
 
-function FolderRow({ folder, first, state, blocked, projectId, onOpen, onLink }: FolderRowProps): JSX.Element {
+function FolderRow({ folder, first, state, blocked, projectId, place, onOpen, onLink }: FolderRowProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { locale } = useLocale()
   const { count } = useNumberFormats(locale)
   const elsewhere = folder.linkedTo.filter((project) => project.projectId !== projectId).map(({ projectName }) => projectName)
-  const way = pathSteps(folder.folder).slice(1, -1).join(' / ')
+  const way = pathSteps(folder.folder).slice(Math.max(1, pathSteps(place).length), -1).join(' / ')
   const facts = [
     way,
     folder.holds !== null && t('matching.holds', { count: folder.holds, formatted: count(folder.holds) }),
@@ -255,7 +257,7 @@ function FolderRow({ folder, first, state, blocked, projectId, onOpen, onLink }:
           <Check className="text-success size-4" aria-hidden />
           {t('linking.linked')}
         </span>
-      ) : (
+      ) : onLink && (
         <Button
           type="button"
           variant={first ? 'default' : 'ghost'}

@@ -75,6 +75,15 @@ describe('a reviewer’s notice about held files', () => {
   })
 })
 
+describe('a request for a folder on the office’s server', () => {
+  const requested = (state: InboxItemView['state']) => quarantined({ type: 'file_server.folder_requested', state, resourceType: 'project', variant: null, subject: 'Lindengasse' })
+
+  it('says once it is settled that whoever asked was told', () => {
+    expect(inboxItemCopy(requested('unread'), t, dictionary).body).toContain('was darin liegt')
+    expect(inboxItemCopy(requested('resolved'), t, dictionary).body).toBe('Anna Weber hat eine Nachricht bekommen.')
+  })
+})
+
 describe('the agent’s Rückfrage, by where it is answered', () => {
   const asks = (answerIn: InboxItemView['answerIn']) =>
     quarantined({

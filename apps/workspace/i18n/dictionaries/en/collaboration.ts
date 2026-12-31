@@ -550,7 +550,8 @@ export const collaboration = {
       fileServerFolderRequested: {
         title: '{actor} would like the server folder for “{subject}”',
         titleRedacted: '{actor} would like a server folder for a project',
-        body: 'Assign it in the project’s files. From then on everyone in the project can look into it.',
+        body: 'Look at what is in it, then assign it.',
+        bodyResolved: '{actor} got a message.',
       },
       fileServerProjectFolderLinked: {
         title: '{actor} assigned a server folder to “{subject}”',

@@ -1,7 +1,7 @@
 'use client'
 
 import { type FC, useCallback, useEffect, useRef, useState } from 'react'
-import { History, ScrollText } from 'lucide-react'
+import { History, ListFilter, ScrollText } from 'lucide-react'
 
 import {
   fetchDownloadLog,
@@ -12,6 +12,7 @@ import {
 import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { ProjectClosedChip } from '@/components/projects/project-status'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Field, FieldLabel } from '@/components/ui/field'
@@ -41,7 +42,7 @@ interface DownloadLogViewProps {
 }
 
 const ANY = '__any__'
-const folderOf = (path: string): string => path.slice(0, Math.max(path.lastIndexOf('/'), 0))
+const folderOf = (path: string): string => path.split('/').at(-2) ?? path
 
 export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays = null, hasServer = false, initial }) => {
   const t = useTranslations(organizationCopy)
@@ -95,7 +96,7 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
     if (entry.scope === 'office_shelf') return t('downloadLog.place.officeShelf')
     if (entry.scope === 'session') return t('downloadLog.place.session')
     const project = entry.projectName ?? t('downloadLog.place.projectGone')
-    if (entry.serverPath) return `${project} · ${entry.serverName}: ${folderOf(entry.serverPath)}`
+    if (entry.serverPath) return `${project} · ${folderOf(entry.serverPath)}`
     if (!entry.folderId) return `${project} · ${t('downloadLog.place.root')}`
     if (entry.nameWithheld) return `${project} · ${t('downloadLog.place.folderWithheld')}`
     return `${project} · ${entry.folderPath ?? t('downloadLog.place.folderGone')}`
@@ -112,8 +113,7 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
 
   const personName = (entry: DownloadLogEntry) => (
     <>
-      {entry.person?.name ?? entry.userId}
-      {entry.person?.email && <span className="text-muted-foreground block text-xs font-normal">{entry.person.email}</span>}
+      <span title={entry.person?.email || undefined}>{entry.person?.name ?? entry.person?.email ?? entry.userId}</span>
       {!entry.person && <span className="text-muted-foreground block text-xs font-normal">{t('downloadLog.unknownPerson')}</span>}
     </>
   )
@@ -152,13 +152,23 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
   )
 
   const filtered = Object.values(applied).some((value) => value !== '')
+  const filtersSet = Object.entries(applied).filter(([field, value]) => value !== '' && field !== 'source').length
 
   return (
     <div className="flex flex-col gap-4" data-testid="download-log">
       <p className="text-muted-foreground max-w-2xl text-pretty text-xs leading-5">
-        {[t('downloadLog.purpose'), retentionDays !== null && t('downloadLog.retention', { days: retentionDays }), (applied.source === 'server' || entries?.some(({ serverPath }) => serverPath)) && t('downloadLog.ofServer'), t('downloadLog.readRecorded')].filter(Boolean).join(' ')}
+        {[t('downloadLog.purpose'), retentionDays !== null && t('downloadLog.retention', { days: retentionDays }), t('downloadLog.readRecorded')].filter(Boolean).join(' ')}
       </p>
 
+      <Collapsible className="flex flex-col gap-4">
+        <CollapsibleTrigger asChild>
+          <Button type="button" variant="secondary" size="sm" className="self-start" data-attr="download-log-filter" data-testid="download-log-filter">
+            <ListFilter aria-hidden />
+            {applied.source === 'server' ? t('downloadLog.filters.openServer') : t('downloadLog.filters.open')}
+            {filtersSet > 0 && <span className="text-muted-foreground tabular-nums">{filtersSet}</span>}
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
       <form
         className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
         aria-label={t('downloadLog.filters.label')}
@@ -258,6 +268,8 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
           </Button>
         </div>
       </form>
+        </CollapsibleContent>
+      </Collapsible>
 
       {failed && entries === null ? (
         <EmptyState
@@ -292,8 +304,9 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
                   {actionChip(entry)}
                 </div>
                 <div className="min-w-0 text-sm break-words">{personName(entry)}</div>
-                <div className="text-muted-foreground text-xs">{occurred(entry)}</div>
-                <div className="text-muted-foreground min-w-0 text-sm break-words">{place(entry)}</div>
+                <div className="text-muted-foreground min-w-0 text-xs break-words">
+                  {occurred(entry)} · {place(entry)}
+                </div>
               </Item>
             ))}
           </ItemList>
@@ -301,21 +314,22 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
           <Table className="animate-arrive table-fixed [overflow-wrap:anywhere] max-sm:hidden">
             <TableHeader>
               <TableRow>
-                <TableHead className="w-[14%]">{t('downloadLog.columns.when')}</TableHead>
-                <TableHead className="w-[21%]">{t('downloadLog.columns.person')}</TableHead>
-                <TableHead className="w-[21%]">{t('downloadLog.columns.action')}</TableHead>
-                <TableHead className="w-[21%]">{t('downloadLog.columns.document')}</TableHead>
-                <TableHead>{t('downloadLog.columns.place')}</TableHead>
+                <TableHead className="w-[17%]">{t('downloadLog.columns.when')}</TableHead>
+                <TableHead className="w-[20%]">{t('downloadLog.columns.person')}</TableHead>
+                <TableHead className="w-[22%]">{t('downloadLog.columns.action')}</TableHead>
+                <TableHead>{t('downloadLog.columns.document')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {entries.map((entry) => (
-                <TableRow key={entry.id}>
+                <TableRow key={entry.id} className="align-top">
                   <TableCell>{occurred(entry)}</TableCell>
                   <TableCell className="font-medium">{personName(entry)}</TableCell>
                   <TableCell>{actionChip(entry)}</TableCell>
-                  <TableCell>{documentName(entry)}</TableCell>
-                  <TableCell className="text-muted-foreground">{place(entry)}</TableCell>
+                  <TableCell>
+                    <div>{documentName(entry)}</div>
+                    <div className="text-muted-foreground text-xs">{place(entry)}</div>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
