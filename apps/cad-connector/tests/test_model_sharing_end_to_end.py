@@ -86,3 +86,14 @@ def test_no_name_or_value_of_the_model_is_logged(office):
         time.sleep(0.2)
     log = office.connector.log()
     assert not any(word in log for word in ("Lindengasse", "Schlafzimmer", "REI 60", FIRST_DOOR))
+
+
+def test_a_layer_somebody_hides_changes_the_state_though_no_element_did(office):
+    office.workspace.share()
+    office.workspace.wait_for_state()
+    told = office.workspace.wait_for(lambda request: request.instances[0].state_hash is not None)
+    pieces = len(office.workspace.pieces)
+    before = told.request.instances[0].state_hash
+    office.archicad.person_hides(FIRST_DOOR)
+    office.workspace.wait_for(lambda request: request.instances[0].state_hash not in (None, before), 60)
+    assert len(office.workspace.pieces) == pieces

@@ -78,7 +78,10 @@ function elements(body: Row): Layout {
     facts: editability(properties),
     sections: groups.length > 1 ? [part(groups, GROUP_COLUMNS, `All ${String(body.total)} matched elements by what they are now`)] : [],
     ...(typeof body.total === 'number' ? { total: body.total } : {}),
-    notes: unknown.length > 0 ? [`No property is called ${unknown.join(', ')}: find its key with view: properties.`] : [],
+    notes: [
+      ...(unknown.length > 0 ? [`No property is called ${unknown.join(', ')}: find its key with view: properties.`] : []),
+      ...listed('asked for, but not in the open model', body.notFound),
+    ],
   }
 }
 

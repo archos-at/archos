@@ -16,13 +16,13 @@ from cad_connector.wire import ROWS, CallFailed, Condition, ElementRow, Elements
 HEAD_COLUMNS = [{"field": "ElementID"}, {"field": "ElementType"}, {"field": "Story"}]
 OPERATORS = {
     "eq": "equals",
-    "ne": "notEquals",
     "lt": "lessThan",
     "lte": "lessOrEqual",
     "gt": "greaterThan",
     "gte": "greaterOrEqual",
     "contains": "contains",
 }
+LEFT_WITHOUT = ("empty", "ne")
 ORDERED = ("lt", "lte", "gt", "gte")
 TABLE_ROWS = 5000
 ROOM_NAME = "Zone_ZoneName"
@@ -72,8 +72,19 @@ async def read_elements(instance: Instance, wanted: ElementsInput) -> dict:
         "total": page.total,
         "columns": [one.column() for one in columns],
         "unknownColumns": [],
+        "notFound": await _asked_for_but_not_in_the_model(instance, wanted, page.total),
         "groups": groups_of(matched),
     }
+
+
+async def _asked_for_but_not_in_the_model(instance: Instance, wanted: ElementsInput, matched: int) -> list[str]:
+    guids = list(dict.fromkeys(wanted.guids))
+    ifc_ids = list(dict.fromkeys(wanted.ifc_global_ids))
+    if matched >= len(guids) + len(ifc_ids):
+        return []
+    there = {one.guid for one in await read_rows(instance, guids)}
+    known = await guids_by_ifc_id(instance, ifc_ids)
+    return [*(one for one in guids if one not in there), *(one for one in ifc_ids if not known.get(one))]
 
 
 async def _walk(
@@ -121,8 +132,8 @@ def _no_single_room(story: int, name: str, named: Sequence[str], rooms: Sequence
 
 async def _places(instance: Instance, rows: Sequence[ElementRow], starts: Iterable[str] = ()) -> Places:
     stories = sorted({one.story for one in rows if one.story is not None})
-    on_them = {"databases": FLOOR_PLAN, "filter": {"types": ["Wall"], "floorIndices": stories}, "limit": TABLE_ROWS}
-    walls = (await _table(instance, on_them)).rows if stories else ()
+    on_them = {"databases": FLOOR_PLAN, "filter": {"types": ["Wall"], "floorIndices": stories}}
+    walls = await _whole_table(instance, on_them) if stories else ()
     return await read_places(instance.archicad, rows, walls, starts)
 
 
@@ -171,22 +182,28 @@ async def _find(
     source = {"databases": FLOOR_PLAN} if chosen is None else {"elements": as_elements(chosen)}
     narrowed = {"types": wanted.types, "floorIndices": wanted.stories}
     source["filter"] = {key: value for key, value in narrowed.items() if value}
-    told = [_criteria(one, properties[one.property]) for one in wanted.where if one.operator != "empty"]
+    told = [_criteria(one, properties[one.property]) for one in wanted.where if one.operator not in LEFT_WITHOUT]
     criteria = list(itertools.chain(*told))
     if criteria:
         source["propertyCriteria"] = criteria
-    blank = [_filled(properties[one.property]) for one in wanted.where if one.operator == "empty"]
-    if not blank:
+    left_out = [_left_out(one, properties[one.property]) for one in wanted.where if one.operator in LEFT_WITHOUT]
+    if not left_out:
         return await _table(instance, {**source, "offset": wanted.offset, "limit": wanted.limit})
     rows = await _whole_table(instance, source)
-    for one_filled in blank:
-        filled = await _whole_table(instance, {**source, "propertyCriteria": [*criteria, *one_filled]})
-        with_a_value = {one.guid for one in filled}
-        rows = tuple(one for one in rows if one.guid not in with_a_value)
+    for some in itertools.chain(*left_out):
+        without = {one.guid for one in await _whole_table(instance, {**source, "propertyCriteria": [*criteria, *some]})}
+        rows = tuple(one for one in rows if one.guid not in without)
     return Page(rows[wanted.offset : wanted.offset + wanted.limit], len(rows))
 
 
-def _criteria(condition: Condition, prop: Property) -> list[dict]:
+def _left_out(condition: Condition, prop: Property) -> list[list[dict]]:
+    """Archicad compares only elements that have a value, so what differs is all that can have one but those equal."""
+    if condition.operator == "empty":
+        return [_filled(prop)]
+    return [_criteria(condition, prop, "eq"), [_criterion(prop, "isNotAvailable")]]
+
+
+def _criteria(condition: Condition, prop: Property, compared: str | None = None) -> list[dict]:
     if condition.operator == "notEmpty":
         return _filled(prop)
     _refuse_without_property(prop)
@@ -196,14 +213,18 @@ def _criteria(condition: Condition, prop: Property) -> list[dict]:
         raise CallFailed("invalid", f"{condition.property} is not a number, so {condition.operator} cannot compare it.")
     if condition.operator == "contains" and prop.is_numeric:
         raise CallFailed("invalid", f"{condition.property} is a number, so contains cannot search it.")
-    return [_criterion(prop, OPERATORS[condition.operator], prop.chosen_text(condition.operator, condition.value))]
+    return [
+        _criterion(
+            prop, OPERATORS[compared or condition.operator], prop.chosen_text(condition.operator, condition.value)
+        )
+    ]
 
 
 def _filled(prop: Property) -> list[dict]:
     """Archicad has several ways to say that there is no value, so what is empty is what is left without these."""
     _refuse_without_property(prop)
-    is_text = not prop.is_numeric and not prop.options
-    return [_criterion(prop, "hasValue"), *([_criterion(prop, "notEquals", "")] if is_text else [])]
+    is_shown_as_text = not prop.is_numeric
+    return [_criterion(prop, "hasValue"), *([_criterion(prop, "notEquals", "")] if is_shown_as_text else [])]
 
 
 def _refuse_without_property(prop: Property) -> None:
@@ -251,8 +272,7 @@ async def _story_indexes(instance: Instance, guids: list[str]) -> dict[str, int]
 async def read_rows(instance: Instance, guids: Sequence[str]) -> tuple[ElementRow, ...]:
     if not guids:
         return ()
-    page = await _table(instance, {"elements": as_elements(guids), "filter": {}, "limit": TABLE_ROWS})
-    return page.rows
+    return await _whole_table(instance, {"elements": as_elements(guids), "filter": {}})
 
 
 async def elements_of(instance: Instance, types: Sequence[str]) -> tuple[ElementRow, ...]:
@@ -275,7 +295,7 @@ async def _whole_table(instance: Instance, asked: dict) -> tuple[ElementRow, ...
 
 async def rows_of_story(instance: Instance, story: int, kinds: Sequence[str]) -> tuple[ElementRow, ...]:
     chosen = {"types": list(kinds), "floorIndices": [story]}
-    return (await _table(instance, {"databases": FLOOR_PLAN, "filter": chosen, "limit": TABLE_ROWS})).rows
+    return await _whole_table(instance, {"databases": FLOOR_PLAN, "filter": chosen})
 
 
 async def with_values(

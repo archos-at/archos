@@ -1,0 +1,14 @@
+---
+# area: bim
+# date: 2026-12-31
+fixes:
+  - >
+    ARCHOS now writes very small and very large numbers and lists of whole
+    numbers or yes/no values into the open Archicad model exactly as asked.
+  - >
+    A search in the open model for everything that differs from a value now
+    includes elements without one, and an element the model does not have is
+    named instead of being left out in silence.
+  - >
+    Layers you hide in Archicad are now hidden in the project's copy of the
+    model too, within a few minutes.

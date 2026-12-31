@@ -43,6 +43,10 @@ describe('the open model print', () => {
     expect(text).toContain('calculated by a formula, which a new value would replace: Fire')
   })
 
+  it('names the elements asked for that the open model does not have', () => {
+    expect(said(cadRead({ rows: [], columns: [], unknownColumns: [], total: 0, notFound: [GUID] }))).toContain(`asked for, but not in the open model (1): "${GUID}"`)
+  })
+
   it('lists changes of earlier questions as history, not as an answer to this one', () => {
     const change = { id: GUID, title: 'AW 2. OG', status: 'previewed', createdAt: '2026-12-22T10:00:00.000Z', changes: [{ action: 'set', field: 'Fire', after: 'EI 30' }] }
     const text = said(cadRead({ models: [{ projectName: 'Haus', selection: { count: 0 } }], unlinked: [], check: null, changes: [change] }))

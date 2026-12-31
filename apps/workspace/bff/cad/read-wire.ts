@@ -35,4 +35,5 @@ export interface CadElements {
   total: number
   columns: CadPropertyColumn[]
   unknownColumns: string[]
+  notFound?: string[]
 }

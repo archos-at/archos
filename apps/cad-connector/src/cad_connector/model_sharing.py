@@ -25,6 +25,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 LOOK_SECONDS, IDLE_SECONDS = 0.1, 0.5
 REST_SHARE = 2.0
+FRAME_SECONDS, FRAME_SHARE = 20.0, 100
 BLOCKED_SECONDS = 0.25
 FIRST_SLICE, MOST_AT_ONCE, GROWTH = 1, 40, 3
 SENT_AT_ONCE = 2_000_000
@@ -56,8 +57,8 @@ class Following:
     instance: Instance
     project_key: str
     outbox: Outbox = field(default_factory=Outbox)
-    surfaces: dict[str, dict] = field(default_factory=dict)
     framed: int | None = None
+    look_again_unprompted_at: float = 0.0
     at_once: dict[str, int] = field(default_factory=dict)
     next_at: float | None = None
     failures: int = 0
@@ -134,7 +135,7 @@ class ModelSharing:
             copy.list_all(await elements_of(instance, (*BUILT, *FURNISHED)))
         elif copy.to_read:
             await self._read_slice(one)
-        elif one.framed != copy.version:
+        elif one.framed != copy.version or time.monotonic() >= one.look_again_unprompted_at:
             await self._read_frame(one)
         else:
             copy.note_saved(await asyncio.to_thread(_saved_at, instance.project.location))
@@ -162,16 +163,17 @@ class ModelSharing:
 
     async def _read_frame(self, one: Following) -> None:
         instance, copy = one.instance, one.instance.copy
-        version = copy.version
-        used = copy.surfaces
-        one.surfaces |= await read_surfaces(instance.archicad, used - one.surfaces.keys())
-        shown = {guid: one.surfaces[guid] for guid in used & one.surfaces.keys()}
-        frame = await read_frame(instance, copy, shown)
+        version, started = copy.version, time.monotonic()
+        surfaces = await read_surfaces(instance.archicad, copy.surfaces)
+        frame = await read_frame(instance, copy, surfaces)
         await instance.confirm_project()
-        if copy.version == version:
-            copy.stands_on(frame)
-            one.framed = copy.version
-            self.session.watch.news.set()
+        if copy.version != version:
+            return
+        now = time.monotonic()
+        one.look_again_unprompted_at = now + max(FRAME_SECONDS, FRAME_SHARE * (now - started))
+        copy.stands_on(frame, noticed_at=now if one.framed == version else None)
+        one.framed = copy.version
+        self.session.watch.news.set()
 
     async def _send_pieces(self, one: Following) -> None:
         token, pieces = self._token(), one.outbox.pieces

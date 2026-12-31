@@ -43907,7 +43907,7 @@
                           }
                         },
                         "where": {
-                          "description": "Conditions that must all hold. Numbers are SI: metres, square metres, cubic metres; angles in degrees.",
+                          "description": "Conditions that must all hold. `ne` includes elements that have the property but no value; add `notEmpty` to leave those out. Numbers are SI: metres, square metres, cubic metres; angles in degrees.",
                           "maxItems": 10,
                           "type": "array",
                           "items": {
@@ -44016,7 +44016,7 @@
                           }
                         },
                         "where": {
-                          "description": "Conditions that must all hold. Numbers are SI: metres, square metres, cubic metres; angles in degrees.",
+                          "description": "Conditions that must all hold. `ne` includes elements that have the property but no value; add `notEmpty` to leave those out. Numbers are SI: metres, square metres, cubic metres; angles in degrees.",
                           "maxItems": 10,
                           "type": "array",
                           "items": {
@@ -44841,7 +44841,7 @@
                         }
                       },
                       "where": {
-                        "description": "Conditions that must all hold. Numbers are SI: metres, square metres, cubic metres; angles in degrees.",
+                        "description": "Conditions that must all hold. `ne` includes elements that have the property but no value; add `notEmpty` to leave those out. Numbers are SI: metres, square metres, cubic metres; angles in degrees.",
                         "maxItems": 10,
                         "type": "array",
                         "items": {
@@ -45371,7 +45371,7 @@
                           }
                         },
                         "where": {
-                          "description": "Conditions that must all hold. Numbers are SI: metres, square metres, cubic metres; angles in degrees.",
+                          "description": "Conditions that must all hold. `ne` includes elements that have the property but no value; add `notEmpty` to leave those out. Numbers are SI: metres, square metres, cubic metres; angles in degrees.",
                           "maxItems": 10,
                           "type": "array",
                           "items": {
