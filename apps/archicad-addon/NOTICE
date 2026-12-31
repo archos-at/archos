@@ -2,7 +2,9 @@ The palette, the resource compilation and the Archicad detection of the installe
 the Tapir Archicad Add-On (https://github.com/ENZYME-APD/tapir-archicad-automation).
 The installer also contains the unmodified Tapir Archicad Add-On.
 The add-on contains RapidJSON (https://github.com/Tencent/rapidjson).
-The license of both:
+The connector contains GEOS under the GNU Lesser General Public License, version 2.1:
+NOTICE.txt beside the connector says where its licence and its source are.
+The license of Tapir and RapidJSON:
 
 MIT License
 

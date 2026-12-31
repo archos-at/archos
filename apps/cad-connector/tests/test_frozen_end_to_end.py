@@ -1,3 +1,5 @@
+import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -10,6 +12,7 @@ import pytest
 from cad_connector.credentials import SERVICE
 from cad_simulator.archicad import Archicad
 from cad_simulator.building import FIRST_DOOR
+from cad_simulator.schema_check import PINS
 from cad_simulator.server import start_server
 from change_requests import RATED, change, fire_of, rehearsed, setting
 from conftest import Office
@@ -85,3 +88,20 @@ def test_the_frozen_program_keeps_its_credential_in_the_keychain(tmp_path, works
     assert "Connected with" in run_cli(tmp_path, "status", program=program, own_store=True).stdout
     assert run_cli(tmp_path, "disconnect", program=program, own_store=True).stdout == "Disconnected.\n"
     assert not in_keychain(workspace.url)
+
+
+def test_what_the_licences_of_others_ask_for_comes_with_the_program():
+    folder = Path(BUILD)
+    assert "GNU Lesser General Public License" in (folder / "NOTICE.txt").read_text(encoding="utf-8")
+    assert "Version 2.1" in (folder / "licenses" / "LICENSE_GEOS").read_text(encoding="utf-8")
+    pinned = json.loads(PINS.read_text(encoding="utf-8"))["geos"]
+    source = folder / "licenses" / f"geos-{pinned['version']}.tar.bz2"
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == pinned["sha256"]
+    without = [
+        one.name for one in folder.glob("_internal/*.dist-info") if not any(map(tells_its_licence, one.rglob("*")))
+    ]
+    assert [one for one in without if not one.startswith("cad_connector-")] == []
+
+
+def tells_its_licence(file: Path) -> bool:
+    return file.is_file() and any(word in str(file).lower() for word in ("license", "licence", "copying"))

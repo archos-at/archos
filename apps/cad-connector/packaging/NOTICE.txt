@@ -1,0 +1,14 @@
+This program contains software of others. The licence of each is in _internal, in the
+folder of its name that ends in .dist-info.
+
+GEOS, the Geometry Engine Open Source (https://libgeos.org), is used through Shapely.
+GEOS and its use are covered by the GNU Lesser General Public License, version 2.1, a
+copy of which is in licenses/LICENSE_GEOS. Its copyright notices are in its source. It
+comes without any warranty.
+
+The complete source of the GEOS in this program, as its authors released it, is the
+archive geos-*.tar.bz2 in licenses. GEOS is a library of its own here, in the files
+whose names begin with geos or libgeos. You may put a compatible build of your own in
+their place, on macOS after signing the program again, and for that you may change this
+program for your own use and reverse engineer it to debug the change, whatever its
+other terms say.

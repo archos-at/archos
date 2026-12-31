@@ -38,6 +38,10 @@
       "macosSha256": "d62b0233b9bb442673cc50c79465e749d210487e856e10a3f2e352771d39066c"
     }
   },
+  "geos": {
+    "version": "3.14.1",
+    "sha256": "3c20919cda9a505db07b5216baa980bacdaa0702da715b43f176fb07eff7e716"
+  },
   "tapir": {
     "version": "3.2.0",
     "schemaSha256": {
