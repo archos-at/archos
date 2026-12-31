@@ -132,6 +132,19 @@ vector_store_up() {
     QDRANT__LOG_LEVEL=WARN QDRANT__TELEMETRY_DISABLED=true "$qdrant"
 }
 
+# Qdrant answers over HTTP also when its gRPC server, which the file service speaks to, could not take its port.
+vector_store_answers() {
+  wait_http qdrant "http://127.0.0.1:$LOCAL_STACK_QDRANT_PORT/readyz" 60
+  local until=$((SECONDS + 5))
+  while ! port_taken "$LOCAL_STACK_QDRANT_GRPC_PORT"; do
+    if [ "$SECONDS" -ge "$until" ]; then
+      stop qdrant
+      die "qdrant serves no gRPC on port $LOCAL_STACK_QDRANT_GRPC_PORT ($LOG_DIR/qdrant.log)"
+    fi
+    sleep 0.2
+  done
+}
+
 object_store_up() {
   local weed s3="$LOCAL_STACK_S3_PORT"
   weed="$(seaweed_binary)"

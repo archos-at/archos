@@ -114,7 +114,7 @@ fake_files_up() {
 real_files_up() {
   local llm_env
   read -r -a llm_env <<<"$(model_provider_env)"
-  wait_http qdrant "http://127.0.0.1:$LOCAL_STACK_QDRANT_PORT/readyz" 60
+  vector_store_answers
   bucket_ready
   mkdir -p "$LOCAL_STACK_DIR/files-service"
   start files "$LOCAL_STACK_DIR/files-service" "$(hash_of <"$FILES_RUNS")" env "${llm_env[@]}" \

@@ -32,7 +32,7 @@ LOCAL_STACK_CHAT_PORT="${LOCAL_STACK_CHAT_PORT:-$((8001 + _step))}" # backend, P
 LOCAL_STACK_LLM_PORT="${LOCAL_STACK_LLM_PORT:-$((4011 + _step))}"   # fake-llm.mjs, with LOCAL_STACK_LLM=fake
 LOCAL_STACK_FILES_PORT="${LOCAL_STACK_FILES_PORT:-$((8700 + _step))}" # the file service, real or fake, unless FILES_URL names one
 LOCAL_STACK_QDRANT_PORT="${LOCAL_STACK_QDRANT_PORT:-$((56333 + _step))}" # the vector store beside the real file service
-LOCAL_STACK_QDRANT_GRPC_PORT="${LOCAL_STACK_QDRANT_GRPC_PORT:-$((56334 + _step))}"
+LOCAL_STACK_QDRANT_GRPC_PORT="${LOCAL_STACK_QDRANT_GRPC_PORT:-$((26334 + _step))}" # below the ports outgoing connections get
 LOCAL_STACK_S3_PORT="${LOCAL_STACK_S3_PORT:-$((18330 + _step))}" # its object store: this port to the third after it, and each plus 10000
 LOCAL_STACK_RUNNER_PORT="${LOCAL_STACK_RUNNER_PORT:-$((8600 + _step))}" # the code runner, unless CODE_RUNNER_URL names one
 LOCAL_STACK_PREVIEW_PORT="${LOCAL_STACK_PREVIEW_PORT:-$((3311 + _step))}" # `previews`: next dev alone, for /dev/* and captures
