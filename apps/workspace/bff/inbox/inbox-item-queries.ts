@@ -365,7 +365,6 @@ export async function findLiveInboxGroupKeys(
   return new Set(rows.map((row) => `${row.recipientUserId}\n${row.groupKey}`))
 }
 
-/** Whether the person was told this about the matter and nothing has settled it since, whatever they did with the item. */
 export async function holdsUnsettledItemOfMatter(input: {
   organizationId: string
   recipientUserId: string
