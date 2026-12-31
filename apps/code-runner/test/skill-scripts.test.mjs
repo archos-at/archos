@@ -622,6 +622,19 @@ export default async function () {
   assert.deepEqual(found.left, [{ code: "DE01", reason: "no fixed measure", layers: ["Impact sound insulation"] }]);
 });
 
+test("a shell is measured by the surface Archicad gives for shells, not by that of a wall", NO_BUILD_UPS, async () => {
+  const source = `import { readStructures } from "${MOUNT}build-up-catalogue/scripts/model.js";
+import { sampleElements, sampleModel } from "${MOUNT}build-up-catalogue/scripts/sample.js";
+export default async function () {
+  const [wall, , , , slab] = sampleElements();
+  const { elements } = await readStructures(sampleModel({ elements: [wall, { ...slab, type: "Shell", area: 42.5 }] }));
+  return elements.map(({ type, area }) => [type, area]);
+}`;
+  const body = await run("a shell measured", source, buildUpMount());
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value, [["Wall", 24.5], ["Shell", 42.5]]);
+});
+
 test("a catalogue is read however the office lays it out: units, ranges, dates, layers beside each other, build-ups of build-ups", NO_BUILD_UPS, async () => {
   const source = `import { readCatalogue } from "${MOUNT}build-up-catalogue/scripts/catalogue.js";
 const read = async (rows) => { const { entries, unit, unitAssumed } = await readCatalogue({ rows }); return { unit, unitAssumed: Boolean(unitAssumed), entries: entries.map(({ code, name, sum, layers, parts }) => ({ code, name, sum, layers: layers.map(({ name: layer, value }) => [layer, value]), parts: parts?.map(({ code: part }) => part) ?? null })) }; };

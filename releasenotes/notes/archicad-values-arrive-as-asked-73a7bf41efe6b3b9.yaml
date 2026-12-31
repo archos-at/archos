@@ -12,3 +12,6 @@ fixes:
   - >
     Layers you hide in Archicad are now hidden in the project's copy of the
     model too, within a few minutes.
+  - >
+    Comparing your catalogue of build-ups with the open model now also gives
+    the area of shells.
