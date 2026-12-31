@@ -47,6 +47,7 @@ import {
 import type { ScheduleDraft } from '../lib/schedule-draft'
 import { suggestName } from '../lib/suggest-job-name'
 import { basisScope } from '../lib/basis-scope'
+import { changedAnswers } from '../lib/changed-answers'
 import { SCHEDULE_STEP, STEP_KEYS, type StepKey, type WizardValues } from '../lib/wizard-state'
 import { ReviewStep } from './schedule-wizard/review-step'
 import { ScheduleStep } from './schedule-wizard/schedule-step'
@@ -193,11 +194,23 @@ export function ScheduleWizard({
     [t],
   )
 
+  const startValues: WizardValues = { name: job?.name ?? draft?.name ?? '', prompt: job?.prompt ?? draft?.prompt ?? '' }
+  const answers = (value: WizardValues): CreateJobInput => ({
+    name: value.name.trim(),
+    prompt: value.prompt.trim(),
+    skillName: null,
+    dataSources: selectedSources.size > 0 ? Array.from(selectedSources).sort() : null,
+    grounding: normalizeGrounding(grounding),
+    ...(template ? { templateId: template.id } : {}),
+    enabled,
+    scheduleCron: effectiveCron,
+    scheduleTimezone: timezone,
+    dueAt: effectiveDueAt ? effectiveDueAt.toISOString() : null,
+  })
+  const [opened] = useState(() => answers(startValues))
+
   const form = useAppForm({
-    defaultValues: {
-      name: job?.name ?? draft?.name ?? '',
-      prompt: job?.prompt ?? draft?.prompt ?? '',
-    } satisfies WizardValues,
+    defaultValues: startValues,
     validators: { onChange: schema },
     onSubmit: async ({ value }) => {
       setFormError(null)
@@ -211,19 +224,6 @@ export function ScheduleWizard({
         return
       }
 
-      const payload: CreateJobInput = {
-        name: value.name.trim(),
-        prompt: value.prompt.trim(),
-        skillName: null,
-        dataSources: selectedSources.size > 0 ? Array.from(selectedSources) : null,
-        grounding: normalizeGrounding(grounding),
-        ...(template ? { templateId: template.id } : {}),
-        enabled,
-        scheduleCron: effectiveCron,
-        scheduleTimezone: timezone,
-        dueAt: effectiveDueAt ? effectiveDueAt.toISOString() : null,
-      }
-
       try {
         const analytics = {
           additional_source_count: selectedSources.size,
@@ -233,12 +233,12 @@ export function ScheduleWizard({
         }
         let saved: Job
         if (job) {
-          saved = await updateJob(projectId, job.id, payload)
+          saved = await updateJob(projectId, job.id, changedAnswers(opened, answers(value)))
           capturePosthog('job_updated', analytics)
           if (runNow) await runOnce(job.id)
           toast.success(t('builder.updateSuccess'))
         } else {
-          saved = await createJob(projectId, payload)
+          saved = await createJob(projectId, answers(value))
           if (runNow) await runOnce(saved.id)
           capturePosthog('job_created', analytics)
           toast.success(t('builder.createSuccess'))
