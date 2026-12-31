@@ -38,6 +38,13 @@ const protocolOf = (origin: string): string => (isPlain(origin) ? 'HTTP' : 'HTTP
 export const removalCommand = (system: CadSystem): string =>
   system === 'windows' ? `"${WINDOWS_FOLDER}\\remove.exe" /VERYSILENT` : `sudo "${MACOS_SUPPORT}/uninstall.sh"`
 
+const WINDOWS_SETUP_LOG = '%TEMP%\\workspace-panel-setup.log'
+const RESULT_PLACES = {
+  log: WINDOWS_SETUP_LOG,
+  record: `${MACOS_SUPPORT}/install-outcome.json`,
+  renew: `sudo touch "${MACOS_SUPPORT}/renew-tapir"`,
+}
+
 export const onlineChecksCommand = (system: CadSystem): string =>
   system === 'windows'
     ? `powershell -NoProfile -ExecutionPolicy Bypass -File "${WINDOWS_FOLDER}\\${ONLINE_CHECKS_SCRIPT.windows}"`
@@ -71,7 +78,7 @@ export function rolloutText(installers: readonly CadInstaller[], origin: string,
     ...installers.map((one) => setApart(say('file', { system: named(one.system), address: one.address }), silentCommand(one, origin)).trimEnd()),
     ...systemsWithoutFile(installers).map((system) => t(`install.notYet.${system}`)),
     `${say('before')}\n${listed([say('versions'), say('rights'), say('network', { address: origin, port: portOf(origin), protocol: protocolOf(origin) }), ...downloads, say('tapir'), ...installers.filter(({ signed }) => !signed).map(({ system }) => say(`unsigned.${system}`)), ...checksums])}`,
-    `${say('after')}\n${listed([...installers.map(({ system }) => say(`result.${system}`)), say('opens', { address: `${origin}${DOORWAY_PATH}` }), ...installers.map(({ system }) => setApart(say(`tapirChecks.${system}`), onlineChecksCommand(system)).trimEnd())])}`,
+    `${say('after')}\n${listed([...installers.map(({ system }) => say(`result.${system}`, RESULT_PLACES)), say('opens', { address: `${origin}${DOORWAY_PATH}` }), ...installers.map(({ system }) => setApart(say(`tapirChecks.${system}`), onlineChecksCommand(system)).trimEnd())])}`,
     `${say('later')}\n${listed([say('update', { address: `${origin}${OFFICE_COMPUTERS_PATH}` }), say('hold'), ...holdWith, say('reports'), ...installers.map(({ system }) => setApart(say('remove', { system: named(system) }), removalCommand(system))), signIn])}`,
     say('questions', { email: CONTACT_EMAIL }),
   ].join('\n\n')

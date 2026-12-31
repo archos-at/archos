@@ -1,0 +1,16 @@
+---
+# area: bim
+# date: 2026-12-31
+improvements:
+  - >
+    A copy of your Archicad model now says when elements on hidden layers are missing from it, so an answer or a check
+    no longer treats them as if they did not exist.
+  - >
+    The card for publishing a publisher set now says that files of the same name in the target folder are replaced.
+fixes:
+  - >
+    The pages about Archicad now say exactly when a new copy goes to the project, what a copy does not contain and that
+    some changes cannot be undone. Until now they said hidden layers were part of the copy.
+  - >
+    The text for your office's IT now explains every result the Windows installer ends with. It used to give the wrong
+    number for an installation that waits for Archicad to be closed.
