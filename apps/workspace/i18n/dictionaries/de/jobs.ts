@@ -60,7 +60,6 @@ export const jobs: typeof en.jobs = {
     submittedDetail: 'Er läuft jetzt – verfolgen Sie ihn unter Automatisierungen.',
     skipped: 'Übersprungen',
     error: 'Das konnte nicht gestartet werden. Bitte versuchen Sie es erneut.',
-    disabled: 'Setzen Sie die Automatisierung fort, bevor Sie sie ausführen.',
   },
 
   deleteDialog: {
@@ -153,7 +152,7 @@ export const jobs: typeof en.jobs = {
     timezoneHint: 'Die Automatisierung startet nach der Uhr dieser Zeitzone, auch nach der Zeitumstellung.',
 
     enabledLabel: 'Aktiv',
-    enabledHint: 'Eine pausierte Automatisierung startet nicht, auch nicht von Hand.',
+    enabledHint: 'Eine pausierte Automatisierung startet nicht von selbst. Von Hand geht es weiterhin.',
 
     reviewSentence: '{cadence} schreibt {productName} einen Bericht. Sie finden ihn dann bei dieser Automatisierung.',
     reviewSentenceOnce: 'Einmal am {dueAt} schreibt {productName} einen Bericht. Sie finden ihn dann bei dieser Automatisierung.',

@@ -58,7 +58,6 @@ export const jobs = {
     submittedDetail: 'It is running now — follow it under Automations.',
     skipped: 'Skipped',
     error: 'That could not be started. Please try again.',
-    disabled: 'Resume the automation before running it.',
   },
 
   deleteDialog: {
@@ -152,7 +151,7 @@ export const jobs = {
     timezoneHint: 'The automation starts by the clock in this time zone, also after daylight saving changes.',
 
     enabledLabel: 'Active',
-    enabledHint: 'A paused automation does not start, not even by hand.',
+    enabledHint: 'A paused automation does not start by itself. You can still run it by hand.',
 
     reviewSentence: '{cadence}, {productName} writes a report. You then find it on this automation.',
     reviewSentenceOnce: 'Once, on {dueAt}, {productName} writes a report. You then find it on this automation.',

@@ -148,7 +148,7 @@ import * as repository from '@/lib/tasks/repository'
 import { readableBasis, withKeptHidden } from '@/lib/tasks/basis-access'
 import { requireMaySeeSubject, withoutUnreadableSubjects } from '@/lib/tasks/subject-access'
 import { submitJob, JobSubmitError, JobSubmitSkippedError } from './backend-client'
-import { ConflictError, NotFoundError } from '@/lib/api/errors'
+import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { TaskDefinition, TaskRun } from '@/lib/db/schema/task-model'
 import type { SkillSnapshot } from '@/lib/skills/types'
@@ -668,10 +668,13 @@ describe('listJobs', () => {
 })
 
 describe('runJobNow', () => {
-  it('refuses a disabled definition with a 409', async () => {
+  it('runs a paused one by hand, and leaves it paused', async () => {
     vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow({ enabled: false }))
 
-    await expect(runJobNow(session, PROJECT, DEFINITION)).rejects.toBeInstanceOf(ConflictError)
+    await runJobNow(session, PROJECT, DEFINITION)
+
+    expect(submitJob).toHaveBeenCalledTimes(1)
+    expect(repository.updateDefinition).not.toHaveBeenCalled()
   })
 
   it('fires a manual run as the caller', async () => {

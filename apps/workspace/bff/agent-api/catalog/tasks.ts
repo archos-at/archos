@@ -126,7 +126,7 @@ export const tasksOperations = [
     links: 'task-run',
     summary: 'Run a task now',
     description:
-      'Run a task now. 409 when it is disabled; at capacity the run is `skipped`, the reason in `error`. ' +
+      'Run a task now, also while it is paused, which it stays; at capacity the run is `skipped`, the reason in `error`. ' +
       'Answers `{ run }`; poll task-get `view: run`.',
     method: 'POST',
     path: '/api/projects/[id]/tasks/[taskId]/run',

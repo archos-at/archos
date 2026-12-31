@@ -94,7 +94,7 @@ export function TaskHeader({
             <MessageSquare className="size-4" aria-hidden />
             {t('pane.changeInChat')}
           </Button>
-          <Button type="button" size="sm" variant="secondary" disabled={!task.enabled} loading={running} onClick={onRun} data-testid="task-page-run">
+          <Button type="button" size="sm" variant="secondary" loading={running} onClick={onRun} data-testid="task-page-run">
             <Play className="size-4" aria-hidden />
             {t('rerun.first')}
           </Button>

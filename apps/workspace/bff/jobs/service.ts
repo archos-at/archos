@@ -4,7 +4,7 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { FEATURE_FLAGS, requireAutomationEnabled } from '@/lib/authz/feature-flags'
-import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { GroundingSnapshot, RunTaskBody } from '@/lib/tasks/grounding'
 import type { Locale } from '@/i18n/config'
 import { groundingBlock, planDocumentsOf } from '@/lib/tasks/grounding-store'
@@ -275,7 +275,6 @@ export async function runJobNow(
   if (!definition || definition.projectId !== projectId) throw new NotFoundError('Task not found.')
   await requireDefinitionAccess(session, projectId, definition.scheduleCron !== null)
   await requireMaySeeSubject(session, projectId, definition, 'Task not found.')
-  if (!definition.enabled) throw new ConflictError('This task is disabled.')
   const pinned = body.mode === 'exact' ? await pinnedBasis(definition, body.fromRunId) : undefined
   const run = await fireJob(definition, 'manual', session.userId, { pinned })
   const [view] = await toTaskRunViews(session, projectId, [run])

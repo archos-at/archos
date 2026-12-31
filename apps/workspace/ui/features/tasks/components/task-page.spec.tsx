@@ -187,9 +187,9 @@ describe('a click on a run', () => {
   })
 })
 
-test('a paused automation is not run by hand', async () => {
+test('a paused automation can still be run by hand', async () => {
   await renderPage([], { ...task, scheduleCron: '0 8 * * 2', enabled: false })
-  expect(screen.getByTestId('task-page-run')).toBeDisabled()
+  expect(screen.getByTestId('task-page-run')).toBeEnabled()
   expect(screen.getByTestId('task-page-toggle-enabled')).toHaveTextContent('Resume')
 })
 
