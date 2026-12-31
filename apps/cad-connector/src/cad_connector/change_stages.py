@@ -21,6 +21,7 @@ RESTS_ON = "It uses what step {} makes, which Archicad cannot rehearse."
 ONLY_AFTER = "Archicad refuses it in the rehearsal, where step {} has not run: {}"
 NOT_TRIED = "This was not carried out."
 TOO_LATE = "Too little time was left."
+DRAWING_MEANWHILE = "The person began to draw in Archicad and did not finish in time, so this was not carried out."
 NAMED_CHARACTERS = 1_200
 Remaining = Callable[[], float]
 ShowStory = Callable[[Sequence[PlannedStep]], Awaitable[None]]
@@ -169,7 +170,7 @@ async def run_steps(
         except CallFailed as error:
             if not begun:
                 raise
-            ran.refused.append(Refusal(stage[0], None, error.message))
+            ran.refused.append(Refusal(stage[0], None, DRAWING_MEANWHILE if error.code == "drawing" else error.message))
         if ran.refused:
             break
     if ran.refused and not _did_something(ran):
