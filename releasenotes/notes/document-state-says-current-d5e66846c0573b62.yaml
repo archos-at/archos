@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-31
+fixes:
+  - >
+    In German, a filed document that ARCHOS wrote, or that went through a review, is now labelled "Aktuell" instead of "Gültig". The old word sounded like an approval, even when nobody had approved the document.

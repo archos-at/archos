@@ -1699,7 +1699,7 @@ export const files = {
   },
   lifecycle: {
     title: 'Revisions and approval',
-    badgeTitle: 'Approval status: {state}',
+    badgeTitle: 'Status: {state}',
     filter: 'Awaiting approval',
     states: {
       draft: 'Draft',
