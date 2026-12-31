@@ -25,7 +25,7 @@ import { MARK_CLIENT, type InboxMarkClient } from '../hooks/use-mark-answer'
 import { useSteadyInbox } from '../hooks/use-steady-inbox'
 import { useWaitingOn } from '../hooks/use-waiting-on'
 import { nextAfterLeaving } from '../lib/inbox-entry-order'
-import { askersOf } from '../lib/inbox-askers'
+import { waitingOf } from '../lib/inbox-desk'
 import { headlineOf } from '../lib/inbox-headline'
 import { newsByProject } from '../lib/inbox-matters'
 import { outlastsDone } from '../lib/inbox-queue'
@@ -83,12 +83,15 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
     [steady.requests, requestMoves.leaving, answered, shelf]
   )
   const happened = useMemo(() => steady.news.filter((item) => !newsMoves.leaving.has(item.id)), [steady.news, newsMoves.leaving])
-  const askers = useMemo(() => (shelf ? [] : askersOf(open, happened)), [shelf, open, happened])
-  const toDo = useMemo(() => askers.flatMap((asker) => asker.matters), [askers])
+  const waits = useMemo(() => waitingOf(shelf ? [] : open, happened), [shelf, open, happened])
+  const { askers } = waits
+  const toDo = useMemo(() => [...waits.pressing.map(({ matter }) => matter), ...waits.others.flatMap((asker) => asker.matters), ...waits.stale], [waits])
+  const [staleChosen, setStaleChosen] = useState<boolean | null>(null)
+  const staleOpen = staleChosen ?? (askers.length === 0 || waits.stale.some((matter) => matter.requests.some((item) => item.id === openId)))
   const changed = useMemo(() => (shelf ? [] : newsByProject(happened, toDo)), [shelf, happened, toDo])
   const entries = useMemo(
-    () => (shelf ? open : [...toDo.flatMap((matter) => matter.requests), ...changed.flatMap((block) => block.matters.map((matter) => matter.news[0]))]),
-    [shelf, open, toDo, changed]
+    () => (shelf ? open : [...toDo.filter((matter) => staleOpen || !waits.stale.includes(matter)).flatMap((matter) => matter.requests), ...changed.flatMap((block) => block.matters.map((matter) => matter.news[0]))]),
+    [shelf, open, toDo, changed, staleOpen, waits.stale]
   )
 
   const named = [...open, ...happened].find((item) => item.id === openId) ?? null
@@ -219,6 +222,19 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
     [leave, requests]
   )
 
+  const decided = useCallback(
+    (items: readonly InboxItemView[]): void => {
+      const settled = new Set(items.map((item) => item.id))
+      const waitingStill = toDo.flatMap((matter) => matter.requests).filter((item) => item.id === picked?.id || !settled.has(item.id))
+      const next = picked && settled.has(picked.id) ? nextAfterLeaving(waitingStill, picked.id) : null
+      if (next) pick(next)
+      else if (items[0]) leave(items[0])
+      setAnswered((current) => new Set([...current, ...items.map(occurrenceOf)]))
+      void requests.refresh()
+    },
+    [toDo, picked, pick, leave, requests]
+  )
+
   const answer = useCallback((item: InboxItemView): void => (isSettledByAnswer(item) ? passedOn(item) : undefined), [passedOn])
 
   useInboxKeys({
@@ -294,7 +310,10 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
           <InboxShelfList shelf={shelf} entries={open} list={requests} openId={picked?.id ?? null} onPick={pick} />
         ) : (
           <InboxDesk
-            askers={askers}
+            waiting={waits}
+            staleOpen={staleOpen}
+            onStaleOpenChange={setStaleChosen}
+            onDismissed={decided}
             arriving={uploads && arriving}
             changed={changed}
             openId={picked?.id ?? upload}
@@ -356,6 +375,8 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
             onLaterOpenChange={setLaterOpen}
             onAnswered={answer}
             onPassedOn={passedOn}
+            same={picked.proposal && matter ? matter.requests.filter((item) => item.id !== picked.id) : []}
+            onDecided={decided}
           />
         ) : (
           !shelf && known && !news.loading && <p className="arrives text-muted-foreground grid h-full place-items-center p-10 text-center">{t('inbox.page.nothingOpen')}</p>

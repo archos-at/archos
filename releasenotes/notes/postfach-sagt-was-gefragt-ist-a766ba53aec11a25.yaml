@@ -1,0 +1,14 @@
+---
+# area: collaboration
+# date: 2026-12-31
+improvements:
+  - >
+    An entry in the Postfach now says exactly what is asked, such as
+    „Verschieben nach 04 Pläne: Lageplan.pdf“, and how long it has waited. You
+    say yes or no right there, and the same request from several chats is one
+    entry.
+  - >
+    What is overdue or due by tomorrow now stands first in the Postfach,
+    whoever asked. Proposals nobody took up for two weeks lie folded away under
+    „Liegt schon länger“, no longer count at the bell, and can be declined all
+    at once.

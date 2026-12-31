@@ -18,7 +18,7 @@ const excerptOf = ({ statement, internal }: Pick<ProjectDecisionRow, 'statement'
 const inOneLine = (parts: readonly (string | null | undefined)[]): string | null => parts.filter(Boolean).join(' · ') || null
 
 const withNote = (decision: Pick<ProjectDecisionRow, 'statement' | 'internal'>, note: string | null | undefined): string | null =>
-  decision.internal ? null : inOneLine([note && `"${note}"`, excerptOf(decision)])
+  decision.internal ? null : inOneLine([excerptOf(decision), note && `"${note}"`])
 
 const factsOf = ({ waiting, newest }: WaitingDecisions) => {
   const [only] = waiting === 1 ? newest : []
@@ -83,7 +83,7 @@ const askAgain = (decision: NoticedDecision, recipientUserId: string | null, act
   })
 
 export const onReminded = (decision: NoticedDecision, actorUserId: string, note?: string): Promise<void> =>
-  askAgain(decision, decision.askedUserId, actorUserId, 'reminder', inOneLine([note && `"${note}"`, excerptOf(decision)]))
+  askAgain(decision, decision.askedUserId, actorUserId, 'reminder', inOneLine([excerptOf(decision), note && `"${note}"`]))
 
 export const onReturned = (decision: NoticedDecision, actorUserId: string): Promise<void> => askAgain(decision, decision.writtenBy, actorUserId, 'returned', excerptOf(decision))
 

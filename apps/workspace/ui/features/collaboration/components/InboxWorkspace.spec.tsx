@@ -151,7 +151,7 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks())
 
 describe('InboxWorkspace', () => {
-  test('opens with who waits, longest first, each with what they asked; the agent is one of them', () => {
+  test('opens with who waits, longest first, each with what they asked, and the agent after the colleagues', () => {
     serve('requests', [
       row('young', { askedBy: 'u-lukas', askedByName: 'Lukas Berger', createdAt: '2026-10-29T08:00:00Z' }),
       row('old', { createdAt: '2026-10-20T08:00:00Z' }),
@@ -159,8 +159,8 @@ describe('InboxWorkspace', () => {
     ])
     render(<InboxWorkspace />)
     expect(screen.getByTestId('inbox-standing')).toHaveTextContent('Three are waiting for you')
-    expect(screen.getAllByTestId('inbox-asker').map((asker) => within(asker).getByRole('heading').textContent)).toEqual(['Anna Weber', PRODUCT_NAME, 'Lukas Berger'])
-    expect(ids()).toEqual(['old', 'agent', 'young'])
+    expect(screen.getAllByTestId('inbox-asker').map((asker) => within(asker).getByRole('heading').textContent)).toEqual(['Anna Weber', 'Lukas Berger', PRODUCT_NAME])
+    expect(ids()).toEqual(['old', 'young', 'agent'])
     expect(screen.getByTestId('inbox-list')).toHaveClass('md:pt-9')
   })
 
@@ -169,6 +169,29 @@ describe('InboxWorkspace', () => {
     render(<InboxWorkspace />)
     expect(screen.getByTestId('inbox-standing')).toHaveTextContent('Anna Weber is waiting for you')
     expect(screen.getAllByTestId('inbox-asker')).toHaveLength(1)
+  })
+
+  test('the agent’s requests say their change, need no name above them, and one change asked in three chats is one row', () => {
+    const ask = (id: string, names: string[], matterKey: string) =>
+      row(id, {
+        type: 'agent.proposal_waiting',
+        variant: 'move',
+        askedBy: null,
+        askedByName: null,
+        actorName: null,
+        subject: `Chat ${id}`,
+        updatedAt: id === 'd' ? '2026-10-27T08:00:00Z' : '2026-10-28T08:00:00Z',
+        excerpt: null,
+        matterKey,
+        proposal: { operation: null, service: null, names, more: 0, to: 'Plans', words: null, turn: null, sameAs: matterKey },
+      })
+    serve('requests', [ask('a', ['Site plan.pdf'], 'change:1'), ask('b', ['Site plan.pdf'], 'change:1'), ask('c', ['Site plan.pdf'], 'change:1'), ask('d', ['Section.pdf'], 'change:2')])
+    render(<InboxWorkspace />)
+    expect(within(screen.getByTestId('inbox-askers')).queryByRole('heading')).toBeNull()
+    const rows = screen.getAllByTestId('inbox-entry')
+    expect(rows.map((entry) => within(entry).getByTestId('inbox-row-title').textContent)).toEqual(['Move to Plans: Site plan.pdf', 'Move to Plans: Section.pdf'])
+    expect(rows[0]).toHaveTextContent('3')
+    expect(rows[1]).toHaveTextContent('Chat d, Linzer Strasse housing')
   })
 
   test('opens the first request beside the list before anything is picked, and leaves it unread', async () => {

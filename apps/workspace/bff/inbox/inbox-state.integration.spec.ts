@@ -5,6 +5,7 @@
  */
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { isStale } from './inbox-stale'
 import { INBOX_PLACES, placeOf, type InboxPlace } from './inbox-state'
 
 const url = process.env.TEST_DATABASE_URL
@@ -179,5 +180,25 @@ describe.skipIf(!url)('the four places against Postgres', () => {
       )
     }
     expect(await as(reader, () => repo.countInboxBadge(ORG, reader, repo.EVERY_INBOX_TYPE))).toMatchObject({ pending: 3 })
+  })
+
+  it('the bell leaves out what lies there too long, as the page does', async () => {
+    const asks = [
+      { type: 'agent.proposal_waiting', days: 20, dueOn: null },
+      { type: 'agent.proposal_waiting', days: 3, dueOn: null },
+      { type: 'agent.proposal_waiting', days: 20, dueOn: '2027-02-01' },
+      { type: 'mention.requested', days: 20, dueOn: null },
+    ] as const
+    for (const [index, { type, days, dueOn }] of asks.entries()) {
+      const reader = `${ME}_stale_${index}`
+      const updatedAt = at(-days * 24 * HOUR)!
+      await as(reader, () =>
+        db.execute(sql`
+          insert into inbox_items (organization_id, recipient_user_id, type, resource_type, resource_id, group_key, actionable, payload, updated_at)
+          values (${ORG}, ${reader}, ${type}, 'conversation', 'c', ${`${ORG}/stale-${index}`}, true, ${JSON.stringify(dueOn ? { dueOn } : {})}::jsonb, ${updatedAt}::timestamptz)`)
+      )
+      const { pending } = await as(reader, () => repo.countInboxBadge(ORG, reader, repo.EVERY_INBOX_TYPE))
+      expect([index, pending]).toEqual([index, isStale({ type, dueOn, updatedAt }) ? 0 : 1])
+    }
   })
 })

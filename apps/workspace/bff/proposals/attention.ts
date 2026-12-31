@@ -16,6 +16,7 @@ export async function onProposalCreated(input: {
   originConversationId: string | null
   onBehalfOf: string
   summary: string
+  sameAs: string
   variant: ProposalNoticeVariant
 }): Promise<void> {
   await bestEffortInbox(`${TYPE} for proposal ${input.proposalId}`, input.organizationId, () => {
@@ -37,6 +38,7 @@ export async function onProposalCreated(input: {
         groupKey: inboxGroupKey(TYPE, resourceType, resourceId, input.proposalId),
         payload: {
           variant: input.variant,
+          sameAs: input.sameAs,
           ...(summary
             ? { excerpt: summary.length > SUMMARY_LENGTH ? `${summary.slice(0, SUMMARY_LENGTH - 1)}…` : summary }
             : {}),

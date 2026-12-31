@@ -9,6 +9,30 @@ export type { InboxItemType, InboxTargetType, ShareableResourceType }
 
 export type InboxItemState = 'unread' | 'read' | 'resolved' | 'archived' | 'inert'
 
+export type InboxProposalTurn = 'on' | 'off' | 'active' | 'paused' | 'closed'
+
+export type InboxToolVerb = 'search' | 'read' | 'send' | 'create' | 'change' | 'delete'
+
+export const INBOX_TOOL_THINGS = ['draft', 'message', 'event', 'task', 'issue', 'card', 'page', 'document', 'file', 'comment', 'row', 'contact'] as const
+export type InboxToolThing = (typeof INBOX_TOOL_THINGS)[number]
+
+export interface InboxToolAct {
+  verb: InboxToolVerb
+  thing: InboxToolThing | null
+}
+
+export interface InboxProposalAsk {
+  operation: string | null
+  service: string | null
+  act?: InboxToolAct | null
+  names: string[]
+  more: number
+  to: string | null
+  words: string | null
+  turn: InboxProposalTurn | null
+  sameAs: string
+}
+
 export interface InboxItemView {
   id: string
   type: InboxItemType
@@ -42,6 +66,7 @@ export interface InboxItemView {
   category?: PushCategory | null
   uploadReport?: UploadReport | null
   matterKey?: string
+  proposal?: InboxProposalAsk | null
   remindedOn?: string | null
   askedBy?: string | null
   askedByName?: string | null

@@ -1,6 +1,7 @@
 import 'server-only'
 import { inArray, sql, type SQL } from 'drizzle-orm'
 import { inboxItems, type InboxItemType } from '@/lib/db/schema/inbox'
+import { GOES_STALE, STALE_AFTER_DAYS } from './inbox-stale'
 import { MARKS_SET_GROUP_ANCHOR } from './registry'
 import type { InboxPlace } from './inbox-state'
 import { storedInboxTypesOf } from './types'
@@ -23,6 +24,10 @@ const PLACE = sql`(case
   else 'news' end)`
 
 export const isIn = (place: InboxPlace): SQL => sql`(${PLACE} = ${sql.raw(`'${place}'`)})`
+
+/** `isStale` of inbox-stale.ts, for the database. */
+export const isStaleRow = (): SQL =>
+  sql`(${inArray(inboxItems.type, storedInboxTypesOf(GOES_STALE))} and ${inboxItems.payload}->>'dueOn' is null and ${inboxItems.updatedAt} < now() - make_interval(days => ${STALE_AFTER_DAYS}))`
 
 /** When the item was over: the last of what ended it. */
 export const doneAt = sql`greatest(${inboxItems.archivedAt}, ${inboxItems.resolvedAt}, ${inboxItems.inertAt})`

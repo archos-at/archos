@@ -175,6 +175,7 @@ describe('createProposal — the inbox is told', () => {
       onBehalfOf: 'user_2',
       summary: 'Grundriss EG.pdf, Schnitt A-A.pdf +1',
       variant: 'move',
+      sameAs: expect.any(String),
     })
   })
 

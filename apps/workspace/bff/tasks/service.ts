@@ -40,6 +40,7 @@ import type { TaskBrief } from './brief'
 import { approverNames } from './brief-view'
 import { failedToStart, RUN_REFUSED_BECAUSE } from './run-refusals'
 import { isActiveTaskRunStatus } from './task-vocabulary'
+import { resultLineOf } from './result-line'
 import { announceApproval, awaitsApproval, resultWaitsForApproval, withoutGoneApprover } from './approval'
 
 export type TaskOutcomeStatus = 'success' | 'failure' | 'interrupted'
@@ -263,6 +264,7 @@ export async function recordRunOutcome(
   const approval = awaitsApproval(completed.run)
   if (approval) await announceApproval(completed.run)
   if (approval?.approverUserId === run.requesterUserId) return { notified: true, filed: null, closed: true }
+  const resultLine = outcome.status === 'success' ? resultLineOf(outcome.report) : null
   const emitted = await emitInboxItems([
     {
       organizationId: run.organizationId,
@@ -277,6 +279,7 @@ export async function recordRunOutcome(
         subject: run.title,
         status: outcome.status,
         error: outcome.error ?? null,
+        ...(resultLine ? { excerpt: resultLine } : {}),
         jobId: run.definitionId,
         runId: run.id,
         conversationId: run.conversationId,

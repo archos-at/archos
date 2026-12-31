@@ -248,6 +248,17 @@ export const collaboration = {
       manyWithMatters: '{count} are waiting for you with {matters} requests',
       numbers: { 2: 'Two', 3: 'Three', 4: 'Four', 5: 'Five', 6: 'Six', 7: 'Seven', 8: 'Eight', 9: 'Nine', 10: 'Ten', 11: 'Eleven', 12: 'Twelve' },
     },
+    pressing: 'Due',
+    stale: {
+      title: 'Open for a while',
+      hint: 'Proposals from {productName} that have been open for more than {days} days.',
+      dismissAll: 'Decline all',
+      confirmTitle: 'Decline {count, plural, one {# old proposal} other {# old proposals}}?',
+      confirmBody: 'None of it will be carried out. You still find all of it under “Done” and in its chat.',
+      cancel: 'Cancel',
+      done: '{count, plural, one {# proposal} other {# proposals}} declined.',
+      someFailed: '{count, plural, one {# proposal is} other {# proposals are}} still open. Please try again.',
+    },
     askers: {
       nobody: 'When someone cannot go on without you, it is here.',
       yourself: 'You',
@@ -299,17 +310,70 @@ export const collaboration = {
       guest: 'Guest',
     },
     proposal: {
-      apply: 'Apply',
-      dismiss: 'Dismiss',
       applied: 'Applied.',
       dismissed: 'Dismissed.',
-      stale: 'This was already decided.',
-      failed: 'That did not work. Open the proposal to see why.',
     },
     steps: {
       position: '{at} of {of}',
       previous: 'Previous',
       next: 'Next',
+    },
+    ask: {
+      move: 'Move to {to}: {names}',
+      moveOut: 'Take out of the folder: {names}',
+      rename: 'Rename to {to}: {names}',
+      createFolder: 'Create a folder: {names}',
+      createFolderIn: 'Create a folder in {to}: {names}',
+      assign: 'Assign {to}: {names}',
+      memory: 'Remember: {words}',
+      projectProfile: 'Change the project profile: {names}',
+      officeShelfNorm: 'Add to the office library: {names}',
+      turn: {
+        on: 'Switch on: {names}',
+        off: 'Switch off: {names}',
+        active: 'Set to active: {names}',
+        paused: 'Pause: {names}',
+        closed: 'Close: {names}',
+      },
+      about: '{what}: {about}',
+      service: 'Use {service}',
+      tool: {
+        search: 'Search {service}',
+        read: 'Read from {service}',
+        send: 'Send with {service}',
+        create: 'Create in {service}',
+        change: 'Change in {service}',
+        delete: 'Delete in {service}',
+      },
+      toolWith: {
+        read: 'Read {thing} in {service}',
+        send: 'Send {thing} with {service}',
+        create: 'Create {thing} in {service}',
+        change: 'Change {thing} in {service}',
+        delete: 'Delete {thing} in {service}',
+      },
+      toolThing: {
+        draft: 'draft',
+        message: 'message',
+        event: 'event',
+        task: 'task',
+        issue: 'issue',
+        card: 'card',
+        page: 'page',
+        document: 'document',
+        file: 'file',
+        comment: 'comment',
+        row: 'entry',
+        contact: 'contact',
+      },
+      anyService: 'Use a connector',
+      more: '{names} and {count} more',
+      quote: '“{words}”',
+      times: 'asked {count} times',
+      sameElsewhere: '{count} chats asked for this. A no counts for all of them, a yes only for this one.',
+      allowed: '{productName} carries on as soon as you open the chat.',
+      openChat: 'Open chat',
+      othersFailed: 'The same requests from other chats are still open.',
     },
     entryMore: '+ {count} more',
     bell: {
@@ -347,8 +411,9 @@ export const collaboration = {
     loadingMore: 'Loading older items …',
     loadMoreFailed: 'Older items could not be loaded.',
     due: {
-      overdue: 'Overdue',
-      soon: 'Due soon',
+      overdue: '{days, plural, one {# day} other {# days}} overdue',
+      today: 'Due today',
+      tomorrow: 'Due tomorrow',
       on: 'Due {due}',
     },
     sections: {
@@ -459,6 +524,7 @@ export const collaboration = {
     },
     types: {
       drawingReviewRequested: {
+        short: 'Review: {subject}',
         title: '{actor} asks you to review {subject}',
         titleNoActor: 'You are asked to review {subject}',
         body: 'Open the document and give your response.',
@@ -481,6 +547,7 @@ export const collaboration = {
         },
       },
       mentionRequested: {
+        act: 'Please answer',
         title: '{actor} asked for your input',
         titleResolved: '{actor}’s question has been answered',
         titleResolvedNoActor: 'The question has been answered',
@@ -539,15 +606,16 @@ export const collaboration = {
         body: 'Until it is back, nobody finds or opens its files here. Copies in projects still work. Please check whether the server is switched on and online. Then open the program there: it says what it is missing. This message goes away by itself once the server answers.',
       },
       fileServerReadThrough: {
-        title: '{subject} is read through',
-        body: 'Every file it could read is now found by what it says, not only by its name. Ask a question in a project whose folder is assigned.',
+        title: 'The office server {subject} is read through',
+        how: 'Every file it could read is now found by what it says, not only by its name. Ask a question in a project whose folder is assigned.',
       },
       fileServerNewerState: {
         title: 'Newer state on the office server for “{subject}”',
         titleRedacted: 'Newer state on the office server for a project',
-        body: 'Files you copied are newer there. Take them over with one click among the project’s files.',
+        how: 'Files you copied are newer there. Take them over with one click among the project’s files.',
       },
       fileServerFolderRequested: {
+        short: 'Assign a server folder: {subject}',
         title: '{actor} would like the server folder for “{subject}”',
         titleRedacted: '{actor} would like a server folder for a project',
         body: 'Look at what is in it, then assign it.',
@@ -582,8 +650,7 @@ export const collaboration = {
       },
       uploadCompleted: {
         title: 'Your upload has been read',
-        body: '{subject}: open the summary to see what arrived.',
-        bodyNoSubject: 'Open the summary to see what arrived.',
+        how: 'Open the summary to see what arrived.',
       },
       documentQuarantined: {
         titleOne: '1 file is waiting in quarantine',
@@ -624,6 +691,7 @@ export const collaboration = {
         },
       },
       documentReleaseRequested: {
+        short: 'Allow or delete in quarantine: {subject}',
         title: '{actor} asks you to review “{subject}”',
         body: 'The file is in quarantine. Look at it, then allow or delete it.',
         variants: {
@@ -638,7 +706,7 @@ export const collaboration = {
       },
       taskRunCompleted: {
         title: '{productName} finished “{subject}”',
-        body: 'Open it to see the result.',
+        how: 'Open it to see the result.',
         variants: {
           not_filed: { body: 'The result could not be filed as a document. Open the automation’s thread to read it.' },
         },
@@ -653,27 +721,29 @@ export const collaboration = {
       },
       taskRunFailed: {
         title: '{productName} could not finish “{subject}”',
-        body: 'Open it to see what went wrong.',
+        how: 'Open it to see what went wrong.',
         variants: {
-          not_started: { title: '“{subject}” did not start on schedule', body: 'Open it to see why. Until it works again, you get no further notice.' },
+          not_started: { title: '“{subject}” did not start on schedule', how: 'Open it to see why. Until it works again, you get no further notice.' },
           creator_left: { title: '“{subject}” no longer runs', body: 'Its creator can no longer open this project. Create it again under your name if the project still needs it, or delete it.' },
         },
       },
       taskRunWaiting: {
+        short: 'Answer the question on: {subject}',
         title: '{productName} has a question about “{subject}”',
         body: 'Answer it in the thread and {productName} carries on.',
         variants: {
-          approval: { title: '“{subject}” is waiting for your approval', body: 'The result is in the chat. Approve it and {productName} files it.' },
+          approval: { short: 'Approve the result: {subject}', title: '“{subject}” is waiting for your approval', body: 'The result is in the chat. Approve it and {productName} files it.' },
         },
       },
       documentReviewRequested: {
+        short: 'Approve: {subject}',
         title: '{actor} asked you to review {subject}',
         body: 'A new revision is waiting for your approval.',
       },
       documentNewRevision: {
         title: '{actor} uploaded a new revision of “{subject}”',
         titleNoActor: 'New revision of “{subject}”',
-        bodyNoExcerpt: 'Open the revision to see what changed.',
+        how: 'Open the revision to see what changed.',
         variants: {
           mark: { body: 'Check 1 open annotation from revision {revision}' },
           marks: { body: 'Check {marks} open annotations from revision {revision}' },
@@ -682,17 +752,17 @@ export const collaboration = {
           compared: { body: '{changes, plural, one {1 change} other {# changes}}' },
           compared_guarded: { body: '{changes, plural, one {1 change} other {# changes}}, {guarded} to a fire rating' },
           compared_none: { body: 'Compared: nothing changed' },
-          not_compared: { body: 'Not compared yet: open the revision to see what changed.' },
+          not_compared: { body: 'Not compared yet' },
         },
       },
       documentFireRatingChanged: {
         title: '“{subject}”: {guarded, plural, one {1 change to a fire rating} other {# changes to fire ratings}}',
         titleNoActor: '“{subject}”: {guarded, plural, one {1 change to a fire rating} other {# changes to fire ratings}}',
-        body: 'Open the revision to see the change.',
+        how: 'Open the revision to see the change.',
       },
       annotationLooksDone: {
         title: 'Your annotation {related} “{excerpt}” looks done in “{subject}”',
-        body: 'Open it to check, and mark it done if it is.',
+        how: 'Open it to check, and mark it done if it is.',
       },
       agentRevisionChecked: {
         title: '{productName} compared the new revision “{subject}”',
@@ -715,7 +785,7 @@ export const collaboration = {
         title: '{productName} worked on an annotation for you',
         titleRelated: '{productName} worked on annotation {related} in “{subject}” for you',
         titleRelatedNoSubject: '{productName} worked on annotation {related} for you',
-        body: 'Read the answer in the annotation’s thread.',
+        how: 'Read the answer in the annotation’s thread.',
         variants: {
           assigned: { body: 'The annotation is back with you.' },
         },
@@ -741,6 +811,7 @@ export const collaboration = {
         },
       },
       agentAsksYou: {
+        act: 'Please answer',
         title: '{productName} has a question for you on an annotation',
         titleRelated: '{productName} has a question for you on annotation {related} in “{subject}”',
         titleRelatedNoSubject: '{productName} has a question for you on annotation {related}',
@@ -767,11 +838,13 @@ export const collaboration = {
         },
       },
       agentIntakeReady: {
+        short: 'Check what the documents say: {subject}',
         title: '{productName} has read the documents of “{subject}”',
         titleRelated: '{productName} has read the documents of “{subject}” – questions: {related}',
         body: 'Review the suggestions and confirm what is right.',
         variants: {
           failed: {
+            short: 'Read the documents again: {subject}',
             title: '{productName} could not finish reading the documents of “{subject}”',
             body: 'What {productName} found until then stays. Open the setup and start the reading again.',
           },
@@ -861,11 +934,13 @@ export const collaboration = {
             bodyDue: 'You are responsible for it, and the date has passed. Answer in the thread, resolve the annotation or agree on a new date.',
           },
           nudged: {
+            act: 'Reminder: to do',
             title: '{actor} reminds you of an annotation',
             titleRelated: '{actor} reminds you of annotation {related} in “{subject}”',
             titleRelatedNoSubject: '{actor} reminds you of annotation {related}',
           },
           done: {
+            act: 'Done, please confirm',
             title: '{actor} marked an annotation done',
             titleRelated: '{actor} marked annotation {related} in “{subject}” done',
             titleRelatedNoSubject: '{actor} marked annotation {related} done',
@@ -979,18 +1054,21 @@ export const collaboration = {
         },
       },
       annotationMentioned: {
+        act: 'Please answer',
         title: '{actor} mentioned you in an annotation',
         titleRelated: '{actor} mentioned you in annotation {related} in “{subject}”',
         titleRelatedNoSubject: '{actor} mentioned you in annotation {related}',
         body: 'Answer in the annotation’s thread.',
       },
       documentMentioned: {
+        act: 'Mentions you',
         title: '{actor} mentioned you on the page “{subject}”',
         titleNoActor: 'You were mentioned on the page “{subject}”',
         body: '{excerpt}',
         bodyNoExcerpt: 'Open the page to read the place.',
       },
       decisionConfirmRequested: {
+        shortExcerpt: 'Confirm decision: {excerpt}',
         title: 'Decisions in “{subject}” are waiting for your answer',
         titleRedacted: 'Decisions in a project were waiting for your answer',
         titleResolved: 'No decision in “{subject}” is waiting for you any more',
@@ -1003,21 +1081,24 @@ export const collaboration = {
             bodyNoExcerpt: 'Until you answer, it does not hold.',
           },
           said_over: {
+            shortExcerpt: 'Does this still hold? {excerpt}',
             title: '{actor} says a decision in “{subject}” no longer holds',
             titleNoActor: 'A decision in “{subject}” may no longer hold',
             bodyNoExcerpt: 'Until you answer, it goes on holding.',
           },
           whether_over: {
+            shortExcerpt: 'Does this still hold? {excerpt}',
             title: 'You are asked whether a decision in “{subject}” still holds',
             bodyNoExcerpt: 'Until you answer, it goes on holding.',
           },
           returned: {
+            shortExcerpt: 'Not confirmed: {excerpt}',
             title: '{actor} knows nothing of a decision you recorded in “{subject}”',
             titleNoActor: 'The person asked knows nothing of a decision you recorded in “{subject}”',
             bodyNoExcerpt: 'Until somebody confirms it, it does not hold.',
           },
           one: { title: 'A decision in “{subject}” is waiting for your answer', bodyNoExcerpt: 'Until you answer, it does not hold.' },
-          many: { title: '{waiting} decisions in “{subject}” are waiting for your answer' },
+          many: { shortExcerpt: 'Confirm {waiting} decisions: {excerpt}', title: '{waiting} decisions in “{subject}” are waiting for your answer' },
         },
       },
       decisionAnswered: {
@@ -1051,6 +1132,7 @@ export const collaboration = {
         },
       },
       inboundMailWaiting: {
+        short: 'File {count, plural, one {# email} other {# emails}}: {subject}',
         titleOne: 'A mail to “{subject}” is waiting to be filed',
         titleMany: '{count} mails to “{subject}” are waiting to be filed',
         titleNone: 'No mail to “{subject}” is waiting any more',
@@ -1064,6 +1146,7 @@ export const collaboration = {
         },
       },
       inboundMailExpiring: {
+        short: 'File {count, plural, one {# email} other {# emails}}, gone in {noticeDays} days otherwise: {subject}',
         titleOne: 'A mail to “{subject}” expires in {noticeDays} days',
         titleMany: '{count} mails to “{subject}” expire in {noticeDays} days',
         title: 'Mails to “{subject}” expire in {noticeDays} days',
@@ -1093,6 +1176,7 @@ export const collaboration = {
         },
       },
       inboundMailHeld: {
+        short: 'Sent by you? Discard it if not: email to {subject}',
         title: 'Did you send a mail to the project “{subject}”? Otherwise dismiss it',
         titleResolved: 'The mail with your address to “{subject}” is done',
         body: 'It carries your address, but your domain did not verify it. Only you can file it. If you did not send it, dismiss it: this is how fraud begins.',
@@ -1158,6 +1242,7 @@ export const collaboration = {
         },
       },
       mailThreadFollowExpiring: {
+        short: 'Keep filing replies without a click? Ends in {followNoticeDays} days: {subject}',
         title: 'Replies in a mail thread in “{subject}” are filed without a click for only {followNoticeDays} more days',
         titleResolved: 'Filing without a click in a mail thread in “{subject}” was renewed or ended',
         body: 'Renew it in the mail thread under “Mails” so later replies keep being appended without a click.',
@@ -1195,6 +1280,8 @@ export const collaboration = {
         },
       },
       officeShelfNormSuggested: {
+        shortExcerpt: 'Add to the office library: {excerpt}',
+        short: 'Add a norm to the office library',
         title: '{actor} suggests a norm for the office library',
         titleNoActor: 'A norm is suggested for the office library',
         titleResolved: 'The suggestion for the office library is decided',

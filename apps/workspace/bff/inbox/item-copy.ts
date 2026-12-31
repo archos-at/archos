@@ -5,6 +5,7 @@ import {
   INBOUND_MAIL_RESTORE_DAYS,
   MAIL_THREAD_FOLLOW_EXPIRING_NOTICE_DAYS,
 } from '@/lib/inbound-mail/inbound-mail-vocabulary'
+import { askTitle } from './ask-copy'
 import { inboxTypePresentation, UNKNOWN_TYPE_PRESENTATION, type InboxItemView } from './types'
 
 const TYPES_PATH = 'collaboration.inbox.types'
@@ -30,6 +31,12 @@ function resourceLeaf(resourceType: string | undefined): string {
 export interface InboxItemCopy {
   title: string
   body: string | null
+  /** What to do with it, for whoever opened it: a line in a list or a notification says only what happened. */
+  how?: string
+  /** What is asked, for a line that already says who asks. */
+  short?: string
+  /** What a question or remark, quoted in its own words, wants from the reader. */
+  act?: string
 }
 
 export function inboxItemCopy(item: InboxItemView, t: Translator, dictionary: unknown, locale?: string): InboxItemCopy {
@@ -73,7 +80,8 @@ export function inboxItemCopy(item: InboxItemView, t: Translator, dictionary: un
   const titleLeaf = pickKey(dictionary, presentation.i18nKey, titleCandidates) ?? 'title'
   const wording = getByPath(dictionary, `${TYPES_PATH}.${presentation.i18nKey}.${titleLeaf}`)
   if (redacted && item.subject === null && typeof wording === 'string' && wording.includes('{subject}')) return { title: t('inbox.inert'), body: null }
-  const title = t(`inbox.types.${presentation.i18nKey}.${titleLeaf}`, vars)
+  const asked = item.proposal && item.state !== 'resolved' && !redacted ? askTitle(item.proposal, item.variant, t, locale) : null
+  const title = asked ?? t(`inbox.types.${presentation.i18nKey}.${titleLeaf}`, vars)
   const bodyLeaf = pickKey(
     dictionary,
     presentation.i18nKey,
@@ -94,5 +102,10 @@ export function inboxItemCopy(item: InboxItemView, t: Translator, dictionary: un
       ? t(`inbox.types.${presentation.i18nKey}.${bodyLeaf}`, vars)
       : null
 
-  return { title, body }
+  const howLeaf = redacted || body !== null ? null : pickKey(dictionary, presentation.i18nKey, withVariant(item.variant, ['how']))
+  const shortLeaf = redacted || asked || item.state === 'resolved' ? null : pickKey(dictionary, presentation.i18nKey, withVariant(item.variant, [item.excerpt === null ? 'short' : 'shortExcerpt', 'short']))
+  const short = shortLeaf ? { short: t(`inbox.types.${presentation.i18nKey}.${shortLeaf}`, vars) } : {}
+  const actLeaf = redacted || item.state === 'resolved' ? null : pickKey(dictionary, presentation.i18nKey, withVariant(item.variant, ['act']))
+  const act = actLeaf ? { act: t(`inbox.types.${presentation.i18nKey}.${actLeaf}`, vars) } : {}
+  return { title, body, ...short, ...act, ...(howLeaf ? { how: t(`inbox.types.${presentation.i18nKey}.${howLeaf}`, vars) } : {}) }
 }

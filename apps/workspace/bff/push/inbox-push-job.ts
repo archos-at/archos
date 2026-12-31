@@ -2,6 +2,7 @@ import 'server-only'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { Locale } from '@/i18n/config'
+import { withProposalAsks } from '@/lib/inbox/live-asks'
 import { resolvePushPreferences } from '@/lib/inbox/push-categories'
 import { isPushStillDue, isPushWanted, pushCategoryOf, pushPolicyFor, PUSH_TTL_SECONDS } from '@/lib/inbox/push-policy'
 import { findInboxItemForRecipient } from '@/lib/inbox/repository'
@@ -84,7 +85,7 @@ async function visibleViews(
     (candidate) => isPushStillDue(candidate) && isPushWanted(candidate.type, preferences, candidate.payload)
   )
   const views = await Promise.all((own ? [own, ...told] : told).map((candidate) => viewInboxItemAs(session, candidate)))
-  return views.filter((view): view is InboxItemView => view !== null)
+  return withProposalAsks(session, views.filter((view): view is InboxItemView => view !== null))
 }
 
 const burstKeyOf = (burst: readonly InboxItem[], id: string) => burst.find((candidate) => candidate.id === id)?.groupKey

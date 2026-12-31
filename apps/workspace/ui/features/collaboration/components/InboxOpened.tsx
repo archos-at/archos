@@ -54,6 +54,8 @@ export interface InboxOpenedProps {
   onPick?: (item: InboxItemView) => void
   /** The reader gave it to someone else. */
   onPassedOn?: (item: InboxItemView) => void
+  same?: readonly InboxItemView[]
+  onDecided?: (items: readonly InboxItemView[]) => void
   markClient?: InboxMarkClient
   issueClient?: InboxIssueClient
   loadMark?: InboxMarkLoad
@@ -70,6 +72,8 @@ export function InboxOpened({
   onAnswered,
   onPick,
   onPassedOn,
+  same,
+  onDecided,
   markClient = MARK_CLIENT,
   issueClient = ISSUE_CLIENT,
   loadMark,
@@ -82,7 +86,7 @@ export function InboxOpened({
   const here = pathname ? `${pathname}${query ? `?${query}` : ''}` : null
   const { mark, loading, failed, replace } = useInboxMark(item, loadMark)
   const { detail: point, failed: pointFailed, reply: replyOnPoint } = useInboxIssue(item, issueClient)
-  const { title, body } = inboxItemCopy(item, t, namespaceRoot(collaborationCopy, locale), locale)
+  const { title, body, how } = inboxItemCopy(item, t, namespaceRoot(collaborationCopy, locale), locale)
   const markEntry = loading || mark !== null || failed
   const open = isOpenRequest(item)
   const answerHere = open && item.answerIn === 'row' && mark !== null && mark.status === 'open'
@@ -92,17 +96,18 @@ export function InboxOpened({
   const possible = movesFor(item)
   const canDecideReview =
     item.type === 'document.review_requested' && open && item.resourceType === 'document' && item.anchorId !== null && item.subject !== null
-  const decidesProposal = item.type === 'agent.proposal_waiting' && open
+  const decidesProposal = item.type === 'agent.proposal_waiting' && open && item.anchorId !== null
   const normNotice = item.href ? normNoticeOf(item) : null
   const href = item.href ? (markEntry ? withReviewBack(item.href, here) : item.href) : null
   const { lead, detail } = leadOf(item, title)
   const headline = mark?.body ?? point?.issue.body ?? lead
   const said = inboxReason(item, t) ?? (lead === title ? null : title)
-  const quoted = detail !== null && detail !== title && !mark && !point && !normNotice ? detail : null
+  const quoted = detail !== null && detail !== title && !mark && !point && !normNotice && !decidesProposal ? detail : null
   const place = [item.projectName ?? t('inbox.page.personal'), item.subject !== item.projectName ? item.subject : null]
     .filter(Boolean)
     .join(', ')
-  const showBody = body !== null && !answerHere && !point && !answerInReview && !normNotice && !canDecideReview && body !== headline && body !== said && body !== quoted
+  const more = body ?? how
+  const showBody = more !== null && !answerHere && !point && !answerInReview && !normNotice && !canDecideReview && !decidesProposal && more !== headline && more !== said && more !== quoted
   const asksSomething = answerHere || answerPoint || answerInReview || canDecideReview || decidesProposal || normNotice !== null
 
   const send = async (text: string, how: ComposerSend) => {
@@ -165,7 +170,7 @@ export function InboxOpened({
 
         <div className="flex flex-col gap-5 empty:hidden" data-testid="inbox-opened-body">
           {quoted && <p className="whitespace-pre-line leading-relaxed">{quoted}</p>}
-          {showBody && <p className="leading-relaxed">{body}</p>}
+          {showBody && <p className="leading-relaxed">{more}</p>}
           {failed && <p className="arrives text-muted-foreground">{t('inbox.page.markFailed')}</p>}
           {mark && href && !showsPlace && <InboxMarkPlace mark={mark} documentName={item.subject ?? ''} href={href} />}
           {pointFailed && <p className="arrives text-muted-foreground">{tFiles('openPoints.issue.loadFailed')}</p>}
@@ -199,7 +204,7 @@ export function InboxOpened({
           {canDecideReview && <InboxReviewDecision item={item} reviewClient={documentLifecycleClient} />}
           {item.uploadReport && item.state !== 'inert' && <UploadReportLines report={item.uploadReport} />}
           {item.type === 'upload.completed' && item.state !== 'inert' && <UploadPane batchId={item.resourceId} />}
-          {decidesProposal && item.anchorId && <InboxProposalDecision proposalId={item.anchorId} onDecided={() => onAnswered(item)} />}
+          {decidesProposal && item.anchorId && <InboxProposalDecision item={{ ...item, anchorId: item.anchorId }} same={same} onDecided={onDecided} />}
           {item.type === 'document.new_revision' && item.href && <InboxRevisionChanges documentId={item.resourceId} />}
           {happened.length > 0 && <Happened items={happened} onPick={onPick} />}
         </div>

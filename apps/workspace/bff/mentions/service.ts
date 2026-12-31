@@ -258,6 +258,11 @@ async function notifyMentionRecipients(
 ): Promise<void> {
   const subject = await resolveSubjectLine(resourceType, resourceId, session.organizationId)
   const excerpt = truncate(input.note ?? input.excerpt)
+  const people = excerpt?.includes('@') ? await loadOrganizationDirectory(session.organizationId) : null
+  const addressed = (userId: string) => {
+    const display = people?.get(userId)?.name
+    return display && excerpt?.includes(`@${display}`) ? { mentions: [{ targetId: userId, display }] } : {}
+  }
 
   await emitInboxItems(
     created.map((request) => ({
@@ -269,7 +274,7 @@ async function notifyMentionRecipients(
       anchorId,
       actorUserId: session.userId,
       groupKey: inboxGroupKey('mention.requested', resourceType, resourceId, anchorId),
-      payload: { subject, excerpt },
+      payload: { subject, excerpt, ...addressed(request.requestedOf) },
     })),
   )
 }

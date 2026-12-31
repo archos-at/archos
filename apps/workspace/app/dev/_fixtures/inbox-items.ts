@@ -720,6 +720,7 @@ export const ITEMS: InboxItemView[] = [
     excerpt: 'Grundriss EG.pdf, Schnitt A-A.pdf +3',
     mentions: [],
     variant: 'move',
+    proposal: { operation: null, service: null, names: ['Grundriss EG.pdf', 'Schnitt A-A.pdf'], more: 3, to: '04 Einreichung', words: null, turn: null, sameAs: 'move-plans' },
     answerIn: null,
     createdAt: ago(12),
     updatedAt: ago(12),
