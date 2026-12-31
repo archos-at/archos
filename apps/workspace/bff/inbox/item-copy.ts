@@ -33,6 +33,10 @@ export interface InboxItemCopy {
   body: string | null
   /** What to do with it, for whoever opened it: a line in a list or a notification says only what happened. */
   how?: string
+  /** What is asked, for a line that already says who asks. */
+  short?: string
+  /** What a question or remark, quoted in its own words, wants from the reader. */
+  act?: string
 }
 
 export function inboxItemCopy(item: InboxItemView, t: Translator, dictionary: unknown, locale?: string): InboxItemCopy {
@@ -99,5 +103,9 @@ export function inboxItemCopy(item: InboxItemView, t: Translator, dictionary: un
       : null
 
   const howLeaf = redacted || body !== null ? null : pickKey(dictionary, presentation.i18nKey, withVariant(item.variant, ['how']))
-  return { title, body, ...(howLeaf ? { how: t(`inbox.types.${presentation.i18nKey}.${howLeaf}`, vars) } : {}) }
+  const shortLeaf = redacted || asked || item.state === 'resolved' ? null : pickKey(dictionary, presentation.i18nKey, withVariant(item.variant, [item.excerpt === null ? 'short' : 'shortExcerpt', 'short']))
+  const short = shortLeaf ? { short: t(`inbox.types.${presentation.i18nKey}.${shortLeaf}`, vars) } : {}
+  const actLeaf = redacted || item.state === 'resolved' ? null : pickKey(dictionary, presentation.i18nKey, withVariant(item.variant, ['act']))
+  const act = actLeaf ? { act: t(`inbox.types.${presentation.i18nKey}.${actLeaf}`, vars) } : {}
+  return { title, body, ...short, ...act, ...(howLeaf ? { how: t(`inbox.types.${presentation.i18nKey}.${howLeaf}`, vars) } : {}) }
 }

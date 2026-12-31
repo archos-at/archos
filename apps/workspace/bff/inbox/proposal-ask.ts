@@ -4,6 +4,7 @@ import type { FileOperationItem, FileOperationPayload, OperationPayload } from '
 import { markdownInWords } from '@/lib/text/markdown-words'
 import { singleLine, truncateGraphemes } from '@/lib/text/graphemes'
 import { CONNECTOR_CALL_OPERATION } from '@/shared/cards/connector-call'
+import { toolActOf } from './tool-act'
 import type { InboxProposalAsk, InboxProposalTurn } from './types'
 
 export interface NamedTarget {
@@ -21,7 +22,13 @@ const SEARCH_DEPTH = 2
 
 const NAME_FIELDS = ['name', 'title', 'newName', 'displayName', 'fileName', 'folderName', 'subject', 'label', 'designation', 'topic']
 const WORD_FIELDS = ['text', 'body', 'content', 'message', 'question', 'query', 'answer', 'note', 'comment', 'prompt', 'description', 'reason']
-const RECIPIENT_FIELDS = ['to', 'recipients', 'emails', 'email']
+const TOOL_NAME_FIELDS = [...NAME_FIELDS, 'summary']
+/** What a call writes into the one thing it is about. */
+const WRITTEN_FIELDS = ['typed', 'startedOn']
+const RECIPIENT_FIELDS = ['to', 'channel', 'recipients', 'emails', 'email']
+
+/** A heading of a text that was stored without its line breaks. */
+const HEADING_MID_LINE = /\s#{1,6}\s/g
 
 const ID = /^[a-z]*_?[0-9a-f]{8}(?:-?[0-9a-f]{4}){3}-?[0-9a-f]{12}$/i
 
@@ -58,7 +65,7 @@ const listed = (names: readonly string[]): Pick<InboxProposalAsk, 'names' | 'mor
   more: Math.max(0, names.length - NAMES_SHOWN),
 })
 
-const said = (words: string | null): string | null => (words ? truncateGraphemes(singleLine(markdownInWords(words)), WORDS_LENGTH, '…') : null)
+const said = (words: string | null): string | null => (words ? truncateGraphemes(singleLine(markdownInWords(words)).replace(HEADING_MID_LINE, ' '), WORDS_LENGTH, '…') : null)
 
 const together = (names: readonly string[]): string | null => {
   const { names: shown, more } = listed([...new Set(names)])
@@ -83,12 +90,14 @@ function fileAsk({ operation, operations }: FileOperationPayload): Said {
   }
 }
 
-function connectorAsk({ input, summary }: OperationPayload): Said & { service: string | null } {
+function connectorAsk({ input, summary }: OperationPayload): Said & Pick<InboxProposalAsk, 'service' | 'act'> {
   const at = summary.indexOf(': ')
   const [service, called] = at > 0 ? [summary.slice(0, at), summary.slice(at + 2)] : [null, summary]
   const tool = service && called.toLowerCase().startsWith(`${service.toLowerCase()} `) ? called.slice(service.length + 1) : called
   const sent = isRecord(input.body) ? input.body.arguments : null
-  return { service, ...listed(present([tool])), to: null, words: said(firstOf([...NAME_FIELDS, ...WORD_FIELDS], sent)) }
+  const act = service && isRecord(input.body) && typeof input.body.tool === 'string' ? toolActOf(input.body.tool) : null
+  const words = said(firstOf([...TOOL_NAME_FIELDS, ...WORD_FIELDS], sent))
+  return act ? { service, act, ...listed([]), to: together(recipientsIn(sent)), words } : { service, ...listed(present([tool])), to: null, words }
 }
 
 /** What a call makes has no name anywhere yet, so its own name is the one to say, not where it comes from. */
@@ -120,15 +129,19 @@ function operationAsk({ operation, input }: OperationPayload, targets: readonly 
   const about = targets.filter((target) => target.type !== 'member' && target.type !== 'project')
   const destination = destinationOf(input.body, about)
   const things = present(about.filter((target) => target !== destination).map((target) => target.name))
-  const named = firstOf(NAME_FIELDS, input.body)
-  const words = named ? null : said(firstOf(WORD_FIELDS, input.body))
+  const statement = isRecord(input.body) ? readable(input.body.statement) : null
+  const named = statement ? null : firstOf(NAME_FIELDS, input.body)
+  const words = named ? null : said(statement ?? firstOf(WORD_FIELDS, input.body))
   const recipients = [...present(people.map((person) => person.name)), ...recipientsIn(input.body)]
-  if (things.length === 0 && !named && !words && recipients.length === 0) return { ...listed(onlyProjects(input.params, targets)), to: null, words: null }
+  if (things.length === 0 && !named && !words && recipients.length === 0) {
+    const written = isRecord(input.body) ? present(WRITTEN_FIELDS.map((field) => readable(isRecord(input.body) ? input.body[field] : null))) : []
+    return { ...listed(onlyProjects(input.params, targets)), to: together(written), words: null }
+  }
   if (things.length === 0 || (named && MAKES_SOMETHING.test(operation))) return { ...listed(present([named])), to: together(recipients), words }
   return { ...listed(things), to: together(present([destination?.name, named, ...recipients])), words }
 }
 
-function saidBy(call: ProposedCall, targets: readonly NamedTarget[]): Said & { service?: string | null } {
+function saidBy(call: ProposedCall, targets: readonly NamedTarget[]): Said & Partial<Pick<InboxProposalAsk, 'service' | 'act'>> {
   switch (call.kind) {
     case 'file_operation':
       return fileAsk(call.payload)

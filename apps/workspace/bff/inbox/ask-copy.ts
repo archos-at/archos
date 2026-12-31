@@ -12,18 +12,26 @@ function operationName(operation: string, locale: string | undefined): string | 
   return typeof name === 'string' ? name : null
 }
 
+function serviceName({ service, act }: InboxProposalAsk, t: Translator): string {
+  if (!service) return t('inbox.ask.anyService')
+  if (!act) return t('inbox.ask.service', { service })
+  return act.thing && act.verb !== 'search'
+    ? t(`inbox.ask.toolWith.${act.verb}`, { service, thing: t(`inbox.ask.toolThing.${act.thing}`) })
+    : t(`inbox.ask.tool.${act.verb}`, { service })
+}
+
+const MONTH = /^(\d{4})-(\d{2})$/
+
 /** The change itself in one line, such as „Ordner Behörde anlegen“; null where nothing can be said about it. */
 export function askTitle(ask: InboxProposalAsk, variant: string | null, t: Translator, locale?: string): string | null {
   const names = ask.names.length === 0 ? null : ask.more > 0 ? t('inbox.ask.more', { names: ask.names.join(', '), count: ask.more }) : ask.names.join(', ')
-  const { to } = ask
+  const to = ask.to?.replace(MONTH, '$2/$1') ?? null
   const words = ask.words ? t('inbox.ask.quote', { words: ask.words }) : null
   if (ask.turn && names) return t(`inbox.ask.turn.${ask.turn}`, { names })
   if (ask.operation) {
     const what =
       ask.operation === CONNECTOR_CALL_OPERATION
-        ? ask.service
-          ? t('inbox.ask.service', { service: ask.service })
-          : t('inbox.ask.anyService')
+        ? serviceName(ask, t)
         : operationName(ask.operation, locale)
     if (!what) return null
     const about = [[names, to].filter(Boolean).join(' → '), words].filter(Boolean).join(', ')

@@ -151,7 +151,7 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks())
 
 describe('InboxWorkspace', () => {
-  test('opens with who waits, longest first, each with what they asked; the agent is one of them', () => {
+  test('opens with who waits, longest first, each with what they asked, and the agent after the colleagues', () => {
     serve('requests', [
       row('young', { askedBy: 'u-lukas', askedByName: 'Lukas Berger', createdAt: '2026-10-29T08:00:00Z' }),
       row('old', { createdAt: '2026-10-20T08:00:00Z' }),
@@ -159,8 +159,8 @@ describe('InboxWorkspace', () => {
     ])
     render(<InboxWorkspace />)
     expect(screen.getByTestId('inbox-standing')).toHaveTextContent('Three are waiting for you')
-    expect(screen.getAllByTestId('inbox-asker').map((asker) => within(asker).getByRole('heading').textContent)).toEqual(['Anna Weber', PRODUCT_NAME, 'Lukas Berger'])
-    expect(ids()).toEqual(['old', 'agent', 'young'])
+    expect(screen.getAllByTestId('inbox-asker').map((asker) => within(asker).getByRole('heading').textContent)).toEqual(['Anna Weber', 'Lukas Berger', PRODUCT_NAME])
+    expect(ids()).toEqual(['old', 'young', 'agent'])
     expect(screen.getByTestId('inbox-list')).toHaveClass('md:pt-9')
   })
 

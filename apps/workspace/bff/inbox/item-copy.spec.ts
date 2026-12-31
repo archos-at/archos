@@ -133,7 +133,7 @@ describe('a page that names the reader', () => {
   const english = { collaboration: collaborationCopy.messages.en }
 
   it('says who mentioned them, on which page, and quotes the line', () => {
-    expect(inboxItemCopy(names(), t, dictionary)).toEqual({
+    expect(inboxItemCopy(names(), t, dictionary)).toMatchObject({
       title: 'Anna Weber hat Sie auf der Seite „Jour fixe“ erwähnt',
       body: 'Lift prüft @Jakob Holzer.',
     })
@@ -141,7 +141,7 @@ describe('a page that names the reader', () => {
   })
 
   it('still says where when the writer or the line is unknown', () => {
-    expect(inboxItemCopy(names({ actorName: null, excerpt: null }), t, dictionary)).toEqual({
+    expect(inboxItemCopy(names({ actorName: null, excerpt: null }), t, dictionary)).toMatchObject({
       title: 'Sie wurden auf der Seite „Jour fixe“ erwähnt',
       body: 'Öffnen Sie die Seite, um die Stelle zu lesen.',
     })
@@ -268,5 +268,19 @@ describe('a proposal that waits', () => {
     expect(general).not.toContain('Lageplan')
     expect(waiting({}, { variant: 'move', href: null })).not.toContain('Lageplan')
     expect(waiting({}, { variant: 'move', state: 'resolved' })).not.toContain('Verschieben nach')
+  })
+})
+
+describe('a line under the name of whoever asks', () => {
+  const short = (overrides: Partial<InboxItemView>) => inboxItemCopy(quarantined({ actionable: true, resourceType: 'project', resourceId: 'p1', subject: 'Lindengasse', excerpt: null, variant: null, ...overrides }), t, dictionary).short
+
+  it('starts with what the reader is to do', () => {
+    expect(short({ type: 'document.review_requested', subject: 'Plan EG.pdf' })).toBe('Freigeben: Plan EG.pdf')
+    expect(short({ type: 'decision.confirm_requested', variant: 'reminder', excerpt: 'Fenster in Holz-Alu' })).toBe('Entscheidung bestätigen: Fenster in Holz-Alu')
+    expect(short({ type: 'decision.confirm_requested', variant: 'said_over', excerpt: 'Fenster in Holz-Alu' })).toBe('Gilt das noch? Fenster in Holz-Alu')
+  })
+
+  it('is left out once nobody waits any more', () => {
+    expect(short({ type: 'document.review_requested', state: 'resolved' })).toBeUndefined()
   })
 })

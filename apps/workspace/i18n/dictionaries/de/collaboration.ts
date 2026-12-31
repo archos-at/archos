@@ -255,6 +255,17 @@ export const collaboration: typeof en.collaboration = {
       manyWithMatters: '{count} warten mit {matters} Anfragen auf Sie',
       numbers: { 2: 'Zwei', 3: 'Drei', 4: 'Vier', 5: 'Fünf', 6: 'Sechs', 7: 'Sieben', 8: 'Acht', 9: 'Neun', 10: 'Zehn', 11: 'Elf', 12: 'Zwölf' },
     },
+    pressing: 'Fällig',
+    stale: {
+      title: 'Liegt schon länger',
+      hint: 'Vorschläge von {productName}, die seit mehr als {days} Tagen offen sind.',
+      dismissAll: 'Alle ablehnen',
+      confirmTitle: '{count, plural, one {Alten Vorschlag} other {# alte Vorschläge}} ablehnen?',
+      confirmBody: 'Nichts davon wird ausgeführt. Sie finden alles weiterhin unter „Erledigt“ und im jeweiligen Chat.',
+      cancel: 'Abbrechen',
+      done: '{count, plural, one {# Vorschlag} other {# Vorschläge}} abgelehnt.',
+      someFailed: '{count, plural, one {# Vorschlag ist} other {# Vorschläge sind}} noch offen. Versuchen Sie es erneut.',
+    },
     askers: {
       nobody: 'Wenn jemand ohne Sie nicht weiterkommt, steht es hier.',
       yourself: 'Sie selbst',
@@ -334,6 +345,35 @@ export const collaboration: typeof en.collaboration = {
       },
       about: '{what}: {about}',
       service: '{service} verwenden',
+      tool: {
+        search: 'In {service} suchen',
+        read: 'In {service} lesen',
+        send: 'Mit {service} senden',
+        create: 'In {service} anlegen',
+        change: 'In {service} ändern',
+        delete: 'In {service} löschen',
+      },
+      toolWith: {
+        read: '{thing} in {service} lesen',
+        send: '{thing} mit {service} senden',
+        create: '{thing} in {service} anlegen',
+        change: '{thing} in {service} ändern',
+        delete: '{thing} in {service} löschen',
+      },
+      toolThing: {
+        draft: 'Entwurf',
+        message: 'Nachricht',
+        event: 'Termin',
+        task: 'Aufgabe',
+        issue: 'Ticket',
+        card: 'Karte',
+        page: 'Seite',
+        document: 'Dokument',
+        file: 'Datei',
+        comment: 'Kommentar',
+        row: 'Eintrag',
+        contact: 'Kontakt',
+      },
       anyService: 'Konnektor verwenden',
       more: '{names} und {count} weitere',
       quote: '„{words}“',
@@ -378,8 +418,9 @@ export const collaboration: typeof en.collaboration = {
     loadingMore: 'Ältere Einträge werden geladen …',
     loadMoreFailed: 'Ältere Einträge konnten nicht geladen werden.',
     due: {
-      overdue: 'Überfällig',
-      soon: 'Bald fällig',
+      overdue: '{days, plural, one {# Tag} other {# Tage}} überfällig',
+      today: 'Heute fällig',
+      tomorrow: 'Morgen fällig',
       on: 'Frist {due}',
     },
     sections: {
@@ -490,6 +531,7 @@ export const collaboration: typeof en.collaboration = {
     },
     types: {
       drawingReviewRequested: {
+        short: 'Prüfen: {subject}',
         title: '{actor} bittet Sie, {subject} zu prüfen',
         titleNoActor: 'Sie sind gebeten, {subject} zu prüfen',
         body: 'Öffnen Sie das Dokument und geben Sie Ihre Rückmeldung ab.',
@@ -512,6 +554,7 @@ export const collaboration: typeof en.collaboration = {
         },
       },
       mentionRequested: {
+        act: 'Bitte antworten',
         title: '{actor} hat um Ihre Einschätzung gebeten',
         titleResolved: 'Die Frage von {actor} ist beantwortet',
         titleResolvedNoActor: 'Die Frage ist beantwortet',
@@ -579,6 +622,7 @@ export const collaboration: typeof en.collaboration = {
         how: 'Dateien, die Sie kopiert haben, gibt es dort neuer. Bei den Dateien des Projekts übernehmen Sie sie mit einem Klick.',
       },
       fileServerFolderRequested: {
+        short: 'Serverordner zuordnen: {subject}',
         title: '{actor} hätte gern den Serverordner für „{subject}“',
         titleRedacted: '{actor} hätte gern einen Serverordner für ein Projekt',
         body: 'Sehen Sie nach, was darin liegt, und ordnen Sie ihn dann zu.',
@@ -654,6 +698,7 @@ export const collaboration: typeof en.collaboration = {
         },
       },
       documentReleaseRequested: {
+        short: 'Aus der Quarantäne lassen oder löschen: {subject}',
         title: '{actor} bittet Sie, „{subject}“ zu prüfen',
         body: 'Die Datei liegt in der Quarantäne. Sehen Sie sie an und lassen Sie sie zu oder löschen Sie sie.',
         variants: {
@@ -690,13 +735,15 @@ export const collaboration: typeof en.collaboration = {
         },
       },
       taskRunWaiting: {
+        short: 'Rückfrage beantworten: {subject}',
         title: '{productName} hat eine Rückfrage zu „{subject}“',
         body: 'Antworten Sie im Verlauf, dann arbeitet {productName} weiter.',
         variants: {
-          approval: { title: '„{subject}“ wartet auf Ihre Freigabe', body: 'Das Ergebnis liegt im Verlauf. Geben Sie es frei, dann legt {productName} es ab.' },
+          approval: { short: 'Ergebnis freigeben: {subject}', title: '„{subject}“ wartet auf Ihre Freigabe', body: 'Das Ergebnis liegt im Verlauf. Geben Sie es frei, dann legt {productName} es ab.' },
         },
       },
       documentReviewRequested: {
+        short: 'Freigeben: {subject}',
         title: '{actor} bittet Sie um die Freigabe von {subject}',
         body: 'Eine neue Fassung wartet auf Ihre Freigabe.',
       },
@@ -771,6 +818,7 @@ export const collaboration: typeof en.collaboration = {
         },
       },
       agentAsksYou: {
+        act: 'Bitte antworten',
         title: '{productName} hat eine Rückfrage an Sie',
         titleRelated: '{productName} hat eine Rückfrage an Sie zu Anmerkung {related} in „{subject}“',
         titleRelatedNoSubject: '{productName} hat eine Rückfrage an Sie zu Anmerkung {related}',
@@ -797,11 +845,13 @@ export const collaboration: typeof en.collaboration = {
         },
       },
       agentIntakeReady: {
+        short: 'Angaben aus den Dokumenten prüfen: {subject}',
         title: '{productName} hat die Dokumente von „{subject}“ gelesen',
         titleRelated: '{productName} hat die Dokumente von „{subject}“ gelesen – Rückfragen: {related}',
         body: 'Prüfen Sie die Vorschläge und bestätigen Sie, was stimmt.',
         variants: {
           failed: {
+            short: 'Lesen der Dokumente neu starten: {subject}',
             title: '{productName} konnte die Dokumente von „{subject}“ nicht fertig lesen',
             body: 'Was {productName} bis dahin gefunden hat, bleibt. Öffnen Sie die Erfassung und starten Sie das Lesen erneut.',
           },
@@ -891,11 +941,13 @@ export const collaboration: typeof en.collaboration = {
             bodyDue: 'Sie sind dafür zuständig, und die Frist ist abgelaufen. Antworten Sie im Verlauf, erledigen Sie die Anmerkung oder vereinbaren Sie eine neue Frist.',
           },
           nudged: {
+            act: 'Erinnerung: zu erledigen',
             title: '{actor} erinnert Sie an eine Anmerkung',
             titleRelated: '{actor} erinnert Sie an Anmerkung {related} in „{subject}“',
             titleRelatedNoSubject: '{actor} erinnert Sie an Anmerkung {related}',
           },
           done: {
+            act: 'Erledigt, bitte bestätigen',
             title: '{actor} hat eine Anmerkung erledigt',
             titleRelated: '{actor} hat Anmerkung {related} in „{subject}“ erledigt',
             titleRelatedNoSubject: '{actor} hat Anmerkung {related} erledigt',
@@ -1009,18 +1061,21 @@ export const collaboration: typeof en.collaboration = {
         },
       },
       annotationMentioned: {
+        act: 'Bitte antworten',
         title: '{actor} hat Sie in einer Anmerkung erwähnt',
         titleRelated: '{actor} hat Sie in Anmerkung {related} in „{subject}“ erwähnt',
         titleRelatedNoSubject: '{actor} hat Sie in Anmerkung {related} erwähnt',
         body: 'Antworten Sie im Verlauf der Anmerkung.',
       },
       documentMentioned: {
+        act: 'Erwähnt Sie',
         title: '{actor} hat Sie auf der Seite „{subject}“ erwähnt',
         titleNoActor: 'Sie wurden auf der Seite „{subject}“ erwähnt',
         body: '{excerpt}',
         bodyNoExcerpt: 'Öffnen Sie die Seite, um die Stelle zu lesen.',
       },
       decisionConfirmRequested: {
+        shortExcerpt: 'Entscheidung bestätigen: {excerpt}',
         title: 'In „{subject}“ warten Entscheidungen auf Ihre Antwort',
         titleRedacted: 'In einem Projekt warteten Entscheidungen auf Ihre Antwort',
         titleResolved: 'In „{subject}“ wartet keine Entscheidung mehr auf Ihre Antwort',
@@ -1033,15 +1088,18 @@ export const collaboration: typeof en.collaboration = {
             bodyNoExcerpt: 'Solange Sie nicht antworten, gilt sie nicht.',
           },
           said_over: {
+            shortExcerpt: 'Gilt das noch? {excerpt}',
             title: '{actor} meint, eine Entscheidung in „{subject}“ gilt nicht mehr',
             titleNoActor: 'Eine Entscheidung in „{subject}“ gilt vielleicht nicht mehr',
             bodyNoExcerpt: 'Bis Sie antworten, gilt sie weiter.',
           },
           whether_over: {
+            shortExcerpt: 'Gilt das noch? {excerpt}',
             title: 'Sie werden gefragt, ob eine Entscheidung in „{subject}“ noch gilt',
             bodyNoExcerpt: 'Bis Sie antworten, gilt sie weiter.',
           },
           returned: {
+            shortExcerpt: 'Nicht bestätigt: {excerpt}',
             title: '{actor} weiß nichts von einer Entscheidung, die Sie in „{subject}“ festgehalten haben',
             titleNoActor: 'Von einer Entscheidung, die Sie in „{subject}“ festgehalten haben, weiß die gefragte Person nichts',
             bodyNoExcerpt: 'Solange niemand sie bestätigt, gilt sie nicht.',
@@ -1050,7 +1108,7 @@ export const collaboration: typeof en.collaboration = {
             title: 'In „{subject}“ wartet eine Entscheidung auf Ihre Antwort',
             bodyNoExcerpt: 'Solange Sie nicht antworten, gilt sie nicht.',
           },
-          many: { title: 'In „{subject}“ warten {waiting} Entscheidungen auf Ihre Antwort' },
+          many: { shortExcerpt: '{waiting} Entscheidungen bestätigen: {excerpt}', title: 'In „{subject}“ warten {waiting} Entscheidungen auf Ihre Antwort' },
         },
       },
       decisionAnswered: {
@@ -1087,6 +1145,7 @@ export const collaboration: typeof en.collaboration = {
         },
       },
       inboundMailWaiting: {
+        short: '{count, plural, one {# E-Mail} other {# E-Mails}} ablegen: {subject}',
         titleOne: 'Eine E-Mail an „{subject}“ wartet auf Ablage',
         titleMany: '{count} E-Mails an „{subject}“ warten auf Ablage',
         titleNone: 'Keine E-Mail an „{subject}“ wartet mehr auf Ablage',
@@ -1100,6 +1159,7 @@ export const collaboration: typeof en.collaboration = {
         },
       },
       inboundMailExpiring: {
+        short: '{count, plural, one {# E-Mail} other {# E-Mails}} ablegen, sonst in {noticeDays} Tagen weg: {subject}',
         titleOne: 'Eine E-Mail an „{subject}“ läuft in {noticeDays} Tagen ab',
         titleMany: '{count} E-Mails an „{subject}“ laufen in {noticeDays} Tagen ab',
         title: 'E-Mails an „{subject}“ laufen in {noticeDays} Tagen ab',
@@ -1129,6 +1189,7 @@ export const collaboration: typeof en.collaboration = {
         },
       },
       inboundMailHeld: {
+        short: 'Von Ihnen gesendet? Sonst verwerfen: E-Mail an {subject}',
         title: 'Haben Sie eine E-Mail an das Projekt „{subject}“ gesendet? Sonst verwerfen',
         titleResolved: 'Die E-Mail mit Ihrer Adresse an „{subject}“ ist erledigt',
         body: 'Sie trägt Ihre Adresse, aber Ihre Domain hat sie nicht bestätigt. Nur Sie können sie ablegen. Haben Sie sie nicht gesendet, verwerfen Sie sie: So beginnen Betrugsversuche.',
@@ -1194,6 +1255,7 @@ export const collaboration: typeof en.collaboration = {
         },
       },
       mailThreadFollowExpiring: {
+        short: 'Antworten weiter ohne Klick ablegen? Läuft in {followNoticeDays} Tagen aus: {subject}',
         title: 'Antworten in einem E-Mail-Verlauf in „{subject}“ werden nur noch {followNoticeDays} Tage ohne Klick abgelegt',
         titleResolved: 'Das Ablegen ohne Klick in einem E-Mail-Verlauf in „{subject}“ ist verlängert oder beendet',
         body: 'Verlängern Sie es im E-Mail-Verlauf unter „E-Mails“, damit spätere Antworten weiter ohne Klick angefügt werden.',
@@ -1237,6 +1299,8 @@ export const collaboration: typeof en.collaboration = {
         },
       },
       officeShelfNormSuggested: {
+        shortExcerpt: 'In die Bürobibliothek aufnehmen: {excerpt}',
+        short: 'Norm in die Bürobibliothek aufnehmen',
         title: '{actor} schlägt eine Norm für die Bürobibliothek vor',
         titleNoActor: 'Eine Norm wird für die Bürobibliothek vorgeschlagen',
         titleResolved: 'Der Vorschlag für die Bürobibliothek ist entschieden',

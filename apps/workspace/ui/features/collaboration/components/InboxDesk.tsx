@@ -9,16 +9,18 @@ import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import type { InboxItemView } from '@/lib/inbox/types'
 import type { UseInboxListResult } from '../hooks/use-inbox'
 import type { UseWaitingOnResult } from '../hooks/use-waiting-on'
-import type { InboxAsker } from '../lib/inbox-askers'
+import type { InboxWaiting } from '../lib/inbox-desk'
 import type { InboxProjectNews } from '../lib/inbox-matters'
 import { InboxAskers } from './InboxAskers'
 import { InboxMore } from './InboxMore'
 import { InboxNews } from './InboxNews'
 import { InboxQueueSkeleton } from './InboxSkeleton'
+import { InboxStale } from './InboxStale'
 import { InboxWaitingOn } from './InboxWaitingOn'
 
 export interface InboxDeskProps {
-  askers: readonly InboxAsker[]
+  waiting: InboxWaiting
+  staleOpen: boolean
   arriving: readonly ArrivingUpload[] | null
   changed: readonly InboxProjectNews[]
   openId: string | null
@@ -29,6 +31,8 @@ export interface InboxDeskProps {
   onPick: (item: InboxItemView) => void
   onPickUpload: (upload: ArrivingUpload) => void
   onSeenAll: () => void
+  onStaleOpenChange: (open: boolean) => void
+  onDismissed: (items: readonly InboxItemView[]) => void
 }
 
 function Part({ id, title, action, children }: { id: string; title: string; action?: ReactNode; children: ReactNode }): JSX.Element {
@@ -46,7 +50,7 @@ function Part({ id, title, action, children }: { id: string; title: string; acti
 }
 
 /** Those who wait for the reader, what came in, and those the reader waits for. A part shows once the one above it is there, so none moves. */
-export function InboxDesk({ askers, arriving, changed, openId, viewerId, requests, news, waitingOn, onPick, onPickUpload, onSeenAll }: InboxDeskProps): JSX.Element {
+export function InboxDesk({ waiting, staleOpen, arriving, changed, openId, viewerId, requests, news, waitingOn, onPick, onPickUpload, onSeenAll, onStaleOpenChange, onDismissed }: InboxDeskProps): JSX.Element {
   const t = useTranslations(collaborationCopy)
   const newsLoading = news.loading || arriving === null
   const quiet = !newsLoading && !news.error && changed.length === 0 && arriving.length === 0
@@ -63,8 +67,8 @@ export function InboxDesk({ askers, arriving, changed, openId, viewerId, request
         <InboxQueueSkeleton />
       ) : requestsFailed ? null : (
         <div>
-          <InboxAskers askers={askers} viewerId={viewerId} openId={openId} onPick={onPick} />
-          {askers.length === 0 ? (
+          <InboxAskers askers={waiting.others} pressing={waiting.pressing} viewerId={viewerId} openId={openId} onPick={onPick} />
+          {waiting.askers.length === 0 ? (
             <p className="arrives text-muted-foreground text-pretty" data-testid="inbox-nobody-waits">
               {t('inbox.askers.nobody')}
             </p>
@@ -72,6 +76,9 @@ export function InboxDesk({ askers, arriving, changed, openId, viewerId, request
             <InboxMore list={requests} />
           )}
         </div>
+      )}
+      {!requests.loading && !requestsFailed && waiting.stale.length > 0 && (
+        <InboxStale matters={waiting.stale} open={staleOpen} onOpenChange={onStaleOpenChange} openId={openId} onPick={onPick} onDismissed={onDismissed} />
       )}
       {!requests.loading && !(newsFailed && !arriving?.length && changed.length === 0) && (
         <Part

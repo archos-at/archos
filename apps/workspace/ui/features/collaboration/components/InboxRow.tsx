@@ -30,7 +30,7 @@ export function InboxRow({ testId, itemId, current, unread = false, title, under
       )}
     >
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className={cn('line-clamp-2 text-pretty leading-snug', unread && 'font-medium')} data-testid="inbox-row-title">
+        <span className={cn('line-clamp-2 text-pretty leading-snug [overflow-wrap:anywhere]', unread && 'font-medium')} data-testid="inbox-row-title">
           {title}
         </span>
         {(under || aside) && (

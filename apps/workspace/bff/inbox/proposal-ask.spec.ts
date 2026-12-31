@@ -54,6 +54,16 @@ describe('what a proposal asks', () => {
     const asked = proposalAskOf(call('connector-call', { body: { arguments: { pageId: PLAN, content: '## Protokoll\nmit **Statik**' } } }, 'Notion: Notion create pages'), [])
     expect(asked).toMatchObject({ service: 'Notion', names: ['create pages'], words: 'Protokoll mit Statik' })
   })
+
+  it('says what a tool does where its name does, and to whom', () => {
+    const asked = proposalAskOf(call('connector-call', { body: { tool: 'slack_send_message', arguments: { channel: '#umbau', text: 'Begehung verschoben' } } }, 'Slack: Send message'), [])
+    expect(asked).toMatchObject({ service: 'Slack', act: { verb: 'send', thing: 'message' }, names: [], to: '#umbau', words: 'Begehung verschoben' })
+  })
+
+  it('names the decision itself, not where it was said', () => {
+    const asked = proposalAskOf(call('project-decision-record', { body: { statement: 'Fenster in Lärche', source: { label: 'Telefonat' } } }), [])
+    expect(asked).toMatchObject({ names: [], words: 'Fenster in Lärche' })
+  })
 })
 
 describe('the same change', () => {

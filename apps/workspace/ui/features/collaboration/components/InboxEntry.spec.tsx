@@ -34,7 +34,7 @@ describe('InboxEntry', () => {
     render(<InboxEntry item={row('late', { excerpt: 'Parapet too low', variant: 'overdue', dueOn: '2026-10-15' })} onPick={vi.fn()} />)
     expect(screen.getByTestId('inbox-entry-title')).toHaveTextContent('Parapet too low')
     expect(screen.getByTestId('inbox-entry-project')).toHaveTextContent('Linzer Strasse housing')
-    expect(screen.getByTestId('inbox-entry-due')).toHaveTextContent('Overdue')
+    expect(screen.getByTestId('inbox-entry-due')).toHaveTextContent(/\d+ days overdue/)
     expect(screen.getByTestId('inbox-entry')).toHaveTextContent('Assigned by Anna Weber')
   })
 
