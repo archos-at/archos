@@ -245,8 +245,8 @@ void WorkspacePalette::watchBrowser ()
     };
 #if defined (ServerMainVers_2900)
     browser.onNewTabRequested += [this] (const DG::BrowserBase&, const DG::BrowserNewTabArg& event) {
-        const std::string address = utf8Text (event.url);
-        if (event.userGesture && isWebPage (address)) {
+        std::string address;
+        if (event.userGesture && webPageAddress (utf8Text (event.url), address)) {
             handToBrowser (address);
         }
     };

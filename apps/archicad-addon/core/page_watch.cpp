@@ -53,7 +53,7 @@ bool PageWatch::failedForGood (const std::string& address, bool aborted)
     if (isPage) {
         state = State::Failed;
         sawFailure = false;
-        if (isUnderOrigin (origin, address)) {
+        if (address == current && isUnderOrigin (origin, address)) {
             asked = address;
         }
     }

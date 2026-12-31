@@ -68,6 +68,10 @@ void triesAgainWhatWasAsked ()
     page.finishedWithoutPage ();
     page.failedForGood (Origin + "/projects/1", false);
     CHECK_EQUAL (page.addressAsked (), Origin + "/projects/1");
+    page.opening (task);
+    page.addressChanged (task);
+    page.failedForGood (Origin + "/embedded", false);
+    CHECK_EQUAL (page.addressAsked (), task);
     page.opening (Start);
     page.failedForGood ("https://login.example.org/authorize", false);
     page.finishedWithoutPage ();

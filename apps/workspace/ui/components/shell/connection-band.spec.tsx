@@ -1,4 +1,4 @@
-import { act, render, screen } from '@/test-utils'
+import { act, fireEvent, render, screen } from '@/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import type { ConnectionPresence } from '@/shared/hooks/use-connection-presence'
 import { endSignInWait } from '@/shared/session/sign-in-wait'
@@ -61,6 +61,11 @@ it('signs in where it is inside the CAD program, which has no second tab', () =>
   const link = screen.getByRole('link', { name: 'Sign in' })
   expect(link).not.toHaveAttribute('target')
   expect(link.getAttribute('href')).toContain('/api/auth/signin?returnPathname=')
+  window.history.replaceState(null, '', '/app/files?q=moved-on')
+  link.addEventListener('click', (event) => event.preventDefault())
+  fireEvent.click(link)
+  expect(link).toHaveAttribute('href', `/api/auth/signin?returnPathname=${encodeURIComponent('/app/files?q=moved-on')}`)
+  window.history.replaceState(null, '', '/')
   act(() => endSignInWait('signed-in'))
   unmount()
   vi.unstubAllGlobals()

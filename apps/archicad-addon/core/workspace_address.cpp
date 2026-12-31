@@ -48,6 +48,13 @@ bool isHostName (const std::string& host)
     return std::all_of (host.begin (), host.end (), [] (char c) { return isDigit (c) || isLetter (c) || c == '-' || c == '.'; });
 }
 
+bool isIpv6Literal (const std::string& host)
+{
+    return host.size () >= 4 && host.size () <= 47 && host.front () == '[' && host.back () == ']' &&
+        std::count (host.begin (), host.end (), ':') >= 2 &&
+        std::all_of (host.begin () + 1, host.end () - 1, [] (char c) { return isDigit (c) || (c >= 'a' && c <= 'f') || c == ':' || c == '.'; });
+}
+
 bool isPort (const std::string& port)
 {
     return !port.empty () && port.size () <= 5 && std::all_of (port.begin (), port.end (), isDigit) &&
@@ -63,6 +70,16 @@ int hexValue (char c)
 bool isPathCharacter (char c)
 {
     return isDigit (c) || isLetter (c) || std::string ("-._~!$&'()*+,;=:@/?#").find (c) != std::string::npos;
+}
+
+/* A page may leave brackets in a query as they are; the system takes them only encoded. */
+std::string withEncodedBrackets (const std::string& path)
+{
+    std::string encoded;
+    for (const char c : path) {
+        encoded += c == '[' ? "%5B" : c == ']' ? "%5D" : std::string (1, c);
+    }
+    return encoded;
 }
 
 bool decodePath (const std::string& path, std::string& decoded)
@@ -149,8 +166,9 @@ std::string placeAddress (const std::string& origin, WorkspacePlace place, Langu
     return startAddress (origin, language);
 }
 
-bool browserAddress (const std::string& origin, const std::string& path, std::string& address)
+bool browserAddress (const std::string& origin, const std::string& asked, std::string& address)
 {
+    const std::string path = withEncodedBrackets (asked);
     std::string decoded;
     if (path.empty () || path.size () > LongestPath || path[0] != '/' || !decodePath (path, decoded)) {
         return false;
@@ -162,18 +180,24 @@ bool browserAddress (const std::string& origin, const std::string& path, std::st
     return true;
 }
 
-bool isWebPage (const std::string& address)
+bool webPageAddress (const std::string& asked, std::string& address)
 {
-    const std::string lower = lowerCased (address);
+    const std::string lower = lowerCased (asked);
     const std::string scheme = startsWith (lower, Https) ? Https : Http;
-    if (!startsWith (lower, scheme) || address.size () > LongestPath) {
+    if (!startsWith (lower, scheme) || asked.size () > LongestPath) {
         return false;
     }
     const std::size_t end = std::min (lower.find_first_of ("/?#", scheme.size ()), lower.size ());
     const std::string authority = lower.substr (scheme.size (), end - scheme.size ());
-    const std::size_t colon = authority.find (':');
-    return isHostName (authority.substr (0, colon)) && (colon == std::string::npos || isPort (authority.substr (colon + 1))) &&
-        std::all_of (address.begin () + static_cast<std::ptrdiff_t> (end), address.end (), [] (char c) { return isPathCharacter (c) || c == '%'; });
+    const std::size_t colon = authority.find (':', authority.find (']') == std::string::npos ? 0 : authority.find (']'));
+    const std::string host = authority.substr (0, colon);
+    const std::string path = withEncodedBrackets (asked.substr (end));
+    if ((!isHostName (host) && !isIpv6Literal (host)) || (colon != std::string::npos && !isPort (authority.substr (colon + 1))) ||
+        !std::all_of (path.begin (), path.end (), [] (char c) { return isPathCharacter (c) || c == '%'; })) {
+        return false;
+    }
+    address = asked.substr (0, end) + path;
+    return true;
 }
 
 bool isUnderOrigin (const std::string& origin, const std::string& address)

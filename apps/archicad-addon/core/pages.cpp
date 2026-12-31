@@ -64,10 +64,13 @@ std::string comesBackByItself (const std::string& origin)
     return
         "(function(){"
         "var again=document.querySelector('a');"
+        "var leaving=false;"
         "var look=function(){"
+        "if(leaving)return;"
         "var picture=new Image();"
-        "picture.onload=function(){location.replace(again.href);};"
+        "picture.onload=function(){if(leaving)return;leaving=true;location.replace(again.href);};"
         "picture.src='" + origin + PicturePlace + "?at='+Date.now();};"
+        "again.addEventListener('click',function(){leaving=true;});"
         "setInterval(look,5000);"
         "addEventListener('online',look);"
         "})();";

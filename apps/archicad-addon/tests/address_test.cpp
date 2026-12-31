@@ -55,6 +55,9 @@ void opensOnlyPathsOfTheWorkspace ()
         CHECK_EQUAL (address, Origin + path);
         CHECK (isUnderOrigin (Origin, address));
     }
+    std::string filtered;
+    CHECK (browserAddress (Origin, "/files?filter[type]=a", filtered));
+    CHECK_EQUAL (filtered, Origin + "/files?filter%5Btype%5D=a");
     const std::string refused[] = {
         "", "projects", "//evil.example", "///evil.example", "/\\evil.example", "\\\\evil.example", "/%5Cevil.example", "/%5cevil.example",
         "/%2Fevil.example", "/%2f/evil.example", "%2F%2Fevil.example", "https://evil.example", "https:/evil.example", "javascript:alert(1)",
@@ -73,17 +76,26 @@ void handsOnlyWebPagesToTheBrowser ()
 {
     const std::string accepted[] = {
         "https://www.ris.bka.gv.at/Dokument.wxe?Abfrage=LrW&q=B%FCro#p5", "http://intranet.example:8080/x", "HTTPS://Example.com", Origin + "/app/files",
+        "http://[::1]:8080/help", "https://[2001:db8::7]/", "http://[::ffff:192.0.2.1]",
     };
-    for (const std::string& address : accepted) {
-        CHECK (isWebPage (address));
+    for (const std::string& asked : accepted) {
+        std::string address;
+        CHECK (webPageAddress (asked, address));
+        CHECK_EQUAL (address, asked);
     }
+    std::string filtered;
+    CHECK (webPageAddress ("http://[::1]/?filter[type]=a", filtered));
+    CHECK_EQUAL (filtered, "http://[::1]/?filter%5Btype%5D=a");
     const std::string refused[] = {
         "", "/x", "https://", "https:///x", "file:///c:/windows", "javascript:alert(1)", "data:text/html,x", "about:blank", "ms-settings:x",
         "https://user@example.com/", "https://a.example/x y", "https://a.example/\"&calc", "https://a.example/\r\nx", "https://a.example/|x",
+        "http://[::1", "http://[::1]8080/", "http://[::1]:/", "http://[]/", "http://[a.example]/", "http://x[::1]/", "http://[::1]@a.example/", "http://::1/",
         "https://a.example:0/", "https://a.example/" + std::string (3000, 'a'),
     };
-    for (const std::string& address : refused) {
-        CHECK (!isWebPage (address));
+    for (const std::string& asked : refused) {
+        std::string address = "untouched";
+        CHECK (!webPageAddress (asked, address));
+        CHECK_EQUAL (address, "untouched");
     }
 }
 

@@ -94,10 +94,10 @@ export function StationAction({
 
 function SignIn({ size }: { size: 'default' | 'sm' }): JSX.Element {
   const t = useTranslations(cadCopy)
-  const { href, target, rel } = useSignInLink()
+  const { inside: _inside, ...signInLink } = useSignInLink()
   return (
     <Button asChild size={size} data-attr="cad-sign-in">
-      <a href={href} target={target} rel={rel}>
+      <a {...signInLink}>
         {t('station.signIn')}
       </a>
     </Button>
