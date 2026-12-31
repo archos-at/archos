@@ -3032,6 +3032,13 @@
       "when": 1798732800000,
       "tag": "0432_cad_programs_know_when_they_were_used",
       "breakpoints": true
+    },
+    {
+      "idx": 433,
+      "version": "7",
+      "when": 1798736400000,
+      "tag": "0433_skill_cards_hold_a_whole_change",
+      "breakpoints": true
     }
   ]
 }

@@ -607,13 +607,15 @@ export default async function () {
   const found = await check({ read: sampleModel(), rows: SAMPLE_ROWS });
   const { counts, areas } = overview(found);
   const { change, left } = correction(found, { codes: ["AW01", "DE01"] });
+  const many = correction(found, { codes: ["AW01"], onto: { AW01: Array.from({ length: 2300 }, (_, index) => `onto-${index}`) } });
   const [made] = change.steps[0].params.compositeDataArray;
   return { counts, areas: areas.map(({ code, count, area }) => [code, count, area]), layers: found.findings.find(({ what }) => what === "differs").layers,
-    made: [made.name, made.skins.map(({ type, thickness }) => [type, thickness]), made.separators.length], moved: change.sets.map(({ value, guids }) => [value, guids]), walls: elementsOf(found, "AW01"), left };
+    made: [made.name, made.skins.map(({ type, thickness }) => [type, thickness]), made.separators.length], moved: change.sets.map(({ value, guids }) => [value, guids]), walls: elementsOf(found, "AW01"), left, large: [many.change.sets.map(({ guids }) => guids.length), many.left.map(({ count }) => count - elementsOf(found, "AW01").length)] };
 }`;
   const body = await run("build-ups compared", source, buildUpMount());
   assert.equal(body.status, "ok", body.stderr);
-  const { made, moved, walls, layers, ...found } = body.value;
+  const { made, moved, walls, layers, large, ...found } = body.value;
+  assert.deepEqual(large, [[500, 500, 500, 500], [300]]);
   assert.deepEqual(found.counts, { differs: 1, missingInCatalogue: 1, withoutMeasure: 1, notApproved: 1 });
   assert.deepEqual(found.areas, [["AW01", 2, 55.75], ["IW01", 1, 12], ["IW03", 1, 8], ["DE01", 1, 96]]);
   assert.deepEqual(layers.map(({ what, layer, catalogue, model }) => [what, layer, catalogue, model]), [["thickness", "Mineral wool", 16, 18]]);
@@ -1008,13 +1010,14 @@ export default async function () {
   let found = await matched(read, detail);
   const guids = await sameBuildUp(read, found, "D1");
   const model = modelChange(found, "D1", { guids, name: "Roof 23", note: "Thicker insulation." }).change;
+  const large = modelChange(found, "D1", { guids: Array.from({ length: 2300 }, (_, index) => `roof-${index}`), name: "Roof 23", note: "Thicker insulation." });
   const wall = modelChange(found, "D2", { note: "Higher parapet." }).change.steps[0].params.wallsWithDetails[0];
   const first = detailAsModel(detail, found, "D1");
   const redrawn = detailChange(detail, first, { note: "As built." }).change.steps.map(({ command }) => command);
   while (found.findings.length) { detail = detailAsModel(detail, found, found.findings[0].key).detail; found = await matched(read, detail); }
   return {
     differ: all.differ.map((one) => one.detail), outdated: all.outdated, ask: all.ask.map((one) => one.detail), alsoOld: alsoOld.differ.map((one) => one.detail),
-    skins: model.steps[0].params.compositeDataArray[0].skins.map(({ thickness, type }) => [thickness, type]), sets: model.sets.map(({ value, guids: own }) => [value, own.length]), height: wall.height,
+    skins: model.steps[0].params.compositeDataArray[0].skins.map(({ thickness, type }) => [thickness, type]), sets: model.sets.map(({ value, guids: own }) => [value, own.length]), large: [large.change.sets.map(({ guids: own }) => own.length), large.left.map(({ count }) => count)], height: wall.height,
     words: first.labelsToChange.map(({ text }) => text), apart: [first.opens.length, first.overlaps.length], redrawn, left: listed(found).findings, shiftedByThem: found.shiftedByThem.map(({ label, differs, way }) => [label, differs, way]),
   };
 }`;
@@ -1022,7 +1025,7 @@ export default async function () {
   assert.equal(body.status, "ok", body.stderr);
   assert.deepEqual(body.value, {
     differ: ["D-04 Attika"], outdated: [{ detail: "D-05 Attika alt", why: 'named "alt"' }], ask: ["D-06 Sockel", "D-06b Sockel"], alsoOld: ["D-05 Attika alt"],
-    skins: [[0.05, "Other"], [0.18, "Core"]], sets: [["Roof 23", 1]], height: 0.58,
+    skins: [[0.05, "Other"], [0.18, "Core"]], sets: [["Roof 23", 1]], large: [[500, 500, 500, 500], [300]], height: 0.58,
     words: ["Dämmung 18 cm"], apart: [0, 0], redrawn: ["elements_modify_hatches", "elements_modify_labels"], left: [], shiftedByThem: [["Kies 5 cm", 10, "down"]],
   });
 });
