@@ -13,13 +13,10 @@ $config = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Tapir\config.
 $log = Join-Path ([IO.Path]::GetTempPath()) 'workspace-panel-setup.log'
 $uninstallKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{5C0F6B0E-92B7-4B52-8E0F-3A9D1B7E4C26}_is1'
 
-$failures = @()
 function Assert([bool] $Condition, [string] $What) {
     if (-not $Condition) {
         if (Test-Path $log) { Get-Content $log | Select-Object -Last 60 | Out-Host }
-        $script:failures += @($What)
-        Write-Host "FAILED: $What"
-        return
+        throw "FAILED: $What"
     }
     Write-Host "ok: $What"
 }
@@ -265,5 +262,4 @@ Assert (-not (Test-Path $config)) 'and taken away again'
 
 Remove-Item $graphisoft -Recurse -Force
 Remove-Item $policy -Recurse
-if ($failures) { throw "FAILED: $($failures -join '; ')" }
 Write-Host 'installer: passed'

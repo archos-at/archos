@@ -45,6 +45,7 @@ class FakeWorkspace:
         self.syncs: list[SeenSync] = []
         self.reports: list[ReportRequest] = []
         self.enrolled: list[EnrollRequest] = []
+        self.enroll_answer: str | None = None
         self.polls = 0
         self.requests: list[tuple[str, str]] = []
         self.faults: list[str] = []
@@ -248,8 +249,11 @@ class _Handler(BaseHTTPRequestHandler):
             self._settle(body)
 
     def _enroll(self, request: EnrollRequest) -> None:
+        if self.workspace.enroll_answer is not None:
+            self._send_text(200, self.workspace.enroll_answer)
+            return
         if request.code not in self.workspace.codes:
-            self._send(410, {"error": "the code is spent"})
+            self._send(401, {"error": "the code is spent"})
             return
         self.workspace.codes.discard(request.code)
         self.workspace.enrolled.append(request)
@@ -315,7 +319,10 @@ class _Handler(BaseHTTPRequestHandler):
         self._send(200, {})
 
     def _send(self, status: int, document: dict) -> None:
-        body = json.dumps(document).encode()
+        self._send_text(status, json.dumps(document))
+
+    def _send_text(self, status: int, text: str) -> None:
+        body = text.encode()
         self.send_response_only(status)
         self.send_header("Date", format_datetime(self.workspace.now(), usegmt=True))
         self.send_header("Content-Type", "application/json")

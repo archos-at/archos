@@ -30,7 +30,11 @@
   "states": ["starting", "not-connected", "connecting", "connected", "offline", "problem"],
   "reasons": {
     "about": "Why a `status` is `problem`, for the page to say in its own words. The add-on itself says the first two.",
-    "values": ["connector_missing", "connector_stopped", "connector_outdated", "no_key_store"]
+    "values": ["connector_missing", "connector_stopped", "connector_outdated", "no_key_store"],
+    "signIn": {
+      "about": "Why a sign-in came to nothing. It stands beside any state but `problem`: after a failed sign-in the connector says again what stood before it, which may be `connected`.",
+      "values": ["code_refused", "sign_in_unreachable", "no_key_store"]
+    }
   },
   "bridge": {
     "about": "The object the palette gives the page, on whatever origin is loaded: so it holds no credential and every function is harmless there. `window.CadHost`, each function returning a promise.",
