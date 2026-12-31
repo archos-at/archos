@@ -28,7 +28,7 @@ import { useFilterNames } from '../hooks/use-filter-names'
 import { useSearchPageLink, useSearchReturn } from '../hooks/use-search-return'
 import { surfaceScope, type SearchSurface } from '../lib/search-surface'
 import { activeFilterCount, filtersByReading, officeSearchHref, preferredProject, narrowsDocuments, severalKinds, withOlderRevisions, type SearchUrlState } from '../lib/search-url'
-import { kindCountsKnown, type SectionView } from '../lib/sections'
+import { kindCountsKnown, withHitsFirst, type SectionView } from '../lib/sections'
 import { HitMenuProvider, type HitMenuState } from './hit-actions-menu'
 import { SearchActiveFilters } from './search-active-filters'
 import { UnderstoodChips, understoodNone } from './understood-chips'
@@ -209,8 +209,9 @@ export function SearchWorkspaceView({
   const suggestion = response?.suggestion ?? null
   const oneKind = state.view === 'list' && state.kinds?.length === 1 ? state.kinds[0] : null
   const setAside = state.view === 'list' ? (response?.setAside ?? {}) : {}
-  const kindTabs = SEARCH_KINDS.filter((kind) => officeWide || kind !== 'project')
-  const countsKnown = kindCountsKnown(response, kindTabs)
+  const kinds = SEARCH_KINDS.filter((kind) => officeWide || kind !== 'project')
+  const countsKnown = kindCountsKnown(response, kinds)
+  const kindTabs = phone && countsKnown && response ? withHitsFirst(kinds, response.sections) : kinds
   const setAsideNotes = (['document_filters', 'annotation_filters'] as const).flatMap((reason) => {
     const named = SEARCH_KINDS.filter((kind) => setAside[kind] === reason && (officeWide || kind !== 'project'))
     if (named.length === 0) return []

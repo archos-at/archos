@@ -11,6 +11,7 @@ import { LoadError } from '@/components/ui/load-error'
 import { Spinner } from '@/components/ui/spinner'
 import { WhileOpen } from '@/components/ui/while-open'
 import { UploadFab, usePhoneLayout } from '@/features/documents'
+import { useAddressQuery } from '@/hooks/use-address-query'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
 import { answerDecisions, remindOfDecision, sayStillHolds, sayUnsure, takeBackConfirmation } from '@/lib/project-decisions/client'
@@ -69,7 +70,7 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
   const phone = usePhoneLayout()
   const log = useDecisions(projectId, initial)
   const words = useDecisionWords()
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useAddressQuery()
   const undecided = useSearchParams()?.has(DECISIONS_UNDECIDED_PARAM) ?? false
   const [filters, setFilters] = useState<DecisionFilters>(() => (undecided ? { ...NO_FILTERS, standing: ['open', 'unconfirmed'] } : NO_FILTERS))
   const filtering = isFiltering(filters)
@@ -113,7 +114,7 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
       setFilters(NO_FILTERS)
       openFolder(name)
     },
-    [openFolder]
+    [openFolder, setQuery]
   )
   const backToFound = useCallback((): void => show(null, null), [show])
   const search = (next: string): void => {
