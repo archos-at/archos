@@ -4,6 +4,8 @@ import { render, screen, waitFor } from '@/test-utils'
 
 const api = vi.hoisted(() => ({ askServerOrigin: vi.fn(), fileIntoProject: vi.fn() }))
 vi.mock('@/adapters/api/file-server-client', () => api)
+const router = vi.hoisted(() => ({ push: vi.fn() }))
+vi.mock('next/navigation', () => ({ useRouter: () => router }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import { toast } from 'sonner'
@@ -148,9 +150,11 @@ describe('a document and the file on the office’s server', () => {
     const path = '/server/L/Fire concept_v2.pdf'
     api.askServerOrigin.mockResolvedValue({ origin: null, standing: null, sawEveryAlike: true, alike: [{ path, modified: '2025-03-01T08:00:00.000Z', newer: false, perhapsNewer: true, differs: true }] })
     render(<Details />)
+    api.fileIntoProject.mockResolvedValue({ files: [{ path, name: 'Fire concept_v2.pdf', status: 'new_version', documentId: 'd2' }] })
     expect(await screen.findByText('The server may have a newer revision:')).toBeVisible()
     await userEvent.click(screen.getByTestId('server-origin-take'))
     expect(api.fileIntoProject).toHaveBeenCalledWith('p1', { paths: [path], documentId: 'd1' })
+    await waitFor(() => expect(router.push, 'opens the new state at once').toHaveBeenCalledWith('/app/projects/p1/files?doc=d2'))
   })
 
   it('takes the later index of a plan that was uploaded by hand', async () => {

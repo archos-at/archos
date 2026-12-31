@@ -11,13 +11,13 @@ import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { ROW_REVEAL, TABLE_ROW_HAIRLINE } from '@/components/ui/row-hairline'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { TimeAgo } from '@/components/ui/time-ago'
 import { documentFilesHref, FileExtChip } from '@/features/documents'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { KEEP_RUN_MAX } from '@/lib/file-server/wire'
-import { CLAUSE_JOIN, formatBytes, formatRelativeTime } from '@/lib/format'
+import { CLAUSE_JOIN, OFFICE_TIME_ZONE, formatAbsoluteTime, formatBytes } from '@/lib/format'
+import { savedWhen } from '../lib/saved-when'
 import { cn } from '@/lib/utils'
 import { isPlainClick } from '@/shared/utils/plain-click'
 import { serverHref } from '@/shared/navigation/server-href'
@@ -169,7 +169,7 @@ function FolderEntry({ projectId, entry, selecting, copying, onCopy, onOpen, onR
         </div>
       </TableCell>
       <TableCell className={cn(CELL, SIZE_CELL)}>{items}</TableCell>
-      <TableCell className={cn(CELL, DATE_CELL)}>{entry.modified && <TimeAgo date={entry.modified} locale={locale} />}</TableCell>
+      <TableCell className={cn(CELL, DATE_CELL)}>{entry.modified && <SavedWhen modified={entry.modified} locale={locale} />}</TableCell>
       <TableCell className={STANDING_CELL} />
       <TableCell className={ACTIONS_CELL}>
         {onCopy && (
@@ -223,7 +223,7 @@ function FileEntry({ projectId, entry, foundIn, standing, choice, onOpen, onDown
           <span className="min-w-0 flex-1">
             <MiddleTruncate text={name} className="text-name" />
             <Facts className="hidden @xl:block" facts={[way]} />
-            <Facts className="@xl:hidden" facts={[state, way, size, entry.modified ? formatRelativeTime(entry.modified, locale) : null]} />
+            <Facts className="@xl:hidden" facts={[state, way, size, entry.modified ? savedWhen(entry.modified, locale) : null]} />
             {problem && (
               <span role="alert" className="text-meta text-destructive block">
                 {t(`place.problems.${problem}`)}
@@ -240,7 +240,7 @@ function FileEntry({ projectId, entry, foundIn, standing, choice, onOpen, onDown
         </div>
       </TableCell>
       <TableCell className={cn(CELL, SIZE_CELL)}>{size}</TableCell>
-      <TableCell className={cn(CELL, DATE_CELL)}>{entry.modified && <TimeAgo date={entry.modified} locale={locale} />}</TableCell>
+      <TableCell className={cn(CELL, DATE_CELL)}>{entry.modified && <SavedWhen modified={entry.modified} locale={locale} />}</TableCell>
       <TableCell className={STANDING_CELL}>
         {keep && inProject ? (
           <Button type="button" variant="secondary" size="sm" className="px-2" loading={running} onClick={keep} aria-label={t('place.keepNewer', { name })} title={t('place.keepNewer', { name })} data-attr="server-file-keep-newer" data-testid="server-file-keep-newer">
@@ -281,4 +281,12 @@ function FileEntry({ projectId, entry, foundIn, standing, choice, onOpen, onDown
 function Facts({ facts, className }: { facts: readonly (string | null | undefined)[]; className?: string }): JSX.Element | null {
   const said = facts.filter(Boolean).join(CLAUSE_JOIN)
   return said ? <span className={cn('text-meta text-muted-foreground block truncate tabular-nums', className)}>{said}</span> : null
+}
+
+function SavedWhen({ modified, locale }: { modified: string; locale: string }): JSX.Element {
+  return (
+    <time dateTime={modified} title={formatAbsoluteTime(modified, locale, OFFICE_TIME_ZONE)} suppressHydrationWarning>
+      {savedWhen(modified, locale)}
+    </time>
+  )
 }

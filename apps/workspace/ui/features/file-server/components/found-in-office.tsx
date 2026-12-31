@@ -11,7 +11,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { PRODUCT_NAME } from '@/lib/brand'
 import type { OfficeServerAnswer, OfficeServerHit, UnsearchedProject } from '@/lib/file-server/wire'
-import { formatRelativeTime } from '@/lib/format'
+import { savedWhen } from '../lib/saved-when'
 import { termSegments } from '@/lib/text/term-segments'
 import { serverHref } from '@/shared/navigation/server-href'
 import { useLoaded } from '../hooks/use-loaded'
@@ -110,7 +110,7 @@ function Hit({ hit: { projectId, projectName, path, modified, in_project }, word
           parts={[
             <span key="project" className="truncate">{projectName}</span>,
             way && <span key="way" className="truncate">{way}</span>,
-            modified && <MetaPart key="modified">{formatRelativeTime(modified, locale)}</MetaPart>,
+            modified && <MetaPart key="modified">{savedWhen(modified, locale)}</MetaPart>,
             in_project && <MetaPart key="copy">{t('place.inProject')}</MetaPart>,
           ]}
         />
