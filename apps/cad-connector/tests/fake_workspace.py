@@ -11,7 +11,7 @@ from typing import Any
 from uuid import uuid4
 
 from cad_connector.state_wire import ModelState, Pieces, PiecesWanted, hash_of, state_hash
-from cad_connector.wire import EnrollRequest, ReportRequest, SyncRequest
+from cad_connector.wire import TAKES_CLASSIFICATIONS, EnrollRequest, ReportRequest, SyncRequest
 
 CODE, TOKEN = "one-time-code", "token-" + "x" * 58
 PERSON, OFFICE = "Anna Berger", "Berger Architekten"
@@ -56,6 +56,7 @@ class FakeWorkspace:
         self.before_delivery: Callable[[], None] = lambda: None
         self.before_file: Callable[[], object] = lambda: None
         self.update: dict | None = None
+        self.takes: list[str] | None = [TAKES_CLASSIFICATIONS]
         self.downloads: dict[str, bytes] = {}
         self.fetched: list[tuple[str, str | None]] = []
         self.failing_downloads = 0
@@ -152,14 +153,17 @@ class FakeWorkspace:
     def elements_of(self, state: dict) -> dict[str, dict]:
         return {guid: self.pieces[one] for guid, one in state["elements"].items()}
 
-    def take_state(self, path: str, body: bytes) -> dict:
+    def take_state(self, path: str, body: bytes) -> dict | None:
         with self.changed:
             if path.endswith("/missing"):
                 wanted = PiecesWanted.model_validate_json(body)
                 return {"missing": [one for one in wanted.hashes if one not in self.pieces]}
             if path.endswith("/pieces"):
                 texts = Pieces.model_validate_json(body).pieces
-                self.pieces |= {hash_of(one): json.loads(one) for one in texts}
+                pieces = {hash_of(one): json.loads(one) for one in texts}
+                if self.takes is None and any("classifications" in one for one in pieces.values()):
+                    return None
+                self.pieces |= pieces
                 return {"kept": len(texts)}
             state = ModelState.model_validate_json(body)
             missing = sorted(set(state.elements.values()) - self.pieces.keys())
@@ -232,7 +236,8 @@ class _Handler(BaseHTTPRequestHandler):
             workspace.tokens.discard(token)
             self._send(200, {})
         elif self.path.startswith(STATE_PATH):
-            self._send(200, workspace.take_state(self.path, body))
+            answer = workspace.take_state(self.path, body)
+            self._send(400 if answer is None else 200, answer or {"error": "unrecognized key"})
         elif self.path.endswith("/sync"):
             self._sync(SyncRequest.model_validate_json(body), token)
         elif self.path.endswith("/reports"):
@@ -285,6 +290,8 @@ class _Handler(BaseHTTPRequestHandler):
         answer = {"call": call.document if call else None, "bindings": workspace.bindings}
         if "update" in request.accepts:
             answer["update"] = workspace.update
+        if "takes" in request.accepts and workspace.takes is not None:
+            answer["takes"] = workspace.takes
         self._send(200, answer)
 
     def _next_call(self, request: SyncRequest) -> PlacedCall | None:
