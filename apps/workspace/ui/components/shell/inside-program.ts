@@ -27,7 +27,6 @@ const linkBesideThePage = (event: MouseEvent): HTMLAnchorElement | null => {
   return link && link.origin === window.location.origin && !link.hasAttribute('download') ? link : null
 }
 
-/** Opens a page of ours in a tab of its own, which inside the program is one of the person's browser. */
 export function openBeside(address: string, features = 'noopener'): void {
   const { pathname, search, hash } = new URL(address, window.location.origin)
   if (window.CadHost) void window.CadHost.openInBrowser(`${pathname}${search}${hash}`).catch(() => undefined)
