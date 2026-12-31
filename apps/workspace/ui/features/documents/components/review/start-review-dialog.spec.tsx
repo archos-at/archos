@@ -22,4 +22,21 @@ describe('the dialog that starts a round', () => {
 
     expect(note).toHaveValue('Doors first.')
   })
+
+  it('asks before Escape drops a note, and closes at once when nothing was entered', async () => {
+    server.use(http.get('/api/documents/:id/assignees', () => HttpResponse.json({ assignees: [] })))
+    const onOpenChange = vi.fn()
+    render(<StartReviewDialog open onOpenChange={onOpenChange} documentId="doc_1" subtitle="Ground floor" round={round} me={{ userId: 'user_me', name: 'Miriam Hofer' }} />)
+    await userEvent.type(await screen.findByTestId('start-review-note'), 'Doors first.')
+
+    await userEvent.keyboard('{Escape}')
+    expect(onOpenChange).not.toHaveBeenCalled()
+    await userEvent.click(await screen.findByTestId('unsaved-edit-confirm'))
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+
+    onOpenChange.mockClear()
+    await userEvent.clear(screen.getByTestId('start-review-note'))
+    await userEvent.keyboard('{Escape}')
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+  })
 })
