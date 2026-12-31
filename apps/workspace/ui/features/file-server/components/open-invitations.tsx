@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import type { OpenInvitation } from '@/lib/file-server/wire'
-import { formatAbsoluteTime } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 
 /** The links that still connect a server, whoever made them. */
 export function OpenInvitations({ open, onChanged }: { open: readonly OpenInvitation[]; onChanged: () => unknown }): JSX.Element | null {
@@ -33,7 +33,7 @@ function Row({ invitation: { id, madeBy, expiresAt }, onChanged }: { invitation:
   const t = useTranslations(fileServerCopy)
   const { locale } = useLocale()
   const [ending, setEnding] = useState(false)
-  const until = formatAbsoluteTime(expiresAt, locale)
+  const until = formatDate(expiresAt, locale)
   const link = madeBy ? t('invitations.madeBy', { name: madeBy, until }) : t('invitations.valid', { until })
   const withdraw = async (): Promise<void> => {
     setEnding(true)

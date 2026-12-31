@@ -55,7 +55,7 @@ describe('the project’s own files next to the office’s server', () => {
     api.askNewerOnServer.mockResolvedValueOnce({ documents: [one('d1', 'EG.pdf', 'EG.pdf'), one('d2', 'OG.pdf', 'OG.pdf'), one('d3', 'S-101_D.pdf', 'S-101_E.pdf', true)] })
     api.fileIntoProject.mockImplementation((_project: string, { paths }: { paths: string[] }) => Promise.resolve({ files: paths.map((path) => ({ path, name: path, status: 'new_version', documentId: 'd' })) }))
     await filesNextTo([linkedFolder()])
-    expect(await screen.findByTestId('older-copies')).toHaveTextContent('newer states of 3 copies')
+    expect(await screen.findByTestId('older-copies')).toHaveTextContent('3 copies are newer on the office server.')
     await userEvent.click(screen.getByTestId('older-copies-open'))
     const dialog = await screen.findByTestId('older-copies-dialog')
     expect(dialog).toHaveTextContent('S-101_D.pdf becomes S-101_E.pdf')

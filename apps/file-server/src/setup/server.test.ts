@@ -146,7 +146,7 @@ describe('from the window to the office', () => {
     const first = (await get()).page
     expect(first).toMatch(new RegExp(`Berger Architekten</p><h1>Wo darf ${PRODUCT_NAME} nachsehen\\?`))
     expect(ticks(first, 'folder')).toEqual([`[x] ${projects}`, `[ ] ${archive}`, `[ ] ${accounts}`])
-    expect(ticks(first, 'saves')).toEqual([`[ ] ${projects}`, `[ ] ${archive}`, `[ ] ${accounts}`])
+    expect(first, 'saving is settled later, on the page of the connected server').not.toContain('name="saves"')
     expect(first).toContain('3 Ordner, zuletzt ')
     expect(step(await post('folders', { do: 'next', folder: projects! }))).toBe('hidden')
 
@@ -191,7 +191,7 @@ describe('from the window to the office', () => {
 
   test('without shares it asks where the projects are, and a folder found there is chosen', async () => {
     const { root, get, post } = await opened()
-    expect((await get()).page).toMatch(new RegExp(`Wo liegen die Projekte Ihres Büros\\?</h1><p class="lead">${PRODUCT_NAME} sieht nur in Ordner, die Sie auswählen\\.`))
+    expect((await get()).page).toMatch(new RegExp(`Wo liegen die Projekte Ihres Büros\\?</h1><p class="lead">${PRODUCT_NAME} sieht nur, was Sie auswählen\\.`))
     expect((await get(`browse?folder=${encodeURIComponent(root)}`)).page).toMatch(/Archiv[\s\S]*Projekte/)
     expect(step(await post('browse', { path: `"${join(root, 'Archiv')}"` }))).toBe('folders')
     expect(ticks((await get()).page, 'folder')).toEqual([`[x] ${join(root, 'Archiv')}`])
@@ -210,9 +210,9 @@ describe('from the window to the office', () => {
     const { page } = await post('folders', { do: 'next', folder: [all!, one!], saves: one! })
     expect(page).toContain('liegen ineinander')
     expect(ticks(page, 'folder')).toEqual([`[x] ${all}`, `[x] ${one}`, `[ ] ${archive}`])
-    expect(ticks(page, 'saves')).toEqual([`[ ] ${all}`, `[x] ${one}`, `[ ] ${archive}`])
+    expect(page.match(/name="saves" value="[^"]+"/g)).toEqual([`name="saves" value="${one}"`])
     expect(step(await post('folders', { do: 'browse', folder: archive!, saves: archive! }))).toBe('browse')
-    expect(ticks((await get()).page, 'saves')).toEqual([`[ ] ${all}`, `[ ] ${one}`, `[x] ${archive}`])
+    expect((await get()).page.match(/name="saves" value="[^"]+"/g)).toEqual([`name="saves" value="${archive}"`])
     expect((await post('browse', { path: join(root, 'Projekt') })).page).toContain('gibt es auf diesem Server nicht')
   })
 
@@ -414,7 +414,7 @@ describe('what stays unseen', () => {
     expect(step(await post('hidden', { do: 'add', seen: 'yes', hide: '99_Intern', name: ' Modelle ' }))).toBe('hidden')
     const { page } = await get('hidden')
     expect(ticks(page)).toEqual(['[x] 99_Intern', '[x] Modelle', '[ ] Pläne &amp; Skizzen'])
-    expect(page).toMatch(/Modelle&ensp;<span class="muted small">nicht gefunden/)
+    expect(page).toMatch(/Modelle&ensp;<span class="muted small">noch keiner da/)
 
     let whenItAsked: string[] | undefined
     workspace.intercept = () => {
@@ -508,11 +508,11 @@ describe('how it is doing, on the page of a connected server', () => {
     expect((await get('doing')).page).toContain('Die Einstellungen des Programms sind nicht lesbar.')
   })
 
-  test('it shows how far the reading is, that nobody has to wait, and which folder it cannot open', async () => {
+  test('it shows how far the reading is, that there is nothing to do, and which folder it cannot open', async () => {
     const { get } = await connectedBefore({ folders: [{ name: 'Archiv', saves: false, problem: 'unreachable' }], reading: { files: 100, read: 40, withoutText: 0, waiting: 60 } })
     const { page } = await get('doing')
     expect(page).toContain('40 von 100 Dateien gelesen')
-    expect(page).toContain('Sie müssen nicht warten')
+    expect(page).toContain('Hier ist nichts zu tun.')
     expect(page).toContain('kann „Archiv“ nicht öffnen')
   })
 

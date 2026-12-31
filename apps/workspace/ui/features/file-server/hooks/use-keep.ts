@@ -11,6 +11,7 @@ import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import { isKeepRunWorking, type StartKeepRun } from '@/lib/file-server/keep-runs/types'
 import type { FilingPlace, KeptFile } from '@/lib/file-server/wire'
+import { afterLayerSteps } from '@/shared/navigation/layer-steps'
 import { folderOf, lastStep, stepsBelowMount } from '../lib/address'
 import { copiedHref, COPIED_AT_ONCE, hasFailed, isHeavy, keptInTurn, mayUndoAll, newCopies, notCopied, type ChosenFolder, type Filed, type Keeping } from '../lib/keeping'
 import { takeBack } from '../lib/take-back'
@@ -167,7 +168,7 @@ export function useKeep(projectId: string): AskingKeep {
       toast.error(say(files))
       return
     }
-    const show = { label: t('place.show'), onClick: () => router.push(copiedHref(projectId, files, into?.folderId)) }
+    const show = { label: t('place.show'), onClick: () => void afterLayerSteps(() => router.push(copiedHref(projectId, files, into?.folderId))) }
     const sayIt = hasFailed(files) ? toast.warning : toast.success
     sayIt(say(files), { description: describe(files, into?.label), ...(mayUndoAll(files) ? { ...undoToast(t('place.undo'), () => undo(newCopies(files))), cancel: show } : { action: show }), duration: TOLD_MS, position: BESIDE_THE_WORK })
   }

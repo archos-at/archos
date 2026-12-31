@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@/test-utils'
+import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import type { ConflictChoice, ConflictRow } from '../../lib/name-conflict'
 import type { AskedQuestion, ConflictAnswer } from '../../hooks/use-name-conflict-prompt'
@@ -160,5 +160,33 @@ describe('NameConflictDialog', () => {
 
     expect(screen.getByTestId('name-conflict-apply-all')).not.toBeChecked()
     expect(checked('name-conflict-replace')).toEqual(['true', 'true'])
+  })
+})
+
+describe('one file that is copied next to one of its name', () => {
+  const asks = (overrides: Partial<ConflictRow> = {}) => {
+    const resolve = vi.fn()
+    render(<NameConflictDialog prompt={{ question: { id: 1, operation: 'copy', rows: [row('Pläne/A.pdf', overrides)] } as unknown as AskedQuestion, resolve }} />)
+    return resolve
+  }
+
+  it('has keeping both under the finger, and replaces only on the other button', async () => {
+    const resolve = asks()
+    await waitFor(() => expect(screen.getByTestId('name-conflict-one-both')).toHaveFocus())
+    await userEvent.keyboard('{Enter}')
+    expect(resolve).toHaveBeenLastCalledWith(new Map([['Pläne/A.pdf', 'keep_both']]))
+    await userEvent.click(screen.getByTestId('name-conflict-one-replace'))
+    expect(resolve).toHaveBeenLastCalledWith(new Map([['Pläne/A.pdf', 'replace']]))
+  })
+
+  it('copies nothing when it is closed', async () => {
+    const resolve = asks()
+    await userEvent.keyboard('{Escape}')
+    expect(resolve).toHaveBeenCalledExactlyOnceWith(null)
+  })
+
+  it('offers no replacement the server does not allow', () => {
+    asks({ choice: 'keep_both', choices: ['keep_both', 'skip'] })
+    expect(screen.queryByTestId('name-conflict-one-replace')).toBeNull()
   })
 })

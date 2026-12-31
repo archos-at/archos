@@ -60,7 +60,7 @@ export function FoundOnServer({ words, folders, ...rest }: FoundOnServerProps): 
   )
 }
 
-function Headed({ count, children }: { count?: string; children?: ReactNode }): JSX.Element {
+function Headed({ count, quiet = false, children }: { count?: string; quiet?: boolean; children?: ReactNode }): JSX.Element {
   const t = useTranslations(fileServerCopy)
   return (
     <>
@@ -69,7 +69,7 @@ function Headed({ count, children }: { count?: string; children?: ReactNode }): 
           {t('place.heading')}
         </SectionLabel>
         {count && (
-          <span role="status" className="text-muted-foreground text-xs tabular-nums">
+          <span role="status" className={quiet ? 'sr-only' : 'text-muted-foreground text-xs tabular-nums'}>
             {count}
           </span>
         )}
@@ -125,7 +125,7 @@ function Hits({ projectId, words, below, mayKeep }: HitsProps): JSX.Element {
   const shown = all ? data.entries : data.entries.slice(0, FIRST_ROWS)
   const openedEntry = data.entries.find(({ path }) => path === opened)
   return (
-    <Headed count={searching ? t('place.searching') : t('elsewhere.found', { count: data.total, formatted: count(data.total) })}>
+    <Headed count={searching ? t('place.searching') : t('elsewhere.found', { count: data.total, formatted: count(data.total) })} quiet={!searching}>
       <div className={cn('duration-quick transition-opacity ease-out motion-reduce:transition-none', stale && 'opacity-50')} aria-busy={searching || undefined}>
         <ServerEntries
           projectId={projectId}

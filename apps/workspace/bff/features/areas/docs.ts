@@ -29,7 +29,7 @@ export const DOCS = {
     visits: ['/app/organization/file-server', '/app/projects/[id]/files/server/[[...place]]'],
     opens: '/app/projects/[id]/files',
     clicks: [
-      'file-server-connect-start', 'file-server-download', 'file-server-invitation-copy', 'file-server-invitation-withdraw', 'file-server-project-make', 'file-server-link-all', 'file-server-first-question', 'server-folder-link-take', 'server-folder-open', 'server-folder-ask',
+      'file-server-connect-start', 'file-server-download', 'file-server-invitation-copy', 'file-server-invitation-withdraw', 'file-server-link-all', 'file-server-first-question', 'server-folder-link-take', 'server-folder-link-here', 'server-folder-open', 'server-folder-ask',
       'server-entry-folder-open', 'server-entry-file-open', 'server-file-download', 'server-file-keep', 'server-file-keep-newer', 'server-viewer-keep', 'server-origin-take', 'server-origin-ask', 'server-selection-keep', 'server-select-rest', 'copy-run-stop', 'copy-run-rest', 'copy-run-names', 'copy-run-undo',
     ],
     operations: [
