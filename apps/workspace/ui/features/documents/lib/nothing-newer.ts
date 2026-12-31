@@ -4,5 +4,5 @@ import type { OriginNow } from '@/lib/file-server/wire'
 export function serverHasNothingNewer({ origin, standing, sawEveryAlike, alike = [] }: OriginNow, planDate: string | null): boolean {
   if (standing) return (standing.state === 'same' || standing.state === 'behind') && standing.likely === null
   if (origin || !sawEveryAlike || alike.length === 0) return false
-  return alike.every(({ modified, newer }) => !newer && planDate !== null && modified.slice(0, 10) <= planDate)
+  return alike.every(({ modified, newer, perhapsNewer }) => !newer && !perhapsNewer && planDate !== null && modified.slice(0, 10) <= planDate)
 }

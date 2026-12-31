@@ -5,12 +5,13 @@ import type { Document } from '@/lib/db/schema/documents'
 import type { FileServerKeptFile } from '@/lib/db/schema/file-servers'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { hasPassedScreening } from '@/lib/documents/document-reader'
+import { findProjectInOrg } from '@/lib/projects/repository'
 import { maySeeHeld } from '@/lib/upload-screening/quarantine-reviewers'
 import { heldContents, noteSeen, originOf, RECOGNISED } from './kept-repository'
 import { lastNameOf, mountPath, parentOf, type MountPlace } from './mount'
 import { foldersFor, placeIn, type Mounted } from './reach'
 import { contentOf, laterAmong, rememberCopy, unclaimed } from './recognise'
-import { nextIndexAmong, samePlan } from './next-index'
+import { mayBeNextStateInProject, nextIndexAmong, samePlan } from './next-index'
 import { answersNow, filesBeside, filesLike, filesNamed, identicalAmong, lookAt, type ServerCopy } from './server-copies'
 import { stateOf, type Compared, type There } from './standing'
 import type { OriginNow, ServerOrigin, ServerStanding } from './wire'
@@ -63,17 +64,17 @@ const foundAt = ({ place, path, modified }: ServerCopy): Origin => ({ serverName
 
 const isCertain = (state: ServerStanding['state'], later: ServerCopy | null, complete: boolean): boolean => complete || later !== null || state !== 'same'
 
-function alikeAmong(files: readonly ServerCopy[], document: Document): Pick<OriginNow, 'alike'> {
+function alikeAmong(files: readonly ServerCopy[], document: Document, projectName: string): Pick<OriginNow, 'alike'> {
   const { filename } = document
   const sizes = contentOf(document).map(({ size }) => size)
   const ranked = files
     .map((file) => {
       const same = samePlan(lastNameOf(file.path), filename)
-      return { file, ahead: same ? same.own - same.other : 0, isSameSheet: same?.isSameSheet ?? false }
+      return { file, ahead: same ? same.own - same.other : 0, isSameSheet: same?.isSameSheet ?? false, mayBeNext: mayBeNextStateInProject(filename, lastNameOf(file.path), projectName) }
     })
     .filter(({ ahead }) => ahead >= 0)
-    .toSorted((one, other) => other.ahead - one.ahead || other.file.modified.getTime() - one.file.modified.getTime())
-  const alike = ranked.slice(0, ALIKE_AT_MOST).map(({ file, ahead, isSameSheet }, at) => ({ path: pathOf(file.place), modified: file.modified.toISOString(), newer: at === 0 && ahead > 0 && isSameSheet, differs: sizes.length > 0 && !sizes.includes(file.size) }))
+    .toSorted((one, other) => other.ahead - one.ahead || Number(other.mayBeNext) - Number(one.mayBeNext) || other.file.modified.getTime() - one.file.modified.getTime())
+  const alike = ranked.slice(0, ALIKE_AT_MOST).map(({ file, ahead, isSameSheet, mayBeNext }, at) => ({ path: pathOf(file.place), modified: file.modified.toISOString(), newer: at === 0 && ahead > 0 && isSameSheet, ...(at === 0 && mayBeNext ? { perhapsNewer: true as const } : {}), differs: sizes.length > 0 && !sizes.includes(file.size) }))
   return alike.length > 0 ? { alike } : {}
 }
 
@@ -86,7 +87,7 @@ async function foundByContent(session: AuthorizedSession, document: Document, pr
   const identical = sameName ?? (await identicalAmong(session, like.filter((file) => !named.some((known) => pathOf(known.place) === pathOf(file.place))), contentOf(document), { atMost: COMPARED_PER_OPENING, signal }))
   if (!identical) {
     const sawEveryAlike = complete && called?.complete && named.length === files.length && like.length === called.files.length
-    return { origin: null, standing: null, ...alikeAmong(like, document), ...(sawEveryAlike ? { sawEveryAlike } : {}) }
+    return { origin: null, standing: null, ...alikeAmong(like, document, like.length > 0 ? ((await findProjectInOrg(projectId, session.organizationId))?.name ?? '') : ''), ...(sawEveryAlike ? { sawEveryAlike } : {}) }
   }
   const later = laterAmong(named, identical)
   if (!later && complete) await rememberCopy(session, projectId, document.id, identical)

@@ -21,6 +21,11 @@ describe('whether the server has nothing newer than a plan', () => {
     expect(serverHasNothingNewer(now, '2026-11-20')).toBe(nothing)
   })
 
+  it('claims nothing where one called alike may be the next state', () => {
+    const now = alike('2026-11-01')
+    expect(serverHasNothingNewer({ ...now, alike: now.alike?.map((file) => ({ ...file, perhapsNewer: true as const })) }, '2026-11-20')).toBe(false)
+  })
+
   it('claims nothing about a plan without a date while one is called alike', () => {
     expect(serverHasNothingNewer(alike('2026-11-20'), null)).toBe(false)
   })

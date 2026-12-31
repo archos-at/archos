@@ -11,7 +11,7 @@ import { getProjectStanding } from '@/lib/projects/project-standing'
 import { getProjectStarters } from '@/lib/projects/project-starters'
 import { ModelStart } from '@/features/cards/components/ModelStarters'
 import { ProjectStarters } from '@/features/cards/components/ProjectStarters'
-import { BriefedServerRow, ProjectBriefing } from '@/features/projects/components/project-briefing'
+import { BriefedServerRow, ProjectBriefing } from '@/features/project-briefing/components/project-briefing'
 import { ProjectStanding } from '@/features/projects/components/project-standing'
 
 export async function ProjectStandingSlot({ projectId }: { projectId: string }): Promise<JSX.Element | null> {

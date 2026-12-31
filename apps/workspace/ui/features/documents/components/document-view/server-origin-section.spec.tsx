@@ -27,7 +27,7 @@ const onTaken = vi.fn()
 function Details({ mayTake = true, plan = true }: { mayTake?: boolean; plan?: boolean }) {
   const now = useServerOrigin('p1', 'd1', onTaken)
   if (now === undefined) return null
-  return now ? <ServerOriginSection {...now} projectId="p1" documentId="d1" documentName="S-101_D.pdf" mayTake={mayTake} mayHaveSuccessor={plan} /> : <p>nothing to say</p>
+  return now ? <ServerOriginSection {...now} projectId="p1" documentId="d1" documentName="S-101_D.pdf" mayTake={mayTake} mayHaveSuccessor={plan} planDate={null} /> : <p>nothing to say</p>
 }
 const known = (serverOrigin: ServerOrigin | null, serverLinked = true, status = 200) => vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json({ id: 'd1', serverOrigin, serverLinked }, { status }))))
 const answers = (over: Partial<ServerStanding> = {}, from: ServerOrigin | null = origin) =>
@@ -141,6 +141,16 @@ describe('a document and the file on the office’s server', () => {
     expect(await screen.findByRole('link', { name: /LG12_ELT_EG_Elektroplan\.pdf, from .*2026/ })).toHaveAttribute('href', '/app/projects/p1/files/server/L/LG12_ELT_EG_Elektroplan.pdf?seenFrom=d1')
     expect(screen.queryByTestId('server-origin-ask')).toBeNull()
     expect(screen.queryByTestId('server-origin-take')).toBeNull()
+  })
+
+  it('names a file that may be the next state, and never says there is nothing newer', async () => {
+    known(null)
+    const path = '/server/L/Fire concept_v2.pdf'
+    api.askServerOrigin.mockResolvedValue({ origin: null, standing: null, sawEveryAlike: true, alike: [{ path, modified: '2025-03-01T08:00:00.000Z', newer: false, perhapsNewer: true, differs: true }] })
+    render(<Details />)
+    expect(await screen.findByText('The server may have a newer revision:')).toBeVisible()
+    await userEvent.click(screen.getByTestId('server-origin-take'))
+    expect(api.fileIntoProject).toHaveBeenCalledWith('p1', { paths: [path], documentId: 'd1' })
   })
 
   it('takes the later index of a plan that was uploaded by hand', async () => {

@@ -144,11 +144,12 @@ describe('download log coverage: routes', () => {
 
   function reaching(functions: readonly TopLevelFunction[] = CALLERS): Set<string> {
     const names = new Set(seeds)
+    const importedUnderItsOwnName = (name: string): boolean => name !== 'default'
     for (let grew = true; grew; ) {
       grew = false
       for (const fn of functions) {
         const name = calledAs(fn.name)
-        if (/^app\/api\/.*route\.ts$/.test(fn.file) || names.has(name)) continue
+        if (/^app\/api\/.*route\.ts$/.test(fn.file) || names.has(name) || !importedUnderItsOwnName(name)) continue
         if ([...fn.identifiers].some((identifier) => identifier !== name && names.has(identifier))) {
           names.add(name)
           grew = true
@@ -192,6 +193,11 @@ describe('download log coverage: routes', () => {
       )
     )
     expect(['open', 'original'].filter((name) => !names.has(name))).toEqual([])
+  })
+
+  it('does not follow a default export, which every importer calls something else', () => {
+    const names = reaching(functionsIn('app/page.tsx', 'export default async function Page() { return getDocumentDownload(session, id) }\nexport default Page'))
+    expect(names.has('default')).toBe(false)
   })
 
   it('finds the route surface', () => {

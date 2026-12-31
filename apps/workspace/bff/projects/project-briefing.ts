@@ -90,7 +90,7 @@ export function openingWords(text: string): string | null {
   return words.length > BEGINS_CHARACTERS ? `${words.slice(0, words.lastIndexOf(' ', BEGINS_CHARACTERS))} …` : words
 }
 
-async function openings(session: AuthorizedSession, projectId: string, paths: readonly string[]): Promise<Map<string, string | null>> {
+async function openingWordsOf(session: AuthorizedSession, projectId: string, paths: readonly string[]): Promise<Map<string, string | null>> {
   const question = { how: 'read' as const, paths: [...paths], max_characters: BEGINS_CHARACTERS * 4 * paths.length }
   const { files } = await browseServer(session, projectId, question, undefined, SERVER_ANSWERS_WITHIN_MS)
   return new Map((files as Read[]).map(({ path, text }) => [path, openingWords(text?.[0]?.text ?? '')]))
@@ -101,6 +101,6 @@ export async function getBriefedServer(session: AuthorizedSession, projectId: st
   const { entries } = await browseServer(session, projectId, { how: 'list', depth: 20, sort: 'newest', limit: NAMED }, undefined, SERVER_ANSWERS_WITHIN_MS)
   const newest = entries as { path: string; modified?: string }[]
   if (newest.length === 0) return null
-  const begins = await bestEffort('how the newest files on the server begin', () => openings(session, projectId, newest.map(({ path }) => path)))
+  const begins = await bestEffort('how the newest files on the server begin', () => openingWordsOf(session, projectId, newest.map(({ path }) => path)))
   return { files: newest.map(({ path, modified }) => ({ name: path.slice(path.lastIndexOf('/') + 1), href: serverHref(projectId, path), at: modified ?? null, begins: begins?.get(path) ?? null })) }
 }

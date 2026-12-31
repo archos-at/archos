@@ -390,7 +390,7 @@ export interface OriginNow {
   standing: ServerStanding | null
   away?: true
   sawEveryAlike?: true
-  alike?: { path: string; modified: string; newer: boolean; differs: boolean }[]
+  alike?: { path: string; modified: string; newer: boolean; perhapsNewer?: true; differs: boolean }[]
 }
 
 export interface OfficeServerHit {

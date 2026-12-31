@@ -8,3 +8,5 @@ improvements:
     Above a plan you now read its revision, its date and whether it is the newest one in the project and on the office server. File lists on a phone show the date of the plan itself.
   - >
     Word, Excel and text files on the office server can now be read where they lie, without a copy or a download.
+  - >
+    When the office server holds a file that may be a newer version of a document, such as one ending in v2, the document now says so and takes it over as its new version in one press.
