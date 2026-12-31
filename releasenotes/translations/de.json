@@ -13012,6 +13012,10 @@
     "de": "Wenn sich die Bildschirmtastatur öffnet, macht die App jetzt Platz für sie, statt das Eingabefeld zu verdecken – so sehen Sie, was Sie eingeben."
   },
   {
+    "en": "When the person who created an automation leaves the office, everybody who manages the project gets a notice that it no longer runs. Before, it stopped without a word.",
+    "de": "Wenn die Person, die eine Automatisierung erstellt hat, das Büro verlässt, erhalten alle, die das Projekt verwalten, eine Benachrichtigung, dass sie nicht mehr läuft. Bisher stoppt sie ohne Hinweis."
+  },
+  {
     "en": "When the phone loses its connection, a line under the bar says so without covering the page, and tells you that what is open stays.",
     "de": "Verliert das Telefon die Verbindung, weist eine Zeile unter der Leiste darauf hin, ohne die Seite zu verdecken, und informiert Sie, dass die aktuelle Ansicht geöffnet bleibt."
   },
