@@ -11,10 +11,10 @@ AT_ONCE = 2
 
 
 class LongTable:
-    """Tapir 3.1.0, GetElementTable: `limit` rows an answer at most, and the count of all of them beside those."""
+    """Tapir 3.2.0, GetElementTable: `limit` rows an answer at most, and the count of all of them beside those."""
 
-    async def everything(self, command: str, asked: dict, field: str) -> dict:
-        assert (command, field) == ("elements_get_element_table", "rows")
+    async def call(self, command: str, asked: dict) -> dict:
+        assert command == "elements_get_element_table"
         assert asked["limit"] <= AT_ONCE
         return {"rows": WALLS[asked["offset"] :][: asked["limit"]], "totalRowCount": len(WALLS)}
 
