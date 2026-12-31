@@ -68,15 +68,16 @@ export async function syncScheduledRun(definition: ScheduledDefinition, now: Dat
   }
 }
 
-export async function finishStartSoon(definition: Pick<TaskDefinition, 'id' | 'organizationId'>, start: StartingRun, now: Date): Promise<void> {
+export async function finishStartSoon(definition: Pick<TaskDefinition, 'id' | 'organizationId'>, start: StartingRun, at: Date, attempt = 0): Promise<void> {
   const input: FireTaskDefinitionInput = {
     definition_id: definition.id,
     organization_id: definition.organizationId,
     due_at: start.dueAt,
     starting_run_id: start.runId,
     taken_at: start.takenAt,
+    ...(attempt > 0 ? { attempt: String(attempt) } : {}),
   }
-  await hatchetClient().scheduled.create(FIRE_TASK_DEFINITION, { triggerAt: now, input, additionalMetadata: { definition_id: definition.id } })
+  await hatchetClient().scheduled.create(FIRE_TASK_DEFINITION, { triggerAt: at, input, additionalMetadata: { definition_id: definition.id } })
 }
 
 export async function dropScheduledRun(definition: Pick<TaskDefinition, 'scheduledRunId'>): Promise<void> {

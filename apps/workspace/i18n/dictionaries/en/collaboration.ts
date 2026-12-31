@@ -574,7 +574,8 @@ export const collaboration = {
       fileServerFolderRequested: {
         title: '{actor} would like the server folder for “{subject}”',
         titleRedacted: '{actor} would like a server folder for a project',
-        body: 'Assign it in the project’s files. From then on everyone in the project can look into it.',
+        body: 'Look at what is in it, then assign it.',
+        bodyResolved: '{actor} got a message.',
       },
       fileServerProjectFolderLinked: {
         title: '{actor} assigned a server folder to “{subject}”',
@@ -678,7 +679,7 @@ export const collaboration = {
         how: 'Open it to see what went wrong.',
         variants: {
           not_started: { title: '“{subject}” did not start on schedule', how: 'Open it to see why. Until it works again, you get no further notice.' },
-          creator_left: { title: '“{subject}” no longer runs', body: 'Its creator has left the office. Create it again under your name if the project still needs it, or delete it.' },
+          creator_left: { title: '“{subject}” no longer runs', body: 'Its creator can no longer open this project. Create it again under your name if the project still needs it, or delete it.' },
         },
       },
       taskRunWaiting: {

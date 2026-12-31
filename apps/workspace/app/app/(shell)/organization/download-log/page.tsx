@@ -39,7 +39,7 @@ export default async function OrganizationDownloadLogPage({ searchParams }: { se
 
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title={t('sections.downloads.title')} subtitle={t('sections.downloads.subtitle')} />
+        <PageHeader title={t('sections.downloads.title')} subtitle={t(source === 'server' ? 'sections.downloads.subtitleWithServer' : 'sections.downloads.subtitle')} />
         <DownloadLogView people={people} hasServer={isFileServerEnabled(session)} initial={source === 'server' ? { source } : undefined} keptForDays={await getDownloadLogRetentionDays(session.organizationId).catch(() => null)} />
       </div>
     )

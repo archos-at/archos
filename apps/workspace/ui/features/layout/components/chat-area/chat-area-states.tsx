@@ -20,7 +20,7 @@ import { useSignInLink } from '@/shared/hooks/use-sign-in-link'
 import { researchCopy } from '@/i18n/namespaces/research'
 import { PHONE_STANDING_ROOM, WELCOME_FLOOR, WELCOME_REST } from '../../hooks/use-composer-metrics'
 import { TOOLBAR_CLEAR_PADDING } from '../../lib/toolbar-clearance'
-import { SetupResumeCard } from '@/components/shell/setup-entries'
+import { SetupResumeLine } from '@/components/shell/setup-entries'
 import { LIST_END } from './chat-area-helpers'
 
 export const UnreadDivider: FC<{ label: string }> = ({ label }) => (
@@ -194,7 +194,7 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
       <div className="relative grid w-full max-w-md items-end justify-items-center" data-temporary={temporary || undefined}>
         <WelcomeFace shown={!temporary} testId="new-chat-greeting">
           <h1 className={cn('text-foreground text-center text-[23px] font-medium', !nameKnown && 'invisible')}>{heading}</h1>
-          <p className="text-muted-foreground mt-2 flex items-center gap-1.5 text-center text-sm" data-testid="new-chat-only-you">
+          <p className="text-muted-foreground mt-2 flex items-center gap-1.5 text-center text-sm phone:hidden" data-testid="new-chat-only-you">
             <Lock className="size-3.5 shrink-0" aria-hidden="true" />
             {tChat('privacy.newChat')}
           </p>
@@ -206,7 +206,7 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
         </WelcomeFace>
       </div>
 
-      {!inside && <SetupResumeCard projectId={projectId} />}
+      {!inside && <SetupResumeLine projectId={projectId} />}
       {standing && <div className={cn(PHONE_STANDING_ROOM, '[[data-keyboard=up]_&]:hidden')}>{standing}</div>}
       <div
         aria-hidden

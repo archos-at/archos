@@ -82,6 +82,7 @@ export function inboxItemCopy(item: InboxItemView, t: Translator, dictionary: un
     dictionary,
     presentation.i18nKey,
     withVariant(item.variant, [
+      ...(item.state === 'resolved' ? ['bodyResolved'] : []),
       ...(item.answerIn === 'review' ? ['bodyInReview'] : []),
       ...(item.subject === null ? ['bodyNoSubject'] : []),
       ...(item.excerpt === null ? ['bodyNoExcerpt'] : []),

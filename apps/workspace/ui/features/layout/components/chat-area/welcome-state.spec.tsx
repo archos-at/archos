@@ -38,12 +38,12 @@ describe('WelcomeState', () => {
     act(() => useChatStore.setState({ projectId: 'p-1' }))
     const start = <OpenSetupsProvider value={{ 'p-1': 'questions' }}><WelcomeState isAuthenticated /></OpenSetupsProvider>
     const { unmount } = render(start)
-    expect(screen.getByTestId('setup-resume-card')).toBeInTheDocument()
+    expect(screen.getByTestId('setup-resume-line')).toBeInTheDocument()
     unmount()
 
     vi.stubGlobal('CadHost', {})
     render(start)
-    expect(screen.queryByTestId('setup-resume-card')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('setup-resume-line')).not.toBeInTheDocument()
   })
 
   test('while the sign-in is still loading it greets, and never shows a signed-in person the sign-in prompt', () => {

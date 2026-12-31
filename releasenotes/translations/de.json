@@ -1764,6 +1764,10 @@
     "de": "Ein neues Projekt kann jetzt bereits als abgeschlossen angelegt werden, sodass ein früheres Projekt in einem Schritt als Referenz ins Büro aufgenommen werden kann. Der Dialog zur Projekterstellung wurde überarbeitet: Er fragt, ob das Projekt noch läuft oder bereits abgeschlossen ist und bei abgeschlossenen Projekten, wie und wann es beendet wurde."
   },
   {
+    "en": "A new project chat opens calmer: a greeting, the three files changed last, and on the phone a one-line message box that shows its options once you tap it. On the phone, the tools of an open plan stand in one row, and a newer file on the office server is one short line.",
+    "de": "Ein neuer Projektchat wirkt jetzt ruhiger: mit einer Begrüßung, den drei zuletzt geänderten Dateien und am Smartphone einem einzeiligen Nachrichtenfeld, dessen Optionen beim Antippen angezeigt werden. Am Smartphone stehen die Werkzeuge eines geöffneten Plans in einer Zeile, und eine neuere Datei auf dem Büroserver wird in einer kurzen Zeile angezeigt."
+  },
+  {
     "en": "A new revision is compared with the one before as soon as the plan has been read; before, the comparison could wait up to three minutes.",
     "de": "Eine neue Revision wird mit der vorherigen verglichen, sobald der Plan eingelesen wurde; bisher konnte es bis zu drei Minuten dauern, bis der Vergleich startete."
   },
@@ -2464,6 +2468,10 @@
     "de": "Ein Ergebnis wie „nicht zulässig“ wird nicht mehr grün als „zulässig“ angezeigt. Eine Zahl wie „1,200“, die im Deutschen und Englischen unterschiedlich gelesen wird, wird nicht mehr mit einem Grenzwert abgeglichen."
   },
   {
+    "en": "A result waits for its creator when the person named to approve it can no longer file in the project. Before, it waited for somebody who could not answer.",
+    "de": "Ein Ergebnis wartet auf seinen Ersteller, wenn die zur Freigabe benannte Person im Projekt nicht mehr einreichen kann. Bislang wartet es auf jemanden, der nicht antworten kann."
+  },
+  {
     "en": "A results table in a comparison or file note is headed „Ergebnisse“, not „Befunde“, and does not give a verdict that the report did not reach.",
     "de": "Eine Ergebnistabelle in einem Vergleich oder Aktenvermerk heißt „Ergebnisse“ statt „Befunde“ und enthält kein Urteil, zu dem der Bericht nicht gekommen ist."
   },
@@ -2562,6 +2570,10 @@
   {
     "en": "A scheduled research task now files its report under Berichte in the project, with the permissions of whoever set it up. The report of a nightly run used to expire after a day if nobody opened it.",
     "de": "Ein geplanter Rechercheauftrag legt seinen Bericht jetzt unter „Berichte“ im Projekt ab, mit den Rechten der Person, die ihn eingerichtet hat. Bisher verfiel der Bericht eines nächtlichen Laufs nach einem Tag, wenn ihn niemand öffnete."
+  },
+  {
+    "en": "A scheduled run is no longer lost, or shown as failed while it runs, when ARCHOS restarts at the moment it starts. It is asked for again a minute later and starts exactly once.",
+    "de": "Eine geplante Ausführung geht nicht mehr verloren und wird nicht mehr als fehlgeschlagen angezeigt, wenn ARCHOS genau in dem Moment neu startet, in dem sie beginnt. Eine Minute später wird sie erneut angefordert und genau einmal gestartet."
   },
   {
     "en": "A screen reader no longer hears that only the open document can be used while the side navigation still works beside it.",
@@ -13028,6 +13040,10 @@
     "de": "Wenn sich die Bildschirmtastatur öffnet, macht die App jetzt Platz für sie, statt das Eingabefeld zu verdecken – so sehen Sie, was Sie eingeben."
   },
   {
+    "en": "When the person who created an automation can no longer open the project, its line says that it no longer runs instead of naming a next run, and everybody who manages the project gets a notice.",
+    "de": "Wenn die Person, die eine Automatisierung erstellt hat, das Projekt nicht mehr öffnen kann, steht in der zugehörigen Zeile, dass sie nicht mehr ausgeführt wird, statt eines nächsten Laufs, und alle, die das Projekt verwalten, erhalten eine Benachrichtigung."
+  },
+  {
     "en": "When the person who created an automation leaves the office, everybody who manages the project gets a notice that it no longer runs. Before, it stopped without a word.",
     "de": "Wenn die Person, die eine Automatisierung erstellt hat, das Büro verlässt, erhalten alle, die das Projekt verwalten, eine Benachrichtigung, dass sie nicht mehr läuft. Bisher stoppt sie ohne Hinweis."
   },
@@ -13798,6 +13814,10 @@
   {
     "en": "While the sidebar loads your recent chats, grey placeholder rows stand in for them, and the rows are a little taller and easier to read. The list no longer appears late or out of nowhere.",
     "de": "Während die Seitenleiste Ihre letzten Chats lädt, erscheinen graue Platzhalterzeilen, die etwas höher und besser lesbar sind. Die Liste erscheint nicht mehr verspätet oder plötzlich."
+  },
+  {
+    "en": "While you edit an automation, the form no longer shows through under the save bar, and the list of runs no longer repeats \"no basis recorded\" on every line.",
+    "de": "Wenn Sie eine Automatisierung bearbeiten, scheint das Formular nicht mehr unter der Speicherleiste durch, und in der Liste der Durchläufe wird „keine Grundlage erfasst“ nicht mehr in jeder Zeile wiederholt."
   },
   {
     "en": "While you walk through a model, a small plan of your storey in the corner shows where you stand and where you look. Click a spot on it to go there without turning.",

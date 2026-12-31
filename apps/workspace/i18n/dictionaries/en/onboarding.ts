@@ -68,8 +68,6 @@ export const onboarding = {
   },
   newcomer: {
     title: 'Your projects',
-    more: '{count, plural, one {and # more} other {and # more}} under “Project”',
-    tour: 'New here? Take a short tour',
   },
   success: {
     title: 'Organization created',

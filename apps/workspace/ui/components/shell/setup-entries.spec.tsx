@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { act, render, screen } from '@/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OpenSetupsProvider, useSetupProgressStore, type OpenSetups, type SetupProgress } from './setup-progress'
-import { SetupRailEntry, SetupResumeCard } from './setup-entries'
+import { SetupRailEntry, SetupResumeLine } from './setup-entries'
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/app/projects/p1/chat',
@@ -31,17 +31,17 @@ describe('a setup the shell already knows', () => {
   const both = (
     <>
       <SetupRailEntry projectId="p1" />
-      <SetupResumeCard projectId="p1" />
+      <SetupResumeLine projectId="p1" />
     </>
   )
 
   it('stands with the first render, before the page has read it, and takes the page’s reading after', () => {
     inShell({ p1: 'questions' }, both)
     expect(screen.getByTestId('setup-rail-entry')).toHaveTextContent('4 of 5')
-    expect(screen.getByTestId('setup-resume-card')).toHaveTextContent('Step 4 of 5')
+    expect(screen.getByTestId('setup-resume-line')).toHaveTextContent('Continue the setup')
 
     act(() => publish('p1', QUESTIONS))
-    expect(screen.getByTestId('setup-resume-card')).toHaveTextContent('Step 4 of 5 · 3 questions open')
+    expect(screen.getByTestId('setup-resume-line')).toHaveTextContent('Continue the setup')
   })
 
   it('lets the step count stand still when the page reads on', () => {
@@ -54,13 +54,12 @@ describe('a setup the shell already knows', () => {
     inShell({ p1: 'profile' }, both)
     act(() => publish('p1', null))
     expect(screen.queryByTestId('setup-rail-entry')).toBeNull()
-    expect(screen.queryByTestId('setup-resume-card')).toBeNull()
+    expect(screen.queryByTestId('setup-resume-line')).toBeNull()
   })
 
   it('names no step before the first one was kept, and resumes', () => {
     inShell({ p1: null }, both)
-    expect(screen.getByTestId('setup-resume-card')).toHaveTextContent('Setup not finished yet')
-    expect(screen.getByRole('link', { name: 'Continue the setup' })).toHaveAttribute(
+    expect(screen.getByTestId('setup-resume-line')).toHaveAttribute(
       'href',
       '/app/projects/p1/chat?session=c1&setup=resume'
     )
@@ -97,10 +96,10 @@ describe('the setup stands once', () => {
     const { unmount } = render(
       <>
         <div data-slot="sidebar" data-state={state}>{rail}</div>
-        <main><SetupResumeCard projectId="p1" /></main>
+        <main><SetupResumeLine projectId="p1" /></main>
       </>
     )
-    const card = screen.getByTestId('setup-resume-card')
+    const card = screen.getByTestId('setup-resume-line')
     const yields = [...card.classList].some((name) => {
       const where = HIDDEN_WHERE.exec(name)?.[1]?.replaceAll('_', ' ')
       return where !== undefined && document.querySelector(where) !== null
@@ -109,46 +108,36 @@ describe('the setup stands once', () => {
     return yields
   }
 
-  it('in the open rail alone, and in the card where the rail is closed or says nothing of it', () => {
+  it('in the open rail alone, and in the line where the rail is closed or says nothing of it', () => {
     expect(cardYields('expanded', <SetupRailEntry projectId="p1" />)).toBe(true)
     expect(cardYields('collapsed', <SetupRailEntry projectId="p1" />)).toBe(false)
     expect(cardYields('expanded', null)).toBe(false)
   })
 })
 
-describe('SetupResumeCard', () => {
+describe('SetupResumeLine', () => {
   it('shows only the setup of the chat’s own project, and none outside a project', () => {
     publish('p2', QUESTIONS)
-    const { unmount } = render(<SetupResumeCard projectId="p1" />)
-    expect(screen.queryByTestId('setup-resume-card')).toBeNull()
+    const { unmount } = render(<SetupResumeLine projectId="p1" />)
+    expect(screen.queryByTestId('setup-resume-line')).toBeNull()
     unmount()
 
-    render(<SetupResumeCard projectId={null} />)
-    expect(screen.queryByTestId('setup-resume-card')).toBeNull()
+    render(<SetupResumeLine projectId={null} />)
+    expect(screen.queryByTestId('setup-resume-line')).toBeNull()
   })
 
-  it('says where the setup paused and what is open, with the way to go on', () => {
+  it('leads on to the step it paused on, and leaves how far that is to the setup', () => {
     publish('p1', QUESTIONS)
-    render(<SetupResumeCard projectId="p1" />)
-    const card = screen.getByTestId('setup-resume-card')
-    expect(card).toHaveTextContent('Setup: Questions')
-    expect(card).toHaveTextContent('3 questions open')
-    expect(card).not.toHaveTextContent('documents evaluated')
-    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute(
-      'href',
-      '/app/projects/p1/chat?session=c1&setup=questions'
-    )
+    render(<SetupResumeLine projectId="p1" />)
+    const line = screen.getByRole('link', { name: 'Continue the setup' })
+    expect(line).toHaveAttribute('href', '/app/projects/p1/chat?session=c1&setup=questions')
+    expect(line).not.toHaveTextContent(/\d/)
   })
 
-  it('counts the documents read while some are still unread', () => {
-    publish('p1', { ...QUESTIONS, step: 'reading', openQuestions: 0, documents: { read: 9, total: 23 } })
-    render(<SetupResumeCard projectId="p1" />)
-    expect(screen.getByTestId('setup-resume-card')).toHaveTextContent('9 of 23 documents evaluated for the profile')
-  })
-  it('counts no steps and no open questions once work can start', () => {
+  it('says that the documents are read once work can start', () => {
     publish('p1', { ...QUESTIONS, step: 'reading', openQuestions: 0, start: 'read' })
-    render(<SetupResumeCard projectId="p1" />)
-    const card = screen.getByTestId('setup-resume-card')
+    render(<SetupResumeLine projectId="p1" />)
+    const card = screen.getByTestId('setup-resume-line')
     expect(card).toHaveTextContent('Documents have been read')
     expect(card).not.toHaveTextContent(/of 5|open/)
   })

@@ -8,6 +8,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TaskDefinition } from '@/lib/db/schema/task-model'
+import { RunPostponedError } from '@/lib/jobs/scheduled-start'
 
 
 const findDefinitionsToRepair = vi.fn<(grace: number, limit: number) => Promise<TaskDefinition[]>>()
@@ -21,15 +22,8 @@ vi.mock('./repository', () => ({
 const syncScheduledRun = vi.fn(async (_definition: TaskDefinition, _now: Date, _waiting?: unknown) => undefined)
 vi.mock('./scheduled-runs', () => ({ syncScheduledRun: (...sync: Parameters<typeof syncScheduledRun>) => syncScheduledRun(...sync), finishStartSoon: vi.fn() }))
 const requireFireableNow = vi.fn(async () => undefined)
-const { RunPostponedError } = vi.hoisted(() => ({
-  RunPostponedError: class extends Error {
-    constructor(readonly until: Date) {
-      super('waits')
-    }
-  },
-}))
-vi.mock('@/lib/jobs/service', () => ({ fireScheduledJob: vi.fn(async () => ({ fired: true })), requireFireableNow: () => requireFireableNow(), recordStartedRun: vi.fn(), RunPostponedError }))
-vi.mock('@/lib/jobs/backend-client', () => ({ fetchBackendJobOutcome: vi.fn() }))
+vi.mock('@/lib/jobs/service', () => ({ fireScheduledJob: vi.fn(async () => ({ fired: true })), requireFireableNow: () => requireFireableNow(), recordStartedRun: vi.fn() }))
+vi.mock('@/lib/jobs/backend-client', () => ({ fetchBackendJobOutcome: vi.fn(), JobSubmitUnansweredError: class extends Error {} }))
 const tenants: string[] = []
 vi.mock('@/lib/db/tenant-context', () => ({
   withTenant: async <T,>(tenant: { organizationId: string }, fn: () => Promise<T>) => {
@@ -136,7 +130,7 @@ describe('a start that has to wait', () => {
     const taken = { ...definition('d-1', 'org-a'), trigger: 'schedule', nextRunAt: nextTurn } as TaskDefinition
     const waiting = { ...taken, nextRunAt: inMinutes(4) }
     vi.mocked(advanceDueDefinition).mockImplementationOnce(takes(taken))
-    vi.mocked(fireScheduledJob).mockRejectedValueOnce(new RunPostponedError(inMinutes(4)))
+    vi.mocked(fireScheduledJob).mockRejectedValueOnce(new RunPostponedError(inMinutes(4), {}))
     vi.mocked(postponeDefinition).mockResolvedValueOnce(kept ? waiting : null)
     const outcome = await fireTaskDefinition(
       { definition_id: 'd-1', organization_id: 'org-a', due_at: now.toISOString(), attempt: '1', first_due_at: '2026-12-07T07:59:00.000Z' },

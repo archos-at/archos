@@ -106,6 +106,7 @@ export const PdfControls: FC<PdfControlsProps> = ({
   const pages = (
     <>
       <ToolbarIconButton
+        className={mode === 'plan' ? 'phone:hidden' : undefined}
         aria-label={t('viewer.previousPage')}
         title={t('viewer.previousPage')}
         disabled={!ready || currentPage <= 1}
@@ -115,6 +116,7 @@ export const PdfControls: FC<PdfControlsProps> = ({
       </ToolbarIconButton>
       {ready ? <PageField current={currentPage} count={pageCount} onPage={onPage} /> : <ToolbarText>{t('viewer.loading')}</ToolbarText>}
       <ToolbarIconButton
+        className={mode === 'plan' ? 'phone:hidden' : undefined}
         aria-label={t('viewer.nextPage')}
         title={t('viewer.nextPage')}
         disabled={!ready || currentPage >= (pageCount ?? 1)}
@@ -134,7 +136,7 @@ export const PdfControls: FC<PdfControlsProps> = ({
         role="group"
         aria-label={t('viewer.controls')}
         data-testid="pdf-floating-toolbar"
-        className="flex max-w-full flex-col-reverse items-center gap-2"
+        className={cn('flex max-w-full flex-col-reverse items-center gap-2', !lead && 'phone:flex-row-reverse phone:flex-wrap-reverse phone:justify-center')}
       >
         {lead && (
           <FloatingToolbar data-testid="pdf-plan-words" className="pointer-events-auto max-w-full">
@@ -183,8 +185,8 @@ export const PdfControls: FC<PdfControlsProps> = ({
                 className={cn('text-foreground', TOOLBAR_WORD)}
               >
                 <Shrink aria-hidden />
-                {t('viewer.fitWord')}
-                <span className="text-muted-foreground tabular-nums" data-testid="pdf-fit-percent">
+                <span className="phone:hidden">{t('viewer.fitWord')}</span>
+                <span className="text-muted-foreground tabular-nums phone:hidden" data-testid="pdf-fit-percent">
                   {percent}
                 </span>
               </ToolbarTextButton>

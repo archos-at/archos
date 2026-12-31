@@ -70,6 +70,7 @@ export const organization: typeof en.organization = {
       title: 'Download-Protokoll',
       subtitle:
         'Wer welches Dokument heruntergeladen und wer eines in einem Ordner mit eigener Zugriffsliste geöffnet hat.',
+      subtitleWithServer: 'Wer welche Datei vom Büroserver geöffnet oder kopiert hat.',
     },
     compliance: {
       title: 'Änderungsprotokoll',
@@ -89,12 +90,10 @@ export const organization: typeof en.organization = {
     },
   },
   downloadLog: {
-    purpose:
-      'Dieses Protokoll dient der Sicherheit und der Nachvollziehbarkeit. Es ist keine Auswertung der Tätigkeit und wird nicht zur Beurteilung von Personen verwendet.',
-    retention: 'Einträge werden {days} Tage aufbewahrt und danach automatisch gelöscht.',
-    ofServer: 'Vom Büroserver steht hier jede Datei, die jemand geöffnet, kopiert oder heruntergeladen hat oder die für eine Antwort im Chat gelesen wurde. „Anfang im Projekt gezeigt“ heißt: Wer das Projekt öffnete, sah die ersten Worte der neuesten Dateien. Wonach nur gesucht wurde, steht im Protokoll auf dem Server selbst.',
+    purpose: 'Dient der Sicherheit und Nachvollziehbarkeit, nicht der Beurteilung von Personen.',
+    retention: 'Einträge bleiben {days} Tage.',
     serverText: 'Für eine Antwort gelesen',
-    readRecorded: 'Jedes Lesen dieser Seite wird im Änderungsprotokoll festgehalten: wer nachgesehen hat und mit welchen Filtern.',
+    readRecorded: 'Auch Ihr Nachsehen wird festgehalten.',
     filters: {
       label: 'Download-Protokoll filtern',
       person: 'Person',
@@ -108,6 +107,8 @@ export const organization: typeof en.organization = {
       to: 'Bis',
       kind: 'Was geschah',
       allKinds: 'Alles',
+      open: 'Filtern',
+      openServer: 'Filter: Büroserver',
       apply: 'Anzeigen',
       reset: 'Zurücksetzen',
     },
@@ -118,11 +119,11 @@ export const organization: typeof en.organization = {
       text: 'Textvorschau',
       version: 'Version geöffnet',
       copy: 'Ins Projekt kopiert',
-      beginning: 'Anfang im Projekt gezeigt',
+      beginning: 'Nur die Vorschau im Projekt',
       model: '3D-Modell geöffnet',
     },
     access: { download: 'Download', open: 'Geöffnet' },
-    columns: { when: 'Wann', person: 'Person', action: 'Was', document: 'Dokument', place: 'Wo' },
+    columns: { when: 'Wann', person: 'Person', action: 'Was', document: 'Dokument' },
     place: {
       officeShelf: 'Bürobibliothek',
       session: 'Chat-Anhang',

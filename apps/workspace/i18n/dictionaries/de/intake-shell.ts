@@ -39,17 +39,8 @@ export const intakeShell: typeof en.intakeShell = {
     ariaResume: 'Einrichtung fortsetzen',
   },
   resume: {
-    paused: 'Einrichtung: {step}',
-    position: 'Schritt {current} von {total}',
-    open: 'Einrichtung noch nicht abgeschlossen',
-    openNote: 'Weiter, wo Sie aufgehört haben',
-    questions: '{count, plural, one {# Rückfrage offen} other {# Rückfragen offen}}',
-    documents: '{read} von {total} Dokumenten für den Steckbrief ausgewertet',
-    continue: 'Fortsetzen',
     reading: 'Unterlagen werden gelesen',
     read: 'Unterlagen sind gelesen',
-    startNote: 'Erste Fragen und Angaben zum Projekt',
-    start: 'Öffnen',
   },
   overview: {
     profile: 'Angaben zum Projekt',

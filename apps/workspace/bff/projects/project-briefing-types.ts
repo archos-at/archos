@@ -4,7 +4,6 @@ export interface BriefedFile {
   name: string
   href: string
   at: string | null
-  begins?: string | null
 }
 
 export interface BriefedPerson {
@@ -13,19 +12,8 @@ export interface BriefedPerson {
   email: string | null
 }
 
-export interface ProjectBriefing {
-  projectId: string
-  projectName: string
-  phase: string | null
+export type ProjectBriefing =
+  | { kind: 'files'; files: BriefedFile[] }
+  | { kind: 'folder'; projectId: string; folder: FolderRequest }
   /** Who leads the project; everybody else on it when nobody is named as leading. */
-  toAsk: BriefedPerson[]
-  areLeads: boolean
-  asksInChat: boolean
-  /** What others filed last; null where only the reader filed something so far. */
-  documents: BriefedFile[] | null
-  decisions: BriefedFile[]
-  folderToAskFor: FolderRequest | null
-}
-
-/** The newest files in the project's folders on the office's server; null where there is nothing to look into. */
-export type BriefedServer = { files: BriefedFile[] } | null
+  | { kind: 'ask'; projectName: string; toAsk: BriefedPerson[]; areLeads: boolean; asksInChat: boolean }

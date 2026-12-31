@@ -8,6 +8,7 @@ const REFUSED = {
   [SCHEDULE_SKIPPED_BECAUSE.closed]: 'projectClosed',
   [RUN_REFUSED_BECAUSE.automationOff]: 'automationOff',
   [RUN_REFUSED_BECAUSE.requesterLeft]: 'requesterLeft',
+  [RUN_REFUSED_BECAUSE.requesterLeftProject]: 'requesterLeftProject',
   [RUN_REFUSED_BECAUSE.previousRunning]: 'previousRunning',
 } as const
 
