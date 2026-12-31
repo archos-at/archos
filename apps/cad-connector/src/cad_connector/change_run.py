@@ -206,7 +206,6 @@ async def _run(
     remaining: Remaining,
     before_writing: BeforeWriting,
 ) -> tuple[Ran, KeptLayers, Zones | None]:
-    """What saves or sends the model finds it as the change leaves it: columns, layers, groups and rooms in place."""
     instance = view.instance
     ran, show = Ran(), partial(show_changing_story, view, plan)
     async with layers_kept(instance, plan.run) as layers:

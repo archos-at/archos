@@ -231,7 +231,6 @@ class Plan:
         return *self.work, *self.finish
 
     def before(self, step: PlannedStep, numbers: Collection[int]) -> list[int]:
-        """Which of the numbered steps run ahead of this one. The values come last but have no say in the numbers."""
         places = {one.number: at for at, one in enumerate(self.run)}
         return [one for one in numbers if places[one] < places[step.number]]
 
@@ -251,7 +250,6 @@ class Plan:
 
 
 def _split(steps: Sequence[PlannedStep]) -> tuple[tuple[PlannedStep, ...], tuple[PlannedStep, ...]]:
-    """The steps that work on the model, and the last ones that save, send or work out what it is by then."""
     finish = tuple(takewhile(lambda one: one.finishes, reversed(steps)))[::-1]
     return tuple(steps[: len(steps) - len(finish)]), finish
 

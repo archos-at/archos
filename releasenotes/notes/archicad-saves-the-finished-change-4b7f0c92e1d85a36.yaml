@@ -15,3 +15,18 @@ fixes:
   - >
     A very large change with long texts is no longer reported as failed after
     Archicad carried it out, and it can still be taken back.
+  - >
+    With the same project open in two Archicad windows, or on two computers,
+    ARCHOS works in the one you used last. Taking a change back happens in the
+    window it was made in. Before, ARCHOS could say it was taken back while it
+    still stood in the other window.
+  - >
+    When you start to draw in Archicad and the time for a change runs out, the
+    card now says which parts were not carried out, and what was done can be
+    taken back.
+  - >
+    A change that gives a wall the width of a window is refused in the
+    preview. Before, the card promised it and Archicad refused it afterwards.
+  - >
+    Correcting a build-up for many walls puts up to 2,000 elements on one card
+    instead of 500.

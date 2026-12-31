@@ -140,6 +140,7 @@ class ModelSharing:
             await self._read_slice(one)
         elif (
             one.framed != copy.version
+            or copy.awaits_frame
             or one.look_again_unprompted_at is None
             or time.monotonic() >= one.look_again_unprompted_at
         ):
@@ -175,7 +176,7 @@ class ModelSharing:
 
     async def _read_frame(self, one: Following) -> None:
         instance, copy = one.instance, one.instance.copy
-        version, started = copy.version, time.monotonic()
+        version, applied, started = copy.version, copy.applied, time.monotonic()
         surfaces = await read_surfaces(instance.archicad, copy.surfaces)
         frame = await read_frame(instance, copy, surfaces)
         await instance.confirm_project()
@@ -183,7 +184,7 @@ class ModelSharing:
             return
         now = time.monotonic()
         one.look_again_unprompted_at = now + max(FRAME_SECONDS, FRAME_SHARE * (now - started))
-        copy.stands_on(frame, noticed_at=now if one.framed == version else None)
+        copy.stands_on(frame, noticed_at=now if one.framed == version else None, after=applied)
         one.framed = copy.version
         self.session.watch.news.set()
 

@@ -209,7 +209,7 @@ const changeFields = z.strictObject({
     .array(step)
     .max(CAD_LIMITS.steps)
     .default([])
-    .describe('Everything else Archicad can do: any command with access `change`, run in order, each with the params `view: command` shows. The values of `properties` are written after the steps, but before those at the end that save, export, publish or send the model, update rooms or lock elements. A later step names what an earlier one makes with `{"resultOf": {"commandIndex": 0, "path": "elements[0].elementId"}}` in place of the value; `view: command` lists the paths of a command as `answers`.'),
+    .describe('Everything else Archicad can do: any command with access `change`, run in order, each with the params `view: command` shows. The values of `properties` are written after the steps, but before those at the end that save, export, publish or send the model, make favorites or library parts of it, update rooms or lock elements. A later step names what an earlier one makes with `{"resultOf": {"commandIndex": 0, "path": "elements[0].elementId"}}` in place of the value; `view: command` lists the paths of a command as `answers`.'),
 })
 export const cadChangeInputSchema = changeFields.refine(
   (change) => change.properties.length + change.steps.length > 0,

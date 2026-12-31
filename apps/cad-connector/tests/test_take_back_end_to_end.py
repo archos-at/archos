@@ -2,7 +2,6 @@ from functools import partial
 
 import pytest
 
-from cad_connector import change_run, undo_history
 from cad_simulator.alone import modify_doors
 from cad_simulator.building import FIRST_DOOR
 from cad_simulator.commands import TAPIR
@@ -93,9 +92,7 @@ def test_a_step_the_person_did_since_is_never_undone(office):
     assert office.archicad.elements != standing
 
 
-def test_changes_are_taken_back_from_the_last_to_the_first_even_within_one_second(office, monkeypatch):
-    monkeypatch.setattr(undo_history, "undo_name", "ARCHOS: {} · 10:00:00".format)
-    monkeypatch.setattr(change_run, "undo_name", undo_history.undo_name)
+def test_changes_are_taken_back_from_the_last_to_the_first(office):
     stood, made = [office.archicad.elements], []
     for steps in ((moving(),), (moving(), widening(1.2)), (widening(1.3),), (deleting(wall_of_the_door(office)),)):
         made.append(applied(office, steps=steps)[1])

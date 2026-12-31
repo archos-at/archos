@@ -52,7 +52,6 @@ class History:
 
     @classmethod
     async def begun(cls, instance: Instance, name: str) -> "History":
-        """Two changes of one title in one second would share a name, and the second look as if it left no step."""
         history = await cls.watched(instance, name)
         while history.name in history.top:
             history.name += "+"

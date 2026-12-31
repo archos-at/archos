@@ -148,9 +148,9 @@ async def _run(call: wire.Call, ends_at: float, open_instances: OpenInstances, s
 
 
 def never_too_large(applied: dict, title: str) -> dict:
-    """The change is in the model, so its answer must arrive. The workspace still has the rows of the preview, and the
-    way back is given up last."""
-    for name in LISTED:
+    """The change is in the model, so its answer must arrive. The preview has its rows, but no GUID of a new element."""
+    made_something = any(one["action"] == "create" for one in applied["changes"])
+    for name in sorted(LISTED, key=lambda name: made_something and name == "changes"):
         if _bytes(applied) <= RESULT_BYTES:
             return applied
         applied = applied | ({name: []} if name in applied else {})

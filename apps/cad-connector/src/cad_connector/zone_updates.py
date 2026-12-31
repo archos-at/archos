@@ -52,13 +52,13 @@ async def update_zones(
 async def zones_brought_along(
     view: StoryView, zones: Zones, history: History, remaining: Callable[[], float]
 ) -> Zones | None:
-    """Updates the rooms beside a change before its last steps save or send them, and gives those left over."""
     if remaining() <= UPDATE_SECONDS + SECONDS_TO_FINISH:
         return zones
     try:
         left = await _updated(view, zones, remaining)
     except CallFailed as error:
         log.warning("The rooms beside the change were not updated within it: %s", error.code)
+        await history.after()
         return zones
     if len(left) < len(zones):
         await history.after()
