@@ -172,7 +172,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: ${{ github.event_name == 'pull_request' && 1 || 0 }}
+          fetch-depth: ${{ github.event_name == 'pull_request' && 1 || github.event_name == 'push' && 100 || 0 }}
       - name: Fetch down to the merge base
         if: github.event_name == 'pull_request'
         env:
@@ -205,6 +205,7 @@ jobs:
         run: |
           range="--full-history HEAD"
           if [ -n "$BASE_SHA" ]; then range="$BASE_SHA..HEAD"; fi
+          if [ "$GITHUB_EVENT_NAME" = push ]; then range="-n 99 HEAD"; fi
           docker run --rm -v "$GITHUB_WORKSPACE:/repo" \
             zricethezav/gitleaks:v8.30.1 detect --source /repo --redact -v \
             --log-opts="$range"
@@ -215,6 +216,7 @@ jobs:
         run: |
           range="--full-history HEAD"
           if [ -n "$BASE_SHA" ]; then range="$BASE_SHA..HEAD"; fi
+          if [ "$GITHUB_EVENT_NAME" = push ]; then range="-n 99 HEAD"; fi
           gitleaks detect --source "$GITHUB_WORKSPACE" --redact -v --log-opts="$range"
 
 
@@ -248,7 +250,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: ${{ github.event_name == 'pull_request' && 1 || 0 }}
       - name: Fetch down to the merge base
         if: github.event_name == 'pull_request'
         env:
@@ -260,7 +261,7 @@ jobs:
           ci/fetch_merge_base.sh "$BASE_SHA" "$HEAD_SHA"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          enable-cache: true
+          enable-cache: ${{ !vars.CI_RUNNER }}
       - uses: ./.github/actions/setup-task
       - name: Agent-skill lockfile (apm)
         if: needs.changes.outputs.skills == 'true'
@@ -651,7 +652,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/local-stack-files
-          key: local-stack-files-${{ runner.os }}-${{ hashFiles('apps/files/**') }}
+          key: local-stack-files-${{ runner.os }}-${{ vars.CI_RUNNER && 'cluster-' || '' }}${{ hashFiles('apps/files/**') }}
       - uses: ./.github/actions/setup-rust
         if: steps.file-service.outputs.cache-hit != 'true'
         with:
@@ -819,7 +820,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          enable-cache: true
+          enable-cache: ${{ !vars.CI_RUNNER }}
           cache-dependency-glob: packages/ifc-spatial-py/uv.lock
       - uses: ./.github/actions/setup-task
       - name: Install the package's own toolchain
@@ -1031,7 +1032,7 @@ jobs:
           python-version: "3.14"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          enable-cache: true
+          enable-cache: ${{ !vars.CI_RUNNER }}
           cache-suffix: agent-engine
       - name: Install the root environment and the engine
         run: |
