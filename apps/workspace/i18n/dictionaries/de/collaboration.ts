@@ -557,7 +557,8 @@ export const collaboration: typeof en.collaboration = {
       fileServerFolderRequested: {
         title: '{actor} hätte gern den Serverordner für „{subject}“',
         titleRedacted: '{actor} hätte gern einen Serverordner für ein Projekt',
-        body: 'Ordnen Sie ihn in den Dateien des Projekts zu. Danach können alle im Projekt hineinsehen.',
+        body: 'Sehen Sie nach, was darin liegt, und ordnen Sie ihn dann zu.',
+        bodyResolved: '{actor} hat eine Nachricht bekommen.',
       },
       fileServerProjectFolderLinked: {
         title: '{actor} hat „{subject}“ einen Serverordner zugeordnet',

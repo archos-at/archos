@@ -67,6 +67,7 @@ export const organization = {
       title: 'Download log',
       subtitle:
         'Who downloaded which document, and who opened one in a folder with its own access list.',
+      subtitleWithServer: 'Who opened or copied which file from the office server.',
     },
     compliance: {
       title: 'Compliance',
@@ -86,12 +87,10 @@ export const organization = {
     },
   },
   downloadLog: {
-    purpose:
-      'This log exists for security and accountability. It is not an activity report and is not used to evaluate anyone.',
-    retention: 'Entries are kept for {days} days and then deleted automatically.',
-    ofServer: 'From the office server, every file that somebody opened, copied or downloaded, or that was read for an answer in the chat, is listed here. “Beginning shown in the project” means that whoever opened the project saw the first words of the newest files. What was only searched for is in the log on the server itself.',
+    purpose: 'For security and accountability, not to evaluate anyone.',
+    retention: 'Entries are kept for {days} days.',
     serverText: 'Read for an answer',
-    readRecorded: 'Every time this page is read, the audit log records who looked and which filters they used.',
+    readRecorded: 'That you looked is recorded too.',
     filters: {
       label: 'Filter the download log',
       person: 'Person',
@@ -105,6 +104,8 @@ export const organization = {
       to: 'To',
       kind: 'What happened',
       allKinds: 'Everything',
+      open: 'Filter',
+      openServer: 'Filter: office server',
       apply: 'Show',
       reset: 'Reset',
     },
@@ -115,11 +116,11 @@ export const organization = {
       text: 'Text preview',
       version: 'Version opened',
       copy: 'Copied into the project',
-      beginning: 'Beginning shown in the project',
+      beginning: 'Only the preview in the project',
       model: '3D model opened',
     },
     access: { download: 'Download', open: 'Opened' },
-    columns: { when: 'When', person: 'Person', action: 'What', document: 'Document', place: 'Where' },
+    columns: { when: 'When', person: 'Person', action: 'What', document: 'Document' },
     place: {
       officeShelf: 'Office library',
       session: 'Chat attachment',

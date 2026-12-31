@@ -54,7 +54,7 @@ import { HIGHLIGHT_PARAM } from '@/lib/documents/highlight-param'
 import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
 import type { KeptFile, LinkedFolder } from '@/lib/file-server/wire'
 import { serverHref } from '@/shared/navigation/server-href'
-import { ARCHIVE_FOLDERS, copyRun, linkedFolder, listing, PLANS, PLANS_PARTLY_FILED, PROJECT_FOLDERS, serverFixture, serversFixture, SHARED_FOLDERS } from '../fixtures'
+import { ARCHIVE_FOLDERS, copyRun, folderToLink, linkedFolder, listing, PLANS, PLANS_PARTLY_FILED, PROJECT_FOLDERS, serverFixture, serversFixture, SHARED_FOLDERS } from '../fixtures'
 import type { PdfViewerDialog } from '@/features/knowledge/file-preview'
 import { useLinkedFolders } from '../hooks/use-linked-folders'
 import { forgetLikelyFolders } from '../hooks/use-likely-folder'
@@ -188,54 +188,44 @@ describe('among the project’s files', () => {
     await userEvent.click(screen.getByTestId('server-folder-offer-dismiss'))
     unmount()
     files({ ...ADMIN, folders: [], askedBy: ['Lukas Steiner', 'Mira Hofer'] })
-    expect(await screen.findByTestId('server-folder-offer')).toHaveTextContent('Lukas Steiner and one more person are waiting for the folder of this project and get a message once it is there.')
+    expect(await screen.findByTestId('server-folder-offer')).toHaveTextContent('Lukas Steiner and one more person are waiting for the server folder. Is it “2024_017 Lindengasse”?')
   })
 
-  it('names the folder that fits, links it with one press, and takes that back with another', async () => {
+  const lookInside = async (): Promise<HTMLElement> => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Look at the folder' }))
+    return screen.findByRole('dialog')
+  }
+
+  it('shows the files of the folder that fits and who will see them, links it from there, and takes that back', async () => {
     onServer()
+    members.listPeopleWithAccess.mockResolvedValue([{ userId: 'a', name: 'Anna' }, { userId: 'c', name: 'Clara' }])
     api.linkServerFolder.mockResolvedValue({ folders: [linkedFolder()] })
     api.unlinkServerFolder.mockResolvedValue({ folders: [] })
-    files({ ...ADMIN, folders: [] })
-    expect(await screen.findByTestId('server-folder-offer')).toHaveTextContent('“2024_017 Lindengasse” on SRV-BUERO looks like the folder of this project. Then Anna can look into it. Nobody can change or delete anything there.')
-    expect(api.linkServerFolder).not.toHaveBeenCalled()
-    await userEvent.click(screen.getByTestId('server-folder-offer-take'))
+    files({ ...ADMIN, folders: [], askedBy: ['Clara'] })
+    expect(await screen.findByTestId('server-folder-offer')).toHaveTextContent('Clara is waiting for the server folder. Is it “2024_017 Lindengasse”?')
+    const inside = folderToLink('Projekte/2024_017 Lindengasse/01 Grundlagen', { modified: '2026-12-01T08:00:00.000Z' })
+    api.listFoldersToLink.mockImplementation((_server: string, path: string) => Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], files: ['Lageplan.pdf', 'Raumprogramm.docx'], complete: true, folders: [inside] }))
+    const window = await lookInside()
+    expect(window).toHaveTextContent('Then Anna and Clara can look into it. Nobody can change or delete anything there.')
+    expect(await within(window).findByTestId('server-folder-files')).toHaveTextContent('Lageplan.pdfRaumprogramm.docx')
+    expect(within(window).queryByTestId('server-folder-link-take'), 'only the folder that is looked into').toBeNull()
+    expect(within(window).queryByTestId('server-folder-latest'), 'all of it, not the latest').toBeNull()
+    await userEvent.click(within(window).getByTestId('server-folder-link-here'))
     expect(api.linkServerFolder).toHaveBeenCalledExactlyOnceWith(PROJECT, { serverId: 'server-1', folder: 'Projekte/2024_017 Lindengasse' })
     expect(await screen.findByTestId('server-folder')).toBeVisible()
-    const [, options] = vi.mocked(toast.success).mock.calls.at(-1) as unknown as [string, { action: { label: string; onClick: () => void } }]
+    const [said, options] = vi.mocked(toast.success).mock.calls.at(-1) as unknown as [string, { action: { label: string; onClick: () => void } }]
+    expect(said).toContain('Clara gets a message.')
     expect(options.action.label).toBe('Undo')
     act(() => options.action.onClick())
     await waitFor(() => expect(screen.queryByTestId('server-folder')).toBeNull())
     expect(api.unlinkServerFolder).toHaveBeenCalledExactlyOnceWith(PROJECT, { serverId: 'server-1', folder: 'Projekte/2024_017 Lindengasse' })
   })
 
-  it('names who will be able to look in, and says after the press that whoever asked is told', async () => {
-    onServer()
-    members.listPeopleWithAccess.mockResolvedValue([{ userId: 'a', name: 'Anna' }, { userId: 'c', name: 'Clara' }])
-    api.linkServerFolder.mockResolvedValue({ folders: [linkedFolder()] })
-    files({ ...ADMIN, folders: [], askedBy: ['Clara'] })
-    expect(await screen.findByText(/Then Anna and Clara can look into it\./)).toHaveTextContent('Clara is waiting for the folder of this project and gets a message once it is there.')
-    await userEvent.click(screen.getByTestId('server-folder-offer-take'))
-    await waitFor(() => expect(vi.mocked(toast.success).mock.calls.at(-1)?.[0]).toContain('Clara gets a message.'))
-  })
-
-  it('lets an administrator look at the files of the folder that fits, and link it from there', async () => {
-    onServer()
-    files({ ...ADMIN, folders: [] })
-    const look = await screen.findByTestId('server-folder-offer-look')
-    api.listFoldersToLink.mockImplementation((_server: string, path: string) => Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], files: ['Lageplan.pdf', 'Raumprogramm.docx'], complete: true, folders: [] }))
-    api.linkServerFolder.mockResolvedValue({ folders: [linkedFolder()] })
-    await userEvent.click(look)
-    expect(await screen.findByTestId('server-folder-files')).toHaveTextContent('Lageplan.pdfRaumprogramm.docx')
-    expect(screen.queryByText('There are no folders here.')).toBeNull()
-    await userEvent.click(screen.getByTestId('server-folder-link-here'))
-    expect(api.linkServerFolder).toHaveBeenCalledExactlyOnceWith(PROJECT, { serverId: 'server-1', folder: 'Projekte/2024_017 Lindengasse' })
-  })
-
   it('asks before the folder that fits opens those of other projects', async () => {
     onServer()
     api.linkServerFolder.mockRejectedValueOnce(new ApiRequestError('no', 409, 'holds_projects', { folders: 12, files: null, names: ['2025-02 Schulzubau'] })).mockResolvedValue({ folders: [linkedFolder()] })
     files({ ...ADMIN, folders: [] })
-    await userEvent.click(await screen.findByTestId('server-folder-offer-take'))
+    await userEvent.click(within(await lookInside()).getByTestId('server-folder-link-here'))
     const question = await screen.findByTestId('server-folder-whole')
     expect(question).toHaveTextContent('could then read every file in it, those of the other projects too.')
     expect(toast.error).not.toHaveBeenCalled()
@@ -249,7 +239,7 @@ describe('among the project’s files', () => {
     onServer([{ ...fits, linkedTo: [{ projectId: 'other', projectName: 'Other' }] }, { ...fits, folder: 'Projekte/A' }, { ...fits, folder: 'Projekte/B' }])
     files({ ...ADMIN, folders: [] })
     expect(await screen.findByTestId('server-folder-offer')).toHaveTextContent('Which folder on SRV-BUERO belongs to this project?')
-    expect(screen.queryByTestId('server-folder-offer-take')).toBeNull()
+    expect(screen.queryByText('Look at the folder')).toBeNull()
   })
 
   it('asks the server nothing for a member', () => {
@@ -257,7 +247,7 @@ describe('among the project’s files', () => {
     expect(api.listFileServers).not.toHaveBeenCalled()
   })
 
-  it('links the likely folder first, and says who will see it', async () => {
+  it('goes back from the folder that fits to all others, with that one first', async () => {
     api.listFileServers.mockResolvedValue(serversFixture(serverFixture()))
     api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
       Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], files: [], complete: true, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? PROJECT_FOLDERS : ARCHIVE_FOLDERS })
@@ -267,6 +257,7 @@ describe('among the project’s files', () => {
     await userEvent.click(await screen.findByTestId('server-folder-link'))
     const window = await screen.findByRole('dialog')
     expect(window).toHaveTextContent('Then Anna can look into it.')
+    await userEvent.click(await within(window).findByRole('button', { name: 'All folders' }))
     const likely = await within(window).findByTestId('server-folder-likely')
     await userEvent.click(within(likely).getAllByTestId('server-folder-link-take')[0])
     expect(api.linkServerFolder).toHaveBeenCalledWith(PROJECT, { serverId: 'server-1', folder: 'Projekte/2024_017 Lindengasse' })

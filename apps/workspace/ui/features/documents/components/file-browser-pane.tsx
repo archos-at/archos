@@ -341,7 +341,7 @@ function FileBrowserLevel({
 
   if (filterEmptyNotice) {
     return (
-      <div key="filter-empty" className="arrives flex h-full items-center justify-center p-8 phone:pb-32">
+      <div key="filter-empty" className="arrives flex min-h-full items-center justify-center p-8 phone:pb-32">
         <EmptyState
           variant="bare"
           icon={FilterX}
@@ -371,7 +371,7 @@ function FileBrowserLevel({
   if (corpusEmpty && (folderNav?.folders ?? []).length === 0 && !(beside && searching)) {
     if (beside) return <p className={cn(CONTENT_MAX, 'text-muted-foreground px-4 pt-6 text-sm')} data-testid="files-beside-empty">{beside.whileEmpty}</p>
     return (
-      <div key="shelf-empty" className="arrives flex h-full items-center justify-center p-8 phone:pb-32">
+      <div key="shelf-empty" className="arrives flex min-h-full items-center justify-center p-8 phone:pb-32">
         <EmptyState variant="bare"
           art={<RisoPrint id="vignetten/planschrank/empty" />}
           title={t('browser.noDocumentsTitle')}

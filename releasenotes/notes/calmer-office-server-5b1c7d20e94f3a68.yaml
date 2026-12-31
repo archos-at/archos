@@ -1,0 +1,18 @@
+---
+# area: documents
+# date: 2026-12-31
+improvements:
+  - >
+    The office server's page is calmer: it shows whether the server is
+    connected and how many files can be searched. Copies, who opened what and
+    what is stored each open from their own row.
+  - >
+    When a colleague asks for a server folder, you look at the folder that
+    fits and assign it there, after seeing who will be able to look into it.
+    Your inbox then says that your colleague got a message.
+  - >
+    The download log starts with its entries. The filters open from a button.
+fixes:
+  - >
+    On a phone, the message about a requested server folder can be pressed
+    again in a project that has no documents yet.

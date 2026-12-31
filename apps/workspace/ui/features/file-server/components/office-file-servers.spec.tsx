@@ -65,30 +65,40 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
-describe('what left the server', () => {
-  it('names who connected it, every copy with who made it, and leads to who opened what', async () => {
+describe('what an office asks about its server', () => {
+  it('lists every copy with who made it, and leads to who opened what', async () => {
     api.listServerCopies.mockResolvedValue({ copies: [serverCopied(), serverCopied({ documentId: 'doc-2', name: 'Lageplan.pdf', copiedBy: null })], complete: true })
     show(serversFixture(serverFixture()))
-    expect(screen.getByTestId('file-server-connected-by')).toHaveTextContent('Connected by Anna Berger')
-    await userEvent.click(await screen.findByRole('button', { name: '2 files from this server lie in projects as copies' }))
-    const [first, second] = screen.getAllByTestId('file-server-copy')
-    expect(first).toHaveTextContent(/Wohnhaus Lindengasse.*copied by Anna Berger.*From the server: Projekte\/2024_017 Lindengasse\/Gutachten/)
+    const row = await screen.findByRole('button', { name: 'Copies in projects 2' })
+    expect(screen.queryByTestId('file-server-copy')).toBeNull()
+    await userEvent.click(row)
+    const [first, second] = await screen.findAllByTestId('file-server-copy')
+    expect(first).toHaveTextContent(/Wohnhaus Lindengasse · Anna Berger · /)
     expect(within(first).getByRole('link', { name: 'Brandschutzkonzept.pdf' })).toHaveAttribute('href', expect.stringContaining('/app/projects/lindengasse/files'))
-    expect(second).not.toHaveTextContent('copied by')
+    expect(second).not.toHaveTextContent('Anna Berger')
     expect(screen.getByTestId('file-server-log')).toHaveAttribute('href', '/app/organization/download-log?source=server')
   })
 
   it('says that nothing was copied', async () => {
     show(serversFixture(serverFixture()))
-    expect(await screen.findByText('The projects you may open hold no copy from this server.')).toBeVisible()
+    expect(await screen.findByText('none')).toBeVisible()
+    expect(screen.queryByTestId('file-server-copies-show')).toBeNull()
   })
 
   it('offers to ask again when the copies could not be loaded', async () => {
     api.listServerCopies.mockRejectedValueOnce(new Error('down')).mockResolvedValue({ copies: [serverCopied()], complete: true })
     show(serversFixture(serverFixture()))
-    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
-    expect(await screen.findByTestId('file-server-copies-show')).toHaveTextContent('1 file from this server')
-    expect(screen.queryByText(/hold no copy/)).toBeNull()
+    await userEvent.click(await screen.findByRole('button', { name: /Load again/ }))
+    expect(await screen.findByRole('button', { name: 'Copies in projects 1' })).toBeVisible()
+  })
+
+  it('keeps who connected it, what it shares and what is stored one press away', async () => {
+    show(serversFixture(serverFixture({ reading: { files: 48_210, read: 48_210, withoutText: 2_204, waiting: 0 } })))
+    expect(screen.getByTestId('file-server-reading')).toHaveTextContent(/ · connected by Anna Berger$/)
+    await userEvent.click(screen.getByTestId('file-server-kept'))
+    const about = await screen.findByTestId('file-server-about')
+    for (const words of ['Your files stay on your server.', 'Version 0.1.0.148', 'Shared: Projekte, Archiv.', '2,204 files have no readable text']) expect(about).toHaveTextContent(words)
+    expect(within(about).getByRole('link', { name: 'Providers and countries, the AI’s too' })).toHaveAttribute('href', '/legal/subprocessors')
   })
 })
 
@@ -256,14 +266,12 @@ describe('the links that are still open', () => {
 })
 
 describe('a connected server', () => {
-  it('says that it answers, what it shares and how far the reading is', async () => {
+  it('says that it answers and how far the reading is', async () => {
     show(serversFixture(serverFixture()))
     const card = screen.getByTestId('file-server')
     expect(within(card).getByTestId('file-server-state')).toHaveTextContent('Connected')
     expect(within(card).getByTestId('file-server-reading')).toHaveTextContent('31,990 of 48,210 files read')
     expect(card).toHaveTextContent('You need not wait.')
-    expect(within(card).getByText(/^Projekte, Archiv/)).toBeVisible()
-    expect(within(card).getByText(/0\.1\.0\.148/)).toBeVisible()
   })
 
   it('says since when it is away, and still shows what is linked', async () => {
@@ -289,18 +297,14 @@ describe('a connected server', () => {
     expect(screen.getByTestId('file-server-arrived')).toHaveTextContent('SRV-BUERO is connected')
   })
 
-  it('says once it is read through how many files are found by name only', () => {
+  it('says once it is read through how many files can be searched', () => {
     show(serversFixture(serverFixture({ reading: { files: 48_210, read: 48_210, withoutText: 2_204, waiting: 0 } })))
-    expect(screen.getByTestId('file-server-reading')).toHaveTextContent('all 48,210 files can be searched and stay on the server')
-    expect(screen.getByTestId('file-server-scans')).toHaveTextContent('2,204 files have no readable text')
+    expect(screen.getByTestId('file-server-reading')).toHaveTextContent('48,210 files searchable')
     expect(screen.getByTestId('file-server')).not.toHaveTextContent('You need not wait.')
   })
 
-  it('says whether its program is up to date, and nothing where nobody knows', () => {
+  it('says nothing about its program while there is nothing to do', () => {
     show(serversFixture(serverFixture(), serverFixture({ id: 'server-2', update: null })))
-    const [known, unknown] = screen.getAllByTestId('file-server')
-    expect(known).toHaveTextContent('Version 0.1.0.148, up to date')
-    expect(unknown).not.toHaveTextContent('up to date')
     expect(screen.queryByTestId('file-server-update')).toBeNull()
   })
 
@@ -337,6 +341,7 @@ describe('a connected server', () => {
 
     it('is asked for in an e-mail that names the server and what it shares so far', async () => {
       show(serversFixture(serverFixture({ reading: null })))
+      await userEvent.click(screen.getByTestId('file-server-kept'))
       const mail = await mailOf('file-server-ask-it-folders')
       expect(mail.get('subject')).toContain('SRV-BUERO')
       expect(mail.get('body')).toContain('So far: Projekte, Archiv\nWanted: ')

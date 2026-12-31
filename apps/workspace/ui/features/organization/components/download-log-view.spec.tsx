@@ -47,9 +47,9 @@ describe('DownloadLogView', () => {
     render(<DownloadLogView people={PEOPLE} />)
 
     expect(await screen.findByText(/security and accountability/)).toBeInTheDocument()
-    expect(screen.getByText(/not an activity report/)).toBeInTheDocument()
+    expect(screen.getByText(/not to evaluate anyone/)).toBeInTheDocument()
     expect(await screen.findByText(/kept for 180 days/)).toBeInTheDocument()
-    expect(screen.getByText(/audit log records who looked/)).toBeInTheDocument()
+    expect(screen.getByText(/That you looked is recorded too/)).toBeInTheDocument()
   })
 
   it('says how long it is kept before the list has arrived', () => {
@@ -67,13 +67,13 @@ describe('DownloadLogView', () => {
     expect(screen.queryByText('Lände 3 · closed')).not.toBeInTheDocument()
   })
 
-  it('says of a file on the office’s server which server and which way', async () => {
+  it('says of a file on the office’s server only the folder it lies in', async () => {
     stubApi(() => page([entry(1, { documentId: null, folderId: null, folderPath: null, serverName: 'SRV-BUERO', serverPath: 'Projekte/2024_017/Plan 1.pdf' })]))
     render(<DownloadLogView people={PEOPLE} />)
 
-    const where = 'Wohnbau Nord · SRV-BUERO: Projekte/2024_017'
+    const where = 'Wohnbau Nord · 2024_017'
     expect(within(await screen.findByRole('table')).getByText(where)).toBeInTheDocument()
-    expect(within(screen.getByTestId('download-log-cards')).getByText(where)).toBeInTheDocument()
+    expect(screen.getByTestId('download-log-cards')).toHaveTextContent(where)
   })
 
   it('lists who, what, which document and where, and flags a folder with its own list', async () => {
@@ -90,7 +90,7 @@ describe('DownloadLogView', () => {
     const rows = await screen.findAllByRole('row')
     expect(rows).toHaveLength(5)
     const second = rows[2]
-    expect(within(second).getByText('anna@buero.at').parentElement).toHaveTextContent('Anna Weberanna@buero.at')
+    expect(within(second).getByText('Anna Weber')).toHaveAttribute('title', 'anna@buero.at')
     expect(within(second).getByText('Opened in the viewer')).toBeInTheDocument()
     expect(within(second).getByText('Vertrag.pdf')).toBeInTheDocument()
     expect(within(second).getByText(/Wohnbau Nord · Personal/)).toBeInTheDocument()
@@ -124,7 +124,7 @@ describe('DownloadLogView', () => {
     const cards = within(await screen.findByTestId('download-log-cards'))
     const [first, second] = cards.getAllByRole('listitem')
     expect(within(first).getByText('Plan 1.pdf')).toBeInTheDocument()
-    expect(within(first).getByText('anna@buero.at')).toBeInTheDocument()
+    expect(within(first).getByText('Anna Weber')).toHaveAttribute('title', 'anna@buero.at')
     expect(within(first).getByText('Download')).toBeInTheDocument()
     expect(within(first).getByText(/Wohnbau Nord · Pläne/)).toBeInTheDocument()
     expect(within(first).getByText('Own access list')).toBeInTheDocument()
@@ -139,6 +139,7 @@ describe('DownloadLogView', () => {
     render(<DownloadLogView people={PEOPLE} />)
     await screen.findAllByRole('row')
 
+    fireEvent.click(screen.getByTestId('download-log-filter'))
     fireEvent.change(screen.getByLabelText('Document'), { target: { value: 'Werkvertrag' } })
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-09-01' } })
     fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-09-30' } })
@@ -155,7 +156,8 @@ describe('DownloadLogView', () => {
     render(<DownloadLogView people={PEOPLE} hasServer initial={{ source: 'server' }} />)
     const table = within(await screen.findByRole('table'))
     expect(lastUrl()).toContain('source=server')
-    expect(screen.getByTestId('download-log-source')).toHaveTextContent('Office server only')
+    expect(screen.queryByTestId('download-log-source')).toBeNull()
+    expect(screen.getByTestId('download-log-filter')).toHaveTextContent('Filter: office server')
     expect(table.getByText('Read for an answer')).toBeInTheDocument()
     expect(table.getByText('Copied into the project')).toBeInTheDocument()
   })
@@ -164,6 +166,8 @@ describe('DownloadLogView', () => {
     stubApi(() => page([]))
     render(<DownloadLogView people={PEOPLE} />)
     await screen.findByTestId('download-log-empty')
+    fireEvent.click(screen.getByTestId('download-log-filter'))
+    expect(screen.getByLabelText('Document')).toBeVisible()
     expect(screen.queryByTestId('download-log-source')).toBeNull()
   })
 
