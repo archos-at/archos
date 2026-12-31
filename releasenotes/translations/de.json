@@ -3792,6 +3792,10 @@
     "de": "Eine unterbrochene Antwort bietet jetzt nur noch eine statt zwei Möglichkeiten, weiterzumachen."
   },
   {
+    "en": "An answer to ARCHOS's question, sent the moment the question appeared, could be refused with an error. It now reaches ARCHOS.",
+    "de": "Eine Antwort auf eine Frage von ARCHOS, die unmittelbar nach deren Erscheinen gesendet wurde, konnte mit einer Fehlermeldung abgewiesen werden. Jetzt erreicht sie ARCHOS."
+  },
+  {
     "en": "An answer to a note that you have not sent is still there when you open the note again.",
     "de": "Eine nicht gesendete Antwort bleibt erhalten, wenn Sie die Notiz erneut öffnen."
   },
