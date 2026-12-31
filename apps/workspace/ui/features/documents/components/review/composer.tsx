@@ -65,6 +65,9 @@ export class SendHeldBack extends Error {}
 
 const keepFocusInField = (event: { preventDefault: () => void }): void => event.preventDefault()
 
+const OWN_ESCAPE = 'data-own-escape'
+export const hasOwnEscape = (target: EventTarget | null): boolean => target instanceof Element && target.closest(`[${OWN_ESCAPE}]`) !== null
+
 const PICKER_EDGE = { top: 8, bottom: 8, left: 0, right: 0 }
 const PICKER_HEIGHT = 'max-h-[min(16rem,var(--radix-popover-content-available-height,16rem))]'
 
@@ -94,7 +97,7 @@ export function Composer({
   submitLabel: string
   autoFocus?: boolean
   onSubmit: (body: string, options: ComposerSend) => Promise<readonly MarkMention[] | void>
-  onEscape?: () => void
+  onEscape?: (wordsChanged: boolean) => void
   onAskAgent?: (body: string) => void
   mentionAgent?: boolean
   documentId?: string
@@ -136,7 +139,11 @@ export function Composer({
   const drop = usePhotoDrop(photos)
 
   useEffect(() => {
-    if (autoFocus) ref.current?.focus({ preventScroll: true })
+    if (!autoFocus) return
+    const focusField = (): void => ref.current?.focus({ preventScroll: true })
+    focusField()
+    const onceOpeningMenuClosed = requestAnimationFrame(focusField)
+    return () => cancelAnimationFrame(onceOpeningMenuClosed)
   }, [autoFocus])
 
   useEffect(() => {
@@ -322,7 +329,7 @@ export function Composer({
     }
     if (event.key === 'Escape' && onEscape) {
       event.stopPropagation()
-      onEscape()
+      onEscape(body.trim() !== initialBody.trim())
     }
   }
 
@@ -368,6 +375,7 @@ export function Composer({
         <textarea
           ref={ref}
           data-testid={testId}
+          {...{ [OWN_ESCAPE]: pickerOpen || (onEscape && (body.trim() !== '' || initialBody !== '')) ? '' : undefined }}
           aria-label={placeholder}
           role={pickerOpen ? 'combobox' : undefined}
           aria-autocomplete={pickerOpen ? 'list' : undefined}

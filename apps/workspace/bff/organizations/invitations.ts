@@ -6,6 +6,8 @@ import { bestEffort } from '@/lib/best-effort'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { listOrganizationRoles } from '@/lib/authz/custom-roles'
 import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
+import { inboundMailDomain } from '@/lib/inbound-mail/address'
+import { isOnMailDomain, mailDomainOf } from '@/lib/inbound-mail/mail-domain'
 import { MEMBER_MANAGERS, requireMayGiveProjectRole } from '@/lib/projects/members-service'
 import { listProjectNamesInOrg } from '@/lib/projects/repository'
 import { listProjects, projectsHolding } from '@/lib/projects/service'
@@ -129,6 +131,13 @@ async function recordInvitation(
   })
 }
 
+function refuseAddressReadByAProject(email: string): void {
+  const domain = inboundMailDomain()
+  if (domain && isOnMailDomain(mailDomainOf(email.toLowerCase()), domain)) {
+    throw new BadRequestError('This is the address of a project, not of a person.', refusal('project-address'))
+  }
+}
+
 async function sendMail(
   session: AuthorizedSession,
   { email, roleSlug, locale }: Pick<InviteInput, 'email' | 'locale'> & { roleSlug: string },
@@ -153,6 +162,7 @@ export async function inviteToOrganization(
   request: Request
 ): Promise<OrganizationInvitation> {
   requireMemberManager(session)
+  refuseAddressReadByAProject(email)
   const { organizationId } = session
   const roleSlug = chosenRole ?? DEFAULT_INVITATION_ROLE
   await requireMayGiveRole(session, roleSlug)
@@ -211,6 +221,7 @@ async function replaceExpired(session: AuthorizedSession, expired: WorkosInvitat
 export async function resendInvitation(session: AuthorizedSession, invitationId: string, request: Request): Promise<{ id: string }> {
   requireMemberManager(session)
   const invitation = await invitationOfOffice(session, invitationId)
+  refuseAddressReadByAProject(invitation.email)
   if (invitation.state === 'expired') return { id: (await replaceExpired(session, invitation, request)).id }
   if (!isPending(invitation)) throw noLongerOpen()
   await getWorkOS().userManagement.resendInvitation(invitationId, { locale: await mailLocale(session.organizationId) })

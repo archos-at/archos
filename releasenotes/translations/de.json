@@ -2544,6 +2544,10 @@
     "de": "Ein Zeitplan kann an mehreren Wochentagen laufen, etwa Montag, Mittwoch und Freitag, zu einer frei gewählten Uhrzeit."
   },
   {
+    "en": "A scheduled automation no longer starts while its previous run is still working. The skipped run is listed with the reason.",
+    "de": "Eine geplante Automatisierung startet nicht mehr, solange ihr vorheriger Lauf noch ausgeführt wird. Der übersprungene Lauf wird mit dem Grund angeführt."
+  },
+  {
     "en": "A scheduled research task now files its report under Berichte in the project, with the permissions of whoever set it up. The report of a nightly run used to expire after a day if nobody opened it.",
     "de": "Ein geplanter Rechercheauftrag legt seinen Bericht jetzt unter „Berichte“ im Projekt ab, mit den Rechten der Person, die ihn eingerichtet hat. Bisher verfiel der Bericht eines nächtlichen Laufs nach einem Tag, wenn ihn niemand öffnete."
   },
@@ -2570,6 +2574,10 @@
   {
     "en": "A search in building law now shows the general rule first and a commentary behind the point it explains, also when a figure matches best.",
     "de": "Eine Suche im Baurecht zeigt jetzt zuerst die allgemeine Regel und den Kommentar direkt hinter der erläuterten Stelle – auch wenn eine Abbildung am besten passt."
+  },
+  {
+    "en": "A search in the documents or the decisions stays when you reload the page or open a result and go back. You can also send a colleague the link to it.",
+    "de": "Eine Suche in den Dokumenten oder Entscheidungen bleibt erhalten, wenn Sie die Seite neu laden oder ein Ergebnis öffnen und zurückgehen. Sie können den Link dazu auch an eine Kollegin oder einen Kollegen senden."
   },
   {
     "en": "A search in your files now shows where each found file lies: the list has a \"Location\" column with the folder path, and a card names its folder. Click the place, or choose \"Show in folder\" in the file's menu, and the folder opens with the file open in it.",
@@ -3624,6 +3632,10 @@
     "de": "Eine Antwort enthält nicht mehr die Tags „Input“ und „Result“, und Labels in einer Antwort zeigen nicht mehr die Icons, die sie wiederholen. Die Erklärung unter einer angesehenen Textstelle ist eingeklappt und lässt sich per Klick öffnen."
   },
   {
+    "en": "An answer no longer carries a doubt that gives no reason.",
+    "de": "Eine Antwort enthält keine unbegründeten Zweifel mehr."
+  },
+  {
     "en": "An answer no longer jumps back and retypes itself when its sources are renumbered at the end. The finished answer now appears as the derivation folds away, and the first words show at once.",
     "de": "Eine Antwort springt nicht mehr zurück und schreibt sich neu, wenn am Ende ihre Quellen neu nummeriert werden. Die fertige Antwort erscheint jetzt, während sich die Herleitung zusammenklappt, und die ersten Wörter erscheinen sofort."
   },
@@ -3650,6 +3662,10 @@
   {
     "en": "An answer on which OIB edition binds in a Land now keeps the building-technology ordinance it cites as a source, where it used to drop it when the answer wrote the ordinance's name or section a little differently.",
     "de": "Eine Antwort darauf, welche Ausgabe der OIB-Richtlinien in einem Bundesland verbindlich ist, behält die Bautechnikverordnung, die sie zitiert, jetzt als Quelle. Bisher fiel sie weg, wenn die Antwort Titel oder Paragraf der Verordnung etwas anders schrieb."
+  },
+  {
+    "en": "An answer read from a scanned letter is no longer marked as doubtful for a letter the assistant did look at.",
+    "de": "Eine aus einem gescannten Brief ausgelesene Antwort wird bei einem vom Assistenten geprüften Brief nicht mehr als zweifelhaft markiert."
   },
   {
     "en": "An answer read from your workspace, such as who is on a project or which approvals are open, no longer shows as low confidence. The confidence tooltip now says what the answer rests on, for example „3 Aussagen belegt · 1 Rechtsaussage ohne Beleg\".",
@@ -3726,6 +3742,10 @@
   {
     "en": "An answer that was cut off now offers one way on instead of two.",
     "de": "Eine unterbrochene Antwort bietet jetzt nur noch eine statt zwei Möglichkeiten, weiterzumachen."
+  },
+  {
+    "en": "An answer to a note that you have not sent is still there when you open the note again.",
+    "de": "Eine nicht gesendete Antwort bleibt erhalten, wenn Sie die Notiz erneut öffnen."
   },
   {
     "en": "An answer to a question asked by a connected agent, woken by a reply, or still running when you closed the chat now shows its steps after a reload, like an answer you watched arrive. An answer that failed or was handed to a run still shows none.",
@@ -3838,6 +3858,22 @@
   {
     "en": "An automatic reply that carries an attachment now waits in the E-Mail-Eingang, marked as automatic, instead of being discarded unseen.",
     "de": "Eine automatische Antwort mit Anhang bleibt nun im E-Mail-Eingang und wird als automatisch gekennzeichnet, statt unbemerkt verworfen zu werden."
+  },
+  {
+    "en": "An automation set for a single date says it is done once it has run, and you can start it again from the list.",
+    "de": "Eine Automatisierung für ein einzelnes Datum gilt nach der Ausführung als erledigt und kann von Ihnen über die Liste erneut gestartet werden."
+  },
+  {
+    "en": "An automation set up without a time zone now runs in your office's time. Until now it could run one or two hours later than its card said.",
+    "de": "Eine Automation, die ohne Zeitzone eingerichtet wurde, läuft jetzt in der Zeitzone Ihres Büros. Bisher konnte sie ein oder zwei Stunden später laufen, als auf der Karte angegeben."
+  },
+  {
+    "en": "An automation's page now shows its older runs too, beyond the last 20.",
+    "de": "Auf der Seite einer Automation werden jetzt auch ältere Durchläufe angezeigt, nicht nur die letzten 20."
+  },
+  {
+    "en": "An automation's schedule now reads as a sentence, such as Monday to Friday at 08:00, 12:00 and 16:00.",
+    "de": "Der Zeitplan einer Automatisierung wird jetzt als Satz angezeigt, z. B. Montag bis Freitag um 08:00, 12:00 und 16:00 Uhr."
   },
   {
     "en": "An e-mail from outside the office that nobody filed within its 14 days can now be restored for 7 days under „Bearbeitet“, as every other expired or dismissed e-mail can. Its row in the E-Mail-Eingang says until when it stays („Bleibt bis 03.12. im E-Mail-Eingang“) instead of that it will be removed.",
@@ -5014,6 +5050,10 @@
   {
     "en": "Copying a folder or many files from the office server into a project now goes on when you close the page, takes up to 5,000 files at a time and can be undone. If it stops, the project says why and copies the rest with one press.",
     "de": "Das Kopieren eines Ordners oder vieler Dateien vom Büroserver in ein Projekt läuft jetzt auch nach dem Schließen der Seite weiter, umfasst bis zu 5.000 Dateien auf einmal und lässt sich rückgängig machen. Wird der Vorgang unterbrochen, zeigt das Projekt den Grund an und kopiert die übrigen Dateien mit einem Klick."
+  },
+  {
+    "en": "Copying a whole folder from the office server no longer ends with a warning because of backup and log files next to the plans; it says which ones stay on the server. It also asks about a similar plan you uploaded yourself when an earlier revision was copied just before.",
+    "de": "Beim Kopieren eines ganzen Ordners vom Büroserver erscheint wegen Sicherungs- und Logdateien neben den Plänen keine Warnung mehr; stattdessen wird angezeigt, welche Dateien auf dem Server bleiben. Außerdem werden Sie gefragt, ob ein ähnlicher Plan verwendet werden soll, den Sie selbst hochgeladen haben, wenn Sie kurz zuvor eine frühere Revision kopiert haben."
   },
   {
     "en": "Copying from your office server asks less: files go to the matching folder and a plan the project already holds becomes its next revision, and one click undoes it. When a newer state of a file you copied appears on the server, you get a message in your inbox.",
@@ -7606,6 +7646,10 @@
   {
     "en": "On a phone, the search register opens as the stacked list straight away. It used to show the desktop table for a moment and then jump to the list.",
     "de": "Auf dem Smartphone öffnet sich das Suchregister jetzt sofort als Liste. Bisher wird kurz die Desktop-Tabelle angezeigt, bevor die Ansicht zur Liste wechselt."
+  },
+  {
+    "en": "On a phone, the search shows the kinds with results first.",
+    "de": "Auf dem Smartphone zeigt die Suche zuerst die Typen an, für die es Treffer gibt."
   },
   {
     "en": "On a phone, the sentences of the home page's drawing stand clear of the lines again.",
@@ -12404,6 +12448,10 @@
     "de": "Wenn eine Frage an die Tiefenrecherche geht, nennt Piloti jetzt in eigenen Worten, warum, und zeigt den Grund in der Herleitung."
   },
   {
+    "en": "When a question needs files from the office's server that are not linked to the project, the assistant now says so and names what can be done about it. Until now it only said that it had found nothing.",
+    "de": "Wenn für eine Frage Dateien vom Büroserver benötigt werden, die nicht mit dem Projekt verknüpft sind, weist der Assistent jetzt darauf hin und nennt mögliche nächste Schritte. Bisher hat er nur gesagt, dass er nichts gefunden hat."
+  },
+  {
     "en": "When a reference or quote fails the check, Piloti searches for the passage once more and rewrites the answer before you see it. If it still fails, the mark stays on it.",
     "de": "Besteht eine Quellenangabe oder ein Zitat die Prüfung nicht, sucht Piloti die Textstelle noch einmal und schreibt die Antwort um, bevor Sie sie sehen. Besteht sie auch dann nicht, bleibt die Markierung daran."
   },
@@ -12422,6 +12470,14 @@
   {
     "en": "When a rule exists in more than one edition, the assistant now finds the passage of the edition that applies at your project's site first, so its answer cites that edition. An older or newer edition is still found when you ask about it.",
     "de": "Wenn eine Regel in mehreren Ausgaben vorliegt, findet der Assistent jetzt zuerst die Passage aus jener Ausgabe, die am Standort Ihres Projekts gilt, und zitiert diese Ausgabe in seiner Antwort. Eine ältere oder neuere Ausgabe findet er weiterhin, wenn Sie danach fragen."
+  },
+  {
+    "en": "When a run starts late, the assistant knows for when it was planned and looks at the period you meant.",
+    "de": "Wenn ein Durchlauf verspätet startet, weiß der Assistent, für wann er geplant war, und berücksichtigt den von Ihnen gemeinten Zeitraum."
+  },
+  {
+    "en": "When a scheduled automation could not start, its owner now finds that in the inbox, once, until a later run works again.",
+    "de": "Wenn eine geplante Automatisierung nicht starten konnte, wird ihre zuständige Person jetzt einmalig im Posteingang benachrichtigt, bis ein späterer Lauf wieder funktioniert."
   },
   {
     "en": "When a scheduled task finishes or fails, you now hear about it in your inbox, with a link to the project's run history.",
@@ -13148,6 +13204,10 @@
     "de": "Wenn Sie eine Datei bearbeiten, während ARCHOS sie verarbeitet, bleibt Ihre Version erhalten."
   },
   {
+    "en": "When you edit a note on a plan from its menu, you can type at once.",
+    "de": "Wenn Sie eine Notiz auf einem Plan über das Menü bearbeiten, können Sie sofort tippen."
+  },
+  {
     "en": "When you end a decision and then record what holds now, the ended one names the new one, so nobody records it a second time.",
     "de": "Wenn Sie eine Entscheidung beenden und anschließend festhalten, was nun gilt, verweist die beendete Entscheidung auf die neue, damit niemand diese ein zweites Mal erfassen muss."
   },
@@ -13186,6 +13246,10 @@
   {
     "en": "When you leave elements out of a change to your Archicad model, its details, its title and the step in Archicad's undo list now name the number of elements that are really changed, for example 7 instead of the 10 first proposed.",
     "de": "Wenn Sie Elemente aus einer Änderung an Ihrem Archicad-Modell auslassen, zeigen die Details und der Titel der Änderung sowie der Schritt in Archicads Rückgängig-Liste jetzt die tatsächliche Anzahl geänderter Elemente an, zum Beispiel 7 statt der ursprünglich vorgeschlagenen 10."
+  },
+  {
+    "en": "When you link a folder on the office server, ARCHOS no longer takes a folder inside one project, such as its letters sorted by year, for a folder of many projects. It now also recognises names such as “Projekte 2020-2024”.",
+    "de": "Wenn Sie einen Ordner auf dem Büroserver verknüpfen, verwechselt ARCHOS einen Ordner innerhalb eines Projekts – etwa dessen nach Jahren sortierte Briefe – nicht mehr mit einem Ordner, der mehrere Projekte enthält. ARCHOS erkennt jetzt auch Bezeichnungen wie „Projekte 2020–2024“."
   },
   {
     "en": "When you link a newer Fassung of a drawing, the change summary now reads the scale and plan number that each sheet's title block prints, and no longer says a scale is missing when the sheet shows one. A plan read from its text now counts as a drawing in the document's reading status, as it does in the sheet list.",
@@ -13760,6 +13824,10 @@
     "de": "Wörter, die direkt nach dem Start eines neuen Chats eingegeben wurden, gingen verloren. Außerdem fehlten zuletzt verwendete Chats, wenn ein Projekt in der Dateienansicht geöffnet wurde. Beides funktioniert jetzt."
   },
   {
+    "en": "Words you have typed no longer disappear with a stray Escape. When you edit a note on a plan, start a review, add a source to a page or quote an email, ARCHOS asks before it drops them.",
+    "de": "Ihre Eingaben verschwinden nicht mehr durch versehentliches Drücken der Esc-Taste. Wenn Sie eine Notiz in einem Plan bearbeiten, ein Review starten, einer Seite eine Quelle hinzufügen oder eine E-Mail zitieren, fragt ARCHOS nach, bevor Ihre Eingaben verworfen werden."
+  },
+  {
     "en": "Working with ARCHOS from Claude, Cursor or another assistant, you can get the same questions there as a card. An assistant that draws no cards asks in its reply.",
     "de": "Wenn Sie mit ARCHOS über Claude, Cursor oder einen anderen Assistenten arbeiten, erhalten Sie dieselben Fragen dort als Karte. Assistenten, die keine Karten anzeigen, stellen die Fragen in ihrer Antwort."
   },
@@ -13834,6 +13902,10 @@
   {
     "en": "You can name yourself on a page, as present or for a task. Lists of pages now show the end of a long name, so meeting 7 and meeting 8 are easy to tell apart.",
     "de": "Sie können sich auf einer Seite als anwesend oder für eine Aufgabe eintragen. In Seitenlisten wird jetzt das Ende eines langen Namens angezeigt, sodass Meeting 7 und Meeting 8 leicht zu unterscheiden sind."
+  },
+  {
+    "en": "You can no longer invite the email address of a project to the office by mistake. ARCHOS says so and asks for the person's own address, so no sign-in code ends up in a project's mail.",
+    "de": "Sie können nicht mehr versehentlich die E-Mail-Adresse eines Projekts ins Büro einladen. ARCHOS weist Sie darauf hin und fragt nach der persönlichen E-Mail-Adresse der betreffenden Person, damit kein Login-Code im Projektpostfach landet."
   },
   {
     "en": "You can now also ask for what Archicad does with files: publish a publisher set, load favorites or a hotlink module, write an IFC file, or change a library part. The card names every file and library before you decide, says when a step cannot be taken back, and no file you already have is written over.",
@@ -13926,6 +13998,10 @@
   {
     "en": "You can request release of a file in quarantine: press „Freigabe anfragen“ next to it in the upload summary, and the people who may release it get an inbox notice naming the file. In Organisation → Quarantäne, „Ansehen“ opens the file where it is filed, so you can look at it before it is released.",
     "de": "Sie können die Freigabe einer Datei in Quarantäne anfragen: Drücken Sie neben ihr in der Upload-Zusammenfassung auf „Freigabe anfragen“, und wer sie freigeben darf, erhält eine Nachricht im Posteingang mit dem Namen der Datei. Unter Organisation → Quarantäne öffnet „Ansehen“ die Datei an ihrem Ablageort, damit Sie sie sich vor der Freigabe ansehen können."
+  },
+  {
+    "en": "You can start a paused automation by hand, and it stays paused afterwards.",
+    "de": "Sie können eine pausierte Automatisierung manuell starten; sie bleibt danach pausiert."
   },
   {
     "en": "You can take an Anmerkung yourself with „Mir zuweisen“ in its „Zuständig“ list, clear its date with the × on the date, and fix the wording of an Anmerkung you wrote with „Bearbeiten“ in its menu. Whoever it mentions stays mentioned, and only people you add are told.",

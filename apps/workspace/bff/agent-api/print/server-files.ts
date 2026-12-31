@@ -144,6 +144,11 @@ function named(some: unknown): { count: number; paths: string } | null {
   return { count: some.count, paths: `${pathsByFolder(all.slice(0, NAMED_AT_MOST)).join('; ')}${more > 0 ? ` and ${more} more` : ''}` }
 }
 
+const OTHER_PROJECTS =
+  'Only folders linked to this project were asked. If the question is about another project, say that its folder on the server is not linked here, not that the office has nothing: it is searched in that project, once an administrator of the office has linked it there.'
+
+const foundNothing = (body: Row): boolean => !body.total && ![body.files, body.entries, body.folders].some((rows) => recordsIn(rows).length > 0)
+
 /** What the answer does not cover, and what to do about it. */
 function missing(body: Row): string[] {
   const scans = named(body.without_text)
@@ -180,7 +185,7 @@ function answerOf(how: unknown, body: Row): Answer {
 
 export function serverAnswer(call: DoorCall, body: Row, advises: boolean): Answer {
   const says = recordsIn(body.files).some((row) => recordsIn(row.text).length > 0 || recordsIn(row.lines).length > 0)
-  return { ...answerOf(call.input.how, body), notes: [...missing(body), ...(advises && says ? [HOW_TO_ANSWER] : [])], calls: more(call, body) }
+  return { ...answerOf(call.input.how, body), notes: [...missing(body), ...(foundNothing(body) ? [OTHER_PROJECTS] : []), ...(advises && says ? [HOW_TO_ANSWER] : [])], calls: more(call, body) }
 }
 
 const ANSWERED_KEYS: ReadonlySet<string> = new Set(['path', 'kind', 'files', 'size', 'modified', 'count', 'pages', 'lines', 'text', 'url', 'in_project', 'problem', 'reason', 'without_text', 'cut'])

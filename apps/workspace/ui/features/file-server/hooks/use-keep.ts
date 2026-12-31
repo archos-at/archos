@@ -12,7 +12,7 @@ import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import { isKeepRunWorking, type StartKeepRun } from '@/lib/file-server/keep-runs/types'
 import type { FilingPlace, KeptFile } from '@/lib/file-server/wire'
 import { folderOf, lastStep, stepsBelowMount } from '../lib/address'
-import { byStatus, copiedHref, COPIED_AT_ONCE, isHeavy, keptInTurn, mayUndoAll, newCopies, notCopied, type ChosenFolder, type Filed, type Keeping } from '../lib/keeping'
+import { copiedHref, COPIED_AT_ONCE, hasFailed, isHeavy, keptInTurn, mayUndoAll, newCopies, notCopied, type ChosenFolder, type Filed, type Keeping } from '../lib/keeping'
 import { takeBack } from '../lib/take-back'
 import { useCopyRuns } from './use-copy-runs'
 import { useTellCopied } from './use-tell-copied'
@@ -168,7 +168,7 @@ export function useKeep(projectId: string): AskingKeep {
       return
     }
     const show = { label: t('place.show'), onClick: () => router.push(copiedHref(projectId, files, into?.folderId)) }
-    const sayIt = byStatus(files).failed.length > 0 ? toast.warning : toast.success
+    const sayIt = hasFailed(files) ? toast.warning : toast.success
     sayIt(say(files), { description: describe(files, into?.label), ...(mayUndoAll(files) ? { ...undoToast(t('place.undo'), () => undo(newCopies(files))), cancel: show } : { action: show }), duration: TOLD_MS, position: BESIDE_THE_WORK })
   }
 
@@ -218,7 +218,7 @@ export function useKeep(projectId: string): AskingKeep {
       const plan = await askKeepPlan(projectId, path).catch(() => null)
       if (!plan) toast.error(t('place.keepFailed'))
       else if (plan.files > plan.most || !plan.complete) toast.error(t(plan.complete ? 'place.folderTooMany' : 'place.folderFarTooMany', { name, formatted: count(plan.files), most: count(plan.most) }))
-      else if (plan.files === 0) toast.success(t(plan.alreadyThere === 0 ? 'place.folderEmpty' : 'place.folderAllThere', { name }))
+      else if (plan.files === 0) toast.success(t(plan.alreadyThere > 0 ? 'place.folderAllThere' : plan.notTaken > 0 ? 'place.folderNotTaken' : 'place.folderEmpty', { name }))
       else {
         const place = await placeFor(path, plan.files, name)
         if (place && (await agreed({ ...plan, folder: path }))) await start({ folder: path }, new Map(), place.into)

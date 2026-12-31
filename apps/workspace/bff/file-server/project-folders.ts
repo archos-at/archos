@@ -13,7 +13,9 @@ function isDay(digits: string): boolean {
 
 export const isYear = (name: string): boolean => YEAR.test(name.trim())
 
-export const carriesProjectNumber = (name: string): boolean => numbersOf(name).some((digits) => !isDay(digits))
+const DATED = /(?<!\d)(?:19|20)\d{2}-\d{2}-\d{2}(?!\d)/
+const YEARS = /(?<!\d)(?:19|20)\d{2}\s*[-–_/]\s*(?:19|20)\d{2}(?!\d)/g
+export const carriesProjectNumber = (name: string): boolean => !DATED.test(name) && numbersOf(name.replace(YEARS, ' ')).some((digits) => !isDay(digits))
 
 /** `2024-07 Lindengasse`: an office counts its projects within a year, which up to twelve looks like a month. */
 const COUNTED_IN_YEAR = /^\s*(?:19|20)\d{2}[-_./ ]\d{2}[\s_.-]+(\p{L}.*)$/u
@@ -22,7 +24,9 @@ const isCountedInYear = (name: string): boolean => COUNTED_IN_YEAR.test(name)
 export const isNumbered = (name: string): boolean => carriesProjectNumber(name) || isCountedInYear(name)
 
 const PROJECTS = new Set(['projekte', 'projects', 'projets', 'progetti', 'proyectos', 'projecten', 'projekty', 'projektek', 'projekti'])
-export const namesProjects = (name: string): boolean => !isNumbered(name) && wordsOf(name).some((word) => PROJECTS.has(word))
+export const namesProjects = (name: string): boolean => wordsOf(name).some((word) => PROJECTS.has(word))
+
+export const isOfOneProject = (name: string): boolean => /^\s*\d/.test(name) && isNumbered(name) && !namesProjects(name)
 
 const FEWEST = 2
 const LIKELY_ENOUGH = 0.5
@@ -42,7 +46,7 @@ function otherProjectsAmong(folder: Seen, inside: readonly Seen[]): number {
 }
 
 export function sortsProjects(folder: Seen, inside: readonly Seen[]): boolean {
-  if (inside.length === 0 || isNumbered(folder.name)) return false
+  if (inside.length === 0 || isOfOneProject(folder.name)) return false
   if (isYear(folder.name) || inside.some(({ name }) => namesProjects(name))) return true
   if (inside.length >= FEWEST && namesProjects(folder.name)) return true
   if (otherProjectsAmong(folder, inside) >= FEWEST) return true

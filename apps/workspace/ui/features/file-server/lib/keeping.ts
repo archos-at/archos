@@ -13,18 +13,24 @@ export const byStatus = (files: readonly KeptFile[]): KeptByStatus => {
 export const newCopies = (files: readonly KeptFile[]): KeptFile[] => files.filter(({ status, follows }) => status === 'kept' || follows !== undefined)
 export const mayUndoAll = (files: readonly KeptFile[]): boolean => newCopies(files).length > 0 && !files.some(({ status, follows }) => status === 'new_version' && !follows)
 
-export type KeptSentence = 'place.kept' | 'place.keptNext' | 'place.keptNewer' | 'place.keptAlready' | 'place.keptFailed'
+const isNotTaken = ({ status, problem }: KeptFile): boolean => status === 'failed' && problem === 'file_type'
+export const hasFailed = (files: readonly KeptFile[]): boolean => files.some((file) => file.status === 'failed' && !isNotTaken(file))
 
-export function toldOf(files: readonly KeptFile[], say: (sentence: KeptSentence, about: { count: number; name: string; older: string }) => string): string {
+const endingsOf = (files: readonly KeptFile[]): string[] => [...new Set(files.flatMap(({ name }) => /\.[^.]+$/.exec(name.toLowerCase()) ?? []))].toSorted()
+
+export type KeptSentence = 'place.kept' | 'place.keptNext' | 'place.keptNewer' | 'place.keptAlready' | 'place.keptNotTaken' | 'place.keptFailed'
+
+export function toldOf(files: readonly KeptFile[], say: (sentence: KeptSentence, about: { count: number; name: string; older: string; endings: readonly string[] }) => string): string {
   const { kept, new_version: later, already_there: known, failed } = byStatus(files)
   const parted: [KeptSentence, readonly KeptFile[]][] = [
     ['place.kept', kept],
     ['place.keptNext', later.filter(({ follows }) => follows)],
     ['place.keptNewer', later.filter(({ follows }) => !follows)],
     ['place.keptAlready', known],
-    ['place.keptFailed', failed],
+    ['place.keptNotTaken', failed.filter(isNotTaken)],
+    ['place.keptFailed', failed.filter((file) => !isNotTaken(file))],
   ]
-  return parted.flatMap(([sentence, some]) => (some.length > 0 ? [say(sentence, { count: some.length, name: some[0].name, older: some[0].follows?.name ?? '' })] : [])).join(' ')
+  return parted.flatMap(([sentence, some]) => (some.length > 0 ? [say(sentence, { count: some.length, name: some[0].name, older: some[0].follows?.name ?? '', endings: endingsOf(some) })] : [])).join(' ')
 }
 
 export const COPIED_AT_ONCE = 10

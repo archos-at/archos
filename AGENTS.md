@@ -18,6 +18,7 @@ Rules nothing checks for you:
 - A country is data in records, never a branch in code. A name in code says what the thing does: English, no brand, no country.
 - Every read and write is scoped to the caller's organization and permission, in the query itself.
 - Explain with names, types and tests, not comments or documents. When a correction can be a check, write the check.
+- A test account gets a mailbox of its own, never a project's mail address: its sign-in codes would land in that project's E-Mail-Eingang. Delete the account and its mail afterwards.
 - A customer-visible change carries a release note (`task release:note -- <slug>`) and a screenshot in the pull request.
 
 Ask before anything you cannot take back: a task's `--apply` form, `npm run up` or `destroy` in `deploy/pulumi`, migrating a database you did not create, rewriting shared history, deleting data or volumes.

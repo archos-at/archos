@@ -414,6 +414,7 @@ export const fileServer: typeof en.fileServer = {
     keptAlready: '{count, plural, one {{name} lag schon im Projekt.} other {# lagen schon dort.}}',
     keptNext: '{count, plural, one {{name} ist jetzt die neue Fassung von „{older}“ im Projekt.} other {# sind jetzt neue Fassungen von Dateien, die das Projekt schon hatte.}}',
     keptNewer: '{count, plural, one {Die Kopie von {name} ist aktualisiert.} other {# Kopien sind aktualisiert.}}',
+    keptNotTaken: '{count, plural, one {{name} bleibt nur auf dem Server: Solche Dateien ({endings}) nimmt ein Projekt nicht auf.} other {# bleiben nur auf dem Server: Solche Dateien ({endings}) nimmt ein Projekt nicht auf.}}',
     keptFailed: '{count, plural, one {{name} konnte nicht kopiert werden.} other {# konnten nicht kopiert werden.}}',
     keepFailed: 'Das Kopieren hat nicht geklappt. Bitte versuchen Sie es noch einmal.',
     goes: {
@@ -436,6 +437,7 @@ export const fileServer: typeof en.fileServer = {
     pickTitle: '{count, plural, one {„{name}“ kopieren nach …} other {# Dateien kopieren nach …}}',
     keepFolder: 'Alle Dateien daraus ins Projekt kopieren',
     folderAllThere: 'Alles aus „{name}“ liegt schon im Projekt.',
+    folderNotTaken: 'Die übrigen Dateien in „{name}“ nimmt ein Projekt nicht auf. Sie bleiben auf dem Server.',
     folderEmpty: 'In „{name}“ liegen keine Dateien.',
     folderTooMany: 'In „{name}“ liegen {formatted} Dateien, auf einmal lassen sich bis zu {most} kopieren. Öffnen Sie ihn und kopieren Sie die Ordner darin nacheinander.',
     folderFarTooMany: 'In „{name}“ liegen mehr als {formatted} Dateien, auf einmal lassen sich bis zu {most} kopieren. Öffnen Sie ihn und kopieren Sie die Ordner darin nacheinander.',

@@ -15,15 +15,14 @@ import { openCallsOf } from './call-repository'
 import { CODE_LIFETIME_MS, codeHashOf, LINK_LIFETIME_MS, mintCode } from './credential'
 import { folderGone, holdsProjects, onlyAdministrators, reasonOf } from './errors'
 import type { FolderLink, LinkedAtOnce } from './folder-links'
-import { foldersIn, folderToLink, LISTING_MS, listingOf, mayHoldMany, placeOnServer, projectsHeldIn, withSortedOut, type Sight } from './folders-to-link'
+import { foldersIn, folderToLink, LISTING_MS, liesInOneProject, listingOf, mayHoldMany, placeOnServer, projectsHeldIn, withSortedOut, type Sight } from './folders-to-link'
 import { deleteLink, insertLinks, linksOfOffice, linksOfProject, type OfficeLink } from './link-repository'
 import { callTopic, serverTopic, tellOffice, wake } from './live'
-import { joined, lastNameOf, parentOf, spelled, stepsOf } from './mount'
+import { joined, parentOf, spelled, stepsOf } from './mount'
 import { moveLinks } from './moved-folder-repository'
 import { requestAnswered } from './folder-request'
 import { linkedFolderOf, mountedIn, requireFileServer } from './reach'
 import { lookSoon } from './recognise'
-import { isNumbered } from './project-folders'
 import { currentOffer, latestVersion, openInstaller, withCodeInName } from './release'
 import { deleteLinkToConnect, deleteServer, findServer, insertCode, isConnected, listServers, openLinks, signOff } from './server-repository'
 import { serverUpdate } from './server-update'
@@ -168,7 +167,7 @@ export async function browseForLinking(session: AuthorizedSession, serverId: str
   const { folders, unopened, complete } = await foldersIn(listing, folder)
   const listed = new Set(folders.map(({ name }) => name))
   const missing = unopened.filter((path) => stepsOf(path, server.platform)?.length === 1 && !listed.has(path))
-  return { ...about, path: folder, folders: isNumbered(lastNameOf(folder)) ? folders : await withSortedOut(listing, folders), missing, complete }
+  return { ...about, path: folder, folders: liesInOneProject(folder) ? folders : await withSortedOut(listing, folders), missing, complete }
 }
 
 async function sightOf(session: AuthorizedSession): Promise<Sight> {
@@ -221,7 +220,7 @@ export async function linkFolder(session: AuthorizedSession, projectId: string, 
   const linked = await linksOfProject(session.organizationId, projectId)
   if (!linked.some((link) => link.server.id === serverId && spelled(link.folder) === spelled(folder))) {
     const folderId = await requireThere(session, server, folder, request?.signal)
-    const held = confirmed || isNumbered(lastNameOf(folder)) ? null : await projectsHeldIn(listingOf(session, server, await sightOf(session), request?.signal), folder)
+    const held = confirmed || liesInOneProject(folder) ? null : await projectsHeldIn(listingOf(session, server, await sightOf(session), request?.signal), folder)
     if (held) throw holdsProjects(folder, held)
     const lost = linked.find((link) => link.server.id === serverId && link.folder === replaces && link.missingSince !== null)
     if (lost) await moveLinks(server, { from: lost.folder, to: folder, folderId, projectId })
@@ -238,7 +237,7 @@ interface Listed {
 
 async function foldersListedIn(parent: string, folders: readonly string[], session: AuthorizedSession, server: FileServer, signal: AbortSignal): Promise<Listed> {
   if (parent === '') return { ids: new Map(folders.map((folder) => [spelled(folder), null])), insideWhereAllWasTold: null }
-  const depth = folders.every((folder) => isNumbered(lastNameOf(folder))) ? 1 : 2
+  const depth = folders.every(liesInOneProject) ? 1 : 2
   const { result } = await ask(session, server, { tool: 'list', arguments: { folder: parent, limit: FILE_SERVER_LIMITS.rows, with_ids: true, depth }, timeoutMs: LISTING_MS }, signal)
   const below = result.entries.filter(({ kind }) => kind === 'folder').map(({ path, id }) => ({ at: joined(parent, path), id: id ?? null }))
   const inside = result.complete && depth === 2 ? new Map([...Map.groupBy(below, ({ at }) => spelled(parentOf(at)))].map(([at, some]) => [at, some.map((one) => one.at)])) : null
@@ -290,7 +289,7 @@ export async function linkFolders(session: AuthorizedSession, serverId: string, 
   const placeKey = (projectId: string, folder: string): string => JSON.stringify([projectId, spelled(folder)])
   const already = new Set((await linksOfOffice(session.organizationId)).filter((link) => link.serverId === serverId).map(({ project, folder }) => placeKey(project.id, folder)))
   const isFresh = ({ link, folder }: (typeof there)[number]): boolean => !already.has(placeKey(link.projectId, folder))
-  const doubted = there.filter((one) => isFresh(one) && !one.link.confirmed && !isNumbered(lastNameOf(one.folder)))
+  const doubted = there.filter((one) => isFresh(one) && !one.link.confirmed && !liesInOneProject(one.folder))
   const sight = doubted.length > 0 ? await sightOf(session) : { links: [], projects: [] }
   const refused = new Set<FolderLink>()
   await inPool(doubted, ASKED_AT_ONCE, async ({ link, folder, inside }) => {

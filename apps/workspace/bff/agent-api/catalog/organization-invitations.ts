@@ -25,7 +25,7 @@ export const organizationInvitationOperations = [
     summary: 'Invite a colleague to the office by mail, as a member of the organization',
     description:
       'Sends `email` an invitation to join the organization with `roleSlug` (`member` when left out), one the caller holds ' +
-      'every permission of. Refused with 409 `already-member` or `already-invited`. `project` opens ' +
+      'every permission of. Refused with 409 `already-member` or `already-invited`, and with 400 `project-address` for the mail address of a project. `project` opens ' +
       'one project to them with a role as soon as they join, also when their invitation is already open; no second mail goes ' +
       'out then. For somebody already in the office use access-change `act: member-add`. Needs org:members:manage. Returns `{ invitation }`. Sensitive: the organization ' +
       'switches it on for agents, and the person confirms every call.',

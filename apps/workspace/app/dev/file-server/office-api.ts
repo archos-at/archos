@@ -63,7 +63,7 @@ const copiesIn = (state: State): Office['copies'] => {
   if (state === 'folder-copying') return run({ total: 604, files: PLANS_COPIED.slice(0, 180) })
   if (state === 'folder-copy-waits') return run({ problem: 'server_away', files: PLANS_COPIED.slice(0, 17) })
   if (state === 'folder-copy-stopped') return run({ status: 'stopped', problem: 'server_away', left: 183, files: PLANS_COPIED.slice(0, 17) })
-  if (state === 'folder-copied') return run({ status: 'copied', files: PLANS_COPIED.slice(0, 200) })
+  if (state === 'folder-copied') return run({ status: 'copied', files: [...PLANS_COPIED.slice(0, 198), ...['plot.log', 'S-101_C.bak'].map(stayed)] })
   return []
 }
 
@@ -247,7 +247,8 @@ function aCopy(id: string, act: string | undefined, method: string, after: numbe
   return json(act ? run : { ...run, files: run.files.slice(after) })
 }
 
-const HEAVY: KeepPlan = { files: 592, bytes: 3_400_000_000, alreadyThere: 12, unopened: 0, complete: true, most: 5000 }
+const HEAVY: KeepPlan = { files: 592, bytes: 3_400_000_000, alreadyThere: 12, notTaken: 2, unopened: 0, complete: true, most: 5000 }
+const stayed = (name: string): KeptFile => ({ path: `${OLD_PLANS}/${name}`, name, status: 'failed', documentId: null, problem: 'file_type' })
 const COPY = /^\/api\/projects\/[^/]+\/server-files\/keep-runs(?:\/([^/]+)(?:\/(stop|continue))?)?$/
 const SERVERS = /^\/api\/organization\/file-servers(?:\/([^/]+)(?:\/(folders|links))?)?$/
 const INVITATION_OF_OFFICE = /^\/api\/organization\/file-servers\/invitations\/([^/]+)$/

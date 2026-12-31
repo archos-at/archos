@@ -19,7 +19,7 @@ import { resolvePeople } from '@/lib/sharing/directory'
 import { linksOfProject } from './link-repository'
 import { requireFileServer } from './reach'
 import { listServers } from './server-repository'
-import type { FolderRequest } from './wire'
+import type { FolderRequest, MissingFolder } from './wire'
 
 const REQUESTED = 'file_server.folder_requested' as const
 const LINKED = 'file_server.project_folder_linked' as const
@@ -46,16 +46,24 @@ const news = ({ organizationId }: Office, type: InboxItemType, projectId: string
   payload: { subject, excerpt: null },
 })
 
-/** Whether this person has a folder to ask for. That the office has a server is all it tells them. */
-export async function folderRequestOf(session: AuthorizedSession, projectId: string): Promise<FolderRequest | null> {
+/** What this person can do about a project without a folder on the office’s server, null where nothing is missing. That the office has a server is all it tells them. */
+export async function missingFolderOf(session: AuthorizedSession, projectId: string): Promise<MissingFolder | null> {
   requireFileServer(session)
   const { closed } = await requireProjectAccess(session, projectId, 'project:view')
-  if (closed || isOrgAdmin(session)) return null
+  if (closed) return null
   const { organizationId } = session
   const [servers, links] = await Promise.all([listServers(organizationId), linksOfProject(organizationId, projectId)])
   if (links.length > 0 || !servers.some(({ credentialSelector }) => credentialSelector !== null)) return null
-  const waiting = await openRecipientsOf(organizationId, requestKey(projectId))
-  return { asked: waiting.length > 0, askedOf: (await bestEffort('who is asked for a folder', async () => namesOf(session, waiting.length > 0 ? waiting : await whoAnswers(session, projectId)))) ?? [] }
+  if (isOrgAdmin(session)) return 'may_link'
+  return (await openRecipientsOf(organizationId, requestKey(projectId))).length > 0 ? 'asked' : 'may_ask'
+}
+
+export async function folderRequestOf(session: AuthorizedSession, projectId: string): Promise<FolderRequest | null> {
+  const missing = await missingFolderOf(session, projectId)
+  if (missing === null || missing === 'may_link') return null
+  const asked = missing === 'asked'
+  const askedOf = await bestEffort('who is asked for a folder', async () => namesOf(session, asked ? await openRecipientsOf(session.organizationId, requestKey(projectId)) : await whoAnswers(session, projectId)))
+  return { asked, askedOf: askedOf ?? [] }
 }
 
 async function namesOf({ organizationId }: Office, userIds: readonly string[]): Promise<string[]> {

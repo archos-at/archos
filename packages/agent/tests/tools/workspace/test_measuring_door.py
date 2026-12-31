@@ -220,6 +220,20 @@ def test_the_person_sees_the_measuring_steps_and_the_look_as_before() -> None:
         assert is_search_call(door_call) and call_corpus(member.name, {}) == corpus
 
 
+async def test_a_page_of_the_offices_server_is_noted_as_seen_only_when_its_picture_came(door) -> None:
+    scan = "/server/2023_014/Scan_20261218_0807.pdf"
+    said = {"type": "text", "text": "Page 1 of 1."}
+    picture = {"type": "image", "mimeType": "image/jpeg", "data": base64.b64encode(b"jpeg").decode()}
+    seen = []
+    for content in ([said, picture], [{"type": "text", "text": "No look is left this turn."}]):
+        door["answer"] = _answer(content, {})
+        with collecting_facts() as facts:
+            await _call("document-look", document=scan, page=1)
+        seen.append(facts.looked_at)
+
+    assert seen == [[f"{scan}, page 1 -> Page 1 of 1."], []]
+
+
 async def test_a_look_through_the_door_shows_its_image_and_holds_its_look_card(door) -> None:
     from agent.common.image_view_budget import begin_image_view_budget
     from agent.common.image_view_budget import end_image_view_budget

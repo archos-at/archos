@@ -637,7 +637,7 @@ describe('in a folder of the server', () => {
     await userEvent.click(within(rowOf(`${AT}/_alt`)).getByTestId('server-entry-folder-menu'))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Copy all its files into the project' }))
   }
-  const plan = { files: 14, bytes: 14_000, alreadyThere: 2, unopened: 0, complete: true, most: 5000 }
+  const plan = { files: 14, bytes: 14_000, alreadyThere: 2, notTaken: 0, unopened: 0, complete: true, most: 5000 }
 
   it('has the office’s side copy a whole folder, and shows how far it is', async () => {
     api.askKeepPlan.mockResolvedValue(plan)

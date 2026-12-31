@@ -9,6 +9,7 @@ import { WhileOpen } from '@/components/ui/while-open'
 import { documentTitle } from '@/lib/documents/display-name'
 import type { DocumentScope } from './document-actions'
 import type { FileItem } from './project-file-workspace'
+import { hasOwnEscape } from './review/composer'
 import { DocumentView, type DocumentViewHandle } from './document-view/document-view'
 
 interface FilePreviewDialogProps {
@@ -52,7 +53,7 @@ export function FilePreviewDialog({
             mobilePresentation="none"
             showCloseButton={false}
             onEscapeKeyDown={(event) => {
-              if (view.current?.stepBack()) event.preventDefault()
+              if (hasOwnEscape(event.target) || view.current?.stepBack()) event.preventDefault()
             }}
             onOpenAutoFocus={(event) => {
               event.preventDefault()

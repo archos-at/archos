@@ -412,6 +412,7 @@ export const fileServer = {
     keptAlready: '{count, plural, one {{name} was already in the project.} other {# were already there.}}',
     keptNext: '{count, plural, one {{name} is now the new revision of “{older}” in the project.} other {# are now new revisions of files the project already had.}}',
     keptNewer: '{count, plural, one {The copy of {name} is up to date.} other {# copies are up to date.}}',
+    keptNotTaken: '{count, plural, one {{name} stays on the server only: projects do not take files like this ({endings}).} other {# stay on the server only: projects do not take files like these ({endings}).}}',
     keptFailed: '{count, plural, one {{name} could not be copied.} other {# could not be copied.}}',
     keepFailed: 'Copying did not work. Please try again.',
     goes: {
@@ -434,6 +435,7 @@ export const fileServer = {
     pickTitle: '{count, plural, one {Copy “{name}” to …} other {Copy # files to …}}',
     keepFolder: 'Copy all its files into the project',
     folderAllThere: 'Everything in “{name}” is already in the project.',
+    folderNotTaken: 'Projects do not take the kind of files left in “{name}”. They stay on the server.',
     folderEmpty: 'There are no files in “{name}”.',
     folderTooMany: '“{name}” holds {formatted} files, and up to {most} can be copied at a time. Open it and copy the folders in it one by one.',
     folderFarTooMany: '“{name}” holds more than {formatted} files, and up to {most} can be copied at a time. Open it and copy the folders in it one by one.',

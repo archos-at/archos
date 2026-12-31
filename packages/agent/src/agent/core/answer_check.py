@@ -24,6 +24,7 @@ from agent.common.message_utils import turn_question_index
 from agent.common.quoted_lines import one_line
 from agent.common.source_records import SourceRevision
 from agent.common.tool_facts import hits_from_artifact
+from agent.common.tool_facts import looked_at_of
 from agent.common.workspace_records import WorkspaceRecord
 from agent.common.workspace_records import records_from_messages
 from agent.common.workspace_records import refused_calls
@@ -75,6 +76,7 @@ CHECKED_CONTEXT = (
     "folder_descriptions",
     "office_folder_descriptions",
     "office_standards",
+    "workspace_block",
 )
 
 
@@ -145,6 +147,11 @@ def lookup_notes(messages: Sequence[Any]) -> list[str]:
     return notes
 
 
+def pages_looked_at(messages: Sequence[Any]) -> list[str]:
+    seen = (page for m in messages if isinstance(m, ToolMessage) for page in looked_at_of(m))
+    return list(dict.fromkeys(seen))
+
+
 def _with_input(asked: str, text: str) -> str:
     return f"{asked} -> {text}" if asked else text
 
@@ -179,6 +186,7 @@ def evidence_for(answered: Answered, context: Sequence[str] = (), reason: str | 
         refused_calls=refused[-MAX_REFUSED_CALLS:],
         lookup_notes=lookup_notes(answered.turn),
         context=list(context),
+        pages_looked_at=pages_looked_at(answered.turn),
         measurements=[value for value in answered.measured_values if value],
         readings=[*answered.readings, *(f"[{s.number}] {s.entry.read}" for s in answered.cited if s.entry.read)],
         quotes_found=found,
