@@ -286,6 +286,34 @@ export async function listRunsByIds(organizationId: string, runIds: readonly str
     .limit(SUBJECT_LOOKUP_LIMIT)
 }
 
+export async function listLastRuns(
+  organizationId: string,
+  definitionIds: readonly string[],
+  { grounded = false }: { grounded?: boolean } = {},
+): Promise<TaskRun[]> {
+  if (definitionIds.length === 0) return []
+  const db = getDb()
+  const last = db
+    .select({ id: taskRuns.id })
+    .from(taskRuns)
+    .where(
+      and(
+        eq(taskRuns.definitionId, taskDefinitions.id),
+        eq(taskRuns.organizationId, organizationId),
+        grounded ? sql`jsonb_typeof(${taskRuns.plan}->'groundingSnapshot') = 'object'` : undefined,
+      ),
+    )
+    .orderBy(desc(taskRuns.createdAt), desc(taskRuns.id))
+    .limit(1)
+    .as('last')
+  const found = await db
+    .select({ id: last.id })
+    .from(taskDefinitions)
+    .innerJoinLateral(last, sql`true`)
+    .where(and(eq(taskDefinitions.organizationId, organizationId), inArray(taskDefinitions.id, [...definitionIds])))
+  return listRunsByIds(organizationId, found.map((run) => run.id))
+}
+
 export async function insertRun(values: NewTaskRun): Promise<TaskRun> {
   const db = getDb()
   const [row] = await db.insert(taskRuns).values(values).returning()

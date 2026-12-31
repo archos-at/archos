@@ -151,7 +151,11 @@ beforeEach(async () => {
   )
   vi.spyOn(await import('@/adapters/api/jobs-client'), 'listJobs').mockImplementation(async () => {
     if (failJobsNext) throw new Error('jobs down')
-    return jobs
+    return jobs.map((job) => {
+      const ofJob = tasks.filter((run) => run.taskId === job.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      const lastGroundedRun = ofJob.find((run) => run.grounding)
+      return { lastRun: ofJob[0] ?? null, ...(lastGroundedRun && lastGroundedRun !== ofJob[0] ? { lastGroundedRun } : {}), ...job }
+    })
   })
 })
 
@@ -279,6 +283,17 @@ describe('the views', () => {
     expect(states).toHaveLength(2)
     expect(states[0]).toMatch(/^Failed/)
     expect(states[1]).toMatch(/^Running/)
+  })
+
+  test('the board asks for no runs, all runs do', async () => {
+    renderPanel()
+    await settle()
+    const asked = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/runs')).length
+    expect(asked()).toBe(0)
+    await openAllRuns()
+    await settle()
+    expect(asked()).toBe(1)
+    expect(screen.getByText('Aktenvermerk Fluchtwege')).toBeInTheDocument()
   })
 
   test('an automation on demand is started from its row, one with a schedule is switched', async () => {

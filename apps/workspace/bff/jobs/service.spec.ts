@@ -104,6 +104,7 @@ vi.mock('@/lib/tasks/service', () => ({
 vi.mock('@/lib/tasks/repository', () => ({
   insertDefinition: vi.fn(),
   listDefinitionPage: vi.fn(),
+  listLastRuns: vi.fn(async () => []),
   findDefinition: vi.fn(),
   updateDefinition: vi.fn(),
   deleteDefinition: vi.fn(),
@@ -664,6 +665,31 @@ describe('listJobs', () => {
     expect(page.tasks[0]).not.toHaveProperty('skillSnapshot')
     expect(page.nextCursor).toEqual(expect.any(String))
     expect(repository.listDefinitionPage).toHaveBeenCalledWith(PROJECT, 'org_1', { limit: 1, cursor: null })
+  })
+
+  it('says of each how its last run went, and which run last had a basis when that one had none', async () => {
+    const ran = { lastRunAt: new Date('2026-10-01T07:00:00.000Z') }
+    const grounding = { documents: [], guidelines: [] }
+    const plan = { ...definitionRow().plan, grounding }
+    vi.mocked(repository.listDefinitionPage).mockResolvedValue({
+      rows: [definitionRow({ id: 'skipped', plan, ...ran }), definitionRow({ id: 'read', plan, ...ran }), definitionRow({ id: 'new', plan })],
+      next: null,
+    })
+    const runOf = (definitionId: string, id: string, groundingSnapshot?: object) =>
+      ({ id, definitionId, status: groundingSnapshot ? 'succeeded' : 'skipped', plan: { groundingSnapshot } }) as unknown as TaskRun
+    vi.mocked(repository.listLastRuns).mockImplementation(async (_organizationId, ids, { grounded } = {}) =>
+      grounded ? ids.map((id) => runOf(id, `${id}-grounded`, grounding)) : [runOf('skipped', 'skipped-last'), runOf('read', 'read-last', grounding)],
+    )
+
+    const { tasks } = await listJobs(session, PROJECT, { limit: 3 })
+
+    expect(tasks.map((task) => [task.id, task.lastRun?.id, task.lastGroundedRun?.id])).toEqual([
+      ['skipped', 'skipped-last', 'skipped-grounded'],
+      ['read', 'read-last', undefined],
+      ['new', undefined, undefined],
+    ])
+    expect(vi.mocked(repository.listLastRuns).mock.calls.map(([, ids]) => ids)).toEqual([['skipped', 'read', 'new'], ['skipped']])
+    vi.mocked(repository.listLastRuns).mockResolvedValue([])
   })
 })
 

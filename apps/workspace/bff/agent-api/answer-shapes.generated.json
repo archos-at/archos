@@ -11130,9 +11130,10 @@
     "}",
     "TaskView = {",
     "  id: string; brief?: TaskBriefView | null; createdAt: string; createdBy: string; dataSources: string[] | null;",
-    "  dueAt: string | null; enabled: boolean; grounding: TaskGroundingView | null; lastRunAt: string | null;",
-    "  name: string; nextRunAt: string | null; output: \"chat\"; pinnedAt: string | null; projectId: string;",
-    "  prompt: string; scheduleCron: string | null; scheduleTimezone: string; skillName: string | null;",
+    "  dueAt: string | null; enabled: boolean; grounding: TaskGroundingView | null;",
+    "  lastGroundedRun?: TaskRunView | null; lastRun?: TaskRunView | null; lastRunAt: string | null; name: string;",
+    "  nextRunAt: string | null; output: \"chat\"; pinnedAt: string | null; projectId: string; prompt: string;",
+    "  scheduleCron: string | null; scheduleTimezone: string; skillName: string | null;",
     "  template: TaskTemplateLink | null; templateId: string | null; updatedAt: string;",
     "}",
     "Approval = {",
@@ -11200,9 +11201,10 @@
   "task-get": [
     "{",
     "  id: string; brief?: TaskBriefView | null; createdAt: string; createdBy: string; dataSources: string[] | null;",
-    "  dueAt: string | null; enabled: boolean; grounding: TaskGroundingView | null; lastRunAt: string | null;",
-    "  name: string; nextRunAt: string | null; output: \"chat\"; pinnedAt: string | null; projectId: string;",
-    "  prompt: string; scheduleCron: string | null; scheduleTimezone: string; skillName: string | null;",
+    "  dueAt: string | null; enabled: boolean; grounding: TaskGroundingView | null;",
+    "  lastGroundedRun?: TaskRunView | null; lastRun?: TaskRunView | null; lastRunAt: string | null; name: string;",
+    "  nextRunAt: string | null; output: \"chat\"; pinnedAt: string | null; projectId: string; prompt: string;",
+    "  scheduleCron: string | null; scheduleTimezone: string; skillName: string | null;",
     "  template: TaskTemplateLink | null; templateId: string | null; updatedAt: string;",
     "}",
     "TaskBriefView = {",
@@ -11211,23 +11213,66 @@
     "  scope: \"me\" | \"office\" | \"project\";",
     "}",
     "TaskGroundingView = { documents: GroundingDocumentView[]; guidelines: Guideline[]; hiddenDocuments?: number }",
+    "TaskRunView = {",
+    "  id: string; approval?: Approval | null; conversationId: string | null; createdAt: string;",
+    "  error: string | null; filedDocumentId: string | null; finishedAt: string | null; goal: string | null;",
+    "  grounding?: GroundingSnapshotView {…} | null;",
+    "  kind: \"chat\" | \"compliance_check\" | \"deep-research\" | \"document\" | \"revision\" | \"submission_check\";",
+    "  requesterName: string | null; requesterUserId: string; review: \"accepted\" | \"rejected\" | null;",
+    "  reviewReason: string | null; runMessageId: string | null; runSummary?: TaskRunSummary {…} | null;",
+    "  status: \"error\" | \"failed\" | \"interrupted\" | \"queued\" | \"running\" | \"skipped\" | (2 more values);",
+    "  taskId: string | null; title: string; trigger: \"delegated\" | \"manual\" | \"schedule\";",
+    "}",
     "TaskTemplateLink = { id: string; follows: boolean; name: string; source: \"builtin\" | \"office\" }",
     "Output = {",
     "  format: \"answer\" | \"excel\" | \"pdf\" | \"powerpoint\" | \"word\"; structure: string[]; template?: string | null;",
     "}",
-    "GroundingDocumentView = { current: DocumentVersionRef | null; documentId: string; name: string }",
+    "GroundingDocumentView = { current: DocumentVersionRef {…} | null; documentId: string; name: string }",
     "Guideline = { id: string; kind: \"document\" | \"norm\"; label: string }",
+    "Approval = {",
+    "  approverName: string | null; approverUserId: string; folder: string | null;",
+    "  format: \"answer\" | \"excel\" | \"pdf\" | \"powerpoint\" | \"word\"; state: \"filed\" | \"open\" | \"rejected\";",
+    "}"
+  ],
+  "task-get#DocumentVersionRef": [
     "DocumentVersionRef = {",
     "  versionAt: string | null; versionId: string | null; versionLabel: string | null; versionNumber: number | null;",
+    "}"
+  ],
+  "task-get#GroundingSnapshotView": [
+    "GroundingSnapshotView = {",
+    "  documents: SnapshotDocument {…}[]; guidelines: SnapshotGuideline {…}[]; hiddenDocuments?: number;",
+    "  pinnedFrom?: PinnedOrigin {…} | null;",
+    "}"
+  ],
+  "task-get#PinnedOrigin": [
+    "PinnedOrigin = { runAt: string; runId: string }"
+  ],
+  "task-get#SnapshotDocument": [
+    "SnapshotDocument = {",
+    "  documentId: string; name: string; versionAt: string | null; versionId: string | null;",
+    "  versionLabel: string | null; versionNumber: number | null;",
+    "}"
+  ],
+  "task-get#SnapshotGuideline": [
+    "SnapshotGuideline = {",
+    "  id: string; kind: \"document\" | \"norm\"; label: string; versionId?: string | null; versionLabel?: string | null;",
+    "}"
+  ],
+  "task-get#TaskRunSummary": [
+    "TaskRunSummary = {",
+    "  docs: number; rounds: number;",
+    "  status: \"cancelled\" | \"created\" | \"done\" | \"failed\" | \"interrupted\" | \"running\" | (1 more values);",
     "}"
   ],
   "task-list": [
     "{ nextCursor: string | null; tasks: TaskView[] }",
     "TaskView = {",
     "  id: string; brief?: TaskBriefView | null; createdAt: string; createdBy: string; dataSources: string[] | null;",
-    "  dueAt: string | null; enabled: boolean; grounding: TaskGroundingView | null; lastRunAt: string | null;",
-    "  name: string; nextRunAt: string | null; output: \"chat\"; pinnedAt: string | null; projectId: string;",
-    "  prompt: string; scheduleCron: string | null; scheduleTimezone: string; skillName: string | null;",
+    "  dueAt: string | null; enabled: boolean; grounding: TaskGroundingView | null;",
+    "  lastGroundedRun?: TaskRunView | null; lastRun?: TaskRunView | null; lastRunAt: string | null; name: string;",
+    "  nextRunAt: string | null; output: \"chat\"; pinnedAt: string | null; projectId: string; prompt: string;",
+    "  scheduleCron: string | null; scheduleTimezone: string; skillName: string | null;",
     "  template: TaskTemplateLink | null; templateId: string | null; updatedAt: string;",
     "}",
     "TaskBriefView = {",
@@ -11236,14 +11281,58 @@
     "  scope: \"me\" | \"office\" | \"project\";",
     "}",
     "TaskGroundingView = { documents: GroundingDocumentView[]; guidelines: Guideline[]; hiddenDocuments?: number }",
+    "TaskRunView = {",
+    "  id: string; approval?: Approval {…} | null; conversationId: string | null; createdAt: string;",
+    "  error: string | null; filedDocumentId: string | null; finishedAt: string | null; goal: string | null;",
+    "  grounding?: GroundingSnapshotView {…} | null;",
+    "  kind: \"chat\" | \"compliance_check\" | \"deep-research\" | \"document\" | \"revision\" | \"submission_check\";",
+    "  requesterName: string | null; requesterUserId: string; review: \"accepted\" | \"rejected\" | null;",
+    "  reviewReason: string | null; runMessageId: string | null; runSummary?: TaskRunSummary {…} | null;",
+    "  status: \"error\" | \"failed\" | \"interrupted\" | \"queued\" | \"running\" | \"skipped\" | (2 more values);",
+    "  taskId: string | null; title: string; trigger: \"delegated\" | \"manual\" | \"schedule\";",
+    "}",
     "TaskTemplateLink = { id: string; follows: boolean; name: string; source: \"builtin\" | \"office\" }",
     "Output = {",
     "  format: \"answer\" | \"excel\" | \"pdf\" | \"powerpoint\" | \"word\"; structure: string[]; template?: string | null;",
     "}",
-    "GroundingDocumentView = { current: DocumentVersionRef | null; documentId: string; name: string }",
-    "Guideline = { id: string; kind: \"document\" | \"norm\"; label: string }",
+    "GroundingDocumentView = { current: DocumentVersionRef {…} | null; documentId: string; name: string }",
+    "Guideline = { id: string; kind: \"document\" | \"norm\"; label: string }"
+  ],
+  "task-list#Approval": [
+    "Approval = {",
+    "  approverName: string | null; approverUserId: string; folder: string | null;",
+    "  format: \"answer\" | \"excel\" | \"pdf\" | \"powerpoint\" | \"word\"; state: \"filed\" | \"open\" | \"rejected\";",
+    "}"
+  ],
+  "task-list#DocumentVersionRef": [
     "DocumentVersionRef = {",
     "  versionAt: string | null; versionId: string | null; versionLabel: string | null; versionNumber: number | null;",
+    "}"
+  ],
+  "task-list#GroundingSnapshotView": [
+    "GroundingSnapshotView = {",
+    "  documents: SnapshotDocument {…}[]; guidelines: SnapshotGuideline {…}[]; hiddenDocuments?: number;",
+    "  pinnedFrom?: PinnedOrigin {…} | null;",
+    "}"
+  ],
+  "task-list#PinnedOrigin": [
+    "PinnedOrigin = { runAt: string; runId: string }"
+  ],
+  "task-list#SnapshotDocument": [
+    "SnapshotDocument = {",
+    "  documentId: string; name: string; versionAt: string | null; versionId: string | null;",
+    "  versionLabel: string | null; versionNumber: number | null;",
+    "}"
+  ],
+  "task-list#SnapshotGuideline": [
+    "SnapshotGuideline = {",
+    "  id: string; kind: \"document\" | \"norm\"; label: string; versionId?: string | null; versionLabel?: string | null;",
+    "}"
+  ],
+  "task-list#TaskRunSummary": [
+    "TaskRunSummary = {",
+    "  docs: number; rounds: number;",
+    "  status: \"cancelled\" | \"created\" | \"done\" | \"failed\" | \"interrupted\" | \"running\" | (1 more values);",
     "}"
   ],
   "task-run-cancel": [
@@ -11448,9 +11537,10 @@
   "task-update": [
     "{",
     "  id: string; brief?: TaskBriefView | null; createdAt: string; createdBy: string; dataSources: string[] | null;",
-    "  dueAt: string | null; enabled: boolean; grounding: TaskGroundingView | null; lastRunAt: string | null;",
-    "  name: string; nextRunAt: string | null; output: \"chat\"; pinnedAt: string | null; projectId: string;",
-    "  prompt: string; scheduleCron: string | null; scheduleTimezone: string; skillName: string | null;",
+    "  dueAt: string | null; enabled: boolean; grounding: TaskGroundingView | null;",
+    "  lastGroundedRun?: TaskRunView | null; lastRun?: TaskRunView | null; lastRunAt: string | null; name: string;",
+    "  nextRunAt: string | null; output: \"chat\"; pinnedAt: string | null; projectId: string; prompt: string;",
+    "  scheduleCron: string | null; scheduleTimezone: string; skillName: string | null;",
     "  template: TaskTemplateLink | null; templateId: string | null; updatedAt: string;",
     "}",
     "TaskBriefView = {",
@@ -11459,14 +11549,56 @@
     "  scope: \"me\" | \"office\" | \"project\";",
     "}",
     "TaskGroundingView = { documents: GroundingDocumentView[]; guidelines: Guideline[]; hiddenDocuments?: number }",
+    "TaskRunView = {",
+    "  id: string; approval?: Approval | null; conversationId: string | null; createdAt: string;",
+    "  error: string | null; filedDocumentId: string | null; finishedAt: string | null; goal: string | null;",
+    "  grounding?: GroundingSnapshotView {…} | null;",
+    "  kind: \"chat\" | \"compliance_check\" | \"deep-research\" | \"document\" | \"revision\" | \"submission_check\";",
+    "  requesterName: string | null; requesterUserId: string; review: \"accepted\" | \"rejected\" | null;",
+    "  reviewReason: string | null; runMessageId: string | null; runSummary?: TaskRunSummary {…} | null;",
+    "  status: \"error\" | \"failed\" | \"interrupted\" | \"queued\" | \"running\" | \"skipped\" | (2 more values);",
+    "  taskId: string | null; title: string; trigger: \"delegated\" | \"manual\" | \"schedule\";",
+    "}",
     "TaskTemplateLink = { id: string; follows: boolean; name: string; source: \"builtin\" | \"office\" }",
     "Output = {",
     "  format: \"answer\" | \"excel\" | \"pdf\" | \"powerpoint\" | \"word\"; structure: string[]; template?: string | null;",
     "}",
-    "GroundingDocumentView = { current: DocumentVersionRef | null; documentId: string; name: string }",
+    "GroundingDocumentView = { current: DocumentVersionRef {…} | null; documentId: string; name: string }",
     "Guideline = { id: string; kind: \"document\" | \"norm\"; label: string }",
+    "Approval = {",
+    "  approverName: string | null; approverUserId: string; folder: string | null;",
+    "  format: \"answer\" | \"excel\" | \"pdf\" | \"powerpoint\" | \"word\"; state: \"filed\" | \"open\" | \"rejected\";",
+    "}"
+  ],
+  "task-update#DocumentVersionRef": [
     "DocumentVersionRef = {",
     "  versionAt: string | null; versionId: string | null; versionLabel: string | null; versionNumber: number | null;",
+    "}"
+  ],
+  "task-update#GroundingSnapshotView": [
+    "GroundingSnapshotView = {",
+    "  documents: SnapshotDocument {…}[]; guidelines: SnapshotGuideline {…}[]; hiddenDocuments?: number;",
+    "  pinnedFrom?: PinnedOrigin {…} | null;",
+    "}"
+  ],
+  "task-update#PinnedOrigin": [
+    "PinnedOrigin = { runAt: string; runId: string }"
+  ],
+  "task-update#SnapshotDocument": [
+    "SnapshotDocument = {",
+    "  documentId: string; name: string; versionAt: string | null; versionId: string | null;",
+    "  versionLabel: string | null; versionNumber: number | null;",
+    "}"
+  ],
+  "task-update#SnapshotGuideline": [
+    "SnapshotGuideline = {",
+    "  id: string; kind: \"document\" | \"norm\"; label: string; versionId?: string | null; versionLabel?: string | null;",
+    "}"
+  ],
+  "task-update#TaskRunSummary": [
+    "TaskRunSummary = {",
+    "  docs: number; rounds: number;",
+    "  status: \"cancelled\" | \"created\" | \"done\" | \"failed\" | \"interrupted\" | \"running\" | (1 more values);",
     "}"
   ],
   "upload-arriving-get": [

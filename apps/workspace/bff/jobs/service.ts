@@ -81,6 +81,32 @@ async function requireDefinitionAccess(
   }
 }
 
+async function withLastRuns(
+  session: AuthorizedSession,
+  projectId: string,
+  definitions: readonly TaskDefinition[],
+  tasks: readonly TaskView[],
+): Promise<TaskView[]> {
+  const last = await repository.listLastRuns(session.organizationId, definitions.map((definition) => definition.id))
+  const hasBasis = new Set(last.filter((run) => run.plan.groundingSnapshot).map((run) => run.definitionId))
+  const ranWithoutBasis = definitions.filter((definition) => definition.lastRunAt && definition.plan.grounding && !hasBasis.has(definition.id))
+  const grounded = await repository.listLastRuns(session.organizationId, ranWithoutBasis.map((definition) => definition.id), { grounded: true })
+  const views = await toTaskRunViews(session, projectId, await withoutUnreadableSubjects(session, projectId, [...last, ...grounded]))
+  const viewById = new Map(views.map((view) => [view.id, view]))
+  const byTask = (runs: readonly TaskRun[]) => new Map(runs.map((run) => [run.definitionId, viewById.get(run.id) ?? null]))
+  const [lastRuns, groundedRuns] = [byTask(last), byTask(grounded)]
+  return tasks.map((task) => ({
+    ...task,
+    lastRun: lastRuns.get(task.id) ?? null,
+    ...(groundedRuns.has(task.id) ? { lastGroundedRun: groundedRuns.get(task.id) } : {}),
+  }))
+}
+
+async function taskWithLastRun(session: AuthorizedSession, definition: TaskDefinition): Promise<TaskView> {
+  const [task] = await withLastRuns(session, definition.projectId, [definition], [await taskViewFor(session, definition)])
+  return task
+}
+
 export async function listJobs(
   session: AuthorizedSession,
   projectId: string,
@@ -99,7 +125,7 @@ export async function listJobs(
     approverNames(session.organizationId, rows),
   ])
   return {
-    tasks: rows.map((row) => toTaskView(row, readable, templates, approvers)),
+    tasks: await withLastRuns(session, projectId, rows, rows.map((row) => toTaskView(row, readable, templates, approvers))),
     nextCursor: page.next ? encodeDocumentListCursor(page.next) : null,
   }
 }
@@ -114,7 +140,7 @@ export async function getJob(
   const definition = await repository.findDefinition(jobId, session.organizationId)
   if (!definition || definition.projectId !== projectId) throw new NotFoundError('Task not found.')
   await requireMaySeeSubject(session, projectId, definition, 'Task not found.')
-  return taskViewFor(session, definition)
+  return taskWithLastRun(session, definition)
 }
 
 export async function createJob(
@@ -243,7 +269,7 @@ export async function updateJob(
       properties: { job_id: jobId },
     })
   }
-  return taskViewFor(session, definition)
+  return taskWithLastRun(session, definition)
 }
 
 export async function deleteJob(

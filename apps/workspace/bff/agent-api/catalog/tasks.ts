@@ -36,7 +36,7 @@ export const tasksOperations = [
     summary: 'List a project’s tasks',
     description:
       'A project’s tasks, newest first: scheduled, one-shot or manual prompts ' + PRODUCT_NAME + ' runs, with schedule and ' +
-      `next run. Answers \`{ tasks, nextCursor }\`, at most ${TASK_PAGE_MAX_LIMIT} a page; pass \`nextCursor\` as ` +
+      `next run, each with its \`lastRun\` (when, status, why it failed). Answers \`{ tasks, nextCursor }\`, at most ${TASK_PAGE_MAX_LIMIT} a page; pass \`nextCursor\` as ` +
       '`cursor` for the next.',
     method: 'GET',
     path: '/api/projects/[id]/tasks',
@@ -49,7 +49,7 @@ export const tasksOperations = [
     domain: 'tasks',
     summary: 'Read one task',
     description:
-      'One task: name, prompt, skill, data sources, schedule or due time, enabled flag, next run. Its runs: ' +
+      'One task: name, prompt, skill, data sources, schedule or due time, enabled flag, next run and `lastRun`. All its runs: ' +
       '`view: runs` with `taskId`.',
     method: 'GET',
     path: '/api/projects/[id]/tasks/[taskId]',
