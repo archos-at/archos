@@ -11088,6 +11088,10 @@
     "de": "In der Büroübersicht wird ein Gedankenstrich angezeigt, wenn die Anzahl der Mitglieder, offenen Einladungen oder Domains nicht ausgelesen werden konnte; bisher wurde 0 oder „keine“ angezeigt."
   },
   {
+    "en": "The office server now opens everything in a network folder that you share as a whole, such as \\\\NAS\\Projekte. Before, on Windows, it refused the folders at the top of it.",
+    "de": "Der Büroserver öffnet jetzt alle Inhalte in einem Netzwerkordner, den Sie als Ganzes freigeben, z. B. \\\\NAS\\Projekte. Unter Windows lehnt er die Ordner auf oberster Ebene darin nicht mehr ab."
+  },
+  {
     "en": "The office server's card now says when the program on it is too old to update itself, with a button to fetch the new version.",
     "de": "Die Karte des Büroservers zeigt jetzt an, wenn das darauf installierte Programm zu alt ist, um selbst ein Update durchzuführen, und bietet eine Schaltfläche zum Herunterladen der neuen Version."
   },
@@ -12648,6 +12652,10 @@
     "de": "Wenn ein in Archicad geöffnetes Modell bereits in sein Projekt kopiert wurde, weist die Palette einmalig darauf hin, nennt das Projekt, seit wann es dort ist und die neueste Version und bietet einen Schalter zum Deaktivieren."
   },
   {
+    "en": "When a network drive goes away while the office server reads its files, those files are read as soon as the drive is back. Before, they could be missing from searches for an hour or longer.",
+    "de": "Wenn ein Netzlaufwerk ausfällt, während der Büroserver Dateien einliest, werden diese eingelesen, sobald das Laufwerk wieder verfügbar ist. Bisher konnten sie eine Stunde oder länger in der Suche fehlen."
+  },
+  {
     "en": "When a new revision moves the door or wall a note was about, checking the old notes again now points at where it was moved to, and carrying the note over places it there.",
     "de": "Wenn eine neue Revision die Tür oder Wand verschiebt, auf die sich eine Notiz bezieht, verweist das erneute Prüfen der alten Notiz nun auf deren neuen Standort, und beim Übertragen wird die Notiz dort platziert."
   },
@@ -13638,6 +13646,10 @@
   {
     "en": "When you set up a project, you see the project folder as a tree before anything is uploaded and switch whole folders on or off, with backups and old states proposed off. Beside it you see what the office's sensitive-data list holds back, can change that list for this project, and restrict a folder before its files arrive.",
     "de": "Beim Einrichten eines Projekts sehen Sie die Projektordner als Baumstruktur, bevor etwas hochgeladen wird, und können ganze Ordner aktivieren oder deaktivieren. Backups und ältere Versionen sind dabei standardmäßig deaktiviert. Daneben sehen Sie, welche Inhalte die Liste sensibler Daten des Büros zurückhält, können diese Liste für das Projekt anpassen und den Zugriff auf einen Ordner einschränken, bevor dessen Dateien eintreffen."
+  },
+  {
+    "en": "When you set up the office server on Windows, your network drives appear with their letters, such as Z:. If the program may not open a network folder, it says so at once, and you can give it another account.",
+    "de": "Wenn Sie den Büroserver unter Windows einrichten, werden Ihre Netzlaufwerke mit ihren Laufwerksbuchstaben angezeigt, z. B. Z:. Kann das Programm einen Netzwerkordner möglicherweise nicht öffnen, meldet es das sofort, und Sie können ein anderes Konto angeben."
   },
   {
     "en": "When you share a chat that drew on a restricted folder, Piloti offers only colleagues who may read all of those folders, and shows the others greyed out with \"Has no access to a folder this chat draws on\". It never names the folder.",
