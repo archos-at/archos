@@ -5036,6 +5036,10 @@
     "de": "Das Kopieren eines Ordners oder vieler Dateien vom Büroserver in ein Projekt läuft jetzt auch nach dem Schließen der Seite weiter, umfasst bis zu 5.000 Dateien auf einmal und lässt sich rückgängig machen. Wird der Vorgang unterbrochen, zeigt das Projekt den Grund an und kopiert die übrigen Dateien mit einem Klick."
   },
   {
+    "en": "Copying a whole folder from the office server no longer ends with a warning because of backup and log files next to the plans; it says which ones stay on the server. It also asks about a similar plan you uploaded yourself when an earlier revision was copied just before.",
+    "de": "Beim Kopieren eines ganzen Ordners vom Büroserver erscheint wegen Sicherungs- und Logdateien neben den Plänen keine Warnung mehr; stattdessen wird angezeigt, welche Dateien auf dem Server bleiben. Außerdem werden Sie gefragt, ob ein ähnlicher Plan verwendet werden soll, den Sie selbst hochgeladen haben, wenn Sie kurz zuvor eine frühere Revision kopiert haben."
+  },
+  {
     "en": "Copying from your office server asks less: files go to the matching folder and a plan the project already holds becomes its next revision, and one click undoes it. When a newer state of a file you copied appears on the server, you get a message in your inbox.",
     "de": "Das Kopieren von Ihrem Büroserver erfordert weniger Aufwand: Dateien landen im passenden Ordner, und ein Plan, der bereits im Projekt liegt, wird zur nächsten Revision – mit einem Klick machen Sie das rückgängig. Wenn auf dem Server ein neuerer Stand einer kopierten Datei verfügbar ist, erhalten Sie eine Nachricht in Ihrem Posteingang."
   },
