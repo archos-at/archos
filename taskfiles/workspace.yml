@@ -106,6 +106,12 @@ tasks:
     cmds:
       - bash scripts/rls-test-db.sh
 
+  db:test:rls:durations:
+    desc: Re-record the per-file times db:test:rls starts the slowest suites by (apps/workspace/tests/rls-test-timings.json)
+    cmds:
+      - echo '{"version":1,"files":{}}' > {{.UI}}/tests/rls-test-timings.json
+      - RLS_UPDATE_TIMINGS=1 RLS_MIGRATION_CHECKS=0 bash scripts/rls-test-db.sh
+
   db:test:rls:if-postgres:
     desc: 'db:test:rls where PostgreSQL server binaries are installed, a notice where they are not (task verify runs this)'
     cmds:
