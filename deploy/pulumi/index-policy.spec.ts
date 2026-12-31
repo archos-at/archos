@@ -42,7 +42,10 @@ function planned(): Rendered[] {
 
 describe("the dev stack's plan against the policy pack the deploy runs", () => {
   beforeAll(async () => {
-    await planDevStack({ [`${LEGACY_PROJECT}:imageTag`]: `sha-${"0".repeat(40)}` });
+    await planDevStack({
+      [`${LEGACY_PROJECT}:imageTag`]: `sha-${"0".repeat(40)}`,
+      [`${LEGACY_PROJECT}:ciBuildkitEnabled`]: "true",
+    });
   }, 120_000);
 
   it("builds the workloads", () => {

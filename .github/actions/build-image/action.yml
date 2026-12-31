@@ -48,6 +48,28 @@ inputs:
       Needs TRIVY_VERSION in the environment.
     required: false
     default: "false"
+  builder:
+    description: >-
+      The in-cluster BuildKit to build on, as tcp://<host>:<port>, from a job on
+      a cluster runner (docs/deployment/ci-image-builder.md). Its own disk is the
+      layer cache, so the registry cache and `next-cache` are neither read nor
+      written. Empty builds on this runner, which needs a Docker daemon, as
+      `scan` also does. Pass it on a push only: a pull request must never reach
+      that builder.
+    required: false
+    default: ""
+  builder-ca:
+    description: The builder's CA certificate (PEM)
+    required: false
+    default: ""
+  builder-cert:
+    description: The client certificate the builder admits (PEM)
+    required: false
+    default: ""
+  builder-key:
+    description: The client certificate's key (PEM)
+    required: false
+    default: ""
   next-cache:
     description: >-
       "true" (the frontend) starts `next build` from Turbopack's cache of the
@@ -64,8 +86,17 @@ runs:
   steps:
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      env:
+        BUILDER_NODE_0_AUTH_TLS_CACERT: ${{ inputs.builder-ca }}
+        BUILDER_NODE_0_AUTH_TLS_CERT: ${{ inputs.builder-cert }}
+        BUILDER_NODE_0_AUTH_TLS_KEY: ${{ inputs.builder-key }}
       with:
         cleanup: false
+        driver: ${{ inputs.builder == '' && 'docker-container' || 'remote' }}
+        endpoint: ${{ inputs.builder }}
+        # A cluster runner has buildx; restoring it from an Actions cache would let
+        # whoever writes that cache choose the program a release is built with.
+        cache-binary: ${{ inputs.builder == '' }}
 
     - name: Log in to GHCR
       uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -102,8 +133,12 @@ runs:
       shell: bash
       env:
         CACHE_REF: ${{ inputs.registry }}/${{ inputs.repository }}:next-cache
+        BUILDER: ${{ inputs.builder }}
       run: |
-        if digest=$(docker buildx imagetools inspect "$CACHE_REF" --format '{{json .Manifest}}' | jq -er .digest); then
+        # The builder's own disk keeps Turbopack's cache: nothing to fetch or to keep.
+        if [ -n "$BUILDER" ]; then
+          echo "fresh=true" >> "$GITHUB_OUTPUT"
+        elif digest=$(docker buildx imagetools inspect "$CACHE_REF" --format '{{json .Manifest}}' | jq -er .digest); then
           echo "context=next-cache-seed=docker-image://${CACHE_REF%:next-cache}@$digest" >> "$GITHUB_OUTPUT"
           created=$(docker buildx imagetools inspect "${CACHE_REF%:next-cache}@$digest" --format '{{json .Image}}' | jq -r '.created // empty') || created=""
           if [ -n "$created" ] && [ $(( $(date +%s) - $(date -d "$created" +%s) )) -lt 21600 ]; then
@@ -150,8 +185,8 @@ runs:
         labels: ${{ steps.meta.outputs.labels }}
         build-args: ${{ steps.args.outputs.list }}
         build-contexts: ${{ steps.seed.outputs.context }}
-        cache-from: type=registry,ref=${{ inputs.registry }}/${{ inputs.repository }}:buildcache
-        cache-to: ${{ inputs.push == 'true' && format('type=registry,ref={0}/{1}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', inputs.registry, inputs.repository) || '' }}
+        cache-from: ${{ inputs.builder == '' && format('type=registry,ref={0}/{1}:buildcache', inputs.registry, inputs.repository) || '' }}
+        cache-to: ${{ inputs.builder == '' && inputs.push == 'true' && format('type=registry,ref={0}/{1}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', inputs.registry, inputs.repository) || '' }}
 
     - name: Export the source maps
       if: inputs.export-sourcemaps == 'true'
@@ -163,7 +198,7 @@ runs:
         build-args: ${{ steps.args.outputs.list }}
         build-contexts: ${{ steps.seed.outputs.context }}
         outputs: type=local,dest=${{ runner.temp }}/sourcemaps
-        cache-from: type=registry,ref=${{ inputs.registry }}/${{ inputs.repository }}:buildcache
+        cache-from: ${{ inputs.builder == '' && format('type=registry,ref={0}/{1}:buildcache', inputs.registry, inputs.repository) || '' }}
 
     - name: Keep the source maps for upload
       if: inputs.export-sourcemaps == 'true'
