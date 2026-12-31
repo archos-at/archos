@@ -4,7 +4,7 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { FEATURE_FLAGS, requireAutomationEnabled } from '@/lib/authz/feature-flags'
-import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { GroundingSnapshot, RunTaskBody } from '@/lib/tasks/grounding'
 import type { Locale } from '@/i18n/config'
 import { groundingBlock, planDocumentsOf } from '@/lib/tasks/grounding-store'
@@ -12,6 +12,7 @@ import { readableBasis, sessionBasisReader } from '@/lib/tasks/basis-access'
 import { checkedGrounding, editedGrounding, taskViewFor, toTaskView } from './task-view'
 import { captureTemplateLink, planAfterPromptPatch, samePrompt, templatesFor, withFollowedPrompt } from '@/lib/task-templates/follow'
 import { currentBasis, pinnedBasis, runTitle, type PinnedBasis } from './run-basis'
+import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { parkedBecause, SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
 import type { PlanDocuments } from '@/lib/runs/plan-documents'
@@ -32,10 +33,11 @@ import { JobSubmitError, JobSubmitSkippedError, type JobPriority } from './backe
 import * as repository from '@/lib/tasks/repository'
 import { dropScheduledRun, syncScheduledRun } from '@/lib/scheduling/scheduled-runs'
 import { requireMaySeeSubject, withoutUnreadableSubjects } from '@/lib/tasks/subject-access'
-import { decodeCursorParam, previousDecisionsBlock, previousResultBlock, toTaskRunViews } from '@/lib/tasks/service'
+import { announceScheduledRunNotStarted, decodeCursorParam, previousDecisionsBlock, previousResultBlock, toTaskRunViews } from '@/lib/tasks/service'
 import type { TaskListQuery, TaskPage, TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import { encodeDocumentListCursor } from '@/lib/documents/list-cursor'
 import { briefBlock } from '@/lib/tasks/brief'
+import { lateStartBlock } from '@/lib/tasks/late-start'
 import { approverNames, checkedBrief } from '@/lib/tasks/brief-view'
 import { saveTaskAsTemplate } from '@/lib/task-templates/service'
 import { discardRunChat, openRunChat } from '@/lib/tasks/run-chat'
@@ -126,7 +128,7 @@ export async function createJob(
   const dueAt = input.dueAt ?? null
   await requireDefinitionAccess(session, projectId, scheduleCron !== null || input.brief?.scope === 'office')
 
-  const scheduleTimezone = input.scheduleTimezone ?? 'UTC'
+  const scheduleTimezone = input.scheduleTimezone ?? (await officeTimeZone(session.organizationId))
   const enabled = input.enabled ?? true
   const attached = await resolveAttachedSkill(input.skillName, session.organizationId, {
     userId: session.userId,
@@ -187,7 +189,9 @@ export async function updateJob(
   await requireDefinitionAccess(session, projectId, scheduleCron !== null || becomesTemplate)
   await requireMaySeeSubject(session, projectId, existing, 'Task not found.')
   if (patch.pinned !== undefined) await requireProjectAccess(session, projectId, 'project:skills:manage')
-  const schedule = await patchedSchedule(existing, patch, () => repository.ranWhenDelegated(jobId, session.organizationId))
+  const firstCron = Boolean(patch.scheduleCron) && !existing.scheduleCron
+  const scheduleTimezone = patch.scheduleTimezone ?? (firstCron ? await officeTimeZone(session.organizationId) : undefined)
+  const schedule = await patchedSchedule(existing, { ...patch, scheduleTimezone }, () => repository.ranWhenDelegated(jobId, session.organizationId))
 
   let plan = await planAfterPromptPatch(session.organizationId, existing.plan, patch)
   if (patch.skillName !== undefined || patch.dataSources !== undefined) {
@@ -271,9 +275,8 @@ export async function runJobNow(
   if (!definition || definition.projectId !== projectId) throw new NotFoundError('Task not found.')
   await requireDefinitionAccess(session, projectId, definition.scheduleCron !== null)
   await requireMaySeeSubject(session, projectId, definition, 'Task not found.')
-  if (!definition.enabled) throw new ConflictError('This task is disabled.')
   const pinned = body.mode === 'exact' ? await pinnedBasis(definition, body.fromRunId) : undefined
-  const run = await fireJob(definition, 'manual', session.userId, pinned)
+  const run = await fireJob(definition, 'manual', session.userId, { pinned })
   const [view] = await toTaskRunViews(session, projectId, [run])
   return { run: view }
 }
@@ -373,7 +376,7 @@ async function fireForRequester(
   stored: TaskDefinition,
   trigger: TaskRunTrigger,
   actor: string,
-  pinned?: PinnedBasis,
+  { pinned, dueAt }: { pinned?: PinnedBasis; dueAt?: Date } = {},
 ): Promise<TaskRun> {
   const definition = await withFollowedPrompt(stored)
   const { organizationId, projectId } = definition
@@ -385,7 +388,7 @@ async function fireForRequester(
     const filesChosen = pinned?.filesChosen ?? (definition.plan.grounding?.documents.length ?? 0) > 0
     const decisions = await previousDecisionsBlock(definition)
     const fired = buildFirePrompt({ prompt: definition.plan.prompt, skillName: definition.plan.skill.name })
-    const instructions = [fired, briefBlock(definition.plan.brief), groundingBlock(basis, { newer: pinned?.newer, filesChosen }), decisions]
+    const instructions = [fired, lateStartBlock(dueAt), briefBlock(definition.plan.brief), groundingBlock(basis, { newer: pinned?.newer, filesChosen }), decisions]
       .filter(Boolean)
       .join(PROMPT_SEPARATOR)
     const room = AGENT_RUN_INPUT_MAX_CHARS - instructions.length - PROMPT_SEPARATOR.length
@@ -517,10 +520,11 @@ export async function requireFireableNow(definitionId: string, organizationId: s
 
 export async function fireScheduledJob(
   definition: TaskDefinition,
+  dueAt?: Date,
 ): Promise<{
   fired: boolean
   jobId?: string
-  reason?: 'disabled' | 'feature-disabled' | 'project-closed' | 'project-paused' | 'project-deleted' | 'skipped' | 'error'
+  reason?: 'disabled' | 'feature-disabled' | 'project-closed' | 'project-paused' | 'project-deleted' | 'previous-running' | 'skipped' | 'error'
 }> {
   if (!definition.enabled) {
     return { fired: false, reason: 'disabled' }
@@ -549,7 +553,16 @@ export async function fireScheduledJob(
     })
     return { fired: false, reason: 'feature-disabled' }
   }
-  const run = await fireJob(definition, 'schedule', 'scheduler')
+  if (definition.trigger === 'schedule' && (await repository.hasRunInProgress(definition.id, definition.organizationId))) {
+    await recordRun(definition, 'schedule', 'scheduler', randomUUID(), {
+      status: 'skipped',
+      backendJobId: null,
+      error: RUN_REFUSED_BECAUSE.previousRunning,
+      conversationId: null,
+    })
+    return { fired: false, reason: 'previous-running' }
+  }
+  const run = await fireJob(definition, 'schedule', 'scheduler', { dueAt })
   if (isActiveTaskRunStatus(run.status)) {
     captureServer({
       event: 'job_run_started',
@@ -564,5 +577,6 @@ export async function fireScheduledJob(
     })
     return { fired: true, jobId: run.backendJobId ?? undefined }
   }
+  await announceScheduledRunNotStarted(run)
   return { fired: false, reason: run.status === 'skipped' ? 'skipped' : 'error' }
 }

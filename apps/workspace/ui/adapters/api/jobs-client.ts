@@ -29,6 +29,7 @@ export type UpdateJobInput = Partial<CreateJobInput> & { followTemplate?: true }
 
 export interface ListJobRunsParams {
   limit?: number
+  cursor?: string
 }
 
 export interface ListProjectRunsParams {
@@ -168,13 +169,14 @@ export const listJobRuns = async (
   projectId: string,
   jobId: string,
   params: ListJobRunsParams = {},
-): Promise<JobRun[]> => {
+): Promise<Pick<TaskRunPage, 'runs' | 'nextCursor'>> => {
   const search = new URLSearchParams({ taskId: jobId })
+  if (params.cursor) search.set('cursor', params.cursor)
   if (params.limit !== undefined) search.set('limit', String(params.limit))
   const response = await fetch(`${runsBase(projectId)}?${search.toString()}`, { headers: jsonHeaders })
   if (!response.ok) await throwJobApiError(response, 'Failed to list task runs')
   const data = (await response.json()) as Partial<TaskRunPage>
-  return data.runs ?? []
+  return { runs: data.runs ?? [], nextCursor: data.nextCursor ?? null }
 }
 
 export const listProjectRuns = async (

@@ -16,7 +16,7 @@ import type { InboxItemType } from '@/lib/db/schema/inbox'
 import type { TaskRun, TaskRunStatus } from '@/lib/db/schema/task-model'
 import type { TaskKind } from '@/lib/db/schema/task-model'
 import { inboxGroupKey } from '@/lib/inbox/registry'
-import { emitInboxItems, resolveInboxItemsOfMatter } from '@/lib/inbox/service'
+import { emitInboxItems, holdsUnsettledItemOfMatter, resolveInboxItemsOfMatter } from '@/lib/inbox/service'
 import { bestEffortInbox } from '@/lib/inbox/best-effort'
 import { fileAgentDocumentDraft } from '@/lib/documents/agent-document'
 import {
@@ -37,6 +37,7 @@ import type { TaskRunListQuery, TaskRunPage, TaskRunView } from './task-wire'
 import { withoutUnreadableSubjects } from './subject-access'
 import type { TaskBrief } from './brief'
 import { approverNames } from './brief-view'
+import { failedToStart, RUN_REFUSED_BECAUSE } from './run-refusals'
 import { isActiveTaskRunStatus } from './task-vocabulary'
 import { announceApproval, awaitsApproval, resultWaitsForApproval } from './approval'
 
@@ -288,6 +289,42 @@ export async function recordRunOutcome(
     },
   ])
   return { notified: emitted > 0, filed: completed.filed, closed: true }
+}
+
+/** Tells the requester once, when the schedule stops working; the next success settles it. */
+export async function announceScheduledRunNotStarted(run: TaskRun): Promise<void> {
+  if (!failedToStart(run) || run.error === RUN_REFUSED_BECAUSE.requesterLeft) return
+  await bestEffortInbox(`the start of run ${run.id} that failed`, run.organizationId, async () => {
+    const told = await holdsUnsettledItemOfMatter({
+      organizationId: run.organizationId,
+      recipientUserId: run.requesterUserId,
+      type: 'task_run.failed',
+      matterKey: `task:${run.definitionId}`,
+      variant: 'not_started',
+    })
+    if (told) return
+    await emitInboxItems([
+      {
+        organizationId: run.organizationId,
+        recipientUserId: run.requesterUserId,
+        type: 'task_run.failed',
+        resourceType: 'project',
+        resourceId: run.projectId,
+        anchorId: run.id,
+        actorUserId: null,
+        groupKey: inboxGroupKey('task_run.failed', 'project', run.projectId, run.id),
+        payload: {
+          subject: run.title,
+          status: run.status,
+          error: run.error,
+          jobId: run.definitionId,
+          runId: run.id,
+          taskId: run.id,
+          variant: 'not_started',
+        },
+      },
+    ])
+  })
 }
 
 export async function listTaskRuns(

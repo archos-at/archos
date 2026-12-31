@@ -660,6 +660,9 @@ export const collaboration: typeof en.collaboration = {
       taskRunFailed: {
         title: '{productName} konnte „{subject}“ nicht abschließen',
         body: 'Öffnen Sie den Eintrag: Dort steht, woran es lag.',
+        variants: {
+          not_started: { title: '„{subject}“ ist nicht wie geplant gestartet', body: 'Öffnen Sie den Eintrag, um den Grund zu sehen. Bis es wieder klappt, kommt keine weitere Nachricht.' },
+        },
       },
       taskRunWaiting: {
         title: '{productName} hat eine Rückfrage zu „{subject}“',

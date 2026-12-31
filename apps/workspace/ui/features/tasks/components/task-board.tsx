@@ -15,6 +15,7 @@ import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { formatAbsoluteTime } from '@/lib/format'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import { newerSinceRun } from '../lib/grounding-diff'
+import { hadItsTurn } from '../lib/one-off'
 import { orderTasks } from '../lib/task-order'
 import { taskThreadHref } from '../lib/task-view'
 import { RunState } from './run-state'
@@ -171,7 +172,7 @@ function TaskBoardRow({
   const t = useTranslations(tasksCopy)
   const newer = newerSinceRun(task.grounding, groundedRun?.grounding ?? null).length
   const when = useWhenLine(task, lastRun)
-  const scheduled = task.scheduleCron !== null || task.dueAt !== null
+  const scheduled = (task.scheduleCron !== null || task.dueAt !== null) && !hadItsTurn(task, lastRun)
 
   return (
     <li ref={ref} className="border-hairline hover:bg-hover relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 border-b px-4 py-3.5 transition-colors duration-snap ease-out last:border-b-0 motion-reduce:transition-none @min-[42rem]/board:grid-cols-[minmax(0,1fr)_16rem_5.5rem]">
