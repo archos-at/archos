@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const workos = vi.hoisted(() => ({
   listUsers: vi.fn(),
@@ -65,6 +65,8 @@ beforeEach(() => {
   ])
 })
 
+afterEach(() => vi.unstubAllEnvs())
+
 describe('inviting a colleague to the office', () => {
   it('sends the mail in the language asked for, or else of the office, or else of the person inviting', async () => {
     await inviteToOrganization(MANAGER, MARIA, request)
@@ -85,6 +87,21 @@ describe('inviting a colleague to the office', () => {
   ])('refuses %s', async (_, input, reason) => {
     await expect(inviteToOrganization(MANAGER, input, request)).rejects.toMatchObject({ details: { reason } })
     expect(workos.sendInvitation).not.toHaveBeenCalled()
+  })
+
+  it('refuses the mail address of a project, also for an invitation that is sent again', async () => {
+    vi.stubEnv('INBOUND_MAIL_DOMAIN', 'inbox.example.test')
+    const email = 'project+haus-am-hang.abcdefghij23@Inbox.example.test'
+    const refused = { status: 400, details: { reason: 'project-address' } }
+    await expect(inviteToOrganization(MANAGER, { email }, request)).rejects.toMatchObject(refused)
+    for (const state of ['pending', 'expired']) {
+      workos.getInvitation.mockResolvedValue({ ...invitation('inv_1', state), email })
+      await expect(resendInvitation(MANAGER, 'inv_1', request)).rejects.toMatchObject(refused)
+    }
+    expect(workos.sendInvitation).not.toHaveBeenCalled()
+    expect(workos.resendInvitation).not.toHaveBeenCalled()
+    await inviteToOrganization(MANAGER, { email: 'maria@example.test' }, request)
+    expect(workos.sendInvitation).toHaveBeenCalledOnce()
   })
 
   it('refuses someone who is in the office or invited already', async () => {
