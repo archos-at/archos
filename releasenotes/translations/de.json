@@ -1764,6 +1764,10 @@
     "de": "Ein neues Projekt kann jetzt bereits als abgeschlossen angelegt werden, sodass ein früheres Projekt in einem Schritt als Referenz ins Büro aufgenommen werden kann. Der Dialog zur Projekterstellung wurde überarbeitet: Er fragt, ob das Projekt noch läuft oder bereits abgeschlossen ist und bei abgeschlossenen Projekten, wie und wann es beendet wurde."
   },
   {
+    "en": "A new project chat opens calmer: a greeting, the three files changed last, and on the phone a one-line message box that shows its options once you tap it. On the phone, the tools of an open plan stand in one row, and a newer file on the office server is one short line.",
+    "de": "Ein neuer Projektchat wirkt jetzt ruhiger: mit einer Begrüßung, den drei zuletzt geänderten Dateien und am Smartphone einem einzeiligen Nachrichtenfeld, dessen Optionen beim Antippen angezeigt werden. Am Smartphone stehen die Werkzeuge eines geöffneten Plans in einer Zeile, und eine neuere Datei auf dem Büroserver wird in einer kurzen Zeile angezeigt."
+  },
+  {
     "en": "A new revision is compared with the one before as soon as the plan has been read; before, the comparison could wait up to three minutes.",
     "de": "Eine neue Revision wird mit der vorherigen verglichen, sobald der Plan eingelesen wurde; bisher konnte es bis zu drei Minuten dauern, bis der Vergleich startete."
   },
