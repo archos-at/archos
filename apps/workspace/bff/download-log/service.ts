@@ -34,6 +34,7 @@ import {
   isValidRetentionDays,
   retentionDaysFromSettings,
   type DownloadLogKind,
+  type DownloadLogSource,
 } from './kinds'
 import {
   insertAccessLogEntries,
@@ -158,6 +159,7 @@ export interface DownloadLogQuery {
   from?: string
   to?: string
   kind?: DownloadLogKind
+  source?: DownloadLogSource
   cursor?: string
   limit?: number
 }
@@ -223,6 +225,7 @@ async function toFilter(organizationId: string, query: DownloadLogQuery): Promis
     if (query.to) filter.to = { day: query.to, timeZone }
   }
   if (query.kind) filter.kind = query.kind
+  if (query.source === 'server') filter.onServer = true
   return filter
 }
 
@@ -232,6 +235,7 @@ function auditMetadata(filter: AccessLogFilter, continued: boolean) {
     documentId: filter.documentId,
     nameFiltered: filter.documentName ? true : undefined,
     kind: filter.kind,
+    source: filter.onServer ? 'server' : undefined,
     from: filter.from?.day,
     to: filter.to?.day,
     continued,

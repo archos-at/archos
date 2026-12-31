@@ -528,7 +528,8 @@
           "personal": "personal-shelf-folder-bin-list"
         },
         "server-linked": "server-folders-get",
-        "server-choices": "server-folder-choices"
+        "server-choices": "server-folder-choices",
+        "server-copies": "server-copies-get"
       }
     },
     "inbound-mail-change": {
@@ -2114,6 +2115,11 @@
     "root-sort-run-undo": {
       "params": [
         "runId"
+      ]
+    },
+    "server-copies-get": {
+      "params": [
+        "serverId"
       ]
     },
     "server-folder-choices": {
@@ -4336,6 +4342,7 @@
         "userId",
         "document",
         "kind",
+        "source",
         "from",
         "to",
         "cursor",
@@ -5265,6 +5272,7 @@
     "root-sort-run-get",
     "run-file-rendition-get",
     "saved-search-list",
+    "server-copies-get",
     "server-file-get",
     "server-files-keep-plan",
     "server-files-keep-run-get",

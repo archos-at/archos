@@ -13,6 +13,7 @@ export interface FolderGroup {
 
 export interface ListedFolders {
   groups: readonly FolderGroup[]
+  files: readonly string[]
   missing: readonly string[]
   complete: boolean
 }
@@ -30,7 +31,7 @@ export async function inTurns<T, R>(all: readonly T[], work: (one: T) => Promise
 /** The start opens each shared folder that holds projects, so that the projects are there to be matched at once. */
 export async function listGroups(path: string, ask: Ask): Promise<ListedFolders> {
   const here = await ask(path)
-  if (path !== '') return { groups: [{ within: null, folders: here.folders }], missing: here.missing, complete: here.complete }
+  if (path !== '') return { groups: [{ within: null, folders: here.folders }], files: here.files, missing: here.missing, complete: here.complete }
   const opened = await inTurns(here.folders.filter(holdsProjects), async (within) => {
     const inside = await ask(within.folder).catch(() => null)
     return { within, folders: inside?.folders ?? [], missing: inside?.missing ?? [], complete: inside?.complete ?? false }
@@ -39,6 +40,7 @@ export async function listGroups(path: string, ask: Ask): Promise<ListedFolders>
   const asTheyAre = here.folders.filter((shared) => !filled.some(({ within }) => within === shared))
   return {
     groups: [...(asTheyAre.length > 0 ? [{ within: null, folders: asTheyAre }] : []), ...filled.map(({ within, folders }) => ({ within, folders }))],
+    files: [],
     missing: [...here.missing, ...opened.flatMap(({ missing }) => missing)],
     complete: here.complete && opened.every(({ complete }) => complete),
   }

@@ -296,6 +296,7 @@ export interface FileServerView {
   connected: boolean
   signedOff: boolean
   connectedAt: string
+  connectedBy: string | null
   lastSeenAt: string
   folders: SharedFolder[]
   reading: ReadingProgress | null
@@ -423,6 +424,20 @@ export interface OfficeServerAnswer {
   unsearched: UnsearchedProject[]
 }
 
+export interface ServerCopied {
+  documentId: string
+  name: string
+  projectId: string
+  projectName: string
+  path: string
+  copiedBy: string | null
+  copiedAt: string
+}
+export interface ServerCopies {
+  copies: ServerCopied[]
+  complete: boolean
+}
+
 export interface NewerOnServer {
   documentId: string
   name: string
@@ -437,6 +452,7 @@ export interface FoldersToLink {
   serverName: string
   path: string
   folders: FolderToLink[]
+  files: string[]
   missing: string[]
   complete: boolean
 }

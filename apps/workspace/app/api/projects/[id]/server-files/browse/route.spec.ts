@@ -31,7 +31,7 @@ describe('POST /api/projects/[id]/server-files/browse', () => {
     const response = await browse(question)
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ entries: [], total: 0, complete: true })
-    expect(browseServer).toHaveBeenCalledExactlyOnceWith(session, PROJECT, question, expect.any(AbortSignal))
+    expect(browseServer).toHaveBeenCalledExactlyOnceWith(session, PROJECT, question, expect.any(AbortSignal), undefined, 'person')
   })
 
   it.each([

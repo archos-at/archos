@@ -18,6 +18,7 @@ import type {
   NewerOnServer,
   OfficeServerAnswer,
   OriginNow,
+  ServerCopies,
 } from '@/lib/file-server/wire'
 import { refusalOf } from './api-error'
 
@@ -91,6 +92,8 @@ export async function removeFileServer(serverId: string): Promise<void> {
 
 export const listFoldersToLink = (serverId: string, path: string, signal?: AbortSignal): Promise<FoldersToLink> =>
   read(`${SERVERS_PATH}/${encodeURIComponent(serverId)}/folders?${new URLSearchParams({ path }).toString()}`, { signal })
+
+export const listServerCopies = (serverId: string, signal?: AbortSignal): Promise<ServerCopies> => read(`${SERVERS_PATH}/${encodeURIComponent(serverId)}/copies`, { signal })
 
 export const listLinkedFolders = (projectId: string, signal?: AbortSignal): Promise<ProjectFolders> =>
   read(`${projectPath(projectId)}/server-folders`, { signal })

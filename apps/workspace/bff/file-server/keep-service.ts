@@ -188,7 +188,7 @@ async function keepHeld(keeping: Keeping, asked: MountPlace<Mounted>, pathKey: s
 
   const sent = await fetchFile(session, place, await maxBytesOf(organizationId, place.below), signal)
   try {
-    await recordServerFileAccess(session, [asLogged(place)], 'download')
+    await recordServerFileAccess(session, [asLogged(place)], 'copy')
     const modifiedAt = new Date(sent.modified)
     if (known?.kept?.sha256 === sent.sha256) {
       await noteSeen(known.kept, modifiedAt)

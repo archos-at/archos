@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useRef, useState, type JSX } from 'react'
-import { ArrowLeft, Check, ChevronRight, Folder } from 'lucide-react'
+import { ArrowLeft, Check, ChevronRight, File, Folder } from 'lucide-react'
 import { listFileServers } from '@/adapters/api/file-server-client'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -20,7 +20,9 @@ import { CLAUSE_JOIN, formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useFoldersToLink } from '../hooks/use-folders-to-link'
 import { useLinkFolder } from '../hooks/use-link-folder'
+import type { LikelyFolder } from '../hooks/use-likely-folder'
 import { useLoaded } from '../hooks/use-loaded'
+import { usePeopleWithAccess } from '../hooks/use-people-with-access'
 import { lastStep, pathSteps } from '../lib/address'
 import { FoldersMissing } from './folders-missing'
 import { WholeFolderDialog } from './whole-folder-dialog'
@@ -34,6 +36,10 @@ export interface LinkFolderDialogProps {
   linked: readonly LinkedFolder[]
   /** The missing folder that the chosen one is. */
   replaces: LinkedFolder | null
+  /** The folder it opens at, to be looked into before it is assigned. */
+  start?: Pick<LikelyFolder, 'server' | 'folder'>
+  /** Who waits for the folder and is told once it is there. */
+  askedBy: readonly string[]
   onLinked: (now: readonly LinkedFolder[]) => void
   onClose: () => void
 }
@@ -41,7 +47,8 @@ export interface LinkFolderDialogProps {
 export function LinkFolderDialog({ projectName, open, onClose, ...rest }: LinkFolderDialogProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { data, problem, reload } = useLoaded('servers', listFileServers)
-  const [picked, setPicked] = useState<string | null>(null)
+  const [picked, setPicked] = useState<string | null>(rest.start?.server.id ?? null)
+  const people = usePeopleWithAccess(rest.projectId)
   const servers = data?.servers ?? []
   const server = servers.find(({ id }) => id === (picked ?? rest.replaces?.serverId)) ?? servers.find(({ connected }) => connected) ?? servers[0]
   return (
@@ -49,7 +56,7 @@ export function LinkFolderDialog({ projectName, open, onClose, ...rest }: LinkFo
       <DialogContent className="grid-rows-[auto_minmax(0,1fr)] sm:h-[min(40rem,calc(100dvh-4rem))]" fullScreenOnMobile data-testid="server-folder-link-dialog">
         <DialogHeader>
           <DialogTitle className="pr-8 leading-snug [overflow-wrap:anywhere]">{rest.replaces ? t('linking.findTitle', { name: rest.replaces.name }) : t('linking.title', { project: projectName })}</DialogTitle>
-          <DialogDescription>{t(rest.replaces ? 'linking.findDescription' : 'linking.description')}</DialogDescription>
+          <DialogDescription>{rest.replaces ? t('linking.findDescription') : people ? t('place.offerOpensTo', { names: people.names }) : t('linking.description')}</DialogDescription>
         </DialogHeader>
         <div className="flex min-h-0 flex-col gap-4">
           {servers.length > 1 && server && (
@@ -73,13 +80,13 @@ export function LinkFolderDialog({ projectName, open, onClose, ...rest }: LinkFo
   )
 }
 
-type FoldersProps = Pick<LinkFolderDialogProps, 'projectId' | 'projectName' | 'linked' | 'replaces' | 'onLinked' | 'onClose'> & { server: FileServerView }
+type FoldersProps = Pick<LinkFolderDialogProps, 'projectId' | 'projectName' | 'linked' | 'replaces' | 'start' | 'askedBy' | 'onLinked' | 'onClose'> & { server: FileServerView }
 
-function Folders({ server, projectId, projectName, linked, replaces, onLinked, onClose }: FoldersProps): JSX.Element {
+function Folders({ server, projectId, projectName, linked, replaces, start, askedBy, onLinked, onClose }: FoldersProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
-  const [trail, setTrail] = useState<readonly string[]>([])
+  const [trail, setTrail] = useState<readonly string[]>(() => (start?.server.id === server.id ? [start.folder.folder] : []))
   const [query, setQuery] = useState('')
-  const linking = useLinkFolder({ id: projectId, name: projectName }, onLinked)
+  const linking = useLinkFolder({ id: projectId, name: projectName }, onLinked, askedBy)
   const { busy } = linking
   const list = useRef<HTMLDivElement>(null)
   const place = trail.at(-1) ?? ''
@@ -91,17 +98,18 @@ function Folders({ server, projectId, projectName, linked, replaces, onLinked, o
     setQuery('')
     list.current?.focus()
   }
-  const link = async (folder: FolderToLink): Promise<void> => {
+  const link = async (folder: Pick<FolderToLink, 'folder' | 'name'>): Promise<void> => {
     const done = await linking.link(server.id, folder, replaces?.serverId === server.id ? replaces.folder : undefined)
     if (done === 'linked') onClose()
     if (done === 'look-inside') goTo([...trail, folder.folder])
   }
+  const isLinkedHere = (folder: string): boolean => linked.some((one) => one.serverId === server.id && one.folder === folder)
   const row = (folder: FolderToLink, first = false): JSX.Element => (
     <FolderRow
       key={folder.folder}
       folder={folder}
       first={first}
-      state={linked.some((one) => one.serverId === server.id && one.folder === folder.folder) ? 'linked' : busy === folder.folder ? 'busy' : 'free'}
+      state={isLinkedHere(folder.folder) ? 'linked' : busy === folder.folder ? 'busy' : 'free'}
       blocked={busy !== null}
       projectId={projectId}
       onOpen={() => goTo([...trail, folder.folder])}
@@ -122,6 +130,7 @@ function Folders({ server, projectId, projectName, linked, replaces, onLinked, o
   const latest = query.trim() === '' ? changedLast(data.groups.flatMap(({ folders }) => folders).filter((folder) => !likely.includes(folder) && folder.linkedTo.length === 0)) : []
   const onTop = new Set([...suggested, ...latest])
   const groups = data.groups.map(({ within, folders }) => ({ within, folders: folders.filter((folder) => !onTop.has(folder) && (!onlySorts(folder) || query.trim() !== '') && matchesEveryWord([folder.name], query)) })).filter(({ folders }) => folders.length > 0)
+  const files = data.files.filter((name) => matchesEveryWord([name], query))
   return (
     <>
       <SearchField className="flex-none" value={query} onChange={setQuery} label={t('linking.search')} placeholder={t('linking.search')} clearLabel={t('matching.clearSearch')} />
@@ -138,7 +147,12 @@ function Folders({ server, projectId, projectName, linked, replaces, onLinked, o
           >
             <ArrowLeft aria-hidden />
           </Button>
-          <p className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{place}</p>
+          <p className="min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">{place}</p>
+          {!isLinkedHere(place) && (
+            <Button type="button" size="sm" variant="secondary" className="shrink-0" loading={busy === place} disabled={busy !== null && busy !== place} onClick={() => void link({ folder: place, name: lastStep(place) })} data-attr="server-folder-link-here" data-testid="server-folder-link-here">
+              {t('linking.linkHere')}
+            </Button>
+          )}
         </div>
       )}
       <div ref={list} tabIndex={-1} className="-mx-1 flex min-h-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto overscroll-contain px-1 outline-none!">
@@ -168,10 +182,25 @@ function Folders({ server, projectId, projectName, linked, replaces, onLinked, o
             <ul>{folders.map((folder) => row(folder))}</ul>
           </section>
         ))}
-        {groups.length === 0 && onTop.size === 0 && (
+        {groups.length === 0 && onTop.size === 0 && files.length === 0 && (
           <p role="status" className="text-muted-foreground py-4 text-sm">
             {t(query.trim() ? 'linking.none' : 'matching.empty.folder')}
           </p>
+        )}
+        {files.length > 0 && (
+          <section aria-label={t('linking.files')} data-testid="server-folder-files">
+            <SectionLabel as="h3" className="px-0">
+              {t('linking.files')}
+            </SectionLabel>
+            <ul className="text-meta text-muted-foreground flex flex-col gap-1 pt-1">
+              {files.map((name) => (
+                <li key={name} className="flex items-start gap-3 [overflow-wrap:anywhere]">
+                  <File className="mt-px size-4 shrink-0" strokeWidth={1.6} aria-hidden />
+                  {name}
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
         <FoldersMissing listed={data} />
       </div>

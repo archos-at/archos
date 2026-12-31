@@ -33,7 +33,7 @@ export const DOCS = {
       'server-entry-folder-open', 'server-entry-file-open', 'server-file-download', 'server-file-keep', 'server-file-keep-newer', 'server-viewer-keep', 'server-origin-take', 'server-origin-ask', 'server-selection-keep', 'server-select-rest', 'copy-run-stop', 'copy-run-rest', 'copy-run-names', 'copy-run-undo',
     ],
     operations: [
-      'server-files-keep', 'server-files-keep-plan', 'server-files-keep-run-start', 'server-files-keep-run-get', 'server-files-keep-runs-get', 'server-files-keep-run-continue', 'server-files-keep-run-stop', 'server-file-save', 'server-file-get', 'server-files-search', 'server-folders-get', 'server-folder-choices', 'server-folder-link', 'server-folder-unlink', 'server-folder-request',
+      'server-files-keep', 'server-files-keep-plan', 'server-files-keep-run-start', 'server-files-keep-run-get', 'server-files-keep-runs-get', 'server-files-keep-run-continue', 'server-files-keep-run-stop', 'server-file-save', 'server-file-get', 'server-files-search', 'server-folders-get', 'server-folder-choices', 'server-copies-get', 'server-folder-link', 'server-folder-unlink', 'server-folder-request',
       'file-servers-get', 'file-server-disconnect', 'file-server-invitation-withdraw',
     ],
     proof: 'bff/agent-api/server-files.spec.ts',

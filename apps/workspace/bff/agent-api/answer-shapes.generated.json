@@ -4414,9 +4414,9 @@
     "}",
     "OpenInvitation = { id: string; expiresAt: string; madeBy: string | null }",
     "FileServerView = {",
-    "  id: string; connected: boolean; connectedAt: string; folders: Folder[]; lastSeenAt: string; links: Link[];",
-    "  name: string; platform: \"linux\" | \"macos\" | \"windows\"; reading: Reading | null; signedOff: boolean;",
-    "  update: ServerUpdate | null; version: string;",
+    "  id: string; connected: boolean; connectedAt: string; connectedBy: string | null; folders: Folder[];",
+    "  lastSeenAt: string; links: Link[]; name: string; platform: \"linux\" | \"macos\" | \"windows\";",
+    "  reading: Reading | null; signedOff: boolean; update: ServerUpdate | null; version: string;",
     "}",
     "Folder = { name: string; problem: string | null; saves: boolean }",
     "Link = { folder: string; missing: boolean; projectId: string; projectName: string }",
@@ -5496,8 +5496,8 @@
     "DownloadLogEntry = {",
     "  id: string; access: \"download\" | \"open\"; documentId: string | null; documentName: string | null;",
     "  folderId: string | null; folderPath: string | null;",
-    "  kind: \"download\" | \"model\" | \"pdf\" | \"preview\" | \"text\" | \"version\"; nameWithheld: boolean;",
-    "  occurredAt: string; ownList: boolean; person: Person | null; projectId: string | null;",
+    "  kind: \"beginning\" | \"copy\" | \"download\" | \"model\" | \"pdf\" | \"preview\" | (2 more values);",
+    "  nameWithheld: boolean; occurredAt: string; ownList: boolean; person: Person | null; projectId: string | null;",
     "  projectName: string | null; projectStatus: \"active\" | \"closed\" | \"paused\" | null;",
     "  scope: \"office_shelf\" | \"personal\" | \"project\" | \"session\"; serverName: string | null;",
     "  serverPath: string | null; userId: string; versionId: string | null;",
@@ -10588,6 +10588,13 @@
     "  role?: \"architect\" | \"author\" | \"authority\" | \"client\" | \"contractor\" | \"engineer\" | (1 more values);",
     "}"
   ],
+  "server-copies-get": [
+    "{ complete: boolean; copies: ServerCopied[] }",
+    "ServerCopied = {",
+    "  copiedAt: string; copiedBy: string | null; documentId: string; name: string; path: string; projectId: string;",
+    "  projectName: string;",
+    "}"
+  ],
   "server-file-save": [
     "{ modified: string | null; name: string; path: string; size: number }"
   ],
@@ -10718,8 +10725,8 @@
   ],
   "server-folder-choices": [
     "{",
-    "  complete: boolean; folders: FolderToLink[]; missing: string[]; path: string; serverId: string;",
-    "  serverName: string;",
+    "  complete: boolean; files: string[]; folders: FolderToLink[]; missing: string[]; path: string;",
+    "  serverId: string; serverName: string;",
     "}",
     "FolderToLink = {",
     "  files: number | null; folder: string; holds: number | null; likely: LikelyProject[];",

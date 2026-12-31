@@ -22,7 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useLocale, useTranslations } from '@/i18n'
 import { organizationCopy } from '@/i18n/namespaces/organization'
-import { DOWNLOAD_LOG_KINDS } from '@/lib/download-log/kinds'
+import { DOWNLOAD_LOG_KINDS, SERVER_LOG_KINDS, type DownloadLogKind } from '@/lib/download-log/kinds'
 import { formatAbsoluteTime } from '@/lib/format'
 
 export interface DownloadLogPerson {
@@ -34,15 +34,21 @@ export interface DownloadLogPerson {
 interface DownloadLogViewProps {
   people: readonly DownloadLogPerson[]
   keptForDays?: number | null
+  /** The office has its own file server, whose files are logged too. */
+  hasServer?: boolean
+  /** What the page's address asks for. */
+  initial?: Partial<DownloadLogFilters>
 }
 
 const ANY = '__any__'
+const folderOf = (path: string): string => path.slice(0, Math.max(path.lastIndexOf('/'), 0))
 
-export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays = null }) => {
+export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays = null, hasServer = false, initial }) => {
   const t = useTranslations(organizationCopy)
   const { locale } = useLocale()
-  const [draft, setDraft] = useState<DownloadLogFilters>(NO_FILTERS)
-  const [applied, setApplied] = useState<DownloadLogFilters>(NO_FILTERS)
+  const [asked] = useState<DownloadLogFilters>(() => ({ ...NO_FILTERS, ...initial }))
+  const [draft, setDraft] = useState(asked)
+  const [applied, setApplied] = useState(asked)
   const [entries, setEntries] = useState<DownloadLogEntry[] | null>(null)
   const [nextCursor, setNextCursor] = useState<string | null>(null)
   const [retentionDays, setRetentionDays] = useState(keptForDays)
@@ -70,8 +76,8 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
   }, [])
 
   useEffect(() => {
-    void load(NO_FILTERS, null)
-  }, [load])
+    void load(asked, null)
+  }, [load, asked])
 
   const apply = (): void => {
     setApplied(draft)
@@ -85,28 +91,29 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
     void load(NO_FILTERS, null)
   }
 
-  const personLabel = (entry: DownloadLogEntry): string =>
-    entry.person ? `${entry.person.name}${entry.person.email ? ` (${entry.person.email})` : ''}` : entry.userId
-
   const placeLabel = (entry: DownloadLogEntry): string => {
     if (entry.scope === 'office_shelf') return t('downloadLog.place.officeShelf')
     if (entry.scope === 'session') return t('downloadLog.place.session')
     const project = entry.projectName ?? t('downloadLog.place.projectGone')
-    if (entry.serverPath) return `${project} · ${entry.serverName}: ${entry.serverPath}`
+    if (entry.serverPath) return `${project} · ${entry.serverName}: ${folderOf(entry.serverPath)}`
     if (!entry.folderId) return `${project} · ${t('downloadLog.place.root')}`
     if (entry.nameWithheld) return `${project} · ${t('downloadLog.place.folderWithheld')}`
     return `${project} · ${entry.folderPath ?? t('downloadLog.place.folderGone')}`
   }
 
+  const kindLabel = (kind: DownloadLogKind, onServer: boolean): string => (onServer && kind === 'text' ? t('downloadLog.serverText') : t(`downloadLog.kinds.${kind}`))
+  const kindsOffered: readonly DownloadLogKind[] = draft.source === 'server' ? SERVER_LOG_KINDS : DOWNLOAD_LOG_KINDS.filter((kind) => hasServer || (kind !== 'copy' && kind !== 'beginning'))
+
   const actionChip = (entry: DownloadLogEntry) => (
-    <Chip variant={entry.access === 'download' ? 'info' : 'muted'} size="sm">
-      {entry.serverPath && entry.kind === 'text' ? t('downloadLog.serverText') : t(`downloadLog.kinds.${entry.kind}`)}
+    <Chip variant={entry.access === 'download' ? 'info' : 'muted'} size="sm" className="whitespace-normal">
+      {kindLabel(entry.kind, Boolean(entry.serverPath))}
     </Chip>
   )
 
   const personName = (entry: DownloadLogEntry) => (
     <>
-      {personLabel(entry)}
+      {entry.person?.name ?? entry.userId}
+      {entry.person?.email && <span className="text-muted-foreground block text-xs font-normal">{entry.person.email}</span>}
       {!entry.person && <span className="text-muted-foreground block text-xs font-normal">{t('downloadLog.unknownPerson')}</span>}
     </>
   )
@@ -149,7 +156,7 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
   return (
     <div className="flex flex-col gap-4" data-testid="download-log">
       <p className="text-muted-foreground max-w-2xl text-pretty text-xs leading-5">
-        {[t('downloadLog.purpose'), retentionDays !== null && t('downloadLog.retention', { days: retentionDays }), entries?.some(({ serverPath }) => serverPath) && t('downloadLog.ofServer'), t('downloadLog.readRecorded')].filter(Boolean).join(' ')}
+        {[t('downloadLog.purpose'), retentionDays !== null && t('downloadLog.retention', { days: retentionDays }), (applied.source === 'server' || entries?.some(({ serverPath }) => serverPath)) && t('downloadLog.ofServer'), t('downloadLog.readRecorded')].filter(Boolean).join(' ')}
       </p>
 
       <form
@@ -200,14 +207,28 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ANY}>{t('downloadLog.filters.allKinds')}</SelectItem>
-              {DOWNLOAD_LOG_KINDS.map((kind) => (
+              {kindsOffered.map((kind) => (
                 <SelectItem key={kind} value={kind}>
-                  {t(`downloadLog.kinds.${kind}`)}
+                  {kindLabel(kind, draft.source === 'server')}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </Field>
+        {hasServer && (
+          <Field>
+            <FieldLabel>{t('downloadLog.filters.source')}</FieldLabel>
+            <Select value={draft.source || ANY} onValueChange={(value) => setDraft({ ...draft, source: value === ANY ? '' : value, kind: '' })}>
+              <SelectTrigger className="w-full" aria-label={t('downloadLog.filters.source')} data-testid="download-log-source">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ANY}>{t('downloadLog.filters.allSources')}</SelectItem>
+                <SelectItem value="server">{t('downloadLog.filters.fromServer')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+        )}
         <Field>
           <FieldLabel htmlFor="download-log-from">{t('downloadLog.filters.from')}</FieldLabel>
           <Input
@@ -257,7 +278,7 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
         <EmptyState
           icon={ScrollText}
           title={t('downloadLog.empty')}
-          description={t('downloadLog.emptyHint')}
+          description={t(applied.source === 'server' ? 'downloadLog.emptyHintServer' : 'downloadLog.emptyHint')}
           data-testid="download-log-empty"
           className="animate-arrive"
         />
@@ -277,20 +298,20 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays 
             ))}
           </ItemList>
 
-          <Table className="animate-arrive max-sm:hidden">
+          <Table className="animate-arrive table-fixed [overflow-wrap:anywhere] max-sm:hidden">
             <TableHeader>
               <TableRow>
-                <TableHead>{t('downloadLog.columns.when')}</TableHead>
-                <TableHead>{t('downloadLog.columns.person')}</TableHead>
-                <TableHead>{t('downloadLog.columns.action')}</TableHead>
-                <TableHead>{t('downloadLog.columns.document')}</TableHead>
+                <TableHead className="w-[14%]">{t('downloadLog.columns.when')}</TableHead>
+                <TableHead className="w-[21%]">{t('downloadLog.columns.person')}</TableHead>
+                <TableHead className="w-[21%]">{t('downloadLog.columns.action')}</TableHead>
+                <TableHead className="w-[21%]">{t('downloadLog.columns.document')}</TableHead>
                 <TableHead>{t('downloadLog.columns.place')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {entries.map((entry) => (
                 <TableRow key={entry.id}>
-                  <TableCell className="whitespace-nowrap">{occurred(entry)}</TableCell>
+                  <TableCell>{occurred(entry)}</TableCell>
                   <TableCell className="font-medium">{personName(entry)}</TableCell>
                   <TableCell>{actionChip(entry)}</TableCell>
                   <TableCell>{documentName(entry)}</TableCell>

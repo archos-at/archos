@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 
 const api = vi.hoisted(() => ({
   listFileServers: vi.fn(),
+  listServerCopies: vi.fn(),
   createServerCode: vi.fn(),
   disconnectFileServer: vi.fn(),
   removeFileServer: vi.fn(),
@@ -31,7 +32,7 @@ import { toast } from 'sonner'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import type { FolderLink } from '@/lib/file-server/folder-links'
 import type { FileServersView } from '@/lib/file-server/wire'
-import { ago, ARCHIVE_FOLDERS, folderToLink, MANY_FOLDERS, openInvitation, PROJECT_FOLDERS, PROJECTS, serverFixture, serversFixture, SHARED_FOLDERS, updateFixture } from '../fixtures'
+import { ago, ARCHIVE_FOLDERS, folderToLink, MANY_FOLDERS, openInvitation, PROJECT_FOLDERS, PROJECTS, serverCopied, serverFixture, serversFixture, SHARED_FOLDERS, updateFixture } from '../fixtures'
 import { OfficeFileServers } from './office-file-servers'
 
 const linked = { folder: PROJECT_FOLDERS[0].folder, projectId: PROJECTS[0].id, projectName: PROJECTS[0].name, missing: false }
@@ -56,12 +57,40 @@ beforeEach(() => {
   api.unlinkServerFolder.mockResolvedValue({ folders: [] })
   api.disconnectFileServer.mockResolvedValue(undefined)
   api.removeFileServer.mockResolvedValue(undefined)
+  api.listServerCopies.mockResolvedValue({ copies: [], complete: true })
   api.withdrawInvitation.mockResolvedValue(undefined)
   api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
-    Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? PROJECT_FOLDERS : path === 'Archiv' ? ARCHIVE_FOLDERS : [] })
+    Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], files: [], complete: true, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? PROJECT_FOLDERS : path === 'Archiv' ? ARCHIVE_FOLDERS : [] })
   )
 })
 afterEach(() => vi.useRealTimers())
+
+describe('what left the server', () => {
+  it('names who connected it, every copy with who made it, and leads to who opened what', async () => {
+    api.listServerCopies.mockResolvedValue({ copies: [serverCopied(), serverCopied({ documentId: 'doc-2', name: 'Lageplan.pdf', copiedBy: null })], complete: true })
+    show(serversFixture(serverFixture()))
+    expect(screen.getByTestId('file-server-connected-by')).toHaveTextContent('Connected by Anna Berger')
+    await userEvent.click(await screen.findByRole('button', { name: '2 files from this server lie in projects as copies' }))
+    const [first, second] = screen.getAllByTestId('file-server-copy')
+    expect(first).toHaveTextContent(/Wohnhaus Lindengasse.*copied by Anna Berger.*From the server: Projekte\/2024_017 Lindengasse\/Gutachten/)
+    expect(within(first).getByRole('link', { name: 'Brandschutzkonzept.pdf' })).toHaveAttribute('href', expect.stringContaining('/app/projects/lindengasse/files'))
+    expect(second).not.toHaveTextContent('copied by')
+    expect(screen.getByTestId('file-server-log')).toHaveAttribute('href', '/app/organization/download-log?source=server')
+  })
+
+  it('says that nothing was copied', async () => {
+    show(serversFixture(serverFixture()))
+    expect(await screen.findByText('The projects you may open hold no copy from this server.')).toBeVisible()
+  })
+
+  it('offers to ask again when the copies could not be loaded', async () => {
+    api.listServerCopies.mockRejectedValueOnce(new Error('down')).mockResolvedValue({ copies: [serverCopied()], complete: true })
+    show(serversFixture(serverFixture()))
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    expect(await screen.findByTestId('file-server-copies-show')).toHaveTextContent('1 file from this server')
+    expect(screen.queryByText(/hold no copy/)).toBeNull()
+  })
+})
 
 describe('before a server is connected', () => {
   it('offers one thing to do, and makes no code until somebody wants to connect', async () => {
@@ -262,7 +291,7 @@ describe('a connected server', () => {
 
   it('says once it is read through how many files are found by name only', () => {
     show(serversFixture(serverFixture({ reading: { files: 48_210, read: 48_210, withoutText: 2_204, waiting: 0 } })))
-    expect(screen.getByTestId('file-server-reading')).toHaveTextContent('all 48,210 files read')
+    expect(screen.getByTestId('file-server-reading')).toHaveTextContent('all 48,210 files can be searched and stay on the server')
     expect(screen.getByTestId('file-server-scans')).toHaveTextContent('2,204 files have no readable text')
     expect(screen.getByTestId('file-server')).not.toHaveTextContent('You need not wait.')
   })
@@ -428,7 +457,7 @@ describe('matching folders and projects', () => {
   it('lists the projects of a year with their way, and the year itself only for who searches it', async () => {
     const year = folderToLink('Projekte/2024', { holds: 2 })
     api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
-      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? SHARED_FOLDERS.slice(0, 1) : [year, folderToLink('Projekte/2024/017 Haus Kogler'), folderToLink('Projekte/2024/018 Zubau')] })
+      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], files: [], complete: true, folders: path === '' ? SHARED_FOLDERS.slice(0, 1) : [year, folderToLink('Projekte/2024/017 Haus Kogler'), folderToLink('Projekte/2024/018 Zubau')] })
     )
     show(serversFixture(serverFixture({ folders: [{ name: 'Projekte', saves: true, problem: null }] })))
     expect(await screen.findByText('017 Haus Kogler')).toBeVisible()
@@ -446,7 +475,7 @@ describe('matching folders and projects', () => {
     const held = { folders: 34, files: 41_020, names: ['2024-07 Lindengasse', '2025-02 Schulzubau', '2023-11 Dachausbau', '2019-01 Altbau'] }
     beforeEach(() => {
       api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
-        Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? [folderToLink('Büro')] : path === 'Büro' ? [whole, folderToLink('Büro/Vorlagen')] : [folderToLink('Büro/Projekte/2024-07 Lindengasse')] })
+        Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], files: [], complete: true, folders: path === '' ? [folderToLink('Büro')] : path === 'Büro' ? [whole, folderToLink('Büro/Vorlagen')] : [folderToLink('Büro/Projekte/2024-07 Lindengasse')] })
       )
       api.linkServerFolders.mockImplementation((_server: string, links: FolderLink[]) =>
         Promise.resolve({ linked: links.filter(({ confirmed }) => confirmed), failed: links.filter(({ confirmed }) => !confirmed).map((one) => ({ ...one, reason: 'holds_projects', held })) })
@@ -541,7 +570,7 @@ describe('matching folders and projects', () => {
   it('makes a project of the folder’s name when nobody has one for it, once, and links it', async () => {
     projects.listProjects.mockResolvedValue([])
     api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
-      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? SHARED_FOLDERS.slice(0, 1) : [folderToLink('Projekte/2026_002 Musikschule'), folderToLink('Projekte/2026_004 EFH Hofer')] })
+      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], files: [], complete: true, folders: path === '' ? SHARED_FOLDERS.slice(0, 1) : [folderToLink('Projekte/2026_002 Musikschule'), folderToLink('Projekte/2026_004 EFH Hofer')] })
     )
     api.linkServerFolders.mockRejectedValueOnce(new Error('down'))
     show(serversFixture(serverFixture()))
@@ -594,7 +623,7 @@ describe('matching folders and projects', () => {
 
   it('makes projects folder by folder, only of what was worked on lately, and deletes the new ones when that is taken back', async () => {
     api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
-      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], complete: true, folders: path === '' ? SHARED_FOLDERS.slice(0, 1) : MANY_FOLDERS })
+      Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], files: [], complete: true, folders: path === '' ? SHARED_FOLDERS.slice(0, 1) : MANY_FOLDERS })
     )
     show(serversFixture(serverFixture()))
     expect(await screen.findByText(/^9 folders were worked on in the last three months/)).toBeVisible()

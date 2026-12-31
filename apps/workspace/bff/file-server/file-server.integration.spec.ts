@@ -688,11 +688,24 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
     })
   })
 
+  describe('what was copied from a server', () => {
+    it('is named to an administrator with who copied it and where it lay, and to nobody else', async () => {
+      const { serverId } = await linked()
+      expect(await connection.copiesOfServer(ADMIN, serverId)).toEqual({ copies: [], complete: true })
+      const [{ documentId }] = await keep(ANNA, SECTION)
+      const { copies } = await connection.copiesOfServer(ADMIN, serverId)
+      expect(copies).toMatchObject([{ documentId, name: 'S-101_D.pdf', projectId, projectName: 'Lindengasse 12', path: `${LINDENGASSE}/Pläne/S-101_D.pdf`, copiedBy: 'Anna Huber' }])
+      expect((await refusalOf(connection.copiesOfServer(ANNA, serverId))).status).toBe(403)
+      expect((await connection.listFileServers(ADMIN)).servers[0].connectedBy).toBe('Paula Berger')
+    })
+  })
+
   describe('linking', () => {
     it('shows the folders with their likely project and what they are linked to', async () => {
       const { program, serverId } = await connected()
       program.write('Projekte/2019_004 Seestadt/a.pdf', 'x')
-      expect(await connection.browseForLinking(ADMIN, serverId)).toMatchObject({ path: '', folders: [{ folder: 'Projekte' }], complete: true })
+      expect(await connection.browseForLinking(ADMIN, serverId)).toMatchObject({ path: '', folders: [{ folder: 'Projekte' }], files: [], complete: true })
+      expect(await connection.browseForLinking(ADMIN, serverId, LINDENGASSE)).toMatchObject({ files: ['Protokoll 14.pdf'] })
       await connection.linkFolder(ADMIN, projectId, { serverId, folder: LINDENGASSE })
       const { folders } = await connection.browseForLinking(ADMIN, serverId, 'Projekte')
       expect(folders).toMatchObject([
@@ -1189,9 +1202,28 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       await new Response((await service.readServerFile(ANNA, projectId, SECTION)).stream).text()
       await new Response((await service.readServerFile(ANNA, projectId, SECTION, undefined, 'pdf')).stream).text()
       await keep(ANNA, SECTION)
-      expect(await logged()).toEqual([row('text', 'Pläne/S-101_D.pdf'), row('text', 'Protokoll 14.pdf'), row('preview', 'Pläne/S-101_D.pdf'), row('download', 'Pläne/S-101_D.pdf'), row('pdf', 'Pläne/S-101_D.pdf'), row('download', 'Pläne/S-101_D.pdf')])
+      expect(await logged()).toEqual([row('text', 'Pläne/S-101_D.pdf'), row('text', 'Protokoll 14.pdf'), row('text', 'Pläne/S-101_D.pdf'), row('download', 'Pläne/S-101_D.pdf'), row('pdf', 'Pläne/S-101_D.pdf'), row('copy', 'Pläne/S-101_D.pdf')])
       const { listAccessLog } = await import('@/lib/download-log/repository')
       expect(await listAccessLog({ organizationId: ORG, userId: ANNA.userId, documentName: 'Protokoll 14' }, null, 5)).toMatchObject([{ documentId: null, serverName: 'SRV-BUERO', serverPath: `${LINDENGASSE}/Protokoll 14.pdf`, projectName: 'Lindengasse 12' }])
+    })
+
+    it('does not say that a file was read for an answer when a person opened it, or a page showed how it begins', async () => {
+      await linked()
+      const read = { how: 'read' as const, path: SECTION }
+      await service.browseServer(ANNA, projectId, read, undefined, undefined, 'person')
+      await service.browseServer(ANNA, projectId, read, undefined, undefined, 'page')
+      expect(await logged()).toEqual([row('pdf', 'Pläne/S-101_D.pdf'), row('beginning', 'Pläne/S-101_D.pdf')])
+    })
+
+    it('shows only files of the server when asked for those', async () => {
+      await linked()
+      await service.browseServer(ANNA, projectId, { how: 'read', path: SECTION })
+      await execute(sql`INSERT INTO document_access_log (organization_id, user_id, kind, scope, project_id, document_id, document_name) VALUES (${ORG}, ${ANNA.userId}, 'download', 'project', ${projectId}, gen_random_uuid(), 'Vertrag.pdf')`)
+      const { listAccessLog } = await import('@/lib/download-log/repository')
+      const paths = async (more: { onServer?: true }) => (await listAccessLog({ organizationId: ORG, userId: ANNA.userId, ...more }, null, 50)).map(({ serverPath }) => serverPath)
+      expect(await paths({})).toContain(null)
+      expect(await paths({ onServer: true })).toContain(`${LINDENGASSE}/Pläne/S-101_D.pdf`)
+      expect(await paths({ onServer: true })).not.toContain(null)
     })
 
     it('names the files whose lines a search quotes', async () => {

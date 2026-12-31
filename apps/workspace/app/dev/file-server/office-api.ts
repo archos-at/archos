@@ -1,4 +1,4 @@
-import { ago, INVITATION, ARCHIVE_FOLDERS, copyRun, folderToLink, linkedFolder, listing, MANY_FOLDERS, openInvitation, PLANS_PARTLY_FILED, PROJECT_FOLDERS, PROJECT_TOP, PROJECTS, serverFixture, serversFixture, SHARED_FOLDERS, updateFixture } from '@/features/file-server/fixtures'
+import { ago, INVITATION, ARCHIVE_FOLDERS, copyRun, folderToLink, linkedFolder, listing, MANY_FOLDERS, openInvitation, PLANS_PARTLY_FILED, PROJECT_FOLDERS, PROJECT_TOP, PROJECTS, serverCopied, serverFixture, serversFixture, SHARED_FOLDERS, updateFixture } from '@/features/file-server/fixtures'
 import { namedLike } from '@/features/file-server/lib/named-like'
 import type { KeepPlan, KeepRunView, StartKeepRun } from '@/lib/file-server/keep-runs/types'
 import type { FolderLink, LinkedAtOnce } from '@/lib/file-server/folder-links'
@@ -127,7 +127,7 @@ function toLink(serverId: string, path: string): Response {
   const folders = (isBusyOffice(office.state) && path === 'Projekte' ? MANY_FOLDERS : (HELD.get(path) ?? inside(path)))
     .filter((folder) => path !== '' || names.has(folder.name))
     .map((folder) => (office.state === 'no-projects' ? { ...folder, likely: [] } : folder))
-  return json({ serverId, serverName: server.name, path, missing: [], complete: true, folders })
+  return json({ serverId, serverName: server.name, path, missing: [], files: path.endsWith('Lindengasse') ? PROJECT_TOP.filter(({ kind }) => kind === 'file').map((one) => one.path.split('/').at(-1) ?? '') : [], complete: true, folders })
 }
 
 const cannotBeLinked = (folder: string): boolean => office.state === 'link-error' && folder.includes('Mühlgasse')
@@ -250,7 +250,7 @@ function aCopy(id: string, act: string | undefined, method: string, after: numbe
 const HEAVY: KeepPlan = { files: 592, bytes: 3_400_000_000, alreadyThere: 12, notTaken: 2, unopened: 0, complete: true, most: 5000 }
 const stayed = (name: string): KeptFile => ({ path: `${OLD_PLANS}/${name}`, name, status: 'failed', documentId: null, problem: 'file_type' })
 const COPY = /^\/api\/projects\/[^/]+\/server-files\/keep-runs(?:\/([^/]+)(?:\/(stop|continue))?)?$/
-const SERVERS = /^\/api\/organization\/file-servers(?:\/([^/]+)(?:\/(folders|links))?)?$/
+const SERVERS = /^\/api\/organization\/file-servers(?:\/([^/]+)(?:\/(folders|links|copies))?)?$/
 const INVITATION_OF_OFFICE = /^\/api\/organization\/file-servers\/invitations\/([^/]+)$/
 const OF_PROJECT = /^\/api\/projects\/([^/]+)\/server-(folders|folders\/request|files\/browse|files\/keep|files\/destination|files\/newer|files\/content)$/
 
@@ -278,6 +278,7 @@ export function answer({ pathname, searchParams }: URL, method: string, body: un
   const [asked, serverId, about] = SERVERS.exec(pathname) ?? []
   if (asked && !serverId) return servers(method, (body as { asLink?: boolean } | null)?.asLink)
   if (asked && about === 'links') return linkMany(serverId, (body as { links: FolderLink[] }).links)
+  if (asked && about === 'copies') return json({ copies: [serverCopied(), serverCopied({ documentId: 'doc-2', name: 'Lageplan_Index_C.pdf', path: 'Projekte/2024_017 Lindengasse/Pläne/Lageplan_Index_C.pdf', copiedBy: 'Clara Hofer', copiedAt: ago(20) })], complete: true })
   if (asked && about) return toLink(serverId, searchParams.get('path') ?? '')
   if (asked) {
     const { servers: all } = office.office

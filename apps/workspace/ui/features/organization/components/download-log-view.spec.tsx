@@ -71,7 +71,7 @@ describe('DownloadLogView', () => {
     stubApi(() => page([entry(1, { documentId: null, folderId: null, folderPath: null, serverName: 'SRV-BUERO', serverPath: 'Projekte/2024_017/Plan 1.pdf' })]))
     render(<DownloadLogView people={PEOPLE} />)
 
-    const where = 'Wohnbau Nord · SRV-BUERO: Projekte/2024_017/Plan 1.pdf'
+    const where = 'Wohnbau Nord · SRV-BUERO: Projekte/2024_017'
     expect(within(await screen.findByRole('table')).getByText(where)).toBeInTheDocument()
     expect(within(screen.getByTestId('download-log-cards')).getByText(where)).toBeInTheDocument()
   })
@@ -90,7 +90,7 @@ describe('DownloadLogView', () => {
     const rows = await screen.findAllByRole('row')
     expect(rows).toHaveLength(5)
     const second = rows[2]
-    expect(within(second).getByText('Anna Weber (anna@buero.at)')).toBeInTheDocument()
+    expect(within(second).getByText('anna@buero.at').parentElement).toHaveTextContent('Anna Weberanna@buero.at')
     expect(within(second).getByText('Opened in the viewer')).toBeInTheDocument()
     expect(within(second).getByText('Vertrag.pdf')).toBeInTheDocument()
     expect(within(second).getByText(/Wohnbau Nord · Personal/)).toBeInTheDocument()
@@ -124,7 +124,7 @@ describe('DownloadLogView', () => {
     const cards = within(await screen.findByTestId('download-log-cards'))
     const [first, second] = cards.getAllByRole('listitem')
     expect(within(first).getByText('Plan 1.pdf')).toBeInTheDocument()
-    expect(within(first).getByText('Anna Weber (anna@buero.at)')).toBeInTheDocument()
+    expect(within(first).getByText('anna@buero.at')).toBeInTheDocument()
     expect(within(first).getByText('Download')).toBeInTheDocument()
     expect(within(first).getByText(/Wohnbau Nord · Pläne/)).toBeInTheDocument()
     expect(within(first).getByText('Own access list')).toBeInTheDocument()
@@ -148,6 +148,23 @@ describe('DownloadLogView', () => {
     expect(lastUrl()).toContain('from=2026-09-01')
     expect(lastUrl()).toContain('to=2026-09-30')
     expect(lastUrl()).not.toContain('cursor')
+  })
+
+  it('opens on what the address asks for, and names what happened to a file on the server', async () => {
+    stubApi(() => page([entry(1, { kind: 'text', documentId: null, serverName: 'SRV-BUERO', serverPath: 'Projekte/Plan.pdf' }), entry(2, { kind: 'copy', documentId: null, serverName: 'SRV-BUERO', serverPath: 'Projekte/Lage.pdf' })]))
+    render(<DownloadLogView people={PEOPLE} hasServer initial={{ source: 'server' }} />)
+    const table = within(await screen.findByRole('table'))
+    expect(lastUrl()).toContain('source=server')
+    expect(screen.getByTestId('download-log-source')).toHaveTextContent('Office server only')
+    expect(table.getByText('Read for an answer')).toBeInTheDocument()
+    expect(table.getByText('Copied into the project')).toBeInTheDocument()
+  })
+
+  it('offers no server to an office without one', async () => {
+    stubApi(() => page([]))
+    render(<DownloadLogView people={PEOPLE} />)
+    await screen.findByTestId('download-log-empty')
+    expect(screen.queryByTestId('download-log-source')).toBeNull()
   })
 
   it('pages: older entries are appended, with the cursor the server gave', async () => {

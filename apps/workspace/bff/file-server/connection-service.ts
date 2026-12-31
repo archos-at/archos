@@ -12,6 +12,7 @@ import { resolvePeople } from '@/lib/sharing/directory'
 import { inPool } from '@/lib/utils/in-pool'
 import { ask } from './ask'
 import { openCallsOf } from './call-repository'
+import { copiesInSight } from './copies'
 import { CODE_LIFETIME_MS, codeHashOf, LINK_LIFETIME_MS, mintCode } from './credential'
 import { folderGone, holdsProjects, onlyAdministrators, reasonOf } from './errors'
 import type { FolderLink, LinkedAtOnce } from './folder-links'
@@ -27,7 +28,7 @@ import { currentOffer, latestVersion, openInstaller, withCodeInName } from './re
 import { deleteLinkToConnect, deleteServer, findServer, insertCode, isConnected, listServers, openLinks, signOff } from './server-repository'
 import { serverUpdate } from './server-update'
 import { outageOver } from './standing-notices'
-import { FILE_SERVER_LIMITS, fileServerParams, HOLDS_PROJECTS, invitationParams, type CodeRequest, type FileServerCode, type FileServersView, type FileServerView, type FoldersToLink, type LinkedFolder, type LinkFolderRequest, type LinkRequest, type OpenInvitation } from './wire'
+import { FILE_SERVER_LIMITS, fileServerParams, HOLDS_PROJECTS, invitationParams, type CodeRequest, type FileServerCode, type FileServersView, type FileServerView, type FoldersToLink, type LinkedFolder, type LinkFolderRequest, type LinkRequest, type OpenInvitation, type ServerCopies } from './wire'
 
 const ASKED_AT_ONCE = 6
 
@@ -54,8 +55,8 @@ async function linksInSight(session: AuthorizedSession): Promise<OfficeLink[]> {
   return links.filter(({ project }) => open.has(project.id))
 }
 
-function serverView(server: FileServer, links: readonly OfficeLink[], latest: string | null, now: Date): FileServerView {
-  const { id, name, platform, version, connectedAt, lastSeenAt, folders, reading, reportedUpdate } = server
+function serverView(server: FileServer, links: readonly OfficeLink[], latest: string | null, people: Awaited<ReturnType<typeof resolvePeople>>, now: Date): FileServerView {
+  const { id, name, platform, version, connectedAt, connectedBy, lastSeenAt, folders, reading, reportedUpdate } = server
   const connected = isConnected(server, now)
   return {
     id,
@@ -65,6 +66,7 @@ function serverView(server: FileServer, links: readonly OfficeLink[], latest: st
     connected,
     signedOff: server.credentialSelector === null,
     connectedAt: connectedAt.toISOString(),
+    connectedBy: people.get(connectedBy)?.name ?? null,
     lastSeenAt: lastSeenAt.toISOString(),
     folders,
     reading,
@@ -94,7 +96,8 @@ async function openInvitations({ organizationId }: AuthorizedSession, now: Date)
 export async function listFileServers(session: AuthorizedSession, now = new Date()): Promise<FileServersView> {
   requireAdministrator(session)
   const [servers, links, offer, latest, invitations] = await Promise.all([listServers(session.organizationId), linksInSight(session), currentOffer(), latestVersion(), openInvitations(session, now)])
-  return { servers: servers.map((server) => serverView(server, links, latest, now)), ...offer, invitations }
+  const people = await resolvePeople(session.organizationId, servers.map(({ connectedBy }) => connectedBy))
+  return { servers: servers.map((server) => serverView(server, links, latest, people, now)), ...offer, invitations }
 }
 
 async function invitationChanged({ organizationId, userId, email }: AuthorizedSession, action: 'file_server.invitation_made' | 'file_server.invitation_withdrawn', targetId: string, request?: Request): Promise<void> {
@@ -156,18 +159,23 @@ export async function removeFileServer(session: AuthorizedSession, serverId: str
   await cutOff(session, server, waiting, 'file_server.removed', request)
 }
 
+export async function copiesOfServer(session: AuthorizedSession, serverId: string): Promise<ServerCopies> {
+  requireAdministrator(session)
+  return copiesInSight(session, await requireServerOf(session, serverId))
+}
+
 export async function browseForLinking(session: AuthorizedSession, serverId: string, path = '', signal?: AbortSignal): Promise<FoldersToLink> {
   requireAdministrator(session)
   const server = await requireServerOf(session, serverId)
   const sight = await sightOf(session)
   const about = { serverId, serverName: server.name }
-  if (path === '') return { ...about, path: '', folders: server.folders.map(({ name }) => folderToLink(serverId, name, {}, sight)), missing: [], complete: true }
+  if (path === '') return { ...about, path: '', folders: server.folders.map(({ name }) => folderToLink(serverId, name, {}, sight)), files: [], missing: [], complete: true }
   const { folder } = placeOnServer(server, path)
   const listing = listingOf(session, server, sight, signal)
-  const { folders, unopened, complete } = await foldersIn(listing, folder)
+  const { folders, files, unopened, complete } = await foldersIn(listing, folder)
   const listed = new Set(folders.map(({ name }) => name))
   const missing = unopened.filter((path) => stepsOf(path, server.platform)?.length === 1 && !listed.has(path))
-  return { ...about, path: folder, folders: liesInOneProject(folder) ? folders : await withSortedOut(listing, folders), missing, complete }
+  return { ...about, path: folder, folders: liesInOneProject(folder) ? folders : await withSortedOut(listing, folders), files, missing, complete }
 }
 
 async function sightOf(session: AuthorizedSession): Promise<Sight> {

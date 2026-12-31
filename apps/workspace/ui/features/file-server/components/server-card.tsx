@@ -15,6 +15,7 @@ import { minutesLeft, readingPercent, readingStage, type ReadingSeen } from '../
 import { AskIt } from './ask-it'
 import { DisconnectDialog } from './disconnect-dialog'
 import { RemoveServerDialog } from './remove-server-dialog'
+import { ServerCopies } from './server-copies'
 import { UpdateLine } from './update-line'
 import { WhatIsKept } from './what-is-kept'
 
@@ -32,6 +33,7 @@ export function ServerCard({ server, onConnect, onDisconnected, onRemoved }: Ser
   const [asking, setAsking] = useState<'disconnect' | 'remove' | null>(null)
   const close = (): void => setAsking(null)
   const { name, connected, signedOff, folders, reading } = server
+  const connectedWhen = formatMomentNamingToday(server.connectedAt, locale)
   const going = connected && reading !== null && readingStage(reading) === 'going'
   return (
     <Card className="relative gap-0 py-4" data-testid="file-server" data-server-id={server.id}>
@@ -46,6 +48,9 @@ export function ServerCard({ server, onConnect, onDisconnected, onRemoved }: Ser
               <span className={cn('size-2 rounded-full', connected ? 'bg-success' : 'bg-warning')} aria-hidden />
               {connected ? t('server.live') : t(signedOff ? 'server.signedOff' : 'server.away', { since: formatMomentNamingToday(server.lastSeenAt, locale) })}
             </span>
+          </p>
+          <p className="text-meta text-muted-foreground text-pretty" data-testid="file-server-connected-by">
+            {server.connectedBy ? t('server.connectedBy', { name: server.connectedBy, when: connectedWhen }) : t('server.connectedAt', { when: connectedWhen })}
           </p>
           {connected ? (
             <>
@@ -86,7 +91,8 @@ export function ServerCard({ server, onConnect, onDisconnected, onRemoved }: Ser
               <p className="text-meta text-muted-foreground text-pretty">{t('server.readingHere')}</p>
             </>
           )}
-          <WhatIsKept className="mt-1" />
+          <ServerCopies serverId={server.id} />
+          <WhatIsKept />
         </div>
         <Button type="button" variant="ghost" size="sm" className="text-muted-foreground absolute top-2.5 right-2.5 max-sm:top-1" onClick={() => setAsking(signedOff ? 'remove' : 'disconnect')} aria-label={t(signedOff ? 'server.removeNamed' : 'server.disconnectNamed', { name })} data-attr="file-server-disconnect" data-testid="file-server-disconnect">
           {t(signedOff ? 'server.remove' : 'server.disconnect')}

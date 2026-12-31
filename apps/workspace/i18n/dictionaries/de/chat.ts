@@ -1632,6 +1632,7 @@ export const chat: typeof en.chat = {
         serverFilesKeep: { doing: 'Kopiert Dateien vom Büroserver ins Projekt', done: 'Dateien vom Büroserver ins Projekt kopiert', name: 'Dateien vom Büroserver ins Projekt kopieren' },
         serverCopyStop: { doing: 'Stoppt das Kopieren vom Büroserver', done: 'Kopieren vom Büroserver gestoppt', name: 'Kopieren vom Büroserver stoppen' },
         serverFilesSearch: { doing: 'Sucht Dateien auf dem Büroserver', done: 'Dateien auf dem Büroserver gesucht', name: 'Dateien auf dem Büroserver suchen' },
+        serverCopiesRead: { doing: 'Sucht die Kopien vom Büroserver', done: 'Kopien vom Büroserver aufgelistet', name: 'Kopien vom Büroserver auflisten' },
         serverFoldersRead: { doing: 'Liest die Ordner auf dem Büroserver', done: 'Ordner auf dem Büroserver gelesen', name: 'Ordner auf dem Büroserver lesen' },
         serverFolderLink: { doing: 'Ordnet dem Projekt einen Ordner vom Büroserver zu', done: 'Ordner vom Büroserver dem Projekt zugeordnet', name: 'Ordner vom Büroserver dem Projekt zuordnen' },
         serverFolderRequest: { doing: 'Bittet die Administration um den Serverordner', done: 'Administration um den Serverordner gebeten', name: 'Administration um den Serverordner bitten' },
