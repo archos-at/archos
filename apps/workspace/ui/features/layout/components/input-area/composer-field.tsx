@@ -1,3 +1,4 @@
+import { useChatStarted } from '../../hooks/use-chat-started'
 import { X } from 'lucide-react'
 import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -38,6 +39,7 @@ function comboboxAttributes(controller: InputAreaController) {
 export function ComposerField({ controller, resting = false }: { controller: InputAreaController; resting?: boolean }) {
   const enterSends = !useMediaQuery(TOUCH_ONLY_QUERY)
   const phone = useMediaQuery(PHONE_QUERY)
+  const chatStarted = useChatStarted()
   return (
     <>
       <Textarea
@@ -57,7 +59,7 @@ export function ComposerField({ controller, resting = false }: { controller: Inp
         onPaste={controller.handlePaste}
         onSelect={controller.rememberDictationCaret}
         onBlur={controller.rememberDictationCaret}
-        placeholder={resting && phone ? controller.placeholders.resting : controller.placeholders.open}
+        placeholder={resting && phone && chatStarted ? controller.placeholders.resting : controller.placeholders.open}
         disabled={controller.fieldLocked}
         aria-describedby={controller.typingAhead ? controller.typeAheadHintId : undefined}
         rows={1}

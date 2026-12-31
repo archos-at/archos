@@ -3,15 +3,14 @@
 import { useCallback, useEffect, useState, type RefObject } from 'react'
 
 export interface ComposerContents {
-  chatStarted: boolean
   message: string
   holdsMaterial: boolean
   saysSomething: boolean
 }
 
-/** An empty composer under a running chat has nothing to show: a phone gives its height to the answer. */
-export const composerMayRest = ({ chatStarted, message, holdsMaterial, saysSomething }: ComposerContents): boolean =>
-  chatStarted && message === '' && !holdsMaterial && !saysSomething
+/** An empty composer has nothing to show: a phone gives its height to what stands above it. */
+export const composerMayRest = ({ message, holdsMaterial, saysSomething }: ComposerContents): boolean =>
+  message === '' && !holdsMaterial && !saysSomething
 
 export function useComposerRest(
   cardRef: RefObject<HTMLElement | null>,
