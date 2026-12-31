@@ -17,12 +17,10 @@ const PREVIEW_COUNT = 3
 
 export function UpcomingRuns({
   cron,
-  dueAt = null,
   timezone,
   locale,
 }: {
   cron: string | null
-  dueAt?: Date | null
   timezone: string
   locale: string
 }): JSX.Element {
@@ -30,10 +28,6 @@ export function UpcomingRuns({
   const [upcoming, setUpcoming] = useState<Date[] | null>(null)
 
   useEffect(() => {
-    if (dueAt) {
-      setUpcoming([dueAt])
-      return
-    }
     if (!cron) {
       setUpcoming([])
       return
@@ -49,7 +43,7 @@ export function UpcomingRuns({
       cancelled = true
       clearTimeout(timer)
     }
-  }, [cron, dueAt, timezone])
+  }, [cron, timezone])
 
   const bodyRef = useRef<HTMLDivElement>(null)
   const bodyKey =

@@ -446,6 +446,23 @@ describe('the task board and the page of a task', () => {
     expect(screen.getAllByTestId('task-board-row').map((entry) => entry.dataset.taskId)).toEqual(['job-2', 'job-1'])
   })
 
+  const pickDelete = async () => {
+    fireEvent.keyDown(screen.getByTestId('task-page-more'), { key: 'Enter' })
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('task-page-delete'))
+    })
+  }
+
+  test('starting stands first on the page, and deleting waits in the menu', async () => {
+    renderPanel()
+    await settle()
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('task-board-row'))
+    })
+    expect(within(screen.getByTestId('task-header')).getAllByRole('button')[0]).toBe(screen.getByTestId('task-page-run'))
+    expect(screen.queryByTestId('task-page-delete')).not.toBeInTheDocument()
+  })
+
   test('deleting takes the row away at once and is only sent when nobody undoes it', async () => {
     const client = await import('@/adapters/api/jobs-client')
     const deleted = vi.spyOn(client, 'deleteJob').mockResolvedValue(undefined)
@@ -454,7 +471,7 @@ describe('the task board and the page of a task', () => {
       await act(async () => {
         fireEvent.click(screen.getByTestId('task-board-row'))
       })
-      fireEvent.click(screen.getByTestId('task-page-delete'))
+      await pickDelete()
       await act(async () => {
         fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
       })
@@ -484,7 +501,7 @@ describe('the task board and the page of a task', () => {
     await act(async () => {
       fireEvent.click(screen.getByTestId('task-board-row'))
     })
-    fireEvent.click(screen.getByTestId('task-page-delete'))
+    await pickDelete()
     await act(async () => {
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
     })

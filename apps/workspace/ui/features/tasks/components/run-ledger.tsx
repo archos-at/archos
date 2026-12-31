@@ -13,7 +13,7 @@ import { useHeightGlide } from '@/components/motion/height-glide'
 import { useSwapFade } from '@/hooks/use-swap-fade'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
-import { formatAbsoluteTime, formatShortDay, localCalendarDay } from '@/lib/format'
+import { formatAbsoluteTime, formatMomentNamingToday, formatShortDay, localCalendarDay } from '@/lib/format'
 import { isActiveTaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import type { GroundingSnapshot, GroundingSnapshotView, TaskGroundingView } from '@/lib/tasks/grounding'
 import { TASK_PAGE_MAX_LIMIT, type TaskRunView } from '@/lib/tasks/task-wire'
@@ -227,6 +227,7 @@ function RunRow({
   const t = useTranslations(tasksCopy)
   const { locale } = useLocale()
   const when = formatAbsoluteTime(run.createdAt, locale)
+  const shownWhen = formatMomentNamingToday(run.createdAt, locale)
   const [open, setOpen] = useState(false)
   const chatHref = taskThreadHref(projectId, run)
   const problem = chatlessRunProblem(run)
@@ -263,10 +264,10 @@ function RunRow({
               aria-label={t('runs.openLabel', { when })}
               data-testid="run-ledger-open"
             >
-              <time dateTime={run.createdAt}>{when}</time>
+              <time dateTime={run.createdAt} className="inline-block whitespace-nowrap first-letter:uppercase">{shownWhen}</time>
             </Link>
           ) : (
-            <time dateTime={run.createdAt} className="text-name tabular-nums">{when}</time>
+            <time dateTime={run.createdAt} className="text-name inline-block whitespace-nowrap tabular-nums first-letter:uppercase">{shownWhen}</time>
           )}
           {(problem || grounding) && (
             <span className="text-meta text-muted-foreground flex min-w-0 items-center" data-testid="run-ledger-basis">
@@ -275,19 +276,19 @@ function RunRow({
               ) : grounding && grounding.documents.length + hidden > 0 ? (
                 <button
                   type="button"
-                  className="hover:text-foreground relative z-10 inline-flex min-w-0 items-center gap-1 text-left"
+                  className="touch-target hover:text-foreground relative z-10 inline-flex min-w-0 items-center gap-1 py-1 text-left"
                   aria-expanded={open}
                   aria-label={t('runs.filesLabel', { when })}
                   onClick={() => setOpen((value) => !value)}
                   data-testid="run-ledger-files-toggle"
                 >
                   <span className="truncate" title={pinned ? t('runs.pinnedTitle', { date: asOfDay }) : undefined}>
-                    {basisLine(t, grounding, asOfDay)}
+                    <BasisLine t={t} grounding={grounding} asOfDay={asOfDay} />
                   </span>
                   <ChevronDown className={cn('size-3.5 shrink-0 transition-transform duration-snap ease-out motion-reduce:transition-none', open && 'rotate-180')} aria-hidden />
                 </button>
               ) : (
-                grounding && <span className="truncate">{basisLine(t, grounding, asOfDay)}</span>
+                grounding && <span className="truncate"><BasisLine t={t} grounding={grounding} asOfDay={asOfDay} /></span>
               )}
             </span>
           )}
@@ -360,15 +361,16 @@ function RunRow({
 
 type T = Translator
 
-function basisLine(t: T, grounding: GroundingSnapshotView, asOfDay: string): string {
+function BasisLine({ t, grounding, asOfDay }: { t: T; grounding: GroundingSnapshotView; asOfDay: string }): JSX.Element {
   const count = grounding.documents.length + (grounding.hiddenDocuments ?? 0)
-  const files = count > 0
-    ? t('runs.basisLine', { count, date: asOfDay })
-    : t('grounding.documentCount', { count: 0 })
-  const guidelines = grounding.guidelines.length > 0
-    ? grounding.guidelines.map((guideline) => guideline.label).join(', ')
-    : t('runs.noGuideline')
-  return `${files} · ${guidelines}`
+  const files = t('grounding.documentCount', { count })
+  const guidelines = grounding.guidelines.map((guideline) => guideline.label).join(', ') || t('runs.noGuideline')
+  return (
+    <>
+      <span className="@md/runs:hidden">{files}</span>
+      <span className="@max-md/runs:hidden">{`${count > 0 ? t('runs.basisLine', { count, date: asOfDay }) : files} · ${guidelines}`}</span>
+    </>
+  )
 }
 
 function changeLine(t: T, change: GroundingChange | null, grounding: GroundingSnapshot | null): string {

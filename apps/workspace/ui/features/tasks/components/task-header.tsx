@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { useState } from 'react'
-import { MessageSquare, MoreHorizontal, Pencil, Pin, Play, BookmarkPlus } from 'lucide-react'
+import { MessageSquare, MoreHorizontal, Pencil, Pin, Play, BookmarkPlus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -91,22 +91,19 @@ export function TaskHeader({
       </div>
       {canManage && (
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" size="sm" onClick={onChangeInChat} data-testid="task-page-change">
-            <MessageSquare className="size-4" aria-hidden />
-            {t('pane.changeInChat')}
-          </Button>
-          <Button type="button" size="sm" variant="secondary" loading={running} onClick={onRun} data-testid="task-page-run">
+          <Button type="button" size="sm" loading={running} onClick={onRun} data-testid="task-page-run">
             <Play className="size-4" aria-hidden />
             {t('rerun.first')}
+          </Button>
+          <Button type="button" size="sm" variant="secondary" onClick={onChangeInChat} data-testid="task-page-change">
+            <MessageSquare className="size-4" aria-hidden />
+            {t('pane.changeInChat')}
           </Button>
           {(scheduled || !task.enabled) && (
             <Button type="button" size="sm" variant="secondary" onClick={() => void toggleEnabled()} data-testid="task-page-toggle-enabled">
               {task.enabled ? t('pane.pause') : t('pane.resume')}
             </Button>
           )}
-          <Button type="button" size="sm" variant="secondary" onClick={() => setConfirmDelete(true)} data-testid="task-page-delete">
-            {t('pane.delete')}
-          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button type="button" size="icon" variant="ghost" className="size-8" aria-label={t('pane.more')} data-testid="task-page-more">
@@ -131,6 +128,10 @@ export function TaskHeader({
                   <span className="text-meta text-muted-foreground">{t('pane.saveTemplateHint')}</span>
                 </span>
               </DropdownMenuItem>}
+              <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)} data-testid="task-page-delete">
+                <Trash2 className="size-4" aria-hidden />
+                {t('pane.delete')}
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

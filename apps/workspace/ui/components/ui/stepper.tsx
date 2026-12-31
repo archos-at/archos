@@ -112,7 +112,7 @@ export function Stepper({
       {/* The phone's substitute for the hidden labels: the step being answered,
           named on a line wide enough to name it. */}
       <p aria-hidden className="text-foreground mt-2 text-center text-sm font-medium sm:hidden">
-        {steps[current]?.label ?? ''}
+        {`${progressLabel} · ${steps[current]?.label ?? ''}`}
       </p>
     </div>
   )

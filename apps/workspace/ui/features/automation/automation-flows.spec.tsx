@@ -361,7 +361,7 @@ describe('a run saved as an automation, to its deletion', () => {
 
     fireEvent.click(screen.getByTestId('cadence-once'))
     expect(screen.getByTestId('cadence-once')).toHaveAttribute('aria-checked', 'true')
-    await waitFor(() => expect(within(screen.getByTestId('wizard-upcoming')).getAllByRole('listitem')).toHaveLength(1))
+    expect(screen.queryByTestId('wizard-upcoming')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByTestId('cadence-manual'))
     expect(screen.getByTestId('cadence-manual')).toHaveAttribute('aria-checked', 'true')
@@ -380,7 +380,8 @@ describe('a run saved as an automation, to its deletion', () => {
     expect(within(page).getByTestId('task-basis')).toBeInTheDocument()
     expect(within(page).getByRole('region', { name: 'Runs' })).toBeInTheDocument()
 
-    fireEvent.click(within(header).getByTestId('task-page-delete'))
+    fireEvent.keyDown(within(header).getByTestId('task-page-more'), { key: 'Enter' })
+    fireEvent.click(await screen.findByTestId('task-page-delete'))
     const dialog = await screen.findByRole('dialog', { name: 'Delete “Fluchtwege EG prüfen”?' })
     expect(dialog).toHaveTextContent('Fluchtwege EG prüfen')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))

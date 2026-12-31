@@ -12,7 +12,7 @@ import { useSwapFade } from '@/hooks/use-swap-fade'
 import { cn } from '@/lib/utils'
 import { useLocale, useTranslations } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
-import { formatAbsoluteTime } from '@/lib/format'
+import { formatAbsoluteTime, formatMomentNamingToday } from '@/lib/format'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import { newerSinceRun } from '../lib/grounding-diff'
 import { lastGroundedRunOf, lastRunOf } from '../lib/last-run'
@@ -120,7 +120,7 @@ function LastRun({ projectId, run }: { projectId: string; run: TaskRunView }): J
       <span className="flex min-w-0 flex-1 flex-col">
         <RunState run={run} />
         <time className="text-meta text-muted-foreground truncate pl-4" dateTime={run.createdAt}>
-          <span className="inline-block max-w-full truncate align-bottom">{when}</span>
+          <span className="inline-block max-w-full truncate align-bottom first-letter:uppercase">{formatMomentNamingToday(run.createdAt, locale)}</span>
         </time>
       </span>
       {href && <MessageSquare className="text-muted-foreground size-4 shrink-0" aria-hidden />}

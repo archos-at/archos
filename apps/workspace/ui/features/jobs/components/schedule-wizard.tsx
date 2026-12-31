@@ -493,7 +493,6 @@ export function ScheduleWizard({
               setScheduleError(null)
             }}
             minDueAtLocal={minDueAtLocal}
-            dueAt={effectiveDueAt}
             customCron={customCron}
             onCustomCronChange={(next) => {
               setCustomCron(next)
@@ -523,6 +522,7 @@ export function ScheduleWizard({
           <form.Subscribe selector={(state) => state.values as WizardValues}>
             {(values) => (
               <ReviewStep
+                editing={job !== null}
                 values={values}
                 grounding={grounding}
                 hiddenDocuments={hiddenDocuments}

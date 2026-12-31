@@ -182,7 +182,7 @@ export const tasks: typeof en.tasks = {
     newer: '{count, plural, one {# neue Fassung} other {# neue Fassungen}}',
     lastRun: 'zuletzt {when}',
     neverRun: 'noch nicht gelaufen',
-    run: 'Jetzt ausführen: {name}',
+    run: 'Jetzt starten: {name}',
     start: 'Starten',
     schedule: 'Zeitplan von „{name}“',
     resume: '„{name}“ fortsetzen',
@@ -227,7 +227,7 @@ export const tasks: typeof en.tasks = {
     runs: 'Läufe',
   },
   rerun: {
-    first: 'Jetzt ausführen',
+    first: 'Jetzt starten',
     started: 'Die Automatisierung läuft',
     startedExact: 'Die Automatisierung läuft mit den Fassungen vom {when}',
     failed: 'Die Automatisierung konnte nicht gestartet werden. Bitte versuchen Sie es erneut.',
@@ -243,8 +243,8 @@ export const tasks: typeof en.tasks = {
     guidelines: 'Richtlinie geändert',
     basisLine: '{count, plural, one {# Datei} other {# Dateien}} · Fassungen vom {date}',
     noGuideline: 'keine Richtlinie',
-    again: 'Mit diesen Fassungen erneut ausführen',
-    againLabel: 'Mit den Fassungen des Laufs vom {when} erneut ausführen',
+    again: 'Mit diesen Fassungen erneut starten',
+    againLabel: 'Mit den Fassungen des Laufs vom {when} erneut starten',
     stop: 'Anhalten',
     stopLabel: 'Lauf vom {when} anhalten',
     stopError: 'Der Lauf konnte nicht angehalten werden. Bitte versuchen Sie es erneut.',
@@ -284,7 +284,7 @@ export const tasks: typeof en.tasks = {
   },
   result: {
     failed: 'Dieser Lauf hat kein Ergebnis geliefert.',
-    notStarted: 'Dieser Lauf konnte nicht starten. Führen Sie die Automatisierung noch einmal aus.',
+    notStarted: 'Dieser Lauf konnte nicht starten. Starten Sie die Automatisierung noch einmal.',
     skipped: 'Dieser Lauf wurde übersprungen. Führen Sie die Automatisierung später noch einmal aus.',
     refused: {
       projectPaused: 'Das Projekt war pausiert, deshalb lief die Automatisierung nicht.',
