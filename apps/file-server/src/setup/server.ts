@@ -198,7 +198,10 @@ class Session {
   }
 
   private get doing(): Doing {
-    return { connection: this.connection!, status: this.status, service: this.fresh ? this.service : null, overdue: Date.now() - this.installedAt > REPORT_IN_MS }
+    const { status } = this
+    const closed = new Set(status?.folders.filter(({ problem }) => problem !== null).map(({ name }) => name))
+    const needsOther = this.windows && this.folders.some(({ name, path }) => closed.has(name) && isShare(path))
+    return { connection: this.connection!, status, needsOther, service: this.fresh ? this.service : null, overdue: Date.now() - this.installedAt > REPORT_IN_MS }
   }
 
   private async start(look: Look, saved = false): Promise<string> {
@@ -216,6 +219,7 @@ class Session {
     if (place === 'browse') return this.browse(look, query.get('folder'))
     if (place === 'hidden') return this.folders.length > 0 ? this.showHidden(look) : { to: '' }
     if (place === 'hidden/names') return namesPart(look, await this.namesOnceLooked()).text
+    if (place === 'account' && this.connection && this.afterAccount === 'code') this.afterAccount = 'service'
     if (place === 'account') return accountPage(look, { name: this.account?.name ?? '', ...this.fromAccount })
     if (place === 'code') return this.folders.length > 0 ? codePage(look, { code: this.code, workspace: this.workspace, back: this.back }) : { to: '' }
     if (place === 'looked') return this.connection ? lookedPage(look, latestLooks(recordPath(this.options.dataFolder), LOOKS_SHOWN)) : { to: '' }
@@ -283,8 +287,9 @@ class Session {
     try {
       return withFolder(folders, wanted, this.hidden ?? [])
     } catch (error) {
-      if (!this.windows || asProblem(error).kind !== 'share_closed') throw error
-      return withUnopenedShare(folders, wanted.path, this.hidden ?? [])
+      const { kind, details } = asProblem(error)
+      if (!this.windows || kind !== 'share_closed') throw error
+      return withUnopenedShare(folders, details.path!, this.hidden ?? [])
     }
   }
 

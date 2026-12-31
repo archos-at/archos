@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
+import { mappedDrives } from '../config/mapped-drives.ts'
 import { Problem } from '../config/problem.ts'
 import { powershellCall } from '../config/windows-system.ts'
 import { byName } from '../folders/names.ts'
@@ -68,7 +69,11 @@ export function trailOf(path: string): Place[] {
 }
 
 export async function disks(platform: NodeJS.Platform = process.platform): Promise<Place[]> {
-  if (platform === 'win32') return thoseThere([...LETTERS].map((letter) => ({ name: `${letter}:`, path: `${letter}:\\` })))
+  if (platform === 'win32') {
+    const seen = await thoseThere([...LETTERS].map((letter) => ({ name: `${letter}:`, path: `${letter}:\\` })))
+    const unseen = mappedDrives().filter(({ letter }) => !seen.some(({ name }) => name === letter))
+    return [...seen, ...unseen.map(({ letter, address }) => ({ name: letter, path: address }))]
+  }
   const home = { name: basename(homedir()) || 'home', path: homedir() }
   const whole = { name: '/', path: '/' }
   if (platform === 'darwin') return [...(await mountedIn('/Volumes')), home, whole]
