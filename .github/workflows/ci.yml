@@ -643,10 +643,24 @@ jobs:
         if: ${{ !vars.CI_RUNNER }}
         run: bash ci/beside.sh start redis bash -c 'command -v redis-server || { sudo apt-get update -qq && sudo apt-get install -y -qq redis-server; }'
       - name: Fetch Turbopack's cache beside the next steps
+        if: ${{ !vars.CI_RUNNER }}
         env:
           GHCR_TOKEN: ${{ github.token }}
-          FETCH_PARTS: ${{ vars.CI_RUNNER && '16' || '1' }}
         run: bash ci/beside.sh start turbopack-cache bash ci/pull_turbopack_cache.sh
+      - name: The day Turbopack's cache is kept under
+        if: ${{ vars.CI_RUNNER }}
+        id: day
+        run: echo "today=$(date -u +%F)" >>"$GITHUB_OUTPUT"
+      - name: Restore what Turbopack compiled on our runners
+        if: ${{ vars.CI_RUNNER }}
+        id: turbopack
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/workspace/.next/cache
+          key: local-stack-turbopack-${{ runner.os }}-${{ hashFiles('apps/workspace/bun.lock', 'apps/workspace/next.config.ts') }}-${{ steps.day.outputs.today }}
+          restore-keys: |
+            local-stack-turbopack-${{ runner.os }}-${{ hashFiles('apps/workspace/bun.lock', 'apps/workspace/next.config.ts') }}-
+            local-stack-turbopack-${{ runner.os }}-
       - name: Restore the file service built from this code
         id: file-service
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -676,12 +690,22 @@ jobs:
         if: ${{ !vars.CI_RUNNER }}
         run: bash ci/beside.sh wait redis
       - name: Turbopack's cache is there; without it the build starts cold
+        if: ${{ !vars.CI_RUNNER }}
         continue-on-error: true
         run: bash ci/beside.sh wait turbopack-cache
       - name: The whole stack, the backend verifying tokens and request contexts as staging does
         run: task local:up
       - name: Open every page; the usual flags also read a file and chat, all flags also ask from another agent
         run: task local:check -- ${{ matrix.flags }}
+      - name: Keep what Turbopack compiled
+        if: >-
+          vars.CI_RUNNER && matrix.flags == 'usual' && steps.turbopack.outputs.cache-hit != 'true'
+          && (github.event_name != 'pull_request' || !steps.turbopack.outputs.cache-matched-key)
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/workspace/.next/cache
+          key: ${{ steps.turbopack.outputs.cache-primary-key }}
       - name: The stack's logs
         if: failure()
         run: for log in "$LOCAL_STACK_DIR"/logs/*.log; do echo "::group::$log"; tail -n 150 "$log"; echo "::endgroup::"; done

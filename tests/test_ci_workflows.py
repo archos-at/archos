@@ -1173,6 +1173,8 @@ CLUSTER_ONLY_STEPS = {
     "Start Qdrant from its binary",
     "Secret scan (gitleaks, the runner image's binary)",
     "Start the test stores from their binaries beside the next step",
+    "The day Turbopack's cache is kept under",
+    "Restore what Turbopack compiled on our runners",
 }
 
 
@@ -1299,14 +1301,31 @@ def test_the_jobs_that_stay_on_github_are_the_ones_that_must():
     assert load("sourcemaps.yml")["jobs"]["upload"]["runs-on"] == "ubuntu-latest"
 
 
-def test_on_the_cluster_the_file_tests_and_the_local_stack_need_no_daemon():
-    files, chat = JOBS["files"], JOBS["chat-path"]
-    fetch = next(step for step in chat["steps"] if "pull_turbopack_cache.sh" in step.get("run", ""))
+def test_on_the_cluster_the_file_tests_need_no_daemon():
+    files = JOBS["files"]
 
     assert evaluate(files["env"]["FILES_TEST_STORES"], vars=CLUSTER) == "binaries"
     assert evaluate(files["env"]["FILES_TEST_STORES"]) == ""
-    assert evaluate(fetch["env"]["FETCH_PARTS"], vars=CLUSTER) == "16"
-    assert evaluate(fetch["env"]["FETCH_PARTS"]) == "1"
+
+
+def test_on_the_cluster_the_local_stack_builds_from_what_it_compiled_itself():
+    steps = JOBS["chat-path"]["steps"]
+    fetch = next(step for step in steps if "pull_turbopack_cache.sh" in step.get("run", ""))
+    restore = next(step for step in steps if step.get("id") == "turbopack")
+    save = next(step for step in steps if step.get("name") == "Keep what Turbopack compiled")
+
+    assert not _may_run(fetch, CLUSTER) and _may_run(fetch, {})
+    assert _may_run(restore, CLUSTER) and not _may_run(restore, {})
+    assert save["with"]["path"] == restore["with"]["path"] == "apps/workspace/.next/cache"
+
+    def saves(event: str, matched: str, variables: dict = CLUSTER) -> object:
+        restored = {"turbopack": {"outputs": {"cache-hit": "false", "cache-matched-key": matched}}}
+        context = {"vars": variables, "matrix": {"flags": "usual"}, "github": {"event_name": event}, "steps": restored}
+        return bool(evaluate(save["if"], **context))
+
+    assert saves("push", "an-older-day") and saves("pull_request", "")
+    assert not saves("pull_request", "an-older-day")
+    assert not saves("push", "", variables={})
 
 
 def test_the_file_service_binary_is_kept_apart_per_runner_image_and_by_what_it_is_built_from():
