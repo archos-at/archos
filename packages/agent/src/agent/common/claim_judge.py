@@ -27,6 +27,7 @@ logger = logging.getLogger(__name__)
 Level = Literal["low", "medium", "high"]
 Reported = Literal["unbacked", "contradicted", "omitted"]
 Problem = Literal["unbacked", "contradicted", "omitted", "uncovered"]
+Coverage = Literal["covered", "workspace_state", "not_covered"]
 UnavailableCause = Literal["no_judge", "timeout", "error", "unparseable", "no_reply"]
 
 JUDGE_TIMEOUT_S = 12.0
@@ -136,6 +137,11 @@ class _Absence(BaseModel):
         description="One line, in the answer's language and in plain words: the document, list or place the statement "
         "depends on that was not read; the English word 'none', in every language, when everything it depends on was."
     )
+    verdict: Coverage = Field(
+        description="covered: what was read bears the statement out. workspace_state: turn_context itself states it "
+        "about the workspace, such as which server folders are linked. not_covered: something it depends on was not "
+        "read, and not_read names it."
+    )
 
 
 class CheckReply(BaseModel):
@@ -223,7 +229,10 @@ SYSTEM_PROMPT = (
     "thing the statement speaks about, even if other things were not read, or when the answer limits the statement to "
     "exactly what was read. Say it in plain words, without naming an operation. What a regulation requires, allows "
     "or forbids is never an absence, and neither is what turn_context itself states about the workspace, such as "
-    "which folders of the office's own server are linked to the project.\n"
+    "which folders of the office's own server are linked to the project. When you list one all the same, its verdict "
+    "is workspace_state. Otherwise the verdict is covered when what was read bears the statement out, and "
+    "not_covered only when not_read names something that is missing: a reason why the statement is right is never "
+    "a not_read.\n"
     "2. A statement that carries a [N] marker. Read every passage the statement cites, together; citation is that "
     "marker.\n"
     "- contradicted: a passage says something else, such as another value or the opposite, or the answer rules out "
@@ -268,7 +277,8 @@ SYSTEM_PROMPT = (
     "borne_out_by: a separate reading. The operation, copied, of each record that states something the answer says, "
     "and 'measurements' or 'readings_off_drawings' when a value there is the answer's. Passages do not belong here. An "
     "empty list when there is none.\n\n"
-    'Reply with JSON only: {"absences": [{"statement": "...", "read_in": ["<operation>"], "not_read": "none"}], '
+    'Reply with JSON only: {"absences": [{"statement": "...", "read_in": ["<operation>"], "not_read": "none", '
+    '"verdict": "covered"}], '
     '"findings": ['
     '{"statement": "...", "problem": "unbacked", "citation": "[2]", '
     '"regulation": "none", "evidence_says": "none", "reason": "...", "source": "[2] ..."}], "open_points": ["..."], '
@@ -445,7 +455,9 @@ def _files_named(named: Sequence[str], evidence: Evidence) -> set[str]:
 def _uncovered(absence: _Absence, evidence: Evidence) -> Finding | None:
     read = _sources_named(absence.read_in, evidence) | _passages_named(absence.read_in, evidence)
     read |= _files_named(absence.read_in, evidence)
-    if not absence.statement.strip() or (read and _absent(absence.not_read)):
+    borne_out = absence.verdict == "covered" or _absent(absence.not_read)
+    stated_by_workspace = absence.verdict == "workspace_state" and bool(evidence.context)
+    if not absence.statement.strip() or stated_by_workspace or (read and borne_out):
         return None
     missing = "" if _absent(absence.not_read) else absence.not_read.strip()
     return Finding(
@@ -462,6 +474,10 @@ def _with_defaults(data: Any) -> Any:
     data.setdefault("open_points", [])
     data.setdefault("borne_out_by", [])
     data.setdefault("absences", [])
+    absences = data["absences"]
+    for item in absences if isinstance(absences, list) else []:
+        if isinstance(item, dict):
+            item.setdefault("verdict", "not_covered")
     findings = data.get("findings")
     for item in findings if isinstance(findings, list) else []:
         if isinstance(item, dict):

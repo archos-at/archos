@@ -396,6 +396,23 @@ class TestTheReply:
         assert check.level == ("medium" if found else "high")
         assert {f.problem for f in check.findings} <= {"uncovered"}
 
+    @pytest.mark.parametrize(
+        ("read_in", "verdict", "context", "doubted"),
+        [
+            (["project-approvals-list"], "covered", (), False),
+            ([], "covered", (), True),
+            (["project-approvals-list"], "not_covered", (), True),
+            (["project-approvals-list"], None, (), True),
+            ([], "workspace_state", ("Linked server folders: Mühlfeldgasse",), False),
+            ([], "workspace_state", (), True),
+        ],
+    )
+    def test_a_reason_that_bears_the_statement_out_is_no_doubt(self, read_in, verdict, context, doubted):
+        absence = {"statement": "Nur dieser Ordner war zugänglich.", "read_in": read_in, "not_read": "Stimmt überein."}
+        reply = json.dumps({"absences": [absence | ({"verdict": verdict} if verdict else {})], "findings": []})
+
+        assert bool(parse_reply(reply, replace(self.READ, context=context)).findings) is doubted
+
     SCAN = "/server/2023_014 Mühlfeldgasse/02_Behörde/Scan_20261218_0807.pdf"
 
     @pytest.mark.parametrize("named", [f"{SCAN}, page 1", "Scan_20261218_0807.pdf"])
