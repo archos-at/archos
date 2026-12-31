@@ -36,6 +36,8 @@ import { lateStartBlock } from '@/lib/tasks/late-start'
 import { approverNames, checkedBrief } from '@/lib/tasks/brief-view'
 import { saveTaskAsTemplate } from '@/lib/task-templates/service'
 import { discardRunChat, openRunChat } from '@/lib/tasks/run-chat'
+import { bestEffortInbox } from '@/lib/inbox/best-effort'
+import { resolveInboxItemsOfMatter } from '@/lib/inbox/service'
 import { runChatId } from '@/lib/tasks/task-thread'
 import { isActiveTaskRunStatus, submittedRunStatus } from '@/lib/tasks/task-vocabulary'
 import { mintRunMessage, submitAgentRun } from './submit-agent-run'
@@ -281,6 +283,9 @@ export async function deleteJob(
 
   await repository.deleteDefinition(jobId, session.organizationId)
   await dropScheduledRun(existing)
+  await bestEffortInbox(`settling failures of deleted task ${jobId}`, session.organizationId, () =>
+    resolveInboxItemsOfMatter({ organizationId: session.organizationId, types: ['task_run.failed'], matterKey: `task:${jobId}` }),
+  )
   return { deleted: true }
 }
 

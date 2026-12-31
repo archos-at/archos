@@ -101,6 +101,9 @@ vi.mock('@/lib/tasks/service', () => ({
   ),
 }))
 
+const resolveInboxItemsOfMatter = vi.hoisted(() => vi.fn(async () => 0))
+vi.mock('@/lib/inbox/service', () => ({ resolveInboxItemsOfMatter }))
+
 vi.mock('@/lib/tasks/repository', () => ({
   insertDefinition: vi.fn(),
   listDefinitionPage: vi.fn(),
@@ -648,6 +651,12 @@ describe('deleteJob', () => {
     await deleteJob(session, PROJECT, DEFINITION)
 
     expect(requireProjectAccess).toHaveBeenCalledWith(session, PROJECT, 'project:skills:manage')
+  })
+
+  it('settles what anybody was told about its failures', async () => {
+    vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow())
+    await deleteJob(session, PROJECT, DEFINITION)
+    expect(resolveInboxItemsOfMatter).toHaveBeenCalledWith({ organizationId: 'org_1', types: ['task_run.failed'], matterKey: `task:${DEFINITION}` })
   })
 })
 
