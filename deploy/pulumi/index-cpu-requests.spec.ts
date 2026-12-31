@@ -39,6 +39,8 @@ const EVERYTHING_ON = {
   "grid-oib:seaweedfsBackupAccessKey": "backup",
   "grid-oib:seaweedfsBackupSecretKey": "backup-secret", // pragma: allowlist secret
   ...ciRunnersStackConfig(),
+  "grid-oib:ciCacheEnabled": "true",
+  "grid-oib:ciCacheImageMirror": "true",
 };
 const TOPOLOGIES = ["split", "single"];
 const FILER_STORE_LEAVES_NO_CONNECTIONS_FOR_THE_BULK_POOL: Record<string, Record<string, string>> = {

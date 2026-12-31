@@ -1,6 +1,6 @@
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
-import type { CiRunnersConfig } from "../config/ci-runners";
+import { CI_IMAGE_MIRROR_NODE_PORT, type CiRunnersConfig } from "../config/ci-runners";
 import { NODE_GROUP_LABEL, HELM_RELEASE_TIMEOUT_SECONDS } from "../constants";
 import { scaledCpuRequest } from "../config/cpu-requests";
 import { cpuMillicores } from "../config/resources";
@@ -31,10 +31,22 @@ export const CLUSTER_PRIVATE_RANGES = [
   "127.0.0.0/8",
 ];
 
-export function installCiRunners(runners: CiRunnersConfig, provider: k8s.Provider): void {
+export interface ClusterTarget {
+  namespace: string;
+  podLabels: Record<string, string>;
+  port: number;
+}
+
+export interface RunnerService {
+  resources: pulumi.Resource[];
+  target?: ClusterTarget;
+  beforeRun?: string;
+}
+
+export function installCiRunners(runners: CiRunnersConfig, provider: k8s.Provider, services: RunnerService[] = []): void {
   const systemNs = namespace(ARC_SYSTEM_NAMESPACE, provider);
   const runnersNs = namespace(ARC_RUNNERS_NAMESPACE, provider);
-  installRunnerIsolation(provider, runnersNs);
+  installRunnerIsolation(provider, runnersNs, services.flatMap((s) => s.target ?? []));
   const priorityClass = installPriorityClass(provider);
 
   const controller = new k8s.helm.v3.Release(
@@ -74,13 +86,17 @@ export function installCiRunners(runners: CiRunnersConfig, provider: k8s.Provide
       version: ARC_CHART_VERSION,
       timeout: HELM_RELEASE_TIMEOUT_SECONDS,
       namespace: ARC_RUNNERS_NAMESPACE,
-      values: scaleSetValues(runners, githubApp.metadata.name),
+      values: scaleSetValues(runners, githubApp.metadata.name, services),
     },
-    { provider, dependsOn: [controller, githubApp, priorityClass] },
+    { provider, dependsOn: [controller, githubApp, priorityClass, ...services.flatMap((s) => s.resources)] },
   );
 }
 
-export function scaleSetValues(runners: CiRunnersConfig, githubAppSecret: pulumi.Input<string>): Record<string, unknown> {
+export function scaleSetValues(
+  runners: CiRunnersConfig,
+  githubAppSecret: pulumi.Input<string>,
+  services: RunnerService[] = [],
+): Record<string, unknown> {
   return {
     githubConfigUrl: runners.githubConfigUrl,
     githubConfigSecret: githubAppSecret,
@@ -88,11 +104,11 @@ export function scaleSetValues(runners: CiRunnersConfig, githubAppSecret: pulumi
     minRunners: runners.minRunners,
     maxRunners: runners.maxRunners,
     controllerServiceAccount: { namespace: ARC_SYSTEM_NAMESPACE, name: `${CONTROLLER_RELEASE}-gha-rs-controller` },
-    template: { spec: runnerPodSpec(runners) },
+    template: { spec: runnerPodSpec(runners, services) },
   };
 }
 
-function runnerPodSpec(runners: CiRunnersConfig): Record<string, unknown> {
+function runnerPodSpec(runners: CiRunnersConfig, services: RunnerService[]): Record<string, unknown> {
   const { requests, limits } = runners.resources;
   const cores = String(wholeCores(limits.cpu));
   const diskRequest: Record<string, string> = runners.scratch.onNodeDisk ? { "ephemeral-storage": SCRATCH_REQUEST } : {};
@@ -114,8 +130,8 @@ function runnerPodSpec(runners: CiRunnersConfig): Record<string, unknown> {
     containers: [
       {
         name: "runner",
-        image: runners.image,
-        command: ["eatmydata", "/home/runner/run.sh"],
+        image: runnerImage(runners),
+        command: runnerCommand(services.flatMap((s) => s.beforeRun ?? [])),
         env: [
           { name: "PYTEST_XDIST_AUTO_NUM_WORKERS", value: cores },
           { name: "RLS_CHECK_WORKERS", value: cores },
@@ -130,6 +146,17 @@ function runnerPodSpec(runners: CiRunnersConfig): Record<string, unknown> {
       },
     ],
   };
+}
+
+function runnerImage(runners: CiRunnersConfig): string {
+  if (!runners.cache.imageMirror) return runners.image;
+  return runners.image.replace(/^ghcr\.io\//, `localhost:${CI_IMAGE_MIRROR_NODE_PORT}/`);
+}
+
+function runnerCommand(beforeRun: string[]): string[] {
+  const run = ["eatmydata", "/home/runner/run.sh"];
+  if (beforeRun.length === 0) return run;
+  return ["bash", "-ceu", [...beforeRun, `exec ${run.join(" ")}`].join("\n")];
 }
 
 function runnerPlacement(runners: CiRunnersConfig): Record<string, unknown> {
@@ -197,7 +224,7 @@ function namespace(name: string, provider: k8s.Provider): k8s.core.v1.Namespace 
   );
 }
 
-function installRunnerIsolation(provider: k8s.Provider, runnersNs: k8s.core.v1.Namespace): void {
+function installRunnerIsolation(provider: k8s.Provider, runnersNs: k8s.core.v1.Namespace, targets: ClusterTarget[]): void {
   new k8s.networking.v1.NetworkPolicy(
     "arc-runners-isolation",
     {
@@ -215,6 +242,15 @@ function installRunnerIsolation(provider: k8s.Provider, runnersNs: k8s.core.v1.N
             ],
           },
           { to: [{ ipBlock: { cidr: "0.0.0.0/0", except: CLUSTER_PRIVATE_RANGES } }] },
+          ...targets.map((target) => ({
+            to: [
+              {
+                namespaceSelector: { matchLabels: { "kubernetes.io/metadata.name": target.namespace } },
+                podSelector: { matchLabels: target.podLabels },
+              },
+            ],
+            ports: [{ protocol: "TCP", port: target.port }],
+          })),
         ],
       },
     },

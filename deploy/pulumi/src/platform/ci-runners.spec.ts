@@ -80,6 +80,12 @@ describe("CI runner config", () => {
     expect(err?.message).toMatch(/ciRunnersNodeGroup requires grid-oib:nodeGroupData: IPAX cannot taint/);
   });
 
+  it("refuses to mirror an image that is not on the mirrored registry", async () => {
+    const elsewhere = `docker.io/library/runner@sha256:${"a".repeat(64)}`;
+    const err = await loadWith({ ...ENABLED, "grid-oib:ciRunnersImage": elsewhere, "grid-oib:ciCacheImageMirror": "true" });
+    expect(err?.message).toMatch(/ciCacheImageMirror mirrors ghcr\.io/);
+  });
+
   it("refuses a floor above the ceiling", async () => {
     const err = await loadWith({ ...ENABLED, "grid-oib:ciRunnersMinRunners": "9" });
     expect(err?.message).toMatch(/exceeds ciRunnersMaxRunners/);
@@ -202,6 +208,36 @@ describe("CI runners, rendered", () => {
           { protocol: "UDP", port: 53 },
           { protocol: "TCP", port: 53 },
         ],
+      },
+    ]);
+  });
+
+  it("opens one port to each in-cluster service a runner is given, and prepares the runner for it", async () => {
+    pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...ENABLED, "grid-oib:ciCacheImageMirror": "true" });
+    const { loadConfig } = await import("../config");
+    const { installCiRunners, scaleSetValues } = await import("./ci-runners");
+    const k8s = await import("@pulumi/kubernetes");
+    const services = [
+      { resources: [], target: { namespace: "one", podLabels: { app: "a" }, port: 3000 }, beforeRun: "export A=1" },
+      { resources: [], target: { namespace: "two", podLabels: { app: "b" }, port: 1234 } },
+    ];
+
+    const [runner] = (scaleSetValues(loadConfig().ciRunners, "arc-github-app", services).template as { spec: any }).spec.containers;
+    expect(runner.command).toEqual(["bash", "-ceu", "export A=1\nexec eatmydata /home/runner/run.sh"]);
+    expect(runner.image).toBe(IMAGE.replace("ghcr.io/", "localhost:30500/"));
+
+    RESOURCES.length = 0;
+    installCiRunners(loadConfig().ciRunners, new k8s.Provider("test-services", {}), services);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const { egress } = byName("kubernetes:networking.k8s.io/v1:NetworkPolicy", "arc-runners-isolation").spec as any;
+    expect(egress.slice(2)).toEqual([
+      {
+        to: [{ namespaceSelector: { matchLabels: { "kubernetes.io/metadata.name": "one" } }, podSelector: { matchLabels: { app: "a" } } }],
+        ports: [{ protocol: "TCP", port: 3000 }],
+      },
+      {
+        to: [{ namespaceSelector: { matchLabels: { "kubernetes.io/metadata.name": "two" } }, podSelector: { matchLabels: { app: "b" } } }],
+        ports: [{ protocol: "TCP", port: 1234 }],
       },
     ]);
   });

@@ -42,6 +42,31 @@ Change a count there together with the console.
   the group may `ciRunnersScratchOnNodeDisk` put a job's files on the node's own
   disk. IPAX cannot taint a group, so name staging's group in `nodeGroupApp`,
   `nodeGroupData` and `nodeGroupBatch` first, or its pods move onto the runners' nodes.
+  A runner requests 8Gi and may use 16Gi, so 15 fit on a 125 GiB node: a job's
+  memory peaked at 3.5 GiB in the median and 8.8 GiB at most (2026-12-31).
+
+### The CI runners' cache
+
+`grid-oib:ciCacheEnabled` runs a server in namespace `ci-cache` that speaks
+GitHub's cache protocol, so `actions/cache` on these runners stays in the cluster:
+a 330 MB cache took 3 s to save and 4 s to restore, against 42 s and 13 s to
+GitHub (2026-12-31). Artifacts pass through it to GitHub.
+
+- It reads the branch from the token GitHub signs for each job and keeps GitHub's
+  scoping: a branch or pull request writes its own entries only, and may read
+  develop's. Images are built on GitHub's runners, which use GitHub's cache.
+- Its entries do not show in GitHub's cache API.
+- A runner asks for the server once, as it starts, and uses GitHub's cache if
+  there is no answer. A server that stops later fails the `upload-artifact` steps
+  of runners that are already up.
+- The runner overwrites the address a job gets, so its start command renames that
+  variable in `Runner.Worker.dll`. A runner version where the name is not found
+  exactly once stays on GitHub's cache.
+
+`grid-oib:ciCacheImageMirror` pulls the runner image through a read-only mirror of
+ghcr.io on node port 30500, so a new node pulls it in about 40 s, not 7 to 8 min.
+The first pull of a new image digest is as slow as before. While the mirror is
+down, a new node cannot pull the image.
 
 Before a group or node goes, check that no pod of ours is left on it
 (`kubectl get pods -A -o wide --field-selector spec.nodeName=<node>`). From `data`
