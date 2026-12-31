@@ -1,0 +1,46 @@
+name: ZZ rights probe
+on:
+  push:
+    branches: [claude/project-thread-tol2n1]
+    paths: [.github/workflows/zz-rights-probe.yml]
+permissions: { contents: read }
+jobs:
+  rights:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    defaults: { run: { shell: powershell } }
+    steps:
+      - run: |
+          $ErrorActionPreference = 'Continue'
+          $password = 'Aa1!' + [guid]::NewGuid().ToString('N')
+          Write-Host "::add-mask::$password"
+          New-LocalUser -Name zzacc -Password (ConvertTo-SecureString $password -AsPlainText -Force) -PasswordNeverExpires | Out-Null
+          Add-LocalGroupMember -Group Administrators -Member zzacc
+          $w = 'C:\zzwork'; New-Item -ItemType Directory $w | Out-Null; icacls $w /grant 'zzacc:(OI)(CI)F' | Out-Null
+          Copy-Item (Get-Command node).Source "$w\node.exe"
+          @'
+          const fs = require('fs'), path = require('path')
+          const out = [require('os').userInfo().username]
+          for (const share of ['zzR', 'zzRX', 'zzDeep']) for (const base of ['\\\\localhost\\' + share, 'C:\\' + share]) for (const p of [base + '\\', base + '\\sub', base + '\\sub\\in', base + '\\sub\\in\\a.txt']) {
+            const t = (f) => { try { return f() } catch (e) { return e.code + ' ' + e.syscall } }
+            out.push([p, 'lstat ' + t(() => !!fs.lstatSync(p)), 'native ' + t(() => fs.realpathSync.native(p)), 'js ' + t(() => fs.realpathSync(p)), 'list ' + t(() => p.endsWith('txt') ? fs.readFileSync(p, 'utf8').trim() : fs.readdirSync(p).join())].join(' | '))
+          }
+          fs.writeFileSync('C:\\zzwork\\out.txt', out.join('\n'))
+          '@ | Set-Content -Encoding ASCII "$w\t.js"
+          foreach ($s in 'zzR','zzRX','zzDeep') { New-Item -ItemType Directory "C:\$s\sub\in" | Out-Null; 'hello' > "C:\$s\sub\in\a.txt" }
+          Remove-LocalGroupMember -Group Administrators -Member zzacc
+          icacls C:\zzR /inheritance:r /grant 'zzacc:(OI)(CI)R' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
+          icacls C:\zzRX /inheritance:r /grant 'zzacc:(OI)(CI)RX' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
+          icacls C:\zzDeep /inheritance:r /grant '*S-1-5-32-544:(OI)(CI)F' | Out-Null
+          icacls C:\zzDeep\sub\in /grant 'zzacc:(OI)(CI)RX' | Out-Null
+          foreach ($s in 'zzR','zzRX','zzDeep') { New-SmbShare -Name $s -Path "C:\$s" -ReadAccess Everyone | Out-Null }
+          secedit /export /cfg "$w\now.inf" /areas USER_RIGHTS | Out-Null
+          $sid = (Get-LocalUser zzacc).SID.Value
+          $line = (Get-Content "$w\now.inf" | Where-Object { $_ -like 'SeBatchLogonRight*' }) + ",*$sid"
+          @('[Unicode]','Unicode=yes','[Version]','signature="$CHICAGO$"','Revision=1','[Privilege Rights]',$line) | Set-Content -Encoding Unicode "$w\next.inf"
+          secedit /configure /db "$w\r.sdb" /cfg "$w\next.inf" /areas USER_RIGHTS | Out-Null
+          Register-ScheduledTask zzt -Action (New-ScheduledTaskAction -Execute "$w\node.exe" -Argument "$w\t.js") -User zzacc -Password $password | Out-Null
+          Start-ScheduledTask zzt; Start-Sleep 8
+          (Get-ScheduledTaskInfo zzt).LastTaskResult
+          Get-Content "$w\out.txt"
+          exit 0
