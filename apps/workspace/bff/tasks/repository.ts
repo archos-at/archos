@@ -327,6 +327,21 @@ export async function countActiveRunsInProject(projectId: string, organizationId
   return Number(row?.n ?? 0)
 }
 
+export async function hasRunInProgress(definitionId: string, organizationId: string): Promise<boolean> {
+  const rows = await getDb()
+    .select({ id: taskRuns.id })
+    .from(taskRuns)
+    .where(
+      and(
+        eq(taskRuns.definitionId, definitionId),
+        eq(taskRuns.organizationId, organizationId),
+        inArray(taskRuns.status, [...RUN_STATUSES_WITH_A_JOB]),
+      ),
+    )
+    .limit(1)
+  return rows.length > 0
+}
+
 export async function findRunById(runId: string): Promise<TaskRun | null> {
   const db = getDb()
   const [row] = await db.select().from(taskRuns).where(eq(taskRuns.id, runId)).limit(1)

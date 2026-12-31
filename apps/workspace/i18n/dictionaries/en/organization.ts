@@ -388,6 +388,7 @@ export const organization = {
     openProjects: 'Opens on joining: {projects}',
     sentWithoutProject: 'Invitation sent to {email}, but the project could not be added to it. Add them to the project once they have joined.',
     errors: {
+      'project-address': 'That is the email address of a project. Invite the person with their own address.',
       'already-member': 'This person is already in your office.',
       'already-invited': 'There is already an open invitation for this address.',
       'invited-with-another-role': 'This address is already invited with another role in the office. Choose that role to add the project.',

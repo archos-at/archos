@@ -232,6 +232,7 @@ export const tasks: typeof en.tasks = {
     failed: 'Die Automatisierung konnte nicht gestartet werden. Bitte versuchen Sie es erneut.',
   },
   runs: {
+    older: 'Ältere Läufe zeigen',
     first: 'erster Lauf',
     same: 'gleiche Grundlage',
     changed: 'andere Grundlage',
@@ -287,6 +288,7 @@ export const tasks: typeof en.tasks = {
       projectClosed: 'Das Projekt war abgeschlossen, deshalb lief die Automatisierung nicht.',
       automationOff: 'Die Automatisierung war für Ihr Büro ausgeschaltet, deshalb lief die Automatisierung nicht.',
       requesterLeft: 'Die Person, die diese Automatisierung angelegt hat, gehört nicht mehr zum Büro. Legen Sie die Automatisierung neu an, damit sie wieder läuft.',
+      previousRunning: 'Der Lauf davor war noch nicht fertig, deshalb ist dieser ausgefallen.',
     },
   },
   detail: {

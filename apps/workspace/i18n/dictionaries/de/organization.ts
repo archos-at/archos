@@ -397,6 +397,7 @@ export const organization: typeof en.organization = {
     openProjects: 'Öffnet sich beim Beitritt: {projects}',
     sentWithoutProject: 'Einladung an {email} gesendet, das Projekt ließ sich aber nicht hinzufügen. Fügen Sie die Person dem Projekt nach dem Beitritt hinzu.',
     errors: {
+      'project-address': 'Das ist die E-Mail-Adresse eines Projekts. Verwenden Sie die persönliche E-Mail-Adresse der Person.',
       'already-member': 'Diese Person ist schon in Ihrem Büro.',
       'already-invited': 'An diese Adresse ist schon eine Einladung offen.',
       'invited-with-another-role': 'Diese Adresse ist schon mit einer anderen Rolle im Büro eingeladen. Wählen Sie diese Rolle, um das Projekt hinzuzufügen.',

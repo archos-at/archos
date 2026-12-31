@@ -76,3 +76,23 @@ describe('a task that comes due while WorkOS does not answer', () => {
     expect(advanceDueDefinition).not.toHaveBeenCalled()
   })
 })
+
+describe('the time a run is told it was due', () => {
+  const planned = new Date('2026-12-07T08:00:00Z')
+  const rearmed = '2026-12-09T10:00:00Z'
+
+  it.each([
+    ['the date somebody chose, for a one-off held back with its project', 'once', planned.toISOString()],
+    ['the occurrence, for a schedule', 'schedule', new Date(rearmed).toISOString()],
+  ] as const)('is %s', async (_what, trigger, due) => {
+    const { fireTaskDefinition } = await import('./fire-definition')
+    const { advanceDueDefinition } = await import('./repository')
+    const { fireScheduledJob } = await import('@/lib/jobs/service')
+    const taken = { ...definition('d-1', 'org-a'), trigger, dueAt: trigger === 'once' ? planned : null } as TaskDefinition
+    vi.mocked(advanceDueDefinition).mockResolvedValueOnce({ definition: taken, fire: true } as never)
+
+    await fireTaskDefinition({ definition_id: 'd-1', organization_id: 'org-a', due_at: rearmed })
+
+    expect(vi.mocked(fireScheduledJob).mock.calls.at(-1)?.[1]?.toISOString()).toBe(due)
+  })
+})

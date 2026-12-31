@@ -25,7 +25,7 @@ export const inviteSchema = z
   .strict()
 export type InviteInput = z.infer<typeof inviteSchema>
 
-export const INVITATION_REFUSALS = ['already-member', 'already-invited', 'invited-with-another-role', 'unknown-role', 'role-exceeds-own', 'no-longer-open'] as const
+export const INVITATION_REFUSALS = ['project-address', 'already-member', 'already-invited', 'invited-with-another-role', 'unknown-role', 'role-exceeds-own', 'no-longer-open'] as const
 export type InvitationRefusal = (typeof INVITATION_REFUSALS)[number]
 
 export const invitationSchema = z.object({
