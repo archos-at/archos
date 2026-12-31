@@ -1072,6 +1072,10 @@
     "de": "Eine aus dem Papierkorb wiederhergestellte Datei oder Seite ist sofort wieder in der Liste."
   },
   {
+    "en": "A file taken over from the office server as a new version is shown as version 2 right away, with the older one beside it. Before, it called itself version 1 until you opened it again.",
+    "de": "Eine vom Büroserver als neue Version übernommene Datei wird sofort als Version 2 angezeigt, die ältere Version daneben. Bisher wurde sie bis zum erneuten Öffnen als Version 1 angezeigt."
+  },
+  {
     "en": "A file that Piloti cannot load now fails, with a reason that says so.",
     "de": "Eine Datei, die Piloti nicht laden kann, schlägt jetzt mit einer Begründung fehl, die genau das benennt."
   },
