@@ -11,7 +11,7 @@ const std::size_t LongestName = 80;
 const Texts english = {
     "{productName} is opening",
     "{productName} cannot be reached",
-    "Check the internet connection of this computer. Your model in Archicad is not affected.",
+    "Check the internet connection of this computer. As soon as {productName} can be reached again, this window goes on by itself. Your model in Archicad is not affected.",
     "The address of {productName} is not valid",
     "Ask whoever installed {productName} to run the installer again with the right address.",
     "Try again",
@@ -28,7 +28,7 @@ const Texts english = {
 const Texts german = {
     "{productName} wird geöffnet",
     "{productName} ist nicht erreichbar",
-    "Prüfen Sie die Internetverbindung dieses Computers. Ihr Modell in Archicad ist davon nicht betroffen.",
+    "Prüfen Sie die Internetverbindung dieses Computers. Sobald {productName} wieder erreichbar ist, geht es in diesem Fenster von selbst weiter. Ihr Modell in Archicad ist davon nicht betroffen.",
     "Die Adresse von {productName} ist ungültig",
     "Bitten Sie die Person, die {productName} installiert hat, das Installationsprogramm mit der richtigen Adresse erneut auszuführen.",
     "Erneut versuchen",

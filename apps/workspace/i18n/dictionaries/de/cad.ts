@@ -435,7 +435,7 @@ export const cad: typeof en.cad = {
       missing: 'Auf diesem Computer fehlt noch ein Teil für Archicad.',
       outdated: 'Für Archicad gibt es eine neue Fassung, die Sie brauchen.',
       stopped: 'Die Verbindung zu Archicad startet gleich neu.',
-      locked: 'Der Schlüsselbund dieses Computers ist gesperrt. Entsperren Sie ihn.',
+      locked: 'Dieser Computer gibt Ihre gespeicherte Anmeldung nicht frei. Am Mac entsperren Sie den Schlüsselbund, unter Windows hilft Ihre IT.',
       unsupported: '{productName} läuft mit Archicad 25 bis 30.',
       blocked: 'Archicad ist gerade beschäftigt, etwa mit einem offenen Menü oder Fenster.',
       trouble: 'Starten Sie Archicad bitte neu.',

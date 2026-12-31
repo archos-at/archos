@@ -1,5 +1,6 @@
 'use client'
 
+import { openBeside } from '@/components/shell/inside-program'
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { toast } from 'sonner'
 import { identityInk } from '@/components/ui/avatar-identity'
@@ -357,7 +358,7 @@ export function DocumentReviewMode({
     keys: REVIEW_MENU_KEYS,
   }
   const popout = useCallback(() => {
-    if (popoutHref) window.open(popoutHref, '_blank', 'popup,width=1440,height=900')
+    if (popoutHref) openBeside(popoutHref, 'popup,width=1440,height=900')
   }, [popoutHref])
 
   const followedState = followed
