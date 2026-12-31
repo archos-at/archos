@@ -36,6 +36,7 @@ import {
   type RequestContextInput,
 } from '@/lib/request-context'
 
+vi.mock('@/lib/tasks/run-owner', () => ({ ownerGone: async () => null }))
 vi.mock('@/lib/jobs/backend-client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/jobs/backend-client')>()
   return { ...actual, submitJob: vi.fn(actual.submitJob) }

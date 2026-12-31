@@ -64,6 +64,14 @@ export class JobSubmitError extends Error {
   }
 }
 
+/** The connection broke before an answer came: the host may have taken the job, or not. */
+export class JobSubmitUnansweredError extends JobSubmitError {
+  constructor(message: string) {
+    super(message, 503)
+    this.name = 'JobSubmitUnansweredError'
+  }
+}
+
 const NEVER_CONNECTED: ReadonlySet<unknown> = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ConnectionRefused'])
 
 /** A connection that broke later may have delivered the job, and must not be tried twice. */
@@ -105,7 +113,7 @@ export async function submitJob(
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'network error'
-    throw new JobSubmitError(message, 503, neverConnected(err))
+    throw neverConnected(err) ? new JobSubmitError(message, 503, true) : new JobSubmitUnansweredError(message)
   }
 
   if (response.status === 429) {

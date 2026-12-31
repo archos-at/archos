@@ -1,5 +1,6 @@
 import 'server-only'
 import type { PlanDocuments } from '@/lib/runs/plan-documents'
+import { ownerGone } from '@/lib/tasks/run-owner'
 import { RUN_REFUSED_BECAUSE } from '@/lib/tasks/run-refusals'
 import { submitBackgroundRun } from './background-run'
 import { resolveRunContext } from './run-context'
@@ -47,6 +48,10 @@ export async function submitAgentRun(spec: AgentRunSpec): Promise<SubmittedAgent
   const conversationId = spec.conversationId
   const session = await resolvePinnedRequesterSessionStrict({ userId, email: spec.ownerEmail, organizationId })
   if (!session) throw new JobSubmitSkippedError(RUN_REFUSED_BECAUSE.requesterLeft, null)
+  const gone = await ownerGone({ organizationId, projectId, requesterUserId: userId }).catch((error: unknown) => {
+    throw new JobSubmitSkippedError(`The access of the requester could not be read: ${String(error)}`, null, true)
+  })
+  if (gone) throw new JobSubmitSkippedError(gone, null)
   const context = await resolveRunContext(subject, spec.prompt, { kind: 'run', session, conversationId })
 
   const { jobId, queued } = await submitBackgroundRun({

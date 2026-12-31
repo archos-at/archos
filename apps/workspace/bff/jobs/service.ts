@@ -24,9 +24,10 @@ import { resolveSkillSnapshot } from '@/lib/skills/service'
 import { snapshotOf, type SkillSnapshot } from '@/lib/skills/types'
 import { canonicalSkillName } from '@/lib/skills/legacy-names'
 import { newSchedule, patchedSchedule } from './task-schedule'
-import { JobSubmitError, JobSubmitSkippedError } from './backend-client'
+import { JobSubmitError, JobSubmitSkippedError, JobSubmitUnansweredError } from './backend-client'
 import * as repository from '@/lib/tasks/repository'
 import { dropScheduledRun, syncScheduledRun } from '@/lib/scheduling/scheduled-runs'
+import { ownersGone } from '@/lib/tasks/run-owner'
 import { requireMaySeeSubject, withoutUnreadableSubjects } from '@/lib/tasks/subject-access'
 import { announceScheduledRunNotStarted, decodeCursorParam, previousDecisionsBlock, previousResultBlock, toTaskRunViews } from '@/lib/tasks/service'
 import type { TaskListQuery, TaskPage, TaskRunView, TaskView } from '@/lib/tasks/task-wire'
@@ -40,6 +41,7 @@ import { bestEffortInbox } from '@/lib/inbox/best-effort'
 import { resolveInboxItemsOfMatter } from '@/lib/inbox/service'
 import { runChatId } from '@/lib/tasks/task-thread'
 import { isActiveTaskRunStatus, submittedRunStatus } from '@/lib/tasks/task-vocabulary'
+import { RunPostponedError, type ScheduledStart, type WaitUntil } from './scheduled-start'
 import { mintRunMessage, submitAgentRun } from './submit-agent-run'
 import {
   AGENT_RUN_INPUT_MAX_CHARS,
@@ -54,7 +56,6 @@ function assertJobsFeatureOn(session: AuthorizedSession): void {
     throw new ForbiddenError('Tasks are disabled.')
   }
 }
-
 
 async function resolveAttachedSkill(
   skillName: string | null | undefined,
@@ -93,8 +94,10 @@ async function withLastRuns(
   const viewById = new Map(views.map((view) => [view.id, view]))
   const byTask = (runs: readonly TaskRun[]) => new Map(runs.map((run) => [run.definitionId, viewById.get(run.id) ?? null]))
   const [lastRuns, groundedRuns] = [byTask(last), byTask(grounded)]
+  const gone = await ownersGone(session.organizationId, projectId, tasks.map((task) => task.createdBy).filter((userId) => userId !== session.userId))
   return tasks.map((task) => ({
     ...task,
+    ...(gone.has(task.createdBy) ? { ownerGone: true as const } : {}),
     lastRun: lastRuns.get(task.id) ?? null,
     ...(groundedRuns.has(task.id) ? { lastGroundedRun: groundedRuns.get(task.id) } : {}),
   }))
@@ -323,20 +326,6 @@ export function buildFirePrompt({ prompt, skillName }: FirePromptInput): string 
 
 const PROMPT_SEPARATOR = '\n\n'
 
-/** Null once waiting longer would run into the next turn, or was tried often enough. */
-export type WaitUntil = (retryAfterSeconds: number | null) => Date | null
-
-/** Nothing of the run exists yet, so the whole start can be tried again at `until`. */
-export class RunPostponedError extends Error {
-  constructor(
-    readonly until: Date,
-    options: ErrorOptions,
-  ) {
-    super('The run could not start yet and waits', options)
-    this.name = 'RunPostponedError'
-  }
-}
-
 async function beforeStart<T>(waitUntil: WaitUntil | undefined, work: () => Promise<T>): Promise<T> {
   try {
     return await work()
@@ -356,7 +345,7 @@ async function fireForRequester(
   stored: TaskDefinition,
   trigger: TaskRunTrigger,
   actor: string,
-  { pinned, dueAt, waitUntil, startingRunId }: { pinned?: PinnedBasis; dueAt?: Date; waitUntil?: WaitUntil; startingRunId?: string } = {},
+  { pinned, dueAt, waitUntil, startingRunId, mayAskAgain }: { pinned?: PinnedBasis } & ScheduledStart = {},
 ): Promise<TaskRun> {
   const definition = await beforeStart(waitUntil, () => withFollowedPrompt(stored))
   const { organizationId, projectId } = definition
@@ -414,6 +403,7 @@ async function fireForRequester(
   } catch (err) {
     const recorded = startingRunId ? await repository.findRunById(startingRunId) : null
     if (recorded) return recorded
+    if (startingRunId && mayAskAgain && err instanceof JobSubmitUnansweredError) throw err
     await discardRunChat(runId, organizationId)
     if ((err instanceof JobSubmitSkippedError || err instanceof JobSubmitError) && err.surelyNotStarted) {
       const until = waitUntil?.(err.retryAfterSeconds)
@@ -526,7 +516,7 @@ export interface ScheduledFiring {
 
 export async function fireScheduledJob(
   definition: TaskDefinition,
-  { dueAt, waitUntil, startingRunId }: { dueAt?: Date; waitUntil?: WaitUntil; startingRunId?: string } = {},
+  { dueAt, waitUntil, startingRunId, mayAskAgain }: ScheduledStart = {},
 ): Promise<ScheduledFiring> {
   if (!definition.enabled) {
     return { fired: false, reason: 'disabled' }
@@ -541,7 +531,7 @@ export async function fireScheduledJob(
     await announceScheduledRunNotStarted(missed)
     return { fired: false, reason: 'error' }
   }
-  const run = await fireJob(definition, 'schedule', 'scheduler', { dueAt, waitUntil, startingRunId })
+  const run = await fireJob(definition, 'schedule', 'scheduler', { dueAt, waitUntil, startingRunId, mayAskAgain })
   if (isActiveTaskRunStatus(run.status)) {
     captureServer({
       event: 'job_run_started',

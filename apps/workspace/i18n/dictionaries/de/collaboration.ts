@@ -662,7 +662,7 @@ export const collaboration: typeof en.collaboration = {
         body: 'Öffnen Sie den Eintrag: Dort steht, woran es lag.',
         variants: {
           not_started: { title: '„{subject}“ ist nicht wie geplant gestartet', body: 'Öffnen Sie den Eintrag, um den Grund zu sehen. Bis es wieder klappt, kommt keine weitere Nachricht.' },
-          creator_left: { title: '„{subject}“ läuft nicht mehr', body: 'Nicht mehr im Büro ist, wer sie angelegt hat. Legen Sie sie unter Ihrem Namen neu an, wenn das Projekt sie noch braucht, oder löschen Sie sie.' },
+          creator_left: { title: '„{subject}“ läuft nicht mehr', body: 'Wer sie angelegt hat, kann das Projekt nicht mehr öffnen. Legen Sie sie unter Ihrem Namen neu an, wenn das Projekt sie noch braucht, oder löschen Sie sie.' },
         },
       },
       taskRunWaiting: {

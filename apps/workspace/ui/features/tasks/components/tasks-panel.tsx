@@ -486,7 +486,7 @@ export function TasksPanel({
         role="region"
         aria-label={shownTask && isList ? shownTask.name : t('places.tasks')}
         tabIndex={-1}
-        className={cn('min-h-0 flex-1 overflow-y-auto', !isList && 'p-4 md:p-6')}
+        className={cn('min-h-0 flex-1 overflow-y-auto', !isList && 'px-4 pt-4 md:px-6 md:pt-6')}
         onScroll={onBoard ? (event) => { boardScrollRef.current = event.currentTarget.scrollTop } : undefined}
         data-testid={isList ? 'tasks-view' : undefined}
         data-view={isList ? view : undefined}

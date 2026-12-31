@@ -15,7 +15,7 @@ import { fileConversationDraft } from '@/lib/conversations/draft-filing'
 import type { TaskRun } from '@/lib/db/schema/task-model'
 import { emitInboxItems, resolveInboxItemsFor } from '@/lib/inbox/service'
 import { userHoldsProjectPermissionStrict } from '@/lib/authz/project-membership'
-import { announceApproval, resultWaitsForApproval } from './approval'
+import { announceApproval, resultWaitsForApproval, withoutGoneApprover } from './approval'
 import type { TaskBrief } from './brief'
 import { decideApproval } from './review'
 
@@ -65,6 +65,21 @@ describe('which result waits', () => {
   it('tells the approver, not the creator, when the card names someone else', async () => {
     await announceApproval(run({ plan: { brief: brief({ approverUserId: 'user_anna' }) } } as never))
     expect(vi.mocked(emitInboxItems).mock.calls[0][0]).toMatchObject([{ recipientUserId: 'user_anna', payload: { variant: 'approval' } }])
+  })
+})
+
+describe('an approver who can no longer file in the project', () => {
+  const annas = run({ plan: { brief: brief({ approverUserId: 'user_anna' }) } } as never)
+
+  it('is replaced by the creator', async () => {
+    vi.mocked(userHoldsProjectPermissionStrict).mockResolvedValue(false)
+    expect(await withoutGoneApprover(annas)).toEqual({ plan: { brief: brief({ approverUserId: 'user_creator' }) } })
+  })
+
+  it('stays when that cannot be read, or when they still can', async () => {
+    expect(await withoutGoneApprover(annas)).toEqual({})
+    vi.mocked(userHoldsProjectPermissionStrict).mockRejectedValue(new Error('directory down'))
+    expect(await withoutGoneApprover(annas)).toEqual({})
   })
 })
 
