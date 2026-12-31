@@ -963,14 +963,30 @@ jobs:
         id: rust
         with:
           kept: tests
-      - name: Start the vector store and the cache beside the next step
+      - name: Start the vector stores and the cache beside the next step
         if: ${{ !vars.CI_RUNNER }}
         run: bash ci/beside.sh start stores task files:stores:up
       - name: Start the test stores from their binaries beside the next step
         if: ${{ vars.CI_RUNNER }}
         run: bash ci/beside.sh start stores task files:stores:up:binaries
+      - name: Compile every test
+        run: task files:test:build
+      - name: The stores are up
+        run: bash ci/beside.sh wait stores
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Start the tests that need no store and the contract run beside the next step
+        id: beside
+        run: |
+          bash ci/beside.sh start code task files:test:code
+          bash ci/beside.sh start contract task files:test:contract
+      - name: The search index against the real stores
+        run: task files:test:index
       - name: Tests that need no store
-        run: task files:test:code
+        if: ${{ !cancelled() && steps.beside.outcome == 'success' }}
+        run: bash ci/beside.sh wait code
+      - name: The service's behaviour against its contract (Schemathesis on the real stores)
+        if: ${{ !cancelled() && steps.beside.outcome == 'success' }}
+        run: bash ci/beside.sh wait contract
       - name: Keep the contract and fixture the service writes, when the committed ones differ
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -979,13 +995,6 @@ jobs:
           path: apps/files/target/contract/
           if-no-files-found: ignore
           retention-days: 7
-      - name: The vector store and the cache are up
-        run: bash ci/beside.sh wait stores
-      - name: The search index against the real stores
-        run: task files:test:index
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - name: The service's behaviour against its contract (Schemathesis on the real stores)
-        run: task files:test:contract
       - name: Leave our own crates out of what is kept, for every run compiles them anew
         if: steps.rust.outputs.save == 'true'
         run: task files:clean:own

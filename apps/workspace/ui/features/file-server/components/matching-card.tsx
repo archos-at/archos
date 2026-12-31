@@ -111,7 +111,7 @@ function Matching({ server, supplied, onChanged }: { server: FileServerView; sup
     const project = latest && linked.get(latest.folder)
     setMade(new Set(linked.keys()))
     if (project && failed.size === 0 && folders.every((folder) => isLinked(folder) || onlySorts(folder) || linked.has(folder.folder))) setView('linked')
-    setReady(project ? { project, others: new Set([...linked.values()].map(({ id }) => id)).size - 1, links: [...linked].map(([folder, { id }]) => ({ folder, projectId: id })), created } : null)
+    setReady(project ? { project, links: [...linked].map(([folder, { id }]) => ({ folder, projectId: id })), created } : null)
     const lookedInto = [...left].find(([, answer]) => answer === 'look-inside')?.[0]
     if (lookedInto) goTo([...trail, lookedInto])
     if (failed.size > 0) toast.error(linked.size === 0 ? t('matching.allFailed') : t('matching.someFailed', { count: failed.size, formatted: count(failed.size) }))

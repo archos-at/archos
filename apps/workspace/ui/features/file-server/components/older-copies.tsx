@@ -25,14 +25,13 @@ export interface OlderCopiesProps {
 /** One line for all copies the server has moved on from, and one press to bring them up to date. */
 export function OlderCopies({ projectId, newer }: OlderCopiesProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
-  const { locale } = useLocale()
   const [open, setOpen] = useState<readonly NewerOnServer[] | null>(null)
   return (
     <>
       <SuggestionPanel className="mb-3" data-testid="older-copies">
         <SuggestionPanelLine>
           <RefreshCw className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
-          <p className="min-w-0 flex-1">{newer.length === 1 && newer[0].isNextIndex ? t('outdated.lineNext', { name: newer[0].name, next: lastStep(newer[0].path) }) : t('outdated.line', { count: newer.length, name: newer[0].name, next: lastStep((newer.find(({ isNextIndex }) => isNextIndex) ?? newer[0]).path), modified: formatDate(newer[0].modified, locale) })}</p>
+          <p className="min-w-0 flex-1">{newer.length === 1 && newer[0].isNextIndex ? t('outdated.lineNext', { name: newer[0].name, next: lastStep(newer[0].path) }) : t('outdated.line', { count: newer.length, name: newer[0].name })}</p>
           <SuggestionActions>
             <SuggestionButton variant="secondary" onClick={() => setOpen(newer)} data-attr="older-copies-open" data-testid="older-copies-open">
               {t('outdated.open')}

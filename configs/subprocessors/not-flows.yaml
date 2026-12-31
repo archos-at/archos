@@ -390,6 +390,7 @@ packages:
     - 'py:lxml'
     - 'py:mail-parser-reply'
     - 'py:matplotlib'
+    - 'py:meteorjson'
     - 'py:openpyxl'
     - 'py:pillow'
     - 'py:py3langid'

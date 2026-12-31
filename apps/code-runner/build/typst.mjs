@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as esbuild from "esbuild";
+import { download } from "./download.mjs";
 
 export const TYPST_COMPILER_FILE = "typst-compiler.wasm";
 export const TYPST_FILES_FILE = "typst-files.bin";
@@ -42,9 +43,7 @@ async function typstPackage(root, entry) {
   const cached = join(root, "node_modules", ".cache", "typst-packages", name);
   const hit = await readFile(cached).catch(() => null);
   if (hit && sha256(hit) === entry.sha256) return hit;
-  const response = await fetch(`${REGISTRY}/${name}`);
-  if (!response.ok) throw new Error(`${name}: the Typst registry answered ${response.status}.`);
-  const bytes = Buffer.from(await response.arrayBuffer());
+  const bytes = await download(`${REGISTRY}/${name}`);
   if (sha256(bytes) !== entry.sha256) throw new Error(`${name}: sha256 ${sha256(bytes)}, libraries.json pins ${entry.sha256}.`);
   await mkdir(join(root, "node_modules", ".cache", "typst-packages"), { recursive: true });
   await writeFile(cached, bytes);

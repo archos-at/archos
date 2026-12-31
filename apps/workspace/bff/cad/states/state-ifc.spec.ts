@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { extractIfcModel } from '@/lib/bim/extract'
+import { notCarriedBy, notCarriedCaveat } from '@/lib/bim/not-carried'
 import { stateIfc } from './state-ifc'
 import { GLASS, PAINT, ROOM, WALL, WINDOW, box, frame, piece } from './state.fixtures'
 import type { CadPiece, CadStateFrame } from './piece'
@@ -59,5 +60,11 @@ describe('the IFC of a state', () => {
     const opening = piece(WINDOW, { type: 'Opening', ifcType: null, host: WALL })
     const model = await read([wall, opening, room], { hidden: [WALL] })
     expect(model.elements.map((one) => one.ifcType)).toEqual(['IfcSpace'])
+  })
+
+  it('says that elements on hidden layers are missing, and only when some are', async () => {
+    const [some, none] = await Promise.all([read([wall, room], { hidden: [WALL] }), read([wall, room])])
+    expect(notCarriedCaveat(notCarriedBy(some.header))).toContain('Elemente auf ausgeblendeten Ebenen')
+    expect(notCarriedCaveat(notCarriedBy(none.header))).not.toContain('ausgeblendeten Ebenen')
   })
 })

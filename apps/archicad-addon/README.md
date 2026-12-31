@@ -13,6 +13,14 @@ Its menu in Archicad starts the lists, the stamps and the check of the model: su
 task from the contract (`places.tasks`), and the workspace asks what the tile of the same name in the chat asks. The
 menu also docks the palette left or right of the plan or lets it float, and reloads the chat.
 
+A proxy's error page (502 and above) loads without an error the DevKit would report. So the same question that asks the
+page whether it is alive also looks at the status it came with, and the palette then shows its own page, which goes on by
+itself. "Reload chat" leaves a page that is none of the workspace and opens what was asked last.
+
+Files are saved by Archicad's own browser: the DevKit's `onBeforeDownload` shows its save dialog unless an add-on says
+otherwise, and this one does not. The browser has no second tab, so a file from another origin is fetched from the page
+itself, and a page of the workspace meant for a second tab opens in the system browser.
+
 On a Mac the palette refuses Bluetooth to every page. Archicad's `Info.plist` has no `NSBluetoothAlwaysUsageDescription`,
 so macOS ends Archicad the moment a page asks, and the hosted sign-in page asks by itself
 (`navigator.bluetooth.getAvailability`, part of its bot detection).

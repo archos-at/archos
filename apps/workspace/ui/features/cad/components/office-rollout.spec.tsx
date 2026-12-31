@@ -7,6 +7,7 @@ import type { ProviderKeeping } from '@/lib/model-config/provider-keeping'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
 import { OfficeCopyingProvider } from '../hooks/office-copying'
+import installOutcome from '../../../../../../contracts/cad-install-outcome.json'
 import { OfficeRolloutCard } from './office-rollout'
 
 const WINDOWS: CadInstaller = { system: 'windows', signed: false, fileName: 'setup.exe', address: 'https://files.example.test/setup.exe', version: null, sha256: '0a'.repeat(32) }
@@ -87,6 +88,23 @@ describe('what the office sends its IT', () => {
     card([WINDOWS, MACOS])
     expect(text()).toMatch(/reg add "HKLM\\SOFTWARE\\Policies\\[^\\]+\\WorkspacePanel" \/v Updates \/t REG_SZ \/d off \/f/)
     expect(text()).toMatch(/Einstellung „Telemetry“: „on“ .*„errors“ \(nur was schiefging\) oder „off“/)
+  })
+
+  it('explains every code the Windows installer ends with, and that a closed Archicad is what 1618 waits for', () => {
+    card([WINDOWS])
+    const { archicad_open: archicadOpen, no_archicad: noArchicad, unsuitable_tapir: unsuitableTapir } = installOutcome.windowsExitCodes
+    const said = (code: number) => new RegExp(`(?:^|\\D)${code}: ([^:]*)`).exec(text().slice(text().indexOf('Windows: Der Befehl endet mit 0')))?.[1]
+    for (const code of new Set(Object.values(installOutcome.windowsExitCodes))) if (code !== 0) expect(said(code), `code ${code}`).toBeTruthy()
+    expect(said(archicadOpen)).toContain('läuft noch')
+    expect(said(noArchicad)).not.toContain('läuft noch')
+    expect(said(unsuitableTapir)).toContain('installiert, aber')
+    expect(text()).toContain(installOutcome.windowsLog)
+  })
+
+  it('tells the IT of a Mac that 0 can still leave a Tapir that does not fit, where that shows and how to renew it', () => {
+    card([MACOS])
+    expect(text()).toContain(`${installOutcome.macos} steht „unsuitable_tapir“`)
+    expect(text()).toContain('sudo touch "/Library/Application Support/WorkspacePanel/renew-tapir"')
   })
 
   it('copies the text it shows', async () => {

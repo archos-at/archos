@@ -2,8 +2,7 @@
 
 import { useState, type JSX, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import { useNumberFormats } from '@/hooks/use-number-formats'
-import { useLocale, useTranslations } from '@/i18n'
+import { useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import type { FolderToLink } from '@/lib/file-server/wire'
 import type { Linking } from '../hooks/use-linking'
@@ -32,7 +31,6 @@ export interface OpenFoldersProps {
 export function OpenFolders({ folders, sharedFolders, query, choices, projects, failed, onChoose, onOpen }: OpenFoldersProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const [shown, setShown] = useState(SHOWN_AT_ONCE)
-  const { count } = useNumberFormats(useLocale().locale)
   const [now] = useState(() => Date.now())
   const matching = (some: readonly FolderToLink[]): FolderToLink[] => some.filter((folder) => isSearched(folder, choices, query))
   const open = openFolders(folders, now)
@@ -55,7 +53,6 @@ export function OpenFolders({ folders, sharedFolders, query, choices, projects, 
           chosen={chosenProject(folder, choices)}
           failed={failed.get(folder.folder)}
           projects={projects}
-          recent={open.lately.includes(folder)}
           onChoose={(project) => onChoose(folder, project)}
           onOpen={() => onOpen(folder)}
         />
@@ -70,15 +67,10 @@ export function OpenFolders({ folders, sharedFolders, query, choices, projects, 
     <div className="flex flex-col gap-8">
       {suggested.length > 0 && <Section title={t('matching.suggestedTitle')}>{rows(suggested.slice(0, shown))}</Section>}
       {others.length > 0 && (
-        <Section title={t('matching.othersTitle')} said={<Said>{offered ? t('matching.lately', { count: open.lately.length, formatted: count(open.lately.length) }) : t('matching.othersHint')}</Said>}>
-          {rows(offered ? lately : rest.slice(0, left))}
-        </Section>
+        <Section title={t(offered ? 'matching.latelyTitle' : 'matching.othersTitle')} alone={!offered && suggested.length === 0}>{rows(offered ? lately : rest.slice(0, left))}</Section>
       )}
       {offered && rest.length > 0 && (
-        <section aria-label={t('matching.othersHint')} className="flex flex-col gap-2">
-          <Said>{t('matching.othersHint')}</Said>
-          {rows(rest.slice(0, left))}
-        </section>
+        <Section title={t('matching.olderTitle')}>{rows(rest.slice(0, left))}</Section>
       )}
       {sorting.length > 0 && <Section title={t('matching.sortingTitle')}>{rows(sorting)}</Section>}
       {rest.length > left && (
@@ -92,18 +84,14 @@ export function OpenFolders({ folders, sharedFolders, query, choices, projects, 
 
 interface SectionProps {
   title: string
-  said?: ReactNode
+  /** The only group of the list, which the tab above it already names. */
+  alone?: boolean
   children: ReactNode
 }
 
-const Section = ({ title, said, children }: SectionProps): JSX.Element => (
+const Section = ({ title, alone = false, children }: SectionProps): JSX.Element => (
   <section aria-label={title} className="flex flex-col gap-2">
-    <div>
-      <h3 className="text-sm font-medium">{title}</h3>
-      {said}
-    </div>
+    {!alone && <h3 className="text-sm font-medium">{title}</h3>}
     {children}
   </section>
 )
-
-const Said = ({ children }: { children: ReactNode }): JSX.Element => <p className="text-muted-foreground min-w-0 text-sm text-pretty">{children}</p>

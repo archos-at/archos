@@ -5,7 +5,7 @@ import { Download } from 'lucide-react'
 import { serverFileShownHref } from '@/adapters/api/file-server-client'
 import { Button } from '@/components/ui/button'
 import { DOCUMENT_HEADER_ICON } from '@/components/ui/document-frame'
-import { FileExtChip, FileSteps, pagesTakeKey, stepOfKey, type PreviewSteps } from '@/features/documents'
+import { FileExtChip, FileSteps, pagesTakeKey, stepOfKey, usePhoneLayout, type PreviewSteps } from '@/features/documents'
 import { PdfViewerDialog } from '@/features/knowledge/file-preview'
 import { useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
@@ -34,6 +34,7 @@ const rowOf = (path: string): HTMLElement | null => (typeof document === 'undefi
 export function ServerFileViewer({ projectId, path, open, standing, steps, mark, onDownload, onClose, onFailed }: ServerFileViewerProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const name = lastStep(path)
+  const phone = usePhoneLayout()
   const step = (event: KeyboardEvent<HTMLElement>): void => {
     const direction = stepOfKey(event)
     const go = direction && steps?.[direction]
@@ -54,13 +55,14 @@ export function ServerFileViewer({ projectId, path, open, standing, steps, mark,
       onKeyDown={step}
       returnFocusTo={rowOf(path)}
       headerChip={<FileExtChip filename={name} size="xs" />}
+      menu={phone ? [{ type: 'item', id: 'download', label: t('place.download'), icon: Download, onSelect: onDownload, attr: 'server-viewer-download' }] : []}
       headerActions={
         <>
           {steps && <FileSteps steps={steps} onStep={(direction) => steps[direction]?.()} />}
           {standing && <StandingAction projectId={projectId} name={name} standing={standing} />}
-          <Button type="button" variant="secondary" size="icon" className={DOCUMENT_HEADER_ICON} onClick={onDownload} aria-label={t('place.downloadNamed', { name })} title={t('place.download')} data-attr="server-viewer-download" data-testid="server-viewer-download">
+          {!phone && <Button type="button" variant="secondary" size="icon" className={DOCUMENT_HEADER_ICON} onClick={onDownload} aria-label={t('place.downloadNamed', { name })} title={t('place.download')} data-attr="server-viewer-download" data-testid="server-viewer-download">
             <Download aria-hidden />
-          </Button>
+          </Button>}
         </>
       }
     />

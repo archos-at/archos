@@ -41,11 +41,13 @@
     "getStatus": "the last `status` line, as a JSON string, its `telemetry` as the machine policy (contracts/cad-machine-policy.json) sets it: as the connector read it once it has spoken, before that and while no connector answers as the add-on read it itself, with `openProject`: the name of the project open in this very Archicad, empty for one never saved; while Archicad itself asks the person whether to connect, its `state` is `asking`, a state the add-on gives and the connector never sends",
     "connect": "takes the one-time code; Archicad itself asks the person before the connection is kept",
     "openInBrowser": "takes a path under the workspace's own origin and opens it in the system browser",
-    "alive": "the palette's own question to the page, every few seconds while it is visible: a page that answered once and then falls silent has died, and the palette opens it anew where it was"
+    "alive": "the palette's own question to the page, every few seconds while it is visible: a page that answered once and then falls silent has died, and the palette opens it anew where it was",
+    "unserved": "said by the palette's own question when the page is a proxy's error page and not the workspace: the palette then shows that the workspace cannot be reached, and goes on by itself once it can"
   },
   "places": {
-    "about": "Where an item of the add-on's own menu opens the palette: a path under the workspace's origin, the place of that name in the workspace.",
+    "about": "Where an item of the add-on's own menu opens the palette: a path under the workspace's origin, the place of that name in the workspace. `picture` is no menu item: a picture anyone may load, by which the add-on's own page sees that the workspace serves again.",
     "installation": "/app/profile#cad-installation",
+    "picture": "/icons/icon-192.png",
     "tasks": {
       "about": "An item that starts a task opens the palette as always, with the task as a parameter; the workspace then asks what the tile of the same name in the chat asks.",
       "parameter": "task",

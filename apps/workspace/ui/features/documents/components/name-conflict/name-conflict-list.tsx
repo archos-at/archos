@@ -6,6 +6,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { cn } from '@/lib/utils'
 import { choicesOf, type ConflictChoice, type ConflictOperation, type ConflictRow } from '../../lib/name-conflict'
 import { CopyPathsButton } from './copy-paths-button'
 
@@ -39,6 +40,8 @@ export function NameConflictList({ rows, operation, onChoose, disabled = false }
     if (checked && rows[0]) chooseForAll(rows[0].choice)
   }
 
+  const shown = ({ path, name }: ConflictRow): string => (operation === 'copy' && rows.every((other) => other.path === path || other.name !== name) ? name : path)
+
   const outcome = (row: ConflictRow): string => {
     if (row.choice === 'replace') return t(`nameConflicts.outcome.${operation}Replace`, { name: row.existingName ?? row.name })
     if (row.choice === 'keep_both' && row.samePlan) return t('nameConflicts.samePlan.beside', { name: row.existingName ?? row.name })
@@ -62,13 +65,13 @@ export function NameConflictList({ rows, operation, onChoose, disabled = false }
         ) : (
           <span />
         )}
-        {(operation !== 'copy' || rows.length > 1) && <CopyPathsButton paths={rows.map((row) => row.path)} testId="name-conflict-copy" />}
+        {operation !== 'copy' && <CopyPathsButton paths={rows.map((row) => row.path)} testId="name-conflict-copy" />}
       </div>
       <ul className="divide-y">
         {rows.map((row) => (
           <li key={row.key} className="space-y-1.5 py-2.5" data-testid="name-conflict-row">
-            <p className="font-mono text-xs text-foreground [overflow-wrap:anywhere]">
-              {row.path.split('/').map((segment, index) => (
+            <p className={cn('text-foreground [overflow-wrap:anywhere]', operation === 'copy' ? 'text-sm' : 'font-mono text-xs')}>
+              {shown(row).split('/').map((segment, index) => (
                 <Fragment key={index}>
                   {index > 0 && (
                     <>
