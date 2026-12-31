@@ -294,7 +294,7 @@ export function answer({ pathname, searchParams }: URL, method: string, body: un
   const [, projectId, act] = OF_PROJECT.exec(pathname) ?? []
   if (!projectId) return answerDocument(pathname)
   if (act === 'folders') return method === 'GET' ? json({ folders: office.folders }) : link(projectId, method, body as LinkFolderRequest)
-  if (act === 'folders/request') return json({ asked: true })
+  if (act === 'folders/request') return json({ asked: true, askedOf: ['Anna Berger'] })
   if (act === 'files/browse') return browse(body as Parameters<typeof browse>[0])
   if (act === 'files/keep') return keep(body as KeepRequest)
   if (act === 'files/destination') return json(destinationOf(searchParams.get('folder') ?? ''))

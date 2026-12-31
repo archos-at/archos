@@ -19,7 +19,8 @@ export function ServerNewerLine({ state }: { state: DocumentViewState }): JSX.El
   const { serverOrigin, file, canManage, projectId } = state
   const { origin, standing } = serverOrigin ?? {}
   if (!serverOrigin || file.revision?.supersededBy) return null
-  const likely = standing?.likely ?? serverOrigin.alike?.[0]
+  const [alike] = serverOrigin.alike ?? []
+  const likely = standing?.likely ?? (alike && { ...alike, newer: alike.newer || alike.perhapsNewer === true })
   const found = standing?.state === 'newer' && origin?.at ? { path: origin.at, modified: standing.modified } : likely?.newer ? likely : null
   if (!found) return null
   const name = found.path.slice(found.path.lastIndexOf('/') + 1)

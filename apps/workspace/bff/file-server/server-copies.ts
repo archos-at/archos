@@ -72,13 +72,12 @@ export function filesNamed(session: AuthorizedSession, mounted: readonly Mounted
 
 const LETTERS_THAT_TELL_NAMES_APART = 3
 
-export async function filesLike(session: AuthorizedSession, mounted: readonly Mounted[], name: string, signal?: AbortSignal): Promise<ServerCopy[]> {
+export async function filesLike(session: AuthorizedSession, mounted: readonly Mounted[], name: string, signal?: AbortSignal): Promise<Named> {
   const words = sheetWordsOf(name)
   const [longest = ''] = words.toSorted((one, other) => other.length - one.length)
-  if (longest.length < LETTERS_THAT_TELL_NAMES_APART) return []
+  if (longest.length < LETTERS_THAT_TELL_NAMES_APART) return { files: [], complete: false }
   const extension = folded(name.slice(name.lastIndexOf('.')))
-  const { files } = await filesWhere(session, mounted, [`*${longest.replace(MEANT_AS_PATTERN, '?')}*`], (one) => one.endsWith(extension) && words.every((word) => one.includes(word)), signal)
-  return files
+  return filesWhere(session, mounted, [`*${longest.replace(MEANT_AS_PATTERN, '?')}*`], (one) => one.endsWith(extension) && words.every((word) => one.includes(word)), signal)
 }
 
 async function filesWhere(session: AuthorizedSession, mounted: readonly Mounted[], patterns: readonly string[], isWanted: (foldedName: string) => boolean, signal?: AbortSignal): Promise<Named> {

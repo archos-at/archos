@@ -3,6 +3,7 @@ import { render, screen } from '@/test-utils'
 
 vi.mock('@/lib/auth/require-auth', () => ({ withPageSession: (run: (session: object) => unknown) => run({}) }))
 vi.mock('@/lib/projects/project-standing', () => ({ getProjectStanding: async () => null }))
+vi.mock('@/lib/projects/project-briefing', () => ({ needsBriefing: async () => false, getProjectBriefing: async () => null, getBriefedServer: async () => null }))
 vi.mock('@/lib/projects/project-starters', () => ({ getProjectStarters: async () => null }))
 
 import { CadOfferProvider } from '@/features/cad'

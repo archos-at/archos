@@ -18,6 +18,7 @@ import { useCopyRuns } from './use-copy-runs'
 import { useTellCopied } from './use-tell-copied'
 
 const TOLD_MS = 20_000
+const BESIDE_THE_WORK = 'bottom-right'
 const CHOICES = ['replace', 'keep_both'] as const
 
 export interface HeavyCopy {
@@ -168,7 +169,7 @@ export function useKeep(projectId: string): AskingKeep {
     }
     const show = { label: t('place.show'), onClick: () => router.push(copiedHref(projectId, files, into?.folderId)) }
     const sayIt = hasFailed(files) ? toast.warning : toast.success
-    sayIt(say(files), { description: describe(files, into?.label), ...(mayUndoAll(files) ? { ...undoToast(t('place.undo'), () => undo(newCopies(files))), cancel: show } : { action: show }), duration: TOLD_MS })
+    sayIt(say(files), { description: describe(files, into?.label), ...(mayUndoAll(files) ? { ...undoToast(t('place.undo'), () => undo(newCopies(files))), cancel: show } : { action: show }), duration: TOLD_MS, position: BESIDE_THE_WORK })
   }
 
   const copyFew = async (asked: ReadonlyMap<string, ServerEntry>, into?: ChosenFolder): Promise<void> => {

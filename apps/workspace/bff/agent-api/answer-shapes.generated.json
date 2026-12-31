@@ -10738,7 +10738,7 @@
     "}"
   ],
   "server-folder-request": [
-    "{ asked: boolean }"
+    "{ asked: boolean; askedOf: string[] }"
   ],
   "server-folder-unlink": [
     "{ folders: LinkedFolder[] }",

@@ -64,13 +64,11 @@ describe('the bar of the one view (the default screen)', () => {
     expect(within(bar).queryByTestId('pdf-fit-again')).toBeNull()
   })
 
-  it('on touch carries the words in the rail and no zoom steps, since a pinch zooms', async () => {
+  it('on touch carries zoom steps too, for the hand that holds the phone, and one press doubles', async () => {
     touch()
     render(view())
-    await within(await screen.findByTestId('plan-rail')).findByTestId('inline-annotate')
-    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Zoom out' })).toBeNull()
-    expect(screen.queryByTestId('pdf-plan-place')).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Zoom in' }))
+    expect(await screen.findByTestId('pdf-fit-again')).toHaveTextContent('Fit200%')
   })
 
   it('steps the zoom with + and −, with the press that fits again standing between them', async () => {
@@ -87,7 +85,7 @@ describe('the bar of the one view (the default screen)', () => {
     await waitFor(() => expect(screen.queryByTestId('pdf-fit-again')).toBeNull())
   })
 
-  it('gives a reader without write access on a text PDF the zoom steps alone, and on touch no zoom steps', async () => {
+  it('gives a reader without write access on a text PDF the zoom steps alone, and on touch the same', async () => {
     serve({ writes: false })
     const textPdf = <DocumentView placement="page" file={{ ...mockFile, contentTypes: ['text'] }} projectId="proj-1" />
     const asked = () => vi.mocked(globalThis.fetch).mock.calls.some(([input]) => String(input instanceof Request ? input.url : input).endsWith('/annotations'))
@@ -101,8 +99,7 @@ describe('the bar of the one view (the default screen)', () => {
     touch()
     render(textPdf)
     await screen.findByTestId('plan-tool-ask')
-    expect(screen.queryByTestId('pdf-plan-place')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull()
+    expect(await screen.findByRole('button', { name: 'Zoom in' })).toBeEnabled()
   })
 
   it('names the keys the bar no longer shows on the page itself', async () => {

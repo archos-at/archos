@@ -45,6 +45,17 @@ describe('the index chip on a Fassung that is not the newest', () => {
     expect(screen.getByTestId('document-index-chip-index')).toHaveTextContent(/^Index C$/)
   })
 
+  it('says how far nothing newer is known: in the project, and on the office’s server once that has answered', () => {
+    const revisions = { shown: sheet(1, 'A'), current: sheet(1, 'A'), isCurrent: true, backToCurrent: vi.fn() }
+    const chip = (more: object) => <IndexChip file={{ id: 'doc-1', revisionFacts: null, revision: null }} review={{ revisions, revisionChanges: { changes: null } } as never} changes={NO_CHANGES} {...more} />
+    const { rerender } = render(chip({ inProject: true }))
+    expect(screen.getByTestId('document-index-chip')).toHaveTextContent('Index A·newest in the project')
+    rerender(chip({ inProject: true, serverOrigin: { origin: null, standing: { state: 'same', modified: null, likely: null } } }))
+    expect(screen.getByTestId('document-index-chip')).toHaveTextContent('Index A·newest, also on the server')
+    rerender(chip({ inProject: false }))
+    expect(screen.getByTestId('document-index-chip')).toHaveTextContent(/^Index A$/)
+  })
+
   it('names a Fassung without a read Index by its number', () => {
     const revisions = { shown: sheet(1, null), current: sheet(2, null), isCurrent: false, backToCurrent: vi.fn() }
     render(<IndexChip file={{ id: 'doc-1', revisionFacts: null, revision: null }} review={{ revisions, revisionChanges: { changes: null } } as never} changes={NO_CHANGES} />)

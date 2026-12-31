@@ -70,9 +70,10 @@ export function useServerOrigin(ofProject: string | undefined, documentId: strin
       setSeen((before) => before?.documentId === documentId ? { ...before, standing: null } : before)
       setTaken((times) => times + 1)
       const [{ documentId: filedAs, name }] = files
-      if (filedAs && filedAs !== documentId) toast.success(t('origin.filedNext', { name }), { action: { label: t('place.show'), onClick: () => router.push(documentFilesHref(projectId, filedAs)) } })
-      else toast.success(t('place.keptNewer', { count: 1, name }))
+      const isDocumentOfItsOwn = Boolean(filedAs) && filedAs !== documentId
+      toast.success(isDocumentOfItsOwn ? t('origin.filedNext', { name }) : t('place.keptNewer', { count: 1, name }))
       onTaken()
+      if (filedAs && isDocumentOfItsOwn) router.push(documentFilesHref(projectId, filedAs))
     } catch {
       toast.error(t('place.keepFailed'))
     } finally {

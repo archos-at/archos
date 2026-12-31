@@ -46,6 +46,13 @@ export function samePlan(name: string, other: string): SamePlan | null {
   return isSame ? { own: one.index, other: two.index, isSameSheet: short === long } : null
 }
 
+export function mayBeNextStateInProject(name: string, other: string, projectName: string): boolean {
+  const [own, next] = [read(name), read(other)]
+  if (own.index >= 0 || next.index < 2 || EXTENSION.exec(own.sheet)?.[0] !== EXTENSION.exec(next.sheet)?.[0]) return false
+  const [words, longer, ofProject] = [own.sheet, next.sheet, folded(projectName)].map((text) => text.replace(EXTENSION, '').split(BETWEEN_WORDS).filter(Boolean))
+  return words.length > 0 && words.every((word) => longer.includes(word)) && longer.every((word) => words.includes(word) || ofProject.includes(word))
+}
+
 export const sheetWordsOf = (name: string): string[] => read(name).sheet.replace(EXTENSION, '').split(' ').filter(Boolean)
 
 export const lastWordOf = (name: string): string => sheetWordsOf(name).at(-1) ?? ''

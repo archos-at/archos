@@ -26,7 +26,6 @@ import {
 } from '@/components/ui/floating-toolbar'
 import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
-import { useMediaQuery } from '@/hooks/use-media-query'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
 import { cn } from '@/lib/utils'
@@ -78,7 +77,6 @@ export const PdfControls: FC<PdfControlsProps> = ({
   trail,
 }) => {
   const t = useTranslations(knowledgeCopy)
-  const coarse = useMediaQuery('(pointer: coarse)')
   const compact = mode === 'compact'
   const ready = pageCount !== null
   const zoomStep = (direction: 1 | -1, className?: string) => (
@@ -129,8 +127,7 @@ export const PdfControls: FC<PdfControlsProps> = ({
   if (mode === 'plan') {
     const turning = (pageCount ?? 1) > 1
     const zoomed = ready && !isFitted(zoom)
-    const steps = ready && !coarse
-    const placed = turning || zoomed || steps || Boolean(onRevealPassage)
+    const placed = turning || ready || Boolean(onRevealPassage)
     if (!lead && !placed && !note) return null
     return (
       <div
@@ -174,8 +171,8 @@ export const PdfControls: FC<PdfControlsProps> = ({
                 {t('viewer.toPassage')}
               </ToolbarTextButton>
             )}
-            {(turning || onRevealPassage) && (steps || zoomed) && <ToolbarDivider />}
-            {steps && zoomStep(-1)}
+            {(turning || onRevealPassage) && ready && <ToolbarDivider />}
+            {ready && zoomStep(-1)}
             {zoomed && (
               <ToolbarTextButton
                 onClick={onResetZoom}
@@ -192,7 +189,7 @@ export const PdfControls: FC<PdfControlsProps> = ({
                 </span>
               </ToolbarTextButton>
             )}
-            {steps && zoomStep(1)}
+            {ready && zoomStep(1)}
           </FloatingToolbar>
         )}
       </div>

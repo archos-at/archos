@@ -1,5 +1,6 @@
 import type { Project } from '@/lib/db/schema/projects'
-import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
+import type { Locale } from '@/i18n/config'
+import { intakeDefinitionIn } from '@/lib/project-profile/intake-words'
 import { questionForKey } from '@/lib/project-intake/needs'
 import { matchesEveryWord } from '@/shared/utils/every-word'
 import { projectSearchText } from './project-search'
@@ -12,9 +13,9 @@ export interface OverviewProject extends Pick<Project, 'id' | 'name' | 'status' 
   searchText: string
 }
 
-function phaseLabel(project: Project): string | null {
+export function phaseLabel(project: Project, locale: Locale = 'de'): string | null {
   const token = projectFactText(project, 'project_phase')
-  const options = questionForKey(projectIntakeDefinitionV1, 'project_phase')?.question.options
+  const options = questionForKey(intakeDefinitionIn(locale), 'project_phase')?.question.options
   return options?.find((option) => option.value === token)?.label ?? null
 }
 

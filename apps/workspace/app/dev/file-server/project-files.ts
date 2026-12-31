@@ -58,7 +58,7 @@ function versionsOf(file: FileItem): DocumentVersionListResponse {
 
 function originOf({ id, filename, createdAt }: FileItem): OriginNow {
   const copy = COPIES.find((one) => one.id === id)
-  if (id === 'letter-authority') return { origin: null, standing: null, alike: [{ path: '/server/2024_017 Lindengasse/04 Behörde/Verbesserungsauftrag_Baubehörde_Index-B.pdf', modified: ago(3), newer: true }] }
+  if (id === 'letter-authority') return { origin: null, standing: null, alike: [{ path: '/server/2024_017 Lindengasse/04 Behörde/Verbesserungsauftrag_Baubehörde_Index-B.pdf', modified: ago(3), newer: true, differs: true }] }
   if (!copy) return { origin: null, standing: null }
   const modified = copy.newer ? STATE_COPIED : ago(72)
   return {

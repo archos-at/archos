@@ -8,7 +8,6 @@ import { ShellContent } from '@/components/shell/shell-content'
 import { PageHeader } from '@/components/ui/page-header'
 import { SearchWithServer } from '@/features/file-server'
 import { SearchBackLink } from '@/features/search'
-import { NO_TOURS } from '@/lib/onboarding/product-tour'
 import { I18nProvider, useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
 
@@ -40,7 +39,6 @@ export default function SearchShellPreview(): JSX.Element {
         canAccessOfficeShelf
         canAccessInbox
         showAutomation={false}
-        tours={NO_TOURS}
         overlay={null}
       >
         {/* The `(shell)` layout's own `<main>`, as it sets it. */}

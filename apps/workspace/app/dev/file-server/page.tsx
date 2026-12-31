@@ -62,7 +62,7 @@ function OfficePage({ state }: { state: State }): JSX.Element {
 
 function ProjectPage({ state }: { state: State }): JSX.Element {
   const mayLink = !state.endsWith('member')
-  const place: ServerPlace = { folders: office.folders, mayLink, mayKeep: state !== 'folder-reader', serverName: mayLink && state !== 'files-no-server' ? 'SRV-BUERO' : null, mayConnect: state === 'files-no-server', request: state === 'files-ask-member' ? { asked: false } : null, askedBy: state === 'files-asked' ? ['Lukas Steiner'] : [] }
+  const place: ServerPlace = { folders: office.folders, mayLink, mayKeep: state !== 'folder-reader', serverName: mayLink && state !== 'files-no-server' ? 'SRV-BUERO' : null, mayConnect: state === 'files-no-server', request: state === 'files-ask-member' ? { asked: false, askedOf: ['Anna Berger'] } : null, askedBy: state === 'files-asked' ? ['Lukas Steiner'] : [] }
   if (!showsFiles(state)) return <ServerFolderPage projectId={PROJECT.id} place={place} />
   return (
     <FilesWithServer
