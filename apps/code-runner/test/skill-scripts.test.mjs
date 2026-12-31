@@ -1284,6 +1284,33 @@ export default async function () {
   assert.ok(body.files.some(({ path }) => path === "/workspace/Changes.pdf"));
 });
 
+test("a story of the open model whose answer comes in pages keeps all its walls", { skip: noPlans }, async () => {
+  const source = `import { readOpenModel } from "${MOUNT}plan-revision/scripts/read-model.js";
+import { sampleModel } from "${MOUNT}model-stamps/scripts/sample-model.js";
+const wallAt = (index) => {
+  const corners = [[0, 0], [6, 0], [6, 0.3], [0, 0.3]].map(([x, y]) => [x, y + index * 2]);
+  const vertices = [0, 2.8].flatMap((z) => corners.map(([x, y]) => ({ x, y, z })));
+  const polygons = [[3, 2, 1, 0], [4, 5, 6, 7], ...[0, 1, 2, 3].map((from) => [from, (from + 1) % 4, 4 + ((from + 1) % 4), 4 + from])].map((vertexIds) => ({ vertexIds }));
+  return { guid: "wall" + index, type: "Wall", id: "", bodies: [{ vertices, polygons }], details: { height: 2.8, bottomOffset: 0 } };
+};
+const inPages = (read, size) => async (input) => {
+  const { answer } = await read(input);
+  const [list] = Object.keys(answer).filter((key) => /OfElements|geometries/.test(key));
+  if (!list) return { answer, nextPageToken: null };
+  const from = Number(input.pageToken ?? 0);
+  return { answer: { [list]: answer[list].slice(from, from + size) }, nextPageToken: from + size < answer[list].length ? String(from + size) : null };
+};
+export default async function () {
+  const model = sampleModel(Array.from({ length: 7 }, (_, index) => wallAt(index)));
+  const cutOff = async (input) => ({ ...(await inPages(model, 3)(input)), nextPageToken: null });
+  return { fills: (await readOpenModel(inPages(model, 3), { story: 0 })).fills.length, refused: await readOpenModel(cutOff, { story: 0 }).catch(({ message }) => message) };
+}`;
+  const body = await run("a large story", source, mountOf("plan-revision"));
+  assert.equal(body.status, "ok", body.stderr);
+  assert.equal(body.value.fills, 7);
+  assert.match(body.value.refused, /answered for 3 of 7 elements/);
+});
+
 test("a plan that cannot be compared is refused with what to do, not drawn", { skip: noPlans }, async () => {
   const source = `${PLANS}export default async function () {
   const plan = sampleDxf("before");

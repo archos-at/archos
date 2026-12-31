@@ -145,18 +145,36 @@ def _along(wall: Element, begin: float, end: float, half: float) -> list[tuple[f
 
 
 def _wall(wall: Element, openings: Iterable[Element]) -> dict:
-    half, bottom = wall.thickness / 2, wall.details["zCoordinate"]
-    body = _prism(_along(wall, 0.0, wall.length, half), bottom, bottom + wall.details["height"], PLASTER)
-    for one in openings:
+    """One closed solid: doors are notches in the lower edge of its face, windows are holes through it."""
+    height = wall.details["height"]
+    outline, holes = [(0.0, 0.0)], []
+    for one in sorted(openings, key=lambda opening: opening.details["centerOffset"]):
         begin = one.details["centerOffset"] - one.details["width"] / 2
-        front = _along(wall, begin, begin + one.details["width"], half)[:2]
-        sill = bottom + one.details["sillHeight"]
-        at = len(body["vertices"])
-        outline = [(front[0], sill), (front[1], sill), (front[1], sill + one.details["height"])]
-        outline.append((front[0], sill + one.details["height"]))
-        body["vertices"] += [{"x": x, "y": y, "z": z} for (x, y), z in outline]
-        body["polygons"][2].setdefault("holes", []).append({"vertexIds": list(range(at, at + 4))})
-    return body
+        end, sill = begin + one.details["width"], one.details["sillHeight"]
+        lintel = sill + one.details["height"]
+        if sill > 0:
+            holes.append([(begin, sill), (begin, lintel), (end, lintel), (end, sill)])
+        else:
+            outline += [(begin, 0.0), (begin, lintel), (end, lintel), (end, 0.0)]
+    outline += [(wall.length, 0.0), (wall.length, height), (0.0, height)]
+    return _pushed_through(wall, [outline, *holes])
+
+
+def _pushed_through(wall: Element, rings: list[list[tuple[float, float]]]) -> dict:
+    half, bottom = wall.thickness / 2, wall.details["zCoordinate"]
+    vertices, fronts, backs, sides = [], [], [], []
+    for ring in rings:
+        first, count = len(vertices), len(ring)
+        for far, up in ring:
+            front, _, back, _ = _along(wall, far, far, half)
+            vertices += [{"x": x, "y": y, "z": bottom + up} for x, y in (front, back)]
+        fronts.append([first + 2 * at for at in range(count)])
+        backs.append([first + 2 * at + 1 for at in reversed(range(count))])
+        for at in range(count):
+            here, following = first + 2 * at, first + 2 * ((at + 1) % count)
+            sides.append({"vertexIds": [following, here, here + 1, following + 1]})
+    faces = [{"vertexIds": one, "holes": [{"vertexIds": hole} for hole in holes]} for one, *holes in (fronts, backs)]
+    return {"vertices": vertices, "polygons": [face | {"surfaceId": {"guid": PLASTER}} for face in (*faces, *sides)]}
 
 
 def _prism(corners: list[tuple[float, float]], bottom: float, top: float, surface: str) -> dict:

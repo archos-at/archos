@@ -15,3 +15,6 @@ fixes:
   - >
     Comparing your catalogue of build-ups with the open model now also gives
     the area of shells.
+  - >
+    Comparing an approved plan with the open model now reads every wall of a
+    very large story. Some could be missing and look removed.
