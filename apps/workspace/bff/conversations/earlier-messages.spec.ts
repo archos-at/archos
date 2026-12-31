@@ -14,6 +14,7 @@ import { requirePinnedSession } from '@/lib/api/internal-envelope'
 import { getTenantContext } from '@/lib/db/tenant-context'
 import type { VerifiedRequestContext } from '@/lib/request-context'
 import { requireResourceAccess } from '@/lib/sharing/access'
+import { runAssignmentMessageId, runChatId, runMessageId } from '@/lib/tasks/task-thread'
 import { earlierMessages } from './earlier-messages'
 import { findConversationInOrg } from './repository'
 import { listConversationMessages } from './service'
@@ -49,6 +50,26 @@ describe('earlierMessages', () => {
         { role: 'assistant', text: 'Höchstens 40 m.', author: null },
       ],
       more: true,
+    })
+  })
+
+  describe('in a chat that a run opened', () => {
+    const RUN = '6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b'
+    const assignment = message(runAssignmentMessageId(RUN), 'user', 'Prüfe die Pläne.', 'user')
+    const result = message(runMessageId(RUN), 'assistant', 'Drei Pläne.')
+    const followUp = [message('m1', 'user', 'Welche?', 'user'), message('m2', 'assistant', 'A1 bis A3.')]
+    const textsOf = async (messages: unknown[]) => {
+      vi.mocked(listConversationMessages).mockResolvedValue({ messages, nextCursor: null } as never)
+      return (await earlierMessages(context, runChatId(RUN))).messages.map(({ text }) => text)
+    }
+
+    it('leaves out the run, which every turn already carries', async () => {
+      expect(await textsOf([assignment, result])).toEqual([])
+      expect(await textsOf([assignment, result, ...followUp])).toEqual(['Welche?', 'A1 bis A3.'])
+    })
+
+    it('keeps the assignment while no result is stored, since no turn carries it then', async () => {
+      expect(await textsOf([assignment, ...followUp])).toEqual(['Prüfe die Pläne.', 'Welche?', 'A1 bis A3.'])
     })
   })
 
