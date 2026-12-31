@@ -9,16 +9,10 @@ jobs:
   rights:
     runs-on: windows-latest
     timeout-minutes: 12
-    defaults: { run: { working-directory: apps/file-server, shell: powershell } }
+    defaults: { run: { shell: powershell } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with: { node-version: "${{ env.NODE_VERSION }}" }
-      - uses: ./.github/actions/setup-bun
-      - run: bun install --frozen-lockfile
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with: { name: test-releases-windows-x64, path: apps/file-server/dist/test-releases, run-id: "53041922984", github-token: "${{ github.token }}" }
       - run: |
           $password = 'Aa1!' + [guid]::NewGuid().ToString('N')
           Write-Host "::add-mask::$password"
@@ -30,28 +24,17 @@ jobs:
           icacls $f /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' /grant:r '*S-1-5-32-544:(OI)(CI)F' | Out-Null
           $a = New-ScheduledTaskAction -Execute cmd.exe -Argument "/c mkdir `"$f\log`" & echo x > `"$f\log\a.txt`" & echo x > `"$f\b.txt`""
           Register-ScheduledTask zzr -Action $a -User SYSTEM | Out-Null; Start-ScheduledTask zzr; Start-Sleep 4
+          $o = 'C:\Program Files\zz-outside'; New-Item -ItemType Directory $o | Out-Null; 'x' > "$o\c.txt"
+          cmd /c mklink /J "$f\log\way" "$o"; cmd /c mklink /D "$f\log\soft" "$o"; cmd /c mklink "$f\log\file" "$o\c.txt"
+          '== before outside'; icacls $o /T
           '== before'; icacls $f /T
           $sid = (New-Object Security.Principal.NTAccount('file-server-share')).Translate([Security.Principal.SecurityIdentifier])
           $list = New-Object Security.AccessControl.DirectorySecurity
           $list.SetAccessRuleProtection($true, $false)
           $list.SetOwner((New-Object Security.Principal.SecurityIdentifier('S-1-5-32-544')))
-          foreach ($who in 'S-1-5-18','S-1-5-32-544',$sid.Value) { $list.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule((New-Object Security.Principal.SecurityIdentifier($who)), 'Modify', 'ContainerInherit, ObjectInherit', 'None', 'Allow'))) }
+          foreach ($who in 'S-1-5-18','S-1-5-32-544',$sid.Value) { $list.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule((New-Object Security.Principal.SecurityIdentifier($who)), 'FullControl', 'ContainerInherit, ObjectInherit', 'None', 'Allow'))) }
           [IO.Directory]::SetAccessControl($f, $list)
           '== after SetAccessControl'; icacls $f /T
-          icacls $f /grant "*$($sid.Value):(OI)(CI)M" | Out-Null
+          icacls $f /grant "*S-1-5-18:(OI)(CI)F" | Out-Null
           '== after icacls grant'; icacls $f /T
-          $watch = Start-Job {
-            $data = 'C:\Program Files\ARCHOS\File Server\data'
-            while ($true) {
-              '#### ' + (Get-Date).ToUniversalTime().ToString('o')
-              Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'supervise|run"?$|file-server' -and $_.Name -notmatch 'powershell' } | ForEach-Object { '{0} {1} parent {2} {3} {4}' -f $_.ProcessId, $_.Name, $_.ParentProcessId, (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User, $_.CommandLine }
-              Get-ScheduledTask | Where-Object TaskPath -eq '\' | ForEach-Object { $i = $_ | Get-ScheduledTaskInfo; '{0} {1} {2} last {3}' -f $_.TaskName, $_.State, $_.Principal.UserId, $i.LastTaskResult }
-              if (Test-Path $data) { icacls $data /T /C 2>&1; Get-Content "$data\status.json" -ErrorAction SilentlyContinue | Select-String 'pid|"at"|state' }
-              Start-Sleep 12
-            }
-          }
-          node tests/e2e/share.ts --releases dist/test-releases --account file-server-share
-          $ErrorActionPreference = 'Continue'
-          Receive-Job $watch -ErrorAction Continue
-          Stop-Job $watch
-          exit 0
+          '== outside'; icacls $o /T

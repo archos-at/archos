@@ -68,6 +68,9 @@ foreach ($who in $allowed.Keys) {
 }
 New-Item -ItemType Directory -Force $env:FS_DATA | Out-Null
 [IO.Directory]::SetAccessControl($env:FS_DATA, $list)
+# .NET leaves what is in the folder already as it was; icacls hands the list down, so another account can open what the one before it wrote.
+& (Join-Path ([Environment]::SystemDirectory) 'icacls.exe') $env:FS_DATA /grant "*$($system):(OI)(CI)F" | Out-Null
+if ($LASTEXITCODE -ne 0) { throw ('icacls answered ' + $LASTEXITCODE) }
 
 if ($sid -and -not $keeps) {
   $secedit = Join-Path ([Environment]::SystemDirectory) 'secedit.exe'
