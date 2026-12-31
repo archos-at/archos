@@ -24,7 +24,7 @@ import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import { lookupSubjectMembership } from '@/lib/authz/project-membership'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { JobOutput } from '@/lib/db/schema/jobs'
-import type { TaskDefinition, TaskRun, TaskRunTrigger } from '@/lib/db/schema/task-model'
+import type { StartingRun, TaskDefinition, TaskRun, TaskRunTrigger } from '@/lib/db/schema/task-model'
 import { resolveSkillSnapshot } from '@/lib/skills/service'
 import { snapshotOf, type SkillSnapshot } from '@/lib/skills/types'
 import { canonicalSkillName } from '@/lib/skills/legacy-names'
@@ -41,6 +41,7 @@ import { lateStartBlock } from '@/lib/tasks/late-start'
 import { approverNames, checkedBrief } from '@/lib/tasks/brief-view'
 import { saveTaskAsTemplate } from '@/lib/task-templates/service'
 import { discardRunChat, openRunChat } from '@/lib/tasks/run-chat'
+import { runChatId } from '@/lib/tasks/task-thread'
 import { isActiveTaskRunStatus, submittedRunStatus } from '@/lib/tasks/task-vocabulary'
 import { createRunMessage } from '@/lib/runs/service'
 import {
@@ -334,6 +335,8 @@ export interface AgentRunSpec {
   conversationId: string | null
   documents?: PlanDocuments | null
   priority?: JobPriority
+  /** Names the job after its run: the agent host takes a name once, so the same run sent again starts nothing. */
+  onlyOnce?: boolean
 }
 
 export interface SubmittedAgentRun {
@@ -358,6 +361,7 @@ export async function submitAgentRun(spec: AgentRunSpec): Promise<SubmittedAgent
   const context = await resolveRunContext(subject, spec.prompt, { kind: 'run', session, conversationId })
 
   const { jobId, queued } = await submitBackgroundRun({
+    ...(spec.onlyOnce ? { jobId: spec.runId } : {}),
     subject,
     ownerEmail: spec.ownerEmail,
     prompt: spec.prompt,
@@ -369,6 +373,9 @@ export async function submitAgentRun(spec: AgentRunSpec): Promise<SubmittedAgent
     dataSources: withAlwaysOnSources(spec.dataSources ?? null),
     priority: spec.priority ?? 'interactive',
     context,
+  }).catch((error: unknown) => {
+    if (spec.onlyOnce && error instanceof JobSubmitError && error.status === 409) return { jobId: spec.runId, queued: false }
+    throw error
   })
   const runMessageId = conversationId
     ? await mintRunMessage(conversationId, spec.runId, spec.title)
@@ -425,11 +432,11 @@ async function fireForRequester(
   stored: TaskDefinition,
   trigger: TaskRunTrigger,
   actor: string,
-  { pinned, dueAt, waitUntil }: { pinned?: PinnedBasis; dueAt?: Date; waitUntil?: WaitUntil } = {},
+  { pinned, dueAt, waitUntil, startingRunId }: { pinned?: PinnedBasis; dueAt?: Date; waitUntil?: WaitUntil; startingRunId?: string } = {},
 ): Promise<TaskRun> {
   const definition = await beforeStart(waitUntil, () => withFollowedPrompt(stored))
   const { organizationId, projectId } = definition
-  const runId = randomUUID()
+  const runId = startingRunId ?? randomUUID()
   let basis: GroundingSnapshot | null = pinned?.snapshot ?? null
 
   try {
@@ -453,7 +460,9 @@ async function fireForRequester(
       assignment: fired,
       onlyForRequester: definition.plan.brief?.scope === 'me',
     })
+    if (startingRunId) await repository.keepWhatStarts(definition.id, organizationId, startingRunId, { prompt: firePrompt, basis })
     const submitted = await submitAgentRun({
+      onlyOnce: startingRunId !== undefined,
       organizationId,
       projectId,
       userId: definition.requesterUserId,
@@ -479,6 +488,8 @@ async function fireForRequester(
       firePrompt,
     })
   } catch (err) {
+    const recorded = startingRunId ? await repository.findRunById(startingRunId) : null
+    if (recorded) return recorded
     await discardRunChat(runId, organizationId)
     if ((err instanceof JobSubmitSkippedError || err instanceof JobSubmitError) && err.surelyNotStarted) {
       const until = waitUntil?.(err.retryAfterSeconds)
@@ -535,7 +546,7 @@ async function recordRun(
     ...(firePrompt ? { prompt: firePrompt } : {}),
     ...(basis ? { groundingSnapshot: basis } : {}),
   }
-  const run = await repository.insertRun({
+  return repository.insertRun({
     id: runId,
     runMessageId: runMessageId ?? null,
     organizationId: definition.organizationId,
@@ -557,8 +568,21 @@ async function recordRun(
     conversationId,
     startedAt: status === 'running' ? new Date() : null,
   })
-  await repository.touchDefinitionLastRun(definition.id, run.createdAt)
-  return run
+}
+
+/** Records a start the agent host took and whose worker ended before it could. */
+export async function recordStartedRun(definition: TaskDefinition, { runId, sent }: StartingRun): Promise<TaskRun> {
+  const title = runTitle(definition.title, sent?.basis ?? null)
+  const conversationId = runChatId(runId)
+  return recordRun(definition, 'schedule', 'scheduler', runId, {
+    basis: sent?.basis,
+    status: 'running',
+    backendJobId: runId,
+    error: null,
+    conversationId,
+    runMessageId: await mintRunMessage(conversationId, runId, title),
+    firePrompt: sent?.prompt,
+  })
 }
 
 export async function requireFireableNow(definitionId: string, organizationId: string): Promise<void> {
@@ -579,22 +603,22 @@ export interface ScheduledFiring {
 
 export async function fireScheduledJob(
   definition: TaskDefinition,
-  { dueAt, waitUntil }: { dueAt?: Date; waitUntil?: WaitUntil } = {},
+  { dueAt, waitUntil, startingRunId }: { dueAt?: Date; waitUntil?: WaitUntil; startingRunId?: string } = {},
 ): Promise<ScheduledFiring> {
   if (!definition.enabled) {
     return { fired: false, reason: 'disabled' }
   }
   try {
-    const refused = await beforeStart(waitUntil, () => refusedBeforeStart(definition))
+    const refused = await beforeStart(waitUntil, () => refusedBeforeStart(definition, startingRunId))
     if (refused) return refused
   } catch (err) {
     if (err instanceof RunPostponedError) throw err
     const error = err instanceof Error ? err.message : 'Unexpected error while preparing the run'
-    const missed = await recordRun(definition, 'schedule', 'scheduler', randomUUID(), { status: 'error', backendJobId: null, error, conversationId: null })
+    const missed = await recordRun(definition, 'schedule', 'scheduler', startingRunId ?? randomUUID(), { status: 'error', backendJobId: null, error, conversationId: null })
     await announceScheduledRunNotStarted(missed)
     return { fired: false, reason: 'error' }
   }
-  const run = await fireJob(definition, 'schedule', 'scheduler', { dueAt, waitUntil })
+  const run = await fireJob(definition, 'schedule', 'scheduler', { dueAt, waitUntil, startingRunId })
   if (isActiveTaskRunStatus(run.status)) {
     captureServer({
       event: 'job_run_started',
@@ -613,11 +637,11 @@ export async function fireScheduledJob(
   return { fired: false, reason: run.status === 'skipped' ? 'skipped' : 'error' }
 }
 
-async function refusedBeforeStart(definition: TaskDefinition): Promise<ScheduledFiring | null> {
+async function refusedBeforeStart(definition: TaskDefinition, runId: string = randomUUID()): Promise<ScheduledFiring | null> {
   const project = await findProjectInOrg(definition.projectId, definition.organizationId)
   const parked = parkedBecause(project)
   if (parked) {
-    await recordRun(definition, 'schedule', 'scheduler', randomUUID(), {
+    await recordRun(definition, 'schedule', 'scheduler', runId, {
       status: 'skipped',
       backendJobId: null,
       error: SCHEDULE_SKIPPED_BECAUSE[parked],
@@ -630,7 +654,7 @@ async function refusedBeforeStart(definition: TaskDefinition): Promise<Scheduled
     isOrgFeatureEnabled(FEATURE_FLAGS.taskAutomation, definition.organizationId),
   ])
   if (!skillsOn || !automationOn) {
-    await recordRun(definition, 'schedule', 'scheduler', randomUUID(), {
+    await recordRun(definition, 'schedule', 'scheduler', runId, {
       status: 'skipped',
       backendJobId: null,
       error: RUN_REFUSED_BECAUSE.automationOff,
@@ -639,7 +663,7 @@ async function refusedBeforeStart(definition: TaskDefinition): Promise<Scheduled
     return { fired: false, reason: 'feature-disabled' }
   }
   if (definition.trigger === 'schedule' && (await repository.hasRunInProgress(definition.id, definition.organizationId))) {
-    await recordRun(definition, 'schedule', 'scheduler', randomUUID(), {
+    await recordRun(definition, 'schedule', 'scheduler', runId, {
       status: 'skipped',
       backendJobId: null,
       error: RUN_REFUSED_BECAUSE.previousRunning,

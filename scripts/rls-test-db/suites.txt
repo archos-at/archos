@@ -165,6 +165,7 @@ run          bff/jobs-queue/repository.integration.spec.ts
 run          bff/jobs-queue/task-run.integration.spec.ts
 run          bff/jobs-queue/orchestrator.integration.spec.ts
 run          bff/scheduling/repository.integration.spec.ts
+run          bff/scheduling/start-cut-short.integration.spec.ts
 run          bff/base-knowledge/chain/chain.integration.spec.ts
 run          bff/base-knowledge/store/visibility.integration.spec.ts
 run          bff/base-knowledge/golden/golden-run.integration.spec.ts

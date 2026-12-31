@@ -3004,6 +3004,13 @@
       "when": 1798656400000,
       "tag": "0428_skills_state_no_limits_of_the_code",
       "breakpoints": true
+    },
+    {
+      "idx": 429,
+      "version": "7",
+      "when": 1798720800000,
+      "tag": "0429_task_starts_survive_a_killed_worker",
+      "breakpoints": true
     }
   ]
 }

@@ -15,9 +15,11 @@ vi.mock('./repository', () => ({
   findDefinitionsToRepair: (grace: number, limit: number) => findDefinitionsToRepair(grace, limit),
   advanceDueDefinition: vi.fn(),
   postponeDefinition: vi.fn(),
+  claimStartsCutShort: vi.fn(async () => []),
+  dropStart: vi.fn(),
 }))
 const syncScheduledRun = vi.fn(async (_definition: TaskDefinition, _now: Date, _waiting?: unknown) => undefined)
-vi.mock('./scheduled-runs', () => ({ syncScheduledRun: (...sync: Parameters<typeof syncScheduledRun>) => syncScheduledRun(...sync) }))
+vi.mock('./scheduled-runs', () => ({ syncScheduledRun: (...sync: Parameters<typeof syncScheduledRun>) => syncScheduledRun(...sync), finishStartSoon: vi.fn() }))
 const requireFireableNow = vi.fn(async () => undefined)
 const { RunPostponedError } = vi.hoisted(() => ({
   RunPostponedError: class extends Error {
@@ -26,7 +28,8 @@ const { RunPostponedError } = vi.hoisted(() => ({
     }
   },
 }))
-vi.mock('@/lib/jobs/service', () => ({ fireScheduledJob: vi.fn(), requireFireableNow: () => requireFireableNow(), RunPostponedError }))
+vi.mock('@/lib/jobs/service', () => ({ fireScheduledJob: vi.fn(async () => ({ fired: true })), requireFireableNow: () => requireFireableNow(), recordStartedRun: vi.fn(), RunPostponedError }))
+vi.mock('@/lib/jobs/backend-client', () => ({ fetchBackendJobOutcome: vi.fn() }))
 const tenants: string[] = []
 vi.mock('@/lib/db/tenant-context', () => ({
   withTenant: async <T,>(tenant: { organizationId: string }, fn: () => Promise<T>) => {
@@ -35,6 +38,9 @@ vi.mock('@/lib/db/tenant-context', () => ({
   },
 }))
 vi.mock('./log', () => ({ report: vi.fn() }))
+
+type Advance = typeof import('./repository').advanceDueDefinition
+const takes = (row: TaskDefinition): Advance => async (_id, _organizationId, _dueAt, _advance, starting) => ({ definition: { ...row, startingRun: starting(row) }, fire: true })
 
 const definition = (id: string, organizationId: string) => ({ id, organizationId, enabled: true, nextRunAt: new Date(), scheduledRunId: null }) as unknown as TaskDefinition
 
@@ -97,7 +103,7 @@ describe('the time a run is told it was due', () => {
     const { advanceDueDefinition } = await import('./repository')
     const { fireScheduledJob } = await import('@/lib/jobs/service')
     const taken = { ...definition('d-1', 'org-a'), trigger, dueAt: trigger === 'once' ? planned : null } as TaskDefinition
-    vi.mocked(advanceDueDefinition).mockResolvedValueOnce({ definition: taken, fire: true } as never)
+    vi.mocked(advanceDueDefinition).mockImplementationOnce(takes(taken))
 
     await fireTaskDefinition({ definition_id: 'd-1', organization_id: 'org-a', due_at: rearmed })
 
@@ -129,7 +135,7 @@ describe('a start that has to wait', () => {
     const { fireScheduledJob } = await import('@/lib/jobs/service')
     const taken = { ...definition('d-1', 'org-a'), trigger: 'schedule', nextRunAt: nextTurn } as TaskDefinition
     const waiting = { ...taken, nextRunAt: inMinutes(4) }
-    vi.mocked(advanceDueDefinition).mockResolvedValueOnce({ definition: taken, fire: true } as never)
+    vi.mocked(advanceDueDefinition).mockImplementationOnce(takes(taken))
     vi.mocked(fireScheduledJob).mockRejectedValueOnce(new RunPostponedError(inMinutes(4)))
     vi.mocked(postponeDefinition).mockResolvedValueOnce(kept ? waiting : null)
     const outcome = await fireTaskDefinition(
@@ -137,7 +143,7 @@ describe('a start that has to wait', () => {
       now,
     )
     expect(outcome).toEqual({ fired: false, reason: 'postponed' })
-    expect(postponeDefinition).toHaveBeenLastCalledWith(taken, inMinutes(4))
+    expect(postponeDefinition).toHaveBeenLastCalledWith(expect.objectContaining({ id: taken.id, nextRunAt: nextTurn }), inMinutes(4))
     return { taken, waiting }
   }
 
@@ -148,6 +154,6 @@ describe('a start that has to wait', () => {
 
   it('does not come back once it was paused or changed meanwhile', async () => {
     const { taken } = await fire(false)
-    expect(syncScheduledRun.mock.calls).toEqual([[taken, now]])
+    expect(syncScheduledRun.mock.calls).toEqual([[expect.objectContaining({ id: taken.id, nextRunAt: nextTurn }), now]])
   })
 })
