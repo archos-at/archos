@@ -6,6 +6,7 @@ import uuid
 from collections import Counter
 from dataclasses import dataclass
 from dataclasses import field
+from dataclasses import replace
 from typing import Any
 
 from pydantic import ValidationError
@@ -141,7 +142,8 @@ class CodeTools:
             run_proposals_left.reset(budget)
         if getattr(output, "status", None) == "error":
             return _failed(_text(output))
-        artifact = with_facts(getattr(output, "artifact", None), facts)
+        shown_to_the_model = replace(facts, looked_at=[])
+        artifact = with_facts(getattr(output, "artifact", None), shown_to_the_model)
         grounded = await nested_calls.ground(name, _text(output), artifact, args)
         if rows and rows[-1]["status"] == "error":
             return _failed(grounded.text)

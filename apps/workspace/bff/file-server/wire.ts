@@ -273,6 +273,15 @@ export interface FolderRequest {
   asked: boolean
 }
 
+/** What a person can do about a project without a folder on the office’s server: link one, ask for one, or wait for those already asked. */
+export type MissingFolder = 'may_link' | 'may_ask' | 'asked'
+
+export interface ServerInProject {
+  folders: LinkedFolder[]
+  missing: MissingFolder | null
+  mayLink: boolean
+}
+
 export interface ProjectFolders extends LinkedFolders {
   mayKeep: boolean
 }
