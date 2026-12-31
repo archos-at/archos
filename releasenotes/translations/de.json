@@ -10956,6 +10956,10 @@
     "de": "In der Büroübersicht wird ein Gedankenstrich angezeigt, wenn die Anzahl der Mitglieder, offenen Einladungen oder Domains nicht ausgelesen werden konnte; bisher wurde 0 oder „keine“ angezeigt."
   },
   {
+    "en": "The office server's card now says when the program on it is too old to update itself, with a button to fetch the new version.",
+    "de": "Die Karte des Büroservers zeigt jetzt an, wenn das darauf installierte Programm zu alt ist, um selbst ein Update durchzuführen, und bietet eine Schaltfläche zum Herunterladen der neuen Version."
+  },
+  {
     "en": "The office server's page is calmer: it shows whether the server is connected and how many files can be searched. Copies, who opened what and what is stored each open from their own row.",
     "de": "Die Seite des Büroservers ist aufgeräumter: Sie zeigt, ob der Server verbunden ist und wie viele Dateien durchsucht werden können. Kopien, wer was geöffnet hat und was gespeichert ist, lassen sich jeweils über die zugehörige Zeile öffnen."
   },
@@ -13438,6 +13442,10 @@
   {
     "en": "When you remove a connector of the office, the dialog now says that each person's access in the connected app stays until they end it there.",
     "de": "Wenn Sie einen Connector des Büros entfernen, weist der Dialog nun darauf hin, dass der Zugriff jeder Person in der verbundenen App bestehen bleibt, bis die jeweilige Person ihn dort beendet."
+  },
+  {
+    "en": "When you remove the office server's program and set it up again on the same computer, its folders are back in their projects. Before, it appeared as a second server and every folder had to be linked again.",
+    "de": "Wenn Sie das Programm des Büroservers entfernen und auf demselben Computer erneut einrichten, sind seine Ordner wieder den Projekten zugeordnet. Bisher erscheint er als zweiter Server und jeder Ordner muss erneut verknüpft werden."
   },
   {
     "en": "When you review a document, clicking the active markup tool again puts it down. The Open and Done filters show a count only when there is something to count.",
