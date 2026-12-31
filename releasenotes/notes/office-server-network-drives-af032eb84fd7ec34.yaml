@@ -8,6 +8,10 @@ improvements:
     folder, it says so at once, and you can give it another account.
 fixes:
   - >
+    The office server now opens everything in a network folder that you share
+    as a whole, such as \\NAS\Projekte. Before, on Windows, it refused the
+    folders at the top of it.
+  - >
     When a network drive goes away while the office server reads its files,
     those files are read as soon as the drive is back. Before, they could be
     missing from searches for an hour or longer.
