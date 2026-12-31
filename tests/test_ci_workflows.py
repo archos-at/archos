@@ -695,11 +695,6 @@ def test_a_push_lints_its_release_notes_and_a_pull_request_must_add_one():
 @pytest.mark.parametrize("job", ["repo", "release-notes"])
 def test_a_pull_requests_repo_checks_fetch_only_down_to_the_merge_base(job):
     steps = JOBS[job]["steps"]
-    checkout = steps[0]
-    depth = checkout["with"]["fetch-depth"]
-    assert evaluate(depth.removeprefix("${{").removesuffix("}}"), github={"event_name": "pull_request"}) == 1
-    assert evaluate(depth.removeprefix("${{").removesuffix("}}"), github={"event_name": "push"}) == 0
-
     fetch = steps[1]
     assert evaluate(fetch["if"], github={"event_name": "pull_request"})
     assert 'ci/fetch_merge_base.sh "$BASE_SHA" "$HEAD_SHA"' in fetch["run"]
@@ -762,6 +757,16 @@ def test_semgrep_finds_its_own_merge_base_from_a_shallow_clone():
     assert "fetch-depth" not in checkout.get("with", {})
     scan = next(step for step in steps if "semgrep ci" in step.get("run", ""))
     assert scan["env"]["GH_TOKEN"] == "${{ github.token }}"
+
+
+def test_no_repo_check_waits_for_the_whole_history_on_a_push():
+    depth = JOBS["repo"]["steps"][0]["with"]["fetch-depth"].removeprefix("${{").removesuffix("}}")
+    fetched = {e: evaluate(depth, github={"event_name": e}) for e in ("pull_request", "push", "schedule")}
+    assert fetched == {"pull_request": 1, "push": 100, "schedule": 0}
+    assert "fetch-depth" not in JOBS["release-notes"]["steps"][0]["with"]
+
+    for scan in [step for step in JOBS["repo"]["steps"] if "gitleaks" in step.get("run", "")]:
+        assert f'= push ]; then range="-n {fetched["push"] - 1} HEAD"' in scan["run"]
 
 
 def test_the_pr_secret_scan_reads_only_the_history_under_test():
@@ -1281,9 +1286,7 @@ def test_the_jobs_that_stay_on_github_are_the_ones_that_must():
 
     assert hosted == {
         "runners",
-        "files-lint",
         "files",
-        "files-memory",
         "image",
         "image-push",
         "publish",

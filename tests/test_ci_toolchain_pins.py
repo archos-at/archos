@@ -4,6 +4,8 @@ import json
 import re
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 DOCKERFILE = "deploy/ci-runner/Dockerfile"
 
@@ -67,9 +69,55 @@ def test_the_runner_image_toolchains_are_the_ones_the_setup_steps_pin():
 
 
 def test_every_base_image_in_the_runner_image_is_pinned_by_digest():
+    stages = {"scratch"}
     for line in read(DOCKERFILE).splitlines():
         if line.startswith("FROM "):
-            assert re.search(r"@sha256:[a-f0-9]{64}( AS \w+)?$", line), f"unpinned base image: {line}"
+            image, _, stage = line.removeprefix("FROM ").partition(" AS ")
+            assert image in stages or re.search(r"@sha256:[a-f0-9]{64}$", image), f"unpinned base image: {line}"
+            stages.add(stage)
+
+
+def workflow_env(name: str) -> str:
+    return one(rf'^\s+{name}: "([^"]+)"$', ".github/workflows/ci.yml")
+
+
+def test_the_runner_image_carries_the_binaries_ci_otherwise_downloads():
+    for name in ("OTELCOL_VERSION", "OTELCOL_SHA256", "CARGO_DENY_VERSION", "CARGO_DENY_SHA256"):
+        assert runner_arg(name) == workflow_env(name), f"move {name} in ci.yml and {DOCKERFILE} together"
+
+
+def test_the_setup_actions_ask_for_the_uv_the_runner_image_carries():
+    for action in ("setup-python-env", "setup-workspace"):
+        asked = one(r'^\s+version: "([0-9.]+)"$', f".github/actions/{action}/action.yml")
+        assert asked == runner_arg("UV_VERSION"), f"{action} would download uv on every job"
+
+
+def test_the_runner_image_carries_the_object_store_the_local_stack_runs():
+    stores = "scripts/local-stack/stores.sh"
+
+    assert runner_arg("SEAWEED_VERSION") == one(r'^SEAWEED_VERSION="([0-9.]+)"$', stores)
+    assert runner_arg("SEAWEED_SHA256") == one(r'^\s+Linux-x86_64\) echo "linux_amd64 ([a-f0-9]+)" ;;$', stores)
+    dragonfly = one(r'^const DRAGONFLY_IMAGE = "(\S+)";$', "deploy/pulumi/src/data/dragonfly.ts")
+    assert one(r"^FROM (\S+dragonfly\S+?)@sha256:[a-f0-9]{64} AS dragonfly$", DOCKERFILE) == dragonfly
+
+
+def test_a_change_to_what_the_runner_image_bakes_rebuilds_it():
+    let_in = {
+        line.removeprefix("!") for line in read(f"{DOCKERFILE}.dockerignore").splitlines() if line.startswith("!")
+    }
+    workflow = yaml.safe_load(read(".github/workflows/ci-runner-image.yml"))
+    paths = set(workflow[True]["push"]["paths"])
+
+    missed = {path for path in let_in if path not in paths and not path.startswith("deploy/ci-runner/")}
+    assert not missed, "add these to the push paths of .github/workflows/ci-runner-image.yml"
+
+
+def test_no_pull_request_writes_what_the_runner_image_is_built_from():
+    jobs = yaml.safe_load(read(".github/workflows/ci-runner-image.yml"))["jobs"]
+
+    assert "cache-to" not in str(jobs["build"])
+    assert "packages" not in str(jobs["build"].get("permissions", {}))
+    assert jobs["push"]["if"] == "github.event_name != 'pull_request' && github.ref == 'refs/heads/develop'"
 
 
 def test_the_file_service_image_is_built_on_the_debian_it_runs_on():

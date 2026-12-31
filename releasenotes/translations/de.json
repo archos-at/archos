@@ -7660,6 +7660,10 @@
     "de": "Auf dem Smartphone bleibt das Menü jetzt geöffnet, wenn Sie zwischen „Persönlich“ und „Projekt“ wechseln. So können Sie direkt zu einem Chat oder den Dokumenten wechseln. Beim Navigieren im Arbeitsbereich werden Seiten jetzt eingeblendet, statt abrupt zu erscheinen."
   },
   {
+    "en": "On a phone, the message about a requested server folder can be pressed again in a project that has no documents yet.",
+    "de": "Auf dem Smartphone kann die Meldung zum angeforderten Serverordner in einem Projekt ohne Dokumente erneut angetippt werden."
+  },
+  {
     "en": "On a phone, the navigation now opens from a menu button at the top left, as in chat apps, so the chat gets most of the screen: the tab bar at the bottom and „Mehr“ are gone, and the menu holds the same places, chats and account as the desktop sidebar.",
     "de": "Auf dem Smartphone öffnet sich die Navigation jetzt über eine Menüschaltfläche oben links, wie bei Chat-Apps, damit der Chat den größten Teil des Bildschirms einnimmt: Die Tab-Leiste am unteren Rand und „Mehr“ entfallen, und das Menü enthält dieselben Orte, Chats und dasselbe Konto wie die Desktop-Seitenleiste."
   },
@@ -10344,6 +10348,10 @@
     "de": "Das Download-Protokoll meldet nicht mehr, dass eine Datei vom Büroserver zur Beantwortung ausgelesen wurde, wenn jemand lediglich die Datei oder nur das Projekt geöffnet hat."
   },
   {
+    "en": "The download log starts with its entries. The filters open from a button.",
+    "de": "Das Download-Log beginnt mit seinen Einträgen. Die Filter lassen sich über eine Schaltfläche öffnen."
+  },
+  {
     "en": "The drawing of a long stair names all its risers, not only 30. The site plan no longer shows a north arrow, because the direction is not known.",
     "de": "Die Zeichnung einer langen Treppe beschriftet alle Steigungen, nicht nur 30. Der Lageplan zeigt keinen Nordpfeil mehr, weil die Ausrichtung nicht bekannt ist."
   },
@@ -10934,6 +10942,10 @@
   {
     "en": "The office overview shows a dash when the number of members, the open invitations or the domains could not be read, where it used to say 0 or none.",
     "de": "In der Büroübersicht wird ein Gedankenstrich angezeigt, wenn die Anzahl der Mitglieder, offenen Einladungen oder Domains nicht ausgelesen werden konnte; bisher wurde 0 oder „keine“ angezeigt."
+  },
+  {
+    "en": "The office server's page is calmer: it shows whether the server is connected and how many files can be searched. Copies, who opened what and what is stored each open from their own row.",
+    "de": "Die Seite des Büroservers ist aufgeräumter: Sie zeigt, ob der Server verbunden ist und wie viele Dateien durchsucht werden können. Kopien, wer was geöffnet hat und was gespeichert ist, lassen sich jeweils über die zugehörige Zeile öffnen."
   },
   {
     "en": "The office server's page now shows who connected it and which of its files lie in projects as copies, with who copied them. One click leads to who opened which file.",
@@ -12374,6 +12386,10 @@
   {
     "en": "When a colleague asks for a project's folder, the project says who is waiting, with the likely and the latest folders first.",
     "de": "Wenn ein Kollege nach dem Ordner eines Projekts fragt, sehen Sie, wer darauf wartet – die wahrscheinlichsten und neuesten Ordner werden zuerst angezeigt."
+  },
+  {
+    "en": "When a colleague asks for a server folder, you look at the folder that fits and assign it there, after seeing who will be able to look into it. Your inbox then says that your colleague got a message.",
+    "de": "Wenn ein Kollege einen Serverordner anfragt, wählen Sie den passenden Ordner aus und weisen ihn ihm zu, nachdem Sie geprüft haben, wer darauf zugreifen kann. Anschließend zeigt Ihr Posteingang an, dass Ihr Kollege eine Nachricht erhalten hat."
   },
   {
     "en": "When a computer in the office connects with an older version of the Archicad add-on, the administrators get a message in their inbox, once per computer and version, with the version it runs and the newer one to send to IT.",
