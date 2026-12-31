@@ -9,7 +9,7 @@ import { HOLDS_PROJECTS, LINK_USED, type FilingPlace } from '@/lib/file-server/w
 import type { FileServersView, FileServerView, FolderToLink, KeepRequest, KeptFile, LinkedFolder, LinkFolderRequest, NewerOnServer } from '@/lib/file-server/wire'
 
 export const OFFICE_STATES = ['none', 'connecting', 'code-error', 'no-download', 'only-line', 'connected', 'many', 'make-error', 'read', 'away', 'signed-off', 'folder-away', 'update-stuck', 'update-failed', 'update-by-hand', 'several', 'linked', 'linked-wide', 'whole-office', 'open-links', 'no-projects', 'link-error', 'loading', 'error'] as const
-export const PROJECT_STATES = ['files', 'files-two', 'files-offer', 'files-asked', 'files-no-server', 'files-member', 'files-ask-member', 'files-away', 'files-missing', 'files-renamed', 'files-fresh', 'files-next-index', 'details'] as const
+export const PROJECT_STATES = ['files', 'files-two', 'files-offer', 'files-asked', 'files-no-server', 'files-member', 'files-ask-member', 'files-away', 'files-missing', 'files-renamed', 'files-fresh', 'files-next-index', 'details', 'details-updated'] as const
 export const FOLDER_STATES = ['folder', 'folder-reader', 'folder-loading', 'folder-empty', 'folder-server-away', 'folder-disk-away', 'folder-not-shared', 'folder-gone', 'folder-error', 'folder-unopened', 'folder-long', 'folder-copying', 'folder-copy-waits', 'folder-copy-stopped', 'folder-copied', 'folder-alike', 'folder-new-tree', 'folder-same-plan', 'keep-some'] as const
 export const LINK_STATES = ['invited', 'invited-refused', 'invited-used', 'invited-unread', 'invited-failed'] as const
 export const STATES = [...OFFICE_STATES, ...LINK_STATES, ...PROJECT_STATES, ...FOLDER_STATES] as const
@@ -293,7 +293,7 @@ export function answer({ pathname, searchParams }: URL, method: string, body: un
   if (copying) return copies(method, body as StartKeepRun)
   if (pathname.endsWith('/server-files/keep-plan')) return json(searchParams.get('folder')?.endsWith('_alt') ? HEAVY : { ...HEAVY, files: 34, bytes: 48_000_000, alreadyThere: 0 })
   const [, projectId, act] = OF_PROJECT.exec(pathname) ?? []
-  if (!projectId) return answerDocument(pathname)
+  if (!projectId) return answerDocument(pathname, office.state === 'details-updated', searchParams.get('versionId'))
   if (act === 'folders') return method === 'GET' ? json({ folders: office.folders }) : link(projectId, method, body as LinkFolderRequest)
   if (act === 'folders/request') return json({ asked: true, askedOf: ['Anna Berger'] })
   if (act === 'files/browse') return browse(body as Parameters<typeof browse>[0])
