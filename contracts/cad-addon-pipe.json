@@ -40,8 +40,9 @@
     "alive": "the palette's own question to the page, every few seconds while it is visible: a page that answered once and then falls silent has died, and the palette opens it anew where it was"
   },
   "places": {
-    "about": "Where an item of the add-on's own menu opens the palette: a path under the workspace's origin, the place of that name in the workspace.",
+    "about": "Where an item of the add-on's own menu opens the palette: a path under the workspace's origin, the place of that name in the workspace. `picture` is no menu item: a picture anyone may load, by which the add-on's own page sees that the workspace serves again.",
     "installation": "/app/profile#cad-installation",
+    "picture": "/icons/icon-192.png",
     "tasks": {
       "about": "An item that starts a task opens the palette as always, with the task as a parameter; the workspace then asks what the tile of the same name in the chat asks.",
       "parameter": "task",

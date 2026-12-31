@@ -161,19 +161,28 @@ function SwitchOffice({
 
 function ConnectHere({ office, size }: { office?: string; size: 'default' | 'sm' }): JSX.Element {
   const t = useTranslations(cadCopy)
-  const { waiting, connect } = useHostPairing()
+  const { waiting, problem, connect } = useHostPairing()
   return (
-    <BusyButton
-      type="button"
-      size={size}
-      variant={office ? 'secondary' : 'default'}
-      className={WRAPPING_LABEL[size]}
-      busy={waiting}
-      busyLabel={t('connect.insideWaiting')}
-      onClick={() => void connect()}
-      data-attr="cad-machine-connect"
-    >
-      {office ? t('connect.withOffice', { office }) : t('connect.here')}
-    </BusyButton>
+    <>
+      <BusyButton
+        type="button"
+        size={size}
+        variant={office ? 'secondary' : 'default'}
+        className={WRAPPING_LABEL[size]}
+        busy={waiting}
+        busyLabel={t('connect.insideWaiting')}
+        onClick={() => void connect()}
+        data-attr="cad-machine-connect"
+      >
+        {office ? t('connect.withOffice', { office }) : t('connect.here')}
+      </BusyButton>
+      <Arrival>
+        {problem && (
+          <p role="alert" className="text-destructive pt-1 text-sm">
+            {problem === 'not-made' ? t('connect.refused') : t(`problems.${problem}`)}
+          </p>
+        )}
+      </Arrival>
+    </>
   )
 }

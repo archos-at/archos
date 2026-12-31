@@ -21,8 +21,9 @@ PageWatch::PageWatch (const std::string& origin) : origin (origin)
 {
 }
 
-void PageWatch::opening ()
+void PageWatch::opening (const std::string& address)
 {
+    asked = address;
     state = State::Opening;
     sawFailure = false;
     hasAnswered = false;
@@ -52,6 +53,9 @@ bool PageWatch::failedForGood (const std::string& address, bool aborted)
     if (isPage) {
         state = State::Failed;
         sawFailure = false;
+        if (isUnderOrigin (origin, address)) {
+            asked = address;
+        }
     }
     return isPage;
 }
@@ -74,6 +78,11 @@ bool PageWatch::needsReload () const
     return state == State::Failed || unanswered >= SilencesWorthALook;
 }
 
+const std::string& PageWatch::addressAsked () const
+{
+    return asked;
+}
+
 void PageWatch::answered ()
 {
     hasAnswered = true;
@@ -89,8 +98,11 @@ bool PageWatch::fellSilent ()
     return unanswered > SilencesOfADeadPage;
 }
 
-std::string PageWatch::addressAfterSilence ()
+std::string PageWatch::addressToReopen ()
 {
+    if (state == State::Failed) {
+        return asked;
+    }
     const bool diedHereBefore = current == revived;
     revived = current;
     return diedHereBefore || !isUnderOrigin (origin, current) ? std::string () : current;

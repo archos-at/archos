@@ -1,27 +1,30 @@
 #include "check.hpp"
 #include "page_watch.hpp"
+#include "pages.hpp"
+#include "places.hpp"
 
 using namespace workspace_panel;
 
 namespace {
 
 const std::string Origin = "https://app.example.com";
+const std::string Start = Origin + "/app/cad?lang=de";
 
 void noticesAWorkspaceThatCannotBeReached ()
 {
     PageWatch page (Origin);
-    page.opening ();
+    page.opening (Start);
     CHECK (page.failedForGood (Origin + "/", false));
     CHECK (page.needsReload ());
     CHECK (!page.finishedWithoutPage ());
-    page.opening ();
+    page.opening (Start);
     CHECK (!page.needsReload ());
 }
 
 void noticesASignInPageThatCannotBeReached ()
 {
     PageWatch page (Origin);
-    page.opening ();
+    page.opening (Start);
     CHECK (!page.failedForGood ("https://login.example.org/authorize", false));
     CHECK (page.finishedWithoutPage ());
     CHECK (page.needsReload ());
@@ -30,7 +33,7 @@ void noticesASignInPageThatCannotBeReached ()
 void keepsAnOpenPageWhenAFrameFails ()
 {
     PageWatch page (Origin);
-    page.opening ();
+    page.opening (Start);
     page.addressChanged (Origin + "/projects");
     CHECK (!page.finishedWithoutPage ());
     CHECK (!page.failedForGood ("https://frame.example.org/", false));
@@ -42,7 +45,7 @@ void keepsAnOpenPageWhenAFrameFails ()
 void retriesFromTheMessagePage ()
 {
     PageWatch page (Origin);
-    page.opening ();
+    page.opening (Start);
     page.failedForGood (Origin + "/", false);
     page.addressChanged ("data:text/html,x");
     CHECK (page.needsReload ());
@@ -52,10 +55,37 @@ void retriesFromTheMessagePage ()
     CHECK (!page.needsReload ());
 }
 
+void triesAgainWhatWasAsked ()
+{
+    const std::string task = Start + "&task=lists";
+    PageWatch page (Origin);
+    page.opening (task);
+    page.failedForGood (task, false);
+    CHECK_EQUAL (page.addressToReopen (), task);
+    CHECK_EQUAL (page.addressToReopen (), task);
+    page.opening (Start);
+    page.addressChanged (Origin + "/projects/1");
+    page.finishedWithoutPage ();
+    page.failedForGood (Origin + "/projects/1", false);
+    CHECK_EQUAL (page.addressAsked (), Origin + "/projects/1");
+    page.opening (Start);
+    page.failedForGood ("https://login.example.org/authorize", false);
+    page.finishedWithoutPage ();
+    CHECK_EQUAL (page.addressToReopen (), Start);
+}
+
+void theOwnMessagePageComesBackByItself ()
+{
+    const std::string page = unreachablePage (textsIn (Language::German), Theme::Light, Language::German, Origin, Start + "&task=lists");
+    CHECK (page.find ("href=\"" + Start + "&amp;task=lists\"") != std::string::npos);
+    CHECK (page.find (Origin + PicturePlace) != std::string::npos);
+    CHECK (page.find ("{") == page.find ("{color-scheme"));
+}
+
 void reopensAPageThatDiedWhereItWas ()
 {
     PageWatch page (Origin);
-    page.opening ();
+    page.opening (Start);
     page.addressChanged (Origin + "/projects/1/documents");
     page.finishedWithoutPage ();
     page.answered ();
@@ -64,8 +94,8 @@ void reopensAPageThatDiedWhereItWas ()
     }
     CHECK (page.needsReload ());
     CHECK (page.fellSilent ());
-    CHECK (page.addressAfterSilence () == Origin + "/projects/1/documents");
-    page.opening ();
+    CHECK (page.addressToReopen () == Origin + "/projects/1/documents");
+    page.opening (Start);
     CHECK (!page.needsReload ());
 }
 
@@ -73,23 +103,23 @@ void opensTheStartWhenAPageDiesTwice ()
 {
     PageWatch page (Origin);
     page.addressChanged (Origin + "/projects");
-    CHECK (page.addressAfterSilence () == Origin + "/projects");
-    page.opening ();
+    CHECK (page.addressToReopen () == Origin + "/projects");
+    page.opening (Start);
     page.addressChanged (Origin + "/projects");
-    CHECK (page.addressAfterSilence ().empty ());
+    CHECK (page.addressToReopen ().empty ());
 }
 
 void neverReopensAForeignPage ()
 {
     PageWatch page (Origin);
     page.addressChanged ("https://login.example.org/authorize");
-    CHECK (page.addressAfterSilence ().empty ());
+    CHECK (page.addressToReopen ().empty ());
 }
 
 void leavesAPageAloneThatAnswersLateOrNeverSpoke ()
 {
     PageWatch page (Origin);
-    page.opening ();
+    page.opening (Start);
     for (int question = 0; question < 20; ++question) {
         CHECK (!page.fellSilent ());
     }
@@ -110,6 +140,8 @@ int main ()
     noticesASignInPageThatCannotBeReached ();
     keepsAnOpenPageWhenAFrameFails ();
     retriesFromTheMessagePage ();
+    triesAgainWhatWasAsked ();
+    theOwnMessagePageComesBackByItself ();
     reopensAPageThatDiedWhereItWas ();
     opensTheStartWhenAPageDiesTwice ();
     neverReopensAForeignPage ();

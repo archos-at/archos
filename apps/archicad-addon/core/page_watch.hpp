@@ -8,20 +8,23 @@ class PageWatch {
 public:
     explicit PageWatch (const std::string& origin);
 
-    void opening ();
+    void opening (const std::string& address);
     void addressChanged (const std::string& address);
     bool failedForGood (const std::string& address, bool aborted);
     bool finishedWithoutPage ();
     bool needsReload () const;
+    const std::string& addressAsked () const;
 
     void answered ();
     bool fellSilent ();
-    std::string addressAfterSilence ();
+    /* Empty where only the start is left. */
+    std::string addressToReopen ();
 
 private:
     enum class State { Opening, Arrived, Open, Failed };
 
     std::string origin;
+    std::string asked;
     std::string current;
     std::string revived;
     State state = State::Opening;

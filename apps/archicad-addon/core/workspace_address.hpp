@@ -13,6 +13,8 @@ bool readInstalledOrigin (const std::string& installationJson, std::string& orig
 std::string startAddress (const std::string& origin, Language language);
 std::string placeAddress (const std::string& origin, WorkspacePlace place, Language language);
 bool browserAddress (const std::string& origin, const std::string& path, std::string& address);
+/* A web address a system browser may be handed: nothing in it can end a command line. */
+bool isWebPage (const std::string& address);
 bool isUnderOrigin (const std::string& origin, const std::string& address);
 
 }

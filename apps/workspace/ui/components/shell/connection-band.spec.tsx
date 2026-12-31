@@ -52,3 +52,16 @@ it('says in the narrow band what stays usable without a connection, and in the r
   render(<ConnectionBand appearance="rail" />)
   expect(screen.getByRole('status')).not.toHaveTextContent('What is open stays')
 })
+
+it('signs in where it is inside the CAD program, which has no second tab', () => {
+  presence = 'connected'
+  endSignInWait('postponed')
+  vi.stubGlobal('CadHost', {})
+  const { unmount } = render(<ConnectionBand appearance="band" />)
+  const link = screen.getByRole('link', { name: 'Sign in' })
+  expect(link).not.toHaveAttribute('target')
+  expect(link.getAttribute('href')).toContain('/api/auth/signin?returnPathname=')
+  act(() => endSignInWait('signed-in'))
+  unmount()
+  vi.unstubAllGlobals()
+})

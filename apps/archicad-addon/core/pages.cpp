@@ -1,6 +1,6 @@
 #include "pages.hpp"
 
-#include "workspace_address.hpp"
+#include "places.hpp"
 
 namespace workspace_panel {
 
@@ -20,7 +20,7 @@ const Colors dark = { "dark", "#0f0e0d", "#f5f4f2", "#a6a39e", "#2c2a27" };
 const char* const style =
     "html{color-scheme:{scheme};background:{surface}}"
     "body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;"
-    "background:{surface};color:{ink};font:14px/1.5 'Segoe UI',sans-serif}"
+    "background:{surface};color:{ink};font:14px/1.5 system-ui,'Segoe UI',sans-serif}"
     "main{box-sizing:border-box;width:100%;max-width:360px;padding:24px;text-align:center}"
     "h1{margin:0 0 8px;font-size:16px;font-weight:600}"
     "p{margin:0;color:{quiet}}"
@@ -58,6 +58,21 @@ std::string messageBody (const std::string& title, const std::string& text)
     return "<h1>" + escaped (title) + "</h1><p>" + escaped (text) + "</p>";
 }
 
+/* A picture arrives only from a workspace that serves again; an address would also answer through a proxy's error page. */
+std::string comesBackByItself (const std::string& origin)
+{
+    return
+        "(function(){"
+        "var again=document.querySelector('a');"
+        "var look=function(){"
+        "var picture=new Image();"
+        "picture.onload=function(){location.replace(again.href);};"
+        "picture.src='" + origin + PicturePlace + "?at='+Date.now();};"
+        "setInterval(look,5000);"
+        "addEventListener('online',look);"
+        "})();";
+}
+
 }
 
 std::string loadingPage (const Texts& texts, Theme theme, Language language)
@@ -66,11 +81,12 @@ std::string loadingPage (const Texts& texts, Theme theme, Language language)
         "<p role=\"status\">" + escaped (texts.loading) + "</p><div class=\"track\"><i></i></div>");
 }
 
-std::string unreachablePage (const Texts& texts, Theme theme, Language language, const std::string& origin)
+std::string unreachablePage (const Texts& texts, Theme theme, Language language, const std::string& origin, const std::string& address)
 {
     return page (theme, language, texts.unreachableTitle,
         messageBody (texts.unreachableTitle, texts.unreachableText) +
-        "<a href=\"" + escaped (startAddress (origin, language)) + "\">" + escaped (texts.retry) + "</a>");
+        "<a href=\"" + escaped (address) + "\">" + escaped (texts.retry) + "</a>" +
+        "<script>" + comesBackByItself (origin) + "</script>");
 }
 
 std::string badAddressPage (const Texts& texts, Theme theme, Language language)

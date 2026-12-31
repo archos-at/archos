@@ -1,0 +1,16 @@
+---
+# area: bim
+# date: 2026-12-31
+improvements:
+  - >
+    When ARCHOS cannot be reached, the window inside Archicad now goes on by itself as soon as it can, and still starts
+    the lists, stamps or check you chose in the menu.
+fixes:
+  - >
+    "Reload chat" in the ARCHOS menu in Archicad now also works while the window says that ARCHOS cannot be reached.
+  - >
+    In a low ARCHOS window inside Archicad, the buttons of a notice above the message field stay within reach, and the
+    names on the tiles are no longer cut into odd syllables.
+  - >
+    In the ARCHOS window inside Archicad, "Sign in" beside "You are signed out" signs you in right there, and links
+    that open a second page of ARCHOS now open it in your browser.

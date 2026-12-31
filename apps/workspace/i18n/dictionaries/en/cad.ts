@@ -421,7 +421,7 @@ export const cad = {
       missing: 'This computer still lacks a part for Archicad.',
       outdated: 'There is a new version for Archicad that you need.',
       stopped: 'The connection to Archicad restarts in a moment.',
-      locked: 'The keychain of this computer is locked. Unlock it.',
+      locked: 'This computer does not hand out your saved sign-in. On a Mac, unlock the keychain; on Windows, your IT can help.',
       unsupported: '{productName} works with Archicad 25 to 30.',
       blocked: 'Archicad is busy right now, say with an open menu or window.',
       trouble: 'Please restart Archicad.',

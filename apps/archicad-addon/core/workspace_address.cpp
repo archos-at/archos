@@ -162,6 +162,20 @@ bool browserAddress (const std::string& origin, const std::string& path, std::st
     return true;
 }
 
+bool isWebPage (const std::string& address)
+{
+    const std::string lower = lowerCased (address);
+    const std::string scheme = startsWith (lower, Https) ? Https : Http;
+    if (!startsWith (lower, scheme) || address.size () > LongestPath) {
+        return false;
+    }
+    const std::size_t end = std::min (lower.find_first_of ("/?#", scheme.size ()), lower.size ());
+    const std::string authority = lower.substr (scheme.size (), end - scheme.size ());
+    const std::size_t colon = authority.find (':');
+    return isHostName (authority.substr (0, colon)) && (colon == std::string::npos || isPort (authority.substr (colon + 1))) &&
+        std::all_of (address.begin () + static_cast<std::ptrdiff_t> (end), address.end (), [] (char c) { return isPathCharacter (c) || c == '%'; });
+}
+
 bool isUnderOrigin (const std::string& origin, const std::string& address)
 {
     return startsWith (address, origin) &&
