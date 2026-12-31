@@ -78,9 +78,6 @@ export function ConnectDialog({ open, before, onClose, onConnected, onArrived }:
             onConnected(now)
           }}
         />
-        <p className="text-meta text-muted-foreground border-t pt-4 text-pretty" data-testid="file-server-travels">
-          {t('connect.travels')}
-        </p>
       </DialogContent>
     </Dialog>
   )
@@ -105,13 +102,13 @@ function Invite({ onTaken }: { onTaken: (what: Taken) => void }): JSX.Element {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex gap-2 max-sm:flex-col">
-        <Button type="button" size="lg" className="flex-1" disabled={busy} onClick={() => void press()} data-attr="file-server-invitation-copy" data-testid="file-server-invitation-copy">
+        <Button type="button" size="lg" className="sm:flex-1" disabled={busy} onClick={() => void press()} data-attr="file-server-invitation-copy" data-testid="file-server-invitation-copy">
           <ReceiptGlyph done={done}>
             <Link aria-hidden />
           </ReceiptGlyph>
           {t(done ? 'connect.someone.copied' : 'connect.someone.copy')}
         </Button>
-        <Button type="button" size="lg" variant="secondary" className="flex-1" disabled={busy} onClick={() => void write()} data-attr="file-server-invitation-mail" data-testid="file-server-invitation-mail">
+        <Button type="button" size="lg" variant="secondary" className="sm:flex-1" disabled={busy} onClick={() => void write()} data-attr="file-server-invitation-mail" data-testid="file-server-invitation-mail">
           <Mail aria-hidden />
           {t('connect.someone.mail.write')}
         </Button>

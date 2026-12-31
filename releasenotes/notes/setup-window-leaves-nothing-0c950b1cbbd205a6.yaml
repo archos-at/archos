@@ -1,0 +1,8 @@
+---
+# area: administration
+# date: 2026-12-30
+fixes:
+  - >
+    On Linux, closing the office server's setup window now always takes its
+    temporary browser folder away; before, the browser could write it back a
+    moment after the window had closed.

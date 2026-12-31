@@ -167,6 +167,7 @@ describe('among the project’s files', () => {
 
   it.each([
     [{ connected: false, awaySince: '2026-12-20T08:15:00Z' }, 'Server not reachable just now'],
+    [{ connected: false, awaySince: '2026-12-20T08:15:00Z', signedOff: true }, 'Server disconnected'],
     [{ problem: 'unreachable' as const }, '2024_017 Lindengasse is not reachable at the moment.'],
     [{ problem: 'not_shared' as const }, 'no longer shared'],
   ])('says on the folder what keeps it away', (trouble, words) => {
@@ -206,7 +207,7 @@ describe('among the project’s files', () => {
     const inside = folderToLink('Projekte/2024_017 Lindengasse/01 Grundlagen', { modified: '2026-12-01T08:00:00.000Z' })
     api.listFoldersToLink.mockImplementation((_server: string, path: string) => Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], files: ['Lageplan.pdf', 'Raumprogramm.docx'], complete: true, folders: [inside] }))
     const window = await lookInside()
-    expect(window).toHaveTextContent('Then Anna and Clara can look into it. Nobody can change or delete anything there.')
+    expect(window).toHaveTextContent('Then Anna and Clara can look into it.')
     expect(await within(window).findByTestId('server-folder-files')).toHaveTextContent('Lageplan.pdfRaumprogramm.docx')
     expect(within(window).queryByTestId('server-folder-link-take'), 'only the folder that is looked into').toBeNull()
     expect(within(window).queryByTestId('server-folder-latest'), 'all of it, not the latest').toBeNull()
@@ -278,7 +279,8 @@ describe('among the project’s files', () => {
     files({ ...ADMIN, folders: [lost] })
     await userEvent.click(screen.getByTestId('server-folder-find'))
     expect(await screen.findByRole('dialog', { name: 'Where is “2024_017 Lindengasse” now?' })).toBeVisible()
-    await userEvent.click((await screen.findAllByTestId('server-folder-link-take'))[0])
+    await userEvent.click(await screen.findByRole('button', { name: /2023_009 VS Mühlgasse/ }))
+    await userEvent.click(await screen.findByTestId('server-folder-link-here'))
     await waitFor(() => expect(api.linkServerFolder).toHaveBeenCalled())
     expect(api.linkServerFolder.mock.calls[0][1]).toMatchObject({ replaces: lost.folder })
   })
@@ -468,7 +470,7 @@ describe('in a folder of the server', () => {
     const viewer = await screen.findByRole('dialog')
     await userEvent.click(within(viewer).getByRole('button', { name: 'Copy EP_Grundriss_EG_1-100_Index-C.pdf into the project' }))
     expect(api.fileIntoProject).toHaveBeenCalledWith(PROJECT, { paths: [EG], sameName: 'ask' })
-    expect(await within(viewer).findByTestId('server-viewer-in-project')).toHaveTextContent('In the project')
+    expect(await within(viewer).findByTestId('server-viewer-in-project')).toHaveTextContent('Copy in the project')
     expect(within(viewer).queryByTestId('server-viewer-keep')).toBeNull()
     expect(within(rowOf(EG)).getByTestId('server-file-in-project')).toHaveAttribute('href', expect.stringContaining('document-1'))
     expect(toast.success).toHaveBeenCalledWith('A copy of EP_Grundriss_EG_1-100_Index-C.pdf is now in the project.', expect.anything())
@@ -498,11 +500,10 @@ describe('in a folder of the server', () => {
     await screen.findByTestId('server-entries')
     await chooses(rowOf(EG), 'Copy into the project')
     const question = await screen.findByRole('dialog')
-    expect(question).toHaveTextContent('Comes in as “Grundriss EG (2).pdf”')
+    expect(question).toHaveTextContent('If you keep both, the copy joins it as “Grundriss EG (2).pdf”.')
     expect(question).not.toHaveTextContent('/server/')
     expect(api.fileIntoProject).toHaveBeenCalledTimes(1)
-    await userEvent.click(within(question).getByRole('radio', { name: 'Replace' }))
-    await userEvent.click(within(question).getByTestId('name-conflict-confirm'))
+    await userEvent.click(within(question).getByTestId('name-conflict-one-replace'))
     await waitFor(() => expect(api.fileIntoProject).toHaveBeenLastCalledWith(PROJECT, { paths: [EG], sameName: 'replace' }))
     expect(await within(rowOf(EG)).findByTestId('server-file-in-project')).toHaveAttribute('href', expect.stringContaining('document-7'))
   })
@@ -526,11 +527,11 @@ describe('in a folder of the server', () => {
     browse(AT)
     await screen.findByTestId('server-entries')
     await userEvent.click(within(rowOf(EG)).getByTestId('server-select'))
-    expect(await screen.findByTestId('server-goes-into')).toHaveTextContent('Goes into “02 Pläne”, a new folder')
+    expect(await screen.findByTestId('server-goes-into')).toHaveTextContent('into the new folder “02 Pläne”')
     expect(api.askFilingPlace).toHaveBeenCalledWith(PROJECT, AT, expect.anything())
     await userEvent.click(screen.getByTestId('server-selection-keep'))
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ description: 'In the new folder “02 Pläne”. Nothing changed on the server. When a newer state comes there, your inbox tells you. The project already had the same file, as “EG alt.pdf”.' }))
+      expect(toast.success).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ description: 'In the new folder “02 Pläne”. The project already had the same file, as “EG alt.pdf”.' }))
     )
   })
 
@@ -595,8 +596,9 @@ describe('in a folder of the server', () => {
     await screen.findByTestId('server-entries')
     await chooses(rowOf(EG), 'Copy into the project')
     const question = await screen.findByRole('dialog')
-    expect(within(question).getByRole('radio', { name: 'Keep both' })).toBeChecked()
-    await userEvent.click(within(question).getByTestId('name-conflict-confirm'))
+    expect(question).toHaveTextContent('If you keep both, “Grundriss_EG_Index_C.pdf” stays as it is.')
+    await waitFor(() => expect(within(question).getByTestId('name-conflict-one-both')).toHaveFocus())
+    await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(api.fileIntoProject).toHaveBeenLastCalledWith(PROJECT, { paths: [EG], sameName: 'keep_both' }))
     expect(api.fileIntoProject).toHaveBeenCalledTimes(2)
   })
@@ -612,8 +614,7 @@ describe('in a folder of the server', () => {
     await screen.findByTestId('server-entries')
     await chooses(rowOf(EG), 'Copy into the project')
     const question = await screen.findByRole('dialog')
-    await userEvent.click(within(question).getByRole('radio', { name: 'New revision' }))
-    await userEvent.click(within(question).getByTestId('name-conflict-confirm'))
+    await userEvent.click(within(question).getByTestId('name-conflict-one-replace'))
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('EG.pdf is now the new revision of “Grundriss_EG_Index_C.pdf” in the project.', expect.anything()))
     expect(api.fileIntoProject).toHaveBeenLastCalledWith(PROJECT, { paths: [EG], documentId: 'document-7' })
     expect(api.fileIntoProject).toHaveBeenCalledTimes(2)
@@ -651,7 +652,7 @@ describe('in a folder of the server', () => {
     browse(AT)
     await screen.findByTestId('server-entries')
     await userEvent.click(within(rowOf(`${AT}/_alt`)).getByTestId('server-entry-folder-menu'))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Copy all its files into the project' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Copy into the project' }))
   }
   const plan = { files: 14, bytes: 14_000, alreadyThere: 2, notTaken: 0, unopened: 0, complete: true, most: 5000 }
 
@@ -693,7 +694,7 @@ describe('in a folder of the server', () => {
     browse(AT)
     await userEvent.click(await screen.findByTestId('server-select-all'))
     expect(screen.getByTestId('server-selection-bar')).toHaveTextContent('200 selected')
-    await userEvent.click(screen.getByRole('button', { name: 'Select all 260 files' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Select all 260' }))
     await waitFor(() => expect(screen.getByTestId('server-selection-bar')).toHaveTextContent('260 selected'))
     await userEvent.click(screen.getByTestId('server-selection-keep'))
     await userEvent.click(await screen.findByTestId('heavy-copy-confirm'))
@@ -739,6 +740,14 @@ describe('in a folder of the server', () => {
     expect(away).toHaveTextContent(/your office administrators are told automatically\.\s*SRV-BUERO, last reachable .*20/)
     expect(screen.queryByTestId('server-entries')).toBeNull()
     expect(api.listServerFiles).not.toHaveBeenCalled()
+  })
+
+  it('promises no message about a server the office disconnected itself', async () => {
+    browse(AT, { folders: [linkedFolder({ connected: false, signedOff: true, awaySince: '2026-12-20T08:15:00Z' })] })
+    const away = await screen.findByTestId('server-away')
+    expect(away).toHaveTextContent('The office server is disconnected.')
+    expect(away).toHaveTextContent('once your office administrators connect it again')
+    expect(away).not.toHaveTextContent('automatically')
   })
 
   it.each([

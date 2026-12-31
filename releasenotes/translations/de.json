@@ -3288,6 +3288,10 @@
     "de": "Nach einer Änderung liest ein verbundener Agent jetzt aus, was sich geändert hat, von welchem Wert zu welchem und wie sich die Änderung rückgängig machen lässt. Wenn das nicht möglich ist, wird darauf hingewiesen."
   },
   {
+    "en": "After a folder is copied from the office server, the question about a similar file names both files.",
+    "de": "Wird ein Ordner vom Büroserver kopiert, werden in der Abfrage bei ähnlichen Dateinamen beide Dateien genannt."
+  },
+  {
     "en": "After a large upload, everybody who follows a drawing hears of its new revision, not only for the first 50 files.",
     "de": "Nach einem großen Upload werden alle, die einer Zeichnung folgen, über deren neue Revision informiert – nicht nur bei den ersten 50 Dateien."
   },
@@ -5098,6 +5102,10 @@
   {
     "en": "Copying a whole folder from the office server no longer ends with a warning because of backup and log files next to the plans; it says which ones stay on the server. It also asks about a similar plan you uploaded yourself when an earlier revision was copied just before.",
     "de": "Beim Kopieren eines ganzen Ordners vom Büroserver erscheint wegen Sicherungs- und Logdateien neben den Plänen keine Warnung mehr; stattdessen wird angezeigt, welche Dateien auf dem Server bleiben. Außerdem werden Sie gefragt, ob ein ähnlicher Plan verwendet werden soll, den Sie selbst hochgeladen haben, wenn Sie kurz zuvor eine frühere Revision kopiert haben."
+  },
+  {
+    "en": "Copying files from the office server into a project is calmer: the bar says where the copies go, and one press on it picks another folder. If the project already has a similar file, one short question keeps both.",
+    "de": "Das Kopieren von Dateien vom Büroserver in ein Projekt läuft jetzt reibungsloser: Die Leiste zeigt, wohin die Kopien gelangen, und ein Klick darauf wählt einen anderen Ordner. Gibt es im Projekt bereits eine ähnliche Datei, sorgt eine kurze Rückfrage dafür, dass beide erhalten bleiben."
   },
   {
     "en": "Copying from your office server asks less: files go to the matching folder and a plan the project already holds becomes its next revision, and one click undoes it. When a newer state of a file you copied appears on the server, you get a message in your inbox.",
@@ -7412,6 +7420,10 @@
     "de": "Ältere und nicht veröffentlichte Fassungen einer Datei zählen jetzt zum Speicher Ihres Büros. Sie wurden bisher aufbewahrt, aber nicht mitgezählt, sodass die angezeigte Speichermenge kleiner war als das, was tatsächlich belegt war."
   },
   {
+    "en": "On Linux, closing the office server's setup window now always takes its temporary browser folder away; before, the browser could write it back a moment after the window had closed.",
+    "de": "Unter Linux wird beim Schließen des Setup-Fensters des Büroservers der temporäre Browser-Ordner jetzt immer entfernt; zuvor konnte der Browser ihn kurz nach dem Schließen des Fensters noch wieder anlegen."
+  },
+  {
     "en": "On Meine Ablage you can set Anmerkungen, measure, frame a place to ask, and ask {productName} in an Anmerkung, as in a project.",
     "de": "In Meine Ablage können Sie wie in einem Projekt Anmerkungen hinzufügen, messen, einen Bereich für eine Frage markieren und {productName} in einer Anmerkung fragen."
   },
@@ -7642,6 +7654,10 @@
   {
     "en": "On a phone, the empty message box shrinks to one row while you read, so more of the answer fits on the screen. Tap it and it opens again.",
     "de": "Auf dem Smartphone schrumpft das leere Nachrichtenfeld während des Lesens auf eine Zeile, sodass mehr von der Antwort auf den Bildschirm passt. Tippen Sie darauf, um es wieder zu öffnen."
+  },
+  {
+    "en": "On a phone, the files on the office server show their full names. To copy several at once, press Select in the menu of a file.",
+    "de": "Auf dem Smartphone werden die Dateien auf dem Büroserver mit ihren vollständigen Namen angezeigt. Um mehrere Dateien auf einmal zu kopieren, tippen Sie im Menü einer Datei auf „Auswählen“."
   },
   {
     "en": "On a phone, the first screen of the website now shows a whole conversation with ARCHOS. Each question moves the floor plan to the change it asks about.",
@@ -9146,6 +9162,10 @@
   {
     "en": "Shorter answers keep their cards. A reply of about three sentences with a table, a checklist or a diagram used to lose its card, and the working methods' own cards, such as fire compartments, guardrails and setbacks, come back on the questions they belong to.",
     "de": "Kürzere Antworten behalten ihre Karten. Eine Antwort von etwa drei Sätzen mit einer Tabelle, Checkliste oder einem Diagramm hat ihre Karte früher verloren, und die eigenen Karten der Arbeitsmethoden, etwa Brandabschnitte, Geländer und Abstandsflächen, kehren bei den Fragen zurück, zu denen sie gehören."
+  },
+  {
+    "en": "Show now opens the copy after you copied a file that was open. Before, it led back to the folder on the server.",
+    "de": "Wenn Sie eine geöffnete Datei kopieren, öffnet „Anzeigen“ jetzt die Kopie. Zuvor gelangen Sie damit zurück zum Ordner auf dem Server."
   },
   {
     "en": "Signing in from a new browser or a private window no longer bounces back and forth until the browser gives up with too many redirects.",
@@ -10954,6 +10974,10 @@
   {
     "en": "The office overview shows a dash when the number of members, the open invitations or the domains could not be read, where it used to say 0 or none.",
     "de": "In der Büroübersicht wird ein Gedankenstrich angezeigt, wenn die Anzahl der Mitglieder, offenen Einladungen oder Domains nicht ausgelesen werden konnte; bisher wurde 0 oder „keine“ angezeigt."
+  },
+  {
+    "en": "The office server's card now says when the program on it is too old to update itself, with a button to fetch the new version.",
+    "de": "Die Karte des Büroservers zeigt jetzt an, wenn das darauf installierte Programm zu alt ist, um selbst ein Update durchzuführen, und bietet eine Schaltfläche zum Herunterladen der neuen Version."
   },
   {
     "en": "The office server's page is calmer: it shows whether the server is connected and how many files can be searched. Copies, who opened what and what is stored each open from their own row.",
@@ -13248,6 +13272,10 @@
     "de": "Wenn Sie {productName} fragen, wie viele Steckdosen, Türen oder WCs ein Plan zeigt, weist die Antwort jetzt auch darauf hin, was bei der Zählung übersehen werden kann – etwa ein nicht mitgezähltes Symbol in der Legende oder gedrehte bzw. überlagerte Symbole."
   },
   {
+    "en": "When you assign folders of the office server to projects, each folder has one choice next to it. Connecting a server and its setup window ask and explain less.",
+    "de": "Wenn Sie Ordner des Büroservers Projekten zuweisen, gibt es neben jedem Ordner eine Auswahlmöglichkeit. Beim Verbinden eines Servers und im Einrichtungsfenster gibt es weniger Fragen und Erklärungen."
+  },
+  {
     "en": "When you assign folders of your office server to projects, only a folder with the project's own number or exact name is chosen for you, with the reason beside it; a folder that is merely similar is asked about, never ticked.",
     "de": "Wenn Sie Ordner Ihres Büroservers Projekten zuweisen, wird nur ein Ordner mit der Projektnummer oder dem exakten Projektnamen vorausgewählt und der Grund daneben angezeigt; bei einem lediglich ähnlichen Ordner werden Sie gefragt, er wird nie angehakt."
   },
@@ -13440,6 +13468,10 @@
     "de": "Wenn Sie einen Connector des Büros entfernen, weist der Dialog nun darauf hin, dass der Zugriff jeder Person in der verbundenen App bestehen bleibt, bis die jeweilige Person ihn dort beendet."
   },
   {
+    "en": "When you remove the office server's program and set it up again on the same computer, its folders are back in their projects. Before, it appeared as a second server and every folder had to be linked again.",
+    "de": "Wenn Sie das Programm des Büroservers entfernen und auf demselben Computer erneut einrichten, sind seine Ordner wieder den Projekten zugeordnet. Bisher erscheint er als zweiter Server und jeder Ordner muss erneut verknüpft werden."
+  },
+  {
     "en": "When you review a document, clicking the active markup tool again puts it down. The Open and Done filters show a count only when there is something to count.",
     "de": "Wenn Sie ein Dokument prüfen, deaktivieren Sie das aktive Markup-Tool durch erneutes Anklicken. Die Filter „Open“ und „Done“ zeigen nur dann eine Anzahl an, wenn es etwas zu zählen gibt."
   },
@@ -13598,6 +13630,10 @@
   {
     "en": "When your office gives someone a role of its own, Piloti now acts with exactly what that role allows, as the person does themselves.",
     "de": "Wenn Ihr Büro einer Person eine eigene Rolle zuweist, handelt Piloti jetzt genau so, wie es diese Rolle erlaubt – genauso wie die Person selbst."
+  },
+  {
+    "en": "When your office has disconnected its office server, the project now says so and who can connect it again. Before, it said that the files come back by themselves.",
+    "de": "Wenn Ihr Büro den Büroserver getrennt hat, zeigt das Projekt jetzt an, dass er getrennt ist und wer ihn wieder verbinden kann. Zuvor wurde angezeigt, dass die Dateien von selbst wiederkommen."
   },
   {
     "en": "When your office's screening rules cannot be applied to an upload, its files are now held unread instead of being read unchecked. Reading them again applies the rules afresh.",

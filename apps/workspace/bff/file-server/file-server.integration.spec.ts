@@ -165,6 +165,7 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
     return made.folderIdByPath[name]
   }
   const waitingCalls = async () => Number((await execute<{ count: string }>(sql`SELECT count(*) FROM file_server_calls`))[0].count)
+  const givenASecondAgo = () => execute(sql`UPDATE file_server_calls SET started_at = started_at - interval '1 second' WHERE status = 'running'`)
   const documentsNow = () => execute<{ id: string; filename: string; origin_path: string }>(sql`SELECT id, filename, origin_path FROM documents WHERE project_id = ${projectId} ORDER BY filename`)
 
   const PLAN = 'Schnitt A-A, Index D'
@@ -499,12 +500,12 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       const refused = await program.syncing()
       expect([refused.status, await refused.json()]).toEqual([401, expect.objectContaining({ code: 'FILE_SERVER_NOT_CONNECTED' })])
       const [away] = await service.linkedFolders(ANNA, projectId)
-      expect(away).toMatchObject({ connected: false, awaySince: expect.any(String) })
+      expect(away).toMatchObject({ connected: false, awaySince: expect.any(String), signedOff: true })
       const inList = async () => (await connection.listFileServers(ADMIN)).servers.map(({ connected, signedOff, links }) => ({ connected, signedOff, links: links.length }))
       expect(await inList()).toEqual([{ connected: false, signedOff: true, links: 1 }])
       const again = new FakeProgram(send, 'SRV-NEU', program.machine)
       await again.connect((await connection.createConnectCode(ADMIN)).code)
-      expect(await service.linkedFolders(ANNA, projectId)).toMatchObject([{ serverId, serverName: 'SRV-NEU', connected: true, awaySince: null }])
+      expect(await service.linkedFolders(ANNA, projectId)).toMatchObject([{ serverId, serverName: 'SRV-NEU', connected: true, awaySince: null, signedOff: false }])
       expect(await inList()).toEqual([{ connected: true, signedOff: false, links: 1 }])
     })
 
@@ -977,8 +978,10 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
         expect(given).toHaveLength(1)
         return given
       })
+      await givenASecondAgo()
       expect((await again.once({ workingOn: [call.id] })).calls).toEqual([])
       expect((await again.once()).calls).toEqual([call])
+      await givenASecondAgo()
       expect((await again.once()).calls).toEqual([])
       expect((await asked).message).toContain('lost twice')
     })
@@ -1083,14 +1086,17 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       const { program } = await linked()
       const giveUp = new AbortController()
       const sentBefore = program.sentAs
+      const takenBack = Promise.withResolvers<void>()
       program.before = async (call) => {
         const outcome = await program.outcomeOf(call)
         giveUp.abort()
-        await vi.waitFor(async () => expect(await waitingCalls()).toBe(0))
+        await takenBack.promise
         return outcome
       }
       expect(program.sentAs).toBe(sentBefore)
       await refusalOf(service.stageServerFile(ANNA, projectId, SECTION, giveUp.signal))
+      expect(await waitingCalls()).toBe(0)
+      takenBack.resolve()
       expect(stored.staged()).toBe(0)
     })
 
@@ -2330,14 +2336,17 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
 
       program.disk.delete(`${LINDENGASSE}/Neu/S-101_D.pdf`)
       const leaving = new AbortController()
+      const takenBack = Promise.withResolvers<void>()
       program.before = async (call) => {
         if (call.name !== 'save') return
         const outcome = await program.outcomeOf(call)
         leaving.abort()
-        await vi.waitFor(async () => expect(await waitingCalls()).toBe(0))
+        await takenBack.promise
         return outcome
       }
       await refusalOf(save(leaving.signal))
+      expect(await waitingCalls()).toBe(0)
+      takenBack.resolve()
       expect(told().at(-1)).toMatchObject({ action: 'file_server.save_ended', outcome: 'save_unsettled' })
 
       program.disk.delete(`${LINDENGASSE}/Neu/S-101_D.pdf`)
@@ -2355,6 +2364,7 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       const again = new FakeProgram(send)
       again.token = program.token
       await vi.waitFor(async () => expect((await again.once()).calls).toHaveLength(1))
+      await givenASecondAgo()
       expect((await again.once()).calls).toEqual([])
       expect((await saving).message).toContain('before you save it again')
     })

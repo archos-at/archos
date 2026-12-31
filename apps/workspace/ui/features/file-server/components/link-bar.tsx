@@ -74,27 +74,23 @@ export function LinkBar({ links, unseen, onShowAll, linking, onLink }: LinkBarPr
 export interface Ready {
   /** Of what was linked, the project whose folder was worked on last. */
   project: ExistingProject
-  others: number
   links: readonly FolderLink[]
   /** The projects that this press made, and that undoing it takes away. */
   created: readonly ExistingProject[]
 }
 
-export function ReadyBar({ ready: { project, others }, undoing, onUndo }: { ready: Ready; undoing: boolean; onUndo: () => void }): JSX.Element {
+export function ReadyBar({ ready: { project, links }, undoing, onUndo }: { ready: Ready; undoing: boolean; onUndo: () => void }): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { count } = useNumberFormats(useLocale().locale)
   const next = useRef<HTMLAnchorElement>(null)
   useEffect(() => next.current?.focus({ preventScroll: true }), [])
   return (
     <Bar data-testid="file-server-ready">
-      <p className="arrives flex min-w-0 grow items-start sm:basis-full gap-2 text-sm text-pretty" role="status">
+      <p className="arrives flex min-w-0 items-start gap-2 grow text-sm text-pretty" role="status">
         <Check className="text-success mt-0.5 size-4 shrink-0" aria-hidden />
-        <span className="min-w-0">
-          <span className="font-medium [overflow-wrap:anywhere]">{t('matching.ready', { project: project.name })}</span>
-          {others > 0 && <span className="text-muted-foreground"> {t('matching.readyToo', { count: others, formatted: count(others) })}</span>}
-        </span>
+        <span className="font-medium">{t('matching.ready', { count: links.length, formatted: count(links.length) })}</span>
       </p>
-      <BusyButton type="button" variant="ghost" className="shrink-0" busy={undoing} busyLabel={t('matching.undoing')} onClick={onUndo} data-attr="file-server-link-undo" data-testid="file-server-link-undo">
+      <BusyButton type="button" variant="ghost" className="shrink-0 max-sm:order-last" busy={undoing} busyLabel={t('matching.undoing')} onClick={onUndo} data-attr="file-server-link-undo" data-testid="file-server-link-undo">
         {t('matching.undo')}
       </BusyButton>
       <Button asChild className="shrink-0" data-attr="file-server-first-question" data-testid="file-server-first-question">

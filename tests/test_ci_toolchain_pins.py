@@ -158,7 +158,7 @@ def test_the_file_service_index_is_tested_against_productions_vector_store_and_c
     qdrant = one(r'"qdrantImage"\) \?\? "qdrant/qdrant:v([0-9.]+)"', "deploy/pulumi/src/config/qdrant.ts")
     dragonfly = one(r'^const DRAGONFLY_IMAGE = "(\S+)";$', "deploy/pulumi/src/data/dragonfly.ts")
 
-    assert one(r"^    image: qdrant/qdrant:v([0-9.]+)$", stores) == qdrant
+    assert one(r"^  image: qdrant/qdrant:v([0-9.]+)$", stores) == qdrant
     assert one(r"^    image: (\S+dragonfly\S+)$", stores) == dragonfly
 
 

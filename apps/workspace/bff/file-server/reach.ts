@@ -79,6 +79,7 @@ export function linkedFolderOf(mounted: Mounted, now = new Date()): LinkedFolder
     serverName: server.name,
     connected,
     awaySince: connected ? null : server.lastSeenAt.toISOString(),
+    signedOff: server.credentialSelector === null,
     problem: connected ? problemOf(mounted) : null,
     saves: share?.saves ?? false,
     linkedAt: linkedAt.toISOString(),

@@ -38,12 +38,19 @@ dragonfly_binary() {
   echo "$dir/dragonfly"
 }
 
-vector_store() {
-  local qdrant
+# The vector stores of apps/files/test-stores.yaml: the name and the HTTP port, gRPC one above it.
+VECTOR_STORES=(qdrant:27333 qdrant-delivery:27343 qdrant-index:27353 qdrant-contract:27363)
+
+vector_stores() {
+  local qdrant store name port
   qdrant="$("$ROOT/scripts/qdrant-test-server.sh" --binary)" || die "no Qdrant; the reason is above"
-  start qdrant "$DIR" - env QDRANT__STORAGE__STORAGE_PATH="$DIR/qdrant/storage" QDRANT__STORAGE__SNAPSHOTS_PATH="$DIR/qdrant/snapshots" \
-    QDRANT__SERVICE__HOST=127.0.0.1 QDRANT__SERVICE__HTTP_PORT=27333 QDRANT__SERVICE__GRPC_PORT=27334 \
-    QDRANT__LOG_LEVEL=WARN QDRANT__TELEMETRY_DISABLED=true "$qdrant"
+  for store in "${VECTOR_STORES[@]}"; do
+    name="${store%:*}" port="${store#*:}"
+    mkdir -p "$DIR/$name"
+    start "$name" "$DIR/$name" - env QDRANT__STORAGE__STORAGE_PATH="$DIR/$name/storage" QDRANT__STORAGE__SNAPSHOTS_PATH="$DIR/$name/snapshots" \
+      QDRANT__SERVICE__HOST=127.0.0.1 QDRANT__SERVICE__HTTP_PORT="$port" QDRANT__SERVICE__GRPC_PORT=$((port + 1)) \
+      QDRANT__LOG_LEVEL=WARN QDRANT__TELEMETRY_DISABLED=true "$qdrant"
+  done
 }
 
 cache() {
@@ -58,7 +65,7 @@ database() {
     die "PostgreSQL $POSTGRES_MAJOR server binaries are needed in $PGBIN (set PGBIN)"
   "$PGBIN/initdb" -D "$DIR/postgres" -U files --auth=trust --encoding=UTF8 --locale=C.UTF-8 >"$LOG_DIR/database.log"
   "$PGBIN/pg_ctl" -D "$DIR/postgres" -l "$LOG_DIR/database.log" -w start \
-    -o "-p 27432 -k '$DIR' -c listen_addresses=127.0.0.1 -c fsync=off -c synchronous_commit=off -c full_page_writes=off" >/dev/null
+    -o "-p 27432 -k '$DIR' -c listen_addresses=127.0.0.1 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=300" >/dev/null
   "$PGBIN/createdb" -h 127.0.0.1 -p 27432 -U files files
 }
 
@@ -88,12 +95,15 @@ pings() (
 )
 
 up() {
-  mkdir -p "$RUN_DIR" "$LOG_DIR" "$DIR/qdrant"
-  vector_store
+  mkdir -p "$RUN_DIR" "$LOG_DIR"
+  vector_stores
   cache
   object_store
   database
-  answers qdrant curl -fs http://127.0.0.1:27333/readyz
+  local store
+  for store in "${VECTOR_STORES[@]}"; do
+    answers "${store%:*}" curl -fs "http://127.0.0.1:${store#*:}/readyz"
+  done
   answers cache pings
   answers objects curl -fs -o /dev/null http://127.0.0.1:27833/
   say "the file service's test stores are up (logs in $LOG_DIR)"
@@ -101,9 +111,9 @@ up() {
 
 down() {
   local name
-  for name in qdrant cache objects; do stop "$name"; done
+  for name in "${VECTOR_STORES[@]%:*}" cache objects; do stop "$name"; done
   [ ! -f "$DIR/postgres/PG_VERSION" ] || "$PGBIN/pg_ctl" -D "$DIR/postgres" -m immediate stop >/dev/null || true
-  rm -rf "${DIR:?}/postgres" "${DIR:?}/qdrant" "${DIR:?}/objects"
+  rm -rf "${DIR:?}/postgres" "${DIR:?}"/qdrant* "${DIR:?}/objects"
 }
 
 case "${1:-}" in
