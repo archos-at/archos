@@ -10,6 +10,7 @@ import uuid
 from collections.abc import AsyncIterator
 from collections.abc import Callable
 from contextlib import asynccontextmanager
+from datetime import UTC
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -981,6 +982,7 @@ async def test_what_a_window_sends_as_soon_as_it_has_the_question_runs(harness, 
     write_returns = _keeps_the_write_of_the_question_open(sock, monkeypatch)
     sock.client(type="user_message", message_id="t1", text="?")
     await until(lambda: _last(sock) == "RUN_FINISHED")
+    question_seen = datetime.now(UTC)
 
     sock.client(**at_once)
     await until(lambda: len(seen) == 2 or bool(sock.rejected()))
@@ -992,6 +994,8 @@ async def test_what_a_window_sends_as_soon_as_it_has_the_question_runs(harness, 
     assert [e["outcome"] for e in sock.events() if e["type"] == "RUN_FINISHED"] == ["awaiting_input"]
     await until(lambda: len(persisted) == 2)
     assert sorted(row["message_type"] for row in persisted) == ["agent_response", "prompt"]
+    question = next(row for row in persisted if row["message_type"] == "prompt")
+    assert datetime.fromisoformat(question["created_at"]) <= question_seen, "the reply would sort above its question"
 
 
 async def test_with_a_shared_bus_a_typed_answer_waits_for_the_ending_turn_s_marker(harness, monkeypatch):
