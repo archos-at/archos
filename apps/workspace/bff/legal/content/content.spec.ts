@@ -87,6 +87,15 @@ describe.each([
     expect(analytics.join(' ')).toMatch(/Angaben der Rechner mit Archicad|details of computers with Archicad/)
   })
 
+  it('names what leaves the office’s server, what an AI model gets of it and what stays after disconnecting', () => {
+    const privacy = flatten(content.privacy)
+    expect(privacy).toMatch(/bleiben auf dem Server\.|stay on the server\./)
+    expect(privacy).toMatch(/nur aus den Ordnern, die diesem Projekt zugeordnet sind|only from the folders assigned to that project/)
+    expect(privacy).toMatch(/Trennt Ihre Organisation den Server|When your organization disconnects the server/)
+    const told = content.subprocessors.sections[0]?.table?.rows.filter((row) => /Servers? Ihres Büros|office's connected server/.test(row.join(' '))).map(([name]) => name)
+    expect(told).toEqual(['OpenRouter, Inc.', 'WorkOS, Inc.'])
+  })
+
   it('lists Cloudflare as the transit of project mail and ClamAV as self-hosted (ADR-0138, ADR-0157)', () => {
     const processors = content.subprocessors.sections[0]?.table?.rows ?? []
     const cloudflare = processors.find((row) => row[0] === 'Cloudflare, Inc.')

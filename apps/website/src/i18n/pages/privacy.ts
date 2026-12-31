@@ -6,7 +6,7 @@ const de = {
   },
   hero: {
     title: 'Datenschutz.',
-    text: 'Wie wir personenbezogene Daten auf dieser Website und in {name} (vormals Piloti) verarbeiten. Stand: 24.12.2026.',
+    text: 'Wie wir personenbezogene Daten auf dieser Website und in {name} (vormals Piloti) verarbeiten. Stand: 31.12.2026.',
   },
   notice: '',
   responsible: {
@@ -83,7 +83,7 @@ const de = {
       {
         key: 'Projektdaten der Büros',
         value:
-          'Pläne, Modelle, Unterlagen und Fragen an {name} verarbeiten wir im Auftrag des Büros nach Art. 28 DSGVO. Verantwortlich für diese Daten ist das Büro. Welche Unterauftragsverarbeiter wir dafür einsetzen, regelt der Auftragsverarbeitungsvertrag mit dem Büro. Wir trainieren keine KI-Modelle mit den Daten Ihres Büros.',
+          'Pläne, Modelle, Unterlagen, Fragen an {name} und Dateien, die {name} auf Wunsch des Büros von dessen eigenem Server liest, verarbeiten wir im Auftrag des Büros nach Art. 28 DSGVO. Verantwortlich für diese Daten ist das Büro. Welche Unterauftragsverarbeiter wir dafür einsetzen, regelt der Auftragsverarbeitungsvertrag mit dem Büro. Wir trainieren keine KI-Modelle mit den Daten Ihres Büros.',
       },
     ],
   },
@@ -139,7 +139,7 @@ const en: typeof de = {
   },
   hero: {
     title: 'Privacy.',
-    text: 'How we process personal data on this website and in {name} (formerly Piloti). Last updated: 24 December 2026.',
+    text: 'How we process personal data on this website and in {name} (formerly Piloti). Last updated: 31 December 2026.',
   },
   notice: 'This translation is provided for convenience; the German version is legally binding.',
   responsible: {
@@ -216,7 +216,7 @@ const en: typeof de = {
       {
         key: 'Project data of the offices',
         value:
-          'We process plans, models, documents and questions to {name} on behalf of the office under Art. 28 GDPR. The office is the controller for this data. Which sub-processors we use for this is set out in the data processing agreement with the office. We do not train AI models on your office’s data.',
+          'We process plans, models, documents, questions to {name} and files that {name} reads from the office’s own server at the office’s request on behalf of the office under Art. 28 GDPR. The office is the controller for this data. Which sub-processors we use for this is set out in the data processing agreement with the office. We do not train AI models on your office’s data.',
       },
     ],
   },

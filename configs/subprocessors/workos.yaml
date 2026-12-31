@@ -56,10 +56,10 @@ copy:
     de: >-
       Name, E-Mail, Organisationszugehörigkeit, Rollen, Anmeldeereignisse, Audit-Ereignisse (inkl. IP-Adresse, Browserkennung sowie
       Namen von Organisationen, Projekten und Dokumenten, soweit die betroffene Ablage für alle Projektmitglieder
-      sichtbar ist); eigene KI-Schlüssel Ihrer Organisation, falls hinterlegt
+      sichtbar ist, und des verbundenen Servers Ihres Büros und seiner zugeordneten Ordner); eigene KI-Schlüssel Ihrer Organisation, falls hinterlegt
     en: >-
       Name, email, organization membership, roles, sign-in events, audit events (incl. IP address, browser user agent and the names of
-      organizations, projects and documents, where the folder concerned is visible to every project member); your organization's own AI keys, where stored
+      organizations, projects and documents, where the folder concerned is visible to every project member, and of your office's connected server and its assigned folders); your organization's own AI keys, where stored
   location:
     de: USA
     en: USA

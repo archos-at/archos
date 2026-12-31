@@ -35,7 +35,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "OpenRouter, Inc.",
           "KI-Gateway für alle Sprachmodell-, Embedding-, Bildmodell- und Transkriptionsanfragen",
-          "Chat-Nachrichten; Dokumentinhalte, die eine Frage braucht (Passagen, bei Bedarf ganze Seiten); beim Einlesen jede Seite eines Dokuments; abgerufene Vorschriften; erzeugte Antworten; Audio von Diktaten und ihr Text, den ein schnelles Modell ausformuliert, mit dem maskierten Entwurf davor; aus einem in Archicad geöffneten Modell eine Übersicht und die Angaben, die eine Frage braucht (Bauteile, Räume, Eigenschaften, Maße, bei Bedarf Bilder der Ansicht); die technische Kennung der Organisation als Name ihres Schlüssels",
+          "Chat-Nachrichten; Dokumentinhalte, die eine Frage braucht (Passagen, bei Bedarf ganze Seiten); beim Einlesen jede Seite eines Dokuments; aus Dateien auf dem verbundenen Server Ihres Büros, was eine Frage braucht (Namen, Fundstellen, Texte, bei Bedarf Bilder einzelner Seiten); abgerufene Vorschriften; erzeugte Antworten; Audio von Diktaten und ihr Text, den ein schnelles Modell ausformuliert, mit dem maskierten Entwurf davor; aus einem in Archicad geöffneten Modell eine Übersicht und die Angaben, die eine Frage braucht (Bauteile, Räume, Eigenschaften, Maße, bei Bedarf Bilder der Ansicht); die technische Kennung der Organisation als Name ihres Schlüssels",
           "USA (Gateway); vorgelagerter Modellanbieter variiert — siehe Hinweis unten",
           "Standardvertragsklauseln (Art. 46 DSGVO); EU-US Data Privacy Framework, soweit der Anbieter zertifiziert ist",
           "Ja"
@@ -59,7 +59,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "WorkOS, Inc.",
           "Identität & Anmeldung (Passwort oder Konto bei Google, Microsoft, Apple oder GitHub), Versand von Einladungs- und Bestätigungs-E-Mails, Autorisierung, Audit-Log-Speicherung, Verwahrung eigener KI-Schlüssel Ihrer Organisation (WorkOS Vault)",
-          "Name, E-Mail, Organisationszugehörigkeit, Rollen, Anmeldeereignisse, Audit-Ereignisse (inkl. IP-Adresse, Browserkennung sowie Namen von Organisationen, Projekten und Dokumenten, soweit die betroffene Ablage für alle Projektmitglieder sichtbar ist); eigene KI-Schlüssel Ihrer Organisation, falls hinterlegt",
+          "Name, E-Mail, Organisationszugehörigkeit, Rollen, Anmeldeereignisse, Audit-Ereignisse (inkl. IP-Adresse, Browserkennung sowie Namen von Organisationen, Projekten und Dokumenten, soweit die betroffene Ablage für alle Projektmitglieder sichtbar ist, und des verbundenen Servers Ihres Büros und seiner zugeordneten Ordner); eigene KI-Schlüssel Ihrer Organisation, falls hinterlegt",
           "USA",
           "Standardvertragsklauseln (Art. 46 DSGVO); EU-US Data Privacy Framework, soweit der Anbieter zertifiziert ist",
           "Ja"
@@ -164,12 +164,12 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "PostgreSQL",
           "Anwendungsdatenbank",
-          "Projekte, Konversationen, Memory, Nutzungsledger, Konfiguration"
+          "Projekte, Konversationen, Memory, Nutzungsledger, Konfiguration, Namen und Zugriffsprotokoll zum verbundenen Server Ihres Büros"
         ],
         [
           "SeaweedFS (S3-kompatibel / S3-compatible)",
           "Objektspeicher",
-          "Hochgeladene Dokumente"
+          "Hochgeladene und kopierte Dokumente; kurzzeitig Dateien, die vom Server Ihres Büros geöffnet werden"
         ],
         [
           "Qdrant",
@@ -245,7 +245,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "OpenRouter, Inc.",
           "AI gateway for all language-model, embedding, vision-model and transcription requests",
-          "Chat messages; the document content a question needs (passages, and whole pages where needed); every page of a document when it is read in; retrieved regulations; generated answers; dictation audio and its transcript, which a fast model writes up with the masked draft before it; from a model open in Archicad an overview and the details a question needs (building elements, rooms, properties, dimensions, and pictures of the view where needed); the organization's technical identifier as the name of its key",
+          "Chat messages; the document content a question needs (passages, and whole pages where needed); every page of a document when it is read in; from files on your office's connected server what a question needs (names, passages, texts, and pictures of single pages where needed); retrieved regulations; generated answers; dictation audio and its transcript, which a fast model writes up with the masked draft before it; from a model open in Archicad an overview and the details a question needs (building elements, rooms, properties, dimensions, and pictures of the view where needed); the organization's technical identifier as the name of its key",
           "USA (gateway); upstream model provider varies — see notice below",
           "Standard contractual clauses (Art. 46 GDPR); EU-US Data Privacy Framework where the provider is certified",
           "Yes"
@@ -269,7 +269,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "WorkOS, Inc.",
           "Identity & sign-in (password, or an account at Google, Microsoft, Apple or GitHub), sending invitation and verification e-mails, authorization, audit-log storage, keeping your organization's own AI keys (WorkOS Vault)",
-          "Name, email, organization membership, roles, sign-in events, audit events (incl. IP address, browser user agent and the names of organizations, projects and documents, where the folder concerned is visible to every project member); your organization's own AI keys, where stored",
+          "Name, email, organization membership, roles, sign-in events, audit events (incl. IP address, browser user agent and the names of organizations, projects and documents, where the folder concerned is visible to every project member, and of your office's connected server and its assigned folders); your organization's own AI keys, where stored",
           "USA",
           "Standard contractual clauses (Art. 46 GDPR); EU-US Data Privacy Framework where the provider is certified",
           "Yes"
@@ -374,12 +374,12 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "PostgreSQL",
           "Application database",
-          "Projects, conversations, memory, usage ledger, configuration"
+          "Projects, conversations, memory, usage ledger, configuration, names and access log of your office's connected server"
         ],
         [
           "SeaweedFS (S3-kompatibel / S3-compatible)",
           "Object storage",
-          "Uploaded documents"
+          "Uploaded and copied documents; for a short time, files opened from your office's server"
         ],
         [
           "Qdrant",

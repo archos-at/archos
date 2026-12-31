@@ -3,8 +3,8 @@ components:
     holds_tenant_text: true
     purpose: {de: Anwendungsdatenbank, en: Application database}
     data:
-      de: Projekte, Konversationen, Memory, Nutzungsledger, Konfiguration
-      en: Projects, conversations, memory, usage ledger, configuration
+      de: Projekte, Konversationen, Memory, Nutzungsledger, Konfiguration, Namen und Zugriffsprotokoll zum verbundenen Server Ihres Büros
+      en: Projects, conversations, memory, usage ledger, configuration, names and access log of your office's connected server
     deletion:
       de: >-
         Eine Projektlöschung entfernt die Zeilen des Projekts; Point-in-Time-Recovery hält Kopien 30 Tage. Ein Löschlauf
@@ -15,7 +15,9 @@ components:
   - name: SeaweedFS (S3-kompatibel / S3-compatible)
     holds_tenant_text: true
     purpose: {de: Objektspeicher, en: Object storage}
-    data: {de: Hochgeladene Dokumente, en: Uploaded documents}
+    data:
+      de: Hochgeladene und kopierte Dokumente; kurzzeitig Dateien, die vom Server Ihres Büros geöffnet werden
+      en: Uploaded and copied documents; for a short time, files opened from your office's server
     deletion:
       de: Eine Projektlöschung entfernt die Objekte des Projekts; der Bucket der Organisation bleibt bei Vertragsende bestehen.
       en: A project deletion removes the project's objects; the organization's bucket stays at contract end.
