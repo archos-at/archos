@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, eq, exists, inArray, isNotNull, isNull, ne, not, notExists, or, sql } from 'drizzle-orm'
+import { and, eq, exists, inArray, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { canWriteFolder, getProjectFolderAccess } from '@/lib/authz/folder-access'
@@ -53,16 +53,14 @@ export const WORK_ON_A_DOCUMENT: readonly AnyPgColumn[] = [
 ]
 
 const aRow = { one: sql`1` }
-const isWorkedOn = (column: AnyPgColumn) => exists(getDb().select(aRow).from(column.table).where(eq(column, documents.id)))
+const workOn = (column: AnyPgColumn) => getDb().select(aRow).from(column.table).where(eq(column, documents.id))
 
 /** Every version has to be known as copied: a file that was there before, and only has the same content, is the project's own. */
-const cameFrom = (serverId: string) =>
-  exists(
-    getDb()
-      .select(aRow)
-      .from(fileServerKeptFiles)
-      .where(and(eq(fileServerKeptFiles.versionId, documentVersions.id), eq(fileServerKeptFiles.documentId, documentVersions.documentId), eq(fileServerKeptFiles.serverId, serverId), ne(fileServerKeptFiles.keptBy, RECOGNISED)))
-  )
+const recordsOfCopying = (serverId: string) =>
+  getDb()
+    .select(aRow)
+    .from(fileServerKeptFiles)
+    .where(and(eq(fileServerKeptFiles.versionId, documentVersions.id), eq(fileServerKeptFiles.documentId, documentVersions.documentId), eq(fileServerKeptFiles.serverId, serverId), ne(fileServerKeptFiles.keptBy, RECOGNISED)))
 
 const versionsOf = () => getDb().select(aRow).from(documentVersions)
 const ofThisDocument = eq(documentVersions.documentId, documents.id)
@@ -79,8 +77,8 @@ const asCopied = (organizationId: string, ids: readonly string[], serverId: stri
         isNull(sql`${documents.metadata} -> ${personFactKey.tags}::text`),
         isNull(sql`${documents.metadata} -> ${personFactKey.topics}::text`),
         exists(versionsOf().where(ofThisDocument)),
-        notExists(versionsOf().where(and(ofThisDocument, or(isNotNull(documentVersions.submittedBy), isNotNull(documentVersions.approvedBy), not(cameFrom(serverId)))))),
-        ...WORK_ON_A_DOCUMENT.map((column) => not(isWorkedOn(column))),
+        notExists(versionsOf().where(and(ofThisDocument, or(isNotNull(documentVersions.submittedBy), isNotNull(documentVersions.approvedBy), notExists(recordsOfCopying(serverId)))))),
+        ...WORK_ON_A_DOCUMENT.map((column) => notExists(workOn(column))),
         notExists(getDb().select(aRow).from(reviewMeetings).where(sql`${documents.id} = ANY (${reviewMeetings.documentIds})`)),
         notExists(getDb().select(aRow).from(bimCheckConfirmations).innerJoin(bimModels, eq(bimModels.id, bimCheckConfirmations.modelId)).where(eq(bimModels.documentId, documents.id))),
         notExists(getDb().select(aRow).from(resourceAssignments).where(and(eq(resourceAssignments.resourceType, 'document'), eq(resourceAssignments.resourceId, sql`${documents.id}::text`)))),
