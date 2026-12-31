@@ -92,6 +92,10 @@
     "de": "Wenn Sie bei einer älteren Version eines Gebäudemodells auf „Open“ klicken, wird das Gebäude jetzt in 3D angezeigt. Die Datei selbst bleibt unter „Download“."
   },
   {
+    "en": "\"Reload chat\" in the ARCHOS menu in Archicad now also works while the window says that ARCHOS cannot be reached.",
+    "de": "„Chat neu laden“ im ARCHOS-Menü in Archicad funktioniert jetzt auch, wenn im Fenster angezeigt wird, dass ARCHOS nicht erreichbar ist."
+  },
+  {
     "en": "\"Remove colours\" is now \"End highlight\", because it never changed the model. Labels in narrow answer cards no longer break in the middle of a word, and the highlight bar no longer covers the last line of the conversation.",
     "de": "„Farben entfernen“ heißt jetzt „Hervorhebung beenden“, da dadurch das Modell nie verändert wurde. Beschriftungen in schmalen Antwortkarten werden nicht mehr mitten im Wort umgebrochen, und die Hervorhebungsleiste verdeckt nicht mehr die letzte Zeile der Unterhaltung."
   },
@@ -5440,6 +5444,10 @@
     "de": "Bei Dokumenten, deren Vorschaubild nie fertig generiert wurde, wird jetzt der reguläre Platzhalter statt eines fehlerhaften Bildes angezeigt. Sobald die Vorschau verfügbar ist, zeigt die Karte sie automatisch an."
   },
   {
+    "en": "Downloading a document in the ARCHOS window inside Archicad no longer needs a second window.",
+    "de": "Der Download eines Dokuments im ARCHOS-Fenster innerhalb von Archicad benötigt kein zweites Fenster mehr."
+  },
+  {
     "en": "Downloading a page gives you a PDF instead of a technical text file, and a ZIP of a folder or a selection holds its pages as PDFs under their titles, up to 200 pages at a time.",
     "de": "Beim Herunterladen einer Seite erhalten Sie statt einer technischen Textdatei ein PDF; ein ZIP-Archiv eines Ordners oder einer Auswahl enthält die Seiten unter ihren Titeln als PDFs, bis zu 200 Seiten auf einmal."
   },
@@ -6600,6 +6608,10 @@
     "de": "In einer Liste im Nachrichtenfeld beginnt Shift+Enter den nächsten Eintrag und beendet bei einem leeren Eintrag die Liste."
   },
   {
+    "en": "In a low ARCHOS window inside Archicad, the buttons of a notice above the message field stay within reach, and the names on the tiles are no longer cut into odd syllables.",
+    "de": "In einem niedrigen ARCHOS-Fenster in Archicad bleiben die Schaltflächen eines Hinweises über dem Nachrichtenfeld gut erreichbar, und die Namen auf den Kacheln werden nicht mehr an ungünstigen Stellen getrennt."
+  },
+  {
     "en": "In a mail thread's E-Mails tab, long names no longer break in the middle of a word, and moving a mail to another thread uses the usual dialog.",
     "de": "Im Tab E-Mails eines Mail-Threads werden lange Namen nicht mehr mitten im Wort umgebrochen, und beim Verschieben einer Mail in einen anderen Thread erscheint der gewohnte Dialog."
   },
@@ -6778,6 +6790,10 @@
   {
     "en": "In the 3D model, Messen, Schnitt and Anmerkung now stand in a rail at the right edge, as on a plan, and while you measure, what to click next follows your pointer.",
     "de": "Im 3D-Modell befinden sich Messen, Schnitt und Anmerkung jetzt wie im Plan in einer Leiste am rechten Rand. Beim Messen folgt die nächste Klickanweisung Ihrem Mauszeiger."
+  },
+  {
+    "en": "In the ARCHOS window inside Archicad, \"Sign in\" beside \"You are signed out\" signs you in right there, and links that open a second page of ARCHOS now open it in your browser.",
+    "de": "Im ARCHOS-Fenster in Archicad können Sie sich über „Anmelden“ neben „Sie sind abgemeldet“ direkt anmelden; Links, die eine weitere ARCHOS-Seite öffnen, werden jetzt im Browser geöffnet."
   },
   {
     "en": "In the ARCHOS window inside Archicad, the account menu stays open when you click your name, and after signing in the window waits for Archicad instead of offering the installation file. The project menu there now only switches projects.",
@@ -12260,6 +12276,10 @@
     "de": "Wenn ARCHOS nicht erreichbar ist, wird die entsprechende Seite jetzt in der Sprache angezeigt, in der Sie ARCHOS verwenden – auch wenn Ihr Computer auf eine andere Sprache eingestellt ist."
   },
   {
+    "en": "When ARCHOS cannot be reached, the window inside Archicad now goes on by itself as soon as it can, and still starts the lists, stamps or check you chose in the menu.",
+    "de": "Wenn ARCHOS nicht erreichbar ist, läuft das Fenster in Archicad jetzt automatisch weiter, sobald es wieder möglich ist, und startet weiterhin die im Menü ausgewählten Listen, Stempel oder Prüfungen."
+  },
+  {
     "en": "When ARCHOS cannot check your access for a moment, that no longer stops an answer ARCHOS is working on for an outside agent.",
     "de": "Wenn ARCHOS Ihren Zugriff kurzzeitig nicht überprüfen kann, wird eine Antwort, die ARCHOS gerade für einen externen Agenten erstellt, nicht mehr unterbrochen."
   },
@@ -13138,6 +13158,10 @@
   {
     "en": "When the search inside documents does not answer, ARCHOS says so, shows what it found by name and offers to try again. It used to read as if nothing had been found.",
     "de": "Wenn die Suche in Dokumenten keine Antwort liefert, weist ARCHOS darauf hin, zeigt die gefundenen Treffer mit Namen an und bietet an, es erneut zu versuchen. Bisher klang es so, als wäre nichts gefunden worden."
+  },
+  {
+    "en": "When the server behind ARCHOS answers with an error page, the ARCHOS window inside Archicad no longer stays on it: it says that ARCHOS cannot be reached and goes on by itself. \"Reload chat\" now also leads back from a page that does not belong to ARCHOS.",
+    "de": "Wenn der Server hinter ARCHOS mit einer Fehlerseite antwortet, bleibt das ARCHOS-Fenster in Archicad nicht mehr darauf stehen, sondern meldet, dass ARCHOS nicht erreichbar ist, und navigiert automatisch weiter. Auch „Chat neu laden“ führt jetzt von einer Seite zurück, die nicht zu ARCHOS gehört."
   },
   {
     "en": "When the text of a law or guideline is replaced by a corrected one, answers no longer quote the old text beside it.",
