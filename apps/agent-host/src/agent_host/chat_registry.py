@@ -167,7 +167,7 @@ class ChatRegistry(ConversationFencing):
 
     def running(self, conversation_id: str, turn_id: str | None = None) -> RunningTurn | None:
         turn = self._registered(conversation_id, turn_id)
-        return None if turn is None or turn.wire.finished else turn
+        return None if turn is None or turn.wire.closed_to_input else turn
 
     def _registered(self, conversation_id: str, turn_id: str | None = None) -> RunningTurn | None:
         turn = self._turns.get(conversation_id)
@@ -189,7 +189,7 @@ class ChatRegistry(ConversationFencing):
         return (
             turn is not None
             and turn.wire.turn_id != turn_id
-            and not turn.wire.finished
+            and not turn.wire.closed_to_input
             and (turn.task is None or not turn.task.done())
         )
 
