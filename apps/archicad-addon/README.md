@@ -13,6 +13,14 @@ Its menu in Archicad starts the lists, the stamps and the check of the model: su
 task from the contract (`places.tasks`), and the workspace asks what the tile of the same name in the chat asks. The
 menu also docks the palette left or right of the plan or lets it float, and reloads the chat.
 
+A proxy's error page (502 and above) loads without an error the DevKit would report. So the same question that asks the
+page whether it is alive also looks at the status it came with, and the palette then shows its own page, which goes on by
+itself. "Reload chat" leaves a page that is none of the workspace and opens what was asked last.
+
+Files are saved by Archicad's own browser: the DevKit's `onBeforeDownload` shows its save dialog unless an add-on says
+otherwise, and this one does not. The browser has no second tab, so a file from another origin is fetched from the page
+itself, and a page of the workspace meant for a second tab opens in the system browser.
+
 On a Mac the palette refuses Bluetooth to every page. Archicad's `Info.plist` has no `NSBluetoothAlwaysUsageDescription`,
 so macOS ends Archicad the moment a page asks, and the hosted sign-in page asks by itself
 (`navigator.bluetooth.getAvailability`, part of its bot detection).
@@ -185,6 +193,10 @@ by the uninstall entry `{5C0F6B0E-92B7-4B52-8E0F-3A9D1B7E4C26}_is1` and its `Dis
 success, 1618 is "retry" (the default in Intune and Configuration Manager), and every other is a failure. With the
 updater on, a computer runs a later version than the one deployed; detect "this version or later" so that the
 deployment does not take it back.
+
+A removal ends the sign-in and deletes what the connector kept (`dataFolder` in `contracts/cad-addon-pipe.json`) for the
+person who starts it, on macOS for the person at the screen. A removal as SYSTEM reaches no person: their sign-in ends
+when the office ends the connection, and their folder stays.
 
 On macOS, deploy the package with Jamf as it is, and the address as in "Installing silently on macOS". A computer is
 recognised by the receipt `pkgutil --pkg-info <package id>`.

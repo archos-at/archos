@@ -37,6 +37,7 @@ class TurnWire:
         self.turn_id = turn_id
         self._guard = guard
         self.seq = 0
+        self.closed_to_input = False
         self.finished = False
         self.terminal: RunFinishedBody | RunErrorBody | None = None
         self._publish = publish
@@ -62,6 +63,8 @@ class TurnWire:
             if self.finished and not isinstance(body, StageBody):
                 logger.debug("Dropping %s after the terminal of turn %s", type(body).__name__, self.turn_id)
                 return False
+            if isinstance(body, RunFinishedBody | RunErrorBody):
+                self.closed_to_input = True
             delivered = await self._stamp_and_publish(body)
             if isinstance(body, RunFinishedBody | RunErrorBody):
                 self.finished = True

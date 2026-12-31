@@ -10,10 +10,25 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { formatTimeOfDay } from '@/lib/format'
-import { useHostPairing, useOneTimeCode } from '../hooks/use-pairing'
+import { useHostPairing, useOneTimeCode, type PairingProblem } from '../hooks/use-pairing'
 import { isFirstAsking } from '../lib/first-asking'
 import { StationPicture } from './station-picture'
 import { Arrival } from '@/components/motion/height-arrival'
+
+const PAIRING_PROBLEMS = {
+  'not-made': 'connect.refused',
+  code_refused: 'connect.codeRefused',
+  sign_in_unreachable: 'connect.unreachable',
+  no_key_store: 'connect.noKeyStore',
+} as const
+
+const isPairingsOwn = (problem: PairingProblem): problem is keyof typeof PAIRING_PROBLEMS =>
+  Object.hasOwn(PAIRING_PROBLEMS, problem)
+
+export function usePairingProblem(): (problem: PairingProblem) => string {
+  const t = useTranslations(cadCopy)
+  return (problem) => t(isPairingsOwn(problem) ? PAIRING_PROBLEMS[problem] : `problems.${problem}`)
+}
 
 /** Inside the add-on: one press, then the CAD program itself asks the person. */
 export function HostPairing({
@@ -24,6 +39,7 @@ export function HostPairing({
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { waiting, problem, connect } = useHostPairing()
+  const pairingProblem = usePairingProblem()
   const [code, setCode] = useState('')
   useEffect(() => {
     if (asksByItself && isFirstAsking()) void connect()
@@ -45,7 +61,7 @@ export function HostPairing({
       <Arrival>
         {problem && (
           <p role="alert" className="text-destructive text-sm">
-            {problem === 'not-made' ? t('connect.refused') : t(`problems.${problem}`)}
+            {pairingProblem(problem)}
           </p>
         )}
       </Arrival>

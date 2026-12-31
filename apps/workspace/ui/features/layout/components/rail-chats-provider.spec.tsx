@@ -116,6 +116,15 @@ describe('RailChatsProvider', () => {
     expect(captured?.items[0]?.id).toBe('task')
   })
 
+  test('the chat of a run the list does not hold still counts as an open chat, so "New chat" is not marked', () => {
+    show('/app/projects/p1/chat')
+    act(() => useChatStore.setState({ currentConversation: conversation('unlisted-run', day(10), { startedByAgent: true }) }))
+    expect(captured?.items.some((item) => item.current)).toBe(false)
+    expect(captured?.chatOpen).toBe(true)
+    show('/app/projects/p1/files')
+    expect(captured?.chatOpen).toBe(false)
+  })
+
   test('Persönlich lists only the chats without a project, and its „Alle Chats“ is the personal chat', () => {
     useChatStore.setState({
       conversations: [

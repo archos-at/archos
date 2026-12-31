@@ -183,8 +183,7 @@ namespace PanelSetup
 
         private Task OpenDownloadPage()
         {
-            string workspace = options.Workspace != null && Options.IsWorkspaceAddress(options.Workspace) ? options.Workspace : Facts.DefaultWorkspace;
-            Process.Start(new ProcessStartInfo(workspace + DownloadPage) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(InstallReport.Workspace(options, archicads) + DownloadPage) { UseShellExecute = true });
             return Close();
         }
     }

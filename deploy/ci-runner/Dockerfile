@@ -25,6 +25,11 @@ COPY evals /evals
 FROM scratch AS workspace-manifests
 COPY apps/workspace /
 
+# The workflows and composite actions, for the actions they pin.
+FROM scratch AS action-files
+COPY .github/workflows /workflows
+COPY .github/actions /actions
+
 # Overridden by the workflow with a shallow bare clone of the commit it builds
 # (`--build-context seed=...`); built without it, the image carries no seed.
 FROM scratch AS seed
@@ -203,6 +208,18 @@ RUN cd /tmp/workspace \
  && BUN_INSTALL_CACHE_DIR=/opt/ci/bun-cache bun install --frozen-lockfile --ignore-scripts \
  && split-layers /opt/ci/bun-cache 4 /tmp/layers
 
+# Every action the workflows pin, so that a job unpacks it instead of downloading it. The list
+# is a stage of its own: an edit that moves no pin leaves the archives and their layer alone.
+FROM tools AS action-pins
+COPY deploy/ci-runner/action-archives.sh /tmp/action-archives.sh
+COPY --from=action-files / /tmp/github/
+RUN bash /tmp/action-archives.sh pins /tmp/github >/tmp/action-pins
+
+FROM tools AS action-archives
+COPY deploy/ci-runner/action-archives.sh /tmp/action-archives.sh
+COPY --from=action-pins /tmp/action-pins /tmp/action-pins
+RUN bash /tmp/action-archives.sh fetch /tmp/action-pins /opt/action-archives
+
 # A repository holding one commit of the default branch, which a job's checkout starts from.
 FROM tools AS seed-repository
 ARG REPOSITORY_URL=https://github.com/archos-at/archos
@@ -219,10 +236,12 @@ COPY --link --from=bun-cache --chown=1001:1001 /tmp/layers/1/opt/ci/bun-cache /o
 COPY --link --from=bun-cache --chown=1001:1001 /tmp/layers/2/opt/ci/bun-cache /opt/ci/bun-cache
 COPY --link --from=bun-cache --chown=1001:1001 /tmp/layers/3/opt/ci/bun-cache /opt/ci/bun-cache
 COPY --link --from=bun-cache --chown=1001:1001 /tmp/layers/4/opt/ci/bun-cache /opt/ci/bun-cache
+COPY --link --from=action-archives /opt/action-archives /opt/action-archives
 COPY --from=seed-repository /opt/ci/seed.git /opt/ci/seed.git
 COPY deploy/ci-runner/job-started.sh /opt/ci-hooks/job-started.sh
 ENV BUN_INSTALL_CACHE_DIR=/opt/ci/bun-cache
 ENV ACTIONS_RUNNER_HOOK_JOB_STARTED=/opt/ci-hooks/job-started.sh
+ENV ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE=/opt/action-archives
 
 # Every tool answers, as the runner's user, or the image is not built. On a tmpfs, so the
 # check leaves nothing in the image.
@@ -234,4 +253,5 @@ RUN --mount=type=tmpfs,target=/tmp export LD_LIBRARY_PATH="$(echo /opt/hostedtoo
  && cargo --version && cargo clippy --version && rustfmt --version \
  && HOME=/tmp /usr/bin/google-chrome --headless=new --disable-gpu --dump-dom 'data:text/html,answered' >/tmp/dom \
  && grep -q answered /tmp/dom \
+ && for archive in "$ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE"/*/*.tar.gz; do tar -tzf "$archive" >/dev/null || exit 1; done \
  && /opt/ci/venv/bin/python -c 'import fastapi, pydantic'

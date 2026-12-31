@@ -26,7 +26,9 @@ vi.mock('../hooks/use-office-events', () => ({ useOfficeEvents: (changed: () => 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
 vi.mock('next/link', () => ({ default: (props: ComponentProps<'a'>) => <a {...props} /> }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), loading: vi.fn(() => 'working') } }))
+const bin = vi.hoisted(() => ({ startDocumentBinRun: vi.fn(), restoreDocumentBinRun: vi.fn(), fetchDocumentBinRun: vi.fn(), fetchDocumentBinTerms: vi.fn() }))
+vi.mock('@/lib/projects/document-bin-runs/client', () => bin)
 
 import { toast } from 'sonner'
 import { ApiRequestError } from '@/adapters/api/api-error'
@@ -59,6 +61,7 @@ beforeEach(() => {
   api.removeFileServer.mockResolvedValue(undefined)
   api.listServerCopies.mockResolvedValue({ copies: [], complete: true })
   api.withdrawInvitation.mockResolvedValue(undefined)
+  bin.fetchDocumentBinTerms.mockResolvedValue({ restorableUntil: '2027-01-30T09:00:00.000Z' })
   api.listFoldersToLink.mockImplementation((_server: string, path: string) =>
     Promise.resolve({ serverId: 'server-1', serverName: 'SRV-BUERO', path, missing: [], files: [], complete: true, folders: path === '' ? SHARED_FOLDERS : path === 'Projekte' ? PROJECT_FOLDERS : path === 'Archiv' ? ARCHIVE_FOLDERS : [] })
   )
@@ -90,6 +93,51 @@ describe('what an office asks about its server', () => {
     show(serversFixture(serverFixture()))
     await userEvent.click(await screen.findByRole('button', { name: /Load again/ }))
     expect(await screen.findByRole('button', { name: 'Copies in projects 1' })).toBeVisible()
+  })
+
+  describe('deleting its copies together', () => {
+    const toDelete = { projects: [{ projectId: 'lindengasse', projectName: 'Wohnhaus Lindengasse', documentIds: ['doc-1', 'doc-2'] }, { projectId: 'seestadt', projectName: 'Seestadt', documentIds: ['doc-3'] }], stay: 1 }
+    const ended = (documentIds: readonly string[], more: object = {}) => ({ id: `run-${documentIds[0]}`, status: 'binned', total: documentIds.length, done: documentIds.length, binned: [...documentIds], refused: [], restored: [], restoreFailed: [], restorableUntil: '2027-01-30T09:00:00.000Z', subpages: 0, folders: { binned: [], refused: [], restored: [], restoreFailed: [] }, ...more })
+    const disconnected = serverFixture({ connected: false, signedOff: true })
+
+    it('is offered only for a disconnected server with copies nobody worked on', async () => {
+      api.listServerCopies.mockResolvedValue({ copies: [serverCopied({ stays: true })], complete: true, toDelete: { projects: [], stay: 1 } })
+      show(serversFixture(disconnected))
+      await userEvent.click(await screen.findByRole('button', { name: 'Copies in projects 1' }))
+      expect(await screen.findByTestId('file-server-copy')).toBeVisible()
+      expect(screen.queryByTestId('file-server-copies-delete')).toBeNull()
+    })
+
+    it('says how many files of which projects go and what stays, then bins them project by project, and can undo it', async () => {
+      api.listServerCopies.mockResolvedValue({ copies: [serverCopied()], complete: true, toDelete })
+      bin.startDocumentBinRun.mockImplementation(async (ids: readonly string[]) => ended(ids))
+      bin.restoreDocumentBinRun.mockImplementation(async (id: string) => ended([id], { status: 'restored', restored: [id] }))
+      show(serversFixture(disconnected))
+      await userEvent.click(await screen.findByTestId('file-server-copies-show'))
+      await userEvent.click(await screen.findByTestId('file-server-copies-delete'))
+      const question = await screen.findByRole('dialog', { name: 'Delete 3 copies?' })
+      expect(within(question).getByTestId('file-server-copies-delete-projects')).toHaveTextContent('Wohnhaus Lindengasse2Seestadt1')
+      expect(within(question).getByTestId('file-server-copies-delete-stays')).toHaveTextContent('1 copy stays')
+      expect(bin.startDocumentBinRun).not.toHaveBeenCalled()
+
+      api.listServerCopies.mockResolvedValue({ copies: [], complete: true })
+      await userEvent.click(within(question).getByTestId('file-server-copies-delete-confirm'))
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('3 files'), expect.anything()))
+      expect(bin.startDocumentBinRun.mock.calls).toEqual([[['doc-1', 'doc-2']], [['doc-3']]])
+      expect(await screen.findByText('none')).toBeVisible()
+
+      const [, { action }] = vi.mocked(toast.success).mock.calls.at(-1) as unknown as [string, { action: { onClick: () => void } }]
+      act(() => action.onClick())
+      await waitFor(() => expect(bin.restoreDocumentBinRun.mock.calls).toEqual([['run-doc-1'], ['run-doc-3']]))
+    })
+
+    it('says before the server is removed that this is the last chance', async () => {
+      api.listServerCopies.mockResolvedValue({ copies: [serverCopied()], complete: true, toDelete })
+      show(serversFixture(disconnected))
+      await screen.findByRole('button', { name: 'Copies in projects 1' })
+      await userEvent.click(screen.getByTestId('file-server-disconnect'))
+      expect(await screen.findByRole('dialog')).toHaveTextContent('all at once only before this')
+    })
   })
 
   it('keeps who connected it, what it shares and what is stored one press away', async () => {

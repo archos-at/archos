@@ -34,8 +34,10 @@ STATE_PATH = "/api/cad/connector/states"
 MISSING_PATH, PIECES_PATH = f"{STATE_PATH}/missing", f"{STATE_PATH}/pieces"
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 SETTLED = (404, 409)
+REQUEST_REFUSED = (400, 422)
 MOST_PAUSE_SECONDS = 10.0
 SHORT_SECONDS, FILE_SECONDS = 30.0, 600.0
+NOT_THE_WORKSPACE = "Something on the way answered in place of the workspace."
 CALL_ID = re.compile(r"^[0-9A-Za-z_-]{1,100}$")
 
 
@@ -110,7 +112,14 @@ class Workspace:
     async def sync(self, token: str, request: SyncRequest) -> Synced:
         timeout = httpx.Timeout(SHORT_SECONDS, read=request.wait_seconds + WAIT_SECONDS)
         document = request.model_dump(by_alias=True)
-        response = await self._send("POST", SYNC_PATH, token, json=document, timeout=timeout)
+        try:
+            response = await self._send("POST", SYNC_PATH, token, json=document, timeout=timeout)
+        except Rejected as error:
+            if error.status in REQUEST_REFUSED:
+                raise
+            raise Unreachable(str(error)) from error
+        if not _speaks_json(response):
+            raise Unreachable(NOT_THE_WORKSPACE)
         synced = SyncResponse.model_validate_json(response.content)
         return Synced(synced, _seconds_left(synced.call, response.headers.get("date")) if synced.call else 0.0)
 
@@ -160,12 +169,18 @@ class Workspace:
         except httpx.TransportError as error:
             raise Unreachable(f"The workspace cannot be reached ({type(error).__name__}).") from error
         if response.status_code == 401 and token is not None:
+            if not _speaks_json(response):
+                raise Unreachable(NOT_THE_WORKSPACE)
             raise Unauthorized
         if response.status_code == 429 or response.status_code >= 500:
             raise Unreachable(f"The workspace answered {response.status_code}.")
         if not response.is_success:
             raise Rejected(response.status_code)
         return response
+
+
+def _speaks_json(response: httpx.Response) -> bool:
+    return "json" in response.headers.get("content-type", "")
 
 
 def _seconds_left(call: Call, date: str | None) -> float:

@@ -40,7 +40,7 @@ describe('FollowUpsRail', () => {
 })
 
 describe('FollowUpsRail with an offer', () => {
-  const settled = (over: Partial<SettledAnswer>): SettledAnswer => ({ inProject: true, length: 1200, cards: new Set(), countedOnPlan: false, cites: new Set(), ...over })
+  const settled = (over: Partial<SettledAnswer>): SettledAnswer => ({ inProject: true, length: 1200, cards: new Set(), ofAutomation: false, countedOnPlan: false, cites: new Set(), ...over })
   const answer = (over: Partial<SettledAnswer>) => ({
     settled: settled(over), messageId: 'm1', last: true, conversationId: 'c1', projectId: 'p1', inShort: () => 'Das Podest ist zu schmal.',
   })

@@ -92,6 +92,10 @@
     "de": "Wenn Sie bei einer älteren Version eines Gebäudemodells auf „Open“ klicken, wird das Gebäude jetzt in 3D angezeigt. Die Datei selbst bleibt unter „Download“."
   },
   {
+    "en": "\"Reload chat\" in the ARCHOS menu in Archicad now also works while the window says that ARCHOS cannot be reached.",
+    "de": "„Chat neu laden“ im ARCHOS-Menü in Archicad funktioniert jetzt auch, wenn im Fenster angezeigt wird, dass ARCHOS nicht erreichbar ist."
+  },
+  {
     "en": "\"Remove colours\" is now \"End highlight\", because it never changed the model. Labels in narrow answer cards no longer break in the middle of a word, and the highlight bar no longer covers the last line of the conversation.",
     "de": "„Farben entfernen“ heißt jetzt „Hervorhebung beenden“, da dadurch das Modell nie verändert wurde. Beschriftungen in schmalen Antwortkarten werden nicht mehr mitten im Wort umgebrochen, und die Hervorhebungsleiste verdeckt nicht mehr die letzte Zeile der Unterhaltung."
   },
@@ -230,6 +234,10 @@
   {
     "en": "A Viewer who opens a project's chat now sees the message box locked, with the reason, instead of typing a question that fails when sent. The member list shows the role each person really holds, instead of rounding narrower roles down to \"Viewer\".",
     "de": "Wenn Sie als Viewer den Chat eines Projekts öffnen, sehen Sie jetzt, dass das Eingabefeld mit Begründung gesperrt ist, statt eine Frage einzugeben, die beim Senden fehlschlägt. Die Mitgliederliste zeigt die Rolle, die jede Person tatsächlich hat, statt engere Rollen auf „Viewer“ abzurunden."
+  },
+  {
+    "en": "A Wi-Fi sign-in page or a company proxy that answers in place of the workspace no longer signs Archicad out or asks you to install a new version. The connection comes back by itself.",
+    "de": "Eine WLAN-Anmeldeseite oder ein Unternehmensproxy, der statt des Workspace antwortet, meldet Sie nicht mehr von Archicad ab und fordert Sie nicht mehr auf, eine neue Version zu installieren. Die Verbindung wird automatisch wiederhergestellt."
   },
   {
     "en": "A Word report ARCHOS writes now opens with its key figures set large on a light band and its one decision or finding marked in the accent colour, as its decks and PDFs do. An Excel sheet opens with a title and its key figures, which are formulas over the table, so they stay right when you change a value; a zero shows as a dash.",
@@ -624,6 +632,10 @@
     "de": "Eine Seitenkopie enthält die zuletzt eingegebenen Wörter."
   },
   {
+    "en": "A copy of your Archicad model now says when elements on hidden layers are missing from it, so an answer or a check no longer treats them as if they did not exist.",
+    "de": "Eine Kopie Ihres Archicad-Modells weist jetzt darauf hin, wenn darin Elemente auf ausgeblendeten Ebenen fehlen, damit Antworten und Prüfungen diese nicht mehr so behandeln, als wären sie nicht vorhanden."
+  },
+  {
     "en": "A corrected file uploaded over an existing document, or a new version of a document published from a draft, is checked before colleagues see it. Until then the document is visible only to the person who uploaded it and those who may release files.",
     "de": "Eine korrigierte Datei, die ein bestehendes Dokument ersetzt, oder eine neue Version eines Dokuments, die aus einem Entwurf veröffentlicht wird, wird geprüft, bevor Kolleginnen und Kollegen sie sehen. Bis dahin ist das Dokument nur für die Person sichtbar, die es hochgeladen hat, sowie für Personen, die Dateien freigeben dürfen."
   },
@@ -850,6 +862,10 @@
   {
     "en": "A document the agent wrote and you published no longer drops out of search after the weekly cleanup. Until now it could only be found again once it was published anew.",
     "de": "Ein vom Agenten erstelltes und von Ihnen veröffentlichtes Dokument verschwindet nach der wöchentlichen Bereinigung nicht mehr aus der Suche. Bislang lässt es sich erst wieder finden, wenn es erneut veröffentlicht wird."
+  },
+  {
+    "en": "A document whose file on the office server is newer now shows it in every folder list, in one clear mark. Nothing is updated until you say so.",
+    "de": "Ist die Datei eines Dokuments auf dem Büroserver neuer, wird das Dokument jetzt in jeder Ordnerliste eindeutig markiert. Nichts wird aktualisiert, bis Sie es veranlassen."
   },
   {
     "en": "A document whose preview picture fails to load shows a drawing of its file type. Before, it showed a broken picture.",
@@ -2604,6 +2620,10 @@
     "de": "Eine Suche in den Dokumenten oder Entscheidungen bleibt erhalten, wenn Sie die Seite neu laden oder ein Ergebnis öffnen und zurückgehen. Sie können den Link dazu auch an eine Kollegin oder einen Kollegen senden."
   },
   {
+    "en": "A search in the open model for everything that differs from a value now includes elements without one, and an element the model does not have is named instead of being left out in silence.",
+    "de": "Eine Suche im geöffneten Modell nach allem, was von einem Wert abweicht, berücksichtigt jetzt auch Elemente ohne Wert. Ein Element, das im Modell nicht vorhanden ist, wird benannt, statt stillschweigend ausgelassen zu werden."
+  },
+  {
     "en": "A search in your files now shows where each found file lies: the list has a \"Location\" column with the folder path, and a card names its folder. Click the place, or choose \"Show in folder\" in the file's menu, and the folder opens with the file open in it.",
     "de": "Eine Suche in Ihren Dateien zeigt jetzt, wo sich jede gefundene Datei befindet: Die Liste enthält eine Spalte „Speicherort“ mit dem Ordnerpfad, und auf einer Karte wird der Ordner angezeigt. Klicken Sie auf den Speicherort oder wählen Sie im Dateimenü „Im Ordner anzeigen“, um den Ordner zu öffnen und die Datei darin anzuzeigen."
   },
@@ -2846,6 +2866,10 @@
   {
     "en": "A standard you remove, or a new edition you add, is reflected at once in the sources of an open chat.",
     "de": "Ein Standard, den Sie entfernen, oder eine neue Ausgabe, die Sie hinzufügen, wird sofort in den Quellen eines geöffneten Chats berücksichtigt."
+  },
+  {
+    "en": "A stopped run is called \"Stopped\" on the automation's page and in its chat.",
+    "de": "Ein gestoppter Lauf wird auf der Automatisierungsseite und in ihrem Chat als „Gestoppt“ angezeigt."
   },
   {
     "en": "A subfolder can only narrow what its parent allows, and someone who may only read a folder sees it marked „Nur lesen“, without upload, rename, move or delete. Only a project admin who may edit a folder can change who may read or edit it.",
@@ -3200,6 +3224,10 @@
     "de": "ARCHOS führt eine Planprüfung von Anfang bis Ende durch: Pläne mit der Raumliste abgleichen, eine neue Revision mit den offenen Markierungen der alten versehen, den Plan eines Fachplaners mit Ihrem überlagern, Türen zählen, ein Baustellenfoto mit offenen Markierungen abgleichen und feststellen, welche Revision eines Plans aktuell ist. ARCHOS fragt nach, bevor es etwas markiert oder als erledigt kennzeichnet, und sagt, was es nicht lesen konnte."
   },
   {
+    "en": "ARCHOS now writes very small and very large numbers and lists of whole numbers or yes/no values into the open Archicad model exactly as asked.",
+    "de": "ARCHOS schreibt jetzt sehr kleine und sehr große Zahlen sowie Listen mit Ganzzahlen oder Ja/Nein-Werten genau wie angefordert in das geöffnete Archicad-Modell."
+  },
+  {
     "en": "ARCHOS offers your office its own look where you miss it: beside the first Word, PDF, PowerPoint or Excel file it makes for you, and on an empty chat. Dismiss it once and it stays away.",
     "de": "ARCHOS verleiht Ihrem Büro dort einen eigenen Auftritt, wo er bislang fehlt: neben der ersten Word-, PDF-, PowerPoint- oder Excel-Datei, die ARCHOS für Sie erstellt, und in einem leeren Chat. Blenden Sie ihn einmal aus, bleibt er ausgeblendet."
   },
@@ -3380,6 +3408,10 @@
     "de": "Wenn Sie eine Datei oder einen Ordner löschen oder umbenennen, bietet die Meldung „Rückgängig“ an."
   },
   {
+    "en": "After you disconnect an office server, you can delete its copies from your projects in one step. ARCHOS first shows how many files of which projects go to the bin, and keeps every copy somebody has worked on since.",
+    "de": "Nachdem Sie einen Büroserver getrennt haben, können Sie dessen Kopien in Ihren Projekten in einem Schritt löschen. ARCHOS zeigt zuerst, wie viele Dateien aus welchen Projekten im Papierkorb landen, und behält alle Kopien, an denen seit der Trennung jemand gearbeitet hat."
+  },
+  {
     "en": "After you filed a mail in the E-Mail-Eingang, it stayed open for a moment as „(ohne Betreff)“ with its text marked as filed before the next mail came up. The next mail now opens as soon as you press „Ablegen“, and a message says where everything went once it has landed.",
     "de": "Bisher bleibt eine E-Mail nach dem Ablegen im E-Mail-Eingang kurz als „(ohne Betreff)“ geöffnet und ihr Text als abgelegt markiert, bevor die nächste E-Mail angezeigt wird. Jetzt öffnet sich die nächste E-Mail sofort, sobald Sie „Ablegen“ drücken, und eine Meldung zeigt an, wo die abgelegte E-Mail gelandet ist."
   },
@@ -3450,6 +3482,10 @@
   {
     "en": "An Anmerkung saved just as you move to another document stays on its own document instead of appearing, selected, on the next one.",
     "de": "Eine Anmerkung, die genau beim Wechsel zu einem anderen Dokument gespeichert wird, bleibt im ursprünglichen Dokument, statt im nächsten Dokument ausgewählt zu werden."
+  },
+  {
+    "en": "An Archicad update on a Mac that breaks off keeps the version you had working and is tried again. Removing it now also ends your sign-in there and deletes what the connection program had stored for you.",
+    "de": "Ein abgebrochenes Archicad-Update auf dem Mac lässt die bisher funktionierende Version bestehen und wird erneut gestartet. Wenn Sie es jetzt entfernen, werden Sie dort ebenfalls abgemeldet und die vom Verbindungsprogramm für Sie gespeicherten Daten werden gelöscht."
   },
   {
     "en": "An IFC file now behaves the same everywhere: a click opens a preview with the building in it, and a button below leads into the model area.",
@@ -3784,6 +3820,10 @@
     "de": "Eine unterbrochene Antwort bietet jetzt nur noch eine statt zwei Möglichkeiten, weiterzumachen."
   },
   {
+    "en": "An answer to ARCHOS's question, sent the moment the question appeared, could be refused with an error. It now reaches ARCHOS.",
+    "de": "Eine Antwort auf eine Frage von ARCHOS, die unmittelbar nach deren Erscheinen gesendet wurde, konnte mit einer Fehlermeldung abgewiesen werden. Jetzt erreicht sie ARCHOS."
+  },
+  {
     "en": "An answer to a note that you have not sent is still there when you open the note again.",
     "de": "Eine nicht gesendete Antwort bleibt erhalten, wenn Sie die Notiz erneut öffnen."
   },
@@ -3914,6 +3954,10 @@
   {
     "en": "An automation's page now shows its older runs too, beyond the last 20.",
     "de": "Auf der Seite einer Automation werden jetzt auch ältere Durchläufe angezeigt, nicht nur die letzten 20."
+  },
+  {
+    "en": "An automation's page shows within seconds that a run has started and when it is done.",
+    "de": "Die Seite einer Automatisierung zeigt innerhalb weniger Sekunden an, dass ein Durchlauf gestartet wurde und wann er abgeschlossen ist."
   },
   {
     "en": "An automation's schedule now reads as a sentence, such as Monday to Friday at 08:00, 12:00 and 16:00.",
@@ -4290,6 +4334,10 @@
   {
     "en": "Approving and publishing are two steps, so a version approved on Tuesday can be published on Friday. Only one version is published at a time.",
     "de": "Freigeben und Veröffentlichen sind zwei Schritte, sodass eine am Dienstag freigegebene Fassung am Freitag veröffentlicht werden kann. Zu jedem Zeitpunkt ist nur eine Fassung veröffentlicht."
+  },
+  {
+    "en": "Archicad can now also be connected by people whose profile has no name yet.",
+    "de": "Auch Personen mit einem Profil ohne Namen können Archicad jetzt verbinden."
   },
   {
     "en": "Archivieren is now called Stilllegen, since filing into the Archiv is what makes a document part of the office's knowledge. Stilllegen asks first and says what it does: the file leaves the list, Piloti stops citing it, nothing is deleted.",
@@ -4944,6 +4992,10 @@
     "de": "Häufige Wörter, die in fast jedem Dokument vorkommen, verbrauchen keine Suchergebnisse mehr. Antworten können dadurch mehr der Dokumente zitieren, die sich bei der Frage unterscheiden."
   },
   {
+    "en": "Compare a document with its previous revision in one press from Details. Two uploads of the same plan are now laid over each other, too.",
+    "de": "Vergleichen Sie ein Dokument mit seiner vorherigen Revision mit einem Klick unter Details. Zwei Uploads desselben Plans werden jetzt ebenfalls übereinandergelegt."
+  },
+  {
     "en": "Compare a model with any of its earlier states, each named by its time, its author and the change behind it. The state from which you mailed plans or issued a sheet is never tidied away.",
     "de": "Vergleichen Sie ein Modell mit jedem seiner früheren Zustände, jeweils benannt nach Zeitpunkt, Autor und Änderung. Der Zustand, von dem aus Sie Pläne per Mail versendet oder ein Blatt ausgegeben haben, wird nie bereinigt."
   },
@@ -4958,6 +5010,10 @@
   {
     "en": "Comparing a new revision of a plan now rechecks the open marks of the older one: each says whether it looks fixed, is still there, changed and needs a look, or is no longer on the sheet, and where it lies now. Show it on both sheets, then resolve or carry it over with one click.",
     "de": "Beim Vergleich einer neuen Planrevision werden jetzt die offenen Markierungen der älteren erneut geprüft: Für jede wird angezeigt, ob sie behoben scheint, noch vorhanden ist, geändert wurde und geprüft werden muss oder auf dem Planblatt nicht mehr vorhanden ist – und wo sie sich jetzt befindet. Zeigen Sie die Markierungen auf beiden Planblättern an und schließen Sie sie mit einem Klick ab oder übernehmen Sie sie."
+  },
+  {
+    "en": "Comparing an approved plan with the open model now reads every wall of a very large story. Some could be missing and look removed.",
+    "de": "Beim Vergleich eines genehmigten Plans mit dem geöffneten Modell werden jetzt alle Wände eines sehr großen Geschosses erfasst, sodass keine mehr fälschlich als entfernt erscheinen."
   },
   {
     "en": "Comparing plans no longer reports two doors moved to the same new place when only one was moved: the nearer one is the move.",
@@ -5026,6 +5082,10 @@
   {
     "en": "Comparing two versions of a very large model no longer reports elements as added or removed that are in both. A check whose elements are gone from the new version is now listed as well, with „nothing left to check“.",
     "de": "Beim Vergleich zweier Versionen eines sehr großen Modells werden Elemente, die in beiden Versionen vorhanden sind, nicht mehr als hinzugefügt oder entfernt gemeldet. Eine Prüfung, deren Elemente in der neuen Version nicht mehr vorhanden sind, wird nun ebenfalls mit „Nichts mehr zu prüfen“ aufgeführt."
+  },
+  {
+    "en": "Comparing your catalogue of build-ups with the open model now also gives the area of shells.",
+    "de": "Der Vergleich Ihres Katalogs der Bauteilaufbauten mit dem offenen Modell liefert nun auch die Fläche der Schalen."
   },
   {
     "en": "Comparison and data tables in chat answers now use normal text size instead of the smallest, and their column headings stand out more clearly.",
@@ -5434,6 +5494,10 @@
   {
     "en": "Documents whose preview image never finished generating now show the regular placeholder instead of a broken image. Once the preview exists, the card picks it up on its own.",
     "de": "Bei Dokumenten, deren Vorschaubild nie fertig generiert wurde, wird jetzt der reguläre Platzhalter statt eines fehlerhaften Bildes angezeigt. Sobald die Vorschau verfügbar ist, zeigt die Karte sie automatisch an."
+  },
+  {
+    "en": "Downloading a document in the ARCHOS window inside Archicad no longer needs a second window.",
+    "de": "Der Download eines Dokuments im ARCHOS-Fenster innerhalb von Archicad benötigt kein zweites Fenster mehr."
   },
   {
     "en": "Downloading a page gives you a PDF instead of a technical text file, and a ZIP of a folder or a selection holds its pages as PDFs under their titles, up to 200 pages at a time.",
@@ -6596,6 +6660,10 @@
     "de": "In einer Liste im Nachrichtenfeld beginnt Shift+Enter den nächsten Eintrag und beendet bei einem leeren Eintrag die Liste."
   },
   {
+    "en": "In a low ARCHOS window inside Archicad, the buttons of a notice above the message field stay within reach, and the names on the tiles are no longer cut into odd syllables.",
+    "de": "In einem niedrigen ARCHOS-Fenster in Archicad bleiben die Schaltflächen eines Hinweises über dem Nachrichtenfeld gut erreichbar, und die Namen auf den Kacheln werden nicht mehr an ungünstigen Stellen getrennt."
+  },
+  {
     "en": "In a mail thread's E-Mails tab, long names no longer break in the middle of a word, and moving a mail to another thread uses the usual dialog.",
     "de": "Im Tab E-Mails eines Mail-Threads werden lange Namen nicht mehr mitten im Wort umgebrochen, und beim Verschieben einer Mail in einen anderen Thread erscheint der gewohnte Dialog."
   },
@@ -6774,6 +6842,10 @@
   {
     "en": "In the 3D model, Messen, Schnitt and Anmerkung now stand in a rail at the right edge, as on a plan, and while you measure, what to click next follows your pointer.",
     "de": "Im 3D-Modell befinden sich Messen, Schnitt und Anmerkung jetzt wie im Plan in einer Leiste am rechten Rand. Beim Messen folgt die nächste Klickanweisung Ihrem Mauszeiger."
+  },
+  {
+    "en": "In the ARCHOS window inside Archicad, \"Sign in\" beside \"You are signed out\" signs you in right there, and links that open a second page of ARCHOS now open it in your browser.",
+    "de": "Im ARCHOS-Fenster in Archicad können Sie sich über „Anmelden“ neben „Sie sind abgemeldet“ direkt anmelden; Links, die eine weitere ARCHOS-Seite öffnen, werden jetzt im Browser geöffnet."
   },
   {
     "en": "In the ARCHOS window inside Archicad, the account menu stays open when you click your name, and after signing in the window waits for Archicad instead of offering the installation file. The project menu there now only switches projects.",
@@ -7074,6 +7146,10 @@
   {
     "en": "Laws in the RIS reader are now shown in full. Before, the Bauordnung für Wien was cut short, so § 108 could not be read.",
     "de": "Gesetze im RIS-Leser werden jetzt vollständig angezeigt. Früher wurde die Bauordnung für Wien abgeschnitten, sodass § 108 nicht zu lesen war."
+  },
+  {
+    "en": "Layers you hide in Archicad are now hidden in the project's copy of the model too, within a few minutes.",
+    "de": "In Archicad ausgeblendete Ebenen werden jetzt innerhalb weniger Minuten auch in der Projektkopie des Modells ausgeblendet."
   },
   {
     "en": "Leaving a 3D model that could not be loaded, for example by switching to another chat, no longer replaces the whole page with an error screen.",
@@ -7854,6 +7930,10 @@
   {
     "en": "On the phone, the highlight under the bottom tabs glides to the tab you tap in the same calm way.",
     "de": "Auf dem Handy gleitet die Hervorhebung unter den unteren Tabs ebenso ruhig zu dem Tab, den Sie antippen."
+  },
+  {
+    "en": "On the phone, the menu of a run's chat leads to all runs of its automation.",
+    "de": "Auf dem Smartphone führt das Chat-Menü eines Runs zu allen Runs seiner Automatisierung."
   },
   {
     "en": "On the phone, the project overview now slides up smoothly over the menu when you tap Project before you have opened one. Closing it, or going back, returns you to the menu where you tapped.",
@@ -8838,6 +8918,10 @@
   {
     "en": "Revision compare keeps statements about the whole page apart from single changes and scrolls to the marked change. A page number past the end no longer stays in the page box, and a link search that fails says so instead of finding nothing.",
     "de": "Der Revisionsvergleich trennt Aussagen zur gesamten Seite von einzelnen Änderungen und scrollt zur markierten Änderung. Eine Seitenzahl jenseits der letzten Seite bleibt nicht mehr im Seitenfeld stehen, und bei einer erfolglosen Linksuche wird dies angezeigt, statt einfach keine Ergebnisse zu finden."
+  },
+  {
+    "en": "Right after an automation is set up in a chat, ARCHOS no longer offers to set one up.",
+    "de": "Direkt nachdem eine Automation in einem Chat eingerichtet wurde, bietet ARCHOS nicht mehr an, eine weitere einzurichten."
   },
   {
     "en": "Right after an update, ARCHOS could answer that no edition of an OIB-Richtlinie bound in a Land on a past day, and leave a Land out, although the binding data held the edition. It now reads the binding data of the running version only.",
@@ -10128,6 +10212,10 @@
     "de": "Die Schaltflächen in der Herleitung, zum Ein- und Ausklappen der Ebenen und zum Öffnen einer Quelle, reagieren wieder auf Klicks und Antippen. Bei der ersten Frage in einem neuen Chat scrollt die Seite nicht mehr mit der wachsenden Herleitung mit."
   },
   {
+    "en": "The card for publishing a publisher set now says that files of the same name in the target folder are replaced.",
+    "de": "Die Karte zum Veröffentlichen eines Publisher-Sets weist jetzt darauf hin, dass Dateien mit demselben Namen im Zielordner ersetzt werden."
+  },
+  {
     "en": "The card of a note that was written again later says „Revised since“ and no longer shows or files the newer text under the old title. On the card of a file that can no longer be opened, the picture is no longer a button.",
     "de": "Die Karte einer später erneut verfassten Notiz zeigt „Überarbeitet seit“ und zeigt oder speichert den neueren Text nicht mehr unter dem alten Titel. Bei der Karte einer Datei, die sich nicht mehr öffnen lässt, ist das Bild kein Button mehr."
   },
@@ -10174,6 +10262,10 @@
   {
     "en": "The chat now tells you before a usage budget runs out: at 80 and 95 percent, when the month's pace would use it up early, and once it is spent, with when it renews and who can raise it.",
     "de": "Der Chat informiert Sie jetzt, bevor Ihr Nutzungskontingent aufgebraucht ist: bei 80 und 95 Prozent, wenn es bei aktuellem Verbrauchstempo vor Monatsende erschöpft wäre, und nach dem Verbrauch – mit Angabe, wann es erneuert wird und wer es erhöhen kann."
+  },
+  {
+    "en": "The chat of a stopped run shows how long the run took. The time no longer keeps counting.",
+    "de": "Im Chat eines gestoppten Runs wird angezeigt, wie lange der Run gedauert hat. Die Zeit läuft nicht mehr weiter."
   },
   {
     "en": "The chat shows a step as failed only when its result is missing from the answer. A step that ARCHOS corrected itself no longer looks like an error.",
@@ -11112,6 +11204,10 @@
     "de": "Die Seite zur Einrichtung von ARCHOS in Archicad weist jetzt immer darauf hin, dass Ihre Fragen an Anbieter künstlicher Intelligenz übermittelt werden, auch außerhalb der EU, selbst wenn Archicad bereits verbunden ist."
   },
   {
+    "en": "The pages about Archicad now say exactly when a new copy goes to the project, what a copy does not contain and that some changes cannot be undone. Until now they said hidden layers were part of the copy.",
+    "de": "Die Seiten zu Archicad geben jetzt genau an, wann eine neue Kopie zum Projekt hinzugefügt wird, was eine Kopie nicht enthält und dass sich manche Änderungen nicht rückgängig machen lassen. Bisher stand dort, dass ausgeblendete Ebenen Teil der Kopie sind."
+  },
+  {
     "en": "The parts of a stair, a curtain wall or a roof in an IFC model now count for their storey, in filters, sums and the model check. This holds for models you upload from now on.",
     "de": "Die Bauteile einer Treppe, einer Vorhangfassade oder eines Dachs in einem IFC-Modell werden jetzt bei Filtern, Summen und der Modellprüfung dem jeweiligen Geschoss zugerechnet. Das gilt für Modelle, die Sie ab jetzt hochladen."
   },
@@ -11666,6 +11762,10 @@
   {
     "en": "The text for your IT on the \"ARCHOS in Archicad\" page now gives the address where the newest file always is and where a person gets a code, names the Windows tool where the sign-in stays, and says what the network has to allow.",
     "de": "Der Text für Ihre IT auf der Seite „ARCHOS in Archicad“ nennt jetzt die Adresse, unter der immer die neueste Datei verfügbar ist und Sie einen Code erhalten, das Windows-Tool, in dem Ihre Anmeldedaten gespeichert bleiben, und was das Netzwerk zulassen muss."
+  },
+  {
+    "en": "The text for your office's IT now explains every result the Windows installer ends with. It used to give the wrong number for an installation that waits for Archicad to be closed.",
+    "de": "Die Informationen für die IT Ihres Büros erläutern jetzt alle Rückgabecodes des Windows-Installers. Bisher wurde bei einer Installation, die darauf wartet, dass Archicad geschlossen wird, der falsche Rückgabecode angezeigt."
   },
   {
     "en": "The text of an e-mail to a project could not be filed when ARCHOS had suggested a folder for it, so it stayed at \"Filing …\" for good. It is now filed into that folder like any other text.",
@@ -12244,6 +12344,10 @@
     "de": "Wenn ARCHOS nicht erreichbar ist, wird die entsprechende Seite jetzt in der Sprache angezeigt, in der Sie ARCHOS verwenden – auch wenn Ihr Computer auf eine andere Sprache eingestellt ist."
   },
   {
+    "en": "When ARCHOS cannot be reached, the window inside Archicad now goes on by itself as soon as it can, and still starts the lists, stamps or check you chose in the menu.",
+    "de": "Wenn ARCHOS nicht erreichbar ist, läuft das Fenster in Archicad jetzt automatisch weiter, sobald es wieder möglich ist, und startet weiterhin die im Menü ausgewählten Listen, Stempel oder Prüfungen."
+  },
+  {
     "en": "When ARCHOS cannot check your access for a moment, that no longer stops an answer ARCHOS is working on for an outside agent.",
     "de": "Wenn ARCHOS Ihren Zugriff kurzzeitig nicht überprüfen kann, wird eine Antwort, die ARCHOS gerade für einen externen Agenten erstellt, nicht mehr unterbrochen."
   },
@@ -12784,6 +12888,10 @@
     "de": "Wenn Kolleginnen und Kollegen seit Ihrem letzten Beitrag in einem Projekt Dokumente hinzugefügt haben oder offene Punkte auf Sie warten, zeigt der leere Chat jeweils eine kompakte Schaltfläche. Gibt es nichts Neues, bleibt er leer."
   },
   {
+    "en": "When connecting Archicad does not work, the window now says why and offers a way on, instead of going back to the same button without a word. A failed or declined attempt no longer drops the connection you already had.",
+    "de": "Wenn die Verbindung zu Archicad nicht funktioniert, zeigt das Fenster jetzt den Grund an und bietet eine Möglichkeit, fortzufahren, statt kommentarlos zum selben Button zurückzukehren. Ein fehlgeschlagener oder abgelehnter Versuch trennt Ihre bestehende Verbindung nicht mehr."
+  },
+  {
     "en": "When copying is switched off for a model from Archicad, its file, the 3D viewer and the start of the project chat now call its version the last one, and say since when copying is off and who switched it off.",
     "de": "Wenn das Kopieren für ein Modell aus Archicad deaktiviert ist, wird dessen Version in der Datei, im 3D-Viewer und beim Start des Projekt-Chats nun als letzte Version gekennzeichnet; außerdem wird angezeigt, seit wann das Kopieren deaktiviert ist und wer es deaktiviert hat."
   },
@@ -13122,6 +13230,10 @@
   {
     "en": "When the search inside documents does not answer, ARCHOS says so, shows what it found by name and offers to try again. It used to read as if nothing had been found.",
     "de": "Wenn die Suche in Dokumenten keine Antwort liefert, weist ARCHOS darauf hin, zeigt die gefundenen Treffer mit Namen an und bietet an, es erneut zu versuchen. Bisher klang es so, als wäre nichts gefunden worden."
+  },
+  {
+    "en": "When the server behind ARCHOS answers with an error page, the ARCHOS window inside Archicad no longer stays on it: it says that ARCHOS cannot be reached and goes on by itself. \"Reload chat\" now also leads back from a page that does not belong to ARCHOS.",
+    "de": "Wenn der Server hinter ARCHOS mit einer Fehlerseite antwortet, bleibt das ARCHOS-Fenster in Archicad nicht mehr darauf stehen, sondern meldet, dass ARCHOS nicht erreichbar ist, und navigiert automatisch weiter. Auch „Chat neu laden“ führt jetzt von einer Seite zurück, die nicht zu ARCHOS gehört."
   },
   {
     "en": "When the text of a law or guideline is replaced by a corrected one, answers no longer quote the old text beside it.",
@@ -13876,6 +13988,10 @@
     "de": "Während der Agent erneut durchgeht, was er bereits über Ihr Projekt weiß, zeigt der Status nicht mehr an, dass er Ihre Dokumente durchsucht. Eine Suche wird nur angezeigt, wenn tatsächlich eine läuft."
   },
   {
+    "en": "While the chat of a run is open, the sidebar no longer marks \"New chat\" as the open page.",
+    "de": "Während der Chat eines Runs geöffnet ist, markiert die Seitenleiste „Neuer Chat“ nicht mehr als aktuelle Seite."
+  },
+  {
     "en": "While the model is cut, each component fades from the colour covering most of its surface, so a blue couch no longer turns white and a wooden door no longer turns dark from its handle.",
     "de": "Beim Schneiden des Modells wird jede Komponente in der Farbe dargestellt, die den größten Teil ihrer Oberfläche bedeckt. So wird ein blaues Sofa nicht mehr weiß und eine Holztür nicht mehr wegen ihres Griffs dunkel."
   },
@@ -14082,6 +14198,10 @@
   {
     "en": "You can no longer invite the email address of a project to the office by mistake. ARCHOS says so and asks for the person's own address, so no sign-in code ends up in a project's mail.",
     "de": "Sie können nicht mehr versehentlich die E-Mail-Adresse eines Projekts ins Büro einladen. ARCHOS weist Sie darauf hin und fragt nach der persönlichen E-Mail-Adresse der betreffenden Person, damit kein Login-Code im Projektpostfach landet."
+  },
+  {
+    "en": "You can now also ask for what Archicad does with files: publish a publisher set, load favorites or a hotlink module, write an IFC file, or change a library part. The card names every file and library before you decide and says when a step cannot be taken back; an export never writes over a file, while publishing replaces those of the same name.",
+    "de": "Sie können jetzt auch nachfragen, was Archicad mit Dateien macht: ein Publisher-Set veröffentlichen, Favoriten oder ein Hotlink-Modul laden, eine IFC-Datei schreiben oder einen Bibliotheksteil ändern. Die Karte nennt vor Ihrer Entscheidung jede Datei und Bibliothek und weist darauf hin, wenn ein Schritt nicht rückgängig gemacht werden kann. Ein Export überschreibt nie eine Datei; beim Veröffentlichen werden Dateien mit demselben Namen ersetzt."
   },
   {
     "en": "You can now also ask for what Archicad does with files: publish a publisher set, load favorites or a hotlink module, write an IFC file, or change a library part. The card names every file and library before you decide, says when a step cannot be taken back, and no file you already have is written over.",

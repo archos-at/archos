@@ -112,9 +112,10 @@ class ModelCopy:
         wanted = set(hashes)
         self.to_read |= {guid: False for guid, one in self.known.items() if one.hash in wanted}
 
-    def stands_on(self, frame: str) -> None:
+    def stands_on(self, frame: str, noticed_at: float | None = None) -> None:
         if frame != self.frame:
             self.frame = frame
+            self.changed_at = self.changed_at if noticed_at is None else noticed_at
             self._moved()
 
     def _moved(self) -> None:

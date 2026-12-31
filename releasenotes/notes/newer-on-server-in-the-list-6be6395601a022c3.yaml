@@ -1,0 +1,10 @@
+---
+# area: documents
+# date: 2026-12-31
+improvements:
+  - >
+    A document whose file on the office server is newer now shows it in every
+    folder list, in one clear mark. Nothing is updated until you say so.
+  - >
+    Compare a document with its previous revision in one press from Details.
+    Two uploads of the same plan are now laid over each other, too.

@@ -27,6 +27,9 @@ import { groundingChange, latestGrounded, newerSinceRun, versionsAsOf, type Grou
 
 const RUN_LIMIT = 20
 const ACTIVE_POLL_MS = 10_000
+const FRESH_POLL_MS = 2_500
+const FRESH_FOR_MS = 60_000
+const isFresh = (run: TaskRunView): boolean => Date.now() - Date.parse(run.createdAt) < FRESH_FOR_MS
 
 interface LedgerPage {
   runs: TaskRunView[]
@@ -138,9 +141,10 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canManage,
   const anyActive = runs?.some((run) => isActiveTaskRunStatus(run.status)) ?? false
   useEffect(() => {
     if (!anyActive) return
-    const timer = setTimeout(() => void load(true), ACTIVE_POLL_MS)
+    const fresh = runs?.some((run) => isActiveTaskRunStatus(run.status) && isFresh(run))
+    const timer = setTimeout(() => void load(true), fresh ? FRESH_POLL_MS : ACTIVE_POLL_MS)
     return () => clearTimeout(timer)
-  }, [anyActive, page, missedPolls, load])
+  }, [anyActive, runs, missedPolls, load])
 
   useEffect(() => {
     const known = pageRef.current?.runs

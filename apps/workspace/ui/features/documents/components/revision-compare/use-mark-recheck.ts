@@ -26,12 +26,14 @@ const CHANGE: Record<RecheckAction, { status: 'resolved' } | { carryToCurrent: t
   carry: { carryToCurrent: true },
 }
 
+/** Marks stand on a document, so two versions of one have none to look for again. */
 export function useMarkRecheck(newerId: string, olderId: string): MarkRecheck {
-  const [state, setState] = useState<RecheckState>({ status: 'loading' })
+  const [state, setState] = useState<RecheckState>({ status: newerId === olderId ? 'none' : 'loading' })
   const [outcomes, setOutcomes] = useState<ReadonlyMap<string, MarkOutcome>>(() => new Map())
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
+    if (newerId === olderId) return
     let live = true
     recheckMarks(newerId, olderId).then(
       (result) => live && setState({ status: 'done', result }),

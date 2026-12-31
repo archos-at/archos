@@ -8,7 +8,7 @@ import pytest
 from cad_simulator.building import FIRST_DOOR
 from cad_simulator.schema_check import TAPIR_VERSION
 from change_requests import RATED, change, fire_of, rehearsed, setting
-from fake_workspace import CODE, OFFICE, TOKEN
+from fake_workspace import CODE, OFFICE, PERSON, TOKEN
 from running_connector import RunningConnector, run_cli
 
 pytestmark = pytest.mark.e2e
@@ -43,6 +43,17 @@ def test_a_workspace_that_wants_another_protocol_is_an_outdated_connector(office
     office.archicad.person_selects(FIRST_DOOR)
     assert office.connector.reaches("problem")["reason"] == "connector_outdated"
     assert office.connector.reaches("connected")["reason"] is None
+
+
+@pytest.mark.parametrize("status", [200, 302, 401, 403])
+def test_a_network_that_answers_in_place_of_the_workspace_is_no_outdated_connector_and_no_ended_connection(
+    office, status
+):
+    office.workspace.answers_in_between = [status] * 2
+    office.archicad.person_selects(FIRST_DOOR)
+    line = office.connector.reaches("offline")
+    assert line["reason"] is None
+    assert office.connector.reaches("connected")["personName"] == PERSON
 
 
 @pytest.mark.parametrize("status", [500, 503, 429])

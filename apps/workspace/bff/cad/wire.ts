@@ -158,7 +158,7 @@ export const elementsChosen = {
     )
     .max(10)
     .optional()
-    .describe('Conditions that must all hold. Numbers are SI: metres, square metres, cubic metres; angles in degrees.'),
+    .describe('Conditions that must all hold. `ne` includes elements that have the property but no value; add `notEmpty` to leave those out. Numbers are SI: metres, square metres, cubic metres; angles in degrees.'),
 }
 
 export const cadElementsInputSchema = z.strictObject({

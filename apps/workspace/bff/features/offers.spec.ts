@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { OFFERS, offerUnder, standingFrom, withStandingsJoined, type OfferedFeature, type Reader, type SettledAnswer } from './offers'
 
-const answer = (over: Partial<SettledAnswer> = {}): SettledAnswer => ({ inProject: true, length: 1200, cards: new Set(), countedOnPlan: false, cites: new Set(), ...over })
+const answer = (over: Partial<SettledAnswer> = {}): SettledAnswer => ({ inProject: true, length: 1200, cards: new Set(), ofAutomation: false, countedOnPlan: false, cites: new Set(), ...over })
 const everything = OFFERS.map(({ feature }) => feature)
 const reader = (standing: Reader['standing'] = {}, held: OfferedFeature[] = everything): Reader => ({ held: new Set(held), standing })
 const LAST = { messageId: 'm9', last: true }
@@ -25,6 +25,7 @@ describe('the offer under an answer', () => {
     ['looked at a photo or a letter', answer({ cards: new Set(['look'] as const) })],
     ['has measured already', answer({ countedOnPlan: true, cites: new Set(['measurement'] as const) })],
     ['set up the task itself', answer({ kind: 'work', cards: new Set(['task_created'] as const) })],
+    ['proposes an automation, or is what one delivered', answer({ kind: 'work', ofAutomation: true })],
     ['wrote the document itself', answer({ kind: 'walkthrough', cards: new Set(['document_draft'] as const) })],
     ['belongs to no project', answer({ kind: 'ruling', inProject: false })],
   ])('does not stand under an answer that %s', (_, given) => {
