@@ -1,5 +1,9 @@
 name: Setup Python env
-description: Python + uv + a synced dev virtualenv (.venv), shared across jobs.
+description: >-
+  Python + uv + a synced dev virtualenv (.venv). The runner image carries a
+  virtualenv of its own build's uv.lock: .venv borrows its packages and `uv sync`
+  brings it to this checkout's lockfile (~3 s, against 8-30 s from nothing).
+  GitHub's runners restore theirs from the Actions cache.
 
 inputs:
   python-version:
@@ -19,10 +23,28 @@ runs:
     - name: Setup uv
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
+        version: "0.14.0"
         enable-cache: false
+
+    # A self-hosted runner does not reach the cache faster than it installs: saving the
+    # 347 MB archive alone took 37-39 s of a job.
+    # .venv itself stays a directory: scripts/checkout.sh refuses a linked one.
+    - name: Borrow the packages of the virtualenv baked into the runner image
+      if: runner.environment == 'self-hosted'
+      shell: bash
+      env:
+        PYTHON_VERSION: ${{ steps.python.outputs.python-version }}
+      run: |
+        baked=/opt/ci/venv
+        if [ ! -e .venv ] && grep -qx "version_info = $PYTHON_VERSION" "$baked/pyvenv.cfg" 2>/dev/null; then
+          mkdir .venv
+          find "$baked" -mindepth 1 -maxdepth 1 ! -name lib -exec cp -a -t .venv {} +
+          ln -s "$baked/lib" .venv/lib
+        fi
 
     - name: Restore the synced venv
       id: venv
+      if: runner.environment == 'github-hosted'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .venv

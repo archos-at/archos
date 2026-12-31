@@ -858,7 +858,7 @@ jobs:
     name: Files (rustfmt, clippy, cargo-deny)
     needs: changes
     if: needs.changes.outputs.files == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
     permissions:
       contents: read
@@ -963,7 +963,7 @@ jobs:
     name: Files (a bulk read's memory and time)
     needs: changes
     if: needs.changes.outputs.files_memory == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
     permissions:
       contents: read
