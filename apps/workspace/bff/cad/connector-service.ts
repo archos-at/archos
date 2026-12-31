@@ -105,7 +105,6 @@ export interface SyncAnswer {
   bindings: CadBinding[]
   /** Only to a connector that accepts it, and only with something to say. */
   update?: CadUpdateAnswer
-  /** What this workspace reads that an earlier one refused; the connector sends it only once it is named. */
   takes?: readonly string[]
 }
 
