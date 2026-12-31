@@ -53,7 +53,7 @@ describe.skipIf(!url)('taking a due occurrence against Postgres', () => {
   }
 
   const advance = (id: string, dueAt: Date, nextRunAt: Date | null = NEXT) =>
-    inTenant(() => repo.advanceDueDefinition(id, ORG, dueAt, () => ({ nextRunAt, enabled: true, fire: true })))
+    inTenant(() => repo.advanceDueDefinition(id, ORG, dueAt, () => ({ nextRunAt, enabled: true, fire: true }), () => ({ runId: crypto.randomUUID(), dueAt: dueAt.toISOString(), takenAt: dueAt.toISOString() })))
 
   beforeAll(async () => {
     vi.stubEnv('APP_DATABASE_URL', url)

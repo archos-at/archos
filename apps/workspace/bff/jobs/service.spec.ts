@@ -108,7 +108,6 @@ vi.mock('@/lib/tasks/repository', () => ({
   findDefinition: vi.fn(),
   updateDefinition: vi.fn(),
   deleteDefinition: vi.fn(),
-  touchDefinitionLastRun: vi.fn(),
   insertRun: vi.fn(),
   findRunByBackendJobId: vi.fn(),
   ranWhenDelegated: vi.fn(),
@@ -161,9 +160,9 @@ import {
   fireScheduledJob,
   listJobs,
   runJobNow,
-  submitAgentRun,
   updateJob,
 } from './service'
+import { submitAgentRun } from './submit-agent-run'
 import { AGENT_RUN_INPUT_MAX_CHARS } from './types'
 import { RUN_REFUSED_BECAUSE } from '@/lib/tasks/run-refusals'
 import { getBudgetStatus } from '@/lib/budgets/service'
@@ -718,7 +717,7 @@ describe('fireJob', () => {
   it('submits the composed prompt and records ONE running run with the backend id', async () => {
     vi.mocked(previousDecisionsBlock).mockResolvedValue('### PREVIOUS_DECISIONS v1\n- [abgelehnt] zu kurz')
 
-    const run = await fireJob(definitionRow(), 'schedule', 'scheduler')
+    await fireJob(definitionRow(), 'schedule', 'scheduler')
 
     const submitted = vi.mocked(submitJob).mock.calls[0][0]
     expect(submitted.input).toContain('Prüf das')
@@ -737,7 +736,6 @@ describe('fireJob', () => {
       title: 'Wochencheck',
     })
     expect(inserted.plan?.prompt).toContain('PREVIOUS_DECISIONS v1')
-    expect(repository.touchDefinitionLastRun).toHaveBeenCalledWith(DEFINITION, run.createdAt)
   })
 
   it('names the attached skill in the prompt, as the chat composer does', async () => {

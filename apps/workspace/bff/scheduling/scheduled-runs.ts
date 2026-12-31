@@ -1,5 +1,5 @@
 import 'server-only'
-import type { TaskDefinition } from '@/lib/db/schema/task-model'
+import type { StartingRun, TaskDefinition } from '@/lib/db/schema/task-model'
 import * as tasks from '@/lib/tasks/repository'
 import { hatchetClient } from '@/lib/jobs-queue/orchestrator'
 import { setScheduledRunId } from './repository'
@@ -13,7 +13,13 @@ export interface WaitingStart {
   first_due_at: string
 }
 
-export interface FireTaskDefinitionInput extends Partial<WaitingStart> {
+/** Carried by the repair of a start that was cut short: which one, as it was claimed. */
+export interface StartCutShort {
+  starting_run_id: string
+  taken_at: string
+}
+
+export interface FireTaskDefinitionInput extends Partial<WaitingStart>, Partial<StartCutShort> {
   definition_id: string
   organization_id: string
   due_at: string
@@ -60,6 +66,17 @@ export async function syncScheduledRun(definition: ScheduledDefinition, now: Dat
   } catch (error) {
     console.error(`${LOG} could not schedule definition ${definition.id}; the repair sweep will:`, error)
   }
+}
+
+export async function finishStartSoon(definition: Pick<TaskDefinition, 'id' | 'organizationId'>, start: StartingRun, now: Date): Promise<void> {
+  const input: FireTaskDefinitionInput = {
+    definition_id: definition.id,
+    organization_id: definition.organizationId,
+    due_at: start.dueAt,
+    starting_run_id: start.runId,
+    taken_at: start.takenAt,
+  }
+  await hatchetClient().scheduled.create(FIRE_TASK_DEFINITION, { triggerAt: now, input, additionalMetadata: { definition_id: definition.id } })
 }
 
 export async function dropScheduledRun(definition: Pick<TaskDefinition, 'scheduledRunId'>): Promise<void> {
