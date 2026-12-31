@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { captureDownloads } from '@/test-utils/downloads'
-import { downloadFetched, fileNameFromDisposition, saveBlob } from './browser-download'
+import { downloadFetched, fileNameFromDisposition, saveBlob, startBrowserDownload } from './browser-download'
 
 describe('fileNameFromDisposition', () => {
   test('reads the UTF-8 name first, then the ASCII one, then the fallback', () => {
@@ -9,6 +9,24 @@ describe('fileNameFromDisposition', () => {
     expect(fileNameFromDisposition('attachment; filename="Frage.docx"', 'f.docx')).toBe('Frage.docx')
     expect(fileNameFromDisposition("attachment; filename*=UTF-8''%E0%A4%A", 'f.md')).toBe('f.md')
     expect(fileNameFromDisposition(null, 'f.md')).toBe('f.md')
+  })
+})
+
+describe('startBrowserDownload', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  test('asks for a second tab, except inside the CAD program, which has none', () => {
+    const targets: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      targets.push(this.target)
+    })
+    startBrowserDownload('https://files.example/plan.pdf', 'plan.pdf')
+    vi.stubGlobal('CadHost', {})
+    startBrowserDownload('https://files.example/plan.pdf', 'plan.pdf')
+    expect(targets).toEqual(['_blank', ''])
   })
 })
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { Server, TriangleAlert } from 'lucide-react'
+import { listServerCopies } from '@/adapters/api/file-server-client'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
@@ -11,6 +12,8 @@ import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import type { FileServerView } from '@/lib/file-server/wire'
 import { CLAUSE_JOIN, formatMomentNamingToday } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { useLoaded } from '../hooks/use-loaded'
+import { howManyToDelete } from '../lib/copies-to-delete'
 import { minutesLeft, readingPercent, readingStage, type ReadingSeen } from '../lib/reading'
 import { AskIt } from './ask-it'
 import { DisconnectDialog } from './disconnect-dialog'
@@ -32,6 +35,7 @@ export function ServerCard({ server, onConnect, onDisconnected, onRemoved }: Ser
   const [asking, setAsking] = useState<'disconnect' | 'remove' | null>(null)
   const close = (): void => setAsking(null)
   const { name, connected, signedOff, folders, reading } = server
+  const copied = useLoaded(`copies:${server.id}:${signedOff}`, (signal) => listServerCopies(server.id, signal))
   const going = connected && reading !== null && readingStage(reading) === 'going'
   return (
     <Card className="relative gap-0 pt-4 pb-1" data-testid="file-server" data-server-id={server.id}>
@@ -88,9 +92,9 @@ export function ServerCard({ server, onConnect, onDisconnected, onRemoved }: Ser
           {t(signedOff ? 'server.remove' : 'server.disconnect')}
         </Button>
       </div>
-      <ServerDetails server={server} />
+      <ServerDetails server={server} copied={copied} />
       <DisconnectDialog server={server} open={asking === 'disconnect'} onClose={close} onDone={onDisconnected} />
-      <RemoveServerDialog server={server} open={asking === 'remove'} onClose={close} onDone={onRemoved} />
+      <RemoveServerDialog server={server} hasCopiesToDelete={howManyToDelete(copied.data?.toDelete) > 0} open={asking === 'remove'} onClose={close} onDone={onRemoved} />
     </Card>
   )
 }

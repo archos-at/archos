@@ -3,6 +3,8 @@ state="$root/Library/Application Support/WorkspacePanel"
 tapir_record="$state/tapir-installed-here"
 workspace_file="$state/workspace-address"
 replaced="$state/replaced-tapir"
+earlier_version="$state/earlier-version"
+unpacked="$state/unpacked"
 updater_label="$package_id.updater"
 
 lowercase() {
@@ -183,7 +185,7 @@ person_at_the_screen() {
 as_person() {
     local person="$1"
     shift
-    launchctl asuser "$(id -u "$person")" sudo -u "$person" "$@"
+    launchctl asuser "$(id -u "$person")" sudo -H -u "$person" "$@"
 }
 
 is_unattended() {
@@ -193,6 +195,24 @@ is_unattended() {
 # Prints nothing before the first installation.
 installed_package_version() {
     sed -n 's/^package_version=//p' "$state/settings.sh" 2> /dev/null || true
+}
+
+# The payload brings the new version's settings before anything else is in place: until all of it is,
+# the version installed stays the one before, or none, so that an update that broke off is tried again.
+note_earlier_version() {
+    mkdir -p "$state"
+    installed_package_version > "$earlier_version"
+}
+
+# Argument: the version installed, or nothing for none.
+set_installed_version() {
+    local line="unfinished_package_version=$package_version"
+    if [ -n "$1" ]; then
+        line="package_version=$1"
+    fi
+    sed "s/^\(unfinished_\)\{0,1\}package_version=.*/$line/" "$state/settings.sh" > "$state/settings.sh.new"
+    chmod 644 "$state/settings.sh.new"
+    mv -f "$state/settings.sh.new" "$state/settings.sh"
 }
 
 # Arguments: two versions of dotted numbers. Succeeds when the first is the later one; a missing part counts as 0.

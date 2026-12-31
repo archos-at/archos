@@ -47,6 +47,7 @@ import {
 } from './errors'
 import { noteCadStep, type CadJourney, type CadStep } from './journey'
 import { tellPerson, type CadOwner } from './live'
+import { elementSearch } from './older-connector'
 import { pictureOf } from './picture'
 import { endEarlierHighlight } from './show-service'
 import { releaseCalls } from './sweep'
@@ -137,13 +138,15 @@ export async function previewChange(
   projectId: string,
   { projectKey, reason, cautions, replaces, title, steps, ...given }: CadChangeProposal & { projectKey?: string },
   signal?: AbortSignal
-): Promise<CadChangeView> {
+): Promise<CadChangeView & { missedWithoutValue?: string[] }> {
   await requireCadProject(session, projectId, 'project:edit')
   const owner = personOf(session)
   await requireReplaceable(owner, projectId, replaces)
   const model = await modelOf(owner, projectId, projectKey)
-  const readRows = (asked: Record<string, unknown>) => ask(owner, model, { kind: 'elements', input: asked, timeoutMs: READ_MS }, signal)
-  const properties = await writtenOut(given, readRows)
+  const { readRows, missed, explained } = elementSearch((asked) => ask(owner, model, { kind: 'elements', input: asked, timeoutMs: READ_MS }, signal))
+  const properties = await writtenOut(given, readRows).catch((error: unknown) => {
+    throw explained(error)
+  })
   const planned = { title, properties, steps }
   const { basis, changes, picture, rehearsed, unrehearsed, takeBack, stays, outdatedZones } = await rehearse(owner, model, planned, REHEARSE_MS, signal)
   const input = { ...planned, title: withWholeNames(title, changes) }
@@ -151,7 +154,7 @@ export async function previewChange(
   const conversationId = actingTurn()?.conversationId ?? null
   const same = conversationId && replaces.length === 0 ? await findOpenChange(owner, projectId, conversationId, basis) : null
   const said = new Set(same?.cautions.map((one) => JSON.stringify(cautionOf(one))))
-  if (same && told.every((one) => said.has(JSON.stringify(one)))) return changeView(same)
+  if (same && told.every((one) => said.has(JSON.stringify(one)))) return { ...changeView(same), ...missed() }
   const { change, superseded } = await insertChange(owner, {
     projectId,
     projectKey: model.instance.projectKey,
@@ -176,7 +179,7 @@ export async function previewChange(
   const at = { deviceId: model.instance.deviceId, instanceId: model.instance.id }
   const previewed = { rows: changes.length, rehearsed, take_back: takeBack, cautions: told.length, replaces: superseded.length }
   bestEffortInBackground('recording a previewed change', () => noteCadStep(owner, at, 'cad_change_previewed', previewed))
-  return changeView(change)
+  return { ...changeView(change), ...missed() }
 }
 
 async function changeOf(owner: CadOwner, projectId: string, changeId: string): Promise<CadChange> {

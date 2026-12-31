@@ -436,7 +436,7 @@ export const cad: typeof en.cad = {
       missing: 'Auf diesem Computer fehlt noch ein Teil für Archicad.',
       outdated: 'Für Archicad gibt es eine neue Fassung, die Sie brauchen.',
       stopped: 'Die Verbindung zu Archicad startet gleich neu.',
-      locked: 'Der Schlüsselbund dieses Computers ist gesperrt. Entsperren Sie ihn.',
+      locked: 'Dieser Computer gibt Ihre gespeicherte Anmeldung nicht frei. Am Mac entsperren Sie den Schlüsselbund, unter Windows hilft Ihre IT.',
       unsupported: '{productName} läuft mit Archicad 25 bis 30.',
       blocked: 'Archicad ist gerade beschäftigt, etwa mit einem offenen Menü oder Fenster.',
       trouble: 'Starten Sie Archicad bitte neu.',
@@ -559,6 +559,10 @@ export const cad: typeof en.cad = {
     pasteAction: 'Mit Code verbinden',
     refused:
       'Die Verbindung kam nicht zustande. Versuchen Sie es erneut und bestätigen Sie in Archicad.',
+    codeRefused: 'Dieser Code gilt nicht mehr. Verbinden Sie erneut, dann entsteht ein neuer.',
+    unreachable:
+      'Archicad konnte {productName} nicht erreichen. Versuchen Sie es gleich noch einmal. Bleibt es dabei, soll Ihre IT „{productName} in Archicad“ in der Firewall freigeben.',
+    noKeyStore: 'Dieser Computer konnte die Anmeldung nicht sicher speichern. Am Mac entsperren Sie den Schlüsselbund, unter Windows hilft Ihre IT. Dann verbinden Sie erneut.',
     devices: 'Ihre verbundenen Rechner',
     connectedSince: 'Verbunden seit {date}',
     device: 'Rechner',

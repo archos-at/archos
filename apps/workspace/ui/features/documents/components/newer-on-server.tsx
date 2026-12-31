@@ -1,7 +1,6 @@
 'use client'
 
 import { createContext, useContext, type JSX, type ReactNode } from 'react'
-import { Badge } from '@/components/ui/badge'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import type { NewerOnServer } from '@/lib/file-server/wire'
@@ -24,13 +23,15 @@ export const useServerLinked = (): boolean => useContext(LinkedContext)
 
 export const useNewerOnServer = (documentId: string): NewerOnServer | null => useContext(NewerContext).get(documentId) ?? null
 
-export function NewerOnServerBadge({ newer, className }: { newer: NewerOnServer; className?: string }): JSX.Element {
+/** One quiet mark after the name, and nothing on a file that is up to date. */
+export function NewerOnServerSign({ newer, className }: { newer: NewerOnServer; className?: string }): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { locale } = useLocale()
   const title = t('origin.newerTitle', { name: newer.path.slice(newer.path.lastIndexOf('/') + 1), modified: formatDate(newer.modified, locale) })
   return (
-    <Badge variant="outline" className={cn('text-foreground shrink-0 font-medium', className)} title={title} aria-label={`${t('origin.newerBadge')}. ${title}`} data-testid="newer-on-server">
-      {t('origin.newerBadge')}
-    </Badge>
+    <span role="img" aria-label={`${t('origin.newerBadge')}. ${title}`} title={title} className={cn('text-foreground inline-flex max-w-full shrink-0 items-center gap-1.5 text-xs font-medium', className)} data-testid="newer-on-server">
+      <span className="bg-info size-1.5 shrink-0 rounded-full" />
+      <span className="truncate">{t('origin.newerBadge')}</span>
+    </span>
   )
 }

@@ -65,8 +65,9 @@ async def persist_turn_result(
     turn_id: str | None = None,
     step_frames: Sequence[dict[str, Any]] = (),
     envelope: SignedEnvelope | None = None,
+    finished_at: datetime | None = None,
 ) -> bool:
-    finished_at = datetime.now(UTC).isoformat()
+    finished_at = finished_at or datetime.now(UTC)
     metadata = turn_row_metadata(finished)
     if metadata is None and not finished.result.interrupted:
         return False
@@ -96,7 +97,7 @@ async def persist_turn_result(
         text=finished.result.text,
         message_type="prompt" if finished.outcome == "awaiting_input" else "agent_response",
         metadata=metadata,
-        created_at=finished_at,
+        created_at=finished_at.isoformat(),
         envelope=envelope,
         on_unsaved=keep_for_later if envelope is not None else None,
     )
@@ -113,6 +114,8 @@ def _persist_once_out(
     guard: WriteFence | None = None,
     envelope: SignedEnvelope | None = None,
 ) -> asyncio.Task[bool]:
+    finished_at = datetime.now(UTC)
+
     async def persist() -> bool:
         await out.wait()
         if wire.terminal is not finished:  # the wire dropped it: another terminal ended the turn
@@ -125,6 +128,7 @@ def _persist_once_out(
             turn_id=wire.turn_id,
             step_frames=wire.step_frames(),
             envelope=envelope,
+            finished_at=finished_at,
         )
 
     return in_background(persist())

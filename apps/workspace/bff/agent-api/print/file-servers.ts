@@ -44,8 +44,14 @@ export const serverFolderChoices = list(
 export const serverCopiesInProjects = list(
   'copies',
   'documents copied from the server',
-  [column('name'), column('documentId'), column('project', 'projectName'), column('projectId'), column('path'), column('copied by', 'copiedBy'), dayColumn('copied', 'copiedAt')],
-  ({ complete }) => (complete === false ? { notes: ['There are more, only the newest are listed.'] } : {}),
+  [column('name'), column('documentId'), column('project', 'projectName'), column('projectId'), column('path'), column('copied by', 'copiedBy'), dayColumn('copied', 'copiedAt'), column('stays', 'stays')],
+  ({ complete, toDelete }) => ({
+    notes: [
+      ...(complete === false ? ['There are more, only the newest are listed.'] : []),
+      ...recordsIn(at(toDelete, 'projects')).map(({ projectName, documentIds }) => `Nobody worked on ${Array.isArray(documentIds) ? documentIds.length : 0} copies in ${String(projectName)} since: they can go to the bin.`),
+    ],
+    aside: ['toDelete'],
+  }),
 )
 
 const READING = [['files', 'files'], ['read', 'read'], ['withoutText', 'without text'], ['waiting', 'waiting']] as const

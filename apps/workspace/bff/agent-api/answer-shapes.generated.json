@@ -1295,9 +1295,9 @@
     "{",
     "  id: string; cadProjectName: string; cautions: Caution[]; changes: Change[]; createdAt: string;",
     "  finishedAt: string | null; leftOut: { guid?: string; what: string; why: string }[]; leftOutByPerson: string[];",
-    "  outcome: CadChangeOutcome | null; outdatedZones: OutdatedZone[]; picture: CadPicture | null;",
-    "  projectId: string; reason: string | null; rehearsed: boolean; revertOf: string | null;",
-    "  revertedBy: string | null; revertible: boolean;",
+    "  missedWithoutValue?: string[]; outcome: CadChangeOutcome | null; outdatedZones: OutdatedZone[];",
+    "  picture: CadPicture | null; projectId: string; reason: string | null; rehearsed: boolean;",
+    "  revertOf: string | null; revertedBy: string | null; revertible: boolean;",
     "  status: \"applied\" | \"applying\" | \"dismissed\" | \"previewed\" | \"refused\" | \"superseded\" | (2 more values);",
     "  stays: string[]; supersededBy: string | null; takeBack: \"not\" | \"partly\" | \"whole\"; title: string;",
     "  unrehearsed: Unrehearsed[]; waiting: \"away\" | \"drawing\" | \"question\" | null;",
@@ -10589,11 +10589,13 @@
     "}"
   ],
   "server-copies-get": [
-    "{ complete: boolean; copies: ServerCopied[] }",
+    "{ complete: boolean; copies: ServerCopied[]; toDelete?: CopiesToDelete }",
     "ServerCopied = {",
     "  copiedAt: string; copiedBy: string | null; documentId: string; name: string; path: string; projectId: string;",
-    "  projectName: string;",
-    "}"
+    "  projectName: string; stays?: boolean;",
+    "}",
+    "CopiesToDelete = { projects: Project[]; stay: number }",
+    "Project = { documentIds: string[]; projectId: string; projectName: string }"
   ],
   "server-file-save": [
     "{ modified: string | null; name: string; path: string; size: number }"

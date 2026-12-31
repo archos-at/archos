@@ -1,6 +1,6 @@
 import 'server-only'
 import { bestEffort, bestEffortInBackground } from '@/lib/best-effort'
-import { ApiError, ConflictError, NotFoundError, UnauthorizedError } from '@/lib/api/errors'
+import { ApiError, ConflictError, NotFoundError, ServiceUnavailableError, UnauthorizedError } from '@/lib/api/errors'
 import { declaredContentLength, streamBodyTo } from '@/lib/api/bounded-body'
 import { resolvePerson } from '@/lib/auth/person'
 import { MAX_IFC_BYTES } from '@/lib/bim/service'
@@ -48,8 +48,17 @@ export async function requireDevice(request: Request): Promise<CadDevice> {
   return device
 }
 
+/** Archicad asks "connect with this person of this office?", so a code is not used up while either name is unknown. */
+async function namesToAskWith({ organizationId, userId }: CadDevice): Promise<{ personName: string; organizationName: string }> {
+  const person = await resolvePerson(organizationId, userId).catch(() => null)
+  const personName = person?.name || person?.email
+  if (!personName || !person?.organizationName) throw new ServiceUnavailableError('The person of this code cannot be named right now. Try again.')
+  return { personName, organizationName: person.organizationName }
+}
+
 export async function enroll(input: output<typeof cadEnrollSchema>, now = new Date()) {
   const code = await deviceWith(input.code, 'code')
+  const names = code && (await namesToAskWith(code))
   const minted = cadTokens.mint()
   const device =
     code &&
@@ -60,13 +69,12 @@ export async function enroll(input: output<typeof cadEnrollSchema>, now = new Da
       { name: input.deviceName, platform: input.platform, model: input.deviceModel, connectorVersion: input.connectorVersion },
       now
     ))
-  if (!device) throw new UnauthorizedError('This code is used up or too old. Ask for a new one.')
+  if (!device || !names) throw new UnauthorizedError('This code is used up or too old. Ask for a new one.')
   const before = (await bestEffort('reading the connections a machine had before', () => listDevices(ownerOf(device)))) ?? []
   await bestEffort('ending the earlier connections of a machine that signed in anew', () => endEarlierConnections(device, now))
   await bestEffort('recording that a computer connected', () => noteConnected(device, input.telemetry, before))
-  const person = await resolvePerson(device.organizationId, device.userId).catch(() => null)
   await tellPerson(ownerOf(device), { kind: 'cad.connection' })
-  return { token: minted.token, personName: person?.name ?? null, organizationName: person?.organizationName ?? null }
+  return { token: minted.token, ...names }
 }
 
 export const leave = (device: CadDevice, request: Request): Promise<void> =>

@@ -14,25 +14,40 @@ give_to_system() {
     fi
 }
 
-install_connector() {
+# Everything is unpacked beside what is in use and then takes its place, so that running out of space changes nothing.
+unpack_connector() {
     local processor=x86_64
     if [ "$(sysctl -n hw.optional.arm64 2> /dev/null || true)" = 1 ]; then
         processor=arm64
     fi
-    rm -rf "$state/cad-connector"
     if [ -d "$here/connector/$processor" ]; then
-        ditto "$here/connector/$processor" "$state/cad-connector"
-        give_to_system "$state/cad-connector"
+        ditto "$here/connector/$processor" "$unpacked/cad-connector"
+        give_to_system "$unpacked/cad-connector"
     fi
 }
 
-# Arguments: the version and the Add-Ons folder.
+# Arguments: the version and which of the Archicads found.
+unpack_panel() {
+    local bundle="WorkspacePanel_AC$1.bundle"
+    ditto "$here/panels/$bundle" "$unpacked/$2/$bundle"
+    give_to_system "$unpacked/$2/$bundle"
+}
+
+install_connector() {
+    if [ -d "$state/cad-connector" ]; then
+        mv "$state/cad-connector" "$unpacked/earlier-connector"
+    fi
+    if [ -d "$unpacked/cad-connector" ]; then
+        mv "$unpacked/cad-connector" "$state/cad-connector"
+    fi
+}
+
+# Arguments: the version, the Add-Ons folder and which of the Archicads found.
 install_panel() {
     local panel="$2/WorkspacePanel" bundle="WorkspacePanel_AC$1.bundle" address
     mkdir -p "$panel"
     rm -rf "${panel:?}/$bundle" "$panel/cad-connector"
-    ditto "$here/panels/$bundle" "$panel/$bundle"
-    give_to_system "$panel/$bundle"
+    mv "$unpacked/$3/$bundle" "$panel/$bundle"
     if [ -d "$state/cad-connector" ]; then
         ln -s "$state/cad-connector" "$panel/cad-connector"
     fi
@@ -96,10 +111,11 @@ $existing"
         fi
         return
     fi
-    rm -rf "$own"
+    ditto -x -k "$here/tapir/TapirAddOn_AC$1_Mac.zip" "$unpacked/tapir"
+    give_to_system "$unpacked/tapir"
     mkdir -p "$2/Tapir"
-    ditto -x -k "$here/tapir/TapirAddOn_AC$1_Mac.zip" "$2/Tapir"
-    give_to_system "$own"
+    rm -rf "$own"
+    mv "$unpacked/tapir/$(basename "$own")" "$own"
     remember_tapir "$own"
 }
 
@@ -149,14 +165,23 @@ stop_online_checks() {
 }
 
 unsuitable=""
+set_installed_version "$(cat "$earlier_version")"
 find_archicads
+rm -rf "$unpacked"
+mkdir -p "$unpacked"
+unpack_connector
+for ((index = 0; index < ${#folders[@]}; index++)); do
+    unpack_panel "${versions[$index]}" "$index"
+done
 install_connector
 for ((index = 0; index < ${#folders[@]}; index++)); do
-    install_panel "${versions[$index]}" "${add_ons[$index]}"
+    install_panel "${versions[$index]}" "${add_ons[$index]}" "$index"
     install_tapir "${versions[$index]}" "${add_ons[$index]}"
 done
 install_updater
 stop_online_checks
+rm -rf "$unpacked" "$earlier_version"
+set_installed_version "$package_version"
 if [ -n "$unsuitable" ]; then
     tell_person "The Tapir add-on already installed here is not version $tapir_major, so $product_name cannot connect to this Archicad yet. Update Tapir from its menu in Archicad:$unsuitable" \
         "Das hier bereits installierte Tapir-Add-On hat nicht die Version $tapir_major. $product_name kann sich deshalb noch nicht mit diesem Archicad verbinden. Aktualisieren Sie Tapir über sein Menü in Archicad:$unsuitable"

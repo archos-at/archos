@@ -24,7 +24,7 @@ import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
 import { ModelCopyNote } from './model-copy-note'
 import { isModelRead } from '../lib/in-flight-wording'
 import { DocumentVersionStateBadge } from './document-version-badge'
-import { NewerOnServerBadge, useNewerOnServer } from './newer-on-server'
+import { NewerOnServerSign, useNewerOnServer } from './newer-on-server'
 import { RevisionCount, OlderRevisionBadge, UnconfirmedNewerBadge, hasUnconfirmedNewer, isOlderRevisionEntry } from './revision-badge'
 import { revisionCount } from '../lib/revision-chain'
 import { documentBadgeState } from '../lib/document-lifecycle'
@@ -308,7 +308,7 @@ export const FileCard = memo(function FileCard({
               </div>
             ) : newerOnServer ? (
               <div className="mt-1 flex min-h-5 flex-wrap items-center gap-1.5">
-                <NewerOnServerBadge newer={newerOnServer} className="max-w-full truncate" />
+                <NewerOnServerSign newer={newerOnServer} />
               </div>
             ) : hasUnconfirmedNewer(file) ? (
               <div className="mt-1 flex min-h-5 flex-wrap items-center gap-1.5">

@@ -267,6 +267,7 @@ export const files = {
       current: 'current',
       open: 'Open',
       compare: 'Compare',
+      compareWith: 'Compare with revision {number}',
       changedSince: 'What changed since {name}:',
       changedSincePrevious: 'What changed since the previous revision:',
       changeHint: 'Summarized by {productName} from both revisions. Check dimensions and values in the document itself.',

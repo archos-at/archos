@@ -9,6 +9,7 @@ import { ask, modelOf, personOf } from './ask'
 import { requireCadProject } from './connection-service'
 import { listLiveModels, type LiveModel } from './device-repository'
 import { tellPerson, type CadOwner } from './live'
+import { elementSearch } from './older-connector'
 import { pictureOf } from './picture'
 import { endOtherShowing, findShowing, keepUnlessHeld, replaceShowing } from './showing-repository'
 import { colorsWithoutElements, namedElements } from './shown-groups'
@@ -34,7 +35,7 @@ export async function showInModel(
   if (again && !earlier) throw new NotFoundError('That answer showed nothing in the model, or it is too long ago.')
   const { bringsIntoView, windowNote, ...view } = shownView(asked, callDecisionSource() !== 'agent', earlier?.input)
   const model = await modelOf(owner, projectId, projectKey)
-  const readRows = (chosen: Record<string, unknown>) => ask(owner, model, { kind: 'elements', input: chosen, timeoutMs: READ_MS }, signal)
+  const { readRows, missed } = elementSearch((chosen) => ask(owner, model, { kind: 'elements', input: chosen, timeoutMs: READ_MS }, signal))
   const input: CadShowInput = {
     mode: earlier?.input.mode ?? asked.mode,
     groups: earlier?.input.groups ?? (await namedElements(asked.groups, readRows)),
@@ -53,7 +54,7 @@ export async function showInModel(
   await replaceShowing(owner, kept, new Date())
   await tellPerson(owner, { kind: 'cad.shown' })
   const unused = colorsWithoutElements(input.groups)
-  const told = { ...answer, ...(unused.length > 0 ? { matchedNothing: unused } : {}), ...(painted ? { endedBy: await endButtonOf(session) } : {}), ...(windowNote ? { windowNote } : {}) }
+  const told = { ...answer, ...missed(), ...(unused.length > 0 ? { matchedNothing: unused } : {}), ...(painted ? { endedBy: await endButtonOf(session) } : {}), ...(windowNote ? { windowNote } : {}) }
   return plan && !actingReaderIsAgent() ? { ...told, plan } : told
 }
 
