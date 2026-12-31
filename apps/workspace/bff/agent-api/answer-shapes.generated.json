@@ -10606,7 +10606,10 @@
     "FiledIn = { folderId: string | null; isNew: boolean; path: string }"
   ],
   "server-files-keep-plan": [
-    "{ alreadyThere: number; bytes: number; complete: boolean; files: number; most: number; unopened: number }"
+    "{",
+    "  alreadyThere: number; bytes: number; complete: boolean; files: number; most: number; notTaken: number;",
+    "  unopened: number;",
+    "}"
   ],
   "server-files-keep-run-continue": [
     "{",

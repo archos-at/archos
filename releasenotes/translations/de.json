@@ -2544,6 +2544,10 @@
     "de": "Ein Zeitplan kann an mehreren Wochentagen laufen, etwa Montag, Mittwoch und Freitag, zu einer frei gewählten Uhrzeit."
   },
   {
+    "en": "A scheduled automation no longer starts while its previous run is still working. The skipped run is listed with the reason.",
+    "de": "Eine geplante Automatisierung startet nicht mehr, solange ihr vorheriger Lauf noch ausgeführt wird. Der übersprungene Lauf wird mit dem Grund angeführt."
+  },
+  {
     "en": "A scheduled research task now files its report under Berichte in the project, with the permissions of whoever set it up. The report of a nightly run used to expire after a day if nobody opened it.",
     "de": "Ein geplanter Rechercheauftrag legt seinen Bericht jetzt unter „Berichte“ im Projekt ab, mit den Rechten der Person, die ihn eingerichtet hat. Bisher verfiel der Bericht eines nächtlichen Laufs nach einem Tag, wenn ihn niemand öffnete."
   },
@@ -3838,6 +3842,22 @@
   {
     "en": "An automatic reply that carries an attachment now waits in the E-Mail-Eingang, marked as automatic, instead of being discarded unseen.",
     "de": "Eine automatische Antwort mit Anhang bleibt nun im E-Mail-Eingang und wird als automatisch gekennzeichnet, statt unbemerkt verworfen zu werden."
+  },
+  {
+    "en": "An automation set for a single date says it is done once it has run, and you can start it again from the list.",
+    "de": "Eine Automatisierung für ein einzelnes Datum gilt nach der Ausführung als erledigt und kann von Ihnen über die Liste erneut gestartet werden."
+  },
+  {
+    "en": "An automation set up without a time zone now runs in your office's time. Until now it could run one or two hours later than its card said.",
+    "de": "Eine Automation, die ohne Zeitzone eingerichtet wurde, läuft jetzt in der Zeitzone Ihres Büros. Bisher konnte sie ein oder zwei Stunden später laufen, als auf der Karte angegeben."
+  },
+  {
+    "en": "An automation's page now shows its older runs too, beyond the last 20.",
+    "de": "Auf der Seite einer Automation werden jetzt auch ältere Durchläufe angezeigt, nicht nur die letzten 20."
+  },
+  {
+    "en": "An automation's schedule now reads as a sentence, such as Monday to Friday at 08:00, 12:00 and 16:00.",
+    "de": "Der Zeitplan einer Automatisierung wird jetzt als Satz angezeigt, z. B. Montag bis Freitag um 08:00, 12:00 und 16:00 Uhr."
   },
   {
     "en": "An e-mail from outside the office that nobody filed within its 14 days can now be restored for 7 days under „Bearbeitet“, as every other expired or dismissed e-mail can. Its row in the E-Mail-Eingang says until when it stays („Bleibt bis 03.12. im E-Mail-Eingang“) instead of that it will be removed.",
@@ -12424,6 +12444,14 @@
     "de": "Wenn eine Regel in mehreren Ausgaben vorliegt, findet der Assistent jetzt zuerst die Passage aus jener Ausgabe, die am Standort Ihres Projekts gilt, und zitiert diese Ausgabe in seiner Antwort. Eine ältere oder neuere Ausgabe findet er weiterhin, wenn Sie danach fragen."
   },
   {
+    "en": "When a run starts late, the assistant knows for when it was planned and looks at the period you meant.",
+    "de": "Wenn ein Durchlauf verspätet startet, weiß der Assistent, für wann er geplant war, und berücksichtigt den von Ihnen gemeinten Zeitraum."
+  },
+  {
+    "en": "When a scheduled automation could not start, its owner now finds that in the inbox, once, until a later run works again.",
+    "de": "Wenn eine geplante Automatisierung nicht starten konnte, wird ihre zuständige Person jetzt einmalig im Posteingang benachrichtigt, bis ein späterer Lauf wieder funktioniert."
+  },
+  {
     "en": "When a scheduled task finishes or fails, you now hear about it in your inbox, with a link to the project's run history.",
     "de": "Ist ein geplanter Auftrag fertig oder fehlgeschlagen, erfahren Sie es jetzt im Posteingang, mit einem Link zur Laufhistorie des Projekts."
   },
@@ -13188,6 +13216,10 @@
     "de": "Wenn Sie Elemente aus einer Änderung an Ihrem Archicad-Modell auslassen, zeigen die Details und der Titel der Änderung sowie der Schritt in Archicads Rückgängig-Liste jetzt die tatsächliche Anzahl geänderter Elemente an, zum Beispiel 7 statt der ursprünglich vorgeschlagenen 10."
   },
   {
+    "en": "When you link a folder on the office server, ARCHOS no longer takes a folder inside one project, such as its letters sorted by year, for a folder of many projects. It now also recognises names such as “Projekte 2020-2024”.",
+    "de": "Wenn Sie einen Ordner auf dem Büroserver verknüpfen, verwechselt ARCHOS einen Ordner innerhalb eines Projekts – etwa dessen nach Jahren sortierte Briefe – nicht mehr mit einem Ordner, der mehrere Projekte enthält. ARCHOS erkennt jetzt auch Bezeichnungen wie „Projekte 2020–2024“."
+  },
+  {
     "en": "When you link a newer Fassung of a drawing, the change summary now reads the scale and plan number that each sheet's title block prints, and no longer says a scale is missing when the sheet shows one. A plan read from its text now counts as a drawing in the document's reading status, as it does in the sheet list.",
     "de": "Wenn Sie eine neuere Fassung einer Zeichnung verknüpfen, zeigt die Änderungsübersicht nun den Maßstab und die Plannummer an, die im Schriftfeld jedes Blatts angegeben sind, und meldet nicht mehr, dass ein Maßstab fehlt, wenn das Blatt einen ausweist. Ein aus dem Text ausgelesener Plan wird im Lesestatus des Dokuments nun als Zeichnung gezählt, wie bereits in der Blattliste."
   },
@@ -13926,6 +13958,10 @@
   {
     "en": "You can request release of a file in quarantine: press „Freigabe anfragen“ next to it in the upload summary, and the people who may release it get an inbox notice naming the file. In Organisation → Quarantäne, „Ansehen“ opens the file where it is filed, so you can look at it before it is released.",
     "de": "Sie können die Freigabe einer Datei in Quarantäne anfragen: Drücken Sie neben ihr in der Upload-Zusammenfassung auf „Freigabe anfragen“, und wer sie freigeben darf, erhält eine Nachricht im Posteingang mit dem Namen der Datei. Unter Organisation → Quarantäne öffnet „Ansehen“ die Datei an ihrem Ablageort, damit Sie sie sich vor der Freigabe ansehen können."
+  },
+  {
+    "en": "You can start a paused automation by hand, and it stays paused afterwards.",
+    "de": "Sie können eine pausierte Automatisierung manuell starten; sie bleibt danach pausiert."
   },
   {
     "en": "You can take an Anmerkung yourself with „Mir zuweisen“ in its „Zuständig“ list, clear its date with the × on the date, and fix the wording of an Anmerkung you wrote with „Bearbeiten“ in its menu. Whoever it mentions stays mentioned, and only people you add are told.",
