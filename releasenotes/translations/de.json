@@ -5100,6 +5100,10 @@
     "de": "Beim Kopieren eines ganzen Ordners vom Büroserver erscheint wegen Sicherungs- und Logdateien neben den Plänen keine Warnung mehr; stattdessen wird angezeigt, welche Dateien auf dem Server bleiben. Außerdem werden Sie gefragt, ob ein ähnlicher Plan verwendet werden soll, den Sie selbst hochgeladen haben, wenn Sie kurz zuvor eine frühere Revision kopiert haben."
   },
   {
+    "en": "Copying files from the office server into a project is calmer: the bar says where the copies go, and one press on it picks another folder. If the project already has a similar file, one short question keeps both.",
+    "de": "Das Kopieren von Dateien vom Büroserver in ein Projekt läuft jetzt reibungsloser: Die Leiste zeigt, wohin die Kopien gelangen, und ein Klick darauf wählt einen anderen Ordner. Gibt es im Projekt bereits eine ähnliche Datei, sorgt eine kurze Rückfrage dafür, dass beide erhalten bleiben."
+  },
+  {
     "en": "Copying from your office server asks less: files go to the matching folder and a plan the project already holds becomes its next revision, and one click undoes it. When a newer state of a file you copied appears on the server, you get a message in your inbox.",
     "de": "Das Kopieren von Ihrem Büroserver erfordert weniger Aufwand: Dateien landen im passenden Ordner, und ein Plan, der bereits im Projekt liegt, wird zur nächsten Revision – mit einem Klick machen Sie das rückgängig. Wenn auf dem Server ein neuerer Stand einer kopierten Datei verfügbar ist, erhalten Sie eine Nachricht in Ihrem Posteingang."
   },
@@ -7412,6 +7416,10 @@
     "de": "Ältere und nicht veröffentlichte Fassungen einer Datei zählen jetzt zum Speicher Ihres Büros. Sie wurden bisher aufbewahrt, aber nicht mitgezählt, sodass die angezeigte Speichermenge kleiner war als das, was tatsächlich belegt war."
   },
   {
+    "en": "On Linux, closing the office server's setup window now always takes its temporary browser folder away; before, the browser could write it back a moment after the window had closed.",
+    "de": "Unter Linux wird beim Schließen des Setup-Fensters des Büroservers der temporäre Browser-Ordner jetzt immer entfernt; zuvor konnte der Browser ihn kurz nach dem Schließen des Fensters noch wieder anlegen."
+  },
+  {
     "en": "On Meine Ablage you can set Anmerkungen, measure, frame a place to ask, and ask {productName} in an Anmerkung, as in a project.",
     "de": "In Meine Ablage können Sie wie in einem Projekt Anmerkungen hinzufügen, messen, einen Bereich für eine Frage markieren und {productName} in einer Anmerkung fragen."
   },
@@ -7642,6 +7650,10 @@
   {
     "en": "On a phone, the empty message box shrinks to one row while you read, so more of the answer fits on the screen. Tap it and it opens again.",
     "de": "Auf dem Smartphone schrumpft das leere Nachrichtenfeld während des Lesens auf eine Zeile, sodass mehr von der Antwort auf den Bildschirm passt. Tippen Sie darauf, um es wieder zu öffnen."
+  },
+  {
+    "en": "On a phone, the files on the office server show their full names. To copy several at once, press Select in the menu of a file.",
+    "de": "Auf dem Smartphone werden die Dateien auf dem Büroserver mit ihren vollständigen Namen angezeigt. Um mehrere Dateien auf einmal zu kopieren, tippen Sie im Menü einer Datei auf „Auswählen“."
   },
   {
     "en": "On a phone, the first screen of the website now shows a whole conversation with ARCHOS. Each question moves the floor plan to the change it asks about.",
@@ -9146,6 +9158,10 @@
   {
     "en": "Shorter answers keep their cards. A reply of about three sentences with a table, a checklist or a diagram used to lose its card, and the working methods' own cards, such as fire compartments, guardrails and setbacks, come back on the questions they belong to.",
     "de": "Kürzere Antworten behalten ihre Karten. Eine Antwort von etwa drei Sätzen mit einer Tabelle, Checkliste oder einem Diagramm hat ihre Karte früher verloren, und die eigenen Karten der Arbeitsmethoden, etwa Brandabschnitte, Geländer und Abstandsflächen, kehren bei den Fragen zurück, zu denen sie gehören."
+  },
+  {
+    "en": "Show now opens the copy after you copied a file that was open. Before, it led back to the folder on the server.",
+    "de": "Wenn Sie eine geöffnete Datei kopieren, öffnet „Anzeigen“ jetzt die Kopie. Zuvor gelangen Sie damit zurück zum Ordner auf dem Server."
   },
   {
     "en": "Signing in from a new browser or a private window no longer bounces back and forth until the browser gives up with too many redirects.",
@@ -13250,6 +13266,10 @@
   {
     "en": "When you ask {productName} how many Steckdosen, Türen or WCs a plan shows, the answer now says what a count can miss, such as a legend sample it left out or symbols drawn turned or on top of each other.",
     "de": "Wenn Sie {productName} fragen, wie viele Steckdosen, Türen oder WCs ein Plan zeigt, weist die Antwort jetzt auch darauf hin, was bei der Zählung übersehen werden kann – etwa ein nicht mitgezähltes Symbol in der Legende oder gedrehte bzw. überlagerte Symbole."
+  },
+  {
+    "en": "When you assign folders of the office server to projects, each folder has one choice next to it. Connecting a server and its setup window ask and explain less.",
+    "de": "Wenn Sie Ordner des Büroservers Projekten zuweisen, gibt es neben jedem Ordner eine Auswahlmöglichkeit. Beim Verbinden eines Servers und im Einrichtungsfenster gibt es weniger Fragen und Erklärungen."
   },
   {
     "en": "When you assign folders of your office server to projects, only a folder with the project's own number or exact name is chosen for you, with the reason beside it; a folder that is merely similar is asked about, never ticked.",
