@@ -19,6 +19,7 @@ import { openOutside } from '../lib/host'
 import { DOORWAY_PATH, INSTALLATION_PATH, type CadOffice } from '../lib/office'
 import type { Waiting, WaitingKind } from '../lib/station'
 import { MoreInPlace } from './more-in-place'
+import { usePairingProblem } from './pairing'
 
 type Solution = 'sign-in' | 'office' | 'install' | 'without' | null
 
@@ -162,6 +163,7 @@ function SwitchOffice({
 function ConnectHere({ office, size }: { office?: string; size: 'default' | 'sm' }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { waiting, problem, connect } = useHostPairing()
+  const pairingProblem = usePairingProblem()
   return (
     <>
       <BusyButton
@@ -179,7 +181,7 @@ function ConnectHere({ office, size }: { office?: string; size: 'default' | 'sm'
       <Arrival>
         {problem && (
           <p role="alert" className="text-destructive pt-1 text-sm">
-            {problem === 'not-made' ? t('connect.refused') : t(`problems.${problem}`)}
+            {pairingProblem(problem)}
           </p>
         )}
       </Arrival>

@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CadCode } from '@/lib/cad/link-wire'
 import { problemOf, type CadProblem } from '../lib/client'
+import { readHostStatus, signInReasonOf, type CadHostBridge, type SignInReason } from '../lib/host'
 import { useCadClient } from './client-context'
+import { useCadHost } from './use-cad-host'
 
-export type PairingProblem = CadProblem | 'not-made'
+export type PairingProblem = CadProblem | SignInReason | 'not-made'
 
 export interface HostPairing {
   waiting: boolean
@@ -15,33 +17,58 @@ export interface HostPairing {
 }
 
 const CONFIRM_MS = 120_000
+const LOOK_MS = 300
+const TAKEN_UP_MS = 5_000
+const ADDON_ASKS_AGAIN_MS = 2_200
+
+const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** The add-on answers false when it cannot ask right now; the code was then never sent. */
+async function takesCode(host: CadHostBridge, code: string): Promise<boolean> {
+  if ((await host.connect(code)) !== false) return true
+  await pause(ADDON_ASKS_AGAIN_MS)
+  return (await host.connect(code)) !== false
+}
+
+/** Until the sign-in is over: why it came to nothing, or null after a yes and after the person's own no. */
+async function outcomeOf(host: CadHostBridge, stillWanted: () => boolean): Promise<PairingProblem | null> {
+  const began = Date.now()
+  let takenUp = false
+  while (stillWanted() && Date.now() - began < CONFIRM_MS) {
+    await pause(LOOK_MS)
+    const status = readHostStatus(await host.getStatus().catch(() => null))
+    const underWay = status?.state === 'connecting' || status?.state === 'asking'
+    takenUp ||= underWay
+    if (status && !underWay && (takenUp || Date.now() - began > TAKEN_UP_MS)) return signInReasonOf(status)
+  }
+  return 'not-made'
+}
 
 export function useHostPairing(): HostPairing {
   const client = useCadClient()
-  const [state, setState] = useState<{ waiting: boolean; problem: PairingProblem | null }>({
+  const { status } = useCadHost()
+  const [state, setState] = useState<{ asked: boolean; waiting: boolean; problem: PairingProblem | null }>({
+    asked: false,
     waiting: false,
     problem: null,
   })
-  const giveUp = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const here = useRef(false)
 
-  const stop = useCallback((problem: PairingProblem | null) => {
-    if (giveUp.current) clearTimeout(giveUp.current)
-    giveUp.current = null
-    setState({ waiting: false, problem })
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
   }, [])
-
-  useEffect(
-    () => () => {
-      if (giveUp.current) clearTimeout(giveUp.current)
-    },
-    []
-  )
 
   const connect = useCallback(
     async (given?: string) => {
       const host = window.CadHost
       if (!host) return
-      setState({ waiting: true, problem: null })
+      const stop = (problem: PairingProblem | null) => {
+        if (here.current) setState({ asked: true, waiting: false, problem })
+      }
+      setState({ asked: true, waiting: true, problem: null })
       let code = given
       try {
         code ??= (await client.createCode()).code
@@ -49,12 +76,13 @@ export function useHostPairing(): HostPairing {
         stop(problemOf(error))
         return
       }
-      giveUp.current = setTimeout(() => stop('not-made'), CONFIRM_MS)
-      await host.connect(code).catch(() => stop('not-made'))
+      const taken = await takesCode(host, code).catch(() => false)
+      stop(taken ? await outcomeOf(host, () => here.current) : 'not-made')
     },
-    [client, stop]
+    [client]
   )
-  return { ...state, connect }
+  const { asked, waiting, problem } = state
+  return { waiting, problem: asked ? problem : signInReasonOf(status), connect }
 }
 
 export interface OneTimeCode {

@@ -558,6 +558,10 @@ export const cad: typeof en.cad = {
     pasteAction: 'Mit Code verbinden',
     refused:
       'Die Verbindung kam nicht zustande. Versuchen Sie es erneut und bestätigen Sie in Archicad.',
+    codeRefused: 'Dieser Code gilt nicht mehr. Verbinden Sie erneut, dann entsteht ein neuer.',
+    unreachable:
+      'Archicad konnte {productName} nicht erreichen. Versuchen Sie es gleich noch einmal. Bleibt es dabei, soll Ihre IT „{productName} in Archicad“ in der Firewall freigeben.',
+    noKeyStore: 'Dieser Computer konnte die Anmeldung nicht sicher speichern. Am Mac entsperren Sie den Schlüsselbund, unter Windows hilft Ihre IT. Dann verbinden Sie erneut.',
     devices: 'Ihre verbundenen Rechner',
     connectedSince: 'Verbunden seit {date}',
     device: 'Rechner',

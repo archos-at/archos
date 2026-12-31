@@ -82,6 +82,10 @@ class Session:
             tasks.create_task(self.sharing.run())
             tasks.create_task(self.reporting.run())
 
+    def start_over(self) -> None:
+        self.status = Status("starting")
+        self.wake.set()
+
     async def _stay_connected(self) -> None:
         while True:
             try:
@@ -282,6 +286,8 @@ class Session:
         stored = await asyncio.to_thread(self.credentials.read)
         if stored is not None and stored.token == credential.token:
             await asyncio.to_thread(self.credentials.forget)
+        elif stored is not None:
+            return
         self._show(Status("not-connected", message="The connection was ended in the workspace."))
 
     async def _rest(self, seconds: float) -> None:

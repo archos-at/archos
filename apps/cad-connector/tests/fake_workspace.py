@@ -45,10 +45,12 @@ class FakeWorkspace:
         self.syncs: list[SeenSync] = []
         self.reports: list[ReportRequest] = []
         self.enrolled: list[EnrollRequest] = []
+        self.enroll_answer: str | None = None
         self.polls = 0
         self.requests: list[tuple[str, str]] = []
         self.faults: list[str] = []
         self.refusals: list[tuple[str, int]] = []
+        self.answers_in_between: list[int] = []
         self.bindings: list[dict] = []
         self.clock_shift = clock_shift
         self.pieces: dict[str, dict] = {}
@@ -219,6 +221,9 @@ class _Handler(BaseHTTPRequestHandler):
     def _route(self, method: str, body: bytes) -> None:
         workspace = self.workspace
         workspace.requests.append((method, self.path))
+        if self.path.endswith("/sync") and workspace.answers_in_between:
+            self._send_text(workspace.answers_in_between.pop(0), "<html>Sign in to the Wi-Fi</html>", "text/html")
+            return
         for at, (part, status) in enumerate(workspace.refusals):
             if part in self.path:
                 del workspace.refusals[at]
@@ -248,8 +253,11 @@ class _Handler(BaseHTTPRequestHandler):
             self._settle(body)
 
     def _enroll(self, request: EnrollRequest) -> None:
+        if self.workspace.enroll_answer is not None:
+            self._send_text(200, self.workspace.enroll_answer)
+            return
         if request.code not in self.workspace.codes:
-            self._send(410, {"error": "the code is spent"})
+            self._send(401, {"error": "the code is spent"})
             return
         self.workspace.codes.discard(request.code)
         self.workspace.enrolled.append(request)
@@ -315,10 +323,13 @@ class _Handler(BaseHTTPRequestHandler):
         self._send(200, {})
 
     def _send(self, status: int, document: dict) -> None:
-        body = json.dumps(document).encode()
+        self._send_text(status, json.dumps(document))
+
+    def _send_text(self, status: int, text: str, kind: str = "application/json") -> None:
+        body = text.encode()
         self.send_response_only(status)
         self.send_header("Date", format_datetime(self.workspace.now(), usegmt=True))
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self._headers_buffer.append(b"\r\n" + body)
         try:

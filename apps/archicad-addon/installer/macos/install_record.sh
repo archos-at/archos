@@ -5,6 +5,7 @@ record_path="$state/install-outcome.json"
 managed_preferences="$root/Library/Managed Preferences"
 report_route=/api/cad/installer/reports
 failed_at=""
+package_version="${package_version:-${unfinished_package_version:-}}"
 
 # The id of this installation: kept from the record before, new once a removal took the record away.
 kept_install() {
@@ -109,6 +110,7 @@ record_run() {
     local code=$? run action=install outcome="" quiet=false at
     set +e
     trap - ERR
+    rm -rf "$unpacked"
     run="$(basename "$0")"
     if [ "$run" = uninstall.sh ]; then
         action=remove
