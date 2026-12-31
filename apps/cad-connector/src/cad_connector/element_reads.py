@@ -74,6 +74,7 @@ async def read_elements(instance: Instance, wanted: ElementsInput) -> dict:
         "unknownColumns": [],
         "notFound": await _asked_for_but_not_in_the_model(instance, wanted, page.total),
         "groups": groups_of(matched),
+        "neIncludesEmpty": True,
     }
 
 

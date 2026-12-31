@@ -1,3 +1,4 @@
+import { missedLine } from '@/lib/cad/older-connector'
 import { valuesByProperty, valuesReadOf } from '@/lib/cad/picture'
 import { COMPOSITE } from '@/lib/cad/whole-names'
 import { isRecord } from '../json-record'
@@ -24,6 +25,8 @@ const MEASURED_FROM = column('measured from', (row) => measuredFrom(row.measured
 
 const namesOf = (value: unknown): string => (Array.isArray(value) ? value : []).map((name) => quotedWord(String(name))).join(', ')
 const listed = (label: string, names: unknown): string[] => (Array.isArray(names) && names.length > 0 ? [`${label} (${names.length}): ${namesOf(names)}`] : [])
+
+const missedWithoutValue = ({ missedWithoutValue: missed }: Row): string[] => (Array.isArray(missed) && missed.length > 0 ? [missedLine(missed.map(String))] : [])
 
 function composites({ composites: names, compositeThicknesses, compositeLayers }: Row): string[] {
   if (!Array.isArray(names) || names.length === 0) return []
@@ -75,7 +78,7 @@ function elements(body: Row): Layout {
         column(`${String(key)} measured from`, (row) => measuredFrom(isRecord(row.measuredFrom) ? row.measuredFrom[String(key)] : undefined)),
       ]),
     ],
-    facts: editability(properties),
+    facts: [...missedWithoutValue(body), ...editability(properties)],
     sections: groups.length > 1 ? [part(groups, GROUP_COLUMNS, `All ${String(body.total)} matched elements by what they are now`)] : [],
     ...(typeof body.total === 'number' ? { total: body.total } : {}),
     notes: [
@@ -315,6 +318,7 @@ export function cadChange(body: Row): Layout | null {
     columns: CHANGE_COLUMNS,
     head: [`Change ${String(body.id)}, "${String(body.title)}", in ${String(body.cadProjectName)}: ${String(body.status)}.${body.status === 'previewed' ? READY : ''}`],
     facts: [
+      ...missedWithoutValue(body),
       ...(typeof body.reason === 'string' ? [`reason: ${oneLine(body.reason)}`] : []),
       ...cautionFacts(body),
       ...partFacts(asked),
@@ -513,6 +517,6 @@ export function cadShow(body: Row): Layout | null {
     rows: missing.map((id) => ({ id })),
     columns: [plainColumn('id')],
     head: [`Shown in Archicad${placeOf(body.window)}: ${body.shown} ${body.shown === 1 ? 'element' : 'elements'}${found}.`],
-    facts: [...matchedNothing(body.matchedNothing), ...foundAndNotShown(body), ...howItEnds(body.endedBy)],
+    facts: [...missedWithoutValue(body), ...matchedNothing(body.matchedNothing), ...foundAndNotShown(body), ...howItEnds(body.endedBy)],
   }
 }

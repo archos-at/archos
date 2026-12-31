@@ -53,6 +53,7 @@ def test_what_differs_from_a_value_includes_what_has_none(office):
 def test_what_differs_leaves_out_what_cannot_have_the_property(office):
     found = office.workspace.result("elements", {"where": [{"property": FIRE, "operator": "ne", "value": "EI 30"}]})
     assert {one["type"] for one in found["rows"]} == {"Door", "Window", "Wall", "Slab"}
+    assert found["neIncludesEmpty"] is True
 
 
 def test_an_element_the_model_does_not_have_is_named_and_one_a_condition_left_out_is_not(office):
