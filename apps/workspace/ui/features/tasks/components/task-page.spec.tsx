@@ -181,6 +181,7 @@ test('a run on earlier versions names one date, the one of the versions it read,
   const row = screen.getByTestId('run-ledger-row')
   expect(within(row).getByTestId('run-ledger-basis')).toHaveTextContent(/versions of 28 Nov/)
   expect(within(row).getByTestId('run-ledger-basis')).not.toHaveTextContent(/08 Dec|8 Dec/)
+  expect(within(row).getByText(/^\d+ files?$/)).toHaveClass('@md/runs:hidden')
   fireEvent.click(within(row).getByTestId('run-ledger-files-toggle'))
   const change = within(row).getByTestId('run-ledger-change')
   expect(change.className).not.toMatch(/error|destructive|warning/)
