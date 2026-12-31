@@ -142,10 +142,20 @@ tasks:
     cmds:
       - docker compose -f apps/files/test-stores.yaml up -d --wait
 
+  files:stores:up:binaries:
+    desc: 'apps/files: files:stores:up for a machine without Docker: the same stores as plain processes (PostgreSQL 17 installed, PGBIN); files:test:contract then needs FILES_TEST_STORES=binaries'
+    cmds:
+      - scripts/local-stack/files-test-stores.sh up
+
   files:stores:down:
     desc: 'apps/files: stop the test stores and drop what they hold'
     cmds:
       - docker compose -f apps/files/test-stores.yaml down -v
+
+  files:stores:down:binaries:
+    desc: 'apps/files: stop the stores of files:stores:up:binaries and drop what they hold'
+    cmds:
+      - scripts/local-stack/files-test-stores.sh down
 
   files:test:index:
     desc: 'apps/files: the search index, and a file''s whole life through the running service, against real stores (NEEDS task files:stores:up)'

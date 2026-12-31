@@ -595,8 +595,9 @@ def test_the_files_jobs_hold_no_secret_so_no_test_can_reach_a_paid_provider(name
     assert JOBS[name]["permissions"] == {"contents": "read"}
 
 
-def _tasks_of(name: str) -> list[str]:
-    return [task for step in JOBS[name]["steps"] for task in TASK.findall(step.get("run", ""))]
+def _tasks_of(name: str, variables: dict | None = None) -> list[str]:
+    steps = [step for step in JOBS[name]["steps"] if _may_run(step, variables or {})]
+    return [task for step in steps for task in TASK.findall(step.get("run", ""))]
 
 
 def test_the_files_jobs_run_the_tasks_a_contributor_runs():
@@ -604,13 +605,9 @@ def test_the_files_jobs_run_the_tasks_a_contributor_runs():
     assert [command["task"] for command in tasks["files:test"]["cmds"]] == ["files:test:memory", "files:test:code"]
     assert _tasks_of("files-memory") == ["files:test:memory"]
     assert _tasks_of("files-lint") == ["files:deny", "files:lint", "files:clean:own"]
-    assert _tasks_of("files") == [
-        "files:stores:up",
-        "files:test:code",
-        "files:test:index",
-        "files:test:contract",
-        "files:clean:own",
-    ]
+    tests = ["files:test:code", "files:test:index", "files:test:contract", "files:clean:own"]
+    assert _tasks_of("files") == ["files:stores:up", *tests]
+    assert _tasks_of("files", {"CI_RUNNER": "dev-cluster"}) == ["files:stores:up:binaries", *tests]
 
 
 def test_every_test_file_of_the_file_service_is_one_a_task_runs():
@@ -1042,9 +1039,10 @@ def test_the_local_stack_job_builds_with_the_settings_turbopack_cache_was_writte
     assert dict(written_with).items() <= JOBS["chat-path"]["env"].items()
 
 
-def test_a_job_waits_for_everything_it_started_beside_its_steps():
+@pytest.mark.parametrize("variables", [{}, {"CI_RUNNER": "dev-cluster"}], ids=["github", "cluster"])
+def test_a_job_waits_for_everything_it_started_beside_its_steps(variables):
     for name, job in JOBS.items():
-        runs = "\n".join(step.get("run", "") for step in job.get("steps", []))
+        runs = "\n".join(step.get("run", "") for step in job.get("steps", []) if _may_run(step, variables))
         started = re.findall(r"ci/beside\.sh start (\S+)", runs)
         assert sorted(started) == sorted(re.findall(r"ci/beside\.sh wait (\S+)", runs)), name
 
@@ -1171,6 +1169,13 @@ TASK = re.compile(r"\btask ([\w:-]+)")
 DOCKER_OR_ROOT = re.compile(r"^(?!\s*#).*\b(docker|sudo)\b", re.M)
 RUNNER_IMAGE_HAS_RUST = "rustup" in (ROOT / "deploy" / "ci-runner" / "Dockerfile").read_text(encoding="utf-8")
 DOCKER_FREE_CALLS = ("ci/hatchet_engine.sh require-ran",)
+CLUSTER_ONLY_STEPS = {
+    "Start Qdrant from its binary",
+    "Secret scan (gitleaks, the runner image's binary)",
+    "Start the test stores from their binaries beside the next step",
+    "The day Turbopack's cache is kept under",
+    "Restore what Turbopack compiled on our runners",
+}
 
 
 def resolve(value: object, **context) -> object:
@@ -1261,7 +1266,7 @@ def test_with_ci_runner_unset_every_job_runs_on_github_as_before(workflow):
         for service in (job.get("services") or {}).values():
             assert resolve(service["image"]) == "qdrant/qdrant:v1.19.2", name
         cluster_only = {step["name"] for step in job["steps"] if not _may_run(step, {})}
-        assert cluster_only <= {"Start Qdrant from its binary", "Secret scan (gitleaks, the runner image's binary)"}
+        assert cluster_only <= CLUSTER_ONLY_STEPS
     assert "pull_request_target" not in load(workflow)["on"]
 
 
@@ -1286,16 +1291,61 @@ def test_the_jobs_that_stay_on_github_are_the_ones_that_must():
 
     assert hosted == {
         "runners",
-        "files",
         "image",
         "image-push",
         "publish",
         "release-notes-publish",
         "infra-preview",
-        "chat-path",
         *GATE_JOBS,
     }
     assert load("sourcemaps.yml")["jobs"]["upload"]["runs-on"] == "ubuntu-latest"
+
+
+def test_on_the_cluster_the_file_tests_need_no_daemon():
+    files = JOBS["files"]
+
+    assert evaluate(files["env"]["FILES_TEST_STORES"], vars=CLUSTER) == "binaries"
+    assert evaluate(files["env"]["FILES_TEST_STORES"]) == ""
+
+
+def test_on_the_cluster_the_local_stack_builds_from_what_it_compiled_itself():
+    steps = JOBS["chat-path"]["steps"]
+    fetch = next(step for step in steps if "pull_turbopack_cache.sh" in step.get("run", ""))
+    restore = next(step for step in steps if step.get("id") == "turbopack")
+    save = next(step for step in steps if step.get("name") == "Keep what Turbopack compiled")
+
+    assert not _may_run(fetch, CLUSTER) and _may_run(fetch, {})
+    assert _may_run(restore, CLUSTER) and not _may_run(restore, {})
+    assert save["with"]["path"] == restore["with"]["path"] == "apps/workspace/.next/cache"
+
+    def saves(event: str, matched: str, variables: dict = CLUSTER) -> object:
+        restored = {"turbopack": {"outputs": {"cache-hit": "false", "cache-matched-key": matched}}}
+        context = {"vars": variables, "matrix": {"flags": "usual"}, "github": {"event_name": event}, "steps": restored}
+        return bool(evaluate(save["if"], **context))
+
+    assert saves("push", "an-older-day") and saves("pull_request", "")
+    assert not saves("pull_request", "an-older-day")
+    assert not saves("push", "", variables={})
+
+
+def test_the_file_service_binary_is_kept_apart_per_runner_image_and_by_what_it_is_built_from():
+    steps = JOBS["chat-path"]["steps"]
+    restore = next(step for step in steps if step.get("id") == "file-service")
+    save = next(step for step in steps if step.get("name") == "Keep the file service for the next run")
+    built = next(step for step in steps if step.get("uses") == "./.github/actions/setup-rust")
+
+    assert "vars.CI_RUNNER && 'cluster-'" in restore["with"]["key"]
+    assert "'!apps/files/**/tests/**'" in restore["with"]["key"]
+    assert built["if"] == "steps.file-service.outputs.cache-hit != 'true'"
+
+    def saves(event: str, variables: dict) -> object:
+        missed = {"file-service": {"outputs": {"cache-hit": "false"}}}
+        return evaluate(
+            save["if"], vars=variables, matrix={"flags": "usual"}, github={"event_name": event}, steps=missed
+        )
+
+    assert saves("push", {}) and not saves("pull_request", {})
+    assert saves("push", CLUSTER) and saves("pull_request", CLUSTER)
 
 
 def test_the_detector_sees_docker_inside_a_local_action():

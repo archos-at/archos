@@ -644,13 +644,35 @@ def test_an_eval_fixture_no_test_names_forces_the_full_suite(mod):
     assert mod.decide_python(changed, TESTS, recorded=True)[0] == "full"
 
 
-def test_a_lookup_failure_answers_no_database(mod):
+def test_a_lookup_failure_answers_no_database(mod, monkeypatch):
+    monkeypatch.delenv("CI_RUNNER", raising=False)
+
     def broken(_path):
         raise OSError("network")
 
     assert mod.recorded_database(broken) is False
     assert mod.recorded_database(lambda _path: {"actions_caches": []}) is False
     assert mod.recorded_database(lambda _path: {"actions_caches": [{"key": mod.CACHE_PREFIX + "x"}]}) is True
+
+
+def test_on_our_runners_the_database_in_the_cluster_cache_counts_as_recorded(mod, monkeypatch):
+    def unasked(_path):
+        raise AssertionError("GitHub's API does not list the cluster's cache")
+
+    monkeypatch.setenv("CI_RUNNER", "dev-cluster")
+    assert mod.recorded_database(unasked) is True
+
+    plan = yaml.safe_load((ROOT / mod.WORKFLOW).read_text(encoding="utf-8"))["jobs"]["changes"]
+    [step] = [step for step in plan["steps"] if step.get("id") == "pysel"]
+    assert step["env"]["CI_RUNNER"] == "${{ vars.CI_RUNNER }}"
+
+
+def test_a_selection_without_a_restored_database_deselects_no_test():
+    cmds = yaml.safe_load((ROOT / "taskfiles" / "backend.yml").read_text(encoding="utf-8"))["tasks"][
+        "be:test:affected"
+    ]["cmds"]
+
+    assert "--testmon-forceselect --testmon-nocollect" in cmds[0]
 
 
 def test_every_cached_test_database_is_keyed_by_how_it_was_recorded(mod):
