@@ -57,7 +57,6 @@ export async function missingFolderOf(session: AuthorizedSession, projectId: str
   return (await openRecipientsOf(organizationId, requestKey(projectId))).length > 0 ? 'asked' : 'may_ask'
 }
 
-/** Whether this person has a folder to ask for. */
 export async function folderRequestOf(session: AuthorizedSession, projectId: string): Promise<FolderRequest | null> {
   const missing = await missingFolderOf(session, projectId)
   return missing === null || missing === 'may_link' ? null : { asked: missing === 'asked' }
