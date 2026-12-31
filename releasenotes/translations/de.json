@@ -2552,6 +2552,10 @@
     "de": "Ein Zeitplan kann an mehreren Wochentagen laufen, etwa Montag, Mittwoch und Freitag, zu einer frei gewählten Uhrzeit."
   },
   {
+    "en": "A scheduled automation no longer goes missing when ARCHOS restarts at the moment it starts. It starts by itself about ten minutes later, and never twice.",
+    "de": "Eine geplante Automatisierung geht nicht mehr verloren, wenn ARCHOS genau zum Startzeitpunkt neu startet. Sie startet etwa zehn Minuten später automatisch und nie zweimal."
+  },
+  {
     "en": "A scheduled automation no longer starts while its previous run is still working. The skipped run is listed with the reason.",
     "de": "Eine geplante Automatisierung startet nicht mehr, solange ihr vorheriger Lauf noch ausgeführt wird. Der übersprungene Lauf wird mit dem Grund angeführt."
   },
