@@ -483,6 +483,10 @@ export function automationFetch(real: typeof window.fetch): typeof window.fetch 
     if (rest[0] === 'task-templates') {
       return json({ templates: templates.map((template) => ({ ...template, usedBy: usedBy(template.id) })) })
     }
+    if (rest[0] === 'runs' && rest[2] === 'cancel') {
+      runs = runs.map((run) => (run.id === rest[1] ? { ...run, status: 'interrupted', finishedAt: new Date().toISOString() } : run))
+      return json({ id: rest[1] })
+    }
     if (rest[0] === 'runs') {
       const taskId = url.searchParams.get('taskId')
       const rows = runs
@@ -578,7 +582,7 @@ export function automationFetch(real: typeof window.fetch): typeof window.fetch 
       }
       runs = [run, ...runs]
       setTimeout(() => {
-        runs = runs.map((row) => (row.id === run.id ? { ...row, status: 'succeeded', finishedAt: new Date().toISOString() } : row))
+        runs = runs.map((row) => (row.id === run.id && row.status === 'running' ? { ...row, status: 'succeeded', finishedAt: new Date().toISOString() } : row))
       }, 4000)
       tasks = tasks.map((row) => (row.id === task.id ? { ...row, lastRunAt: run.createdAt } : row))
       return json({ run }, 201)

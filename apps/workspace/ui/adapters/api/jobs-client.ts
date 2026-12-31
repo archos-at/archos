@@ -165,6 +165,12 @@ export const runJob = async (
   return parsed.run
 }
 
+export const stopRun = async (projectId: string, runId: string): Promise<void> => {
+  const response = await fetch(`${runsBase(projectId)}/${encodeURIComponent(runId)}/cancel`, { method: 'POST', headers: jsonHeaders })
+  const alreadyEnded = response.status === 409
+  if (!response.ok && !alreadyEnded) await throwJobApiError(response, 'Failed to stop the run')
+}
+
 export const listJobRuns = async (
   projectId: string,
   jobId: string,

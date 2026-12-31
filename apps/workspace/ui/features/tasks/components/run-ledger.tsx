@@ -17,7 +17,7 @@ import { formatAbsoluteTime, formatShortDay, localCalendarDay } from '@/lib/form
 import { isActiveTaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import type { GroundingSnapshot, GroundingSnapshotView, TaskGroundingView } from '@/lib/tasks/grounding'
 import { TASK_PAGE_MAX_LIMIT, type TaskRunView } from '@/lib/tasks/task-wire'
-import { listJobRuns } from '@/adapters/api/jobs-client'
+import { listJobRuns, stopRun } from '@/adapters/api/jobs-client'
 import { HiddenBasis } from './hidden-basis'
 import { chatlessRunProblem } from '../lib/run-problem'
 import { taskThreadHref } from '../lib/task-view'
@@ -54,14 +54,14 @@ interface RunLedgerProps {
   taskId: string
   refreshToken: number
   current: TaskGroundingView | null
-  canRepeat: boolean
+  canManage: boolean
   onRepeat: (run: TaskRunView) => void
   onLoaded?: (runs: TaskRunView[]) => void
   latestKnown: TaskRunView | null
   neverRan?: boolean
 }
 
-export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat, onRepeat, onLoaded, latestKnown, neverRan = false }: RunLedgerProps): JSX.Element {
+export function RunLedger({ projectId, taskId, refreshToken, current, canManage, onRepeat, onLoaded, latestKnown, neverRan = false }: RunLedgerProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const [page, setPage] = useState<LedgerPage | null>(null)
   const [failed, setFailed] = useState(false)
@@ -115,6 +115,22 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
     toast.error(t('runs.loadError'))
   }
 
+  const [stopping, setStopping] = useState<ReadonlySet<string>>(new Set())
+  const asked = useRef(new Set<string>())
+  const stop = async (run: TaskRunView) => {
+    if (asked.current.has(run.id)) return
+    asked.current.add(run.id)
+    setStopping(new Set(asked.current))
+    try {
+      await stopRun(projectId, run.id)
+      await load(true)
+    } catch {
+      asked.current.delete(run.id)
+      setStopping(new Set(asked.current))
+      toast.error(t('runs.stopError'))
+    }
+  }
+
   const frameRef = useRef<HTMLDivElement>(null)
   const stateKey = failed ? 'failed' : runs === null ? 'loading' : runs.length === 0 ? 'empty' : 'ready'
   useSwapFade(frameRef, stateKey)
@@ -161,8 +177,11 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
             run={run}
             change={changeSince(page.runs, index, page.olderUnread)}
             newer={newerSinceRun(current, run.grounding ?? null)}
-            canRepeat={canRepeat && run.grounding != null && !isActiveTaskRunStatus(run.status)}
+            canRepeat={canManage && run.grounding != null && !isActiveTaskRunStatus(run.status)}
             onRepeat={onRepeat}
+            canStop={canManage && isActiveTaskRunStatus(run.status)}
+            stopping={stopping.has(run.id)}
+            onStop={() => void stop(run)}
           />
         ))}
       </ul>
@@ -190,6 +209,9 @@ function RunRow({
   newer,
   canRepeat,
   onRepeat,
+  canStop,
+  stopping,
+  onStop,
 }: {
   ref?: Ref<HTMLLIElement>
   projectId: string
@@ -198,6 +220,9 @@ function RunRow({
   newer: NewerDocument[]
   canRepeat: boolean
   onRepeat: (run: TaskRunView) => void
+  canStop: boolean
+  stopping: boolean
+  onStop: () => void
 }): JSX.Element {
   const t = useTranslations(tasksCopy)
   const { locale } = useLocale()
@@ -281,6 +306,20 @@ function RunRow({
             data-testid="run-ledger-repeat"
           >
             <RotateCcw className="size-4" aria-hidden />
+          </Button>
+        )}
+        {canStop && (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="relative z-10 shrink-0"
+            loading={stopping}
+            aria-label={t('runs.stopLabel', { when })}
+            onClick={onStop}
+            data-testid="run-ledger-stop"
+          >
+            {t('runs.stop')}
           </Button>
         )}
         <span className="text-meta shrink-0" data-testid="run-ledger-verdict" data-outcome={outcome}>

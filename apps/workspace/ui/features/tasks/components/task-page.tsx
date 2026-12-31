@@ -121,7 +121,7 @@ export function TaskPage({
           taskId={task.id}
           refreshToken={refreshToken}
           current={task.grounding}
-          canRepeat={canManage}
+          canManage={canManage}
           onRepeat={repeat}
           onLoaded={onLedgerLoaded}
           latestKnown={lastProjectRun}
