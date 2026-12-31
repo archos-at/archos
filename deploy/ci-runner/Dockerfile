@@ -227,11 +227,11 @@ ENV ACTIONS_RUNNER_HOOK_JOB_STARTED=/opt/ci-hooks/job-started.sh
 # Every tool answers, as the runner's user, or the image is not built. On a tmpfs, so the
 # check leaves nothing in the image.
 USER runner
-RUN --mount=type=tmpfs,target=/tmp export HOME=/tmp LD_LIBRARY_PATH="$(echo /opt/hostedtoolcache/Python/*/x64/lib)" \
+RUN --mount=type=tmpfs,target=/tmp export LD_LIBRARY_PATH="$(echo /opt/hostedtoolcache/Python/*/x64/lib)" \
  && uv --version && task --version && bun --version && node --version \
  && redis-server --version && /opt/qdrant/*/qdrant --version && weed version && dragonfly --version \
  && otelcol-contrib --version && cargo-deny --version \
  && cargo --version && cargo clippy --version && rustfmt --version \
- && /usr/bin/google-chrome --headless=new --disable-gpu --dump-dom 'data:text/html,answered' >/tmp/dom \
+ && HOME=/tmp /usr/bin/google-chrome --headless=new --disable-gpu --dump-dom 'data:text/html,answered' >/tmp/dom \
  && grep -q answered /tmp/dom \
  && /opt/ci/venv/bin/python -c 'import fastapi, pydantic'
