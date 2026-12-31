@@ -3648,6 +3648,10 @@
     "de": "Eine Antwort im Chat eines Projekts oder eine daraus gewonnene Erkenntnis lässt sich einer Kollegin oder einem Kollegen als offener Punkt mit Fälligkeitsdatum übergeben. Der Punkt erscheint im Posteingang, unter den offenen Punkten und auf der Projektstartseite – samt Antwort und Quellen."
   },
   {
+    "en": "An answer is no longer marked as doubtful when the reason given for the doubt says that the statement is right, or when a quotation stands in the document word for word.",
+    "de": "Eine Antwort wird nicht mehr als zweifelhaft markiert, wenn der angegebene Zweifelgrund besagt, dass die Aussage richtig ist, oder wenn ein Zitat wortwörtlich im Dokument steht."
+  },
+  {
     "en": "An answer no longer carries \"Input\" and \"Result\" tags, and labels in an answer drop the icons that repeated them. The explanation under a looked-at passage is folded away and opens on click.",
     "de": "Eine Antwort enthält nicht mehr die Tags „Input“ und „Result“, und Labels in einer Antwort zeigen nicht mehr die Icons, die sie wiederholen. Die Erklärung unter einer angesehenen Textstelle ist eingeklappt und lässt sich per Klick öffnen."
   },
