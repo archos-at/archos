@@ -49,7 +49,6 @@ async def update_zones(
 async def update_named_rooms(
     instance: Instance, params: Mapping[str, Any], remaining: Callable[[], float]
 ) -> dict[str, Any]:
-    """Archicad's own command answers before it updates: this one answers once it did, with one result per room."""
     named = [one["elementId"]["guid"].upper() for one in params["zones"]]
     details = await read_details(instance, list(dict.fromkeys(named)))
     zones = {guid: one for guid, one in details.items() if exists(one) and one["type"] == "Zone"}
@@ -116,8 +115,7 @@ async def _updated(view: StoryView, zones: Zones, remaining: Callable[[], float]
 
 
 async def _left_after(instance: Instance, asked: Zones, seconds: float) -> tuple[bool, Zones]:
-    """Archicad works all of them out at once and then selects nothing: whichever shows first ends the wait. Gives
-    whether it did, and the ones that look as before."""
+    """Archicad works all of them out at once and then selects nothing: whichever shows first ends the wait."""
     ends = time.monotonic() + seconds
     while True:
         await asyncio.sleep(LOOK_SECONDS)
