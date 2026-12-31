@@ -13868,6 +13868,10 @@
     "de": "Sie können sich auf einer Seite als anwesend oder für eine Aufgabe eintragen. In Seitenlisten wird jetzt das Ende eines langen Namens angezeigt, sodass Meeting 7 und Meeting 8 leicht zu unterscheiden sind."
   },
   {
+    "en": "You can no longer invite the email address of a project to the office by mistake. ARCHOS says so and asks for the person's own address, so no sign-in code ends up in a project's mail.",
+    "de": "Sie können nicht mehr versehentlich die E-Mail-Adresse eines Projekts ins Büro einladen. ARCHOS weist Sie darauf hin und fragt nach der persönlichen E-Mail-Adresse der betreffenden Person, damit kein Login-Code im Projektpostfach landet."
+  },
+  {
     "en": "You can now also ask for what Archicad does with files: publish a publisher set, load favorites or a hotlink module, write an IFC file, or change a library part. The card names every file and library before you decide, says when a step cannot be taken back, and no file you already have is written over.",
     "de": "Sie können jetzt auch abfragen, was Archicad mit Dateien macht: ein Publisher-Set publizieren, Favoriten oder ein Hotlink-Modul laden, eine IFC-Datei schreiben oder ein Bibliothekselement ändern. Die Karte führt jede Datei und Bibliothek auf, bevor Sie entscheiden, weist darauf hin, wenn sich ein Schritt nicht rückgängig machen lässt, und keine bereits vorhandene Datei wird überschrieben."
   },
