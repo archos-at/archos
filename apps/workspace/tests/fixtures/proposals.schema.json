@@ -2323,6 +2323,10 @@
                 ]
               }
             },
+            "timeZone": {
+              "description": "For an automation: the time zone its schedule is in when it names none.",
+              "type": "string"
+            },
             "officeWide": {
               "description": "For an automation: whether this reader may offer it to the whole office.",
               "type": "boolean"
@@ -4205,6 +4209,10 @@
                       "revision"
                     ]
                   }
+                },
+                "timeZone": {
+                  "description": "For an automation: the time zone its schedule is in when it names none.",
+                  "type": "string"
                 },
                 "officeWide": {
                   "description": "For an automation: whether this reader may offer it to the whole office.",

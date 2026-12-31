@@ -30,6 +30,7 @@ vi.mock('@/lib/runs/service', () => ({
   createRunMessage: vi.fn(async (_conversationId: string, runId: string) => ({ id: `msg-${runId}` })),
 }))
 
+vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: vi.fn(async () => 'Europe/London') }))
 vi.mock('@/lib/projects/repository', () => ({
   findProjectInOrg: vi.fn(),
 }))
@@ -320,6 +321,19 @@ describe('createJob', () => {
     expect(insert.trigger).toBe('schedule')
     expect(insert.scheduleCron).toBe('0 8 * * 1')
     expect(insert.nextRunAt).toBeInstanceOf(Date)
+  })
+
+  it('puts a schedule that names no zone in the office’s, on a new task and on one that had none', async () => {
+    await createJob(session, PROJECT, { name: 'Wochencheck', prompt: 'Prüf das', scheduleCron: '0 8 * * 1' })
+    expect(repository.insertDefinition).toHaveBeenCalledWith(expect.objectContaining({ scheduleTimezone: 'Europe/London' }))
+
+    vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow({ scheduleTimezone: 'UTC' }))
+    await updateJob(session, PROJECT, DEFINITION, { scheduleCron: '0 8 * * 1' })
+    expect(repository.updateDefinition).toHaveBeenLastCalledWith(DEFINITION, 'org_1', expect.objectContaining({ scheduleTimezone: 'Europe/London' }))
+
+    vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow({ scheduleTimezone: 'Asia/Tokyo', scheduleCron: '0 6 * * 1', trigger: 'schedule' }))
+    await updateJob(session, PROJECT, DEFINITION, { scheduleCron: '0 8 * * 1' })
+    expect(repository.updateDefinition).toHaveBeenLastCalledWith(DEFINITION, 'org_1', expect.objectContaining({ scheduleTimezone: 'Asia/Tokyo' }))
   })
 
   it('makes a one-shot out of a due date, and asks for no extra permission', async () => {

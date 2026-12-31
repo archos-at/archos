@@ -78,6 +78,13 @@ afterEach(() => {
 })
 
 describe('an automation proposed in the chat', () => {
+  it('tells the time in the zone the schedule will run in when it names none, which is the office’s', async () => {
+    const weekly = { ...input, body: { ...input.body, scheduleCron: '0 7 * * 1' } }
+    serve(proposal({ timeZone: 'Asia/Tokyo', payload: { operation: 'task-create', input: weekly, summary: 'Offene Punkte' } }))
+    render(card)
+    await waitFor(() => expect(screen.getByTestId('task-proposal-start')).toHaveTextContent('Every Monday at 07:00 AM · Asia/Tokyo'))
+  })
+
   it('says what it does, what is missing and what was assumed', async () => {
     serve(proposal())
     render(card)

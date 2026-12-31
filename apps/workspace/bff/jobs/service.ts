@@ -12,6 +12,7 @@ import { readableBasis, sessionBasisReader } from '@/lib/tasks/basis-access'
 import { checkedGrounding, editedGrounding, taskViewFor, toTaskView } from './task-view'
 import { captureTemplateLink, planAfterPromptPatch, samePrompt, templatesFor, withFollowedPrompt } from '@/lib/task-templates/follow'
 import { currentBasis, pinnedBasis, runTitle, type PinnedBasis } from './run-basis'
+import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { parkedBecause, SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
 import type { PlanDocuments } from '@/lib/runs/plan-documents'
@@ -127,7 +128,7 @@ export async function createJob(
   const dueAt = input.dueAt ?? null
   await requireDefinitionAccess(session, projectId, scheduleCron !== null || input.brief?.scope === 'office')
 
-  const scheduleTimezone = input.scheduleTimezone ?? 'UTC'
+  const scheduleTimezone = input.scheduleTimezone ?? (await officeTimeZone(session.organizationId))
   const enabled = input.enabled ?? true
   const attached = await resolveAttachedSkill(input.skillName, session.organizationId, {
     userId: session.userId,
@@ -188,7 +189,9 @@ export async function updateJob(
   await requireDefinitionAccess(session, projectId, scheduleCron !== null || becomesTemplate)
   await requireMaySeeSubject(session, projectId, existing, 'Task not found.')
   if (patch.pinned !== undefined) await requireProjectAccess(session, projectId, 'project:skills:manage')
-  const schedule = await patchedSchedule(existing, patch, () => repository.ranWhenDelegated(jobId, session.organizationId))
+  const firstCron = Boolean(patch.scheduleCron) && !existing.scheduleCron
+  const scheduleTimezone = patch.scheduleTimezone ?? (firstCron ? await officeTimeZone(session.organizationId) : undefined)
+  const schedule = await patchedSchedule(existing, { ...patch, scheduleTimezone }, () => repository.ranWhenDelegated(jobId, session.organizationId))
 
   let plan = await planAfterPromptPatch(session.organizationId, existing.plan, patch)
   if (patch.skillName !== undefined || patch.dataSources !== undefined) {

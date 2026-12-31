@@ -153,7 +153,7 @@ export async function delegateTask(
   const requester = input.requester ?? { userId: session.userId, email: session.email }
   const title = engine.title(goal).slice(0, 200)
 
-  const scheduleTimezone = input.cadence ? (input.cadence.timezone ?? 'UTC') : await officeTimeZone(session.organizationId)
+  const scheduleTimezone = input.cadence?.timezone ?? (await officeTimeZone(session.organizationId))
   if (input.cadence) {
     validateCron(input.cadence.cron, scheduleTimezone, minIntervalMinutesFromEnv())
   }

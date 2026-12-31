@@ -449,7 +449,7 @@ describe('a cadence turns the delegation into a schedule', () => {
     expect(insertedDefinition).toMatchObject({
       trigger: 'schedule',
       scheduleCron: '0 8 * * 1',
-      scheduleTimezone: 'UTC',
+      scheduleTimezone: 'Europe/Vienna',
       dueAt: null,
     })
     expect(insertedDefinition.nextRunAt).toBeInstanceOf(Date)
