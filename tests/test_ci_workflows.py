@@ -657,20 +657,28 @@ def test_the_memory_job_runs_when_a_crate_it_is_built_from_changes():
 
 
 @pytest.mark.parametrize("name", ["files-lint", "files"])
-def test_the_files_jobs_save_their_crates_only_after_a_miss_on_a_push(name):
+def test_the_files_jobs_save_their_crates_after_a_miss_on_a_push_or_a_nightly_run(name):
     action = yaml.safe_load((ROOT / ".github" / "actions" / "setup-rust" / "action.yml").read_text(encoding="utf-8"))
     restore = next(step for step in action["runs"]["steps"] if step.get("id") == "crates")
     steps = JOBS[name]["steps"]
     save = next(step for step in steps if "actions/cache/save" in step.get("uses", ""))
 
-    saves = action["outputs"]["save"]["value"]
-    assert saves == "${{ github.event_name == 'push' && steps.crates.outputs.cache-hit != 'true' }}"
+    def saves(event: str, hit: str) -> object:
+        return evaluate(
+            action["outputs"]["save"]["value"],
+            github={"event_name": event},
+            steps={"crates": {"outputs": {"cache-hit": hit}}},
+        )
+
+    assert saves("push", "") and saves("schedule", "")
+    assert not saves("push", "true") and not saves("schedule", "true")
+    assert not saves("pull_request", "") and not saves("workflow_dispatch", "")
     assert save["if"] == "steps.rust.outputs.save == 'true'"
     assert save["with"]["path"] == restore["with"]["path"]
     assert "hashFiles('apps/files/Cargo.lock')" in restore["with"]["key"]
     older = restore["with"]["restore-keys"].removeprefix("${{").removesuffix("}}")
     assert "Cargo.lock" not in older
-    assert evaluate(older, github={"event_name": "push"}) == ""
+    assert evaluate(older, github={"event_name": "push"}) == evaluate(older, github={"event_name": "schedule"}) == ""
 
     clean = next(step for step in steps if step.get("run") == "task files:clean:own")
     assert clean["if"] == save["if"] and steps.index(clean) < steps.index(save)
