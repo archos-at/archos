@@ -38,15 +38,17 @@ async function isThere(session: AuthorizedSession, { server, folder }: Mounted):
   }
 }
 
-async function follow(session: AuthorizedSession, mounted: Mounted): Promise<boolean> {
+type Whereabouts = 'in_place' | 'followed' | 'missing'
+
+async function follow(session: AuthorizedSession, mounted: Mounted): Promise<Whereabouts> {
   const { server, folder, folderId } = mounted
-  if (await isThere(session, mounted)) return false
+  if (await isThere(session, mounted)) return 'in_place'
   const to = folderId === null ? null : await lyingAt(session, mounted)
   if (to === null) {
     if (await noteMissing(server, folder, new Date())) await tellOffice(server.organizationId)
-    return false
+    return 'missing'
   }
-  if (to === folder) return true
+  if (to === folder) return 'followed'
   const projects = await moveLinks(server, { from: folder, to, folderId })
   await tellOffice(server.organizationId)
   for (const projectId of projects) {
@@ -60,22 +62,22 @@ async function follow(session: AuthorizedSession, mounted: Mounted): Promise<boo
       metadata: { from: folder, folder: to },
     })
   }
-  return true
+  return 'followed'
 }
 
-const looking = new Map<string, Promise<boolean>>()
+const looking = new Map<string, Promise<Whereabouts>>()
 
-function followedOnce(session: AuthorizedSession, mounted: Mounted): Promise<boolean> {
+function followedOnce(session: AuthorizedSession, mounted: Mounted): Promise<Whereabouts> {
   const key = JSON.stringify([mounted.server.id, mounted.folder])
   const known = looking.get(key)
   if (known) return known
   const asked = follow(session, mounted).catch((error: unknown) => {
-    if (error instanceof ApiError) return false
+    if (error instanceof ApiError) return 'missing' as const
     throw error
   })
   looking.set(key, asked)
   const forget = (): void => void looking.delete(key)
-  asked.then((moved) => (moved ? forget() : setTimeout(forget, NOT_AGAIN_FOR_MS).unref()), forget)
+  asked.then((found) => (found === 'missing' ? setTimeout(forget, NOT_AGAIN_FOR_MS).unref() : forget()), forget)
   return asked
 }
 
@@ -89,7 +91,7 @@ export async function askIn<Tool extends FileServerTool>(session: AuthorizedSess
     if (missingSince !== null || id !== null) await noteThere(server, folder, id)
     return answered
   } catch (error) {
-    if (error instanceof NotFoundError && !signal?.aborted && (await followedOnce(session, mounted))) throw new FolderMoved()
+    if (error instanceof NotFoundError && !signal?.aborted && (await followedOnce(session, mounted)) === 'followed') throw new FolderMoved()
     throw error
   }
 }

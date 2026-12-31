@@ -2,11 +2,11 @@ import 'server-only'
 import { and, asc, eq, getTableColumns, gt, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbTransaction } from '@/lib/db/executor'
-import { fileServerCodes, fileServers, type FileServer } from '@/lib/db/schema/file-servers'
+import { fileServerCodes, fileServerLinks, fileServers, type FileServer } from '@/lib/db/schema/file-servers'
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
 import type { MintedToken } from '@/lib/selector-token/token'
 import { folded, freeName } from './mount'
-import { FILE_SERVER_LIMITS, type ConnectRequest, type SyncRequest } from './wire'
+import { FILE_SERVER_LIMITS, type ConnectRequest, type ReportedUpdate, type SyncRequest } from './wire'
 
 type Serving = Pick<FileServer, 'credentialSelector' | 'lastSeenAt'>
 
@@ -64,6 +64,15 @@ export async function isUsedCode(organizationId: string, codeHash: string): Prom
 
 const lockServers = (tx: DbTransaction, organizationId: string) => tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`file_servers:${organizationId}`}, 0))`)
 
+async function reviveEndedServerOfSameName(tx: DbTransaction, organizationId: string, { machine: machineId, name, platform }: ConnectRequest): Promise<void> {
+  const servers = await tx.select().from(fileServers).where(eq(fileServers.organizationId, organizationId))
+  if (servers.some((server) => server.machineId === machineId)) return
+  const ended = servers.find((server) => server.credentialSelector === null && server.platform === platform && folded(server.name) === folded(name))
+  if (!ended) return
+  await tx.update(fileServers).set({ machineId }).where(and(eq(fileServers.id, ended.id), eq(fileServers.organizationId, organizationId)))
+  await tx.update(fileServerLinks).set({ folderId: null }).where(and(eq(fileServerLinks.serverId, ended.id), eq(fileServerLinks.organizationId, organizationId)))
+}
+
 /** The code is used up and the server is there, or neither. Of two callers with one code, one finds it. */
 export async function exchangeCode(organizationId: string, codeHash: string, minted: MintedToken, arriving: ConnectRequest, now: Date): Promise<{ server: FileServer; byLink: boolean } | null> {
   return withTenant({ organizationId }, () =>
@@ -72,6 +81,7 @@ export async function exchangeCode(organizationId: string, codeHash: string, min
       const [code] = await tx.update(fileServerCodes).set({ usedAt: now }).where(openCode(organizationId, codeHash, now)).returning({ ...getTableColumns(fileServerCodes), byLink: isLink })
       if (!code) return null
       const { machine: machineId, name, platform, version, folders } = arriving
+      await reviveEndedServerOfSameName(tx, organizationId, arriving)
       const others = await tx.select({ name: fileServers.name }).from(fileServers).where(and(eq(fileServers.organizationId, organizationId), ne(fileServers.machineId, machineId)))
       const connection = {
         name: freeName(name, new Set(others.map((other) => folded(other.name)))),
@@ -123,7 +133,7 @@ export async function stillConnected(server: FileServer): Promise<boolean> {
   return rows.length > 0
 }
 
-export async function recordSync(server: FileServer, { version, folders, reading, update }: SyncRequest, now: Date): Promise<FileServer | null> {
+export async function recordSync(server: FileServer, { version, folders, reading }: SyncRequest, update: ReportedUpdate | null, now: Date): Promise<FileServer | null> {
   const [row] = await withTenant({ organizationId: server.organizationId }, () =>
     getDb().update(fileServers).set({ version, folders, reading, reportedUpdate: update, lastSeenAt: now }).where(thisConnection(server)).returning()
   )

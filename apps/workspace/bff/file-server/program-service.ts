@@ -26,6 +26,7 @@ import { callTopic, serverTopic, tellOffice, wake } from './live'
 import { currentOffer, offeredUpdate, openInstaller, withCodeInName } from './release'
 import { exchangeCode, findOpenCode, findServerBySelector, isConnected, isUsedCode, officeOfCode, officeOfSelector, recordSync, signOff, stillConnected } from './server-repository'
 import { outageOver, tellWhenReadThrough } from './standing-notices'
+import { saidOrByHand } from './server-update'
 import { LINK_USED, toolInputSchemas, toolResultSchemas, type CallResult, type ConnectRequest, type ConnectResponse, type FileServerInvitation, type OfficeResponse, type SyncRequest, type SyncResponse } from './wire'
 
 const FILE_TYPE = 'application/octet-stream'
@@ -146,13 +147,13 @@ async function tellWhatChanged(before: FileServer, after: FileServer, now: Date)
 const wireCall = ({ id, tool, arguments: asked, deadlineAt }: FileServerCall): SyncResponse['calls'][number] => ({ id, name: tool, arguments: asked, deadlineAt: deadlineAt.toISOString() })
 
 export async function sync(server: FileServer, report: SyncRequest, signal: AbortSignal, now = new Date()): Promise<SyncResponse> {
-  const current = await recordSync(server, report, now)
+  const update = await offeredUpdate(report.version)
+  const current = await recordSync(server, report, saidOrByHand(report.update, update), now)
   if (!current) throw notConnected()
   await tellWhatChanged(server, current, now)
   const lost = await settleLost(server, report.workingOn, now, lostCall)
   await forgetBlobs(server.organizationId, lost.leftFiles)
   await Promise.all(lost.failed.map((callId) => wake(callTopic(callId))))
-  const update = await offeredUpdate(report.version)
 
   const nextCalls = async (): Promise<{ claimed: FileServerCall[]; abandoned: string[] } | 'ended' | null> => {
     const abandoned = await abandonedAmong(server, report.workingOn)
