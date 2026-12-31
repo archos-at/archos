@@ -75,7 +75,6 @@ const pdf = (bytes: Uint8Array<ArrayBuffer>): Response => new Response(bytes, { 
 
 export const contentOnServer = (path: string): Response => pdf(asPdf(drawingOf(lastStep(path), true) ?? []))
 
-/** `updated`: the copy that had moved on was brought up to date, so it has two versions. */
 export function answerDocument(pathname: string, updated: boolean, versionId: string | null): Response | null {
   const [, id, about = ''] = /^\/api\/documents\/([^/]+)(?:\/(.+))?$/.exec(pathname) ?? []
   const file = FILES.find((one) => one.id === id)
