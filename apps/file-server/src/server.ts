@@ -56,7 +56,6 @@ export interface FileServer {
   callTool(name: ToolName | (string & {}), args: unknown, options?: CallOptions): Promise<Record<string, unknown>>
   /** As they were found last. Asking has them looked at again, and never waits for a disk. */
   folders(): Promise<FolderState[]>
-  /** The same without having them looked at again. */
   foldersAsFound(): FolderState[]
   reading(): ReadingState | null
   serveStdio(): Promise<void>

@@ -96,7 +96,6 @@ export interface Extraction {
 
 const isThere = (real: string): Promise<boolean> => stat(real).then(() => true, () => false)
 
-/** Null when the file cannot even be seen any more: its disk or its share is away, which says nothing about the file. */
 export async function extract({ real, identity, kind }: Extraction): Promise<ReadText | null> {
   const until = Date.now() + PATIENCE_MS
   let characters = 0

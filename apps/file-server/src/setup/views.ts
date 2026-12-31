@@ -149,7 +149,6 @@ export interface Doing {
   status: Status | null
   service: Service | null
   overdue: boolean
-  /** A folder on another device stays closed to the account the program runs under. */
   needsOther: boolean
 }
 

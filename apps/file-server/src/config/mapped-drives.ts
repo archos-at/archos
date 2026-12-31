@@ -4,9 +4,7 @@ import { win32 } from 'node:path'
 import { powershellCall } from './windows-system.ts'
 
 export interface MappedDrive {
-  /** `Z:` */
   letter: string
-  /** `\\NAS\Projekte` */
   address: string
 }
 

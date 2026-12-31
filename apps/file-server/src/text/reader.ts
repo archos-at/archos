@@ -157,7 +157,6 @@ export class TextReader {
     return reading
   }
 
-  /** Whether the disk or the share a folder lies on answers now. */
   async #answers(path: string): Promise<boolean> {
     try {
       const { unreachable } = await this.#look.run<State>('state', { shared: { name: path, path } }, { silentMs: ANSWERS_MS, group: deviceOf({ name: path, path }) })
@@ -196,7 +195,6 @@ export class TextReader {
     }
   }
 
-  /** False when the folder went away before all of it was read. */
   async #readWaiting({ path, packed, counts }: Waiting, until: number, signal: AbortSignal): Promise<boolean> {
     for (const files of packed) {
       for (const file of unpackLocated(files)) {
