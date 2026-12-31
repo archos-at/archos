@@ -392,6 +392,29 @@ async function mintRunMessage(
 
 const PROMPT_SEPARATOR = '\n\n'
 
+/** Null once waiting longer would run into the next turn, or was tried often enough. */
+export type WaitUntil = (retryAfterSeconds: number | null) => Date | null
+
+/** Nothing of the run exists yet, so the whole start can be tried again at `until`. */
+export class RunPostponedError extends Error {
+  constructor(
+    readonly until: Date,
+    options: ErrorOptions,
+  ) {
+    super('The run could not start yet and waits', options)
+    this.name = 'RunPostponedError'
+  }
+}
+
+async function beforeStart<T>(waitUntil: WaitUntil | undefined, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work()
+  } catch (cause) {
+    const until = waitUntil?.(null)
+    throw until ? new RunPostponedError(until, { cause }) : cause
+  }
+}
+
 /** Fired for the person the run belongs to: a schedule acts for nobody, and nobody may open or read a private chat. */
 export function fireJob(...firing: Parameters<typeof fireForRequester>): Promise<TaskRun> {
   const [{ organizationId, requesterUserId }] = firing
@@ -402,9 +425,9 @@ async function fireForRequester(
   stored: TaskDefinition,
   trigger: TaskRunTrigger,
   actor: string,
-  { pinned, dueAt }: { pinned?: PinnedBasis; dueAt?: Date } = {},
+  { pinned, dueAt, waitUntil }: { pinned?: PinnedBasis; dueAt?: Date; waitUntil?: WaitUntil } = {},
 ): Promise<TaskRun> {
-  const definition = await withFollowedPrompt(stored)
+  const definition = await beforeStart(waitUntil, () => withFollowedPrompt(stored))
   const { organizationId, projectId } = definition
   const runId = randomUUID()
   let basis: GroundingSnapshot | null = pinned?.snapshot ?? null
@@ -457,6 +480,10 @@ async function fireForRequester(
     })
   } catch (err) {
     await discardRunChat(runId, organizationId)
+    if ((err instanceof JobSubmitSkippedError || err instanceof JobSubmitError) && err.surelyNotStarted) {
+      const until = waitUntil?.(err.retryAfterSeconds)
+      if (until) throw new RunPostponedError(until, { cause: err })
+    }
     if (err instanceof JobSubmitSkippedError) {
       const detail =
         err.retryAfterSeconds != null
@@ -544,17 +571,49 @@ export async function requireFireableNow(definitionId: string, organizationId: s
   ])
 }
 
-export async function fireScheduledJob(
-  definition: TaskDefinition,
-  dueAt?: Date,
-): Promise<{
+export interface ScheduledFiring {
   fired: boolean
   jobId?: string
   reason?: 'disabled' | 'feature-disabled' | 'project-closed' | 'project-paused' | 'project-deleted' | 'previous-running' | 'skipped' | 'error'
-}> {
+}
+
+export async function fireScheduledJob(
+  definition: TaskDefinition,
+  { dueAt, waitUntil }: { dueAt?: Date; waitUntil?: WaitUntil } = {},
+): Promise<ScheduledFiring> {
   if (!definition.enabled) {
     return { fired: false, reason: 'disabled' }
   }
+  try {
+    const refused = await beforeStart(waitUntil, () => refusedBeforeStart(definition))
+    if (refused) return refused
+  } catch (err) {
+    if (err instanceof RunPostponedError) throw err
+    const error = err instanceof Error ? err.message : 'Unexpected error while preparing the run'
+    const missed = await recordRun(definition, 'schedule', 'scheduler', randomUUID(), { status: 'error', backendJobId: null, error, conversationId: null })
+    await announceScheduledRunNotStarted(missed)
+    return { fired: false, reason: 'error' }
+  }
+  const run = await fireJob(definition, 'schedule', 'scheduler', { dueAt, waitUntil })
+  if (isActiveTaskRunStatus(run.status)) {
+    captureServer({
+      event: 'job_run_started',
+      distinctId: null,
+      organizationId: definition.organizationId,
+      properties: {
+        job_id: definition.id,
+        run_id: run.id,
+        trigger: 'schedule',
+        output: 'chat',
+      },
+    })
+    return { fired: true, jobId: run.backendJobId ?? undefined }
+  }
+  await announceScheduledRunNotStarted(run)
+  return { fired: false, reason: run.status === 'skipped' ? 'skipped' : 'error' }
+}
+
+async function refusedBeforeStart(definition: TaskDefinition): Promise<ScheduledFiring | null> {
   const project = await findProjectInOrg(definition.projectId, definition.organizationId)
   const parked = parkedBecause(project)
   if (parked) {
@@ -588,21 +647,5 @@ export async function fireScheduledJob(
     })
     return { fired: false, reason: 'previous-running' }
   }
-  const run = await fireJob(definition, 'schedule', 'scheduler', { dueAt })
-  if (isActiveTaskRunStatus(run.status)) {
-    captureServer({
-      event: 'job_run_started',
-      distinctId: null,
-      organizationId: definition.organizationId,
-      properties: {
-        job_id: definition.id,
-        run_id: run.id,
-        trigger: 'schedule',
-        output: 'chat',
-      },
-    })
-    return { fired: true, jobId: run.backendJobId ?? undefined }
-  }
-  await announceScheduledRunNotStarted(run)
-  return { fired: false, reason: run.status === 'skipped' ? 'skipped' : 'error' }
+  return null
 }

@@ -43,6 +43,23 @@ export async function advanceDueDefinition(
   })
 }
 
+/** Null when it was paused, changed or taken meanwhile: then that holds, and nothing waits. */
+export async function postponeDefinition(taken: Pick<TaskDefinition, 'id' | 'organizationId' | 'nextRunAt'>, until: Date): Promise<TaskDefinition | null> {
+  const [row] = await getDb()
+    .update(taskDefinitions)
+    .set({ nextRunAt: until })
+    .where(
+      and(
+        eq(taskDefinitions.id, taken.id),
+        eq(taskDefinitions.organizationId, taken.organizationId),
+        eq(taskDefinitions.enabled, true),
+        taken.nextRunAt ? atInstant(taskDefinitions.nextRunAt, taken.nextRunAt) : isNull(taskDefinitions.nextRunAt),
+      ),
+    )
+    .returning()
+  return row ?? null
+}
+
 export async function setScheduledRunId(
   definitionId: string,
   organizationId: string,

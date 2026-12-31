@@ -154,6 +154,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { TaskDefinition, TaskRun } from '@/lib/db/schema/task-model'
 import type { SkillSnapshot } from '@/lib/skills/types'
 import {
+  RunPostponedError,
   createJob,
   deleteJob,
   fireJob,
@@ -895,6 +896,42 @@ describe('fireJob', () => {
 
     expect(run.status).toBe('error')
     expect(run.error).toBe('db gone')
+  })
+})
+
+describe('a scheduled run that cannot start yet', () => {
+  const until = new Date('2026-12-07T08:01:00.000Z')
+  const mayWait = { waitUntil: () => until }
+  const away = new JobSubmitError('no healthy upstream', 503, true)
+
+  it.each([
+    ['the queue is full', new JobSubmitSkippedError('cap', 30, true)],
+    ['nobody answered', away],
+  ])('waits without a trace while %s', async (_why, error) => {
+    vi.mocked(submitJob).mockRejectedValueOnce(error)
+
+    await expect(fireScheduledJob(definitionRow(), mayWait)).rejects.toMatchObject({ name: 'RunPostponedError', until })
+
+    expect(repository.insertRun).not.toHaveBeenCalled()
+  })
+
+  it('waits too when the project cannot be read, and says so once there is no waiting left', async () => {
+    vi.mocked(findProjectInOrg).mockRejectedValueOnce(new Error('connection terminated')).mockRejectedValueOnce(new Error('connection terminated'))
+
+    await expect(fireScheduledJob(definitionRow(), mayWait)).rejects.toBeInstanceOf(RunPostponedError)
+    expect(repository.insertRun).not.toHaveBeenCalled()
+
+    await expect(fireScheduledJob(definitionRow(), { waitUntil: () => null })).resolves.toEqual({ fired: false, reason: 'error' })
+    expect(vi.mocked(repository.insertRun).mock.calls.at(-1)?.[0]).toMatchObject({ status: 'error', error: 'connection terminated' })
+  })
+
+  it('never starts twice what may have arrived, and answers a person at once', async () => {
+    vi.mocked(submitJob).mockRejectedValueOnce(new JobSubmitError('reset', 503))
+    await expect(fireScheduledJob(definitionRow(), mayWait)).resolves.toMatchObject({ fired: false, reason: 'error' })
+
+    vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow())
+    vi.mocked(submitJob).mockRejectedValueOnce(away)
+    await expect(runJobNow(session, PROJECT, DEFINITION)).resolves.toMatchObject({ run: { status: 'error' } })
   })
 })
 
