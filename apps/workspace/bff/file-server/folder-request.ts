@@ -95,7 +95,7 @@ export async function askForFolder(session: AuthorizedSession, projectId: string
   const request = await folderRequestOf(session, projectId)
   if (!request) throw new ConflictError('There is nothing to ask for: the project has a folder, is closed, the office has no server, or you may link one yourself.', { reason: 'nothing_to_ask' })
   if (request.asked) return request
-  const { organizationId, userId } = session
+  const { userId } = session
   const recipients = await whoAnswers(session, projectId)
   if (recipients.length === 0) throw new ConflictError('No administrator of the office may open this project. One has to be added to it first.', { reason: 'nobody_to_ask' })
   const name = await nameOf(session, projectId)
