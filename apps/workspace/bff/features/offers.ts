@@ -11,6 +11,7 @@ export interface SettledAnswer {
   readonly kind?: AnswerKind
   readonly length: number
   readonly cards: ReadonlySet<AnswerCard['type']>
+  readonly ofAutomation: boolean
   /** Symbols counted on a page of a PDF: the surest sign that the page is a plan. */
   readonly countedOnPlan: boolean
   readonly cites: ReadonlySet<SourceKind>
@@ -51,7 +52,7 @@ export const OFFERS = [
     through: 'task-create',
     opens: 'ask',
     needs: ['project:skills:manage'],
-    fits: (answer) => answer.inProject && !showsAny(answer, 'task_created') && (answer.kind === 'work' || answer.cites.has('web')),
+    fits: (answer) => answer.inProject && !answer.ofAutomation && !showsAny(answer, 'task_created') && (answer.kind === 'work' || answer.cites.has('web')),
   },
   {
     feature: 'docs.annotations',

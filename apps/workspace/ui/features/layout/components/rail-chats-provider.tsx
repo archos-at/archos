@@ -76,6 +76,7 @@ export function RailChatsProvider({
   const listing = useChatStore((s) => s.serverSides[serverSideKey(mode, side)])
   const loadServerConversations = useChatStore((s) => s.loadServerConversations)
   const openId = useChatStore((s) => s.currentConversation?.id ?? null)
+  const runIsOpen = useChatStore((s) => Boolean(s.currentConversation?.startedByAgent))
   const selectConversation = useChatStore((s) => s.selectConversation)
   const setSessionsPanelOpen = useLayoutStore((s) => s.setSessionsPanelOpen)
   const updateConversationTitle = useChatStore((s) => s.updateConversationTitle)
@@ -183,7 +184,7 @@ export function RailChatsProvider({
         activity: row.activity,
         lastAt: new Date(row.date).toISOString(),
       })),
-      chatOpen: rows.some(isCurrent),
+      chatOpen: rows.some(isCurrent) || (!leaving && !held && runIsOpen && onChatPath(side)),
       openingPath: held?.path,
       allHref,
       onAllHref: pathname === allHref,
@@ -195,7 +196,7 @@ export function RailChatsProvider({
       callingOnOtherSide,
       loading,
     }
-  }, [leaving, held, rows, loading, allHref, pathname, onChatPath, openId, onOpen, onOpenAll, updateConversationTitle, onWarmOtherSide, callingOnOtherSide, t, tCollab])
+  }, [leaving, held, runIsOpen, side, rows, loading, allHref, pathname, onChatPath, openId, onOpen, onOpenAll, updateConversationTitle, onWarmOtherSide, callingOnOtherSide, t, tCollab])
 
   // Deferred, so a list that lands while the page is still hydrating does not throw its server HTML away; what a press changes shows at once.
   const pressed = [allHref, pathname, openId, held?.id, leaving].join('|')

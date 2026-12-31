@@ -75,7 +75,7 @@ describe('RunBlock — the stand', () => {
     ['waiting', setRunStatus(researching(), 'waiting', at(50)), 'Waiting for you'],
     ['done', finished('doc-1'), 'Done'],
     ['failed', failed(), 'Failed'],
-    ['cancelled', setRunStatus(researching(), 'cancelled', at(50)), 'Cancelled'],
+    ['cancelled', setRunStatus(researching(), 'cancelled', at(50)), 'Stopped'],
     ['interrupted', setRunStatus(finished('doc-1'), 'interrupted', at(100)), 'Interrupted'],
   ] as const)('%s: the spoken word, the glyph and the title', (status, ledger, word) => {
     render(<RunBlock ledger={ledger} title={TITLE} />)
@@ -276,7 +276,7 @@ describe('RunBlock — the line and the affordances', () => {
     expect(screen.getByTestId('run-review')).toHaveAttribute('data-decision', 'rejected')
   })
 
-  it('cancelled: stopped at your request, and what was done by then', () => {
+  it('cancelled: ended on request, and what was done by then', () => {
     render(
       <RunBlock
         ledger={setRunStatus(researching(), 'cancelled', at(50))}
@@ -284,7 +284,7 @@ describe('RunBlock — the line and the affordances', () => {
       />
     )
     expect(screen.getByTestId('run-status-line')).toHaveTextContent(
-      'Cancelled · stopped at your request'
+      'Stopped · ended on request'
     )
     expect(screen.getByTestId('run-completed-before')).toHaveTextContent('Done so far: Planning')
   })

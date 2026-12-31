@@ -314,11 +314,11 @@ export function TaskProposalReceipt({ proposalId, operation, input, title }: Ope
       headline={({ status }) => t(`proposal.${headline[status as keyof typeof headline] ?? 'failed'}`, { name })}
       decidedBody={({ status }) =>
         status === 'dismissed' && (taskHref ?? pageHref) ? (
-          <Button asChild size="sm" variant="secondary" className={cn(DECISION_BUTTON, 'mt-2 self-start')} data-attr="task-proposal-back">
+          <Button asChild size="sm" variant="secondary" className={cn(DECISION_BUTTON, 'my-2 self-start')} data-attr="task-proposal-back">
             <Link href={taskHref ?? pageHref ?? ''}>{t(taskHref ? 'proposal.openTask' : 'proposal.back')}</Link>
           </Button>
         ) : status === 'applied' && (runHref || taskHref) ? (
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="my-2 flex flex-wrap gap-2">
             {runHref && (
               <Button asChild size="sm" className={DECISION_BUTTON} data-attr="task-proposal-open-run">
                 <Link href={runHref}>{t('proposal.openRun')}</Link>
