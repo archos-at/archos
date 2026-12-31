@@ -655,7 +655,7 @@ export const collaboration = {
         body: 'Open it to see what went wrong.',
         variants: {
           not_started: { title: '“{subject}” did not start on schedule', body: 'Open it to see why. Until it works again, you get no further notice.' },
-          creator_left: { title: '“{subject}” no longer runs', body: 'The person who created this automation has left the office. Create it again under your name if the project still needs it, or delete it.' },
+          creator_left: { title: '“{subject}” no longer runs', body: 'Its creator has left the office. Create it again under your name if the project still needs it, or delete it.' },
         },
       },
       taskRunWaiting: {
