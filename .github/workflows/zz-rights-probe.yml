@@ -40,7 +40,7 @@ jobs:
           @('[Unicode]','Unicode=yes','[Version]','signature="$CHICAGO$"','Revision=1','[Privilege Rights]',$line) | Set-Content -Encoding Unicode "$w\next.inf"
           secedit /configure /db "$w\r.sdb" /cfg "$w\next.inf" /areas USER_RIGHTS | Out-Null
           Register-ScheduledTask zzt -Action (New-ScheduledTaskAction -Execute "$w\node.exe" -Argument "$w\t.js") -User zzacc -Password $password | Out-Null
-          Start-ScheduledTask zzt; Start-Sleep 8
+          Start-ScheduledTask zzt; foreach ($i in 1..45) { if (Test-Path "$w\out.txt") { break }; Start-Sleep 2 }; Start-Sleep 1
           (Get-ScheduledTaskInfo zzt).LastTaskResult
           Get-Content "$w\out.txt"
           exit 0
