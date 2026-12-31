@@ -167,6 +167,7 @@ describe('among the project’s files', () => {
 
   it.each([
     [{ connected: false, awaySince: '2026-12-20T08:15:00Z' }, 'Server not reachable just now'],
+    [{ connected: false, awaySince: '2026-12-20T08:15:00Z', signedOff: true }, 'Server disconnected'],
     [{ problem: 'unreachable' as const }, '2024_017 Lindengasse is not reachable at the moment.'],
     [{ problem: 'not_shared' as const }, 'no longer shared'],
   ])('says on the folder what keeps it away', (trouble, words) => {
@@ -469,7 +470,7 @@ describe('in a folder of the server', () => {
     const viewer = await screen.findByRole('dialog')
     await userEvent.click(within(viewer).getByRole('button', { name: 'Copy EP_Grundriss_EG_1-100_Index-C.pdf into the project' }))
     expect(api.fileIntoProject).toHaveBeenCalledWith(PROJECT, { paths: [EG], sameName: 'ask' })
-    expect(await within(viewer).findByTestId('server-viewer-in-project')).toHaveTextContent('In the project')
+    expect(await within(viewer).findByTestId('server-viewer-in-project')).toHaveTextContent('Copy in the project')
     expect(within(viewer).queryByTestId('server-viewer-keep')).toBeNull()
     expect(within(rowOf(EG)).getByTestId('server-file-in-project')).toHaveAttribute('href', expect.stringContaining('document-1'))
     expect(toast.success).toHaveBeenCalledWith('A copy of EP_Grundriss_EG_1-100_Index-C.pdf is now in the project.', expect.anything())
@@ -739,6 +740,14 @@ describe('in a folder of the server', () => {
     expect(away).toHaveTextContent(/your office administrators are told automatically\.\s*SRV-BUERO, last reachable .*20/)
     expect(screen.queryByTestId('server-entries')).toBeNull()
     expect(api.listServerFiles).not.toHaveBeenCalled()
+  })
+
+  it('promises no message about a server the office disconnected itself', async () => {
+    browse(AT, { folders: [linkedFolder({ connected: false, signedOff: true, awaySince: '2026-12-20T08:15:00Z' })] })
+    const away = await screen.findByTestId('server-away')
+    expect(away).toHaveTextContent('The office server is disconnected.')
+    expect(away).toHaveTextContent('once your office administrators connect it again')
+    expect(away).not.toHaveTextContent('automatically')
   })
 
   it.each([

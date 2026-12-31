@@ -1,0 +1,11 @@
+---
+# area: documents
+# date: 2026-12-31
+fixes:
+  - >
+    When your office has disconnected its office server, the project now says
+    so and who can connect it again. Before, it said that the files come back
+    by themselves.
+  - >
+    After a folder is copied from the office server, the question about a
+    similar file names both files.

@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { findServerFile, listServerFiles, type ServerEntry } from '@/adapters/api/file-server-client'
 import { Arrival } from '@/components/motion/height-arrival'
 import { ProjectSectionActions, ProjectSectionPlace } from '@/components/shell/project-section-frame'
+import { useSectionPlaceRoot } from '@/components/shell/section-place'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
@@ -22,6 +23,7 @@ import { documentFilesHref, locusOfAddress, TOOL_ROW_SEARCH_CLASS, usePhoneLayou
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
+import { navCopy } from '@/i18n/namespaces/nav'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { KEEP_RUN_MAX, type LinkedFolder } from '@/lib/file-server/wire'
 import { formatMomentNamingToday } from '@/lib/format'
@@ -76,10 +78,12 @@ interface OpenPlaceProps {
 
 function OpenPlace({ projectId, path, count, onOpen }: OpenPlaceProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
+  const nav = useTranslations(navCopy)
   const router = useRouter()
+  const root = useSectionPlaceRoot() ?? nav('sections.files')
   const place = useMemo(() => {
     const above = [
-      { id: 'files', label: t('place.files'), onSelect: () => router.push(filesHref(projectId)) },
+      { id: 'files', label: root, onSelect: () => router.push(filesHref(projectId)) },
       ...placesAbove(path).map((one) => ({ id: one, label: lastStep(one), onSelect: () => onOpen(one) })),
     ]
     const trail = (
@@ -102,7 +106,7 @@ function OpenPlace({ projectId, path, count, onOpen }: OpenPlaceProps): JSX.Elem
     )
     const nearest = above[above.length - 1]
     return { title: lastStep(path), trail, levels: above.toReversed(), up: { label: t('place.backTo', { name: nearest.label }), onSelect: nearest.onSelect } }
-  }, [t, router, projectId, path, onOpen])
+  }, [t, root, router, projectId, path, onOpen])
   return <ProjectSectionPlace {...place} count={count} />
 }
 
@@ -339,7 +343,7 @@ function Away({ link }: { link: LinkedFolder }): JSX.Element {
   const title = (): string => {
     if (link.problem === 'not_shared') return t('place.notShared', about)
     if (link.problem) return t('place.awayFolder', about)
-    return t('place.away')
+    return t(link.signedOff ? 'place.signedOff' : 'place.away')
   }
   return (
     <Alert role="status" className="max-w-2xl" data-testid="server-away">
@@ -347,8 +351,8 @@ function Away({ link }: { link: LinkedFolder }): JSX.Element {
       <AlertTitle>{title()}</AlertTitle>
       <AlertDescription>
         <p className="text-pretty">
-          {t(link.problem === 'not_shared' ? 'place.notSharedHint' : 'place.awayHint')}
-          {link.awaySince && ` ${t('place.awayCall')}`}
+          {link.signedOff ? t('place.signedOffHint') : t(link.problem === 'not_shared' ? 'place.notSharedHint' : 'place.awayHint')}
+          {link.awaySince && !link.signedOff && ` ${t('place.awayCall')}`}
         </p>
         {link.awaySince && <p className="tabular-nums">{t('place.awayFacts', { ...about, since: formatMomentNamingToday(link.awaySince, locale) })}</p>}
       </AlertDescription>

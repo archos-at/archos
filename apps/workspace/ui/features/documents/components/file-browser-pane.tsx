@@ -441,7 +441,7 @@ function FileBrowserLevel({
           title={t('browser.searchTitle', { query: query.trim() })}
           trail={<span className="min-w-0 truncate">{searchFolderId && place ? place.of(searchFolderId) : nav('sections.files')}</span>}
           up={searchUp}
-          count={paging?.hasMore || hits.keys.length === 0 ? undefined : t('browser.searchCount', { count: hits.keys.length })}
+          count={paging?.hasMore || hits.keys.length === 0 || (beside && searchFolderId === null) ? undefined : t('browser.searchCount', { count: hits.keys.length })}
         />
       )}
       {/* What the agent knows about the level's whole subtree. Hidden while a

@@ -262,6 +262,7 @@ export interface LinkedFolder {
   serverName: string
   connected: boolean
   awaySince: string | null
+  signedOff: boolean
   problem: FolderProblem | null
   saves: boolean
   linkedAt: string

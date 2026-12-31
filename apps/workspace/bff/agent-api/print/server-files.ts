@@ -70,7 +70,7 @@ function shownOf(body: Row, shown: number, one: string, many: string): string {
 }
 
 function mountLine(row: Row): string {
-  const reach = row.connected === false ? `not reachable${isEmpty(row.awaySince) ? '' : ` since ${String(day(row.awaySince))}`}` : isEmpty(row.problem) ? 'reachable' : 'reachable, but this folder cannot be opened'
+  const reach = row.connected === false ? `${row.signedOff === true ? 'disconnected by the office, not reachable' : 'not reachable'}${isEmpty(row.awaySince) ? '' : ` since ${String(day(row.awaySince))}`}` : isEmpty(row.problem) ? 'reachable' : 'reachable, but this folder cannot be opened'
   return said([pathOf(row), isEmpty(row.serverName) ? null : quotedWord(String(row.serverName)), reach])
 }
 
