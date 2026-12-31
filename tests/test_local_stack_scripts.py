@@ -671,6 +671,28 @@ def test_a_running_process_restarts_when_its_code_or_settings_changed(tmp_path):
     assert result.stdout.split() == ["kept", "restarted", "stopped"], result.stderr
 
 
+@pytest.mark.parametrize("serves_grpc", [True, False])
+def test_the_file_service_is_not_started_on_a_qdrant_that_serves_no_grpc(tmp_path, serves_grpc):
+    with socket.socket() as grpc:
+        grpc.bind(("127.0.0.1", 0))
+        if serves_grpc:
+            grpc.listen()
+        script = f"""
+          . "{STACK / "stores.sh"}"
+          wait_http() {{ :; }}; stop() {{ echo "stopped $1"; }}
+          LOCAL_STACK_QDRANT_PORT=1 LOCAL_STACK_QDRANT_GRPC_PORT={grpc.getsockname()[1]}
+          vector_store_answers; echo answers
+        """
+        result = _processes(tmp_path, script)
+    assert result.stdout.splitlines() == (["answers"] if serves_grpc else ["stopped qdrant"]), result.stderr
+    assert (result.returncode == 0) == serves_grpc
+
+
+def test_no_outgoing_connection_gets_the_grpc_port_of_qdrant(tmp_path):
+    port = int(_defaults('echo "$LOCAL_STACK_QDRANT_GRPC_PORT"', LOCAL_STACK_DIR=str(tmp_path)))
+    assert port < 32768, "Linux gives outgoing connections 32768 to 60999, and Qdrant only logs that it lost the port"
+
+
 @needs_node
 def test_the_stand_in_file_service_links_to_a_file_it_keeps(tmp_path):
     keys = _defaults(
