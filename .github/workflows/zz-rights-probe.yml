@@ -1,0 +1,40 @@
+name: ZZ rights probe
+on:
+  push:
+    branches: [claude/project-thread-tol2n1]
+    paths: [.github/workflows/zz-rights-probe.yml]
+permissions: { contents: read, actions: read }
+env: { NODE_VERSION: "24.24.0" }
+jobs:
+  rights:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    defaults: { run: { working-directory: apps/file-server, shell: powershell } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: "${{ env.NODE_VERSION }}" }
+      - uses: ./.github/actions/setup-bun
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: { name: test-releases-windows-x64, path: apps/file-server/dist/test-releases, run-id: "53041922984", github-token: "${{ github.token }}" }
+      - run: |
+          $password = 'Aa1!' + [guid]::NewGuid().ToString('N')
+          Write-Host "::add-mask::$password"
+          New-LocalUser -Name file-server-share -Password (ConvertTo-SecureString $password -AsPlainText -Force) -PasswordNeverExpires | Out-Null
+          $env:FILE_SERVER_TEST_PASSWORD = $password
+          $watch = Start-Job {
+            $data = 'C:\Program Files\ARCHOS\File Server\data'
+            while ($true) {
+              '#### ' + (Get-Date).ToUniversalTime().ToString('o')
+              Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'supervise|run"?$|file-server' -and $_.Name -notmatch 'powershell' } | ForEach-Object { '{0} {1} parent {2} {3} {4}' -f $_.ProcessId, $_.Name, $_.ParentProcessId, (Invoke-CimMethod $_ GetOwner).User, $_.CommandLine }
+              Get-ScheduledTask | Where-Object TaskPath -eq '\' | ForEach-Object { $i = $_ | Get-ScheduledTaskInfo; '{0} {1} {2} last {3}' -f $_.TaskName, $_.State, $_.Principal.UserId, $i.LastTaskResult }
+              if (Test-Path $data) { icacls $data /T /C 2>&1; Get-Content "$data\status.json" -ErrorAction SilentlyContinue | Select-String 'pid|"at"|state' }
+              Start-Sleep 12
+            }
+          }
+          node tests/e2e/share.ts --releases dist/test-releases --account file-server-share
+          Receive-Job $watch
+          Stop-Job $watch
+          exit 0
