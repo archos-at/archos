@@ -151,7 +151,6 @@ def _dependents(results: Iterable[dict]) -> list[str]:
 
 
 def _lost_labels(results: Iterable[dict]) -> Iterator[str]:
-    """A label goes with the element a Recreate command deletes; a dimension may lose only one of its points."""
     for response in results:
         for recreated in response.get("results", []):
             for one in recreated.get("notCarriedOver", []):

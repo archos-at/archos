@@ -58,7 +58,6 @@ class Command:
         return self.needs_tapir is None and self.since <= version <= self.until
 
     def under(self, tapir: str) -> "Command":
-        """The command as an installed Tapir has it."""
         found = self
         for version, was in self.before_tapir.items():
             if _numbers(tapir) >= _numbers(version):
@@ -144,7 +143,6 @@ def _command(name: str, fields: dict) -> Command:
 
 @cache
 def policy_under(tapir: str | None) -> Policy:
-    """The policy for the Tapir that is installed in an Archicad."""
     policy = command_policy()
     if tapir is None:
         return policy

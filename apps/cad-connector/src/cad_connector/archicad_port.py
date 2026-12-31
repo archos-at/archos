@@ -270,7 +270,6 @@ class ArchicadPort:
 
 
 async def _kept(server: OfficialServer, command: str, told: Mapping[str, Any]) -> dict:
-    """An answer whose lists do not match what was asked is kept back by the server, and is read here as it is."""
     if told["deliveryReason"] == TOO_LONG:
         raise CallFailed("invalid", f"The answer of {command} is too long. Ask for less.")
     asked: dict[str, Any] = {"resultHandle": told["resultHandle"], "maxEntries": ENTRIES_READ}
