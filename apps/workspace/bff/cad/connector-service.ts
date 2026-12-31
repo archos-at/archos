@@ -12,7 +12,7 @@ import { selectorOf } from '@/lib/selector-token/token'
 import { modelSharingOn } from '@/lib/organizations/model-sharing'
 import { stageFile } from '@/lib/storage/admission'
 import { attachFile, changesOfPurpose, claimNextCall, failForgottenCalls, findCall, finishCall, returnUndelivered } from './call-repository'
-import { inputItReads } from './connector-accepts'
+import { inputItReads, takesToldTo } from './connector-accepts'
 import { noteCallFinished, noteConnected, noteSync } from './computer-journey'
 import { sendsNewStates } from './copy-rule'
 import { cadTokens } from './credential'
@@ -105,6 +105,7 @@ export interface SyncAnswer {
   bindings: CadBinding[]
   /** Only to a connector that accepts it, and only with something to say. */
   update?: CadUpdateAnswer
+  takes?: readonly string[]
 }
 
 export async function sync(device: CadDevice, report: CadSyncRequest, signal: AbortSignal, now = new Date()): Promise<SyncAnswer> {
@@ -119,7 +120,7 @@ export async function sync(device: CadDevice, report: CadSyncRequest, signal: Ab
   }
   if (changes.selection) await tellPerson(owner, { kind: 'cad.selection' })
   if (changes.model) await tellPerson(owner, { kind: 'cad.model' })
-  const answered = { bindings: await linkedModels(owner, report.instances.map((instance) => instance.projectKey)), ...(updating.answer ? { update: updating.answer } : {}) }
+  const answered = { bindings: await linkedModels(owner, report.instances.map((instance) => instance.projectKey)), ...(updating.answer ? { update: updating.answer } : {}), ...takesToldTo(report.accepts) }
   if (report.busy) return { call: null, ...answered }
 
   const lost = await failForgottenCalls(device, report.workingOn, new Date(now.getTime() - DELIVERY_GRACE_MS), now)

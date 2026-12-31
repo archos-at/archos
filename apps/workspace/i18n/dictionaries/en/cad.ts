@@ -156,6 +156,7 @@ export const cad = {
     touches: {
       reads: 'Reads:',
       writes: 'Writes a new file to:',
+      replaces: 'Replaces this file if it is already there:',
       stores: 'Puts into the project:',
       removes: 'Deletes from the project:',
       unloads: 'Takes off the library list:',
@@ -605,7 +606,7 @@ export const cad = {
           label: 'What',
           text: 'The whole 3D model in the open exchange format IFC: building elements, rooms and objects with their shape, materials and properties. Elements on hidden layers are sent along and kept, but they are not in the file.',
         },
-        not: { label: 'What not', text: 'The Archicad file itself (.pln) never leaves the computer. Drawings, layouts, texts and dimension lines do not go either. The copy also lacks the nominal sizes and opening direction of doors and windows, gross areas and volumes, the settings of library parts, classifications and the georeference.' },
+        not: { label: 'What not', text: 'The Archicad file itself (.pln) never leaves the computer. Drawings, layouts, texts and dimension lines do not go either. The copy also lacks the nominal sizes and opening direction of doors and windows, gross areas and volumes, the settings of library parts and the georeference.' },
         when: { label: 'When', text: '{rule} New versions go while it is open: when it is opened, saved or closed, right after a change by {productName} and two minutes after the last change of your own. What has not changed is not sent again.' },
         where: { label: 'Where it is', text: 'Among the files of the project in {productName}, as one single file with its versions, kept in {place}.' },
         who: { label: 'Who sees it', text: 'Everyone who may open this file in the project. Someone without access to the project, such as your client, does not see the model, not even through a link.' },

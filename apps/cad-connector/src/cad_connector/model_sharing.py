@@ -16,7 +16,7 @@ from cad_connector.machine_files import place_of
 from cad_connector.model_copy import Moment
 from cad_connector.model_frame import read_frame, read_surfaces
 from cad_connector.state_wire import HASHES_PER_REQUEST, ModelState, Pieces, PiecesWanted, hash_of
-from cad_connector.wire import CallFailed
+from cad_connector.wire import TAKES_CLASSIFICATIONS, CallFailed
 from cad_connector.workspace import Rejected, Unauthorized, Unreachable, backoff_seconds
 
 if TYPE_CHECKING:
@@ -56,6 +56,7 @@ class Outbox:
 class Following:
     instance: Instance
     project_key: str
+    takes: frozenset[str]
     outbox: Outbox = field(default_factory=Outbox)
     framed: int | None = None
     look_again_unprompted_at: float | None = None
@@ -79,7 +80,7 @@ class ModelSharing:
                 if name not in shared:
                     await self._leave(self.followed.pop(name))
             for name, instance in shared.items():
-                one = self.followed.setdefault(name, Following(instance, instance.project_key))
+                one = self.followed.setdefault(name, Following(instance, instance.project_key, self.session.takes))
                 instance.follow()
                 if one.next_at is None or time.monotonic() >= one.next_at:
                     await self._look_after(one)
@@ -127,6 +128,8 @@ class ModelSharing:
     async def _step(self, one: Following) -> None:
         instance, copy = one.instance, one.instance.copy
         archicad = instance.archicad
+        if one.takes != self.session.takes:
+            self._start_over_for_another_workspace(one)
         if one.outbox.is_full:
             await self._send_pieces(one)
         if copy is None or not instance.revision_known or self.session.busy or archicad.answering or archicad.waiting:
@@ -146,6 +149,11 @@ class ModelSharing:
             if moment := copy.moment(time.monotonic()):
                 await self._tell(one, moment)
 
+    def _start_over_for_another_workspace(self, one: Following) -> None:
+        one.takes, one.outbox.pieces = self.session.takes, {}
+        if one.instance.copy is not None:
+            one.instance.copy.start_over()
+
     async def _read_slice(self, one: Following) -> None:
         instance, copy = one.instance, one.instance.copy
         kind = copy.next_kind
@@ -154,7 +162,7 @@ class ModelSharing:
         instance.archicad.longest_answer = 0.0
         rows = await read_rows(instance, guids)
         there = [row for row in rows if row.type in (*BUILT, *FURNISHED)]
-        pieces = await read_pieces(instance, there) if there else []
+        pieces = await read_pieces(instance, there, classified=TAKES_CLASSIFICATIONS in one.takes) if there else []
         await instance.confirm_project()
         one.at_once[kind] = _next_slice(size, instance.archicad.longest_answer)
         copy.remove(copy.being_read - {row.guid for row in there}, copy.changed_at)

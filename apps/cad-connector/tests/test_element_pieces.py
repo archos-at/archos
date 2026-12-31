@@ -53,6 +53,15 @@ def test_the_same_wall_read_again_has_the_same_hash_though_the_kernel_numbers_it
         assert content_hash(piece_of(wall(), facts(geometry=again))) == first
 
 
+def test_a_piece_says_whether_its_classifications_were_read():
+    places = [{"system": one, "edition": "", "code": "1", "name": ""} for one in ("B", "A")]
+    assert "classifications" not in piece_of(wall(), facts())
+    assert piece_of(wall(), facts(), (), [])["classifications"] == []
+    assert content_hash(piece_of(wall(), facts(), (), places)) == content_hash(
+        piece_of(wall(), facts(), (), places[::-1])
+    )
+
+
 def test_a_wall_moved_by_a_millimetre_is_another_piece():
     moved = body([(x + 0.001, y, z) for x, y, z in CORNERS])
     assert content_hash(piece_of(wall(), facts(geometry=moved))) != content_hash(piece_of(wall(), facts()))

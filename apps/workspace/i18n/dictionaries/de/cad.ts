@@ -165,6 +165,7 @@ export const cad: typeof en.cad = {
     touches: {
       reads: 'Liest:',
       writes: 'Schreibt eine neue Datei nach:',
+      replaces: 'Ersetzt diese Datei, falls es sie schon gibt:',
       stores: 'Legt im Projekt ab:',
       removes: 'Löscht aus dem Projekt:',
       unloads: 'Nimmt aus der Bibliotheksliste:',
@@ -622,7 +623,7 @@ export const cad: typeof en.cad = {
           label: 'Was',
           text: 'Das ganze 3D-Modell im offenen Austauschformat IFC: Bauteile, Räume und Objekte mit Form, Materialien und Eigenschaften. Elemente auf ausgeblendeten Ebenen werden mitgeschickt und gespeichert, stehen aber nicht in der Datei.',
         },
-        not: { label: 'Was nicht', text: 'Die Archicad-Datei selbst (.pln) verlässt den Rechner nie. Auch Pläne, Layouts, Texte und Bemaßungen kommen nicht mit. In der Kopie fehlen außerdem Nennmaße und Aufschlagrichtung von Türen und Fenstern, Bruttoflächen und Bruttovolumen, Einstellungen von Bibliothekselementen, Klassifikationen und die Georeferenz.' },
+        not: { label: 'Was nicht', text: 'Die Archicad-Datei selbst (.pln) verlässt den Rechner nie. Auch Pläne, Layouts, Texte und Bemaßungen kommen nicht mit. In der Kopie fehlen außerdem Nennmaße und Aufschlagrichtung von Türen und Fenstern, Bruttoflächen und Bruttovolumen, Einstellungen von Bibliothekselementen und die Georeferenz.' },
         when: { label: 'Wann', text: '{rule} Neue Fassungen kommen, solange es offen ist: beim Öffnen, Sichern und Schließen, gleich nach einer Änderung durch {productName} und zwei Minuten nach der letzten eigenen Änderung. Was sich nicht geändert hat, kommt nicht noch einmal.' },
         where: { label: 'Wo es liegt', text: 'Bei den Dateien des Projekts in {productName}, als eine einzige Datei mit ihren Fassungen, gespeichert in {place}.' },
         who: { label: 'Wer es sieht', text: 'Alle, die diese Datei im Projekt öffnen dürfen. Wer keinen Zugang zum Projekt hat, etwa Ihr Auftraggeber, sieht das Modell nicht, auch nicht über einen Link.' },

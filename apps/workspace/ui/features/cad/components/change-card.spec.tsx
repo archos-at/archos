@@ -61,6 +61,14 @@ describe('the card of a change', () => {
     expect(reached.getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual([...paths, set])
   })
 
+  it('says of a file that is there that it is replaced, and not that a new one is written', () => {
+    const file = 'C:\\Austausch\\Lindengasse 12.ifc'
+    const unrehearsed = [{ step: 0, command: 'any', note: 'Der Stand für die Statik.', reason: '', touches: [{ does: 'replaces' as const, what: file }] }]
+    draw(<ChangeBody change={change('previewed', { id: 'replacing', changes: UNREHEARSED_ROWS.slice(-1), rehearsed: false, unrehearsed, takeBack: 'not', stays: ['Die Datei'] })} />)
+    expect(screen.getByTestId('cad-reached').textContent).toBe(`Ersetzt diese Datei, falls es sie schon gibt:${file}`)
+    expect(screen.getByTestId('cad-stays').textContent).toBe('Lässt sich danach nicht zurücknehmen.')
+  })
+
   it('names what taking it back leaves behind, before the person decides and after it was taken back', () => {
     const [folder] = UNREHEARSED_STEPS.slice(-1).map(({ note }) => note)
     const told = (status: 'previewed' | 'applied', over: Partial<ChangeOnCard>) => {

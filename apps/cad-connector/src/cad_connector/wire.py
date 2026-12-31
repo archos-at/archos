@@ -9,12 +9,13 @@ WAIT_SECONDS = 25
 RESULT_BYTES = 2_000_000
 ROWS = 500
 STEPS = 25
-PROPERTY_VALUES = 500
+PROPERTY_VALUES = 2000
 SELECTION_GUIDS = 50
 CHANGE_ROWS = 5000
 MESSAGE_CHARACTERS = 2000
 ACCEPTED_INPUT_FIELDS = ("show.bringsIntoView",)
-ACCEPTED_ANSWER_FIELDS = ("update",)
+ACCEPTED_ANSWER_FIELDS = ("update", "takes")
+TAKES_CLASSIFICATIONS = "piece.classifications"
 MOST_OUTCOMES_A_SYNC = 20
 UPDATE_REASON = r"^[a-z][a-z0-9_]{0,39}$"
 
@@ -64,7 +65,7 @@ REPORT_FAILURES = 20
 Moment = Annotated[str, StringConstraints(pattern=r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$")]
 Extent = Literal["whole", "partly", "not"]
 ValueStatus = Literal["own", "default", "calculated"]
-Reach = Literal["reads", "writes", "stores", "removes", "unloads", "changes", "publishes"]
+Reach = Literal["reads", "writes", "replaces", "stores", "removes", "unloads", "changes", "publishes"]
 Operator = Literal["eq", "ne", "lt", "lte", "gt", "gte", "contains", "empty", "notEmpty"]
 Direction = Literal["clockwise", "counterclockwise"]
 Guid = Annotated[str, StringConstraints(to_upper=True, pattern=r"^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")]
@@ -218,6 +219,7 @@ class SyncResponse(Answer):
     call: Call | None = None
     bindings: list[Binding] = []
     update: Update | None = None
+    takes: list[str] = []
 
 
 class CallError(Wire):

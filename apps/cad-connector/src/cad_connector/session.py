@@ -44,6 +44,7 @@ class Session:
     tell: Callable[[Status], None]
     status: Status = Status("starting")
     bindings: tuple[Binding, ...] = ()
+    takes: frozenset[str] = frozenset()
     calls: asyncio.Queue[tuple[Synced, Credential]] = field(default_factory=asyncio.Queue)
     open_calls: int = 0
     unanswered: set[str] = field(default_factory=set)
@@ -189,6 +190,7 @@ class Session:
 
     def _connected(self, synced: Synced, credential: Credential) -> None:
         self.bindings, self.token = tuple(synced.response.bindings), credential.token
+        self.takes = frozenset(synced.response.takes)
         self._show(self._status("connected", credential))
 
     async def _take(self, synced: Synced | None, credential: Credential) -> None:
