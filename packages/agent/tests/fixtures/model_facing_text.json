@@ -10788,12 +10788,23 @@
                   "description": "The statement as the answer words it, shortened to one line.",
                   "title": "Statement",
                   "type": "string"
+                },
+                "verdict": {
+                  "description": "covered: what was read bears the statement out. workspace_state: turn_context itself states it about the workspace, such as which server folders are linked. not_covered: something it depends on was not read, and not_read names it.",
+                  "enum": [
+                    "covered",
+                    "workspace_state",
+                    "not_covered"
+                  ],
+                  "title": "Verdict",
+                  "type": "string"
                 }
               },
               "required": [
                 "statement",
                 "read_in",
-                "not_read"
+                "not_read",
+                "verdict"
               ],
               "title": "_Absence",
               "type": "object"

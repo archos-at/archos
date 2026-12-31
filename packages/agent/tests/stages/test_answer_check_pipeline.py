@@ -210,6 +210,22 @@ async def test_the_quote_check_tells_the_check_which_quotation_held():
     assert not any("zwei Fenster" in quote for quote in evidence.quotes_found)
 
 
+async def test_a_quotation_that_holds_far_from_its_marker_is_never_called_missing():
+    registry = SourceRegistry()
+    registry.add(_oib_passage())
+    prose = (
+        "Es heißt: „Die lichte Raumhöhe von Aufenthaltsräumen muss mindestens 2,50 m betragen“. "
+        "Das gilt im ganzen Haus. So steht es im Punkt zur Raumhöhe [1]."
+        "\n\n**Quellen:**\n- [1] oib-rl_3.pdf, p.7"
+    )
+    messages = [HumanMessage("Raumhöhe?"), AIMessage(ANSWER_ENVELOPE.format(prose=prose))]
+
+    evidence = await _evidence(messages, registry)
+
+    assert not evidence.quotes_not_found
+    assert any("2,50 m betragen" in quote for quote in evidence.quotes_found)
+
+
 async def test_a_quote_no_passage_holds_caps_a_high_check_at_medium():
     registry = SourceRegistry()
     registry.add(_oib_passage())

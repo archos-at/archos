@@ -11,6 +11,7 @@ from langchain_core.messages import ToolMessage
 from agent.citations.entries import SourceEntry
 from agent.citations.entries import is_look_place
 from agent.citations.quote_matching import MIN_QUOTE_LEN
+from agent.citations.quote_matching import QUOTE_MATCH_THRESHOLD
 from agent.citations.quote_matching import UnverifiedQuote
 from agent.citations.quote_verification import _answer_body_before_sources
 from agent.citations.quote_verification import _quoted_spans
@@ -167,7 +168,7 @@ def _earlier_records(messages: Sequence[Any]) -> list[str]:
 
 def evidence_for(answered: Answered, context: Sequence[str] = (), reason: str | None = None) -> Evidence:
     passages = _passages(answered)
-    not_found = [quote.quote for quote in answered.unverified_quotes]
+    not_found = [q.quote for q in answered.unverified_quotes if q.best_coverage < QUOTE_MATCH_THRESHOLD]
     not_found += [stamp["text"] for stamp in answered.quote_stamps if stamp.get("status") == "not_found"]
     found = [stamp["text"] for stamp in answered.quote_stamps if stamp.get("status") == "verbatim"]
     if passages:
