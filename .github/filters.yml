@@ -423,6 +423,12 @@ files:
   - 'taskfiles/files.yml'
   - '.github/actions/setup-task/**'
   - '.github/actions/setup-rust/**'
+  - 'ci/beside.sh'
+  - 'scripts/side-by-side.sh'
+  - 'scripts/qdrant-test-server.sh'
+  - 'scripts/local-stack/files-test-stores.sh'
+  - 'scripts/local-stack/processes.sh'
+  - 'scripts/local-stack/stores.sh'
 files_memory:
   - 'apps/files/memory/**'
   - 'apps/files/reader/**'
