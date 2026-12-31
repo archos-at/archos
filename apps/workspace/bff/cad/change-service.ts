@@ -212,6 +212,8 @@ async function modelOfChange(owner: CadOwner, change: CadChange): Promise<LiveMo
     const others = models.filter((model) => model.instance.projectKey !== change.projectKey)
     throw otherModelOpen(change.cadProjectName, [...new Set(others.map((model) => model.instance.projectName))])
   }
+  const madeIn = models.find(({ instance }) => instance.id === change.trail?.appliedIn && instance.projectKey === change.projectKey)
+  if (madeIn) return madeIn
   return modelOf(owner, change.projectId, change.projectKey)
 }
 
@@ -357,8 +359,9 @@ async function requireUntouched(
 }
 
 async function undoneByProgram(owner: CadOwner, model: LiveModel, change: CadChange, endsAt: number): Promise<CadUndone | null> {
-  if (!isOnUndoList(change)) return null
-  const answer = cadUndoneSchema.safeParse(await ask(owner, model, { kind: 'undo', input: { trail: change.trail }, timeoutMs: timeLeft(endsAt) }))
+  if (!change.trail || !isOnUndoList(change)) return null
+  const { appliedIn: _, ...trail } = change.trail
+  const answer = cadUndoneSchema.safeParse(await ask(owner, model, { kind: 'undo', input: { trail }, timeoutMs: timeLeft(endsAt) }))
   if (!answer.success) throw new UpstreamError('The CAD program sent an answer that could not be read.')
   if (answer.data.why !== 'not_last') return answer.data
   const now = await changeOf(owner, change.projectId, change.id)

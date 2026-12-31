@@ -235,6 +235,7 @@ export async function recordSync(device: CadDevice, report: CadSyncRequest, now:
               highlighted: instance.highlighted,
               stateHash: instance.stateHash,
               lastSeenAt: now,
+              usedAt: now,
             }))
           )
           .onConflictDoUpdate({
@@ -252,6 +253,7 @@ export async function recordSync(device: CadDevice, report: CadSyncRequest, now:
               highlighted: sql`excluded.highlighted`,
               stateHash: sql`excluded.state_hash`,
               lastSeenAt: sql`excluded.last_seen_at`,
+              usedAt: sql`CASE WHEN (${cadInstances.selection}, ${cadInstances.modelRevision}) IS DISTINCT FROM (excluded.selection, excluded.model_revision) THEN excluded.used_at ELSE ${cadInstances.usedAt} END`,
             },
           })
       }

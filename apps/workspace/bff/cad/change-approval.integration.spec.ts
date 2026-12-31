@@ -83,7 +83,8 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
   const execute = async <T>(session: AuthorizedSession, query: ReturnType<typeof sql>): Promise<T[]> =>
     (await withTenant({ organizationId: ORG, userId: session.userId }, () => db.execute(query))) as unknown as T[]
 
-  async function open(openKey = KEY, projectName = 'Haus') {
+  async function open(openKey = KEY, projectName = 'Haus', model = () => program) {
+    let selection: CadSyncRequest['instances'][number]['selection'] = { count: 0, guids: [] }
     const { code } = await connection.createCode(ANNA)
     const { token } = await connector.enroll({ code, deviceName: 'PC-07', platform: 'windows', deviceModel: null, connectorVersion: '0.1.0', telemetry: 'on' })
     const request = new Request('https://office.test', { headers: { authorization: `Bearer ${token}` } })
@@ -94,7 +95,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
         await connector.requireDevice(request),
         {
           protocol: 1, connectorVersion: '0.1.0', busy: false, workingOn: [], waitSeconds: 0, problems: [], accepts: [], telemetry: 'on',
-          instances: [{ instanceId, projectName, projectKey: openKey, projectKind: 'solo', archicadVersion: '29', tapirVersion: '3.0.0', warning: null, modelRevision: '1', selection: { count: 0, guids: [] }, waiting: null, highlighted: false, stateHash: null }],
+          instances: [{ instanceId, projectName, projectKey: openKey, projectKind: 'solo', archicadVersion: '29', tapirVersion: '3.0.0', warning: null, modelRevision: '1', selection, waiting: null, highlighted: false, stateHash: null }],
           ...over,
         },
         signal
@@ -106,7 +107,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
         const { call } = await sync({ waitSeconds: 1 }, leaving.signal)
         if (!call) continue
         const answer = async () =>
-          connector.acceptResult(await connector.requireDevice(request), call.id, program.answer(call.kind as CadCallKind, call.input as Record<string, unknown>))
+          connector.acceptResult(await connector.requireDevice(request), call.id, model().answer(call.kind as CadCallKind, call.input as Record<string, unknown>))
         const held = holdBack(call.kind as CadCallKind)
         if (held) void held.then(answer)
         else await answer()
@@ -122,7 +123,11 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       await stopWorking()
       await sync({ instances: [] })
     }
-    return { sync, stopWorking, close, request }
+    const select = async (guid: string) => {
+      selection = { count: 1, guids: [guid] }
+      await sync()
+    }
+    return { sync, stopWorking, close, request, select }
   }
 
   const inTurn = <T>(run: () => Promise<T>, conversationId = CHAT): Promise<T> =>
@@ -399,6 +404,43 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       const proposal = await propose('cad-change-revert', view.id)
       expect(await click(proposal.id)).toMatchObject({ status: 'applied' })
       expect(fireOf(W1)).toBe('EI 60')
+    })
+
+    describe('with the same project open in two windows', () => {
+      const other = () => {
+        const second = new FakeProgram()
+        second.undoesByName = true
+        for (const [guid, element] of program.elements) second.add(guid, structuredClone(element))
+        return second
+      }
+      beforeEach(() => { program.undoesByName = true })
+
+      it('works in the one the person used last, whichever reported last', async () => {
+        const second = other()
+        const here = await open()
+        const there = await open(KEY, 'Haus', () => second)
+        for (const [used, idle, its] of [[here, there, program], [there, here, second], [here, there, program]] as const) {
+          await used.select(its === second ? W2 : W1)
+          await used.select(W3)
+          await idle.sync()
+          const asked = its.asked.length
+          await inTurn(() => changing.previewChange(ANNA, projectId, fire([W1], `EI ${asked}`)))
+          expect(its.asked.length).toBeGreaterThan(asked)
+        }
+      })
+
+      it('takes a change back in the one it was applied in', async () => {
+        const second = other()
+        const here = await open()
+        const there = await open(KEY, 'Haus', () => second)
+        await here.select(W1)
+        const view = await applied(fire([W1]))
+        await there.select(W2)
+        expect(await revert(view.id)).toMatchObject({ status: 'applied', revertOf: view.id })
+        expect(fireOf(W1)).toBe('EI 60')
+        expect(program.asked.at(-1)).toMatchObject({ kind: 'undo', input: { trail: expect.not.objectContaining({ appliedIn: expect.anything() }) } })
+        expect(second.asked).toEqual([])
+      })
     })
 
     describe('by the undo of the program itself', () => {

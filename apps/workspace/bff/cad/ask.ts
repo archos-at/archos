@@ -34,7 +34,7 @@ export async function modelOf(owner: CadOwner, projectId: string, projectKey?: s
   if (others.some((model) => model.instance.projectKey !== first.instance.projectKey)) {
     throw severalModels(models.map(({ instance }) => ({ projectKey: instance.projectKey, projectName: instance.projectName })))
   }
-  return models.reduce((newest, model) => (model.instance.lastSeenAt > newest.instance.lastSeenAt ? model : newest))
+  return models.reduce((latest, model) => (model.instance.usedAt > latest.instance.usedAt ? model : latest))
 }
 
 export interface CadQuestion {

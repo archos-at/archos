@@ -140,7 +140,7 @@ interface Settled {
   trail?: CadTrail
 }
 
-async function settleChange(tx: DbTransaction, owner: CadOwner, changeId: string, result: CadResult, now: Date): Promise<Settled> {
+async function settleChange(tx: DbTransaction, owner: CadOwner, changeId: string, instanceId: string, result: CadResult, now: Date): Promise<Settled> {
   const applied = result.outcome === 'completed' ? cadAppliedSchema.safeParse(result.result) : null
   const error: CadCallError | null =
     result.outcome === 'failed'
@@ -162,7 +162,7 @@ async function settleChange(tx: DbTransaction, owner: CadOwner, changeId: string
       ...(rows.length > 0 ? { changes: rows } : {}),
       takeBack,
       stays,
-      trail: trail ?? null,
+      trail: trail ? { ...trail, appliedIn: instanceId } : null,
       finishedAt: now,
     })
     .where(applyingChange(owner, changeId))
@@ -186,12 +186,12 @@ async function letZonesFollow(tx: DbTransaction, call: CadCall, purpose: ChangeP
   })
 }
 
-async function settleZones(tx: DbTransaction, owner: CadOwner, changeId: string, done: CadZonesDone | null): Promise<void> {
+async function settleZones(tx: DbTransaction, owner: CadOwner, changeId: string, done: CadZonesDone | null, instanceId?: string): Promise<void> {
   const { trail, ...zones } = done ?? {}
   const change = and(eq(cadChanges.id, changeId), eq(cadChanges.organizationId, owner.organizationId), eq(cadChanges.userId, owner.userId))
   const [row] = await tx.select({ outcome: cadChanges.outcome }).from(cadChanges).where(change).for('update')
   if (!row?.outcome?.zonesFollow) return
-  await tx.update(cadChanges).set({ outcome: { ...row.outcome, ...zones, zonesFollow: false }, ...(trail ? { trail } : {}) }).where(change)
+  await tx.update(cadChanges).set({ outcome: { ...row.outcome, ...zones, zonesFollow: false }, ...(trail ? { trail: { ...trail, appliedIn: instanceId } } : {}) }).where(change)
 }
 
 const zonesOf = (result: CadResult): CadZonesDone | null =>
@@ -211,11 +211,11 @@ export async function finishCall(device: CadDevice, callId: string, result: CadR
         .where(and(callsOf(owner), eq(cadCalls.id, callId), eq(cadCalls.deviceId, device.id), eq(cadCalls.status, 'running')))
         .returning()
       if (row?.purpose?.use === 'change') {
-        const settled = await settleChange(tx, owner, row.purpose.changeId, result, now)
+        const settled = await settleChange(tx, owner, row.purpose.changeId, row.instanceId, result, now)
         if (settled.outcome.zonesFollow) await letZonesFollow(tx, row, row.purpose, settled, now)
       }
       if (row?.purpose?.use === 'zones') {
-        await settleZones(tx, owner, row.purpose.changeId, zonesOf(result))
+        await settleZones(tx, owner, row.purpose.changeId, zonesOf(result), row.instanceId)
         await tx.delete(cadCalls).where(and(callsOf(owner), eq(cadCalls.id, callId)))
       }
       return row ?? null
