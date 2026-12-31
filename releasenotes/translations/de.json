@@ -13216,6 +13216,10 @@
     "de": "Wenn Sie Elemente aus einer Änderung an Ihrem Archicad-Modell auslassen, zeigen die Details und der Titel der Änderung sowie der Schritt in Archicads Rückgängig-Liste jetzt die tatsächliche Anzahl geänderter Elemente an, zum Beispiel 7 statt der ursprünglich vorgeschlagenen 10."
   },
   {
+    "en": "When you link a folder on the office server, ARCHOS no longer takes a folder inside one project, such as its letters sorted by year, for a folder of many projects. It now also recognises names such as “Projekte 2020-2024”.",
+    "de": "Wenn Sie einen Ordner auf dem Büroserver verknüpfen, verwechselt ARCHOS einen Ordner innerhalb eines Projekts – etwa dessen nach Jahren sortierte Briefe – nicht mehr mit einem Ordner, der mehrere Projekte enthält. ARCHOS erkennt jetzt auch Bezeichnungen wie „Projekte 2020–2024“."
+  },
+  {
     "en": "When you link a newer Fassung of a drawing, the change summary now reads the scale and plan number that each sheet's title block prints, and no longer says a scale is missing when the sheet shows one. A plan read from its text now counts as a drawing in the document's reading status, as it does in the sheet list.",
     "de": "Wenn Sie eine neuere Fassung einer Zeichnung verknüpfen, zeigt die Änderungsübersicht nun den Maßstab und die Plannummer an, die im Schriftfeld jedes Blatts angegeben sind, und meldet nicht mehr, dass ein Maßstab fehlt, wenn das Blatt einen ausweist. Ein aus dem Text ausgelesener Plan wird im Lesestatus des Dokuments nun als Zeichnung gezählt, wie bereits in der Blattliste."
   },
