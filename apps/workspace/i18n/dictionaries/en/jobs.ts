@@ -54,7 +54,7 @@ export const jobs = {
       ordinal: '{day}',
     },
     times: {
-      at: 'at {time}',
+      clock: 'at {time}',
       hourly: 'every hour at :{minute}',
       hourlyBetween: 'every hour from {from} to {to}',
       hours: 'every {count} hours',

@@ -48,7 +48,7 @@ function timesInWords(t: Translate, { minutes, hours }: CronFields, locale: stri
 
 function named(t: Translate, minutes: readonly number[], hours: readonly number[], locale: string): { text: string; named: true } | null {
   const times = hours.flatMap((hour) => minutes.map((minute) => formatTimeOfDay(hour, minute, locale)))
-  return times.length <= MOST_NAMED ? { text: t('schedule.times.at', { time: listed(times, locale) }), named: true } : null
+  return times.length <= MOST_NAMED ? { text: t('schedule.times.clock', { time: listed(times, locale) }), named: true } : null
 }
 
 function withDays(t: Translate, { monthDays, weekdays, months }: CronFields, times: string, locale: string): string | null {

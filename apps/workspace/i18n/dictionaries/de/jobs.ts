@@ -56,7 +56,7 @@ export const jobs: typeof en.jobs = {
       ordinal: '{day}.',
     },
     times: {
-      at: 'um {time} Uhr',
+      clock: 'um {time} Uhr',
       hourly: 'stündlich zur Minute {minute}',
       hourlyBetween: 'stündlich von {from} bis {to} Uhr',
       hours: 'alle {count} Stunden',
