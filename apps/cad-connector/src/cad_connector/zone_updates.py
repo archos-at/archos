@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import re
 import time
 from collections.abc import Callable, Mapping
@@ -16,10 +17,12 @@ from cad_connector.visible_story import StoryView, most_common_story, story_view
 from cad_connector.wire import CallFailed, ZonesInput
 from cad_connector.zone_areas import measured_change
 
+log = logging.getLogger(__name__)
 UPDATE = "elements_update_zones"
 UPDATE_SECONDS = 10.0
 LOOK_SECONDS = 0.3
 LEAST_SECONDS = 10.0
+SECONDS_TO_FINISH = 30.0
 GUID = re.compile(r"[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}")
 NO_ROOM = "It is no room of this project."
 NOT_UPDATED = "Archicad did not bring it up to date in the time there was."
@@ -44,6 +47,22 @@ async def update_zones(
     updated = {guid: one for guid, one in zones.items() if guid not in left}
     result = {"updatedZones": named_zones(await _measured(instance, updated)), "outdatedZones": named_zones(left)}
     return result | ({"trail": trail.model_dump(by_alias=True)} if trail else {})
+
+
+async def zones_brought_along(
+    view: StoryView, zones: Zones, history: History, remaining: Callable[[], float]
+) -> Zones | None:
+    """Updates the rooms beside a change before its last steps save or send them, and gives those left over."""
+    if remaining() <= UPDATE_SECONDS + SECONDS_TO_FINISH:
+        return zones
+    try:
+        left = await _updated(view, zones, remaining)
+    except CallFailed as error:
+        log.warning("The rooms beside the change were not updated within it: %s", error.code)
+        return zones
+    if len(left) < len(zones):
+        await history.after()
+    return left
 
 
 async def update_named_rooms(

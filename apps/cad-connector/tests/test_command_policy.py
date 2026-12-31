@@ -164,6 +164,14 @@ def test_what_reaches_a_file_waits_for_the_person_and_names_fields_there_are(off
     assert [one.name for one in reaching if one.touches.keys() - offered[one.name].keys()] == []
 
 
+def test_what_puts_the_model_into_a_file_runs_after_what_changes_it():
+    commands = command_policy().commands.values()
+    of_the_library = [one.name for one in commands if one.name.startswith("library_")]
+    filing = [one for one in commands if {"writes", "publishes"} & {*one.touches.values()}]
+    assert [one.name for one in filing if not one.finishes and one.name not in of_the_library] == []
+    assert [one.name for one in commands if one.finishes and (one.rehearsed or one.access != "change")] == []
+
+
 def test_only_an_export_whose_card_names_the_file_offers_to_replace_what_is_there(offered):
     reaching = [one for one in command_policy().commands.values() if one.touches]
     said = {one.name: [path for path in offered[one.name] if REPLACES.match(path)] for one in reaching}

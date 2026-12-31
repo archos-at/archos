@@ -1,0 +1,17 @@
+---
+# area: bim
+# date: 2026-12-31
+fixes:
+  - >
+    When one change in Archicad sets values and then saves, exports or
+    publishes, the file now contains those values and the rooms beside a moved
+    wall. Before, it could hold the model as it was before the change.
+  - >
+    A value Archicad refuses now stops the change in its preview, also when
+    the change ends with saving. Nothing is saved after a refused value.
+  - >
+    The versions of your model in the project now show when a change was taken
+    back, and no longer give your own later edit the name of that change.
+  - >
+    A very large change with long texts is no longer reported as failed after
+    Archicad carried it out, and it can still be taken back.

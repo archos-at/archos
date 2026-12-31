@@ -22,7 +22,7 @@ from cad_connector.undo_history import History, undo_name
 from cad_connector.values_after import reached_by, values_to_read
 from cad_connector.visible_story import StoryView, story_view
 from cad_connector.wire import CHANGE_ROWS, Applied, ApplyInput, CallFailed, Changed, ChangeInput, Trail, Unrehearsed
-from cad_connector.zone_updates import Zones
+from cad_connector.zone_updates import Zones, zones_brought_along
 
 ANSWERED = ("archicad", "invalid", "refused", "drawing")
 NAMED_IN_A_CONFLICT = 10
@@ -168,7 +168,7 @@ async def _written(
         new.stay = True
         history = await History.watched(instance, name)
         with phase("run"):
-            ran, layers = await _run(view, plan, baseline, history, remaining, before_writing)
+            ran, layers, zones = await _run(view, plan, baseline, zones, history, remaining, before_writing)
     except CallFailed as error:
         if error.code == "archicad" and not plan.rehearsable:
             error.changed = await _changed_anyway(instance, baseline)
@@ -201,18 +201,25 @@ async def _run(
     view: StoryView,
     plan: Plan,
     baseline: Baseline,
+    zones: Zones | None,
     history: History,
     remaining: Remaining,
     before_writing: BeforeWriting,
-) -> tuple[Ran, KeptLayers]:
+) -> tuple[Ran, KeptLayers, Zones | None]:
+    """What saves or sends the model finds it as the change leaves it: columns, layers, groups and rooms in place."""
     instance = view.instance
-    async with groups_aside(instance), layers_kept(instance, plan.run) as layers:
-        ran = await run_steps(
-            instance, plan, history, remaining, before_writing, partial(show_changing_story, view, plan)
-        )
-        await put_columns_back(instance, plan, baseline, history, ran, remaining)
+    ran, show = Ran(), partial(show_changing_story, view, plan)
+    async with layers_kept(instance, plan.run) as layers:
+        async with groups_aside(instance):
+            await run_steps(instance, plan, plan.work, ran, history, remaining, before_writing, show)
+            await put_columns_back(instance, plan, baseline, history, ran, remaining)
+        if plan.finish and not ran.refused:
+            await layers.put_back(instance)
+            if zones:
+                zones = await zones_brought_along(view, zones, history, remaining)
+            await run_steps(instance, plan, plan.finish, ran, history, remaining, before_writing, show)
     history.restores = history.restores and not layers.switched
-    return ran, layers
+    return ran, layers, zones
 
 
 def _way_back(

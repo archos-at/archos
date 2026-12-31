@@ -21,6 +21,10 @@ def undo_name(title: str) -> str:
     return f"{PRODUCT_NAME}: {title} · {time.strftime('%H:%M:%S')}"
 
 
+def title_in(name: str) -> str:
+    return name.removeprefix(f"{PRODUCT_NAME}: ").rpartition(" · ")[0]
+
+
 async def menu_text(instance: Instance, command: str = UNDO) -> str | None:
     """The step Archicad would undo or redo, as its menu says it. Asked with a name no step has, so nothing runs."""
     try:

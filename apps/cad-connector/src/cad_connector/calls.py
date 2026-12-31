@@ -24,6 +24,7 @@ from cad_connector.archicad_port import waiting_for_the_person
 from cad_connector.failures import note_failure
 from cad_connector.instances import BeforeWriting, Instance, OpenInstances
 from cad_connector.machine_files import place_of
+from cad_connector.undo_history import title_in
 from cad_connector.wire import RESULT_BYTES, CallFailed
 
 log = logging.getLogger(__name__)
@@ -31,6 +32,7 @@ ANSWER_SPARE_SECONDS = 2.0
 TIMED = frozenset({"rehearse", "apply", "zones", "undo"})
 WRITES = frozenset({"apply", "undo"})
 PICTURES = frozenset({"plan", "composites"})
+LISTED = ("changes", "alsoChanged", "notConfirmed", "missed")
 
 
 @dataclass(frozen=True)
@@ -56,7 +58,7 @@ async def _apply(context: CallContext, wanted: wire.ApplyInput) -> dict:
     with context.instance.archicad.changing(context.remaining):
         applied = await change_run.apply(context.instance, wanted, context.remaining, context.still_connected)
     context.instance.applied(wanted.title, applied)
-    return applied
+    return never_too_large(applied, wanted.title)
 
 
 async def _update_zones(context: CallContext, wanted: wire.ZonesInput) -> dict:
@@ -67,6 +69,8 @@ async def _update_zones(context: CallContext, wanted: wire.ZonesInput) -> dict:
 async def _undo(context: CallContext, wanted: wire.UndoInput) -> dict:
     with context.instance.archicad.changing(context.remaining):
         found = await take_back.take_back(context.instance, wanted.trail, context.still_connected)
+    if found.taken_back:
+        context.instance.taken_back(title_in(wanted.trail.name), take_back.elements_of(wanted.trail))
     return found.model_dump(by_alias=True)
 
 
@@ -141,6 +145,18 @@ async def _run(call: wire.Call, ends_at: float, open_instances: OpenInstances, s
                 return _small_enough(await handler(context, wanted))
     except TimeoutError as error:
         raise CallFailed("timeout", "The deadline passed before Archicad was done.") from error
+
+
+def never_too_large(applied: dict, title: str) -> dict:
+    """The change is in the model, so its answer must arrive. The workspace still has the rows of the preview, and the
+    way back is given up last."""
+    for name in LISTED:
+        if _bytes(applied) <= RESULT_BYTES:
+            return applied
+        applied = applied | ({name: []} if name in applied else {})
+    if _bytes(applied) <= RESULT_BYTES:
+        return applied
+    return {name: one for name, one in applied.items() if name != "trail"} | {"takeBack": "not", "stays": [title]}
 
 
 def _small_enough(result: dict) -> dict:

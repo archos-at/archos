@@ -1,8 +1,9 @@
 import json
 from collections import defaultdict
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cached_property
+from itertools import takewhile
 from typing import Any
 
 from cad_connector import created_elements
@@ -107,6 +108,7 @@ class PlannedStep:
     replaces: frozenset[str] = frozenset()
     touches: tuple[Touched, ...] = ()
     is_one_thing: bool = False
+    finishes: bool = False
 
     @property
     def as_dry_run(self) -> dict:
@@ -207,12 +209,30 @@ class Plan:
         return self.already + kept + len(self.settings) - len(self.changing)
 
     @cached_property
-    def run(self) -> tuple[PlannedStep, ...]:
+    def values(self) -> PlannedStep | None:
         if not self.changing:
-            return self.steps
+            return None
         number = max((one.number for one in self.steps), default=-1) + 1
         values = {"elementPropertyValues": [one.as_parameter() for one in self.changing]}
-        return *self.steps, PlannedStep(number, SET_PROPERTIES, SET_PROPERTIES, values)
+        return PlannedStep(number, SET_PROPERTIES, SET_PROPERTIES, values)
+
+    @cached_property
+    def finish(self) -> tuple[PlannedStep, ...]:
+        return _split(self.steps)[1]
+
+    @cached_property
+    def work(self) -> tuple[PlannedStep, ...]:
+        before, _ = _split(self.steps)
+        return (*before, self.values) if self.values else before
+
+    @cached_property
+    def run(self) -> tuple[PlannedStep, ...]:
+        return *self.work, *self.finish
+
+    def before(self, step: PlannedStep, numbers: Collection[int]) -> list[int]:
+        """Which of the numbered steps run ahead of this one. The values come last but have no say in the numbers."""
+        places = {one.number: at for at, one in enumerate(self.run)}
+        return [one for one in numbers if places[one] < places[step.number]]
 
     @property
     def rehearsable(self) -> bool:
@@ -227,6 +247,12 @@ class Plan:
         for guid, stand_in in self.new.stand_ins.items():
             text = text.replace(guid, stand_in)
         return [*json.loads(text), *({"new": one} for one in self.new.stand_ins.values())]
+
+
+def _split(steps: Sequence[PlannedStep]) -> tuple[tuple[PlannedStep, ...], tuple[PlannedStep, ...]]:
+    """The steps that work on the model, and the last ones that save, send or work out what it is by then."""
+    finish = tuple(takewhile(lambda one: one.finishes, reversed(steps)))[::-1]
+    return tuple(steps[: len(steps) - len(finish)]), finish
 
 
 def own_guid(item: Any) -> str | None:
@@ -265,7 +291,8 @@ async def make_plan(instance: Instance, wanted: ChangeInput, new: NewAttributes)
         instance, [guid for guid in dict.fromkeys(one.guid for one in settings) if guid not in drafts]
     )
     elements = {guid: row_of(guid, details[guid]) for guid in drafts} | {one.guid: one for one in others}
-    return Plan((*steps, *own), settings, elements, details, drafts, creations, untold, already, new)
+    before, finish = _split(steps)
+    return Plan((*before, *own, *finish), settings, elements, details, drafts, creations, untold, already, new)
 
 
 async def _planned(instance: Instance, number: int, step: Step, new: NewAttributes) -> PlannedStep:
@@ -296,6 +323,7 @@ async def _planned(instance: Instance, number: int, step: Step, new: NewAttribut
         replaces=await _names_there(instance, command.makes, step),
         touches=await touches_of(instance, command, step.params, said),
         is_one_thing=command.touches_one_thing,
+        finishes=command.finishes,
     )
     if not planned.rehearsed and not planned.runs_dry and not step.note:
         raise CallFailed("invalid", f"{said}: {NOTE_NEEDED}")

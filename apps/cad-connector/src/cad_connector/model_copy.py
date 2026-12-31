@@ -29,6 +29,13 @@ class Moment:
     message: str | None = None
 
 
+@dataclass(frozen=True)
+class AppliedChange:
+    title: str
+    at: float
+    is_seen_in_elements: bool
+
+
 @dataclass
 class ModelCopy:
     known: dict[str, KnownElement] = field(default_factory=dict)
@@ -41,7 +48,7 @@ class ModelCopy:
     changed_at: float = 0.0
     saved_at: float | None = None
     was_saved: bool = False
-    applied: tuple[str, float] | None = None
+    applied: AppliedChange | None = None
     version: int = 0
     _hash: tuple[int, str] | None = None
 
@@ -151,8 +158,9 @@ class ModelCopy:
         return self.hash is not None and self.hash != self.told
 
     def note_applied(self, title: str, guids: Iterable[str], now: float) -> None:
-        self.applied = (title, now)
-        self.touch(guids, now)
+        touched = [*guids]
+        self.applied = AppliedChange(title, now, bool(touched))
+        self.touch(touched, now)
 
     def note_saved(self, saved_at: float | None) -> None:
         if self.saved_at is not None and saved_at != self.saved_at:
@@ -161,14 +169,20 @@ class ModelCopy:
 
     def moment(self, now: float) -> Moment | None:
         if not self.has_news:
+            self._forget_a_change_that_was_taken_back()
             return None
         if self.told is None:
             return Moment("opened")
-        if self.applied is not None and now - self.applied[1] <= APPLIED_SECONDS:
-            return Moment("change", self.applied[0])
+        if self.applied is not None and now - self.applied.at <= APPLIED_SECONDS:
+            return Moment("change", self.applied.title)
         if self.was_saved:
             return Moment("saved")
         return Moment("calm") if now - self.changed_at >= CALM_SECONDS else None
+
+    def _forget_a_change_that_was_taken_back(self) -> None:
+        """Its elements were read again and are as the project knows them: what comes next is not its doing."""
+        if self.applied is not None and self.applied.is_seen_in_elements and self.is_settled:
+            self.applied = None
 
     def was_told(self, content_hash: str) -> None:
         self.told, self.applied, self.was_saved = content_hash, None, False

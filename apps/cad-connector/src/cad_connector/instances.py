@@ -29,6 +29,7 @@ any_age: ContextVar[bool] = ContextVar("any_age", default=False)
 BLOCKED_REASON, VERSION_REASON, TAPIR_REASON = "not_answering", "unsupported_version", "outdated_tapir"
 UNRESPONSIVE = "unresponsive"
 SUPPORTED = f"Archicad {FIRST_VERSION} to {LAST_VERSION} are supported."
+TAKEN_BACK = "↩"
 PROJECT_CHANGED = "Another project was opened in this Archicad. Read the open projects again."
 
 
@@ -197,6 +198,10 @@ class Instance:
         if self.copy is not None:
             guids = [one["guid"] for one in outcome.get("changes", ()) if one.get("guid")]
             self.copy.note_applied(title, guids, time.monotonic())
+
+    def taken_back(self, title: str, guids: Iterable[str]) -> None:
+        if self.copy is not None:
+            self.copy.note_applied(f"{TAKEN_BACK} {title}", guids, time.monotonic())
 
     def follow(self) -> None:
         if self.copy is None:

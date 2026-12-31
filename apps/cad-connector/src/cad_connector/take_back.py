@@ -67,6 +67,10 @@ async def take_back(instance: Instance, trail: Trail, before_writing: BeforeWrit
     return TakenBack(taken_back=not left, why="differs" if left else None, elements=left)
 
 
+def elements_of(trail: Trail) -> list[str]:
+    return list(dict.fromkeys(one.partition(" ")[0] for one in trail.before))
+
+
 async def _looks_now(instance: Instance, known: Iterable[str]) -> Looks:
     places = [one.partition(" ") for one in known]
     properties = await named_properties(instance, list(dict.fromkeys(key for _, _, key in places if key)))

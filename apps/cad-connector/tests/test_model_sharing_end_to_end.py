@@ -5,6 +5,7 @@ import pytest
 from cad_connector.wire import TAKES_CLASSIFICATIONS
 from cad_simulator.archicad import Project
 from cad_simulator.building import FIRST_DOOR
+from change_requests import change, rehearsed, setting
 
 pytestmark = pytest.mark.e2e
 
@@ -70,6 +71,18 @@ def test_the_copy_carries_classifications_only_once_the_workspace_takes_them(off
     )
     classified = [one for one in office.workspace.pieces.values() if "classifications" in one]
     assert {one["guid"] for one in classified} == first.keys()
+
+
+def test_a_change_taken_back_reaches_the_project_under_its_own_name(office):
+    office.workspace.share()
+    first = office.workspace.wait_for_state()
+    trail = office.workspace.result("apply", rehearsed(office, change(setting())))["trail"]
+    changed = office.workspace.wait_for_state(2)
+    assert (changed["occasion"], changed["message"]) == ("change", "Türen EG")
+    assert office.workspace.result("undo", {"trail": trail})["takenBack"] is True
+    back = office.workspace.wait_for_state(3)
+    assert (back["occasion"], back["message"]) == ("change", "↩ Türen EG")
+    assert differing(first, back) == set()
 
 
 def test_nothing_is_read_or_sent_for_a_model_nobody_linked_or_somebody_paused(office):
