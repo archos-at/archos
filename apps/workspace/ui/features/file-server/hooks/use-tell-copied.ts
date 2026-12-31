@@ -15,7 +15,7 @@ export interface ToldCopied {
 export function useTellCopied(): ToldCopied {
   const t = useTranslations(fileServerCopy)
   return {
-    say: (files) => toldOf(files, (sentence, about) => t(sentence, about)),
+    say: (files) => toldOf(files, (sentence, { endings, ...about }) => t(sentence, { ...about, endings: endings.join(', ') })),
     describe: (files, folder) => {
       const where = whereaboutsOf(files, folder)
       if (!where) return undefined

@@ -4,10 +4,12 @@ import { BadRequestError, ConflictError, NotFoundError, UnprocessableError } fro
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireFolderWrite } from '@/lib/authz/folder-access'
 import { requireProjectAccess } from '@/lib/authz/projects'
+import { uploadTypesIn } from '@/lib/documents/upload-type'
 import type { FileServerKeepRun } from '@/lib/db/schema/file-server-keep-runs'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { BFF_JOB_PRIORITY, requesterOf, type KeepRunPayload } from '@/lib/jobs-queue/types'
 import type { RunPatch } from '@/lib/projects/run-store'
+import { uploadExtensionOf } from '@/shared/config/file-upload'
 import { browseServer } from '../browse'
 import { requireMounted } from '../reach'
 import { FILE_SERVER_LIMITS, KEEP_RUN_MAX, type InProject, type KeptFile } from '../wire'
@@ -45,22 +47,29 @@ async function filesBelowFolder(session: AuthorizedSession, projectId: string, f
 
 const isMissing = ({ in_project: copy }: Listed): boolean => !copy || copy.newer
 
+async function missingOf(session: AuthorizedSession, projectId: string, files: readonly Listed[]): Promise<{ missing: Listed[]; notTaken: Listed[] }> {
+  const taken = new Set(await uploadTypesIn(session, projectId))
+  const isTaken = ({ path }: Listed): boolean => taken.has(uploadExtensionOf(path) ?? '')
+  const lacking = files.filter(isMissing)
+  return { missing: lacking.filter(isTaken), notTaken: lacking.filter((file) => !isTaken(file)) }
+}
+
 /** What copying a whole folder would bring into the project, before anybody says yes to it. */
 export async function keepPlanFor(session: AuthorizedSession, projectId: string, folder: string, signal?: AbortSignal): Promise<KeepPlan> {
   const { files, unopened, complete } = await filesBelowFolder(session, projectId, folder, signal)
-  const missing = files.filter(isMissing)
-  return { files: missing.length, bytes: missing.reduce((sum, { size = 0 }) => sum + size, 0), alreadyThere: files.length - missing.length, unopened, complete, most: KEEP_RUN_MAX }
+  const { missing, notTaken } = await missingOf(session, projectId, files)
+  return { files: missing.length, bytes: missing.reduce((sum, { size = 0 }) => sum + size, 0), alreadyThere: files.length - missing.length - notTaken.length, notTaken: notTaken.length, unopened, complete, most: KEEP_RUN_MAX }
 }
 
 async function keepItemsAsked(session: AuthorizedSession, projectId: string, { paths, folder }: StartKeepRun): Promise<KeepItem[]> {
   if (paths) return [...new Set(paths)].map((path) => ({ path }))
   const { files, complete } = await filesBelowFolder(session, projectId, folder ?? '')
-  const missing = files.filter(isMissing)
+  const { missing, notTaken } = await missingOf(session, projectId, files)
   if (missing.length > KEEP_RUN_MAX || !complete) {
     throw new UnprocessableError(`This folder holds ${complete ? '' : 'more than '}${missing.length} files that are not in the project. One copy takes at most ${KEEP_RUN_MAX}: name a folder in it.`, { reason: 'too_many', files: missing.length, most: KEEP_RUN_MAX })
   }
-  if (missing.length === 0) throw new ConflictError('Every file of this folder is in the project already.', { reason: 'nothing_to_copy' })
-  return missing.map(({ path }) => ({ path }))
+  if (missing.length === 0) throw new ConflictError('Every file of this folder that a project takes is in the project already.', { reason: 'nothing_to_copy' })
+  return [...missing, ...notTaken].slice(0, KEEP_RUN_MAX).map(({ path }) => ({ path }))
 }
 
 const countsOf = (files: readonly KeptFile[]): KeepRunView['counts'] => {

@@ -1568,6 +1568,39 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(await documentsNow()).toHaveLength(45)
     })
 
+    it('counts what no project takes apart, says why it stayed, and calls the folder complete without it', async () => {
+      const { program } = await linked()
+      program.disk.clear()
+      for (const name of ['S-1.pdf', 'S-1.bak', 'plot.log']) program.write(`${LINDENGASSE}/Schnitte/${name}`, name)
+      const plan = () => runs.keepPlanFor(ANNA, projectId, `${ALL}/Schnitte`)
+      expect(await plan()).toMatchObject({ files: 1, bytes: 'S-1.pdf'.length, alreadyThere: 0, notTaken: 2 })
+      const { id } = await runs.startKeepRun(ANNA, projectId, { folder: `${ALL}/Schnitte` })
+      const { files, left } = await toItsEnd(id)
+      expect(files.map(({ name, status, problem }) => [name, status, problem])).toEqual([
+        ['S-1.pdf', 'kept', undefined],
+        ['S-1.bak', 'failed', 'file_type'],
+        ['plot.log', 'failed', 'file_type'],
+      ])
+      expect(left).toBe(0)
+      await allChecked()
+      expect(await plan()).toMatchObject({ files: 0, alreadyThere: 1, notTaken: 2 })
+      await expect(runs.startKeepRun(ANNA, projectId, { folder: `${ALL}/Schnitte` })).rejects.toMatchObject({ details: { reason: 'nothing_to_copy' } })
+    })
+
+    it('asks about a plan filed by hand also where the server’s earlier index was copied just before', async () => {
+      const { program } = await linked()
+      program.disk.clear()
+      const byHand = await uploaded('MFG-P-103_B Grundriss.pdf', 'by hand')
+      for (const path of ['Archiv/MFG-P-103_A Grundriss.pdf', 'Archiv/MFG-P-103_B Grundriss.pdf', 'MFG-P-103_C Grundriss.pdf']) program.write(`${LINDENGASSE}/Grundrisse/${path}`, path)
+      const { id } = await runs.startKeepRun(ANNA, projectId, { folder: `${ALL}/Grundrisse`, sameName: 'ask' })
+      const { files } = await toItsEnd(id)
+      const outcome = (list: typeof files) => Object.fromEntries(list.map(({ name, status, conflict }) => [name.slice(10, 11), [status, conflict?.existingDocumentId]]))
+      expect(outcome(files)).toEqual({ A: ['kept', undefined], B: ['name_taken', byHand], C: ['name_taken', byHand] })
+      const taken = files.filter(({ status }) => status === 'name_taken')
+      await runs.continueKeepRun(ANNA, projectId, id, { choices: taken.map(({ path }) => ({ path, choice: 'keep_both' as const })) })
+      expect(outcome((await toItsEnd(id)).files)).toEqual({ A: ['kept', undefined], B: ['kept', undefined], C: ['kept', undefined] })
+    })
+
     it('puts a whole folder into the chosen one, with the folders in it', async () => {
       const { program } = await linked()
       const planning = await newFolder('02 Ausführungsplanung')
