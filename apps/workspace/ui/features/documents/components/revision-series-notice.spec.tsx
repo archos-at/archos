@@ -71,6 +71,12 @@ describe('the question over a folder', () => {
     ])
   })
 
+  it('names the older file where nothing but file names is known, instead of the newest twice', async () => {
+    serve(question({ series: [{ number: null, title: null, count: 2, newest: { id: 'c', filename: 'c.pdf', index: null } }] }))
+    render(<RevisionSeriesNotice files={[file('c'), file('a', 'open')]} onChanged={vi.fn()} />)
+    expect(await screen.findByTestId('revision-series-notice')).toHaveTextContent('New revision of “a.pdf”?')
+  })
+
   it('names the sheets of an upload in one line', async () => {
     serve(question({ series: ['201', '301', '401', '501'].map((number) => series(number)) }))
     render(<RevisionSeriesNotice files={[file('a', 'open')]} onChanged={vi.fn()} />)

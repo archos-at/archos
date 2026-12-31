@@ -2565,7 +2565,7 @@ async def test_a_note_reaches_the_running_turn_and_is_acknowledged_on_its_seq(ha
     h = harness(steered.turn)
     sock = h.connect()
     sock.client(type="user_message", message_id="t1", text="Markier die Tür.")
-    await until(lambda: sock.events())
+    await until(lambda: _last(sock) == "TEXT_MESSAGE_START")
 
     sock.client(type="steer", turn_id="t1", steer_id="s1", text="nicht die Tür, die Treppe")
     await until(lambda: steered.read)

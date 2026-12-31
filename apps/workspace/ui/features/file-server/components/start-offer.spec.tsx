@@ -8,7 +8,7 @@ beforeEach(() => window.localStorage.clear())
 describe('the office’s server on the start page', () => {
   it.each([
     [{ step: 'connect' } as const, 'Connect server'],
-    [{ step: 'link', serverId: 'server-1', serverName: 'SRV-BUERO' } as const, 'Link folders'],
+    [{ step: 'link', serverId: 'server-1', serverName: 'SRV-BUERO' } as const, 'Assign folders'],
   ])('leads to the page of the server', async (next, action) => {
     render(<StartOffer next={next} />)
     expect(await screen.findByRole('link', { name: action })).toHaveAttribute('href', '/app/organization/file-server')

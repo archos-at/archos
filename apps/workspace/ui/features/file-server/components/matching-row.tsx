@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { ArrowRight, ChevronRight, Folder, Plus, TriangleAlert, X } from 'lucide-react'
+import { ArrowRight, ChevronRight, Folder, TriangleAlert, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { ROW_HAIRLINE, ROW_REVEAL } from '@/components/ui/row-hairline'
@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { lastStep } from '../lib/address'
 import type { LinkFailure } from '../hooks/use-linking'
-import { isExisting, possibleProject, projectFrom, reasonFor, type ExistingProject, type ProjectChoice } from '../lib/matching'
+import { possibleProject, type ExistingProject, type ProjectChoice } from '../lib/matching'
 import { ProjectPicker } from './project-picker'
 
 /** The folder and its project share one line, so that a row reads as one sentence. */
@@ -30,7 +30,7 @@ interface FolderSideProps {
 const FolderSide = ({ children, facts }: FolderSideProps): JSX.Element => (
   <div className="flex min-w-0 items-start gap-3">
     <Folder className="text-muted-foreground mt-px size-[18px] shrink-0" strokeWidth={1.6} aria-hidden />
-    <div className="min-w-0">
+    <div className="min-w-0 flex-1">
       {children}
       {facts}
     </div>
@@ -43,19 +43,15 @@ export interface MatchingRowProps {
   chosen: ProjectChoice | null
   failed: LinkFailure | undefined
   projects: readonly ExistingProject[]
-  recent: boolean
   onChoose: (project: ProjectChoice | null) => void
   onOpen: () => void
 }
 
-export function MatchingRow({ folder, within, chosen, failed, projects, recent, onChoose, onOpen }: MatchingRowProps): JSX.Element {
+export function MatchingRow({ folder, within, chosen, failed, projects, onChoose, onOpen }: MatchingRowProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { locale } = useLocale()
   const { count } = useNumberFormats(locale)
   const possible = chosen || failed ? null : possibleProject(folder)
-  const fresh = projectFrom(folder)
-  const mayBeNew = recent && !chosen && !possible && !projects.some(({ name }) => name === fresh.name)
-  const because = chosen && reasonFor(folder, chosen.id)
   const facts = [
     within,
     folder.holds !== null && t('matching.holds', { count: folder.holds, formatted: count(folder.holds) }),
@@ -79,34 +75,15 @@ export function MatchingRow({ folder, within, chosen, failed, projects, recent, 
           type="button"
           onClick={onOpen}
           aria-label={t('matching.openFolder', { name: folder.name })}
-          className={cn('text-name touch-target rounded-inline flex max-w-full items-center gap-1 text-left underline-offset-[3px] hover:underline', FOCUS_RING)}
+          className={cn('text-name touch-target rounded-inline flex w-full items-center gap-1 text-left underline-offset-[3px] hover:underline', FOCUS_RING)}
           data-attr="file-server-folder-open"
         >
-          <span className="min-w-0 [overflow-wrap:anywhere]">{folder.name}</span>
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{folder.name}</span>
           <ChevronRight className={cn('text-muted-foreground size-3.5 shrink-0', ROW_REVEAL)} aria-hidden />
         </button>
       </FolderSide>
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 @max-xl:pl-5 @xl:-my-1.5">
-        <ProjectPicker folder={folder} chosen={chosen} projects={projects} onChoose={onChoose} />
-        {mayBeNew && (
-          <Button type="button" variant="ghost" size="sm" className="gap-1.5 px-2.5" onClick={() => onChoose(fresh)} aria-label={t('matching.newProject', { name: fresh.name })} data-attr="file-server-project-make" data-testid="file-server-project-make">
-            <Plus className="size-3.5!" aria-hidden />
-            {t('matching.newProjectShort')}
-          </Button>
-        )}
-        {chosen && !isExisting(chosen) && (
-          <Button type="button" variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={() => onChoose(null)} aria-label={t('matching.leaveOutNamed', { name: chosen.name })} title={t('matching.leaveOut')} data-attr="file-server-project-leave" data-testid="file-server-project-leave">
-            <X aria-hidden />
-          </Button>
-        )}
-        {possible && (
-          <div className={UNDER_PROJECT}>
-            <Button type="button" variant="inline" className="touch-target text-meta max-w-full min-w-0 text-left [overflow-wrap:anywhere]" onClick={() => onChoose(possible)} data-attr="file-server-project-possible" data-testid="file-server-project-possible">
-              {t('matching.possible', { project: possible.name })}
-            </Button>
-          </div>
-        )}
-        {because && <p className={cn(UNDER_PROJECT, 'text-meta text-muted-foreground')}>{t(`matching.because.${because}`)}</p>}
+        <ProjectPicker folder={folder} chosen={chosen} possible={possible} projects={projects} onChoose={onChoose} />
         {chosen && folder.holds !== null && (
           <p role="status" className={cn(UNDER_PROJECT, 'text-meta text-muted-foreground flex items-start gap-1 text-pretty')}>
             <TriangleAlert className="text-warning mt-0.5 size-3 shrink-0" aria-hidden />

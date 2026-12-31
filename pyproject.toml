@@ -208,6 +208,7 @@ disable-timestamp = true
 
 # nosemgrep: package_managers.uv.uv-missing-dependency-cooldown.uv-missing-dependency-cooldown -- .github/dependabot.yml waits before it takes a release
 [tool.uv]
+exclude-dependencies = ["orjson"]
 override-dependencies = [
     "authlib>=1.6.11,<2",
     "cryptography>=50.0.0,<51",

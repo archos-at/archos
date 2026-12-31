@@ -97,3 +97,11 @@ def test_a_layer_somebody_hides_changes_the_state_though_no_element_did(office):
     office.archicad.person_hides(FIRST_DOOR)
     office.workspace.wait_for(lambda request: request.instances[0].state_hash not in (None, before), 60)
     assert len(office.workspace.pieces) == pieces
+
+
+def test_an_element_on_a_hidden_layer_is_sent_and_named_as_hidden(office):
+    office.archicad.person_hides(FIRST_DOOR)
+    office.workspace.share()
+    state = office.workspace.wait_for_state()
+    assert FIRST_DOOR in state["elements"]
+    assert state["frame"]["hidden"] == [FIRST_DOOR]

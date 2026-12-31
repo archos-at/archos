@@ -605,14 +605,56 @@ def test_the_files_jobs_run_the_tasks_a_contributor_runs():
     assert [command["task"] for command in tasks["files:test"]["cmds"]] == ["files:test:memory", "files:test:code"]
     assert _tasks_of("files-memory") == ["files:test:memory"]
     assert _tasks_of("files-lint") == ["files:deny", "files:lint", "files:clean:own"]
-    tests = ["files:test:code", "files:test:index", "files:test:contract", "files:clean:own"]
+    tests = ["files:test:build", "files:test:code", "files:test:contract", "files:test:index", "files:clean:own"]
     assert _tasks_of("files") == ["files:stores:up", *tests]
     assert _tasks_of("files", {"CI_RUNNER": "dev-cluster"}) == ["files:stores:up:binaries", *tests]
 
 
+def _files_task(name: str) -> dict:
+    return yaml.safe_load((ROOT / "taskfiles" / "files.yml").read_text(encoding="utf-8"))["tasks"][name]
+
+
+def _cargo_tests(*tasks: str) -> list[str]:
+    return [
+        found.strip()
+        for task in tasks
+        for command in _files_task(task)["cmds"]
+        for found in re.findall(r'cargo test[^"]*', command)
+    ]
+
+
+def _targets(commands: list[str]) -> set[str]:
+    found = re.findall(r"--(?:test ('[^']+'|[\w*]+)|(lib|bins))", " ".join(commands))
+    return {(test or kind).strip("'") for test, kind in found}
+
+
+def test_the_files_job_compiles_every_test_it_then_runs_side_by_side():
+    built = _targets(_cargo_tests("files:test:build"))
+    run = _targets(_cargo_tests("files:test:code", "files:test:index"))
+
+    assert run
+    assert sorted(target for target in run if not any(fnmatch.fnmatch(target, name) for name in built)) == []
+
+
+def test_the_test_groups_that_run_side_by_side_share_no_vector_store():
+    index, contract = _files_task("files:test:index"), _files_task("files:test:contract")
+    named = [*index["cmds"], contract["env"]["FILES_INDEX_QDRANT_URL"]]
+    used = re.findall(r"http://127\.0\.0\.1:(\d+)", " ".join(named))
+    compose = (ROOT / "apps" / "files" / "test-stores.yaml").read_text(encoding="utf-8")
+    served = re.findall(r'"127\.0\.0\.1:(\d+):6334"', compose)
+    script = (ROOT / "scripts" / "local-stack" / "files-test-stores.sh").read_text(encoding="utf-8")
+
+    assert len(used) == len(_cargo_tests("files:test:index")) + 1
+    assert len(used) == len(set(used))
+    assert set(used) <= set(served)
+    assert [str(int(port) + 1) for port in re.findall(r"qdrant[\w-]*:(\d+)", script)] == served
+
+
 def test_every_test_file_of_the_file_service_is_one_a_task_runs():
-    tasks = (ROOT / "taskfiles" / "files.yml").read_text(encoding="utf-8")
-    named = [name.strip("'") for name in re.findall(r"--test ('[^']+'|[\w*]+)", tasks)]
+    tasks = yaml.safe_load((ROOT / "taskfiles" / "files.yml").read_text(encoding="utf-8"))["tasks"]
+    commands = [command for task in tasks.values() for command in task.get("cmds", []) if isinstance(command, str)]
+    running = "\n".join(command for command in commands if "--no-run" not in command)
+    named = [name.strip("'") for name in re.findall(r"--test ('[^']+'|[\w*]+)", running)]
     found = {
         path.parent.name if path.name == "main.rs" else path.stem
         for pattern in ("*/tests/*.rs", "*/tests/*/main.rs")
@@ -628,10 +670,12 @@ def test_the_file_service_tests_compile_one_set_of_crates():
     tasks = yaml.safe_load((ROOT / "taskfiles" / "files.yml").read_text(encoding="utf-8"))["tasks"]
     commands = [
         command
-        for name in ("files:test:memory", "files:test:code", "files:test:index")
+        for name in ("files:test:memory", "files:test:build", "files:test:code", "files:test:index")
         for command in tasks[name]["cmds"]
+        for command in re.findall(r'cargo test[^"]*', command)
     ]
 
+    assert len(commands) > 5
     assert [command for command in commands if "--workspace" not in command] == []
 
 
@@ -657,20 +701,28 @@ def test_the_memory_job_runs_when_a_crate_it_is_built_from_changes():
 
 
 @pytest.mark.parametrize("name", ["files-lint", "files"])
-def test_the_files_jobs_save_their_crates_only_after_a_miss_on_a_push(name):
+def test_the_files_jobs_save_their_crates_after_a_miss_on_a_push_or_a_nightly_run(name):
     action = yaml.safe_load((ROOT / ".github" / "actions" / "setup-rust" / "action.yml").read_text(encoding="utf-8"))
     restore = next(step for step in action["runs"]["steps"] if step.get("id") == "crates")
     steps = JOBS[name]["steps"]
     save = next(step for step in steps if "actions/cache/save" in step.get("uses", ""))
 
-    saves = action["outputs"]["save"]["value"]
-    assert saves == "${{ github.event_name == 'push' && steps.crates.outputs.cache-hit != 'true' }}"
+    def saves(event: str, hit: str) -> object:
+        return evaluate(
+            action["outputs"]["save"]["value"],
+            github={"event_name": event},
+            steps={"crates": {"outputs": {"cache-hit": hit}}},
+        )
+
+    assert saves("push", "") and saves("schedule", "")
+    assert not saves("push", "true") and not saves("schedule", "true")
+    assert not saves("pull_request", "") and not saves("workflow_dispatch", "")
     assert save["if"] == "steps.rust.outputs.save == 'true'"
     assert save["with"]["path"] == restore["with"]["path"]
     assert "hashFiles('apps/files/Cargo.lock')" in restore["with"]["key"]
     older = restore["with"]["restore-keys"].removeprefix("${{").removesuffix("}}")
     assert "Cargo.lock" not in older
-    assert evaluate(older, github={"event_name": "push"}) == ""
+    assert evaluate(older, github={"event_name": "push"}) == evaluate(older, github={"event_name": "schedule"}) == ""
 
     clean = next(step for step in steps if step.get("run") == "task files:clean:own")
     assert clean["if"] == save["if"] and steps.index(clean) < steps.index(save)

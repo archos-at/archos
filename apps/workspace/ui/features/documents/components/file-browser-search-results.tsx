@@ -4,6 +4,7 @@ import { Fragment, type ComponentProps, type ReactNode } from 'react'
 import { Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
+import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
@@ -81,6 +82,11 @@ export function NameSearchResults({ hits, query, view, namesOnly, onClear, sugge
   if (view === 'list') {
     return (
       <div className={CONTENT_MAX}>
+        {heading && (
+          <SectionLabel as="h2" className="px-4 pt-6" data-testid="files-own-heading">
+            {heading}
+          </SectionLabel>
+        )}
         <FileListView
           {...list}
           files={files}

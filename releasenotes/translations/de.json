@@ -624,6 +624,10 @@
     "de": "Eine Seitenkopie enthält die zuletzt eingegebenen Wörter."
   },
   {
+    "en": "A copy of your Archicad model now says when elements on hidden layers are missing from it, so an answer or a check no longer treats them as if they did not exist.",
+    "de": "Eine Kopie Ihres Archicad-Modells weist jetzt darauf hin, wenn darin Elemente auf ausgeblendeten Ebenen fehlen, damit Antworten und Prüfungen diese nicht mehr so behandeln, als wären sie nicht vorhanden."
+  },
+  {
     "en": "A corrected file uploaded over an existing document, or a new version of a document published from a draft, is checked before colleagues see it. Until then the document is visible only to the person who uploaded it and those who may release files.",
     "de": "Eine korrigierte Datei, die ein bestehendes Dokument ersetzt, oder eine neue Version eines Dokuments, die aus einem Entwurf veröffentlicht wird, wird geprüft, bevor Kolleginnen und Kollegen sie sehen. Bis dahin ist das Dokument nur für die Person sichtbar, die es hochgeladen hat, sowie für Personen, die Dateien freigeben dürfen."
   },
@@ -3288,6 +3292,10 @@
     "de": "Nach einer Änderung liest ein verbundener Agent jetzt aus, was sich geändert hat, von welchem Wert zu welchem und wie sich die Änderung rückgängig machen lässt. Wenn das nicht möglich ist, wird darauf hingewiesen."
   },
   {
+    "en": "After a folder is copied from the office server, the question about a similar file names both files.",
+    "de": "Wird ein Ordner vom Büroserver kopiert, werden in der Abfrage bei ähnlichen Dateinamen beide Dateien genannt."
+  },
+  {
     "en": "After a large upload, everybody who follows a drawing hears of its new revision, not only for the first 50 files.",
     "de": "Nach einem großen Upload werden alle, die einer Zeichnung folgen, über deren neue Revision informiert – nicht nur bei den ersten 50 Dateien."
   },
@@ -5098,6 +5106,10 @@
   {
     "en": "Copying a whole folder from the office server no longer ends with a warning because of backup and log files next to the plans; it says which ones stay on the server. It also asks about a similar plan you uploaded yourself when an earlier revision was copied just before.",
     "de": "Beim Kopieren eines ganzen Ordners vom Büroserver erscheint wegen Sicherungs- und Logdateien neben den Plänen keine Warnung mehr; stattdessen wird angezeigt, welche Dateien auf dem Server bleiben. Außerdem werden Sie gefragt, ob ein ähnlicher Plan verwendet werden soll, den Sie selbst hochgeladen haben, wenn Sie kurz zuvor eine frühere Revision kopiert haben."
+  },
+  {
+    "en": "Copying files from the office server into a project is calmer: the bar says where the copies go, and one press on it picks another folder. If the project already has a similar file, one short question keeps both.",
+    "de": "Das Kopieren von Dateien vom Büroserver in ein Projekt läuft jetzt reibungsloser: Die Leiste zeigt, wohin die Kopien gelangen, und ein Klick darauf wählt einen anderen Ordner. Gibt es im Projekt bereits eine ähnliche Datei, sorgt eine kurze Rückfrage dafür, dass beide erhalten bleiben."
   },
   {
     "en": "Copying from your office server asks less: files go to the matching folder and a plan the project already holds becomes its next revision, and one click undoes it. When a newer state of a file you copied appears on the server, you get a message in your inbox.",
@@ -7412,6 +7424,10 @@
     "de": "Ältere und nicht veröffentlichte Fassungen einer Datei zählen jetzt zum Speicher Ihres Büros. Sie wurden bisher aufbewahrt, aber nicht mitgezählt, sodass die angezeigte Speichermenge kleiner war als das, was tatsächlich belegt war."
   },
   {
+    "en": "On Linux, closing the office server's setup window now always takes its temporary browser folder away; before, the browser could write it back a moment after the window had closed.",
+    "de": "Unter Linux wird beim Schließen des Setup-Fensters des Büroservers der temporäre Browser-Ordner jetzt immer entfernt; zuvor konnte der Browser ihn kurz nach dem Schließen des Fensters noch wieder anlegen."
+  },
+  {
     "en": "On Meine Ablage you can set Anmerkungen, measure, frame a place to ask, and ask {productName} in an Anmerkung, as in a project.",
     "de": "In Meine Ablage können Sie wie in einem Projekt Anmerkungen hinzufügen, messen, einen Bereich für eine Frage markieren und {productName} in einer Anmerkung fragen."
   },
@@ -7642,6 +7658,10 @@
   {
     "en": "On a phone, the empty message box shrinks to one row while you read, so more of the answer fits on the screen. Tap it and it opens again.",
     "de": "Auf dem Smartphone schrumpft das leere Nachrichtenfeld während des Lesens auf eine Zeile, sodass mehr von der Antwort auf den Bildschirm passt. Tippen Sie darauf, um es wieder zu öffnen."
+  },
+  {
+    "en": "On a phone, the files on the office server show their full names. To copy several at once, press Select in the menu of a file.",
+    "de": "Auf dem Smartphone werden die Dateien auf dem Büroserver mit ihren vollständigen Namen angezeigt. Um mehrere Dateien auf einmal zu kopieren, tippen Sie im Menü einer Datei auf „Auswählen“."
   },
   {
     "en": "On a phone, the first screen of the website now shows a whole conversation with ARCHOS. Each question moves the floor plan to the change it asks about.",
@@ -9148,6 +9168,10 @@
     "de": "Kürzere Antworten behalten ihre Karten. Eine Antwort von etwa drei Sätzen mit einer Tabelle, Checkliste oder einem Diagramm hat ihre Karte früher verloren, und die eigenen Karten der Arbeitsmethoden, etwa Brandabschnitte, Geländer und Abstandsflächen, kehren bei den Fragen zurück, zu denen sie gehören."
   },
   {
+    "en": "Show now opens the copy after you copied a file that was open. Before, it led back to the folder on the server.",
+    "de": "Wenn Sie eine geöffnete Datei kopieren, öffnet „Anzeigen“ jetzt die Kopie. Zuvor gelangen Sie damit zurück zum Ordner auf dem Server."
+  },
+  {
     "en": "Signing in from a new browser or a private window no longer bounces back and forth until the browser gives up with too many redirects.",
     "de": "Wenn Sie sich über einen neuen Browser oder ein privates Fenster anmelden, kommt es nicht mehr zu endlosen Weiterleitungen, bis der Browser abbricht."
   },
@@ -10106,6 +10130,10 @@
   {
     "en": "The buttons in the derivation, for folding levels and opening a source, respond to clicks and taps again. On the first question of a new chat the page no longer scrolls along with the growing derivation.",
     "de": "Die Schaltflächen in der Herleitung, zum Ein- und Ausklappen der Ebenen und zum Öffnen einer Quelle, reagieren wieder auf Klicks und Antippen. Bei der ersten Frage in einem neuen Chat scrollt die Seite nicht mehr mit der wachsenden Herleitung mit."
+  },
+  {
+    "en": "The card for publishing a publisher set now says that files of the same name in the target folder are replaced.",
+    "de": "Die Karte zum Veröffentlichen eines Publisher-Sets weist jetzt darauf hin, dass Dateien mit demselben Namen im Zielordner ersetzt werden."
   },
   {
     "en": "The card of a note that was written again later says „Revised since“ and no longer shows or files the newer text under the old title. On the card of a file that can no longer be opened, the picture is no longer a button.",
@@ -11092,6 +11120,10 @@
     "de": "Die Seite zur Einrichtung von ARCHOS in Archicad weist jetzt immer darauf hin, dass Ihre Fragen an Anbieter künstlicher Intelligenz übermittelt werden, auch außerhalb der EU, selbst wenn Archicad bereits verbunden ist."
   },
   {
+    "en": "The pages about Archicad now say exactly when a new copy goes to the project, what a copy does not contain and that some changes cannot be undone. Until now they said hidden layers were part of the copy.",
+    "de": "Die Seiten zu Archicad geben jetzt genau an, wann eine neue Kopie zum Projekt hinzugefügt wird, was eine Kopie nicht enthält und dass sich manche Änderungen nicht rückgängig machen lassen. Bisher stand dort, dass ausgeblendete Ebenen Teil der Kopie sind."
+  },
+  {
     "en": "The parts of a stair, a curtain wall or a roof in an IFC model now count for their storey, in filters, sums and the model check. This holds for models you upload from now on.",
     "de": "Die Bauteile einer Treppe, einer Vorhangfassade oder eines Dachs in einem IFC-Modell werden jetzt bei Filtern, Summen und der Modellprüfung dem jeweiligen Geschoss zugerechnet. Das gilt für Modelle, die Sie ab jetzt hochladen."
   },
@@ -11646,6 +11678,10 @@
   {
     "en": "The text for your IT on the \"ARCHOS in Archicad\" page now gives the address where the newest file always is and where a person gets a code, names the Windows tool where the sign-in stays, and says what the network has to allow.",
     "de": "Der Text für Ihre IT auf der Seite „ARCHOS in Archicad“ nennt jetzt die Adresse, unter der immer die neueste Datei verfügbar ist und Sie einen Code erhalten, das Windows-Tool, in dem Ihre Anmeldedaten gespeichert bleiben, und was das Netzwerk zulassen muss."
+  },
+  {
+    "en": "The text for your office's IT now explains every result the Windows installer ends with. It used to give the wrong number for an installation that waits for Archicad to be closed.",
+    "de": "Die Informationen für die IT Ihres Büros erläutern jetzt alle Rückgabecodes des Windows-Installers. Bisher wurde bei einer Installation, die darauf wartet, dass Archicad geschlossen wird, der falsche Rückgabecode angezeigt."
   },
   {
     "en": "The text of an e-mail to a project could not be filed when ARCHOS had suggested a folder for it, so it stayed at \"Filing …\" for good. It is now filed into that folder like any other text.",
@@ -13252,6 +13288,10 @@
     "de": "Wenn Sie {productName} fragen, wie viele Steckdosen, Türen oder WCs ein Plan zeigt, weist die Antwort jetzt auch darauf hin, was bei der Zählung übersehen werden kann – etwa ein nicht mitgezähltes Symbol in der Legende oder gedrehte bzw. überlagerte Symbole."
   },
   {
+    "en": "When you assign folders of the office server to projects, each folder has one choice next to it. Connecting a server and its setup window ask and explain less.",
+    "de": "Wenn Sie Ordner des Büroservers Projekten zuweisen, gibt es neben jedem Ordner eine Auswahlmöglichkeit. Beim Verbinden eines Servers und im Einrichtungsfenster gibt es weniger Fragen und Erklärungen."
+  },
+  {
     "en": "When you assign folders of your office server to projects, only a folder with the project's own number or exact name is chosen for you, with the reason beside it; a folder that is merely similar is asked about, never ticked.",
     "de": "Wenn Sie Ordner Ihres Büroservers Projekten zuweisen, wird nur ein Ordner mit der Projektnummer oder dem exakten Projektnamen vorausgewählt und der Grund daneben angezeigt; bei einem lediglich ähnlichen Ordner werden Sie gefragt, er wird nie angehakt."
   },
@@ -13606,6 +13646,10 @@
   {
     "en": "When your office gives someone a role of its own, Piloti now acts with exactly what that role allows, as the person does themselves.",
     "de": "Wenn Ihr Büro einer Person eine eigene Rolle zuweist, handelt Piloti jetzt genau so, wie es diese Rolle erlaubt – genauso wie die Person selbst."
+  },
+  {
+    "en": "When your office has disconnected its office server, the project now says so and who can connect it again. Before, it said that the files come back by themselves.",
+    "de": "Wenn Ihr Büro den Büroserver getrennt hat, zeigt das Projekt jetzt an, dass er getrennt ist und wer ihn wieder verbinden kann. Zuvor wurde angezeigt, dass die Dateien von selbst wiederkommen."
   },
   {
     "en": "When your office's screening rules cannot be applied to an upload, its files are now held unread instead of being read unchecked. Reading them again applies the rules afresh.",
@@ -14054,6 +14098,10 @@
   {
     "en": "You can no longer invite the email address of a project to the office by mistake. ARCHOS says so and asks for the person's own address, so no sign-in code ends up in a project's mail.",
     "de": "Sie können nicht mehr versehentlich die E-Mail-Adresse eines Projekts ins Büro einladen. ARCHOS weist Sie darauf hin und fragt nach der persönlichen E-Mail-Adresse der betreffenden Person, damit kein Login-Code im Projektpostfach landet."
+  },
+  {
+    "en": "You can now also ask for what Archicad does with files: publish a publisher set, load favorites or a hotlink module, write an IFC file, or change a library part. The card names every file and library before you decide and says when a step cannot be taken back; an export never writes over a file, while publishing replaces those of the same name.",
+    "de": "Sie können jetzt auch nachfragen, was Archicad mit Dateien macht: ein Publisher-Set veröffentlichen, Favoriten oder ein Hotlink-Modul laden, eine IFC-Datei schreiben oder einen Bibliotheksteil ändern. Die Karte nennt vor Ihrer Entscheidung jede Datei und Bibliothek und weist darauf hin, wenn ein Schritt nicht rückgängig gemacht werden kann. Ein Export überschreibt nie eine Datei; beim Veröffentlichen werden Dateien mit demselben Namen ersetzt."
   },
   {
     "en": "You can now also ask for what Archicad does with files: publish a publisher set, load favorites or a hotlink module, write an IFC file, or change a library part. The card names every file and library before you decide, says when a step cannot be taken back, and no file you already have is written over.",

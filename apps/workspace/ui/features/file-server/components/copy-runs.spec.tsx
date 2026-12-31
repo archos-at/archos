@@ -74,7 +74,7 @@ describe('a copy of many files', () => {
   it('says calmly which files a project does not take, and warns only of a real failure', async () => {
     const left = (name: string, problem = 'file_type'): KeptFile => kept(0, { name, path: `/server/L/${name}`, status: 'failed', documentId: null, problem })
     const line = await shows(copyRun({ status: 'copied', total: 4, done: 4, files: [...SOME, left('plot.log'), left('S-1.bak')] }))
-    expect(line).toHaveTextContent('2 copies are now in the project. 2 stay on the server only: projects do not take files like these (.bak, .log).')
+    expect(line).toHaveTextContent('2 copies are now in the project.2 stay on the server only, projects do not take .bak, .log.')
     expect(line.querySelector('.text-warning')).toBeNull()
     expect(hasFailed([left('plot.log')])).toBe(false)
     expect(hasFailed([left('plot.log'), left('S-2.pdf', 'internal')])).toBe(true)
@@ -86,8 +86,7 @@ describe('a copy of many files', () => {
     await userEvent.click(within(line).getByRole('button', { name: 'Decide' }))
     api.continueKeepRun.mockResolvedValue(copyRun({ total: 3, done: 2 }))
     const asked = await screen.findByRole('dialog')
-    await userEvent.click(within(asked).getByRole('radio', { name: 'Replace' }))
-    await userEvent.click(within(asked).getByTestId('name-conflict-confirm'))
+    await userEvent.click(within(asked).getByTestId('name-conflict-one-replace'))
     await waitFor(() => expect(api.continueKeepRun).toHaveBeenCalledWith(PROJECT, 'copy-run', { choices: [{ path: '/server/L/3.pdf', choice: 'replace' }] }))
   })
 
