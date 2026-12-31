@@ -180,7 +180,7 @@ describe('InboxWorkspace', () => {
         askedByName: null,
         actorName: null,
         subject: `Chat ${id}`,
-        createdAt: id === 'd' ? '2026-10-29T08:00:00Z' : '2026-10-28T08:00:00Z',
+        updatedAt: id === 'd' ? '2026-10-27T08:00:00Z' : '2026-10-28T08:00:00Z',
         excerpt: null,
         matterKey,
         proposal: { operation: null, service: null, names, more: 0, to: 'Plans', words: null, turn: null, sameAs: matterKey },
