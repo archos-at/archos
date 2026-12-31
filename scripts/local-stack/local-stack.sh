@@ -111,12 +111,23 @@ preflight() {
   [ "$LOCAL_STACK_UI_MODE" = production ] || running next || next_lock_free
 }
 
-# The slow starts overlap: the stores of the file service, the two roles and the
-# build. The UI starts after the api role answers, since it writes the
-# platform's model defaults on its first boot and reads them from the backend.
+# The slow starts overlap: the build runs beside everything it does not read,
+# which is all but the release notes. The UI starts after the api role answers,
+# since it writes the platform's model defaults on its first boot and reads them
+# from the backend.
 cmd_up() {
-  local started=$SECONDS ui backend
+  local started=$SECONDS ui backend build=""
   preflight
+  [ "$FILES_KIND" != real ] || files_build # before the build: cargo and Next.js would fight over a first one
+  release_notes
+  ui="$(ui_hash)"
+  if [ "$LOCAL_STACK_UI_MODE" = production ]; then
+    set -m # a process group of its own, so a start that fails takes the build with it
+    ui_build "$ui" &
+    build=$!
+    set +m
+    trap 'kill -TERM -- "-$build" 2>/dev/null || true' EXIT
+  fi
   postgres_up
   database_migrate
   redis_up
@@ -124,18 +135,16 @@ cmd_up() {
   llm_up
   runner_up
   [ "$FILES_KIND" = elsewhere ] || vector_store_up
-  if [ "$FILES_KIND" = real ]; then
-    files_build
-    object_store_up
-  fi
+  [ "$FILES_KIND" != real ] || object_store_up
   [ -z "${LOCAL_STACK_FLAGS:-}" ] || cmd_flags "default,+${LOCAL_STACK_FLAGS//,/,+}" >/dev/null
-  release_notes
-  ui="$(ui_hash)"
   backend="$(backend_hash)"
   backend_up api "$LOCAL_STACK_API_PORT" "$backend"
   backend_up chat "$LOCAL_STACK_CHAT_PORT" "$backend"
   files_up
-  [ "$LOCAL_STACK_UI_MODE" != production ] || ui_build "$ui"
+  if [ -n "$build" ]; then
+    wait "$build"
+    trap - EXIT
+  fi
   wait_http api "http://127.0.0.1:$LOCAL_STACK_API_PORT/health" 240
   ui_up "$ui"
   jobs_up "$ui"
