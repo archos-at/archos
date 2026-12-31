@@ -8,6 +8,8 @@ import { useOfficeServerReach } from '@/components/shell/office-server-reach'
 import { useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import type { OriginNow, ServerOrigin } from '@/lib/file-server/wire'
+import type { RevisionRef } from '@/lib/documents/revision-links'
+import { noteFollowed } from '../stores/followed-documents'
 import { documentFilesHref } from '../lib/document-question'
 
 export interface ServerOriginNow extends OriginNow {
@@ -17,6 +19,8 @@ export interface ServerOriginNow extends OriginNow {
   /** Files this file of the server as the next version of the document. */
   take: (path: string) => Promise<void>
 }
+
+const TOLD_MS = 10_000
 
 interface Known {
   serverOrigin?: ServerOrigin | null
@@ -31,7 +35,7 @@ async function readKnown(documentId: string, signal: AbortSignal): Promise<Known
 type Seen = OriginNow & { documentId: string; linked: boolean }
 
 /** Where a document lies on the office's server and how it stands to it: at once what is known, then what the server says. Undefined until known, null where there is nothing to say. */
-export function useServerOrigin(ofProject: string | undefined, documentId: string, onTaken: () => void): ServerOriginNow | null | undefined {
+export function useServerOrigin(ofProject: string | undefined, { id: documentId, filename }: RevisionRef, onTaken: () => void): ServerOriginNow | null | undefined {
   const t = useTranslations(fileServerCopy)
   const router = useRouter()
   const projectId = useOfficeServerReach() ? ofProject : undefined
@@ -71,9 +75,11 @@ export function useServerOrigin(ofProject: string | undefined, documentId: strin
       setTaken((times) => times + 1)
       const [{ documentId: filedAs, name }] = files
       const isDocumentOfItsOwn = Boolean(filedAs) && filedAs !== documentId
-      toast.success(isDocumentOfItsOwn ? t('origin.filedNext', { name }) : t('place.keptNewer', { count: 1, name }))
+      toast.success(isDocumentOfItsOwn ? t('origin.filedNext', { name }) : t('place.keptNewer', { count: 1, name }), { duration: TOLD_MS })
       onTaken()
-      if (filedAs && isDocumentOfItsOwn) router.push(documentFilesHref(projectId, filedAs))
+      if (!filedAs || !isDocumentOfItsOwn) return
+      if (files[0].status === 'new_version') noteFollowed({ id: documentId, filename }, { id: filedAs, filename: name })
+      router.push(documentFilesHref(projectId, filedAs))
     } catch {
       toast.error(t('place.keepFailed'))
     } finally {

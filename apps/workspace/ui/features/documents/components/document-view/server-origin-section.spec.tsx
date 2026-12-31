@@ -27,7 +27,7 @@ const origin: ServerOrigin = {
 const onTaken = vi.fn()
 
 function Details({ mayTake = true, plan = true }: { mayTake?: boolean; plan?: boolean }) {
-  const now = useServerOrigin('p1', 'd1', onTaken)
+  const now = useServerOrigin('p1', { id: 'd1', filename: 'S-101_D.pdf' }, onTaken)
   if (now === undefined) return null
   return now ? <ServerOriginSection {...now} projectId="p1" documentId="d1" documentName="S-101_D.pdf" mayTake={mayTake} mayHaveSuccessor={plan} planDate={null} /> : <p>nothing to say</p>
 }
