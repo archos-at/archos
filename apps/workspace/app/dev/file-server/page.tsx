@@ -81,7 +81,7 @@ function ProjectPage({ state }: { state: State }): JSX.Element {
 function addressOf(state: State, folder: string | null): string {
   if (isOneOf(OFFICE_STATES, state)) return '/app/organization/file-server'
   if (isOneOf(LINK_STATES, state)) return connectServerHref('', '7K3QD-M9XTB-4RWHZ-P2VCE')
-  if (state === 'details') return documentFilesHref(PROJECT.id, CHANGED_COPY)
+  if (state === 'details' || state === 'details-updated') return documentFilesHref(PROJECT.id, CHANGED_COPY)
   if (showsFiles(state)) return filesHref(PROJECT.id)
   return serverHref(PROJECT.id, folder ?? '/server/2024_017 Lindengasse/02 Pläne')
 }

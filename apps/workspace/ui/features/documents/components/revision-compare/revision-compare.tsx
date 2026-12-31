@@ -395,7 +395,9 @@ export function RevisionCompare({
         : canMark
           ? { kind: 'ready', page: current }
           : { kind: 'missing', page: current }
-  const markButton = <MarkButton state={markState} onMark={() => markPage(current)} quiet={numbered.length > 0} className={wide ? undefined : 'w-full'} />
+  /* The reading of changes compares two documents, never two versions of one. */
+  const readsChanges = older.id !== newer.id
+  const markButton = !readsChanges ? null : <MarkButton state={markState} onMark={() => markPage(current)} quiet={numbered.length > 0} className={wide ? undefined : 'w-full'} />
   const changeCount = numbered.length
   const markError =
     visual.state === 'error' && askedPage === current
@@ -514,7 +516,7 @@ export function RevisionCompare({
                 <ModeSwitch mode={mode} onMode={changeView} />
               </div>
               {phone && <div className="flex items-center gap-x-3 max-sm:w-full max-sm:justify-between">{sheetControls}</div>}
-              {!wide && !phone && !blocked && <div className="ml-auto">{changesButton}</div>}
+              {!wide && !phone && !blocked && readsChanges && <div className="ml-auto">{changesButton}</div>}
             </div>}
             <FileNameIndexNotes found={visual.indexDisagreements} />
             {!blocked && span.differs && (
@@ -576,7 +578,7 @@ export function RevisionCompare({
                 {!phone && <div className="ml-auto flex items-center gap-x-3">{sheetControls}</div>}
               </StageBar>
             )}
-            {!wide && phone && !blocked && (
+            {!wide && phone && !blocked && readsChanges && (
               <div className="border-t px-4 py-2 phone:pr-[max(1rem,env(safe-area-inset-right))] phone:pl-[max(1rem,env(safe-area-inset-left))]">
                 {changesButton}
               </div>

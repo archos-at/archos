@@ -103,6 +103,7 @@ describe('DocumentRevisions — one visible action per row, the rest behind ⋯'
     const rows = await screen.findAllByTestId('revision-timeline-row')
     expect(rows).toHaveLength(2)
     expect(screen.queryByTestId('revision-version-open')).toBeNull()
+    expect(screen.queryByTestId('revision-compare-previous')).toBeNull()
     for (const row of rows) {
       if (!within(row).queryByTestId('revision-row-menu')) continue
       await openRowMenu(row)
@@ -134,7 +135,7 @@ describe('DocumentRevisions — one visible action per row, the rest behind ⋯'
     )
   })
 
-  it('offers no comparison of texts between two versions of a building model', async () => {
+  it('offers no comparison between two versions of a building model', async () => {
     await renderOpen({
       file: fileFixture({ versionCount: 2, filename: 'Haus.ifc' }),
       viewer: reviewer,
@@ -142,6 +143,7 @@ describe('DocumentRevisions — one visible action per row, the rest behind ⋯'
     })
     const [newest] = await screen.findAllByTestId('revision-timeline-row')
     expect(within(newest).queryByTestId('revision-row-menu')).toBeNull()
+    expect(screen.queryByTestId('revision-compare-previous')).toBeNull()
   })
 
   it('opens a version that was never published as text, and offers no download of it', async () => {
@@ -204,7 +206,7 @@ describe('DocumentRevisions — one visible action per row, the rest behind ⋯'
     expect(screen.queryByTestId('document-version-compare')).toBeNull()
   })
 
-  it('opens a linked document from its row, and from the ⋯ of the one it compares with, so that row keeps one visible action', async () => {
+  it('opens every linked document from its row, the one it is compared with too', async () => {
     const user = userEvent.setup()
     const onOpenDocument = vi.fn()
     const history = [
@@ -218,13 +220,42 @@ describe('DocumentRevisions — one visible action per row, the rest behind ⋯'
 
     const rows = await screen.findAllByTestId('revision-timeline-row')
     await user.click(within(rows[2]).getByRole('button', { name: 'Öffnen' }))
-    expect(onOpenDocument).toHaveBeenCalledWith('doc_a')
+    await user.click(within(rows[1]).getByRole('button', { name: 'Öffnen' }))
+    expect(onOpenDocument.mock.calls).toEqual([['doc_a'], ['doc_b']])
+  })
 
-    expect(within(rows[1]).getByTestId('revision-compare-previous')).toBeInTheDocument()
-    expect(within(rows[1]).queryByRole('button', { name: 'Öffnen' })).toBeNull()
-    await openRowMenu(rows[1])
-    await user.click(await screen.findByRole('menuitem', { name: 'Öffnen' }))
-    expect(onOpenDocument).toHaveBeenCalledWith('doc_b')
+  it('lays the current upload of a plan over the one before it', async () => {
+    compareOpened.mockClear()
+    await renderOpen({
+      file: fileFixture({ versionCount: 3 }),
+      viewer: reviewer,
+      client: clientOf([makeVersion(1, 'superseded'), makeVersion(2, 'superseded'), makeVersion(3, 'published')]),
+      compareSource: () => new Promise(() => undefined),
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Mit Fassung 2 vergleichen' }))
+    expect(compareOpened).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'doc_1', versionId: 'ver_2', label: 'Fassung 2' }),
+      expect.objectContaining({ id: 'doc_1', versionId: 'ver_3', label: 'Fassung 3' }),
+    )
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByTestId('compare-mark')).toBeNull()
+  })
+
+  it('compares two uploads that have no pages to lay over each other as text, under the open section', async () => {
+    const diff = vi.fn().mockResolvedValue({
+      from: { version: makeVersion(1, 'superseded'), content: 'alt' },
+      to: { version: makeVersion(2, 'published'), content: 'neu' },
+    })
+    await renderOpen({
+      file: fileFixture({ versionCount: 2, filename: 'Baubeschreibung.docx' }),
+      viewer: reviewer,
+      client: clientOf([makeVersion(1, 'superseded'), makeVersion(2, 'published')], { diff }),
+    })
+    await screen.findAllByTestId('revision-timeline-row')
+    await userEvent.click(screen.getByTestId('document-revisions-toggle'))
+    await userEvent.click(screen.getByRole('button', { name: 'Mit Fassung 1 vergleichen' }))
+    expect(diff).toHaveBeenCalledWith('doc_1', 'ver_1', 'ver_2')
+    expect(await screen.findByTestId('document-version-comparison')).toHaveTextContent('Fassung 1 → Fassung 2')
   })
 
   it('opens the visual comparison with exactly that row’s document as the older Fassung and this one as the newer', async () => {
@@ -268,8 +299,7 @@ describe('DocumentRevisions — one visible action per row, the rest behind ⋯'
       })
 
       const rows = await screen.findAllByTestId('revision-timeline-row')
-      await openRowMenu(rows[1])
-      await user.click(await screen.findByRole('menuitem', { name: 'Vergleichen' }))
+      await user.click(screen.getByRole('button', { name: 'Mit Fassung 1 vergleichen' }))
       const notice = await screen.findByTestId('compare-not-comparable', undefined, { timeout: 10_000 })
       await user.click(within(notice).getByRole('button', { name: copy.compare.openTextCompare }))
 

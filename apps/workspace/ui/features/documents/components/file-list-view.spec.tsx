@@ -291,15 +291,19 @@ describe('FileListView — the plan’s Index and who has it', () => {
     expect(within(line.parentElement!).getByText('Anna Erste')).toBeInTheDocument()
   })
 
-  it('says on that line too that the office’s server has something newer', () => {
+  it('marks after its name, in place of its other facts, that the office’s server has something newer, with no column to carry it', () => {
     const newer = new Map([['S-101_D.pdf', { documentId: 'S-101_D.pdf', name: 'S-101_D.pdf', path: '/server/Lindengasse/S-101_E.pdf', modified: '2026-12-21T08:00:00.000Z', isNextIndex: true }]])
     render(
       <NewerOnServerProvider newer={newer} linked>
         <FileListView files={[doc('S-101_D.pdf'), doc('S-102_A.pdf')]} selectedFileId={null} onSelectFile={vi.fn()} />
       </NewerOnServerProvider>
     )
-    const lines = screen.getAllByTestId('file-list-meta').map((line) => line.textContent?.includes('Newer on the office server'))
-    expect(lines).toEqual([true, false])
+    const [marked, plain] = screen.getAllByTestId('file-list-row')
+    expect(within(marked).getAllByTestId('newer-on-server')).toHaveLength(1)
+    expect(within(marked).getByTestId('newer-on-server')).toHaveAccessibleName(/^Newer on the office server.*S-101_E\.pdf/)
+    expect(within(marked).queryByTestId('file-list-meta')).toBeNull()
+    expect(within(plain).queryByTestId('newer-on-server')).toBeNull()
+    expect(within(plain).getByTestId('file-list-meta')).toBeInTheDocument()
   })
 
   it('names one time for a model that is copied by itself: when its current version came', () => {
