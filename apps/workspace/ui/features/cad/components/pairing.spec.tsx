@@ -11,6 +11,7 @@ import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
 import { SIGN_IN_REASONS } from '../lib/host'
 import { CadDoorway } from './doorway'
 import { HostPairing } from './pairing'
+import { StationAction } from './station-action'
 
 type Said = { state: string; reason?: string | null }
 
@@ -71,6 +72,19 @@ describe('connecting from inside the program', () => {
     await waitFor(() => expect(screen.queryByTestId('cad-pairing')).toBeNull(), { timeout: 4_000 })
     expect((await screen.findByRole('alert', {}, { timeout: 6_000 })).textContent).toContain('konnte')
     expect(screen.getByLabelText('Code einfügen')).toBeTruthy()
+  })
+
+  it.each([
+    ['code_refused', 'Code'],
+    ['sign_in_unreachable', 'Firewall'],
+    ['no_key_store', 'Schlüsselbund'],
+  ])('says why connecting Archicad to this office came to nothing: %s', async (reason, said) => {
+    archicad({ then: [{ state: 'connecting' }, { state: 'not-connected', reason }] })
+    draw(<StationAction station={{ kind: 'other-office', name: null }} office={{ name: 'Berger Architekten', organizations: [], canCreateProjects: true, managesOffice: false }} />)
+    fireEvent.click(await screen.findByRole('button', { name: /verbinden/ }))
+    const alert = await screen.findByRole('alert', {}, { timeout: 4_000 })
+    expect(alert.textContent).toContain(said)
+    expect(alert.textContent).not.toMatch(/problems\.|connect\./)
   })
 
   it('asks again by itself when Archicad was not ready to ask', async () => {

@@ -50,6 +50,7 @@ class FakeWorkspace:
         self.requests: list[tuple[str, str]] = []
         self.faults: list[str] = []
         self.refusals: list[tuple[str, int]] = []
+        self.answers_in_between: list[int] = []
         self.bindings: list[dict] = []
         self.clock_shift = clock_shift
         self.pieces: dict[str, dict] = {}
@@ -220,6 +221,9 @@ class _Handler(BaseHTTPRequestHandler):
     def _route(self, method: str, body: bytes) -> None:
         workspace = self.workspace
         workspace.requests.append((method, self.path))
+        if self.path.endswith("/sync") and workspace.answers_in_between:
+            self._send_text(workspace.answers_in_between.pop(0), "<html>Sign in to the Wi-Fi</html>", "text/html")
+            return
         for at, (part, status) in enumerate(workspace.refusals):
             if part in self.path:
                 del workspace.refusals[at]
@@ -321,11 +325,11 @@ class _Handler(BaseHTTPRequestHandler):
     def _send(self, status: int, document: dict) -> None:
         self._send_text(status, json.dumps(document))
 
-    def _send_text(self, status: int, text: str) -> None:
+    def _send_text(self, status: int, text: str, kind: str = "application/json") -> None:
         body = text.encode()
         self.send_response_only(status)
         self.send_header("Date", format_datetime(self.workspace.now(), usegmt=True))
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self._headers_buffer.append(b"\r\n" + body)
         try:
