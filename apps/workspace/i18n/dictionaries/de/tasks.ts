@@ -187,6 +187,7 @@ export const tasks: typeof en.tasks = {
     schedule: 'Zeitplan von „{name}“',
     resume: '„{name}“ fortsetzen',
     paused: 'pausiert',
+    ownerGone: 'läuft nicht mehr',
     allRuns: 'Alle Läufe',
   },
   origin: {
@@ -242,7 +243,6 @@ export const tasks: typeof en.tasks = {
     guidelines: 'Richtlinie geändert',
     basisLine: '{count, plural, one {# Datei} other {# Dateien}} · Fassungen vom {date}',
     noGuideline: 'keine Richtlinie',
-    noBasis: 'keine Grundlage festgehalten',
     again: 'Mit diesen Fassungen erneut ausführen',
     againLabel: 'Mit den Fassungen des Laufs vom {when} erneut ausführen',
     stop: 'Anhalten',
@@ -291,6 +291,7 @@ export const tasks: typeof en.tasks = {
       projectClosed: 'Das Projekt war abgeschlossen, deshalb lief die Automatisierung nicht.',
       automationOff: 'Die Automatisierung war für Ihr Büro ausgeschaltet, deshalb lief die Automatisierung nicht.',
       requesterLeft: 'Die Person, die diese Automatisierung angelegt hat, gehört nicht mehr zum Büro. Legen Sie die Automatisierung neu an, damit sie wieder läuft.',
+      requesterLeftProject: 'Die Person, die diese Automatisierung angelegt hat, kann dieses Projekt nicht mehr öffnen. Legen Sie die Automatisierung neu an, damit sie wieder läuft.',
       previousRunning: 'Der Lauf davor war noch nicht fertig, deshalb ist dieser ausgefallen.',
     },
   },

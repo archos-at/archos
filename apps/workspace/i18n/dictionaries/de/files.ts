@@ -1716,13 +1716,13 @@ export const files: typeof en.files = {
   },
   lifecycle: {
     title: 'Fassungen und Freigabe',
-    badgeTitle: 'Freigabestatus: {state}',
+    badgeTitle: 'Stand: {state}',
     filter: 'Freigabe ausstehend',
     states: {
       draft: 'Entwurf',
       inReview: 'In Prüfung',
       changesRequested: 'Änderungen angefordert',
-      published: 'Gültig',
+      published: 'Aktuell',
       rejected: 'Abgelehnt',
       discarded: 'Verworfen',
       superseded: 'Ersetzt',

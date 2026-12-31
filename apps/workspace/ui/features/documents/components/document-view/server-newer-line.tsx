@@ -28,10 +28,11 @@ export function ServerNewerLine({ state }: { state: DocumentViewState }): JSX.El
     if (isPlainClick(event) && openServerFile(event.currentTarget.getAttribute('href') ?? '')) event.preventDefault()
   }
   return (
-    <div role="status" className="bg-info-subtle mx-3 mb-2.5 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-control border px-3 py-2 text-sm" data-testid="server-newer-line">
-      <span className="flex min-w-0 flex-1 basis-56 items-start gap-2">
-        <History className="text-muted-foreground mt-[3px] size-3.5 shrink-0" aria-hidden />
-        <span className="min-w-0 text-pretty tabular-nums [overflow-wrap:anywhere]">
+    <div role="status" className="bg-info-subtle mx-3 mb-2.5 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-control border px-3 py-2 text-sm phone:py-0.5 phone:pr-1" data-testid="server-newer-line">
+      <span className="flex min-w-0 flex-1 basis-56 items-start phone:basis-0 gap-2">
+        <History className="text-muted-foreground mt-[3px] size-3.5 shrink-0 phone:hidden" aria-hidden />
+        <span className="hidden phone:inline">{t(likely ? 'origin.linePerhaps' : 'origin.lineShort')}</span>
+        <span className="min-w-0 text-pretty tabular-nums [overflow-wrap:anywhere] phone:hidden">
           {t(likely ? 'origin.lineNamed' : 'origin.line', { name, modified: found.modified ? formatDate(found.modified, locale) : '' })}
         </span>
       </span>
@@ -44,8 +45,8 @@ export function ServerNewerLine({ state }: { state: DocumentViewState }): JSX.El
           </Button>
         )}
         {canManage && (
-          <BusyButton type="button" size="sm" variant="secondary" busy={serverOrigin.taking} busyLabel={t('origin.taking')} onClick={() => void serverOrigin.take(found.path)} data-attr="server-newer-take" data-testid="server-newer-take">
-            {t(likely ? 'origin.takeLikely' : 'origin.take')}
+          <BusyButton type="button" size="sm" className="phone:hidden" variant="secondary" busy={serverOrigin.taking} busyLabel={t('origin.taking')} aria-label={t(likely ? 'origin.takeLikely' : 'origin.take')} onClick={() => void serverOrigin.take(found.path)} data-attr="server-newer-take" data-testid="server-newer-take">
+            {t(likely ? 'origin.takeWord' : 'origin.take')}
           </BusyButton>
         )}
       </span>

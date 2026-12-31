@@ -15,20 +15,23 @@ import type { FireTaskDefinitionInput } from './scheduled-runs'
 const host = vi.hoisted(() => ({
   jobs: new Map<string, string>(),
   unreachable: false,
+  breaks: null as null | 'before it took the job' | 'after it took the job',
   workerEnds: null as null | 'before the host hears of it' | 'after the host took it',
 }))
-const engine = vi.hoisted(() => ({ repairs: [] as FireTaskDefinitionInput[] }))
+const engine = vi.hoisted(() => ({ repairs: [] as FireTaskDefinitionInput[], at: [] as Date[] }))
 const NEVER = new Promise<never>(() => undefined)
 
 vi.mock('@/lib/jobs/background-run', async () => {
-  const { JobSubmitError } = await import('@/lib/jobs/backend-client')
+  const { JobSubmitError, JobSubmitUnansweredError } = await import('@/lib/jobs/backend-client')
   return {
     submitBackgroundRun: async (run: BackgroundRunSubmission) => {
       if (host.workerEnds === 'before the host hears of it') return NEVER
       const jobId = String(run.jobId)
+      if (host.breaks === 'before it took the job') throw new JobSubmitUnansweredError('socket closed')
       if (host.jobs.has(jobId)) throw new JobSubmitError('exists', 409)
       host.jobs.set(jobId, run.prompt)
       if (host.workerEnds === 'after the host took it') return NEVER
+      if (host.breaks) throw new JobSubmitUnansweredError('socket closed')
       return { jobId, queued: false }
     },
   }
@@ -43,8 +46,11 @@ vi.mock('@/lib/jobs/backend-client', async (importActual) => ({
 vi.mock('@/lib/jobs-queue/orchestrator', () => ({
   hatchetClient: () => ({
     scheduled: {
-      create: async (_name: string, { input }: { input: FireTaskDefinitionInput }) => {
-        if (input.starting_run_id) engine.repairs.push(input)
+      create: async (_name: string, { input, triggerAt }: { input: FireTaskDefinitionInput; triggerAt: Date }) => {
+        if (input.starting_run_id) {
+          engine.repairs.push(input)
+          engine.at.push(triggerAt)
+        }
         return { metadata: { id: crypto.randomUUID() } }
       },
       delete: async () => undefined,
@@ -52,6 +58,7 @@ vi.mock('@/lib/jobs-queue/orchestrator', () => ({
   }),
 }))
 vi.mock('@/lib/jobs/run-context', () => ({ resolveRunContext: async () => ({}) }))
+vi.mock('@/lib/tasks/run-owner', () => ({ ownerGone: async () => null, ownersGone: async () => new Set() }))
 vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: async (who: object) => who }))
 vi.mock('@/lib/authz/project-membership', async (importActual) => ({ ...(await importActual<object>()), lookupSubjectMembership: async () => null }))
 vi.mock('@/lib/workos/feature-flags', async (importActual) => ({
@@ -138,7 +145,10 @@ describe.skipIf(!url)('a start whose worker ends', () => {
   beforeEach(async () => {
     host.jobs.clear()
     host.unreachable = false
+    host.breaks = null
     host.workerEnds = null
+    engine.repairs.length = 0
+    engine.at.length = 0
     await inTenant(() => db.execute(sql`DELETE FROM task_definitions WHERE organization_id = ${ORG}`))
   })
 
@@ -187,6 +197,31 @@ describe.skipIf(!url)('a start whose worker ends', () => {
 
     expect(await runsOf(id)).toEqual([{ id: jobId, status: 'running', backend_job_id: jobId, prompt }])
     expect(host.jobs.size).toBe(1)
+  })
+
+  it.each(['before it took the job', 'after it took the job'] as const)('asks again a minute later when the host breaks off %s, and one run comes of it', async (moment) => {
+    const id = await automation()
+    host.breaks = moment
+    expect(await fire(id)).toEqual({ fired: false, reason: 'postponed' })
+    expect(await runsOf(id)).toEqual([])
+    expect(engine.at).toEqual([inMinutes(1)])
+
+    host.breaks = null
+    expect(await scheduling.fireTaskDefinition(engine.repairs[0]!, inMinutes(1))).toMatchObject({ fired: true })
+    expect(await runsOf(id)).toMatchObject([{ status: 'running' }])
+    expect(host.jobs.size).toBe(1)
+  })
+
+  it('gives up on a host that breaks off every time, before the repair would step in, and says so', async () => {
+    const id = await automation()
+    host.breaks = 'before it took the job'
+    await fire(id)
+    for (const at of engine.at) await scheduling.fireTaskDefinition(engine.repairs[engine.at.indexOf(at)]!, at)
+
+    expect(engine.at).toEqual([inMinutes(1), inMinutes(5)])
+    expect(Math.max(...scheduling.WAITS_BEFORE_ASKING)).toBeLessThan(scheduling.START_CUT_SHORT_AFTER_MINUTES * 60_000)
+    expect(await runsOf(id)).toMatchObject([{ status: 'error' }])
+    expect((await rowOf(id)).starting_run).toBeNull()
   })
 
   it('does not start what somebody paused before the host heard of it', async () => {

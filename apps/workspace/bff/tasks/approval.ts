@@ -1,5 +1,6 @@
 import 'server-only'
 import { listDraftPathsInBackend } from '@/lib/conversations/draft-backend'
+import { userHoldsProjectPermissionStrict } from '@/lib/authz/project-membership'
 import type { TaskRun } from '@/lib/db/schema/task-model'
 import { bestEffortInbox } from '@/lib/inbox/best-effort'
 import { inboxGroupKey } from '@/lib/inbox/registry'
@@ -15,6 +16,15 @@ export async function resultFilesOf(run: TaskRun): Promise<string[]> {
 
 export async function resultWaitsForApproval(run: TaskRun): Promise<boolean> {
   return (await resultFilesOf(run)).length > 0
+}
+
+/** A named approver who can no longer file into the project is replaced by the person the run belongs to. */
+export async function withoutGoneApprover(run: TaskRun): Promise<Partial<Pick<TaskRun, 'plan'>>> {
+  const { brief } = run.plan
+  const approver = approverOf(run)
+  if (!brief || approver === run.requesterUserId) return {}
+  const mayFile = await userHoldsProjectPermissionStrict(run, run.projectId, approver, 'project:edit').catch(() => true)
+  return mayFile ? {} : { plan: { ...run.plan, brief: { ...brief, approverUserId: run.requesterUserId } } }
 }
 
 export function awaitsApproval(run: TaskRun): { approverUserId: string } | null {

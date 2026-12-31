@@ -445,7 +445,7 @@ const ACTIVE_RUN_STATUSES = TASK_RUN_LIFECYCLE.liveStates
 export async function closeActiveRun(
   runId: string,
   organizationId: string,
-  patch: Pick<NewTaskRun, 'status' | 'error' | 'filingStatus'>,
+  patch: Pick<NewTaskRun, 'status' | 'error' | 'filingStatus'> & Partial<Pick<NewTaskRun, 'plan'>>,
   from: readonly TaskRunStatus[] = ACTIVE_RUN_STATUSES,
 ): Promise<TaskRun | null> {
   const db = getDb()

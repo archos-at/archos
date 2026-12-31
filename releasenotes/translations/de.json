@@ -1764,6 +1764,10 @@
     "de": "Ein neues Projekt kann jetzt bereits als abgeschlossen angelegt werden, sodass ein früheres Projekt in einem Schritt als Referenz ins Büro aufgenommen werden kann. Der Dialog zur Projekterstellung wurde überarbeitet: Er fragt, ob das Projekt noch läuft oder bereits abgeschlossen ist und bei abgeschlossenen Projekten, wie und wann es beendet wurde."
   },
   {
+    "en": "A new project chat opens calmer: a greeting, the three files changed last, and on the phone a one-line message box that shows its options once you tap it. On the phone, the tools of an open plan stand in one row, and a newer file on the office server is one short line.",
+    "de": "Ein neuer Projektchat wirkt jetzt ruhiger: mit einer Begrüßung, den drei zuletzt geänderten Dateien und am Smartphone einem einzeiligen Nachrichtenfeld, dessen Optionen beim Antippen angezeigt werden. Am Smartphone stehen die Werkzeuge eines geöffneten Plans in einer Zeile, und eine neuere Datei auf dem Büroserver wird in einer kurzen Zeile angezeigt."
+  },
+  {
     "en": "A new revision is compared with the one before as soon as the plan has been read; before, the comparison could wait up to three minutes.",
     "de": "Eine neue Revision wird mit der vorherigen verglichen, sobald der Plan eingelesen wurde; bisher konnte es bis zu drei Minuten dauern, bis der Vergleich startete."
   },
@@ -4556,6 +4560,10 @@
     "de": "Bevor Sie eine Änderung am geöffneten Archicad-Modell übernehmen, zeigt die Karte jetzt, was Archicad dabei berechnet, etwa eine mit der Fensterbank steigende Sturzhöhe, und benennt die Elemente nach ihrem Bibliotheksteil. Die Nummer auf der Karte, in ihrem Titel und in Archicads Rückgängig-Liste ist identisch und zählt nur die Elemente, die die Änderung umfasst."
   },
   {
+    "en": "Before you assign a server folder to a project, you can look at the files in it. You also see the names of everyone who will be able to look in, and that whoever asked for the folder gets a message.",
+    "de": "Bevor Sie einem Projekt einen Serverordner zuweisen, können Sie die darin enthaltenen Dateien ansehen. Außerdem sehen Sie die Namen aller Personen, die darauf zugreifen können, und dass die Person, die den Ordner angefordert hat, eine Nachricht erhält."
+  },
+  {
     "en": "Before you file an e-mail whose sender cannot be verified, the last step of „Einordnen“ says that filing confirms the e-mail is genuine. An encrypted attachment there says that ARCHOS cannot read its content.",
     "de": "Bevor Sie eine E-Mail ablegen, deren Absender nicht verifiziert werden kann, weist der letzte Schritt von „Einordnen“ darauf hin, dass Sie mit dem Ablegen bestätigen, dass die E-Mail echt ist. Bei einem verschlüsselten Anhang wird dort angezeigt, dass ARCHOS dessen Inhalt nicht lesen kann."
   },
@@ -6494,6 +6502,10 @@
   {
     "en": "In Dateien you can now select folders together with files, as in Finder: Ctrl or Cmd + click, Shift + click, drawing a box and Ctrl + A take folders too, and Ctrl + click on a folder selects it instead of opening it.",
     "de": "In Dateien können Sie jetzt wie im Finder Ordner zusammen mit Dateien auswählen: Mit Ctrl- oder Cmd-Klick, Shift-Klick, durch Aufziehen eines Auswahlrahmens und mit Ctrl + A werden auch Ordner ausgewählt; ein Ctrl-Klick auf einen Ordner wählt ihn aus, statt ihn zu öffnen."
+  },
+  {
+    "en": "In German, a filed document that ARCHOS wrote, or that went through a review, is now labelled \"Aktuell\" instead of \"Gültig\". The old word sounded like an approval, even when nobody had approved the document.",
+    "de": "Ein abgelegtes Dokument, das ARCHOS verfasst oder das ein Review durchlaufen hat, wird jetzt als „Aktuell“ statt als „Gültig“ gekennzeichnet. Der bisherige Begriff klingt nach einer Freigabe, auch wenn niemand das Dokument freigegeben hat."
   },
   {
     "en": "In Project mail, a mail that could not be filed after all is back in the waiting list at once. Before, it stayed away until you reloaded the page.",
@@ -10320,6 +10332,10 @@
     "de": "Die Punkte im Aufwand-Slider scheinen sich nicht mehr mit dem Regler zu bewegen. Sie bleiben jetzt an Ort und Stelle und werden dichter, wenn Sie den Aufwand erhöhen."
   },
   {
+    "en": "The download log no longer says a file from the office server was read for an answer when somebody only opened it, or only opened the project.",
+    "de": "Das Download-Protokoll meldet nicht mehr, dass eine Datei vom Büroserver zur Beantwortung ausgelesen wurde, wenn jemand lediglich die Datei oder nur das Projekt geöffnet hat."
+  },
+  {
     "en": "The drawing of a long stair names all its risers, not only 30. The site plan no longer shows a north arrow, because the direction is not known.",
     "de": "Die Zeichnung einer langen Treppe beschriftet alle Steigungen, nicht nur 30. Der Lageplan zeigt keinen Nordpfeil mehr, weil die Ausrichtung nicht bekannt ist."
   },
@@ -10910,6 +10926,10 @@
   {
     "en": "The office overview shows a dash when the number of members, the open invitations or the domains could not be read, where it used to say 0 or none.",
     "de": "In der Büroübersicht wird ein Gedankenstrich angezeigt, wenn die Anzahl der Mitglieder, offenen Einladungen oder Domains nicht ausgelesen werden konnte; bisher wurde 0 oder „keine“ angezeigt."
+  },
+  {
+    "en": "The office server's page now shows who connected it and which of its files lie in projects as copies, with who copied them. One click leads to who opened which file.",
+    "de": "Die Seite des Büroservers zeigt jetzt, wer ihn verbunden hat, welche seiner Dateien als Kopien in Projekten liegen und wer sie kopiert hat. Ein Klick zeigt, wer welche Datei geöffnet hat."
   },
   {
     "en": "The office server's page says whether its program is up to date. If a new version did not arrive or did not run, it says why, what to do, and that the one before keeps working.",

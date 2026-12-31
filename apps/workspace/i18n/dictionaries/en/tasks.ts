@@ -185,6 +185,7 @@ export const tasks = {
     schedule: 'Schedule of “{name}”',
     resume: 'Resume “{name}”',
     paused: 'paused',
+    ownerGone: 'no longer runs',
     allRuns: 'All runs',
   },
   origin: {
@@ -240,7 +241,6 @@ export const tasks = {
     guidelines: 'guideline changed',
     basisLine: '{count, plural, one {# file} other {# files}} · versions of {date}',
     noGuideline: 'no guideline',
-    noBasis: 'no basis recorded',
     again: 'Run again with these versions',
     againLabel: 'Run again with the versions of the run of {when}',
     stop: 'Stop',
@@ -289,6 +289,7 @@ export const tasks = {
       projectClosed: 'The project was closed, so the automation did not run.',
       automationOff: 'Automation was switched off for your office, so the automation did not run.',
       requesterLeft: 'The person who created this automation no longer belongs to the office. Create the automation again so that it runs.',
+      requesterLeftProject: 'The person who created this automation can no longer open this project. Create the automation again so that it runs.',
       previousRunning: 'The run before it was still in progress, so this one was left out.',
     },
   },

@@ -22,5 +22,6 @@ export function useWhenLine(task: TaskView, lastRun: TaskRunView | null): string
   const summary = whenSummary(tj, task, locale, { withTimezone: task.scheduleTimezone !== OFFICE_TIME_ZONE })
   if (!task.enabled) return `${summary} · ${t('board.paused')}`
   if (isDone(task, lastRun)) return `${summary} · ${tj('list.onceDone')}`
+  if (task.ownerGone) return `${summary} · ${t('board.ownerGone')}`
   return next && task.scheduleCron ? `${summary} · ${t('brief.nextRun', { when: formatAbsoluteTime(next, locale) })}` : summary
 }

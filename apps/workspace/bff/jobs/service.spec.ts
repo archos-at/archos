@@ -19,6 +19,9 @@ vi.mock('@/lib/tasks/subject-access', () => ({
   withoutUnreadableSubjects: vi.fn(async (_session: unknown, _projectId: string, rows: unknown[]) => rows),
 }))
 
+const runOwner = vi.hoisted(() => ({ ownerGone: vi.fn(async (): Promise<string | null> => null), ownersGone: vi.fn(async (): Promise<Set<string>> => new Set()) }))
+vi.mock('@/lib/tasks/run-owner', () => runOwner)
+
 vi.mock('@/lib/conversations/repository', () => ({
   insertConversation: vi.fn(),
   insertMessages: vi.fn(),
@@ -156,7 +159,6 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { TaskDefinition, TaskRun } from '@/lib/db/schema/task-model'
 import type { SkillSnapshot } from '@/lib/skills/types'
 import {
-  RunPostponedError,
   createJob,
   deleteJob,
   fireJob,
@@ -165,6 +167,7 @@ import {
   runJobNow,
   updateJob,
 } from './service'
+import { RunPostponedError } from './scheduled-start'
 import { submitAgentRun } from './submit-agent-run'
 import { AGENT_RUN_INPUT_MAX_CHARS } from './types'
 import { RUN_REFUSED_BECAUSE } from '@/lib/tasks/run-refusals'
@@ -1165,6 +1168,14 @@ describe('submitAgentRun', () => {
     await expect(submitAgentRun(spec)).rejects.toBeInstanceOf(JobSubmitSkippedError)
     expect(submitJob).not.toHaveBeenCalled()
     expect(resolveConversationContext).not.toHaveBeenCalled()
+  })
+
+  it('refuses a run whose requester can no longer open the project, and tries again later when that cannot be read', async () => {
+    runOwner.ownerGone.mockResolvedValueOnce(RUN_REFUSED_BECAUSE.requesterLeftProject)
+    await expect(submitAgentRun(spec)).rejects.toMatchObject({ message: RUN_REFUSED_BECAUSE.requesterLeftProject, surelyNotStarted: false })
+    runOwner.ownerGone.mockRejectedValueOnce(new Error('directory away'))
+    await expect(submitAgentRun(spec)).rejects.toMatchObject({ name: 'JobSubmitSkippedError', surelyNotStarted: true })
+    expect(submitJob).not.toHaveBeenCalled()
   })
 
   it('decides a run whose chat is in another project, or in none, as a run without a conversation', async () => {

@@ -53,6 +53,17 @@ export function mayBeNextStateInProject(name: string, other: string, projectName
   return words.length > 0 && words.every((word) => longer.includes(word)) && longer.every((word) => words.includes(word) || ofProject.includes(word))
 }
 
+const LEAST_WORDS = 2
+
+export function mayBeCopyOf(name: string, other: string): boolean {
+  const [one, two] = [read(name), read(other)]
+  if (one.sheet === two.sheet) return one.index === two.index
+  if (one.index !== two.index || EXTENSION.exec(one.sheet)?.[0] !== EXTENSION.exec(two.sheet)?.[0]) return false
+  const [short, long] = [sheetWordsOf(name), sheetWordsOf(other)].toSorted((a, b) => a.length - b.length)
+  if (one.index < 0 || short.length < LEAST_WORDS) return false
+  return short.every((word, at) => word === long[at]) || short.every((word, at) => word === long[long.length - short.length + at])
+}
+
 export const sheetWordsOf = (name: string): string[] => read(name).sheet.replace(EXTENSION, '').split(' ').filter(Boolean)
 
 export const lastWordOf = (name: string): string => sheetWordsOf(name).at(-1) ?? ''
