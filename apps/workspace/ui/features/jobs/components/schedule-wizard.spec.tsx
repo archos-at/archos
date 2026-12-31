@@ -289,7 +289,7 @@ describe('editing', () => {
 
   test('opens any step at once', async () => {
     const user = edit()
-    await user.click(screen.getByRole('button', { name: '2. Schedule' }))
+    await user.click(screen.getByRole('button', { name: '2. When' }))
     expect(screen.getByTestId('wizard-save')).toBeEnabled()
   })
 })

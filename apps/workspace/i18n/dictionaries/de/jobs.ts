@@ -105,7 +105,7 @@ export const jobs: typeof en.jobs = {
     back: 'Zurück',
     cancel: 'Abbrechen',
     create: 'Automatisierung anlegen',
-    save: 'Automatisierung speichern',
+    save: 'Speichern',
     saving: 'Wird gespeichert …',
 
     nameLabel: 'Name',

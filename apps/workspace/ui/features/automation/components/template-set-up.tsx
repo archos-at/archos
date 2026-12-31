@@ -28,9 +28,9 @@ export function TemplateSetUp({ projectId, template, onSaved, onLeave }: Templat
   return (
     <>
       <ProjectSectionActions>
-        <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => leaving.onOpenChange(false)} data-testid="wizard-leave">
+        <Button size="sm" variant="ghost" className="text-muted-foreground phone:size-11 phone:p-0" onClick={() => leaving.onOpenChange(false)} data-testid="wizard-leave">
           <ArrowLeft className="size-4" aria-hidden />
-          {t('recommended.back')}
+          <span className="phone:sr-only">{t('recommended.back')}</span>
         </Button>
       </ProjectSectionActions>
       <div className="p-4 md:p-6" data-testid="template-setup">

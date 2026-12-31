@@ -474,9 +474,9 @@ export function TasksPanel({
             ) : null}
           </>
         ) : (
-          <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => leaveWizard(null)} data-testid="wizard-leave">
+          <Button size="sm" variant="ghost" className="text-muted-foreground phone:size-11 phone:p-0" onClick={() => leaveWizard(null)} data-testid="wizard-leave">
             <ArrowLeft className="size-4" aria-hidden />
-            {tJobs('backToList')}
+            <span className="phone:sr-only">{tJobs('backToList')}</span>
           </Button>
         )}
       </ProjectSectionActions>

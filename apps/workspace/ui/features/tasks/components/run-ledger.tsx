@@ -322,7 +322,7 @@ function RunRow({
             {t('runs.stop')}
           </Button>
         )}
-        <span className="text-meta shrink-0" data-testid="run-ledger-verdict" data-outcome={outcome}>
+        <span className={cn('text-meta shrink-0', canStop && '@max-md/runs:sr-only')} data-testid="run-ledger-verdict" data-outcome={outcome}>
           {t(`status.${outcome}`)}
         </span>
         <ChevronRight className={cn('text-muted-foreground size-4 shrink-0', !chatHref && 'invisible')} aria-hidden />

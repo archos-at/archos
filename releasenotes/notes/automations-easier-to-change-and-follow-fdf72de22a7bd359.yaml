@@ -24,3 +24,6 @@ fixes:
   - >
     A switch in the list of automations no longer jumps back for a moment after
     you press it.
+  - >
+    On a phone, the way back from an automation's form no longer covers the
+    tabs beside it.
