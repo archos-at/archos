@@ -24,17 +24,34 @@ jobs:
           Write-Host "::add-mask::$password"
           New-LocalUser -Name file-server-share -Password (ConvertTo-SecureString $password -AsPlainText -Force) -PasswordNeverExpires | Out-Null
           $env:FILE_SERVER_TEST_PASSWORD = $password
+          $f = 'C:\Program Files\zz-rights'
+          New-Item -ItemType Directory $f | Out-Null
+          icacls $f /setowner '*S-1-5-32-544' | Out-Null
+          icacls $f /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' /grant:r '*S-1-5-32-544:(OI)(CI)F' | Out-Null
+          $a = New-ScheduledTaskAction -Execute cmd.exe -Argument "/c mkdir `"$f\log`" & echo x > `"$f\log\a.txt`" & echo x > `"$f\b.txt`""
+          Register-ScheduledTask zzr -Action $a -User SYSTEM | Out-Null; Start-ScheduledTask zzr; Start-Sleep 4
+          '== before'; icacls $f /T
+          $sid = (New-Object Security.Principal.NTAccount('file-server-share')).Translate([Security.Principal.SecurityIdentifier])
+          $list = New-Object Security.AccessControl.DirectorySecurity
+          $list.SetAccessRuleProtection($true, $false)
+          $list.SetOwner((New-Object Security.Principal.SecurityIdentifier('S-1-5-32-544')))
+          foreach ($who in 'S-1-5-18','S-1-5-32-544',$sid.Value) { $list.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule((New-Object Security.Principal.SecurityIdentifier($who)), 'Modify', 'ContainerInherit, ObjectInherit', 'None', 'Allow'))) }
+          [IO.Directory]::SetAccessControl($f, $list)
+          '== after SetAccessControl'; icacls $f /T
+          icacls $f /grant "*$($sid.Value):(OI)(CI)M" | Out-Null
+          '== after icacls grant'; icacls $f /T
           $watch = Start-Job {
             $data = 'C:\Program Files\ARCHOS\File Server\data'
             while ($true) {
               '#### ' + (Get-Date).ToUniversalTime().ToString('o')
-              Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'supervise|run"?$|file-server' -and $_.Name -notmatch 'powershell' } | ForEach-Object { '{0} {1} parent {2} {3} {4}' -f $_.ProcessId, $_.Name, $_.ParentProcessId, (Invoke-CimMethod $_ GetOwner).User, $_.CommandLine }
+              Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'supervise|run"?$|file-server' -and $_.Name -notmatch 'powershell' } | ForEach-Object { '{0} {1} parent {2} {3} {4}' -f $_.ProcessId, $_.Name, $_.ParentProcessId, (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User, $_.CommandLine }
               Get-ScheduledTask | Where-Object TaskPath -eq '\' | ForEach-Object { $i = $_ | Get-ScheduledTaskInfo; '{0} {1} {2} last {3}' -f $_.TaskName, $_.State, $_.Principal.UserId, $i.LastTaskResult }
               if (Test-Path $data) { icacls $data /T /C 2>&1; Get-Content "$data\status.json" -ErrorAction SilentlyContinue | Select-String 'pid|"at"|state' }
               Start-Sleep 12
             }
           }
           node tests/e2e/share.ts --releases dist/test-releases --account file-server-share
-          Receive-Job $watch
+          $ErrorActionPreference = 'Continue'
+          Receive-Job $watch -ErrorAction Continue
           Stop-Job $watch
           exit 0
