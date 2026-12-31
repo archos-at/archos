@@ -607,7 +607,7 @@ export default async function () {
   const found = await check({ read: sampleModel(), rows: SAMPLE_ROWS });
   const { counts, areas } = overview(found);
   const { change, left } = correction(found, { codes: ["AW01", "DE01"] });
-  const many = correction(found, { codes: ["AW01"], onto: { AW01: Array.from({ length: 2300 }, (_, index) => `onto-${index}`) } });
+  const many = correction(found, { codes: ["AW01"], onto: { AW01: Array.from({ length: 2300 }, (_, index) => "onto-" + index) } });
   const [made] = change.steps[0].params.compositeDataArray;
   return { counts, areas: areas.map(({ code, count, area }) => [code, count, area]), layers: found.findings.find(({ what }) => what === "differs").layers,
     made: [made.name, made.skins.map(({ type, thickness }) => [type, thickness]), made.separators.length], moved: change.sets.map(({ value, guids }) => [value, guids]), walls: elementsOf(found, "AW01"), left, large: [many.change.sets.map(({ guids }) => guids.length), many.left.map(({ count }) => count - elementsOf(found, "AW01").length)] };
@@ -1010,7 +1010,7 @@ export default async function () {
   let found = await matched(read, detail);
   const guids = await sameBuildUp(read, found, "D1");
   const model = modelChange(found, "D1", { guids, name: "Roof 23", note: "Thicker insulation." }).change;
-  const large = modelChange(found, "D1", { guids: Array.from({ length: 2300 }, (_, index) => `roof-${index}`), name: "Roof 23", note: "Thicker insulation." });
+  const large = modelChange(found, "D1", { guids: Array.from({ length: 2300 }, (_, index) => "roof-" + index), name: "Roof 23", note: "Thicker insulation." });
   const wall = modelChange(found, "D2", { note: "Higher parapet." }).change.steps[0].params.wallsWithDetails[0];
   const first = detailAsModel(detail, found, "D1");
   const redrawn = detailChange(detail, first, { note: "As built." }).change.steps.map(({ command }) => command);
