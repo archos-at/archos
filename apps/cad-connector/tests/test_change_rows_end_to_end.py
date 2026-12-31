@@ -124,6 +124,16 @@ def test_what_changed_unannounced_is_said(open_office, monkeypatch):
             ),
             "there is no layer with the index 9999",
         ),
+        (lambda one: walls(), "wallsWithDetails is empty, so the step does nothing"),
+        (
+            lambda one: step("elements_move_elements", "elementsWithMoveVectors"),
+            "elementsWithMoveVectors is empty, so the step does nothing",
+        ),
+        (
+            lambda one: step("elements_modify_windows", "windowsWithDetails", on(one, width=1)) | {"note": "Breiter"},
+            "is for Door and Window, not for Wall",
+        ),
+        (lambda one: walls({"elementId": {"guid": FIRST_DOOR}, "height": 3}), "is for Wall, not for Door T-21"),
         (lambda one: in_wall(one.guid, 50.0, width=0.9), "does not fit into Wall"),
         (lambda one: in_wall(NOWHERE, 1.0), "is no element of this project"),
         (lambda one: in_wall(FIRST_DOOR, 1.0), "is a Door"),
