@@ -3104,6 +3104,10 @@
     "de": "ARCHOS fragt Sie, bevor es ein Fenster mit nicht gespeicherten Texten schließt, etwa bei einem neuen Projekt, einer Erinnerungsnotiz oder Feedback."
   },
   {
+    "en": "ARCHOS can bring rooms up to date that you left behind after moving walls yourself. The card names the rooms, and undo gives them back.",
+    "de": "ARCHOS kann Räume aktualisieren, die Sie nach dem manuellen Verschieben von Wänden zurückgelassen haben. Die Karte nennt die Räume, und mit „Rückgängig“ stellen Sie sie wieder her."
+  },
+  {
     "en": "ARCHOS can look at the files it makes in a chat again, in project chats and in personal chats. Before, every such look failed, so it handed over slides it had never seen.",
     "de": "ARCHOS kann Dateien, die es in einem Chat erstellt, wieder ansehen – sowohl in Projekt- als auch in persönlichen Chats. Bisher schlug jeder solche Versuch fehl, sodass ARCHOS Präsentationsfolien übergab, die es nie gesehen hatte."
   },
@@ -3122,6 +3126,10 @@
   {
     "en": "ARCHOS can read the pages of an OIB guideline and the other laws and standards it knows again. Since yesterday such a read was refused with \"may not be read in this conversation\", and the answer had to rely on search hits alone.",
     "de": "ARCHOS kann die Seiten einer OIB-Richtlinie sowie der anderen ihm bekannten Gesetze und Standards wieder lesen. Seit gestern erscheint bei einem solchen Leseversuch die Meldung „Darf in dieser Unterhaltung nicht gelesen werden“, sodass sich die Antwort allein auf Suchtreffer stützen muss."
+  },
+  {
+    "en": "ARCHOS can save the Archicad project after a change, once you agree on the card. It saves the project where it is, never under another name.",
+    "de": "ARCHOS kann das Archicad-Projekt nach einer Änderung speichern, sobald Sie auf der Karte zustimmen. Das Projekt wird am bestehenden Speicherort gespeichert, niemals unter einem anderen Namen."
   },
   {
     "en": "ARCHOS compares the approved floor plan with the one of today, from DXF or PDF, and draws the plan of changes for the authority: unchanged grey, removed yellow, new red, with a numbered list. You get a PDF to scale and a DXF for Archicad or AutoCAD, and where something is unsure ARCHOS asks you.",
@@ -4002,6 +4010,10 @@
   {
     "en": "An explanation that covers several Punkte, such as \"Zu den Punkten 7.8.7 bis 7.8.10\", now opens under each of them, and running headers and page numbers no longer end up in the text or stretch its page range.",
     "de": "Eine Erläuterung, die mehrere Punkte abdeckt, etwa „Zu den Punkten 7.8.7 bis 7.8.10“, wird nun unter jedem dieser Punkte angezeigt. Laufende Kopfzeilen und Seitenzahlen landen nicht mehr im Text und erweitern dessen Seitenbereich nicht."
+  },
+  {
+    "en": "An export from Archicad can now replace a file you already have, such as the IFC file a consultant always gets under the same name. The card names the file first, because the old one cannot be brought back.",
+    "de": "Ein Export aus Archicad kann jetzt eine bereits vorhandene Datei ersetzen, etwa die IFC-Datei, die ein Fachplaner immer unter demselben Namen erhält. Auf der Karte wird zuerst der Dateiname angezeigt, da sich die alte Datei nicht wiederherstellen lässt."
   },
   {
     "en": "An imported Outlook archive now files each mail's text into the project's mail threads, beside the mail that came to the project's address, instead of a note per mail. A reply joins its conversation, and a mail the project already has is not filed twice.",
@@ -8000,6 +8012,10 @@
     "de": "Ein Button „Neu“ fügt alles zu Ihren Dateien hinzu – am Handy und am Computer: eine Seite, einen Ordner, Dateien, einen ganzen Ordner oder Seiten aus Notion. „Upload“ und „Neue Seite“ sind nicht mehr zwei getrennte Orte."
   },
   {
+    "en": "One change in Archicad can now set up to 2,000 values, four times as many as before, so numbering or renaming a large building needs fewer cards.",
+    "de": "Eine Änderung in Archicad kann jetzt bis zu 2.000 Werte festlegen, viermal so viele wie bisher. Damit benötigen Sie für die Nummerierung oder Umbenennung eines großen Gebäudes weniger Karten."
+  },
+  {
     "en": "One chat loading its organization's settings no longer briefly holds up everyone else's conversations.",
     "de": "Ein Chat, der die Einstellungen seiner Organisation nachlädt, hält die Gespräche aller anderen nicht mehr kurz an."
   },
@@ -10370,6 +10386,10 @@
   {
     "en": "The controls under the website's image gallery no longer shrink for a moment when you move to the next picture.",
     "de": "Die Bedienelemente unter der Bildergalerie der Website werden beim Wechsel zum nächsten Bild nicht mehr kurzzeitig verkleinert."
+  },
+  {
+    "en": "The copy of your Archicad model in the project now carries the classifications of each element. After the update, every element is sent once more.",
+    "de": "Die Kopie Ihres Archicad-Modells im Projekt enthält jetzt die Klassifizierungen jedes Elements. Nach dem Update wird jedes Element erneut gesendet."
   },
   {
     "en": "The count beside Dateien and on the start page matches the rows the list shows, and ends in \"+\" when more wait than it counted.",
@@ -14202,6 +14222,10 @@
   {
     "en": "You can now also ask for what Archicad does with files: publish a publisher set, load favorites or a hotlink module, write an IFC file, or change a library part. The card names every file and library before you decide and says when a step cannot be taken back; an export never writes over a file, while publishing replaces those of the same name.",
     "de": "Sie können jetzt auch nachfragen, was Archicad mit Dateien macht: ein Publisher-Set veröffentlichen, Favoriten oder ein Hotlink-Modul laden, eine IFC-Datei schreiben oder einen Bibliotheksteil ändern. Die Karte nennt vor Ihrer Entscheidung jede Datei und Bibliothek und weist darauf hin, wenn ein Schritt nicht rückgängig gemacht werden kann. Ein Export überschreibt nie eine Datei; beim Veröffentlichen werden Dateien mit demselben Namen ersetzt."
+  },
+  {
+    "en": "You can now also ask for what Archicad does with files: publish a publisher set, load favorites or a hotlink module, write an IFC file, or change a library part. The card names every file and library before you decide and says when a step cannot be taken back; an export replaces a file only if the card says so, publishing always does.",
+    "de": "Sie können Archicad jetzt auch anweisen, Dateien zu veröffentlichen, Favoriten oder ein Hotlink-Modul zu laden, eine IFC-Datei zu schreiben oder ein Bibliothekselement zu ändern. Die Karte nennt vor Ihrer Entscheidung alle Dateien und Bibliotheken und weist darauf hin, wenn ein Schritt nicht rückgängig gemacht werden kann; ein Export ersetzt eine Datei nur, wenn die Karte dies angibt, beim Veröffentlichen geschieht das immer."
   },
   {
     "en": "You can now also ask for what Archicad does with files: publish a publisher set, load favorites or a hotlink module, write an IFC file, or change a library part. The card names every file and library before you decide, says when a step cannot be taken back, and no file you already have is written over.",
