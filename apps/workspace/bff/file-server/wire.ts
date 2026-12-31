@@ -434,10 +434,16 @@ export interface ServerCopied {
   path: string
   copiedBy: string | null
   copiedAt: string
+  stays?: true
+}
+export interface CopiesToDelete {
+  projects: { projectId: string; projectName: string; documentIds: string[] }[]
+  stay: number
 }
 export interface ServerCopies {
   copies: ServerCopied[]
   complete: boolean
+  toDelete?: CopiesToDelete
 }
 
 export interface NewerOnServer {

@@ -3,21 +3,24 @@
 import { useState, type JSX, type ReactNode } from 'react'
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
-import { listServerCopies } from '@/adapters/api/file-server-client'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
 import { documentFilesHref } from '@/features/documents'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
-import type { FileServerView, ServerCopied } from '@/lib/file-server/wire'
+import type { FileServerView, ServerCopied, ServerCopies } from '@/lib/file-server/wire'
 import { CLAUSE_JOIN, formatMomentNamingToday } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { useLoaded } from '../hooks/use-loaded'
+import { useDeleteCopies } from '../hooks/use-delete-copies'
+import type { Loaded } from '../hooks/use-loaded'
 import { SERVER_FILES_LOG } from '../lib/address'
+import { howManyToDelete } from '../lib/copies-to-delete'
 import { readingStage } from '../lib/reading'
 import { AskIt } from './ask-it'
+import { DeleteCopiesDialog } from './delete-copies-dialog'
 import { KeptList } from './what-is-kept'
 
 const ROW = cn('flex min-h-11 w-full items-center gap-3 text-left text-sm', FOCUS_RING)
@@ -30,13 +33,16 @@ const RowEnd = ({ children }: { children?: ReactNode }): JSX.Element => (
 )
 
 /** What an office asks about a server that works: each question is one row, and its answer opens. */
-export function ServerDetails({ server }: { server: FileServerView }): JSX.Element {
+export function ServerDetails({ server, copied }: { server: FileServerView; copied: Loaded<ServerCopies> }): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { count } = useNumberFormats(useLocale().locale)
-  const { data, problem, reload } = useLoaded(`copies:${server.id}`, (signal) => listServerCopies(server.id, signal))
-  const [open, setOpen] = useState<'copies' | 'kept' | null>(null)
+  const { data, problem, reload } = copied
+  const { deleting, deleteAll } = useDeleteCopies(reload)
+  const [open, setOpen] = useState<'copies' | 'delete' | 'kept' | null>(null)
   const close = (next: boolean): void => setOpen(next ? open : null)
   const copies = data?.copies ?? []
+  const toDelete = data?.toDelete
+  const mayDelete = !deleting && howManyToDelete(toDelete) > 0
   const failed = !data && problem !== null
   return (
     <>
@@ -68,18 +74,33 @@ export function ServerDetails({ server }: { server: FileServerView }): JSX.Eleme
         </li>
       </ul>
       <Dialog open={open === 'copies'} onOpenChange={close}>
-        <DialogContent className="grid-rows-[auto_minmax(0,1fr)] sm:max-h-[min(36rem,calc(100dvh-4rem))]" data-testid="file-server-copies">
+        <DialogContent className="grid-rows-[auto_minmax(0,1fr)_auto] sm:max-h-[min(36rem,calc(100dvh-4rem))]" data-testid="file-server-copies">
           <DialogHeader>
             <DialogTitle>{t('copies.title')}</DialogTitle>
-            <DialogDescription>{t('copies.inSight')}</DialogDescription>
+            <DialogDescription>{t(mayDelete ? 'copies.inSightOnly' : 'copies.inSight')}</DialogDescription>
           </DialogHeader>
           <ul className="-mx-1 min-h-0 overflow-y-auto overscroll-contain px-1">
             {copies.map((copy) => (
               <CopyRow key={copy.documentId} copy={copy} />
             ))}
           </ul>
+          {mayDelete && (
+            <DialogFooter>
+              <Button type="button" variant="ghost" className="text-destructive" onClick={() => setOpen('delete')} data-attr="file-server-copies-delete" data-testid="file-server-copies-delete">
+                {t('copies.delete.open')}
+              </Button>
+            </DialogFooter>
+          )}
         </DialogContent>
       </Dialog>
+      {toDelete && (
+        <DeleteCopiesDialog
+          copies={toDelete}
+          open={open === 'delete'}
+          onClose={() => setOpen(null)}
+          onConfirm={() => void deleteAll(toDelete)}
+        />
+      )}
       <Dialog open={open === 'kept'} onOpenChange={close}>
         <DialogContent data-testid="file-server-about">
           <DialogHeader>
