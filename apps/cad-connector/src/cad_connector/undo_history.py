@@ -50,6 +50,14 @@ class History:
         top = await menu_text(instance) or ""
         return cls(instance, name, top, top, [*steps])
 
+    @classmethod
+    async def begun(cls, instance: Instance, name: str) -> "History":
+        """Two changes of one title in one second would share a name, and the second look as if it left no step."""
+        history = await cls.watched(instance, name)
+        while history.name in history.top:
+            history.name += "+"
+        return history
+
     async def after(self, command: str | None = None, refused: bool = False) -> None:
         now = await menu_text(self.instance) or ""
         known = command is None or command_policy().commands[command].undo == "restores"

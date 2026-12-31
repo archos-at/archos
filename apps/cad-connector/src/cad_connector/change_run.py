@@ -166,7 +166,7 @@ async def _written(
     try:
         await before_writing()
         new.stay = True
-        history = await History.watched(instance, name)
+        history = await History.begun(instance, name)
         with phase("run"):
             ran, layers, zones = await _run(view, plan, baseline, zones, history, remaining, before_writing)
     except CallFailed as error:
@@ -183,7 +183,7 @@ async def _written(
         changes=measured.rows,
         verified=measured.verified,
         unverified=measured.unverified,
-        undo_name=name if ran.is_one_undo_step else "",
+        undo_name=history.name if ran.is_one_undo_step else "",
         also_changed=[*layers.left, *measured.also_changed][:CHANGE_ROWS],
         elements=len(elements_in(rehearsal.rows)),
         confirmed_elements=measured.confirmed_elements,

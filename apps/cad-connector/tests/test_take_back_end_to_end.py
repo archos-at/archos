@@ -2,6 +2,7 @@ from functools import partial
 
 import pytest
 
+from cad_connector import change_run, undo_history
 from cad_simulator.alone import modify_doors
 from cad_simulator.building import FIRST_DOOR
 from cad_simulator.commands import TAPIR
@@ -90,6 +91,21 @@ def test_a_step_the_person_did_since_is_never_undone(office):
     assert undone(office, found) == NOT_LAST | {"elements": [FIRST_DOOR]}
     assert office.archicad.elements[FIRST_DOOR].details["height"] == 2.2
     assert office.archicad.elements != standing
+
+
+def test_changes_are_taken_back_from_the_last_to_the_first_even_within_one_second(office, monkeypatch):
+    monkeypatch.setattr(undo_history, "undo_name", "ARCHOS: {} · 10:00:00".format)
+    monkeypatch.setattr(change_run, "undo_name", undo_history.undo_name)
+    stood, made = [office.archicad.elements], []
+    for steps in ((moving(),), (moving(), widening(1.2)), (widening(1.3),), (deleting(wall_of_the_door(office)),)):
+        made.append(applied(office, steps=steps)[1])
+        stood.append(office.archicad.elements)
+    assert [undone(office, one)["why"] for one in made[:-1]] == ["not_last"] * 3
+    assert office.archicad.elements == stood.pop()
+    for found, before in zip(reversed(made), reversed(stood), strict=True):
+        assert undone(office, found) == undone(office, found) == BACK
+        assert office.archicad.elements == before
+    assert names(office) == ["Person"]
 
 
 def test_a_change_the_person_undid_already_counts_as_taken_back(office):
