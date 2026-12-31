@@ -21,7 +21,7 @@ DETAILS = ("elements_get_details_of_elements", "detailsOfElements")
 OPENING_DETAILS = ("elements_get_opening_details", "openings")
 
 
-async def read_pieces(instance: Instance, rows: Sequence[ElementRow]) -> list[dict]:
+async def read_pieces(instance: Instance, rows: Sequence[ElementRow], *, classified: bool = True) -> list[dict]:
     """Everything the state of a model says about these elements, one piece each."""
     guids = [one.guid for one in rows]
     office = office_properties((await instance.catalogue()).by_key.values())
@@ -30,7 +30,7 @@ async def read_pieces(instance: Instance, rows: Sequence[ElementRow]) -> list[di
     for name, read in READS_OF_NEWER_VERSIONS.items():
         facts[name] = await _facts_if_known(instance, read, guids)
     facts["details"] = await _facts(instance, DETAILS, guids, fields=["details"])
-    classified = await read_classifications(instance, guids)
+    places = await read_classifications(instance, guids) if classified else None
     openings = [one.guid for one in rows if one.type == OPENING]
     cut = dict(zip(openings, await _facts_if_known(instance, OPENING_DETAILS, openings), strict=True))
     return [
@@ -38,7 +38,7 @@ async def read_pieces(instance: Instance, rows: Sequence[ElementRow]) -> list[di
             row,
             {name: found[at] for name, found in facts.items()} | {"opening": cut.get(row.guid, {})},
             office,
-            None if classified is None else classified[at],
+            None if places is None else places[at],
         )
         for at, row in enumerate(valued)
     ]

@@ -1,7 +1,7 @@
 ---
 # area: bim
 # date: 2026-12-31
-upgrade:
+improvements:
   - >
     One change in Archicad can now set up to 2,000 values, four times as many
     as before, so numbering or renaming a large building needs fewer cards.

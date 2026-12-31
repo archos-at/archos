@@ -14,7 +14,8 @@ SELECTION_GUIDS = 50
 CHANGE_ROWS = 5000
 MESSAGE_CHARACTERS = 2000
 ACCEPTED_INPUT_FIELDS = ("show.bringsIntoView",)
-ACCEPTED_ANSWER_FIELDS = ("update",)
+ACCEPTED_ANSWER_FIELDS = ("update", "takes")
+TAKES_CLASSIFICATIONS = "piece.classifications"
 MOST_OUTCOMES_A_SYNC = 20
 UPDATE_REASON = r"^[a-z][a-z0-9_]{0,39}$"
 
@@ -218,6 +219,7 @@ class SyncResponse(Answer):
     call: Call | None = None
     bindings: list[Binding] = []
     update: Update | None = None
+    takes: list[str] = []
 
 
 class CallError(Wire):

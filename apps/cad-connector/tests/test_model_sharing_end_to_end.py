@@ -2,6 +2,7 @@ import time
 
 import pytest
 
+from cad_connector.wire import TAKES_CLASSIFICATIONS
 from cad_simulator.archicad import Project
 from cad_simulator.building import FIRST_DOOR
 
@@ -53,6 +54,22 @@ def test_a_linked_model_reaches_its_project_by_itself_and_then_only_what_changed
     assert second["occasion"] == "saved"
     assert differing(first, second) == {FIRST_DOOR, wall}
     assert len(office.workspace.pieces) == pieces + 2
+
+
+def test_the_copy_carries_classifications_only_once_the_workspace_takes_them(office):
+    office.workspace.takes = None
+    office.workspace.share()
+    first = office.workspace.elements_of(office.workspace.wait_for_state())
+    assert first.keys() == office.archicad.elements.keys()
+    assert not any("classifications" in one for one in first.values())
+    settled = office.workspace.wait_for(lambda request: request.instances[0].state_hash is not None)
+    office.workspace.takes = [TAKES_CLASSIFICATIONS]
+    office.workspace.share()
+    office.workspace.wait_for(
+        lambda request: request.instances[0].state_hash not in (None, settled.request.instances[0].state_hash)
+    )
+    classified = [one for one in office.workspace.pieces.values() if "classifications" in one]
+    assert {one["guid"] for one in classified} == first.keys()
 
 
 def test_nothing_is_read_or_sent_for_a_model_nobody_linked_or_somebody_paused(office):
