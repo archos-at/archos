@@ -29,6 +29,7 @@ import { openDraftForRevision } from '@/lib/documents/revision'
 import { endingOfClosedRun } from '@/lib/runs/run-ending'
 import { settleRunLedger } from '@/lib/runs/service'
 import { resolvePeople } from '@/lib/sharing/directory'
+import { projectManagers } from '@/lib/sharing/project-managers'
 import { readableBasis, sessionBasisReader } from './basis-access'
 import { loadRunSummaries, toTaskRunView } from './list-projection'
 import * as repository from './repository'
@@ -254,7 +255,6 @@ export async function recordRunOutcome(
     await bestEffortInbox(`settling failures of task ${run.definitionId}`, run.organizationId, () =>
       resolveInboxItemsOfMatter({
         organizationId: run.organizationId,
-        recipientUserId: run.requesterUserId,
         types: ['task_run.failed'],
         matterKey: `task:${run.definitionId}`,
       }),
@@ -291,22 +291,28 @@ export async function recordRunOutcome(
   return { notified: emitted > 0, filed: completed.filed, closed: true }
 }
 
-/** Tells the requester once, when the schedule stops working; the next success settles it. */
+type NotStarted = 'not_started' | 'creator_left'
+
+async function whoHearsOfNotStarted(run: TaskRun): Promise<{ variant: NotStarted; recipients: readonly string[] }> {
+  if (run.error !== RUN_REFUSED_BECAUSE.requesterLeft) return { variant: 'not_started', recipients: [run.requesterUserId] }
+  const nameIsPrivate = run.plan.brief?.scope === 'me'
+  const recipients = nameIsPrivate ? [] : await projectManagers(run.organizationId, run.projectId, `automation ${run.definitionId}`)
+  return { variant: 'creator_left', recipients }
+}
+
+/** Tells each of them once, when the schedule stops working; the next success settles it. */
 export async function announceScheduledRunNotStarted(run: TaskRun): Promise<void> {
-  if (!failedToStart(run) || run.error === RUN_REFUSED_BECAUSE.requesterLeft) return
+  if (!failedToStart(run)) return
   await bestEffortInbox(`the start of run ${run.id} that failed`, run.organizationId, async () => {
-    const told = await holdsUnsettledItemOfMatter({
-      organizationId: run.organizationId,
-      recipientUserId: run.requesterUserId,
-      type: 'task_run.failed',
-      matterKey: `task:${run.definitionId}`,
-      variant: 'not_started',
-    })
-    if (told) return
-    await emitInboxItems([
-      {
+    const { variant, recipients } = await whoHearsOfNotStarted(run)
+    const matter = { organizationId: run.organizationId, type: 'task_run.failed', matterKey: `task:${run.definitionId}`, variant } as const
+    const told = await Promise.all(recipients.map((recipientUserId) => holdsUnsettledItemOfMatter({ ...matter, recipientUserId })))
+    const untold = recipients.filter((_, index) => !told[index])
+    if (untold.length === 0) return
+    await emitInboxItems(
+      untold.map((recipientUserId) => ({
         organizationId: run.organizationId,
-        recipientUserId: run.requesterUserId,
+        recipientUserId,
         type: 'task_run.failed',
         resourceType: 'project',
         resourceId: run.projectId,
@@ -320,10 +326,10 @@ export async function announceScheduledRunNotStarted(run: TaskRun): Promise<void
           jobId: run.definitionId,
           runId: run.id,
           taskId: run.id,
-          variant: 'not_started',
+          variant,
         },
-      },
-    ])
+      })),
+    )
   })
 }
 

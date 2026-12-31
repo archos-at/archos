@@ -5,7 +5,11 @@
  */
 
 import { sql } from 'drizzle-orm'
+import { RUN_REFUSED_BECAUSE } from './run-refusals'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+
+const managers = vi.hoisted(() => vi.fn(async (): Promise<string[]> => []))
+vi.mock('@/lib/sharing/project-managers', () => ({ projectManagers: managers }))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now()
@@ -120,8 +124,28 @@ describe.skipIf(!url)('the runs of one automation against Postgres', () => {
     await run(id, 'skipped', '2026-12-02T07:00:00Z')
     await missed()
     expect(await notices()).toEqual([true])
-    await inTenant(() => inbox.resolveInboxItemsOfMatter({ organizationId: ORG, recipientUserId: owner, types: ['task_run.failed'], matterKey: `task:${id}` }))
+    await inTenant(() => inbox.resolveInboxItemsOfMatter({ organizationId: ORG, types: ['task_run.failed'], matterKey: `task:${id}` }))
     await missed()
     expect(await notices()).toEqual([false, true])
+  })
+  it('the managers of the project hear once that the creator has left, and it is settled for all of them together', async () => {
+    const id = await automation()
+    const missed = async () => {
+      const runId = await run(id, 'skipped', new Date().toISOString())
+      const row = await inTenant(() => repo.findRunById(runId))
+      await inTenant(() => tasks.announceScheduledRunNotStarted({ ...row!, error: RUN_REFUSED_BECAUSE.requesterLeft }))
+    }
+    const open = async () =>
+      Array.from(await inTenant(() => db.execute<{ who: string }>(sql`SELECT recipient_user_id AS who FROM inbox_items WHERE organization_id = ${ORG} AND matter_key = ${`task:${id}`} AND resolved_at IS NULL ORDER BY who`))).map(({ who }) => who)
+
+    managers.mockResolvedValue(['user_lead'])
+    await missed()
+    managers.mockResolvedValue(['user_lead', 'user_new_lead'])
+    await missed()
+    await missed()
+    expect(await open()).toEqual(['user_lead', 'user_new_lead'])
+
+    await inTenant(() => inbox.resolveInboxItemsOfMatter({ organizationId: ORG, types: ['task_run.failed'], matterKey: `task:${id}` }))
+    expect(await open()).toEqual([])
   })
 })

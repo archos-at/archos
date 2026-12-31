@@ -17,6 +17,8 @@ vi.mock('./repository', () => ({
 vi.mock('@/lib/conversations/draft-backend', () => ({ listDraftPathsInBackend: vi.fn() }))
 vi.mock('./basis-access', () => ({ readableBasis: vi.fn(async () => new Map()), sessionBasisReader: vi.fn((session: { userId: string }, projectId: string) => ({ userId: session.userId, projectId })) }))
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn(async () => new Map()) }))
+const projectManagers = vi.hoisted(() => vi.fn(async (): Promise<string[]> => []))
+vi.mock('@/lib/sharing/project-managers', () => ({ projectManagers }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
 vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: vi.fn() }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
@@ -418,10 +420,28 @@ describe('announceScheduledRunNotStarted', () => {
     ['they were told and it has not worked since', missed(), true],
     ['the project was paused', missed({ status: 'skipped', error: SCHEDULE_SKIPPED_BECAUSE.paused }), false],
     ['the run before it was still going', missed({ status: 'skipped', error: RUN_REFUSED_BECAUSE.previousRunning }), false],
-    ['the requester has left', missed({ status: 'skipped', error: RUN_REFUSED_BECAUSE.requesterLeft }), false],
   ] as const)('says nothing when %s', async (_why, run, told) => {
     vi.mocked(holdsUnsettledItemOfMatter).mockResolvedValueOnce(told)
     await announceScheduledRunNotStarted(run)
+    expect(emitInboxItems).not.toHaveBeenCalled()
+  })
+
+  const left = (scope: 'me' | 'project') =>
+    missed({ status: 'skipped', error: RUN_REFUSED_BECAUSE.requesterLeft, plan: { ...run.plan, brief: { scope } } as TaskRun['plan'] })
+
+  it('tells whoever manages the project once the creator has left, each of them once', async () => {
+    projectManagers.mockResolvedValueOnce(['user_told', 'user_new', 'user_other'])
+    vi.mocked(holdsUnsettledItemOfMatter).mockImplementation(async ({ recipientUserId }) => recipientUserId === 'user_told')
+    await announceScheduledRunNotStarted(left('project'))
+    vi.mocked(holdsUnsettledItemOfMatter).mockImplementation(async () => false)
+
+    const [[emissions]] = vi.mocked(emitInboxItems).mock.calls
+    expect(emissions.map(({ recipientUserId, payload }) => [recipientUserId, payload?.variant])).toEqual([['user_new', 'creator_left'], ['user_other', 'creator_left']])
+  })
+
+  it('tells nobody about a private automation, whose name only its creator may read', async () => {
+    projectManagers.mockResolvedValue(['user_manager'])
+    await announceScheduledRunNotStarted(left('me'))
     expect(emitInboxItems).not.toHaveBeenCalled()
   })
 })
