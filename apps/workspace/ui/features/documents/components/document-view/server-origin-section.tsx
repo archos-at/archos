@@ -45,7 +45,7 @@ export function ServerOriginSection({ origin, standing, away, alike = [], sawEve
   const { locale } = useLocale()
   const mayTakeAlike = alike[0]?.newer || alike[0]?.perhapsNewer
   const wonders = linked && (mayHaveSuccessor || mayTakeAlike) && standing?.state !== 'newer' && !standing?.likely
-  const shownAlike = wonders && !origin ? alike : []
+  const shownAlike = wonders && !origin ? (alike[0]?.perhapsNewer ? alike.slice(0, 1) : alike) : []
   const asks = wonders && !away && shownAlike.length === 0
   if (!origin && !wonders) return null
   const alikeWords = (): 'origin.alikeNewer' | 'origin.alikePerhapsNewer' | 'origin.alikeNotNewer' | 'origin.alikeDiffers' | 'origin.alike' => {
