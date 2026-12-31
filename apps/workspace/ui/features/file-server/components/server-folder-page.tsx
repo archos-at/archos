@@ -18,7 +18,7 @@ import { LoadMore } from '@/components/ui/load-more'
 import { SearchField } from '@/components/ui/search-field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { WhileOpen } from '@/components/ui/while-open'
-import { locusOfAddress, TOOL_ROW_SEARCH_CLASS, usePhoneLayout } from '@/features/documents'
+import { documentFilesHref, locusOfAddress, TOOL_ROW_SEARCH_CLASS, usePhoneLayout } from '@/features/documents'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
@@ -27,6 +27,7 @@ import { KEEP_RUN_MAX, type LinkedFolder } from '@/lib/file-server/wire'
 import { formatMomentNamingToday } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { askHref } from '@/shared/navigation/ask-href'
+import { SEEN_FROM_PARAM } from '@/shared/navigation/server-href'
 import { useCopyRunEnd } from '../hooks/use-copy-runs'
 import { useDownload } from '../hooks/use-download'
 import { useKeep } from '../hooks/use-keep'
@@ -143,7 +144,14 @@ function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.E
   const [beyond, setBeyond] = useState<readonly ServerEntry[]>([])
   const [fetching, setFetching] = useState(false)
   const phone = usePhoneLayout()
+  const router = useRouter()
   const pointed = useSearchParams()
+  const [seenFrom, setSeenFrom] = useState(pointed.get(SEEN_FROM_PARAM))
+  const leaveFile = (): void => {
+    if (seenFrom === null) return closeFile()
+    setSeenFrom(null)
+    router.replace(documentFilesHref(projectId, seenFrom))
+  }
   const reachable = link !== null && !isAway(link)
   const listing = useServerFolder(projectId, path, query, reachable)
   const { data, problem, more, words, searching, stale, reload } = listing
@@ -263,7 +271,7 @@ function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.E
       </div>
       <Arrival>
         {keeping && selected.size > 0 && (
-          <div className="bg-sheet shadow-md rounded-overlay mx-4 mb-[max(1rem,var(--shell-inset-bottom,env(safe-area-inset-bottom)))] shrink-0 py-2 md:mx-8" data-testid="server-selection-bar">
+          <div className="bg-sheet shadow-md rounded-overlay mx-4 mb-[max(1rem,var(--shell-inset-bottom,env(safe-area-inset-bottom)))] shrink-0 py-2 md:mx-8" data-foot-bar data-testid="server-selection-bar">
             <div className="flex items-center gap-3 px-4">
               <Button type="button" variant="ghost" size="icon" className="-ml-2.5" onClick={() => setSelected(new Set())} aria-label={t('place.clearSelection')} data-attr="server-selection-clear" data-testid="server-selection-clear">
                 <X aria-hidden />
@@ -300,7 +308,7 @@ function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.E
             standing={openedEntry && standingOf(openedEntry, keeping)}
             passage={locusOfAddress(pointed).highlight}
             onDownload={() => download(shown)}
-            onClose={closeFile}
+            onClose={leaveFile}
           />
         )}
       </WhileOpen>
@@ -314,7 +322,7 @@ function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.E
             steps={stepsAround(shown, data?.entries ?? [], !more.has, openFile)}
             mark={locusOfAddress(pointed)}
             onDownload={() => download(shown)}
-            onClose={closeFile}
+            onClose={leaveFile}
             onFailed={() => {
               closeFile()
               toast.error(t('place.openFailed', { name: lastStep(shown) }))

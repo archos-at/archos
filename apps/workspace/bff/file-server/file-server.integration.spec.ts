@@ -524,10 +524,10 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
 
       it('tells the administrators of the project once, and whoever asked when the folder is there', async () => {
         const { serverId } = await connected()
-        expect(await state(ANNA)).toEqual({ asked: false })
-        expect(await asked(ANNA)).toEqual({ asked: true })
-        expect(await asked(BEN)).toEqual({ asked: true })
-        expect(await state(BEN)).toEqual({ asked: true })
+        expect(await state(ANNA)).toEqual({ asked: false, askedOf: ['Paula Berger'] })
+        expect(await asked(ANNA)).toEqual({ asked: true, askedOf: ['Paula Berger'] })
+        expect(await asked(BEN)).toEqual({ asked: true, askedOf: ['Paula Berger'] })
+        expect(await state(BEN)).toEqual({ asked: true, askedOf: ['Paula Berger'] })
         expect(await told()).toEqual([request(true)])
         expect([await waiting(ADMIN), await waiting(BEN)], 'only who can link it learns who waits').toEqual([1, 0])
         await connection.linkFolder(ADMIN, projectId, { serverId, folder: LINDENGASSE })
@@ -1798,12 +1798,12 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
     it('is never linked by its name alone, nor to a file the project has as another document', async () => {
       const { program } = await linked()
       const other = await uploaded('S-101_D.pdf', 'Schnitt B-B, Index D')
-      expect(await originNow(ANNA, other)).toEqual({ origin: null, standing: null, alike: [{ path: SECTION, modified: '2026-11-20T08:00:00.000Z', newer: false }] })
-      expect(program.answered.filter(({ arguments: asked }) => asked.fingerprint)).toHaveLength(1)
+      expect(await originNow(ANNA, other)).toEqual({ origin: null, standing: null, alike: [{ path: SECTION, modified: '2026-11-20T08:00:00.000Z', newer: false, differs: false }], sawEveryAlike: true })
+      expect(program.answered.filter(({ arguments: asked }) => asked.fingerprint), 'both plans of its size are compared').toHaveLength(2)
       const [first] = await keep(ANNA, SECTION)
       const twin = await uploaded()
       expect(twin).not.toBe(first.documentId)
-      expect(await originNow(ANNA, twin)).toEqual({ origin: null, standing: null })
+      expect(await originNow(ANNA, twin)).toMatchObject({ origin: null, standing: null })
     })
 
     it.each([
@@ -1971,13 +1971,16 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
         origin: null,
         standing: null,
         alike: [
-          { path: at('LG12_AP_EG_Grundriss_Index_D.pdf'), modified: '2026-12-20T08:00:00.000Z', newer: false },
-          { path: at('LG12_AP_EG_Grundriss_Index_C.pdf'), modified: '2026-12-19T08:00:00.000Z', newer: false },
+          { path: at('LG12_AP_EG_Grundriss_Index_D.pdf'), modified: '2026-12-20T08:00:00.000Z', newer: false, differs: true },
+          { path: at('LG12_AP_EG_Grundriss_Index_C.pdf'), modified: '2026-12-19T08:00:00.000Z', newer: false, differs: true },
         ],
+        sawEveryAlike: true,
       })
-      expect((await originNow(ANNA, await uploaded('LG12_AP_EG_Grundriss_Index_A.pdf', 'A'))).alike?.[0]).toEqual({ path: at('LG12_AP_EG_Grundriss_Index_D.pdf'), modified: '2026-12-20T08:00:00.000Z', newer: true })
-      expect((await originNow(ANNA, await uploaded('EG_Elektro.pdf', 'E'))).alike).toEqual([{ path: at('LG12_ELT_EG_Elektroplan.pdf'), modified: '2026-12-01T08:00:00.000Z', newer: false }])
-      expect(await originNow(ANNA, await uploaded('Lageplan.pdf', 'L'))).toEqual({ origin: null, standing: null })
+      expect((await originNow(ANNA, await uploaded('LG12_AP_EG_Grundriss_Index_A.pdf', 'A'))).alike?.[0]).toEqual({ path: at('LG12_AP_EG_Grundriss_Index_D.pdf'), modified: '2026-12-20T08:00:00.000Z', newer: true, differs: true })
+      expect((await originNow(ANNA, await uploaded('EG_Elektro.pdf', 'E'))).alike).toEqual([{ path: at('LG12_ELT_EG_Elektroplan.pdf'), modified: '2026-12-01T08:00:00.000Z', newer: false, differs: true }])
+      const { origin, alike } = await originNow(ANNA, await uploaded('Elektroplan_EG.pdf', 'LG12_ELT_EG_Elektroplan.pdf'))
+      expect({ at: origin?.at, alike }, 'the same file under another name is where it came from').toEqual({ at: at('LG12_ELT_EG_Elektroplan.pdf'), alike: undefined })
+      expect(await originNow(ANNA, await uploaded('Lageplan.pdf', 'L'))).toEqual({ origin: null, standing: null, sawEveryAlike: true })
     })
   })
 

@@ -3,9 +3,6 @@
 import { useState, type JSX } from 'react'
 import Link from 'next/link'
 import { Ellipsis, Folder, Plus, TriangleAlert, Unlink } from 'lucide-react'
-import { toast } from 'sonner'
-import { ApiRequestError } from '@/adapters/api/api-error'
-import { askForServerFolder } from '@/adapters/api/file-server-client'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -19,6 +16,7 @@ import { CLAUSE_JOIN } from '@/lib/format'
 import { serverHref } from '@/shared/navigation/server-href'
 import { useAhead } from '../hooks/use-ahead'
 import type { FoldersNow } from '../hooks/use-linked-folders'
+import { useFolderRequest } from '../hooks/use-folder-request'
 import { useLikelyFolder, type LikelyFolder } from '../hooks/use-likely-folder'
 import { useLinkFolder } from '../hooks/use-link-folder'
 import { useOffer } from '../hooks/use-offer'
@@ -134,24 +132,16 @@ function OpenOffer({ projectId, projectName, serverName, askedBy, onChoose, onLi
 function AskOffer({ projectId, initial }: { projectId: string; initial: FolderRequest }): JSX.Element | null {
   const t = useTranslations(fileServerCopy)
   const { shown, dismiss } = useOffer(`file-server.ask.dismissed:${projectId}`)
-  const [{ asked }, setRequest] = useState(initial)
-  const [asking, setAsking] = useState(false)
-  const ask = async (): Promise<void> => {
-    setAsking(true)
-    try {
-      setRequest(await askForServerFolder(projectId))
-    } catch (error) {
-      toast.error(t(error instanceof ApiRequestError && error.reason === 'nobody_to_ask' ? 'place.nobodyToAsk' : 'place.askFailed'))
-    } finally {
-      setAsking(false)
-    }
-  }
+  const { locale } = useLocale()
+  const { asked, askedOf, asking, ask } = useFolderRequest(projectId, initial)
   if (!shown) return null
+  const names = askedOf.length > 0 && new Intl.ListFormat(locale, { type: asked ? 'conjunction' : 'disjunction' }).format(askedOf)
+  const text = names ? t(asked ? 'place.askedNamed' : 'place.askOfferNamed', { names, count: 1 }) : t(asked ? 'place.asked' : 'place.askOffer')
   return (
-    <OfferPanel text={t(asked ? 'place.asked' : 'place.askOffer')} onDismiss={dismiss}>
+    <OfferPanel text={text} onDismiss={dismiss}>
       {!asked && (
         <Button type="button" size="sm" variant="secondary" loading={asking} onClick={() => void ask()} data-attr="server-folder-ask" data-testid="server-folder-ask">
-          {t('place.askAdministrator')}
+          {t('place.askForFolder')}
         </Button>
       )}
     </OfferPanel>

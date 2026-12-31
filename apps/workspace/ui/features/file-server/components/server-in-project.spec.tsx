@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   listServerFiles: vi.fn(),
   fileIntoProject: vi.fn(),
   findServerFile: vi.fn(),
+  readServerFileText: vi.fn(),
   copyOfServerFile: vi.fn(),
   askFilingPlace: vi.fn(),
   askKeepPlan: vi.fn(),
@@ -27,7 +28,7 @@ const api = vi.hoisted(() => ({
 }))
 const bin = vi.hoisted(() => ({ startDocumentBinRun: vi.fn(), fetchDocumentBinRun: vi.fn() }))
 vi.mock('@/lib/projects/document-bin-runs/client', () => bin)
-const nav = vi.hoisted(() => ({ pathname: '', search: '', push: vi.fn() }))
+const nav = vi.hoisted(() => ({ pathname: '', search: '', push: vi.fn(), replace: vi.fn() }))
 const downloadFetched = vi.hoisted(() => vi.fn())
 vi.mock('@/adapters/api/file-server-client', () => ({ ...api, serverFileHref: (project: string, path: string) => `/api/projects/${project}/server-files/content?path=${encodeURIComponent(path)}`, serverFileShownHref: (project: string, path: string) => `/api/projects/${project}/server-files/content?path=${encodeURIComponent(path)}&viewer=1` }))
 vi.mock('@/adapters/api/project-members-client', () => ({ listPeopleWithAccess: () => Promise.resolve([{ userId: 'anna', name: 'Anna' }]) }))
@@ -123,20 +124,21 @@ describe('among the project’s files', () => {
   })
 
   it('lets a member ask an administrator, once, and keeps saying that they were asked', async () => {
-    api.askForServerFolder.mockResolvedValue({ asked: true })
-    const { unmount } = files({ ...PLACE, folders: [], request: { asked: false } })
-    await userEvent.click(await screen.findByRole('button', { name: 'Ask an administrator' }))
+    api.askForServerFolder.mockResolvedValue({ asked: true, askedOf: ['Anna Weber', 'Karl Lang'] })
+    const { unmount } = files({ ...PLACE, folders: [], request: { asked: false, askedOf: ['Anna Weber', 'Karl Lang'] } })
+    expect(await screen.findByText(/Anna Weber or Karl Lang can assign the folder/)).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Ask for the folder' }))
     expect(api.askForServerFolder).toHaveBeenCalledExactlyOnceWith(PROJECT)
-    expect(await screen.findByText(/^An administrator has been asked/)).toBeVisible()
+    expect(await screen.findByText(/^Asked: Anna Weber and Karl Lang\./)).toBeVisible()
     expect(screen.queryByTestId('server-folder-ask')).toBeNull()
     unmount()
-    files({ ...PLACE, folders: [], request: { asked: true } })
+    files({ ...PLACE, folders: [], request: { asked: true, askedOf: [] } })
     expect(await screen.findByText(/^An administrator has been asked/)).toBeVisible()
   })
 
   it('says why nobody could be asked', async () => {
     api.askForServerFolder.mockRejectedValue(new ApiRequestError('nobody', 409, 'nobody_to_ask'))
-    files({ ...PLACE, folders: [], request: { asked: false } })
+    files({ ...PLACE, folders: [], request: { asked: false, askedOf: ['Anna Weber', 'Karl Lang'] } })
     await userEvent.click(await screen.findByTestId('server-folder-ask'))
     expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^No administrator of the office is in this project/))
     expect(screen.getByTestId('server-folder-ask')).toBeVisible()
@@ -322,6 +324,24 @@ describe('in a folder of the server', () => {
     await userEvent.click(await screen.findByRole('link', { name: 'Download Lindengasse_Einreichung.dwg' }))
     expect(downloadFetched).toHaveBeenCalledWith(expect.stringContaining('/server-files/content'), 'Lindengasse_Einreichung.dwg')
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('reads a file for another program where it lies, without a copy or a download', async () => {
+    const note = `${AT}/Besprechung.docx`
+    api.listServerFiles.mockResolvedValue(listing([{ path: note, kind: 'file', size: 1, modified: '2026-12-01T08:00:00Z' }]))
+    api.readServerFileText.mockResolvedValue({ text: 'Zweiter Fluchtweg aus dem Turnsaal', cut: false })
+    browse(AT)
+    await userEvent.click(await screen.findByRole('link', { name: 'Open Besprechung.docx' }))
+    expect(await within(await screen.findByTestId('server-program-file')).findByTestId('server-file-text')).toHaveTextContent('Zweiter Fluchtweg aus dem Turnsaal')
+    expect(api.readServerFileText).toHaveBeenCalledWith(PROJECT, note, expect.anything())
+    expect(downloadFetched).not.toHaveBeenCalled()
+  })
+
+  it('leads back to the document a file was opened from when it is closed', async () => {
+    nav.search = 'seenFrom=d7'
+    browse(EG)
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Close' }))
+    expect(nav.replace).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/\/lindengasse\/files\?.*d7/))
   })
 
   it('shows the file an address names, also one far down the list', async () => {

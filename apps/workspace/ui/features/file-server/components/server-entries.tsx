@@ -24,7 +24,7 @@ import { serverHref } from '@/shared/navigation/server-href'
 import { useAhead } from '../hooks/use-ahead'
 import { lastStep, wayTo } from '../lib/address'
 import { standingOf, type Keeping, type Standing } from '../lib/keeping'
-import { opensHere } from '../lib/shown'
+import { opensHere, readsHere } from '../lib/shown'
 
 const CELL = 'h-12 px-2 py-1'
 const CHECK_CELL = 'w-10 px-1! py-1'
@@ -205,7 +205,7 @@ function FileEntry({ projectId, entry, foundIn, standing, choice, onOpen, onDown
   const name = lastStep(entry.path)
   const size = formatBytes(entry.size, locale)
   const way = foundIn === null ? null : wayTo(entry.path, foundIn)
-  const here = opensHere(entry.path)
+  const here = opensHere(entry.path) || readsHere(entry.path)
   const { inProject, running, problem, keep, keepElsewhere } = standing
   const documentHref = inProject && documentFilesHref(projectId, inProject.document_id)
   const state = inProject && t(inProject.newer ? 'place.older' : 'place.inProject')

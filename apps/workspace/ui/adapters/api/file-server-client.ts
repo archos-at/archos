@@ -134,6 +134,19 @@ export async function findServerFile(projectId: string, path: string, signal?: A
   return entries.find((entry) => entry.kind === 'file' && entry.path.normalize('NFC') === wanted) ?? null
 }
 
+export interface ServerFileText {
+  text: string
+  cut: boolean
+}
+
+const TEXT_SHOWN = 20_000
+
+export async function readServerFileText(projectId: string, path: string, signal?: AbortSignal): Promise<ServerFileText | null> {
+  const { files } = await read<{ files: { text?: { text: string }[]; cut?: boolean }[] }>(`${projectPath(projectId)}/server-files/browse`, { method: 'POST', signal, body: { how: 'read', path, max_characters: TEXT_SHOWN } })
+  const text = (files[0]?.text ?? []).map((page) => page.text.trim()).filter(Boolean).join('\n\n')
+  return text ? { text, cut: files[0]?.cut ?? false } : null
+}
+
 /** The document of the project that was copied from this place, whether or not the file still lies there. */
 export async function copyOfServerFile(projectId: string, path: string, signal?: AbortSignal): Promise<string | null> {
   const { files } = await read<{ files: { in_project?: InProject }[] }>(`${projectPath(projectId)}/server-files/browse`, { method: 'POST', signal, body: { how: 'read', path, max_characters: 1 } })

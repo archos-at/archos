@@ -63,8 +63,9 @@ const foundAt = ({ place, path, modified }: ServerCopy): Origin => ({ serverName
 
 const isCertain = (state: ServerStanding['state'], later: ServerCopy | null, complete: boolean): boolean => complete || later !== null || state !== 'same'
 
-async function alikeOn(session: AuthorizedSession, { filename }: Document, projectId: string, mounted: readonly Mounted[], signal?: AbortSignal): Promise<Pick<OriginNow, 'alike'>> {
-  const files = await unclaimed(session, projectId, await filesLike(session, mounted, filename, signal))
+function alikeAmong(files: readonly ServerCopy[], document: Document): Pick<OriginNow, 'alike'> {
+  const { filename } = document
+  const sizes = contentOf(document).map(({ size }) => size)
   const ranked = files
     .map((file) => {
       const same = samePlan(lastNameOf(file.path), filename)
@@ -72,15 +73,21 @@ async function alikeOn(session: AuthorizedSession, { filename }: Document, proje
     })
     .filter(({ ahead }) => ahead >= 0)
     .toSorted((one, other) => other.ahead - one.ahead || other.file.modified.getTime() - one.file.modified.getTime())
-  const alike = ranked.slice(0, ALIKE_AT_MOST).map(({ file, ahead, isSameSheet }, at) => ({ path: pathOf(file.place), modified: file.modified.toISOString(), newer: at === 0 && ahead > 0 && isSameSheet }))
+  const alike = ranked.slice(0, ALIKE_AT_MOST).map(({ file, ahead, isSameSheet }, at) => ({ path: pathOf(file.place), modified: file.modified.toISOString(), newer: at === 0 && ahead > 0 && isSameSheet, differs: sizes.length > 0 && !sizes.includes(file.size) }))
   return alike.length > 0 ? { alike } : {}
 }
 
 async function foundByContent(session: AuthorizedSession, document: Document, projectId: string, mounted: readonly Mounted[], signal?: AbortSignal): Promise<OriginNow> {
   const { files, complete } = await filesNamed(session, mounted, [document.filename], signal)
   const named = await unclaimed(session, projectId, files)
-  const identical = await identicalAmong(session, named, contentOf(document), { atMost: COMPARED_PER_OPENING, signal })
-  if (!identical) return { origin: null, standing: null, ...(await alikeOn(session, document, projectId, mounted, signal)) }
+  const sameName = await identicalAmong(session, named, contentOf(document), { atMost: COMPARED_PER_OPENING, signal })
+  const called = sameName ? null : await filesLike(session, mounted, document.filename, signal)
+  const like = called ? await unclaimed(session, projectId, called.files) : []
+  const identical = sameName ?? (await identicalAmong(session, like.filter((file) => !named.some((known) => pathOf(known.place) === pathOf(file.place))), contentOf(document), { atMost: COMPARED_PER_OPENING, signal }))
+  if (!identical) {
+    const sawEveryAlike = complete && called?.complete && named.length === files.length && like.length === called.files.length
+    return { origin: null, standing: null, ...alikeAmong(like, document), ...(sawEveryAlike ? { sawEveryAlike } : {}) }
+  }
   const later = laterAmong(named, identical)
   if (!later && complete) await rememberCopy(session, projectId, document.id, identical)
   return { origin: originView(foundAt(identical), identical.place), standing: isCertain('same', later, complete) ? { state: 'same', modified: identical.modified.toISOString(), likely: likelyIn(later) } : null }

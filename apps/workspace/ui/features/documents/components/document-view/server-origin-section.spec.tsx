@@ -27,7 +27,7 @@ const onTaken = vi.fn()
 function Details({ mayTake = true, plan = true }: { mayTake?: boolean; plan?: boolean }) {
   const now = useServerOrigin('p1', 'd1', onTaken)
   if (now === undefined) return null
-  return now ? <ServerOriginSection {...now} projectId="p1" documentName="S-101_D.pdf" mayTake={mayTake} mayHaveSuccessor={plan} /> : <p>nothing to say</p>
+  return now ? <ServerOriginSection {...now} projectId="p1" documentId="d1" documentName="S-101_D.pdf" mayTake={mayTake} mayHaveSuccessor={plan} /> : <p>nothing to say</p>
 }
 const known = (serverOrigin: ServerOrigin | null, serverLinked = true, status = 200) => vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json({ id: 'd1', serverOrigin, serverLinked }, { status }))))
 const answers = (over: Partial<ServerStanding> = {}, from: ServerOrigin | null = origin) =>
@@ -74,7 +74,7 @@ describe('a document and the file on the office’s server', () => {
     answers({ state: 'gone', modified: null, likely: { path: LATER, modified: '2026-12-20T08:00:00.000Z', newer: true } })
     render(<Details />)
     expect(await screen.findByTestId('server-origin-likely')).toHaveTextContent('“Einreichung”')
-    expect(screen.getByTestId('server-origin-likely').getAttribute('href')).toMatch(/Einreichung\/S-101_D\.pdf$/)
+    expect(screen.getByTestId('server-origin-likely').getAttribute('href')).toMatch(/Einreichung\/S-101_D\.pdf\?seenFrom=d1$/)
     expect(screen.queryByRole('link', { name: origin.path })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Take as new revision' }))
     expect(api.fileIntoProject).toHaveBeenCalledWith('p1', { paths: [LATER], documentId: 'd1' })
@@ -136,9 +136,9 @@ describe('a document and the file on the office’s server', () => {
 
   it('shows what is called alike on the server instead of sending the question to the chat', async () => {
     known(null)
-    api.askServerOrigin.mockResolvedValue({ origin: null, standing: null, alike: [{ path: '/server/L/LG12_ELT_EG_Elektroplan.pdf', modified: '2026-12-01T08:00:00.000Z', newer: false }] })
+    api.askServerOrigin.mockResolvedValue({ origin: null, standing: null, alike: [{ path: '/server/L/LG12_ELT_EG_Elektroplan.pdf', modified: '2026-12-01T08:00:00.000Z', newer: false, differs: true }] })
     render(<Details />)
-    expect(await screen.findByRole('link', { name: /LG12_ELT_EG_Elektroplan\.pdf, from .*2026/ })).toHaveAttribute('href', '/app/projects/p1/files/server/L/LG12_ELT_EG_Elektroplan.pdf')
+    expect(await screen.findByRole('link', { name: /LG12_ELT_EG_Elektroplan\.pdf, from .*2026/ })).toHaveAttribute('href', '/app/projects/p1/files/server/L/LG12_ELT_EG_Elektroplan.pdf?seenFrom=d1')
     expect(screen.queryByTestId('server-origin-ask')).toBeNull()
     expect(screen.queryByTestId('server-origin-take')).toBeNull()
   })
@@ -146,7 +146,7 @@ describe('a document and the file on the office’s server', () => {
   it('takes the later index of a plan that was uploaded by hand', async () => {
     known(null)
     const path = '/server/L/LG12_EG_Index_D.pdf'
-    api.askServerOrigin.mockResolvedValue({ origin: null, standing: null, alike: [{ path, modified: '2026-12-20T08:00:00.000Z', newer: true }] })
+    api.askServerOrigin.mockResolvedValue({ origin: null, standing: null, alike: [{ path, modified: '2026-12-20T08:00:00.000Z', newer: true, differs: true }] })
     render(<Details />)
     expect(await screen.findByText('The server has a newer index')).toBeVisible()
     await userEvent.click(screen.getByTestId('server-origin-take'))

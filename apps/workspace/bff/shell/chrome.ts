@@ -26,7 +26,7 @@ import { ensureOrganizationRow } from '@/lib/organizations/home-country-row'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
 import { isAuthRequired } from '@/lib/auth/auth-required'
 import { resolveTourEligibility } from '@/lib/onboarding/tour-eligibility'
-import { NO_TOURS, toursWithoutFirstSteps, type TourEligibility } from '@/lib/onboarding/product-tour'
+import { NO_TOURS } from '@/lib/onboarding/product-tour'
 import { resolveWhatsNewNotice } from '@/lib/release-notes/summary-notice'
 import type { WhatsNewNoticeState } from '@/lib/release-notes/release-notes-wire'
 import type { SidebarUser } from '@/components/shell/sidebar-user-menu'
@@ -48,7 +48,6 @@ export interface ShellChrome {
   showAutomation: boolean
   inboundMail: boolean
   authRequired: boolean
-  tours: TourEligibility
   whatsNew: WhatsNewNoticeState | null
   personInks: PersonInks
   cadSetupOffered: boolean
@@ -90,7 +89,6 @@ function emptyChrome(): ShellChrome {
     showAutomation: false,
     inboundMail: false,
     authRequired: isAuthRequired(),
-    tours: NO_TOURS,
     whatsNew: null,
     personInks: {},
     cadSetupOffered: false,
@@ -106,10 +104,9 @@ interface ShellProjects {
   failed: boolean
   activity: Record<string, string>
   openSetups: Record<string, SetupStep | null>
-  createdProject: boolean
 }
 
-const NO_PROJECTS: ShellProjects = { projects: [], failed: false, activity: {}, openSetups: {}, createdProject: false }
+const NO_PROJECTS: ShellProjects = { projects: [], failed: false, activity: {}, openSetups: {} }
 
 async function loadShellProjects(session: AuthorizedSession): Promise<ShellProjects> {
   const visible = await bestEffort('shell projects', () => listProjects(session))
@@ -126,7 +123,6 @@ async function loadShellProjects(session: AuthorizedSession): Promise<ShellProje
     failed: false,
     activity: activity ?? {},
     openSetups: Object.fromEntries((intakes ?? []).map((intake) => [intake.projectId, intake.setupStep])),
-    createdProject: visible.some((project) => project.createdBy === session.userId),
   }
 }
 
@@ -164,7 +160,7 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     navFlags = EMPTY_NAV_FLAGS
   }
 
-  const { projects, failed: projectsFailed, activity: projectActivity, openSetups, createdProject } = await shellProjects
+  const { projects, failed: projectsFailed, activity: projectActivity, openSetups } = await shellProjects
 
   let organizationName: string | null = null
   try {
@@ -177,7 +173,6 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
   const unseenTours = session.organizationId
     ? await resolveTourEligibility(session as AuthorizedSession)
     : NO_TOURS
-  const tours = toursWithoutFirstSteps(unseenTours, { seesProjects: projects.length > 0, createdProject })
   const whatsNew = session.organizationId
     ? await resolveWhatsNewNotice(session as AuthorizedSession, unseenTours)
     : null
@@ -195,7 +190,6 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     showAutomation: isAutomationEnabled(session),
     inboundMail: isInboundMailEnabled(session),
     authRequired,
-    tours,
     whatsNew,
     personInks: (await personInks) ?? {},
     cadSetupOffered: (await cadSetupOffered) ?? false,

@@ -6,6 +6,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { isOrgAdmin } from '@/lib/authz/organizations'
 import { ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { requireProjectAccess } from '@/lib/authz/projects'
+import { bestEffort } from '@/lib/best-effort'
 import { getDb } from '@/lib/db'
 import type { InboxItemType } from '@/lib/db/schema/inbox'
 import { projects } from '@/lib/db/schema/projects'
@@ -53,7 +54,19 @@ export async function folderRequestOf(session: AuthorizedSession, projectId: str
   const { organizationId } = session
   const [servers, links] = await Promise.all([listServers(organizationId), linksOfProject(organizationId, projectId)])
   if (links.length > 0 || !servers.some(({ credentialSelector }) => credentialSelector !== null)) return null
-  return { asked: (await openRecipientsOf(organizationId, requestKey(projectId))).length > 0 }
+  const waiting = await openRecipientsOf(organizationId, requestKey(projectId))
+  return { asked: waiting.length > 0, askedOf: (await bestEffort('who is asked for a folder', async () => namesOf(session, waiting.length > 0 ? waiting : await whoAnswers(session, projectId)))) ?? [] }
+}
+
+async function namesOf({ organizationId }: Office, userIds: readonly string[]): Promise<string[]> {
+  if (userIds.length === 0) return []
+  return [...(await resolvePeople(organizationId, userIds)).values()].flatMap(({ name }) => name || []).toSorted((one, other) => one.localeCompare(other))
+}
+
+async function whoAnswers(office: Office, projectId: string): Promise<string[]> {
+  const administrators = await activeMembersHolding(office.organizationId, ORG_PERMISSIONS.settingsManage)
+  const answering = await Promise.all(administrators.map((administrator) => mayAnswer(office, projectId, administrator)))
+  return administrators.filter((_, index) => answering[index])
 }
 
 /** Who waits for this project's folder, for whoever can link it. */
@@ -63,7 +76,7 @@ export async function folderAskers(session: AuthorizedSession, projectId: string
   if (!isOrgAdmin(session)) return []
   const { organizationId } = session
   const askers = await openAskersOf(organizationId, requestKey(projectId))
-  return askers.length === 0 ? [] : [...(await resolvePeople(organizationId, askers)).values()].flatMap(({ name }) => name ?? [])
+  return namesOf(session, askers)
 }
 
 async function mayAnswer({ organizationId }: Office, projectId: string, userId: string): Promise<boolean> {
@@ -83,13 +96,11 @@ export async function askForFolder(session: AuthorizedSession, projectId: string
   if (!request) throw new ConflictError('There is nothing to ask for: the project has a folder, is closed, the office has no server, or you may link one yourself.', { reason: 'nothing_to_ask' })
   if (request.asked) return request
   const { organizationId, userId } = session
-  const administrators = await activeMembersHolding(organizationId, ORG_PERMISSIONS.settingsManage)
-  const answering = await Promise.all(administrators.map((administrator) => mayAnswer(session, projectId, administrator)))
-  const recipients = administrators.filter((_, index) => answering[index])
+  const recipients = await whoAnswers(session, projectId)
   if (recipients.length === 0) throw new ConflictError('No administrator of the office may open this project. One has to be added to it first.', { reason: 'nobody_to_ask' })
   const name = await nameOf(session, projectId)
   await emitInboxItems(recipients.map((recipient) => news(session, REQUESTED, projectId, name, userId, recipient)))
-  return { asked: true }
+  return { ...request, asked: true }
 }
 
 /** Whoever was asked is done, and whoever asked is told. */

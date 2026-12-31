@@ -13,7 +13,7 @@ import { DocumentVersionStateBadge, documentVersionStateLabel } from './document
 import { NewerOnServerBadge, useNewerOnServer } from './newer-on-server'
 import { RevisionCount, OlderRevisionBadge, UnconfirmedNewerBadge, isOlderRevisionEntry, useNewestWords } from './revision-badge'
 import { documentBadgeState } from '../lib/document-lifecycle'
-import { approvalSubjectOf, indexCodeOf, listColumns, type FileListColumns } from './file-list-columns'
+import { approvalSubjectOf, indexCodeOf, listColumns, planDayOf, type FileListColumns } from './file-list-columns'
 import { AssignmentFaces } from './assignment-faces'
 import { FILE_LIST_APPROVAL_CELL, FILE_LIST_CELL as CELL, FILE_LIST_DATE_CELL, FILE_LIST_DATE_WIDTH, FILE_LIST_END_CELL, FILE_LIST_INDEX_CELL, FILE_LIST_META_LINE, FILE_LIST_NAME, FILE_LIST_RESPONSIBLE_CELL, FILE_LIST_PLACE_WIDTH as PLACE_WIDTH, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
 
@@ -24,7 +24,7 @@ import { DEFAULT_FILE_SORT, RELEVANCE_SORT, nextSort, sortFiles, type FileSort, 
 import { useLocale, useTranslations } from '@/i18n'
 import { fileServerCopy } from '@/i18n/namespaces/file-server'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { CLAUSE_JOIN, formatAbsoluteTime, formatBytes, formatRelativeTime } from '@/lib/format'
+import { CLAUSE_JOIN, formatAbsoluteTime, formatBytes, formatCalendarDay, formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useStableCallback } from '@/hooks/use-stable-callback'
 import { MailThreadFileFacts, listedFileName, useMailThreadFileFacts } from './mail-thread/mail-thread-file'
@@ -300,13 +300,16 @@ const FileListRowItem = memo(function FileListRowItem({
   const newerOnServer = useNewerOnServer(file.id)
   const serverT = useTranslations(fileServerCopy)
   const indexCode = indexCodeOf(file)
+  const planDay = planDayOf(file)
+  const planDate = planDay && formatCalendarDay(planDay, locale)
+  const revisionWords = indexCode ? (planDate ? t('list.indexDated', { index: indexCode, date: planDate }) : t('list.indexNamed', { index: indexCode })) : planDate ? t('list.planDated', { date: planDate }) : null
   const narrowFacts = [
     place?.of(file.folderId),
     parentPage && t('list.inPage', { title: parentPage.title }),
-    indexCode && t('list.indexNamed', { index: indexCode }),
+    revisionWords,
     older ? t('revisionBadge.older') : newerOnServer ? serverT('origin.newerBadge') : newest ? newest.label : approvalState && !file.mailThread ? documentVersionStateLabel(approvalState, t) : null,
     threadFacts ?? (page ? t('preview.formats.page') : typeof file.fileSize === 'number' ? formatBytes(file.fileSize, locale) : null),
-    !file.modelCopy && formatRelativeTime(date, locale),
+    !file.modelCopy && !planDate && formatRelativeTime(date, locale),
   ]
   const lit = useFilingHighlighted(file.id)
   const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable, file)
@@ -433,7 +436,7 @@ const FileListRowItem = memo(function FileListRowItem({
       {columns.index && (
         <TableCell
           className={cn(FILE_LIST_INDEX_CELL, CELL, 'truncate text-[13px] tabular-nums', older ? 'text-muted-foreground' : 'text-foreground font-medium')}
-          title={indexCode ?? undefined}
+          title={revisionWords ?? undefined}
           data-testid="file-list-index"
         >
           {indexCode ?? <span className="text-muted-foreground text-xs font-normal">—</span>}

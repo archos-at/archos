@@ -51,6 +51,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
     <ServerOriginSection
       {...serverOrigin}
       projectId={projectId}
+      documentId={file.id}
       documentName={file.filename}
       mayTake={canManage === true}
       mayHaveSuccessor={state.holdsDrawing || namedAsDrawing(file)}

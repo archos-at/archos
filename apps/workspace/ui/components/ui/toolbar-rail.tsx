@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState, type JSX, type ReactNode } from 'react'
+import { createContext, useContext, useId, useState, type JSX, type ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { FloatingToolbar, ToolbarTextButton } from '@/components/ui/floating-toolbar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -10,20 +10,27 @@ const RAIL_TOOL = 'size-10 p-0 [&_svg]:size-5 pointer-coarse:size-11'
 const ARMED =
   'bg-primary text-primary-foreground hover:bg-interaction-primary-hover hover:text-primary-foreground contrast-more:text-primary-foreground'
 
-/** The tools of an open file at the right edge of its stage: a plan's, a model's. */
+type RailRun = 'column' | 'row'
+const RunContext = createContext<RailRun>('column')
+
+/** The tools of an open file: a plan's, a model's. A column at the right edge of its stage, or a row at its foot where the stage is too narrow to give up its edge. */
 export function ToolbarRail({
   label,
+  run = 'column',
   'data-testid': testId,
   children,
 }: {
   label: string
+  run?: RailRun
   'data-testid': string
   children: ReactNode
 }): JSX.Element {
   return (
-    <FloatingToolbar orientation="vertical" aria-label={label} data-testid={testId} className="pointer-events-auto gap-1 p-1">
-      {children}
-    </FloatingToolbar>
+    <RunContext.Provider value={run}>
+      <FloatingToolbar orientation={run === 'row' ? 'horizontal' : 'vertical'} aria-label={label} data-testid={testId} className="pointer-events-auto gap-1 p-1">
+        {children}
+      </FloatingToolbar>
+    </RunContext.Provider>
   )
 }
 
@@ -51,9 +58,10 @@ export function RailTool({
   'data-testid': string
   'data-attr'?: string
 }): JSX.Element {
+  const inRow = useContext(RunContext) === 'row'
   if (refused) return <RefusedTool label={label} reason={refused} icon={Icon} data-testid={testId} />
   return (
-    <div className="relative flex w-full">
+    <div className={cn('relative flex', !inRow && 'w-full')}>
       <Tooltip>
         <TooltipTrigger asChild>
           <ToolbarTextButton
@@ -68,12 +76,12 @@ export function RailTool({
             <Icon aria-hidden />
           </ToolbarTextButton>
         </TooltipTrigger>
-        <TooltipContent side="left" className="max-w-56">
+        <TooltipContent side={inRow ? 'top' : 'left'} className="max-w-56">
           <span className="block font-medium">{label}</span>
           <span className="text-background/75 block font-normal">{hint}</span>
         </TooltipContent>
       </Tooltip>
-      {beside && <span data-rail-beside className="absolute top-1/2 right-full mr-2 flex -translate-y-1/2">{beside}</span>}
+      {beside && <span data-rail-beside className={cn('absolute flex', inRow ? 'bottom-full left-1/2 mb-3 -translate-x-1/2' : 'top-1/2 right-full mr-2 -translate-y-1/2')}>{beside}</span>}
     </div>
   )
 }

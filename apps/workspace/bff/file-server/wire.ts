@@ -271,6 +271,7 @@ export interface LinkedFolders {
 
 export interface FolderRequest {
   asked: boolean
+  askedOf: string[]
 }
 
 export interface ProjectFolders extends LinkedFolders {
@@ -388,7 +389,8 @@ export interface OriginNow {
   origin: ServerOrigin | null
   standing: ServerStanding | null
   away?: true
-  alike?: { path: string; modified: string; newer: boolean }[]
+  sawEveryAlike?: true
+  alike?: { path: string; modified: string; newer: boolean; differs: boolean }[]
 }
 
 export interface OfficeServerHit {

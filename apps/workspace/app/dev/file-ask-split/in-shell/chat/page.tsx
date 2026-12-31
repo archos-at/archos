@@ -8,7 +8,6 @@ import { AppShellChrome } from '@/components/shell/app-shell-chrome'
 import { FilePreviewBridge } from '@/features/documents/components/file-preview-host'
 import type { FileItem } from '@/features/documents/components/project-file-workspace'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
-import { NO_TOURS } from '@/lib/onboarding/product-tour'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 
@@ -53,7 +52,6 @@ export default function FileAskSplitInShellPreview(): JSX.Element {
           canAccessOfficeShelf
           canAccessInbox
           showAutomation={false}
-          tours={NO_TOURS}
           overlay={null}
         >
           <main
