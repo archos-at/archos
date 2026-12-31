@@ -23,7 +23,7 @@ export function ServerFileText({ projectId, path }: { projectId: string; path: s
   if (!data?.read) return <p className="text-muted-foreground text-sm">{t('place.textNone')}</p>
   return (
     <div className="flex min-h-0 flex-col gap-2" data-testid="server-file-text">
-      <div tabIndex={0} role="region" aria-label={path.slice(path.lastIndexOf('/') + 1)} className="bg-desk rounded-control focus-visible:ring-ring/60 max-h-[50vh] overflow-y-auto p-3 text-sm whitespace-pre-wrap outline-none [overflow-wrap:anywhere] focus-visible:ring-2">
+      <div tabIndex={0} role="region" aria-label={path.slice(path.lastIndexOf('/') + 1)} className="bg-desk rounded-control focus-visible:ring-ring/60 max-h-[50vh] overflow-y-auto p-3 text-sm whitespace-pre-wrap [overflow-wrap:anywhere] focus-visible:ring-2">
         {data.read.text}
       </div>
       <p className="text-muted-foreground text-xs text-pretty">{t(data.read.cut ? 'place.textCut' : 'place.textOnly')}</p>
