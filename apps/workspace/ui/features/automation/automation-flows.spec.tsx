@@ -1,5 +1,5 @@
 import { Activity, forwardRef, useSyncExternalStore, type AnchorHTMLAttributes, type JSX, type MouseEvent } from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
+import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { automationFetch, AUTOMATION_PROJECT_ID, FIXTURE_TEMPLATES, fixtureTasks } from '@/app/dev/_fixtures/automation'
 
@@ -251,6 +251,31 @@ describe('setting up a template, and the Tasks tab', () => {
     fireEvent.click(shownPage().getByRole('link', { name: 'Recommended' }))
     fireEvent.click(shownPage().getByRole('link', { name: 'Automations' }))
     expect(shownPage().getByTestId('tasks-view')).toHaveAttribute('data-view', 'board')
+  })
+
+  const typeAName = (name: string) => fireEvent.change(shownPage().getByLabelText(/^Name/), { target: { value: name } })
+
+  test('what was typed is still there after a look at Recommended', async () => {
+    window.history.replaceState(null, '', editing)
+    render(<PagesKeptMountedWhileHidden />)
+    await editTheTask()
+    typeAName('Halb fertig')
+    fireEvent.click(shownPage().getByRole('link', { name: 'Recommended' }))
+    act(() => route.go(PLACES.tasks, 'push'))
+    expect(shownPage().getByLabelText(/^Name/)).toHaveValue('Halb fertig')
+  })
+
+  test('leaving asks first when something was typed, and keeps it when the person stays', async () => {
+    window.history.replaceState(null, '', setUp)
+    render(<PagesKeptMountedWhileHidden />)
+    await waitFor(() => expect(shownPage().getByTestId('wizard-step-task')).toBeInTheDocument())
+    typeAName('Halb fertig')
+    fireEvent.click(screen.getByTestId('wizard-leave'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }))
+    expect(shownPage().getByLabelText(/^Name/)).toHaveValue('Halb fertig')
+    fireEvent.click(screen.getByTestId('wizard-leave'))
+    fireEvent.click(await screen.findByTestId('unsaved-edit-confirm'))
+    expect(shownPage().getAllByTestId('template-card').length).toBeGreaterThan(0)
   })
 
   test('Tasks leads to the list out of a task being edited', async () => {

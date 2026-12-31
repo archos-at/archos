@@ -14,11 +14,19 @@ const findDefinitionsToRepair = vi.fn<(grace: number, limit: number) => Promise<
 vi.mock('./repository', () => ({
   findDefinitionsToRepair: (grace: number, limit: number) => findDefinitionsToRepair(grace, limit),
   advanceDueDefinition: vi.fn(),
+  postponeDefinition: vi.fn(),
 }))
-const syncScheduledRun = vi.fn(async (_definition: TaskDefinition, _now: Date) => undefined)
-vi.mock('./scheduled-runs', () => ({ syncScheduledRun: (definition: TaskDefinition, now: Date) => syncScheduledRun(definition, now) }))
+const syncScheduledRun = vi.fn(async (_definition: TaskDefinition, _now: Date, _waiting?: unknown) => undefined)
+vi.mock('./scheduled-runs', () => ({ syncScheduledRun: (...sync: Parameters<typeof syncScheduledRun>) => syncScheduledRun(...sync) }))
 const requireFireableNow = vi.fn(async () => undefined)
-vi.mock('@/lib/jobs/service', () => ({ fireScheduledJob: vi.fn(), requireFireableNow: () => requireFireableNow() }))
+const { RunPostponedError } = vi.hoisted(() => ({
+  RunPostponedError: class extends Error {
+    constructor(readonly until: Date) {
+      super('waits')
+    }
+  },
+}))
+vi.mock('@/lib/jobs/service', () => ({ fireScheduledJob: vi.fn(), requireFireableNow: () => requireFireableNow(), RunPostponedError }))
 const tenants: string[] = []
 vi.mock('@/lib/db/tenant-context', () => ({
   withTenant: async <T,>(tenant: { organizationId: string }, fn: () => Promise<T>) => {
@@ -93,6 +101,53 @@ describe('the time a run is told it was due', () => {
 
     await fireTaskDefinition({ definition_id: 'd-1', organization_id: 'org-a', due_at: rearmed })
 
-    expect(vi.mocked(fireScheduledJob).mock.calls.at(-1)?.[1]?.toISOString()).toBe(due)
+    expect(vi.mocked(fireScheduledJob).mock.calls.at(-1)?.[1]?.dueAt?.toISOString()).toBe(due)
+  })
+})
+
+describe('a start that has to wait', () => {
+  const now = new Date('2026-12-07T08:00:00Z')
+  const nextTurn = new Date('2026-12-08T08:00:00Z')
+  const inMinutes = (minutes: number) => new Date(now.getTime() + minutes * 60_000)
+
+  it.each([
+    ['a minute first', 0, null, nextTurn, inMinutes(1)],
+    ['longer the third time', 2, null, nextTurn, inMinutes(10)],
+    ['as long as the queue asks', 0, 180, nextTurn, inMinutes(3)],
+    ['a quarter of an hour at most', 0, 7200, nextTurn, inMinutes(15)],
+    ['three times and no more', 3, null, nextTurn, null],
+    ['never into its next turn', 1, null, inMinutes(3), null],
+    ['for a one-off as well, which has no next turn', 0, null, null, inMinutes(1)],
+  ])('waits %s', async (_what, attempt, retryAfter, turn, until) => {
+    const { waitUntilFor } = await import('./fire-definition')
+    expect(waitUntilFor(attempt, turn, now)(retryAfter)).toEqual(until)
+  })
+
+  const fire = async (kept: boolean) => {
+    const { fireTaskDefinition } = await import('./fire-definition')
+    const { advanceDueDefinition, postponeDefinition } = await import('./repository')
+    const { fireScheduledJob } = await import('@/lib/jobs/service')
+    const taken = { ...definition('d-1', 'org-a'), trigger: 'schedule', nextRunAt: nextTurn } as TaskDefinition
+    const waiting = { ...taken, nextRunAt: inMinutes(4) }
+    vi.mocked(advanceDueDefinition).mockResolvedValueOnce({ definition: taken, fire: true } as never)
+    vi.mocked(fireScheduledJob).mockRejectedValueOnce(new RunPostponedError(inMinutes(4)))
+    vi.mocked(postponeDefinition).mockResolvedValueOnce(kept ? waiting : null)
+    const outcome = await fireTaskDefinition(
+      { definition_id: 'd-1', organization_id: 'org-a', due_at: now.toISOString(), attempt: '1', first_due_at: '2026-12-07T07:59:00.000Z' },
+      now,
+    )
+    expect(outcome).toEqual({ fired: false, reason: 'postponed' })
+    expect(postponeDefinition).toHaveBeenLastCalledWith(taken, inMinutes(4))
+    return { taken, waiting }
+  }
+
+  it('comes back by itself, counting its tries and knowing when it was first due', async () => {
+    const { waiting } = await fire(true)
+    expect(syncScheduledRun.mock.calls.at(-1)).toEqual([waiting, now, { attempt: '2', first_due_at: '2026-12-07T07:59:00.000Z' }])
+  })
+
+  it('does not come back once it was paused or changed meanwhile', async () => {
+    const { taken } = await fire(false)
+    expect(syncScheduledRun.mock.calls).toEqual([[taken, now]])
   })
 })

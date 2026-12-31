@@ -416,6 +416,10 @@ export function installAutomationShim(): void {
 export function automationFetch(real: typeof window.fetch): typeof window.fetch {
   let tasks = fixtureTasks()
   let runs = fixtureRuns()
+  const withLastRun = (task: TaskView): TaskView => {
+    const ofTask = runs.filter((run) => run.taskId === task.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    return { ...task, lastRun: ofTask[0] ?? null, lastGroundedRun: ofTask.find((run) => run.grounding) ?? null }
+  }
   let templates = [...FIXTURE_TEMPLATES]
 
   const json = (body: unknown, status = 200) => Response.json(body, { status })
@@ -483,6 +487,10 @@ export function automationFetch(real: typeof window.fetch): typeof window.fetch 
     if (rest[0] === 'task-templates') {
       return json({ templates: templates.map((template) => ({ ...template, usedBy: usedBy(template.id) })) })
     }
+    if (rest[0] === 'runs' && rest[2] === 'cancel') {
+      runs = runs.map((run) => (run.id === rest[1] ? { ...run, status: 'interrupted', finishedAt: new Date().toISOString() } : run))
+      return json({ id: rest[1] })
+    }
     if (rest[0] === 'runs') {
       const taskId = url.searchParams.get('taskId')
       const rows = runs
@@ -494,7 +502,7 @@ export function automationFetch(real: typeof window.fetch): typeof window.fetch 
     }
     if (rest[0] !== 'tasks') return real(input, init)
 
-    if (rest.length === 1 && method === 'GET') return json({ tasks, nextCursor: null })
+    if (rest.length === 1 && method === 'GET') return json({ tasks: tasks.map(withLastRun), nextCursor: null })
     if (rest.length === 1 && method === 'POST') {
       const from = templates.find((row) => row.id === body.templateId)
       const grounding = body.grounding as { documents: { documentId: string; name: string }[]; guidelines: TaskGroundingView['guidelines'] } | null
@@ -523,7 +531,7 @@ export function automationFetch(real: typeof window.fetch): typeof window.fetch 
     if (rest[2] === 'pin') {
       const next = { ...task, pinnedAt: method === 'PUT' ? new Date().toISOString() : null }
       tasks = tasks.map((row) => (row.id === task.id ? next : row))
-      return json(next)
+      return json(withLastRun(next))
     }
     if (rest[2] === 'template') {
       const template: TaskTemplateView = {
@@ -578,7 +586,7 @@ export function automationFetch(real: typeof window.fetch): typeof window.fetch 
       }
       runs = [run, ...runs]
       setTimeout(() => {
-        runs = runs.map((row) => (row.id === run.id ? { ...row, status: 'succeeded', finishedAt: new Date().toISOString() } : row))
+        runs = runs.map((row) => (row.id === run.id && row.status === 'running' ? { ...row, status: 'succeeded', finishedAt: new Date().toISOString() } : row))
       }, 4000)
       tasks = tasks.map((row) => (row.id === task.id ? { ...row, lastRunAt: run.createdAt } : row))
       return json({ run }, 201)
@@ -595,12 +603,12 @@ export function automationFetch(real: typeof window.fetch): typeof window.fetch 
         template: task.template && source ? linkTo(source, body.followTemplate ? true : task.template.follows && !changed) : task.template,
       }
       tasks = tasks.map((row) => (row.id === task.id ? next : row))
-      return json(next)
+      return json(withLastRun(next))
     }
     if (method === 'DELETE') {
       tasks = tasks.filter((row) => row.id !== task.id)
       return new Response(null, { status: 204 })
     }
-    return json(task)
+    return json(withLastRun(task))
   }
 }

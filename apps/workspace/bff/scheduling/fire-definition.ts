@@ -1,12 +1,25 @@
 import 'server-only'
 import { withTenant } from '@/lib/db/tenant-context'
-import { fireScheduledJob, requireFireableNow } from '@/lib/jobs/service'
+import { fireScheduledJob, requireFireableNow, RunPostponedError, type WaitUntil } from '@/lib/jobs/service'
 import { nextDue } from './next-due'
 import { report } from './log'
-import { advanceDueDefinition, findDefinitionsToRepair } from './repository'
+import { advanceDueDefinition, findDefinitionsToRepair, postponeDefinition } from './repository'
 import { syncScheduledRun, type FireTaskDefinitionInput } from './scheduled-runs'
 
-export type FireDefinitionOutcome = Awaited<ReturnType<typeof fireScheduledJob>> | { fired: false; reason: 'not-due' | 'invalid' }
+export type FireDefinitionOutcome = Awaited<ReturnType<typeof fireScheduledJob>> | { fired: false; reason: 'not-due' | 'invalid' | 'postponed' }
+
+const MINUTE = 60_000
+export const WAITS_BEFORE_RETRY = [1, 4, 10].map((minutes) => minutes * MINUTE)
+const LONGEST_WAIT = 15 * MINUTE
+
+export function waitUntilFor(attempt: number, nextTurn: Date | null, now: Date): WaitUntil {
+  return (retryAfterSeconds) => {
+    const wait = WAITS_BEFORE_RETRY[attempt]
+    if (wait === undefined) return null
+    const until = new Date(now.getTime() + Math.min(Math.max(wait, (retryAfterSeconds ?? 0) * 1000), LONGEST_WAIT))
+    return nextTurn && until >= nextTurn ? null : until
+  }
+}
 
 export function fireTaskDefinition(input: FireTaskDefinitionInput, now: Date = new Date()): Promise<FireDefinitionOutcome> {
   return withTenant({ organizationId: input.organization_id }, async () => {
@@ -18,8 +31,20 @@ export function fireTaskDefinition(input: FireTaskDefinitionInput, now: Date = n
     if (!taken) return { fired: false, reason: 'not-due' }
     await syncScheduledRun(taken.definition, now)
     if (!taken.fire) return { fired: false, reason: 'invalid' }
-    const { trigger, dueAt } = taken.definition
-    return fireScheduledJob(taken.definition, trigger === 'once' && dueAt ? dueAt : new Date(input.due_at))
+    const { trigger, dueAt, nextRunAt } = taken.definition
+    const attempt = Number(input.attempt ?? 0)
+    const firstDueAt = input.first_due_at ?? input.due_at
+    try {
+      return await fireScheduledJob(taken.definition, {
+        dueAt: trigger === 'once' && dueAt ? dueAt : new Date(firstDueAt),
+        waitUntil: waitUntilFor(attempt, nextRunAt, now),
+      })
+    } catch (error) {
+      if (!(error instanceof RunPostponedError)) throw error
+      const waiting = await postponeDefinition(taken.definition, error.until)
+      if (waiting) await syncScheduledRun(waiting, now, { attempt: String(attempt + 1), first_due_at: firstDueAt })
+      return { fired: false, reason: 'postponed' }
+    }
   })
 }
 

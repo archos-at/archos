@@ -1,7 +1,7 @@
 'use client'
 
-import type { JSX } from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { JSX, Ref } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { Lock } from 'lucide-react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -47,6 +47,7 @@ import {
 import type { ScheduleDraft } from '../lib/schedule-draft'
 import { suggestName } from '../lib/suggest-job-name'
 import { basisScope } from '../lib/basis-scope'
+import { changedAnswers } from '../lib/changed-answers'
 import { SCHEDULE_STEP, STEP_KEYS, type StepKey, type WizardValues } from '../lib/wizard-state'
 import { ReviewStep } from './schedule-wizard/review-step'
 import { ScheduleStep } from './schedule-wizard/schedule-step'
@@ -57,7 +58,12 @@ export { suggestName }
 
 const ALWAYS_ON_IDS: readonly string[] = ['knowledge_layer', 'ris']
 
+export interface ScheduleWizardHandle {
+  hasChanges: () => boolean
+}
+
 interface ScheduleWizardProps {
+  ref?: Ref<ScheduleWizardHandle>
   projectId: string
   job: Job | null
   draft?: ScheduleDraft | null
@@ -66,6 +72,7 @@ interface ScheduleWizardProps {
 }
 
 export function ScheduleWizard({
+  ref,
   projectId,
   job,
   draft,
@@ -92,7 +99,7 @@ export function ScheduleWizard({
   const hiddenDocuments = job?.grounding?.hiddenDocuments ?? 0
 
   const [stepIndex, setStepIndex] = useState(0)
-  const [furthest, setFurthest] = useState(0)
+  const [furthest, setFurthest] = useState(job ? STEP_KEYS.length - 1 : 0)
 
   const [sources, setSources] = useState<DataSourceFromAPI[] | null>(null)
   const [sourcesError, setSourcesError] = useState(false)
@@ -193,11 +200,23 @@ export function ScheduleWizard({
     [t],
   )
 
+  const startValues: WizardValues = { name: job?.name ?? draft?.name ?? '', prompt: job?.prompt ?? draft?.prompt ?? '' }
+  const answers = (value: WizardValues): CreateJobInput => ({
+    name: value.name.trim(),
+    prompt: value.prompt.trim(),
+    skillName: null,
+    dataSources: selectedSources.size > 0 ? Array.from(selectedSources).sort() : null,
+    grounding: normalizeGrounding(grounding),
+    ...(template ? { templateId: template.id } : {}),
+    enabled,
+    scheduleCron: effectiveCron,
+    scheduleTimezone: timezone,
+    dueAt: effectiveDueAt ? effectiveDueAt.toISOString() : null,
+  })
+  const [opened] = useState(() => answers(startValues))
+
   const form = useAppForm({
-    defaultValues: {
-      name: job?.name ?? draft?.name ?? '',
-      prompt: job?.prompt ?? draft?.prompt ?? '',
-    } satisfies WizardValues,
+    defaultValues: startValues,
     validators: { onChange: schema },
     onSubmit: async ({ value }) => {
       setFormError(null)
@@ -211,19 +230,6 @@ export function ScheduleWizard({
         return
       }
 
-      const payload: CreateJobInput = {
-        name: value.name.trim(),
-        prompt: value.prompt.trim(),
-        skillName: null,
-        dataSources: selectedSources.size > 0 ? Array.from(selectedSources) : null,
-        grounding: normalizeGrounding(grounding),
-        ...(template ? { templateId: template.id } : {}),
-        enabled,
-        scheduleCron: effectiveCron,
-        scheduleTimezone: timezone,
-        dueAt: effectiveDueAt ? effectiveDueAt.toISOString() : null,
-      }
-
       try {
         const analytics = {
           additional_source_count: selectedSources.size,
@@ -233,12 +239,12 @@ export function ScheduleWizard({
         }
         let saved: Job
         if (job) {
-          saved = await updateJob(projectId, job.id, payload)
+          saved = await updateJob(projectId, job.id, changedAnswers(opened, answers(value)))
           capturePosthog('job_updated', analytics)
           if (runNow) await runOnce(job.id)
           toast.success(t('builder.updateSuccess'))
         } else {
-          saved = await createJob(projectId, payload)
+          saved = await createJob(projectId, answers(value))
           if (runNow) await runOnce(saved.id)
           capturePosthog('job_created', analytics)
           toast.success(t('builder.createSuccess'))
@@ -260,6 +266,10 @@ export function ScheduleWizard({
       }
     },
   })
+
+  useImperativeHandle(ref, () => ({
+    hasChanges: () => Object.keys(changedAnswers(opened, answers(form.state.values as WizardValues))).length > 0,
+  }))
 
   const steps = STEP_KEYS.map((key) => ({ key, label: t(`builder.steps.${key}`) }))
   const step: StepKey = STEP_KEYS[stepIndex]
@@ -558,6 +568,8 @@ export function ScheduleWizard({
             onBack={() => (stepIndex === 0 ? onCancel() : goTo(stepIndex - 1))}
             onNext={() => goTo(stepIndex + 1)}
             editing={job !== null}
+            saveBlocked={groundingBlocked !== null || dueBlocked !== null}
+            onSave={() => void form.handleSubmit()}
             onRunAfterSave={() => {
               runAfterSaveRef.current = true
             }}

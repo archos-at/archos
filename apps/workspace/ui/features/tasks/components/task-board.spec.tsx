@@ -6,7 +6,6 @@ const board = (loading: boolean) => (
   <TaskBoard
     projectId="p1"
     tasks={[]}
-    lastRunOf={() => null}
     loading={loading}
     mayManage={() => true}
     onSelect={vi.fn()}

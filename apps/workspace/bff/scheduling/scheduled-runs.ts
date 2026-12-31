@@ -7,11 +7,17 @@ import { setScheduledRunId } from './repository'
 // Engine v0.114.2, 2026-11-11: `scheduled.update` moves only `triggerAt`, keeping the old input, so a run is replaced, not rescheduled.
 export const FIRE_TASK_DEFINITION = 'fire-task-definition'
 
-export interface FireTaskDefinitionInput {
+/** Carried by a start that waits: which try the next one is, and the time it was first due. */
+export interface WaitingStart {
+  attempt: string
+  first_due_at: string
+}
+
+export interface FireTaskDefinitionInput extends Partial<WaitingStart> {
   definition_id: string
   organization_id: string
   due_at: string
-  [key: string]: string
+  [key: string]: string | undefined
 }
 
 type ScheduledDefinition = Pick<TaskDefinition, 'id' | 'organizationId' | 'enabled' | 'nextRunAt' | 'scheduledRunId'>
@@ -29,7 +35,7 @@ async function deleteScheduledRun(scheduledRunId: string): Promise<void> {
   }
 }
 
-export async function syncScheduledRun(definition: ScheduledDefinition, now: Date = new Date()): Promise<void> {
+export async function syncScheduledRun(definition: ScheduledDefinition, now: Date = new Date(), waiting?: WaitingStart): Promise<void> {
   if (definition.scheduledRunId) await deleteScheduledRun(definition.scheduledRunId)
   const due = definition.enabled ? definition.nextRunAt : null
   let scheduledRunId: string | null = null
@@ -39,6 +45,7 @@ export async function syncScheduledRun(definition: ScheduledDefinition, now: Dat
         definition_id: definition.id,
         organization_id: definition.organizationId,
         due_at: due.toISOString(),
+        ...waiting,
       }
       const created = await hatchetClient().scheduled.create(FIRE_TASK_DEFINITION, {
         triggerAt: new Date(Math.max(due.getTime(), now.getTime())),

@@ -1,0 +1,29 @@
+---
+# area: tasks
+# date: 2026-12-31
+features:
+  - >
+    You can stop a running or waiting automation from its list of runs.
+improvements:
+  - >
+    When you edit an automation, you can open any step at once and save from
+    wherever you are.
+  - >
+    If the assistant cannot be reached for a few minutes, a scheduled
+    automation waits and starts by itself. You get a notice only if it still
+    could not start after about a quarter of an hour.
+  - >
+    The list of automations shows how the last run went for every automation,
+    also for those that run once a month.
+  - >
+    Leaving the form of an automation asks first when you have typed something.
+fixes:
+  - >
+    Saving an automation no longer undoes what a colleague changed in it while
+    you had it open.
+  - >
+    A switch in the list of automations no longer jumps back for a moment after
+    you press it.
+  - >
+    On a phone, the way back from an automation's form no longer covers the
+    tabs beside it.
