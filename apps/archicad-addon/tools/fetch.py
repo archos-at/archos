@@ -12,7 +12,6 @@ HERE = "macos" if sys.platform == "darwin" else "windows"
 FOLDER = Path(__file__).resolve().parent.parent
 DEVKIT_URL = "https://github.com/GRAPHISOFT/archicad-api-devkit/releases/download/{release}/API.Development.Kit.{system}.{release}.zip"
 TAPIR_URL = "https://github.com/ENZYME-APD/tapir-archicad-automation/releases/download/{version}/{name}"
-GEOS_URL = "https://github.com/libgeos/geos/releases/download/{version}/geos-{version}.tar.bz2"
 TAPIR_SCHEMA_URL = (
     "https://raw.githubusercontent.com/ENZYME-APD/tapir-archicad-automation/{version}/docs/archicad-addon/{name}"
 )
@@ -77,12 +76,6 @@ def fetch_tapir_schemas(pins: dict) -> None:
             download(TAPIR_SCHEMA_URL.format(version=version, name=name), sha256, tapir_schema_folder(version) / name)
 
 
-def fetch_geos_source(pins: dict, out: Path) -> None:
-    pin = pins["geos"]
-    url = GEOS_URL.format(version=pin["version"])
-    download(url, pin["sha256"], out / url.rpartition("/")[2])
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description="Downloads a pinned dependency and checks its SHA-256.")
     what = parser.add_subparsers(dest="what", required=True)
@@ -92,15 +85,10 @@ def main() -> None:
         one.add_argument("--system", choices=["windows", "macos"], default=HERE)
         one.add_argument("--out", type=Path, required=True)
     what.add_parser("tapir-schemas", help="Tapir's published JSON schemas, which the simulator holds itself to")
-    geos = what.add_parser("geos-source", help="the source of GEOS, which its licence wants beside the library")
-    geos.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     pins = json.loads((FOLDER / "addon.json").read_text(encoding="utf-8"))
     if args.what == "tapir-schemas":
         fetch_tapir_schemas(pins)
-        return
-    if args.what == "geos-source":
-        fetch_geos_source(pins, args.out)
         return
     fetch = fetch_devkit if args.what == "devkit" else fetch_tapir
     for archicad in args.archicad:

@@ -1,12 +1,7 @@
 import argparse
-import json
-import shutil
-import subprocess
 import sys
-from importlib.metadata import distribution
 from pathlib import Path
 
-import shapely
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
 
 
@@ -21,25 +16,23 @@ given.add_argument("--build", type=build_number, default=0, help="the number of 
 told = Path(workpath) / "build_number"
 told.write_text(str(given.parse_args(sys.argv[1:]).build), encoding="utf-8")
 
-addon = Path(SPECPATH).parents[1] / "archicad-addon"
-geos = json.loads((addon / "addon.json").read_text(encoding="utf-8"))["geos"]["version"]
-if geos != shapely.geos_version_string:
-    raise SystemExit(f"Shapely brings GEOS {shapely.geos_version_string}, and addon.json pins the source of {geos}.")
-subprocess.run([sys.executable, addon / "tools" / "fetch.py", "geos-source", "--out", workpath], check=True)
-
 source = Path(SPECPATH).parent / "src"
 bundled = ("cad_connector", "tapir_archicad_mcp", "multiconn_archicad")
+sys.path.insert(0, str(source))
+from cad_connector.official_server_process import LEFT_OUT, SHAPES
+
+licences = copy_metadata("cad-connector", recursive=True)
 
 analysis = Analysis(
     [str(source / "cad_connector" / "__main__.py")],
     pathex=[str(source)],
     datas=[
         *(file for name in bundled for file in collect_data_files(name)),
-        *copy_metadata("cad-connector", recursive=True),
+        *((file, to) for file, to in licences if not to.startswith(LEFT_OUT)),
         (str(told), "cad_connector"),
     ],
     hiddenimports=[*(name for package in (*bundled, "keyring.backends") for name in collect_submodules(package))],
-    excludes=["tkinter", "pytest", "ifcopenshell", "cad_simulator", "jsonschema.benchmarks"],
+    excludes=[*LEFT_OUT, SHAPES, "tkinter", "pytest", "ifcopenshell", "cad_simulator", "jsonschema.benchmarks"],
 )
 program = EXE(
     PYZ(analysis.pure),
@@ -50,9 +43,3 @@ program = EXE(
     upx=False,
 )
 COLLECT(program, analysis.binaries, analysis.datas, name="cad-connector", upx=False)
-
-licenses = Path(DISTPATH) / "cad-connector" / "licenses"
-licenses.mkdir()
-shutil.copy(Path(SPECPATH) / "NOTICE.txt", licenses.parent)
-shutil.copy(Path(workpath) / f"geos-{geos}.tar.bz2", licenses)
-(licenses / "LICENSE_GEOS").write_text(distribution("shapely").read_text("licenses/LICENSE_GEOS"), encoding="utf-8")
