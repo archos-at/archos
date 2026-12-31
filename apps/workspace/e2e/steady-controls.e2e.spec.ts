@@ -1,10 +1,10 @@
+import { isDeepStrictEqual } from 'node:util'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { chromium, type Browser, type Locator, type Page } from 'playwright-core'
 import { chromiumPath } from '../../../scripts/browser/chromium.mjs'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { openHarness, servedHarness, type Served } from './served-harness'
 
-const SETTLED_MS = 700
 const DESK = { viewport: { width: 1360, height: 900 } }
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
 
@@ -38,25 +38,42 @@ function officeApi(): (path: string, method: string, body: unknown) => unknown {
   }
 }
 
-const boxOf = async (control: Locator): Promise<{ x: number; y: number }> => {
+type Place = { x: number; y: number }
+
+const boxOf = async (control: Locator): Promise<Place> => {
   const box = await control.boundingBox()
   if (!box) throw new Error(`${control} is not on the page`)
-  return { x: Math.round(box.x), y: Math.round(box.y) }
+  return { x: box.x, y: box.y }
 }
 
-async function whereTheyStand(controls: Record<string, Locator>): Promise<Record<string, { x: number; y: number }>> {
-  return Object.fromEntries(await Promise.all(Object.entries(controls).map(async ([name, control]) => [name, await boxOf(control)] as const)))
+const boxesOf = async (controls: Record<string, Locator>): Promise<Record<string, Place>> =>
+  Object.fromEntries(await Promise.all(Object.entries(controls).map(async ([name, control]) => [name, await boxOf(control)] as const)))
+
+/** A scroll-driven animation runs for as long as its page is open, so only the clock's animations can end. */
+const animationsEnded = (page: Page) =>
+  page.waitForFunction(() =>
+    document.getAnimations().every((motion) => !(motion.timeline instanceof DocumentTimeline) || motion.playState !== 'running' || motion.effect?.getTiming().iterations === Infinity)
+  )
+
+const frameDrawn = (page: Page) => page.evaluate(() => new Promise((drawn) => requestAnimationFrame(drawn)))
+
+/** Where the controls are once nothing carries them further: a busy machine draws few frames, so time passed says nothing about how far an animation got. */
+async function whereTheyComeToRest(page: Page, controls: Record<string, Locator>): Promise<Record<string, Place>> {
+  let seen = await boxesOf(controls)
+  for (;;) {
+    await animationsEnded(page)
+    await frameDrawn(page)
+    const now = await boxesOf(controls)
+    if (isDeepStrictEqual(now, seen)) return Object.fromEntries(Object.entries(now).map(([name, { x, y }]) => [name, { x: Math.round(x), y: Math.round(y) }]))
+    seen = now
+  }
 }
 
-const heldStill = (page: Page) =>
-  page.waitForFunction(() => document.getAnimations().every((motion) => motion.playState !== 'running' || motion.effect?.getTiming().iterations === Infinity))
-
-async function keepsInPlace(page: Page, controls: Record<string, Locator>, press: () => Promise<void>): Promise<void> {
-  await page.waitForTimeout(SETTLED_MS)
-  const before = await whereTheyStand(controls)
-  await press()
-  await page.waitForTimeout(SETTLED_MS)
-  expect(await whereTheyStand(controls)).toEqual(before)
+async function keepsInPlace(page: Page, controls: Record<string, Locator>, press: Locator, shownOncePressed: Locator): Promise<void> {
+  const before = await whereTheyComeToRest(page, controls)
+  await press.click()
+  await shownOncePressed.waitFor()
+  expect(await whereTheyComeToRest(page, controls)).toEqual(before)
 }
 
 describe('what is pressed next stays where it is', () => {
@@ -74,7 +91,8 @@ describe('what is pressed next stays where it is', () => {
       const page = await openHarness(browser, files, options, '', officeApi())
       const down = page.getByRole('button', { name: 'Mark this answer as not helpful' })
       await down.waitFor()
-      await keepsInPlace(page, { copy: page.getByRole('button', { name: 'Copy answer' }), up: page.getByRole('button', { name: 'Mark this answer as helpful' }), down }, () => down.click())
+      const row = { copy: page.getByRole('button', { name: 'Copy answer' }), up: page.getByRole('button', { name: 'Mark this answer as helpful' }), down }
+      await keepsInPlace(page, row, down, page.getByText('What was the problem?'))
       await page.close()
     })
 
@@ -84,10 +102,10 @@ describe('what is pressed next stays where it is', () => {
       const heading = page.locator('form h2')
       const next = page.locator('[data-attr=intake-next]')
       await heading.waitFor()
-      const walked: { step: string; at: { x: number; y: number } }[] = []
+      const walked: { step: string; at: Place }[] = []
       const arrived = async (): Promise<void> => {
-        await heldStill(page)
-        walked.push({ step: await heading.innerText(), at: await boxOf(bar) })
+        const { bar: at } = await whereTheyComeToRest(page, { bar })
+        walked.push({ step: await heading.innerText(), at })
       }
       await arrived()
       while ((await next.count()) > 0) {
@@ -107,7 +125,7 @@ describe('what is pressed next stays where it is', () => {
       await page.locator('[data-attr=share-open]').filter({ visible: true }).click()
       await inviteOf('Dora Four').waitFor()
       const still = { field: page.getByRole('dialog').getByRole('textbox'), dora: inviteOf('Dora Four'), emil: inviteOf('Emil Five') }
-      for (const name of ['Bert Two', 'Clara Three']) await keepsInPlace(page, still, () => inviteOf(name).getByRole('button').click())
+      for (const name of ['Bert Two', 'Clara Three']) await keepsInPlace(page, still, inviteOf(name).getByRole('button'), inviteOf(name).and(page.locator('[data-invited]')))
       await page.close()
     })
   }
@@ -116,7 +134,7 @@ describe('what is pressed next stays where it is', () => {
     const page = await openHarness(browser, files, DESK, '', officeApi())
     const menu = page.getByTestId('thread-menu')
     await menu.waitFor()
-    await keepsInPlace(page, { menu }, () => page.getByRole('button', { name: /^Rename/ }).click())
+    await keepsInPlace(page, { menu }, page.getByRole('button', { name: /^Rename/ }), page.getByRole('textbox'))
     await page.close()
   })
 })
