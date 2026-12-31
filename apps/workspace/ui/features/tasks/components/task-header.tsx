@@ -18,6 +18,7 @@ import { tasksCopy } from '@/i18n/namespaces/tasks'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import { saveJobAsTemplate, setJobPinned, updateJob } from '@/adapters/api/jobs-client'
 import { capturePosthog } from '@/lib/analytics/posthog'
+import { hadItsTurn } from '../lib/one-off'
 import { useWhenLine } from './use-when-line'
 
 interface TaskHeaderProps {
@@ -51,7 +52,7 @@ export function TaskHeader({
   const tj = useTranslations(jobsCopy)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const pinned = task.pinnedAt !== null
-  const scheduled = task.scheduleCron !== null || task.dueAt !== null
+  const scheduled = (task.scheduleCron !== null || task.dueAt !== null) && !hadItsTurn(task, lastRun)
 
   const togglePin = async () => {
     try {
