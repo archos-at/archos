@@ -864,6 +864,10 @@
     "de": "Ein vom Agenten erstelltes und von Ihnen veröffentlichtes Dokument verschwindet nach der wöchentlichen Bereinigung nicht mehr aus der Suche. Bislang lässt es sich erst wieder finden, wenn es erneut veröffentlicht wird."
   },
   {
+    "en": "A document whose file on the office server is newer now shows it in every folder list, in one clear mark. Nothing is updated until you say so.",
+    "de": "Ist die Datei eines Dokuments auf dem Büroserver neuer, wird das Dokument jetzt in jeder Ordnerliste eindeutig markiert. Nichts wird aktualisiert, bis Sie es veranlassen."
+  },
+  {
     "en": "A document whose preview picture fails to load shows a drawing of its file type. Before, it showed a broken picture.",
     "de": "Kann das Vorschaubild eines Dokuments nicht geladen werden, wird jetzt eine Zeichnung des Dateityps statt eines defekten Bildes angezeigt."
   },
@@ -4966,6 +4970,10 @@
   {
     "en": "Common words that appear in nearly every document no longer use up search results. Answers can then cite more of the documents that differ on the question.",
     "de": "Häufige Wörter, die in fast jedem Dokument vorkommen, verbrauchen keine Suchergebnisse mehr. Antworten können dadurch mehr der Dokumente zitieren, die sich bei der Frage unterscheiden."
+  },
+  {
+    "en": "Compare a document with its previous revision in one press from Details. Two uploads of the same plan are now laid over each other, too.",
+    "de": "Vergleichen Sie ein Dokument mit seiner vorherigen Revision mit einem Klick unter Details. Zwei Uploads desselben Plans werden jetzt ebenfalls übereinandergelegt."
   },
   {
     "en": "Compare a model with any of its earlier states, each named by its time, its author and the change behind it. The state from which you mailed plans or issued a sheet is never tidied away.",
