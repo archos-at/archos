@@ -86,6 +86,7 @@ function AskedRow({ matter, openId, onPick }: { matter: InboxMatter; openId: str
       testId="inbox-entry"
       itemId={face.id}
       current={current}
+      unread
       title={lead}
       under={
         <>

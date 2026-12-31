@@ -19,7 +19,6 @@ const NAME_LENGTH = 120
 const WORDS_LENGTH = 160
 const SEARCH_DEPTH = 2
 
-/** The fields that name what a call makes or changes, and those that hold what somebody will read, the likeliest first. */
 const NAME_FIELDS = ['name', 'title', 'newName', 'displayName', 'fileName', 'folderName', 'subject', 'label', 'designation', 'topic']
 const WORD_FIELDS = ['text', 'body', 'content', 'message', 'question', 'query', 'answer', 'note', 'comment', 'prompt', 'description', 'reason']
 const RECIPIENT_FIELDS = ['to', 'recipients', 'emails', 'email']
@@ -33,7 +32,6 @@ const readable = (value: unknown): string | null => {
   return text && !ID.test(text) ? text : null
 }
 
-/** The first of these fields that says something, on the outermost level that has one. */
 function firstOf(fields: readonly string[], from: unknown): string | null {
   let level: unknown[] = [from]
   for (let depth = 0; depth <= SEARCH_DEPTH && level.length > 0; depth += 1) {
@@ -96,7 +94,6 @@ function connectorAsk({ input, summary }: OperationPayload): Said & { service: s
 /** What a call makes has no name anywhere yet, so its own name is the one to say, not where it comes from. */
 const MAKES_SOMETHING = /-create$/
 
-/** The folder a call puts other things into; null where the folder itself is what it changes. */
 function destinationOf(body: unknown, things: readonly NamedTarget[]): NamedTarget | null {
   if (!isRecord(body) || things.length < 2) return null
   return things.find((thing) => thing.type === 'folder' && thing.id === body.folderId) ?? null
@@ -155,7 +152,6 @@ export function sameChangeKey(call: ProposedCall): string {
   return createHash('sha256').update(JSON.stringify([call.projectId, call.kind, change], sortedKeys)).digest('base64url').slice(0, 22)
 }
 
-/** What exactly is asked, so a request can be told from the next one and weighed before it is opened. */
 export function proposalAskOf(call: ProposedCall, targets: readonly NamedTarget[]): InboxProposalAsk {
   return {
     operation: call.kind === 'operation' ? call.payload.operation : null,

@@ -54,9 +54,7 @@ export interface InboxOpenedProps {
   onPick?: (item: InboxItemView) => void
   /** The reader gave it to someone else. */
   onPassedOn?: (item: InboxItemView) => void
-  /** The other requests of the same matter. */
   same?: readonly InboxItemView[]
-  /** The reader decided these here. */
   onDecided?: (items: readonly InboxItemView[]) => void
   markClient?: InboxMarkClient
   issueClient?: InboxIssueClient

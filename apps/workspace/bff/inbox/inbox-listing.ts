@@ -6,7 +6,6 @@ import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
 import { listProjectNamesInOrg } from '@/lib/projects/repository'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { INBOX_LIST_LIMIT, listInboxItems, listUnreadAnchors } from './repository'
-import { withProposalAsks } from './live-asks'
 import { withLiveCounts } from './live-counts'
 import {
   canonicalInboxType,
@@ -79,7 +78,7 @@ export async function listInbox(
   const projectNames = await listProjectNamesInOrg(session.organizationId, projectIdsOf(targets))
 
   return {
-    items: await live(session, rows.map((row) => toItemView(row, targets, actorNames, withheld, answers, projectNames))),
+    items: await withLiveCounts(rows.map((row) => toItemView(row, targets, actorNames, withheld, answers, projectNames))),
     pending: badge.pending,
     counts,
     hasMore,
@@ -87,8 +86,6 @@ export async function listInbox(
     ...(since ? { since: since.day } : {}),
   }
 }
-
-const live = async (session: AuthorizedSession, views: readonly InboxItemView[]): Promise<InboxItemView[]> => withProposalAsks(session, await withLiveCounts(views))
 
 const peopleOf = (row: InboxItem): string[] => [row.actorUserId, row.askedBy].filter((id) => id !== null)
 
@@ -118,7 +115,7 @@ export async function viewInboxItemAs(session: AuthorizedSession, row: InboxItem
   const actorNames = new Map([...people].map(([userId, person]) => [userId, person.name]))
   const projectNames = await listProjectNamesInOrg(session.organizationId, projectIdsOf(targets))
   const view = toItemView(row, targets, actorNames, withheld, await markAnswersFor(session, [row], targets), projectNames)
-  return view.href ? (await live(session, [view]))[0] : null // counted only once the target is reachable
+  return view.href ? (await withLiveCounts([view]))[0] : null // counted only once the target is reachable
 }
 
 export async function getInboxSummary(session: AuthorizedSession): Promise<InboxSummaryResponse> {

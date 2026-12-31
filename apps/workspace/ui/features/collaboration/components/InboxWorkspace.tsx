@@ -219,7 +219,6 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
     [leave, requests]
   )
 
-  /** A decision leads to the next one, on a phone too, until nobody waits any more. */
   const decided = useCallback(
     (items: readonly InboxItemView[]): void => {
       const settled = new Set(items.map((item) => item.id))

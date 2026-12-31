@@ -92,6 +92,7 @@ vi.mock('@/lib/norms/service', () => ({ getNormRegistry: vi.fn(async () => ({ re
 vi.mock('@/lib/inbox/service', () => ({
   listInbox: vi.fn(async (): ReturnType<typeof listInbox> => ({ items: [FIXTURES.inboxItem], pending: 1, counts: { requests: 1, news: 0, unread: 1, later: 0 }, hasMore: false, nextCursor: null })),
 }))
+vi.mock('@/lib/inbox/live-asks', () => ({ withProposalAsks: vi.fn(async (_session: unknown, items: unknown) => items) }))
 vi.mock('@/lib/organizations/office-since', () => ({ officeSince: vi.fn(async () => undefined) }))
 vi.mock('@/lib/conversations/service', () => ({
   listConversations: vi.fn(async (): ReturnType<typeof listConversations> => ({ conversations: [FIXTURES.conversation], nextCursor: 'n' })),
