@@ -106,15 +106,7 @@ function runnerPodSpec(runners: CiRunnersConfig): Record<string, unknown> {
       fsGroup: RUNNER_UID,
       seccompProfile: { type: "RuntimeDefault" },
     },
-    ...(runners.nodeGroup ? { nodeSelector: { [NODE_GROUP_LABEL]: runners.nodeGroup } } : {}),
-    topologySpreadConstraints: [
-      {
-        maxSkew: 1,
-        topologyKey: "kubernetes.io/hostname",
-        whenUnsatisfiable: "ScheduleAnyway",
-        labelSelector: { matchLabels: { "actions.github.com/scale-set-name": runners.scaleSetName } },
-      },
-    ],
+    ...runnerPlacement(runners),
     volumes: [
       { name: "shm", emptyDir: { medium: "Memory", sizeLimit: "1Gi" } },
       { name: "scratch", ...scratchVolume(runners.scratch) },
@@ -137,6 +129,19 @@ function runnerPodSpec(runners: CiRunnersConfig): Record<string, unknown> {
         ],
       },
     ],
+  };
+}
+
+function runnerPlacement(runners: CiRunnersConfig): Record<string, unknown> {
+  const labelSelector = { matchLabels: { "actions.github.com/scale-set-name": runners.scaleSetName } };
+  const topologyKey = "kubernetes.io/hostname";
+  if (!runners.nodeGroup) {
+    return { topologySpreadConstraints: [{ maxSkew: 1, topologyKey, whenUnsatisfiable: "ScheduleAnyway", labelSelector }] };
+  }
+  const fillFullestNodeFirst = [{ weight: 100, podAffinityTerm: { topologyKey, labelSelector } }];
+  return {
+    nodeSelector: { [NODE_GROUP_LABEL]: runners.nodeGroup },
+    affinity: { podAffinity: { preferredDuringSchedulingIgnoredDuringExecution: fillFullestNodeFirst } },
   };
 }
 

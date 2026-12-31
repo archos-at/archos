@@ -143,6 +143,22 @@ describe("CI runners, rendered", () => {
     expect(scratchMounts.map((m: any) => m.mountPath)).toEqual(["/home/runner/_work", "/home/runner/.cache", "/home/runner/.npm", "/tmp"]);
   });
 
+  it("spreads over staging's nodes, but packs a group of its own so its spare nodes empty and are removed", async () => {
+    const { loadConfig } = await import("../config");
+    const { scaleSetValues } = await import("./ci-runners");
+    const placement = (values: Record<string, string>) => {
+      pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...ENABLED, ...values });
+      return (scaleSetValues(loadConfig().ciRunners, "arc-github-app").template as { spec: any }).spec;
+    };
+    const runner = { matchLabels: { "actions.github.com/scale-set-name": "dev-cluster" } };
+    expect(placement({}).topologySpreadConstraints).toEqual([expect.objectContaining({ maxSkew: 1, labelSelector: runner })]);
+    const own = placement(OWN_GROUP);
+    expect(own.topologySpreadConstraints).toBeUndefined();
+    expect(own.affinity.podAffinity.preferredDuringSchedulingIgnoredDuringExecution).toEqual([
+      { weight: 100, podAffinityTerm: { topologyKey: "kubernetes.io/hostname", labelSelector: runner } },
+    ]);
+  });
+
   it("yields to staging: a runner never preempts, and any staging pod may evict it", () => {
     const priority = byName("kubernetes:scheduling.k8s.io/v1:PriorityClass", "ci-runner");
     expect(priority.value).toBeLessThan(0);

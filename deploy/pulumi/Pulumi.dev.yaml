@@ -96,11 +96,11 @@ config:
   grid-oib:ciRunnersGithubAppId: "5902031"
   grid-oib:ciRunnersGithubAppInstallationId: "185330621"
   grid-oib:ciRunnersImage: ghcr.io/archos-at/ci-runner@sha256:bce8eddfc7abc6db2ba6ba961e00bf1a322ec056f58f10f9cd2185cd83b198ff
-  grid-oib:ciRunnersLimitsCpu: "4"
-  grid-oib:ciRunnersLimitsMemory: 10Gi
-  grid-oib:ciRunnersMaxRunners: "24"
-  grid-oib:ciRunnersMinRunners: "8"
+  grid-oib:ciRunnersLimitsCpu: "8"
+  grid-oib:ciRunnersLimitsMemory: 16Gi
+  grid-oib:ciRunnersMaxRunners: "32"
+  grid-oib:ciRunnersMinRunners: "6"
   grid-oib:ciRunnersNodeGroup: ci-runners
-  grid-oib:ciRunnersRequestsMemory: 6500Mi
+  grid-oib:ciRunnersRequestsMemory: 15Gi
   grid-oib:ciRunnersScratchOnNodeDisk: "true"
   grid-oib:officeModelKeysFor: all
