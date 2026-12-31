@@ -22,7 +22,8 @@ import { TaskBoard } from './task-board'
 import { TaskPage } from './task-page'
 import { TaskPageSkeleton } from './task-page-skeleton'
 import type { ScheduleDraft } from '@/features/jobs/lib/schedule-draft'
-import { ScheduleWizard } from '@/features/jobs/components/schedule-wizard'
+import { useUnsavedEditGuard } from '@/components/ui/unsaved-edit-confirm'
+import { ScheduleWizard, type ScheduleWizardHandle } from '@/features/jobs/components/schedule-wizard'
 import {
   TASK_LIST_PLACE,
   readPlaceFromUrl,
@@ -247,10 +248,19 @@ export function TasksPanel({
     setMode('list')
   }, [])
 
-  const openTaskList = useCallback(() => {
-    backToList()
-    setPlace(TASK_LIST_PLACE)
-  }, [backToList])
+  const wizardRef = useRef<ScheduleWizardHandle>(null)
+  const afterLeaving = useRef<PanelPlace | null>(null)
+  const leaving = useUnsavedEditGuard({
+    dirty: () => wizardRef.current?.hasChanges() ?? false,
+    onOpenChange: () => {
+      backToList()
+      if (afterLeaving.current) setPlace(afterLeaving.current)
+    },
+  })
+  const leaveWizard = (to: PanelPlace | null) => {
+    afterLeaving.current = to
+    leaving.onOpenChange(false)
+  }
 
   const address = useSearchParams().toString()
   useLayoutEffect(() => {
@@ -258,7 +268,9 @@ export function TasksPanel({
     setPlace((shown) => (samePlace(shown, next) ? shown : next))
   }, [address])
 
-  const closeFormWhenHidden = useCallback(() => backToList, [backToList])
+  const closeFormWhenHidden = useCallback(() => () => {
+    if (!wizardRef.current?.hasChanges()) backToList()
+  }, [backToList])
   useLayoutEffect(closeFormWhenHidden, [closeFormWhenHidden])
 
   const lastRunOf = useMemo(() => latestByTask(tasks), [tasks])
@@ -428,7 +440,7 @@ export function TasksPanel({
         projectId={projectId}
         basePath={basePath}
         pathname={pathname}
-        onTasks={openTaskList}
+        onTasks={() => leaveWizard(TASK_LIST_PLACE)}
       />
       <ProjectSectionActions>
         {isList ? (
@@ -441,7 +453,7 @@ export function TasksPanel({
             ) : null}
           </>
         ) : (
-          <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={backToList} data-testid="wizard-leave">
+          <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => leaveWizard(null)} data-testid="wizard-leave">
             <ArrowLeft className="size-4" aria-hidden />
             {tJobs('backToList')}
           </Button>
@@ -528,6 +540,7 @@ export function TasksPanel({
           </>
         ) : (
           <ScheduleWizard
+            ref={wizardRef}
             projectId={projectId}
             job={editing}
             draft={wizardDraft}
@@ -536,6 +549,7 @@ export function TasksPanel({
           />
         )}
       </div>
+      {leaving.question}
     </div>
   )
 }

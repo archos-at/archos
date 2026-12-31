@@ -1,7 +1,7 @@
 'use client'
 
-import type { JSX } from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { JSX, Ref } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { Lock } from 'lucide-react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -58,7 +58,12 @@ export { suggestName }
 
 const ALWAYS_ON_IDS: readonly string[] = ['knowledge_layer', 'ris']
 
+export interface ScheduleWizardHandle {
+  hasChanges: () => boolean
+}
+
 interface ScheduleWizardProps {
+  ref?: Ref<ScheduleWizardHandle>
   projectId: string
   job: Job | null
   draft?: ScheduleDraft | null
@@ -67,6 +72,7 @@ interface ScheduleWizardProps {
 }
 
 export function ScheduleWizard({
+  ref,
   projectId,
   job,
   draft,
@@ -260,6 +266,10 @@ export function ScheduleWizard({
       }
     },
   })
+
+  useImperativeHandle(ref, () => ({
+    hasChanges: () => Object.keys(changedAnswers(opened, answers(form.state.values as WizardValues))).length > 0,
+  }))
 
   const steps = STEP_KEYS.map((key) => ({ key, label: t(`builder.steps.${key}`) }))
   const step: StepKey = STEP_KEYS[stepIndex]
