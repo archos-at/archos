@@ -1,0 +1,14 @@
+---
+# area: answers
+# date: 2026-12-31
+improvements:
+  - >
+    When a question needs files from the office's server that are not linked to
+    the project, the assistant now says so and names what can be done about it.
+    Until now it only said that it had found nothing.
+fixes:
+  - >
+    An answer read from a scanned letter is no longer marked as doubtful for a
+    letter the assistant did look at.
+  - >
+    An answer no longer carries a doubt that gives no reason.

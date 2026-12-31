@@ -19,8 +19,11 @@ export const notSwitchedOn = (): ApiError =>
 
 export const onlyAdministrators = (): ApiError => new ForbiddenError(`Only ${OFFICE_ADMIN} connects a file server and links its folders to projects.`)
 
-export const nothingLinked = (): ApiError =>
-  new NotFoundError(`No folder of the office’s server is linked to this project. Say so: ${OFFICE_ADMIN} links one in the project’s files, and you can ask for it with assignment-change \`act: ask-server-folder\` when the person wants that. Until then only the files already in the project can be used.`, {
+const LINKS_IT = 'the person you act for is an administrator of the office and can link one in the project’s files'
+const ASKS_FOR_IT = `${OFFICE_ADMIN} links one in the project’s files, and you can ask for it with assignment-change \`act: ask-server-folder\` when the person wants that`
+
+export const nothingLinked = (mayLink: boolean): ApiError =>
+  new NotFoundError(`No folder of the office’s server is linked to this project. Say so: ${mayLink ? LINKS_IT : ASKS_FOR_IT}. Until then only the files already in the project can be used.`, {
     reason: 'no_linked_folder',
   })
 

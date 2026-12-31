@@ -546,8 +546,11 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
         expect(await reasonOf(asked(ANNA))).toBe('nothing_to_ask')
         const { serverId } = await connected()
         expect(await state(ADMIN)).toBeNull()
+        expect(await service.serverInProject(ADMIN, projectId)).toEqual({ folders: [], missing: 'may_link', mayLink: true })
+        expect(await service.serverInProject(ANNA, projectId), 'a member learns that there is a server, and no name').toEqual({ folders: [], missing: 'may_ask', mayLink: false })
         access.closed = true
         expect(await state(ANNA)).toBeNull()
+        expect(await service.serverInProject(ADMIN, projectId)).toMatchObject({ missing: null })
         access.closed = false
         await connection.disconnectFileServer(ADMIN, serverId)
         expect(await reasonOf(asked(ANNA))).toBe('nothing_to_ask')

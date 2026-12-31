@@ -160,6 +160,7 @@ describe('files-browse under /server/', () => {
     now.mockRestore()
     expect(browseServer).toHaveBeenCalledTimes(1)
     expect(shown).toContain('No file holds it.')
+    expect(shown).toContain('its folder on the server is not linked here')
     expect(shown).toContain('the same call with `mode: "regex"`')
   })
 

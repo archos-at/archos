@@ -10772,12 +10772,12 @@
               "additionalProperties": false,
               "properties": {
                 "not_read": {
-                  "description": "One line, in the answer's language and in plain words: the document, list or place the statement depends on that was not read; 'none' when everything it depends on was.",
+                  "description": "One line, in the answer's language and in plain words: the document, list or place the statement depends on that was not read; the English word 'none', in every language, when everything it depends on was.",
                   "title": "Not Read",
                   "type": "string"
                 },
                 "read_in": {
-                  "description": "The operation of each record and the label of each passage that was read for it, copied exactly; empty when none was.",
+                  "description": "The operation of each record, the label of each passage and the file and page of each page looked at that was read for it, copied exactly; empty when none was.",
                   "items": {
                     "type": "string"
                   },

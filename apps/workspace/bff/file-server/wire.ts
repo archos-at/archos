@@ -273,6 +273,14 @@ export interface FolderRequest {
   asked: boolean
 }
 
+export type MissingFolder = 'may_link' | 'may_ask' | 'asked'
+
+export interface ServerInProject {
+  folders: LinkedFolder[]
+  missing: MissingFolder | null
+  mayLink: boolean
+}
+
 export interface ProjectFolders extends LinkedFolders {
   mayKeep: boolean
 }
