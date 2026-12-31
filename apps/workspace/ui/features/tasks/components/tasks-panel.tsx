@@ -33,6 +33,7 @@ import {
 } from '../lib/panel-url'
 import { Suggestions, SuggestionsSkeleton } from './suggestions'
 import { TaskList } from './task-list'
+import { freshList } from '../lib/fresh-list'
 import { lastGroundedRunOf, lastRunOf } from '../lib/last-run'
 import { runProblem } from '../lib/run-problem'
 import { taskThreadHref, type TaskFilter, type TaskRunView } from '../lib/task-view'
@@ -79,6 +80,9 @@ export function TasksPanel({
   const inFlightRef = useRef(false)
   const pendingRef = useRef(false)
   const generationRef = useRef(0)
+  const changes = useRef(0)
+  const changedAt = useRef(new Map<string, number>())
+  const saving = useRef(new Map<string, number>())
   const runsAskedFor = useRef<number | null>(null)
   const projectIdRef = useRef(projectId)
 
@@ -117,12 +121,15 @@ export function TasksPanel({
 
   const loadJobs = useCallback(
     async (quiet: boolean, startedFor: number): Promise<void> => {
+      const askedAt = changes.current
+      const changedMeanwhile = (id: string) => (saving.current.get(id) ?? 0) > 0 || (changedAt.current.get(id) ?? 0) > askedAt
       const next = await listJobs(projectId).catch(() => null)
       if (startedFor !== generationRef.current) return
-      if (next) setJobs(next)
+      if (next) setJobs((shown) => freshList(shown, next, changedMeanwhile))
       if (next || !quiet) setJobsFailed(!next)
+      if (changes.current > askedAt) pendingRef.current = true
       const asked = readPlaceFromUrl().taskId
-      setGoneTaskId(next?.some((job) => job.id === asked) ? null : asked)
+      setGoneTaskId(asked !== null && (changedMeanwhile(asked) || next?.some((job) => job.id === asked)) ? null : asked)
     },
     [projectId],
   )
@@ -294,29 +301,44 @@ export function TasksPanel({
     [projectId, t, load],
   )
 
+  const markChanged = useCallback((id: string): number => {
+    changes.current += 1
+    changedAt.current.set(id, changes.current)
+    return changes.current
+  }, [])
+
   const handleSaved = useCallback(
     (saved: Job) => {
+      markChanged(saved.id)
       setJobs((prev) => (prev.some((job) => job.id === saved.id) ? prev.map((job) => (job.id === saved.id ? saved : job)) : [saved, ...prev]))
       void load(true)
       backToList()
       go({ taskId: saved.id, runId: null, allRuns: false })
     },
-    [load, backToList, go],
+    [load, backToList, go, markChanged],
   )
 
   const handleJobChanged = useCallback((next: Job) => {
+    markChanged(next.id)
     setJobs((prev) => prev.map((job) => (job.id === next.id ? next : job)))
-  }, [])
+  }, [markChanged])
 
   const toggleSchedule = useCallback(
     async (job: Job, enabled: boolean) => {
       handleJobChanged({ ...job, enabled })
+      const mine = changedAt.current.get(job.id)
+      const isLatest = () => changedAt.current.get(job.id) === mine
+      const countSaving = (by: number) => saving.current.set(job.id, (saving.current.get(job.id) ?? 0) + by)
+      countSaving(1)
       try {
-        handleJobChanged(await updateJob(projectId, job.id, { enabled }))
+        const saved = await updateJob(projectId, job.id, { enabled })
+        if (isLatest()) handleJobChanged(saved)
         capturePosthog('job_enabled_changed', { enabled })
       } catch {
-        handleJobChanged(job)
+        if (isLatest()) handleJobChanged(job)
         toast.error(tJobs('list.toggleError'))
+      } finally {
+        countSaving(-1)
       }
     },
     [projectId, handleJobChanged, tJobs],
