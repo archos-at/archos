@@ -36,7 +36,8 @@ export class FakeProgram {
   /** Runs before a call is answered; what it returns is answered instead. */
   before: (call: FileServerCallRequest) => Promise<CallResult | void> = async () => undefined
   sentAs: (bytes: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer> = (bytes) => bytes
-  private readonly stopped = new AbortController()
+  private stopped = new AbortController()
+  private listening = false
   private readonly working = new Map<string, Promise<void>>()
   private line: Promise<void> = Promise.resolve()
 
@@ -91,13 +92,20 @@ export class FakeProgram {
   }
 
   async once(over: Partial<SyncRequest> = {}): Promise<SyncResponse> {
-    const response = await this.syncing(over)
-    if (!response.ok) throw new Error(`sync answered ${response.status}`)
-    return (await response.json()) as SyncResponse
+    const { listening } = this
+    if (listening) await this.endReportOnTheLine()
+    try {
+      const response = await this.syncing(over)
+      if (!response.ok) throw new Error(`sync answered ${response.status}`)
+      return (await response.json()) as SyncResponse
+    } finally {
+      if (listening) this.start()
+    }
   }
 
-  /** Works until `stop`, side by side as the real one does. */
+  /** Works until `stop`, as the real one does: one report on the line at a time, the calls side by side. */
   start(): this {
+    this.listening = true
     this.line = (async () => {
       while (!this.stopped.signal.aborted) {
         const response = await this.syncing({ waitSeconds: 5 })
@@ -111,7 +119,14 @@ export class FakeProgram {
     return this
   }
 
+  private async endReportOnTheLine(): Promise<void> {
+    this.stopped.abort()
+    await this.line
+    this.stopped = new AbortController()
+  }
+
   async stop(): Promise<void> {
+    this.listening = false
     this.stopped.abort()
     await Promise.allSettled([this.line, ...this.working.values()])
   }
