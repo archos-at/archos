@@ -37,7 +37,7 @@ function valuesOf(field: string, min: number, max: number, named: (name: string)
     const from = first === '*' ? min : number(first)
     const to = last ? number(last) : first === '*' || every ? max : from
     const step = every ? Number(every) : 1
-    if ((first === '*' && last) || step < 1 || from < min || to > max || from > to) return null
+    if ((first === '*' && last) || step < 1 || !Number.isSafeInteger(step) || from < min || to > max || from > to) return null
     values.push(...span(from, to, step))
   }
   return sorted(values)

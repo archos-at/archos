@@ -67,6 +67,8 @@ describe('a cron in words', () => {
   test.each([
     ['0 6,18 * * *', 'Daily at 06:00 AM and 06:00 PM', 'Täglich um 06:00 und 18:00 Uhr'],
     ['*/30 8-17 * * 1-5', 'Monday to Friday every 30 minutes from 08:00 AM to 05:30 PM', 'Montag bis Freitag alle 30 Minuten von 08:00 bis 17:30 Uhr'],
+    ['* * * * *', 'Every minute', 'Jede Minute'],
+    ['* 8-9 * * *', 'Every minute from 08:00 AM to 09:59 AM', 'Jede Minute von 08:00 bis 09:59 Uhr'],
     ['0 */4 * * *', 'Every 4 hours', 'Alle 4 Stunden'],
     ['0 8-17 * * *', 'Every hour from 08:00 AM to 05:00 PM', 'Stündlich von 08:00 bis 17:00 Uhr'],
     ['0 8 1 1,4,7,10 *', 'On day 1 of January, April, July, and October at 08:00 AM', 'Am 1. Januar, April, Juli und Oktober um 08:00 Uhr'],
@@ -77,7 +79,7 @@ describe('a cron in words', () => {
     expect(say(cron, 'de')).toBe(german)
   })
 
-  test.each(['0 7 1 * 1', '0 7 * * 1#1', '0 7 L * *', '0 7 * *', '60 7 * * *', '0 17-8 * * *', 'soon'])('leaves %s as it is written', (cron) => {
+  test.each(['0 7 1 * 1', '0 7 * * 1#1', '0 7 L * *', '0 7 * *', '60 7 * * *', '0 17-8 * * *', `15/${'9'.repeat(310)} 6 * * *`, 'soon'])('leaves %s as it is written', (cron) => {
     expect(say(cron)).toBeNull()
   })
 })

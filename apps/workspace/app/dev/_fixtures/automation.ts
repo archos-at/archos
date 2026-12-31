@@ -321,7 +321,7 @@ export function fixtureTasks(): TaskView[] {
       prompt: 'Nenne die Dateien, die seit dem letzten Lauf dazugekommen sind, mit Ordner und Fassung.',
       skillName: null,
       scheduleCron: '0 8,12,16 * * 1-5',
-      nextRunAt: nextWeekday(3, 8),
+      nextRunAt: daysAgo(0, 12),
       grounding: null,
       pinnedAt: null,
       lastRunAt: daysAgo(0, 8),

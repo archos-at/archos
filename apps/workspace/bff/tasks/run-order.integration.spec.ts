@@ -23,6 +23,8 @@ describe.skipIf(!url)('the runs of one automation against Postgres', () => {
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
   let repo: typeof import('./repository')
+  let tasks: typeof import('./service')
+  let inbox: typeof import('@/lib/inbox/service')
   let projectId = ''
 
   const inTenant = <T>(run: () => Promise<T>, organizationId = ORG): Promise<T> => withTenant({ organizationId }, run)
@@ -46,6 +48,8 @@ describe.skipIf(!url)('the runs of one automation against Postgres', () => {
     withTenant = (await import('@/lib/db/tenant-context')).withTenant
     db = (await import('@/lib/db')).getDb()
     repo = await import('./repository')
+    tasks = await import('./service')
+    inbox = await import('@/lib/inbox/service')
     projectId = await idOf(sql`
       INSERT INTO projects (organization_id, name, created_by, collection_name)
       VALUES (${ORG}, 'Seestadt', 'user_1', ${`proj_order_${STAMP}`}) RETURNING id`)
@@ -54,6 +58,7 @@ describe.skipIf(!url)('the runs of one automation against Postgres', () => {
   afterAll(async () => {
     const { withPlatformAccess } = await import('@/lib/db/tenant-context')
     await withPlatformAccess('test teardown', async () => {
+      await db.execute(sql`DELETE FROM inbox_items WHERE organization_id = ${ORG}`)
       await db.execute(sql`DELETE FROM task_runs WHERE organization_id = ${ORG}`)
       await db.execute(sql`DELETE FROM task_definitions WHERE organization_id = ${ORG}`)
       await db.execute(sql`DELETE FROM projects WHERE organization_id = ${ORG}`)
@@ -83,15 +88,25 @@ describe.skipIf(!url)('the runs of one automation against Postgres', () => {
     expect(await inTenant(() => repo.hasRunInProgress(other, ORG))).toBe(false)
   })
 
-  it('the run before is the latest earlier one of the same automation', async () => {
+  it('a missed start is told once, by the schedule alone, until a run succeeds', async () => {
     const id = await automation()
-    await run(id, 'succeeded', '2026-12-01T07:00:00Z')
+    const owner = `user_told_${STAMP}`
+    const missed = async () => {
+      const runId = await run(id, 'error', new Date().toISOString())
+      const row = await inTenant(() => repo.findRunById(runId))
+      await inTenant(() => tasks.announceScheduledRunNotStarted({ ...row!, requesterUserId: owner }))
+    }
+    const notices = async () =>
+      Array.from(await inTenant(() => db.execute<{ open: boolean }>(sql`SELECT resolved_at IS NULL AS open FROM inbox_items WHERE organization_id = ${ORG} AND recipient_user_id = ${owner} ORDER BY created_at`))).map(({ open }) => open)
+
+    await run(id, 'error', '2026-12-01T07:00:00Z')
+    await missed()
+    expect(await notices()).toEqual([true])
     await run(id, 'skipped', '2026-12-02T07:00:00Z')
-    const third = await run(id, 'succeeded', '2026-12-03T07:00:00Z')
-    await run(id, 'failed', '2026-12-04T07:00:00Z')
-    await run(await automation(), 'failed', '2026-12-02T12:00:00Z')
-    const at = { id: third, definitionId: id, organizationId: ORG, createdAt: new Date('2026-12-03T07:00:00Z') }
-    expect(await inTenant(() => repo.findRunBefore(at))).toMatchObject({ status: 'skipped' })
-    expect(await inTenant(() => repo.findRunBefore({ ...at, organizationId: OTHER }), OTHER)).toBeNull()
+    await missed()
+    expect(await notices()).toEqual([true])
+    await inTenant(() => inbox.resolveInboxItemsOfMatter({ organizationId: ORG, recipientUserId: owner, types: ['task_run.failed'], matterKey: `task:${id}` }))
+    await missed()
+    expect(await notices()).toEqual([false, true])
   })
 })

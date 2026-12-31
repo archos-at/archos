@@ -2324,7 +2324,7 @@
               }
             },
             "timeZone": {
-              "description": "For an automation: the time zone its schedule is in when it names none.",
+              "description": "For an automation: the time zone of the office, which a new schedule takes when it names none. A changed schedule keeps the zone it had.",
               "type": "string"
             },
             "officeWide": {
@@ -4211,7 +4211,7 @@
                   }
                 },
                 "timeZone": {
-                  "description": "For an automation: the time zone its schedule is in when it names none.",
+                  "description": "For an automation: the time zone of the office, which a new schedule takes when it names none. A changed schedule keeps the zone it had.",
                   "type": "string"
                 },
                 "officeWide": {

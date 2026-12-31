@@ -11,7 +11,6 @@ const ran = { enabled: true, scheduleCron: null, dueAt: past, nextRunAt: null, l
 
 test('a one-off is done once its run succeeded', () => {
   expect(isDone(ran, { status: 'succeeded', error: null })).toBe(true)
-  expect(isDone(ran, null)).toBe(true)
 })
 
 test('one that failed or still runs had its turn and is not done', () => {
@@ -19,6 +18,11 @@ test('one that failed or still runs had its turn and is not done', () => {
     expect(hadItsTurn(ran, { status, error: null })).toBe(true)
     expect(isDone(ran, { status, error: null })).toBe(false)
   }
+})
+
+test('one whose run is not known had its turn, and nobody claims it worked', () => {
+  expect(hadItsTurn(ran, null)).toBe(true)
+  expect(isDone(ran, null)).toBe(false)
 })
 
 test('one still to come, paused, recurring or held back with its project has its turn ahead', () => {

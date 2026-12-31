@@ -13,7 +13,6 @@ vi.mock('./repository', () => ({
   listRejectedReviewsForDefinition: vi.fn(),
   findPreviousResult: vi.fn(),
   findRunById: vi.fn(),
-  findRunBefore: vi.fn(async () => null),
 }))
 vi.mock('@/lib/conversations/draft-backend', () => ({ listDraftPathsInBackend: vi.fn() }))
 vi.mock('./basis-access', () => ({ readableBasis: vi.fn(async () => new Map()), sessionBasisReader: vi.fn((session: { userId: string }, projectId: string) => ({ userId: session.userId, projectId })) }))
@@ -28,7 +27,7 @@ vi.mock('@/lib/documents/lifecycle', () => ({
 }))
 vi.mock('@/lib/documents/revision', () => ({ openDraftForRevision: vi.fn() }))
 vi.mock('@/lib/documents/repository', () => ({ findDocumentInOrg: vi.fn() }))
-vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn() }))
+vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn(), holdsUnsettledItemOfMatter: vi.fn(async () => false) }))
 vi.mock('@/lib/runs/service', () => ({ settleRunLedger: vi.fn() }))
 const captureServer = vi.hoisted(() => vi.fn(() => true))
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer }))
@@ -46,7 +45,7 @@ import { fileAgentDocumentDraft } from '@/lib/documents/agent-document'
 import { replaceVersionContent, transitionDocumentVersion } from '@/lib/documents/lifecycle'
 import { findDocumentInOrg } from '@/lib/documents/repository'
 import { openDraftForRevision } from '@/lib/documents/revision'
-import { emitInboxItems } from '@/lib/inbox/service'
+import { emitInboxItems, holdsUnsettledItemOfMatter } from '@/lib/inbox/service'
 import { settleRunLedger } from '@/lib/runs/service'
 import type { SkillSnapshot } from '@/lib/skills/types'
 import * as repository from './repository'
@@ -416,12 +415,12 @@ describe('announceScheduledRunNotStarted', () => {
   })
 
   it.each([
-    ['the run before it failed to start as well', missed(), { status: 'skipped', error: 'Budget exhausted' }],
-    ['the project was paused', missed({ status: 'skipped', error: SCHEDULE_SKIPPED_BECAUSE.paused }), null],
-    ['the run before it was still going', missed({ status: 'skipped', error: RUN_REFUSED_BECAUSE.previousRunning }), null],
-    ['the requester has left', missed({ status: 'skipped', error: RUN_REFUSED_BECAUSE.requesterLeft }), null],
-  ] as const)('says nothing when %s', async (_why, run, before) => {
-    vi.mocked(repository.findRunBefore).mockResolvedValueOnce(before)
+    ['they were told and it has not worked since', missed(), true],
+    ['the project was paused', missed({ status: 'skipped', error: SCHEDULE_SKIPPED_BECAUSE.paused }), false],
+    ['the run before it was still going', missed({ status: 'skipped', error: RUN_REFUSED_BECAUSE.previousRunning }), false],
+    ['the requester has left', missed({ status: 'skipped', error: RUN_REFUSED_BECAUSE.requesterLeft }), false],
+  ] as const)('says nothing when %s', async (_why, run, told) => {
+    vi.mocked(holdsUnsettledItemOfMatter).mockResolvedValueOnce(told)
     await announceScheduledRunNotStarted(run)
     expect(emitInboxItems).not.toHaveBeenCalled()
   })

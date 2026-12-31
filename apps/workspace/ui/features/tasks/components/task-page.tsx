@@ -55,7 +55,7 @@ export function TaskPage({
   const [running, setRunning] = useState(false)
   const [refreshToken, setRefreshToken] = useState(0)
   const [ledgerRuns, setLedgerRuns] = useState<TaskRunView[] | null>(null)
-  const lastRun = ledgerRuns ? (ledgerRuns[0] ?? null) : lastProjectRun
+  const lastRun = ledgerRuns?.[0] ?? lastProjectRun
   const basedOn = latestGrounded(ledgerRuns ?? []) ?? lastGroundedRun
   const newer = newerSinceRun(task.grounding, basedOn?.grounding ?? null)
 

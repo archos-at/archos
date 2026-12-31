@@ -13,5 +13,5 @@ export function hadItsTurn(task: OneOff, lastRun: LastRun): boolean {
 }
 
 export function isDone(task: OneOff, lastRun: LastRun): boolean {
-  return hadItsTurn(task, lastRun) && (!lastRun || lastRun.status === 'succeeded')
+  return hadItsTurn(task, lastRun) && lastRun?.status === 'succeeded'
 }

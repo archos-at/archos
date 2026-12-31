@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import type { DayInZone } from '@/lib/day-bound'
 import { getDb } from '@/lib/db'
 import { fromDayOn } from '@/lib/db/predicates'
@@ -340,26 +340,6 @@ export async function hasRunInProgress(definitionId: string, organizationId: str
     )
     .limit(1)
   return rows.length > 0
-}
-
-export async function findRunBefore(
-  run: Pick<TaskRun, 'id' | 'definitionId' | 'organizationId' | 'createdAt'>,
-): Promise<Pick<TaskRun, 'status' | 'error'> | null> {
-  if (!run.definitionId) return null
-  const [row] = await getDb()
-    .select({ status: taskRuns.status, error: taskRuns.error })
-    .from(taskRuns)
-    .where(
-      and(
-        eq(taskRuns.definitionId, run.definitionId),
-        eq(taskRuns.organizationId, run.organizationId),
-        ne(taskRuns.id, run.id),
-        lte(taskRuns.createdAt, run.createdAt),
-      ),
-    )
-    .orderBy(desc(taskRuns.createdAt))
-    .limit(1)
-  return row ?? null
 }
 
 export async function findRunById(runId: string): Promise<TaskRun | null> {

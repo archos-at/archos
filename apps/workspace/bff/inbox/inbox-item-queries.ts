@@ -365,6 +365,31 @@ export async function findLiveInboxGroupKeys(
   return new Set(rows.map((row) => `${row.recipientUserId}\n${row.groupKey}`))
 }
 
+/** Whether the person was told this about the matter and nothing has settled it since, whatever they did with the item. */
+export async function holdsUnsettledItemOfMatter(input: {
+  organizationId: string
+  recipientUserId: string
+  type: InboxItemType
+  matterKey: string
+  variant: string
+}): Promise<boolean> {
+  const rows = await getDb()
+    .select({ id: inboxItems.id })
+    .from(inboxItems)
+    .where(
+      and(
+        eq(inboxItems.organizationId, input.organizationId),
+        eq(inboxItems.recipientUserId, input.recipientUserId),
+        inArray(inboxItems.type, storedInboxTypesOf([input.type])),
+        eq(inboxItems.matterKey, input.matterKey),
+        sql`${inboxItems.payload}->>'variant' = ${input.variant}`,
+        isNull(inboxItems.resolvedAt),
+      ),
+    )
+    .limit(1)
+  return rows.length > 0
+}
+
 /** Which of these were ever raised, read, done or not, for as long as the inbox keeps them: what must be said only once. */
 export async function findRaisedInboxGroupKeys(
   organizationId: string,

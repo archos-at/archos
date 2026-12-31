@@ -16,7 +16,7 @@ import type { InboxItemType } from '@/lib/db/schema/inbox'
 import type { TaskRun, TaskRunStatus } from '@/lib/db/schema/task-model'
 import type { TaskKind } from '@/lib/db/schema/task-model'
 import { inboxGroupKey } from '@/lib/inbox/registry'
-import { emitInboxItems, resolveInboxItemsOfMatter } from '@/lib/inbox/service'
+import { emitInboxItems, holdsUnsettledItemOfMatter, resolveInboxItemsOfMatter } from '@/lib/inbox/service'
 import { bestEffortInbox } from '@/lib/inbox/best-effort'
 import { fileAgentDocumentDraft } from '@/lib/documents/agent-document'
 import {
@@ -295,8 +295,14 @@ export async function recordRunOutcome(
 export async function announceScheduledRunNotStarted(run: TaskRun): Promise<void> {
   if (!failedToStart(run) || run.error === RUN_REFUSED_BECAUSE.requesterLeft) return
   await bestEffortInbox(`the start of run ${run.id} that failed`, run.organizationId, async () => {
-    const before = await repository.findRunBefore(run)
-    if (before && failedToStart(before)) return
+    const told = await holdsUnsettledItemOfMatter({
+      organizationId: run.organizationId,
+      recipientUserId: run.requesterUserId,
+      type: 'task_run.failed',
+      matterKey: `task:${run.definitionId}`,
+      variant: 'not_started',
+    })
+    if (told) return
     await emitInboxItems([
       {
         organizationId: run.organizationId,

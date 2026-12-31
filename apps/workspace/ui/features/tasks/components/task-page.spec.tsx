@@ -192,28 +192,57 @@ describe('a click on a run', () => {
 describe('a history longer than one page', () => {
   const many = Array.from({ length: 30 }, (_, index) => run({ id: `r${index}`, createdAt: new Date(Date.UTC(2026, 10, 30 - index)).toISOString() }))
 
-  test('the run beyond the page is shown when asked for, without reading again', async () => {
-    await renderPage(many.slice(0, 21))
-    expect(screen.getAllByTestId('run-ledger-row')).toHaveLength(20)
-    fireEvent.click(screen.getByTestId('run-ledger-older'))
-    await act(async () => undefined)
-    expect(screen.getAllByTestId('run-ledger-row')).toHaveLength(21)
-    expect(listJobRuns).toHaveBeenCalledTimes(1)
+  const server = (runs: () => TaskRunView[]) =>
+    listJobRuns.mockImplementation(async (_project: string, _task: string, { limit, cursor }: { limit: number; cursor?: string }) => {
+      const from = Number(cursor ?? 0)
+      const to = from + Math.min(limit, 7)
+      return runPage(runs().slice(from, to), to < runs().length ? String(to) : null)
+    })
+  const show = () =>
+    render(<TaskPage projectId="p1" task={task} lastRun={null} lastGroundedRun={null} canManage canPin onChanged={() => {}} onDelete={() => {}} onChangeInChat={() => {}} onEdit={() => {}} onRan={() => {}} onBack={back} />)
+
+  test('older runs come when asked for, until none are left', async () => {
+    server(() => many)
+    show()
+    fireEvent.click(await screen.findByTestId('run-ledger-older'))
+    await waitFor(() => expect(screen.getAllByTestId('run-ledger-row')).toHaveLength(30))
     expect(screen.queryByTestId('run-ledger-older')).toBeNull()
   })
 
-  test('a page that cannot be read leaves the ones shown and can be asked for again', async () => {
-    listJobRuns.mockImplementation(async (_project: string, _task: string, { cursor }: { cursor?: string }) => {
-      if (!cursor) return runPage(many.slice(0, 21), 'next')
-      if (listJobRuns.mock.calls.length === 2) throw new Error('offline')
-      return runPage(many.slice(21))
-    })
-    render(<TaskPage projectId="p1" task={task} lastRun={many[0]} lastGroundedRun={null} canManage canPin onChanged={() => {}} onDelete={() => {}} onChangeInChat={() => {}} onEdit={() => {}} onRan={() => {}} onBack={back} />)
-    fireEvent.click(await screen.findByTestId('run-ledger-older'))
+  test('a history that cannot be read leaves the rows shown and can be asked for again', async () => {
+    server(() => many)
+    show()
+    const older = await screen.findByTestId('run-ledger-older')
+    listJobRuns.mockRejectedValueOnce(new Error('offline'))
+    fireEvent.click(older)
     await act(async () => undefined)
     expect(screen.getAllByTestId('run-ledger-row')).toHaveLength(20)
     fireEvent.click(screen.getByTestId('run-ledger-older'))
     await waitFor(() => expect(screen.getAllByTestId('run-ledger-row')).toHaveLength(30))
+  })
+
+  test('a refresh after many new runs leaves no gap and no run that seems to be working still', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let runs = [run({ id: 'old', status: 'running', createdAt: '2026-10-02T09:00:00.000Z' }), run({ id: 'first', createdAt: '2026-10-01T09:00:00.000Z' })]
+      server(() => runs)
+      show()
+      expect(await screen.findAllByTestId('run-ledger-row')).toHaveLength(2)
+      runs = [...many, { ...runs[0], status: 'succeeded' }, runs[1]]
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_100)
+      })
+      expect(screen.getAllByTestId('run-ledger-row')).toHaveLength(20)
+      fireEvent.click(screen.getByTestId('run-ledger-older'))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100)
+      })
+      const rows = screen.getAllByTestId('run-ledger-row')
+      expect(rows).toHaveLength(32)
+      expect(rows.every((row) => row.getAttribute('data-status') === 'succeeded')).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
