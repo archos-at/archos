@@ -3904,6 +3904,10 @@
     "de": "Eine Automation, die ohne Zeitzone eingerichtet wurde, läuft jetzt in der Zeitzone Ihres Büros. Bisher konnte sie ein oder zwei Stunden später laufen, als auf der Karte angegeben."
   },
   {
+    "en": "An automation's page now leads with \"Run now\". \"Delete\" has moved into the menu next to it, away from the buttons you use every day.",
+    "de": "Die Seite einer Automatisierung zeigt jetzt zuerst „Jetzt ausführen“. „Löschen“ ist ins Menü daneben gewandert und befindet sich nicht mehr bei den Schaltflächen, die Sie täglich verwenden."
+  },
+  {
     "en": "An automation's page now shows its older runs too, beyond the last 20.",
     "de": "Auf der Seite einer Automation werden jetzt auch ältere Durchläufe angezeigt, nicht nur die letzten 20."
   },
@@ -7592,6 +7596,10 @@
     "de": "Auf dem Smartphone zeigen die Projekt- und Organisationseinstellungen alle Bereiche in einem Menü an. Zuvor ragten die meisten über den Bildschirmrand hinaus."
   },
   {
+    "en": "On a phone, small links in automations, such as a run's files, are now easy to press, and the form says which step you are on.",
+    "de": "Auf dem Smartphone lassen sich kleine Links in Automatisierungen, etwa zu den Dateien eines Durchlaufs, jetzt leichter antippen, und das Formular zeigt an, in welchem Schritt Sie sich befinden."
+  },
+  {
     "en": "On a phone, switching between Persönlich and a project no longer makes the tabs at the bottom jump: they slide to their new places and the new tabs fade in.",
     "de": "Am Smartphone springen die Tabs unten beim Wechsel zwischen Persönlich und einem Projekt nicht mehr: Sie gleiten an ihre neuen Positionen und neue Tabs werden eingeblendet."
   },
@@ -8858,6 +8866,10 @@
   {
     "en": "Rows, buttons and menu entries now darken by the same single step when you point at them, everywhere in the app. The entry under the pointer no longer looks like the one that is open, and the three-dot button of a file shows when you point at it.",
     "de": "Zeilen, Schaltflächen und Menüeinträge werden jetzt überall in der App beim Darüberfahren um genau eine Stufe dunkler. Der Eintrag unter dem Mauszeiger sieht nicht mehr wie der geöffnete Eintrag aus, und die Drei-Punkte-Schaltfläche einer Datei wird beim Darüberfahren angezeigt."
+  },
+  {
+    "en": "Runs show \"Today, 08:00\" instead of the full date. On a phone a run's time and files are no longer cut off.",
+    "de": "Bei Durchläufen wird „Heute, 08:00“ statt des vollständigen Datums angezeigt. Auf dem Smartphone werden die Uhrzeit und Dateien eines Durchlaufs nicht mehr abgeschnitten."
   },
   {
     "en": "Saving an automation no longer undoes what a colleague changed in it while you had it open.",
@@ -13240,6 +13252,10 @@
     "de": "Wenn Sie Ordner Ihres Büroservers Projekten zuweisen, wird nur ein Ordner mit der Projektnummer oder dem exakten Projektnamen vorausgewählt und der Grund daneben angezeigt; bei einem lediglich ähnlichen Ordner werden Sie gefragt, er wird nie angehakt."
   },
   {
+    "en": "When you choose how often an automation runs, the chosen rhythm and weekday now stand out clearly, in the light and in the dark look.",
+    "de": "Wenn Sie festlegen, wie oft eine Automatisierung ausgeführt wird, sind der gewählte Rhythmus und Wochentag jetzt sowohl im hellen als auch im dunklen Design klar hervorgehoben."
+  },
+  {
     "en": "When you choose the project for an open Archicad model, you can now switch to another of your offices right there. If Archicad is still connected to the office you left, the window offers to connect it to the new one.",
     "de": "Wenn Sie das Projekt für ein geöffnetes Archicad-Modell auswählen, können Sie jetzt direkt zu einem anderen Ihrer Büros wechseln. Ist Archicad noch mit dem Büro verbunden, das Sie verlassen haben, bietet das Fenster an, Archicad mit dem neuen Büro zu verbinden."
   },
@@ -13310,6 +13326,10 @@
   {
     "en": "When you edit a note on a plan from its menu, you can type at once.",
     "de": "Wenn Sie eine Notiz auf einem Plan über das Menü bearbeiten, können Sie sofort tippen."
+  },
+  {
+    "en": "When you edit an automation, the last step says that your changes are not saved yet.",
+    "de": "Wenn Sie eine Automatisierung bearbeiten, wird im letzten Schritt angezeigt, dass Ihre Änderungen noch nicht gespeichert sind."
   },
   {
     "en": "When you edit an automation, you can open any step at once and save from wherever you are.",

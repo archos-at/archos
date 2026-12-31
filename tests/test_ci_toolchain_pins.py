@@ -101,6 +101,17 @@ def test_the_runner_image_carries_the_object_store_the_local_stack_runs():
     assert one(r"^FROM (\S+dragonfly\S+?)@sha256:[a-f0-9]{64} AS dragonfly$", DOCKERFILE) == dragonfly
 
 
+def test_the_test_stores_started_from_binaries_are_the_ones_the_compose_file_names():
+    script = "scripts/local-stack/files-test-stores.sh"
+    stores = "apps/files/test-stores.yaml"
+
+    assert one(r'^DRAGONFLY_VERSION="([0-9.]+)"$', script) == one(r"dragonfly:v([0-9.]+)$", stores)
+    assert one(r'^SEAWEED_VERSION="([0-9.]+)"$', "scripts/local-stack/stores.sh") == one(
+        r"seaweedfs:([0-9.]+)$", stores
+    )
+    assert one(r"^POSTGRES_MAJOR=(\d+)$", script) == one(r"postgres:(\d+)", stores)
+
+
 def test_a_change_to_what_the_runner_image_bakes_rebuilds_it():
     let_in = {
         line.removeprefix("!") for line in read(f"{DOCKERFILE}.dockerignore").splitlines() if line.startswith("!")

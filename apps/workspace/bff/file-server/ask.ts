@@ -43,7 +43,8 @@ async function lastWordOf({ organizationId }: Asker, server: FileServer): Promis
 /** One question to a server and its answer. When nobody waits any more, it is taken back with every file it brought; words that had arrived by then are answered still, so that they are recorded. */
 export async function ask<Tool extends FileServerTool>(asker: Asker, server: FileServer, question: Question<Tool>, signal?: AbortSignal): Promise<Answered<Tool>> {
   if (!isConnected(server, new Date())) throw serverAway(server.name, awaySince(server))
-  const deadlineAt = new Date(Date.now() + question.timeoutMs)
+  const askedAt = new Date()
+  const deadlineAt = new Date(askedAt.getTime() + question.timeoutMs)
   const placed = await insertCall(
     asker,
     { serverId: server.id, askedBy: asker.userId, tool: question.tool, arguments: question.arguments, questionId: question.questionId ?? randomUUID(), file: question.file, deadlineAt },
@@ -74,6 +75,7 @@ export async function ask<Tool extends FileServerTool>(asker: Asker, server: Fil
   if (call.error) throw callFailure(call.error)
   if (call.tool === 'save' && call.status === 'running') throw saveUnsettled()
   if (signal?.aborted) throw new ServiceUnavailableError('Nobody waited for the answer of the office’s server any more.')
-  if (ended === 'away') throw serverAway(server.name, awaySince(await lastWordOf(asker, server)))
+  const last = await lastWordOf(asker, server)
+  if (ended === 'away' || last.lastSeenAt < askedAt) throw serverAway(server.name, awaySince(last))
   throw noAnswer(server.name)
 }
