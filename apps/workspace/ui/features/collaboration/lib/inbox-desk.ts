@@ -14,7 +14,6 @@ export interface InboxWaiting {
   askers: InboxAsker[]
   /** What is due by tomorrow, whoever asked: it stands before all else as soon as more than one person waits. */
   pressing: PressingMatter[]
-  /** The people again, without what already stands under `pressing`. */
   others: InboxAsker[]
   /** Proposals nobody took up: out of the way, and out of the count. */
   stale: InboxMatter[]

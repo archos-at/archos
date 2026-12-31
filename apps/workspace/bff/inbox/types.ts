@@ -16,7 +16,6 @@ export type InboxToolVerb = 'search' | 'read' | 'send' | 'create' | 'change' | '
 export const INBOX_TOOL_THINGS = ['draft', 'message', 'event', 'task', 'issue', 'card', 'page', 'document', 'file', 'comment', 'row', 'contact'] as const
 export type InboxToolThing = (typeof INBOX_TOOL_THINGS)[number]
 
-/** What a connected service is asked to do, where its tool's name says so. */
 export interface InboxToolAct {
   verb: InboxToolVerb
   thing: InboxToolThing | null

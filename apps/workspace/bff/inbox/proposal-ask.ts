@@ -23,11 +23,9 @@ const SEARCH_DEPTH = 2
 const NAME_FIELDS = ['name', 'title', 'newName', 'displayName', 'fileName', 'folderName', 'subject', 'label', 'designation', 'topic']
 const WORD_FIELDS = ['text', 'body', 'content', 'message', 'question', 'query', 'answer', 'note', 'comment', 'prompt', 'description', 'reason']
 const TOOL_NAME_FIELDS = [...NAME_FIELDS, 'summary']
-/** What a call writes into the one thing it is about. */
 const WRITTEN_FIELDS = ['typed', 'startedOn']
 const RECIPIENT_FIELDS = ['to', 'channel', 'recipients', 'emails', 'email']
 
-/** A heading of a text that was stored without its line breaks. */
 const HEADING_MID_LINE = /\s#{1,6}\s/g
 
 const ID = /^[a-z]*_?[0-9a-f]{8}(?:-?[0-9a-f]{4}){3}-?[0-9a-f]{12}$/i

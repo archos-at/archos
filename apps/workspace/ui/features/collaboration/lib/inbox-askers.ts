@@ -11,7 +11,6 @@ export interface InboxAsker {
   name: string | null
   since: string
   late: boolean
-  /** Put a question to the reader within the last day, so they may still be standing there. */
   askedJustNow: boolean
   matters: InboxMatter[]
 }
