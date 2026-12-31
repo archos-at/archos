@@ -325,7 +325,7 @@ async fn flow_db_usage_one_replica_is_booking_is_neither_seen_nor_booked_by_anot
     assert!(ids(&taken).iter().all(|id| !ids(&seen_meanwhile).contains(id)));
     booking.booked(&ids(&taken)).await?;
     booking.done().await?;
-    drop(other);
+    other.done().await?;
 
     let (_, left) = world.db.unbooked(10).await?;
     assert_eq!(ids(&left), ids(&seen_meanwhile), "what a replica took but did not book is there to book again");
