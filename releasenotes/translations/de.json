@@ -2620,6 +2620,10 @@
     "de": "Eine Suche in den Dokumenten oder Entscheidungen bleibt erhalten, wenn Sie die Seite neu laden oder ein Ergebnis öffnen und zurückgehen. Sie können den Link dazu auch an eine Kollegin oder einen Kollegen senden."
   },
   {
+    "en": "A search in the open model for everything that differs from a value now includes elements without one, and an element the model does not have is named instead of being left out in silence.",
+    "de": "Eine Suche im geöffneten Modell nach allem, was von einem Wert abweicht, berücksichtigt jetzt auch Elemente ohne Wert. Ein Element, das im Modell nicht vorhanden ist, wird benannt, statt stillschweigend ausgelassen zu werden."
+  },
+  {
     "en": "A search in your files now shows where each found file lies: the list has a \"Location\" column with the folder path, and a card names its folder. Click the place, or choose \"Show in folder\" in the file's menu, and the folder opens with the file open in it.",
     "de": "Eine Suche in Ihren Dateien zeigt jetzt, wo sich jede gefundene Datei befindet: Die Liste enthält eine Spalte „Speicherort“ mit dem Ordnerpfad, und auf einer Karte wird der Ordner angezeigt. Klicken Sie auf den Speicherort oder wählen Sie im Dateimenü „Im Ordner anzeigen“, um den Ordner zu öffnen und die Datei darin anzuzeigen."
   },
@@ -3214,6 +3218,10 @@
   {
     "en": "ARCHOS now works a plan check from start to finish: plans against the room schedule, a new revision with the old one's open marks, a consultant's plan on yours, counting doors, a site photo against open marks, and which revision of a drawing is current. It asks before it marks or resolves anything, and says what it could not read.",
     "de": "ARCHOS führt eine Planprüfung von Anfang bis Ende durch: Pläne mit der Raumliste abgleichen, eine neue Revision mit den offenen Markierungen der alten versehen, den Plan eines Fachplaners mit Ihrem überlagern, Türen zählen, ein Baustellenfoto mit offenen Markierungen abgleichen und feststellen, welche Revision eines Plans aktuell ist. ARCHOS fragt nach, bevor es etwas markiert oder als erledigt kennzeichnet, und sagt, was es nicht lesen konnte."
+  },
+  {
+    "en": "ARCHOS now writes very small and very large numbers and lists of whole numbers or yes/no values into the open Archicad model exactly as asked.",
+    "de": "ARCHOS schreibt jetzt sehr kleine und sehr große Zahlen sowie Listen mit Ganzzahlen oder Ja/Nein-Werten genau wie angefordert in das geöffnete Archicad-Modell."
   },
   {
     "en": "ARCHOS offers your office its own look where you miss it: beside the first Word, PDF, PowerPoint or Excel file it makes for you, and on an empty chat. Dismiss it once and it stays away.",
@@ -4996,6 +5004,10 @@
     "de": "Beim Vergleich einer neuen Planrevision werden jetzt die offenen Markierungen der älteren erneut geprüft: Für jede wird angezeigt, ob sie behoben scheint, noch vorhanden ist, geändert wurde und geprüft werden muss oder auf dem Planblatt nicht mehr vorhanden ist – und wo sie sich jetzt befindet. Zeigen Sie die Markierungen auf beiden Planblättern an und schließen Sie sie mit einem Klick ab oder übernehmen Sie sie."
   },
   {
+    "en": "Comparing an approved plan with the open model now reads every wall of a very large story. Some could be missing and look removed.",
+    "de": "Beim Vergleich eines genehmigten Plans mit dem geöffneten Modell werden jetzt alle Wände eines sehr großen Geschosses erfasst, sodass keine mehr fälschlich als entfernt erscheinen."
+  },
+  {
     "en": "Comparing plans no longer reports two doors moved to the same new place when only one was moved: the nearer one is the move.",
     "de": "Beim Planvergleich wird nicht mehr gemeldet, dass zwei Türen an dieselbe neue Stelle verschoben wurden, wenn nur eine verschoben wurde: Als verschoben gilt die näher gelegene Tür."
   },
@@ -5062,6 +5074,10 @@
   {
     "en": "Comparing two versions of a very large model no longer reports elements as added or removed that are in both. A check whose elements are gone from the new version is now listed as well, with „nothing left to check“.",
     "de": "Beim Vergleich zweier Versionen eines sehr großen Modells werden Elemente, die in beiden Versionen vorhanden sind, nicht mehr als hinzugefügt oder entfernt gemeldet. Eine Prüfung, deren Elemente in der neuen Version nicht mehr vorhanden sind, wird nun ebenfalls mit „Nichts mehr zu prüfen“ aufgeführt."
+  },
+  {
+    "en": "Comparing your catalogue of build-ups with the open model now also gives the area of shells.",
+    "de": "Der Vergleich Ihres Katalogs der Bauteilaufbauten mit dem offenen Modell liefert nun auch die Fläche der Schalen."
   },
   {
     "en": "Comparison and data tables in chat answers now use normal text size instead of the smallest, and their column headings stand out more clearly.",
@@ -7122,6 +7138,10 @@
   {
     "en": "Laws in the RIS reader are now shown in full. Before, the Bauordnung für Wien was cut short, so § 108 could not be read.",
     "de": "Gesetze im RIS-Leser werden jetzt vollständig angezeigt. Früher wurde die Bauordnung für Wien abgeschnitten, sodass § 108 nicht zu lesen war."
+  },
+  {
+    "en": "Layers you hide in Archicad are now hidden in the project's copy of the model too, within a few minutes.",
+    "de": "In Archicad ausgeblendete Ebenen werden jetzt innerhalb weniger Minuten auch in der Projektkopie des Modells ausgeblendet."
   },
   {
     "en": "Leaving a 3D model that could not be loaded, for example by switching to another chat, no longer replaces the whole page with an error screen.",
