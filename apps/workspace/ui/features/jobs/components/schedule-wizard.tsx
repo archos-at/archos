@@ -93,7 +93,7 @@ export function ScheduleWizard({
   const hiddenDocuments = job?.grounding?.hiddenDocuments ?? 0
 
   const [stepIndex, setStepIndex] = useState(0)
-  const [furthest, setFurthest] = useState(0)
+  const [furthest, setFurthest] = useState(job ? STEP_KEYS.length - 1 : 0)
 
   const [sources, setSources] = useState<DataSourceFromAPI[] | null>(null)
   const [sourcesError, setSourcesError] = useState(false)
@@ -558,6 +558,8 @@ export function ScheduleWizard({
             onBack={() => (stepIndex === 0 ? onCancel() : goTo(stepIndex - 1))}
             onNext={() => goTo(stepIndex + 1)}
             editing={job !== null}
+            saveBlocked={groundingBlocked !== null || dueBlocked !== null}
+            onSave={() => void form.handleSubmit()}
             onRunAfterSave={() => {
               runAfterSaveRef.current = true
             }}
