@@ -51,9 +51,9 @@ export function InboxStale({ matters, open, onOpenChange, openId, onPick, onDism
           </CollapsibleTrigger>
         </h2>
         {open && (
-        <Button variant="ghost" size="sm" className="text-muted-foreground -me-2.5" onClick={() => setAsking(true)} data-testid="inbox-stale-dismiss" data-attr="inbox-stale-dismiss">
-          {t('inbox.stale.dismissAll')}
-        </Button>
+          <Button variant="ghost" size="sm" className="text-muted-foreground -me-2.5" onClick={() => setAsking(true)} data-testid="inbox-stale-dismiss" data-attr="inbox-stale-dismiss">
+            {t('inbox.stale.dismissAll')}
+          </Button>
         )}
       </div>
       <CollapsibleContent>

@@ -44,33 +44,33 @@ export function InboxAskers({ askers, pressing, viewerId, openId, onPick }: Inbo
           </ul>
         </section>
       )}
-    <ul className="flex flex-col gap-6">
-      <PresentRows>
-        {askers.map((asker) => {
-          const name = nameOf(asker)
-          const named = !onlyAgent
-          return (
-            <li key={asker.key} className="flex flex-col gap-1" data-testid="inbox-asker">
-              {named && (
-                <div className="flex min-h-8 items-center gap-3">
-                  {asker.userId === null ? <AgentGlyph size="lg" tone="outline" /> : <PersonAvatar person={{ userId: asker.userId, name }} />}
-                  <h2 className="min-w-0 flex-1 truncate font-medium">{name}</h2>
-                </div>
-              )}
-              <ul className={cn('-mx-3 flex flex-col', named && 'md:ms-0 md:ps-8')}>
-                <PresentRows>
-                  {asker.matters.map((matter) => (
-                    <li key={matter.key}>
-                      <InboxAskedRow matter={matter} openId={openId} onPick={onPick} />
-                    </li>
-                  ))}
-                </PresentRows>
-              </ul>
-            </li>
-          )
-        })}
-      </PresentRows>
-    </ul>
+      <ul className="flex flex-col gap-6">
+        <PresentRows>
+          {askers.map((asker) => {
+            const name = nameOf(asker)
+            const named = !onlyAgent
+            return (
+              <li key={asker.key} className="flex flex-col gap-1" data-testid="inbox-asker">
+                {named && (
+                  <div className="flex min-h-8 items-center gap-3">
+                    {asker.userId === null ? <AgentGlyph size="lg" tone="outline" /> : <PersonAvatar person={{ userId: asker.userId, name }} />}
+                    <h2 className="min-w-0 flex-1 truncate font-medium">{name}</h2>
+                  </div>
+                )}
+                <ul className={cn('-mx-3 flex flex-col', named && 'md:ms-0 md:ps-8')}>
+                  <PresentRows>
+                    {asker.matters.map((matter) => (
+                      <li key={matter.key}>
+                        <InboxAskedRow matter={matter} openId={openId} onPick={onPick} />
+                      </li>
+                    ))}
+                  </PresentRows>
+                </ul>
+              </li>
+            )
+          })}
+        </PresentRows>
+      </ul>
     </div>
   )
 }

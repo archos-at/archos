@@ -12,7 +12,7 @@ import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import type { InboxItemView } from '@/lib/inbox/types'
 import { useInboxList } from '../hooks/use-inbox'
 import { isOverdue } from '../lib/inbox-due'
-import { askersOf } from '../lib/inbox-askers'
+import { waitingOf } from '../lib/inbox-desk'
 import { headlineOf } from '../lib/inbox-headline'
 import { isPlainClick } from '@/shared/utils/plain-click'
 import { InboxEntry } from './InboxEntry'
@@ -24,8 +24,8 @@ export const INBOX_GLANCE_LIMIT = 4
 function Glance({ onLeave }: { onLeave: (href: string) => void }): JSX.Element {
   const t = useTranslations(collaborationCopy)
   const list = useInboxList(true, 'requests')
-  const askers = askersOf(list.error ? [] : list.items, [])
-  const waiting = askers.flatMap((asker) => asker.matters)
+  const { askers, pressing, others } = waitingOf(list.error ? [] : list.items, [])
+  const waiting = [...pressing.map(({ matter }) => matter), ...others.flatMap((asker) => asker.matters)]
   const late = waiting.filter((matter) => matter.requests.some((item) => isOverdue(item))).length
   const open = (item: InboxItemView): void => onLeave(`${INBOX_HREF}?item=${encodeURIComponent(item.id)}`)
   const follow = (event: MouseEvent<HTMLAnchorElement>, href: string): void => {
