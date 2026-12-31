@@ -2,8 +2,9 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { withTenant } from '@/lib/db/tenant-context'
 import type { StartingRun, TaskDefinition } from '@/lib/db/schema/task-model'
-import { fetchBackendJobOutcome } from '@/lib/jobs/backend-client'
-import { fireScheduledJob, recordStartedRun, requireFireableNow, RunPostponedError, type WaitUntil } from '@/lib/jobs/service'
+import { fetchBackendJobOutcome, JobSubmitUnansweredError } from '@/lib/jobs/backend-client'
+import { fireScheduledJob, recordStartedRun, requireFireableNow } from '@/lib/jobs/service'
+import { RunPostponedError, type WaitUntil } from '@/lib/jobs/scheduled-start'
 import { nextDue } from './next-due'
 import { report } from './log'
 import { advanceDueDefinition, claimStartsCutShort, dropStart, findDefinitionsToRepair, postponeDefinition, retakeStart } from './repository'
@@ -13,6 +14,7 @@ export type FireDefinitionOutcome = Awaited<ReturnType<typeof fireScheduledJob>>
 
 const MINUTE = 60_000
 export const WAITS_BEFORE_RETRY = [1, 4, 10].map((minutes) => minutes * MINUTE)
+export const WAITS_BEFORE_ASKING = [1, 4].map((minutes) => minutes * MINUTE)
 const LONGEST_WAIT = 15 * MINUTE
 
 export function waitUntilFor(attempt: number, nextTurn: Date | null, now: Date): WaitUntil {
@@ -24,16 +26,23 @@ export function waitUntilFor(attempt: number, nextTurn: Date | null, now: Date):
   }
 }
 
-async function start(definition: TaskDefinition, { runId, dueAt }: StartingRun, attempt: number, now: Date): Promise<FireDefinitionOutcome> {
+async function start(definition: TaskDefinition, starting: StartingRun, attempt: number, now: Date): Promise<FireDefinitionOutcome> {
+  const { runId, dueAt } = starting
+  const askIn = WAITS_BEFORE_ASKING[attempt]
   try {
     const outcome = await fireScheduledJob(definition, {
       dueAt: new Date(dueAt),
       waitUntil: waitUntilFor(attempt, definition.nextRunAt, now),
       startingRunId: runId,
+      mayAskAgain: askIn !== undefined,
     })
     if (outcome.reason === 'disabled') await dropStart(definition, runId)
     return outcome
   } catch (error) {
+    if (error instanceof JobSubmitUnansweredError && askIn !== undefined) {
+      await finishStartSoon(definition, starting, new Date(now.getTime() + askIn), attempt + 1)
+      return { fired: false, reason: 'postponed' }
+    }
     if (!(error instanceof RunPostponedError)) throw error
     const waiting = await postponeDefinition(definition, error.until)
     if (waiting) await syncScheduledRun(waiting, now, { attempt: String(attempt + 1), first_due_at: dueAt })
@@ -50,7 +59,7 @@ async function finishStart(cutShort: Pick<StartingRun, 'runId' | 'takenAt'>, inp
     await recordStartedRun(definition, definition.startingRun)
     return { fired: true, jobId: cutShort.runId }
   }
-  return start(definition, definition.startingRun, 0, now)
+  return start(definition, definition.startingRun, Number(input.attempt ?? 0), now)
 }
 
 export function fireTaskDefinition(input: FireTaskDefinitionInput, now: Date = new Date()): Promise<FireDefinitionOutcome> {

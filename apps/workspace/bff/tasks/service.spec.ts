@@ -426,8 +426,8 @@ describe('announceScheduledRunNotStarted', () => {
     expect(emitInboxItems).not.toHaveBeenCalled()
   })
 
-  const left = (scope: 'me' | 'project') =>
-    missed({ status: 'skipped', error: RUN_REFUSED_BECAUSE.requesterLeft, plan: { ...run.plan, brief: { scope } } as TaskRun['plan'] })
+  const left = (scope: 'me' | 'project', error: string = RUN_REFUSED_BECAUSE.requesterLeft) =>
+    missed({ status: 'skipped', error, plan: { ...run.plan, brief: { scope } } as TaskRun['plan'] })
 
   it('tells whoever manages the project once the creator has left, each of them once', async () => {
     projectManagers.mockResolvedValueOnce(['user_told', 'user_new', 'user_other'])
@@ -437,6 +437,12 @@ describe('announceScheduledRunNotStarted', () => {
 
     const [[emissions]] = vi.mocked(emitInboxItems).mock.calls
     expect(emissions.map(({ recipientUserId, payload }) => [recipientUserId, payload?.variant])).toEqual([['user_new', 'creator_left'], ['user_other', 'creator_left']])
+  })
+
+  it('tells them as well when the creator only left the project', async () => {
+    projectManagers.mockResolvedValueOnce(['user_manager'])
+    await announceScheduledRunNotStarted(left('project', RUN_REFUSED_BECAUSE.requesterLeftProject))
+    expect(vi.mocked(emitInboxItems).mock.calls[0][0]).toMatchObject([{ recipientUserId: 'user_manager', payload: { variant: 'creator_left' } }])
   })
 
   it('tells nobody about a private automation, whose name only its creator may read', async () => {

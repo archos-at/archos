@@ -40,7 +40,7 @@ import type { TaskBrief } from './brief'
 import { approverNames } from './brief-view'
 import { failedToStart, RUN_REFUSED_BECAUSE } from './run-refusals'
 import { isActiveTaskRunStatus } from './task-vocabulary'
-import { announceApproval, awaitsApproval, resultWaitsForApproval } from './approval'
+import { announceApproval, awaitsApproval, resultWaitsForApproval, withoutGoneApprover } from './approval'
 
 export type TaskOutcomeStatus = 'success' | 'failure' | 'interrupted'
 
@@ -87,7 +87,7 @@ export async function completeRunForOutcome(
 ): Promise<(CompletedRun & { first: boolean }) | null> {
   // Asked before the run closes: a run whose files cannot be listed stays open, and the report is sent again.
   const waits = outcome.status === 'success' && isActiveTaskRunStatus(run.status) && (await resultWaitsForApproval(run))
-  const patch = { ...closingPatch(outcome), ...(waits ? { filingStatus: 'awaiting_approval' as const } : {}) }
+  const patch = { ...closingPatch(outcome), ...(waits ? { filingStatus: 'awaiting_approval' as const, ...(await withoutGoneApprover(run)) } : {}) }
   const closed = await repository.closeActiveRun(run.id, run.organizationId, patch, options.from)
   const standing = closed ?? (await repository.findRunById(run.id))
   if (!standing) return null
@@ -294,7 +294,7 @@ export async function recordRunOutcome(
 type NotStarted = 'not_started' | 'creator_left'
 
 async function whoHearsOfNotStarted(run: TaskRun): Promise<{ variant: NotStarted; recipients: readonly string[] }> {
-  if (run.error !== RUN_REFUSED_BECAUSE.requesterLeft) return { variant: 'not_started', recipients: [run.requesterUserId] }
+  if (run.error !== RUN_REFUSED_BECAUSE.requesterLeft && run.error !== RUN_REFUSED_BECAUSE.requesterLeftProject) return { variant: 'not_started', recipients: [run.requesterUserId] }
   const nameIsPrivate = run.plan.brief?.scope === 'me'
   const recipients = nameIsPrivate ? [] : await projectManagers(run.organizationId, run.projectId, `automation ${run.definitionId}`)
   return { variant: 'creator_left', recipients }

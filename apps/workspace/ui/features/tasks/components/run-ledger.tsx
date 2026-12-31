@@ -268,27 +268,29 @@ function RunRow({
           ) : (
             <time dateTime={run.createdAt} className="text-name tabular-nums">{when}</time>
           )}
-          <span className="text-meta text-muted-foreground flex min-w-0 items-center" data-testid="run-ledger-basis">
-            {problem ? (
-              <span data-testid="run-ledger-problem">{t(problem.copyKey)}</span>
-            ) : grounding && grounding.documents.length + hidden > 0 ? (
-              <button
-                type="button"
-                className="hover:text-foreground relative z-10 inline-flex min-w-0 items-center gap-1 text-left"
-                aria-expanded={open}
-                aria-label={t('runs.filesLabel', { when })}
-                onClick={() => setOpen((value) => !value)}
-                data-testid="run-ledger-files-toggle"
-              >
-                <span className="truncate" title={pinned ? t('runs.pinnedTitle', { date: asOfDay }) : undefined}>
-                  {basisLine(t, grounding, asOfDay)}
-                </span>
-                <ChevronDown className={cn('size-3.5 shrink-0 transition-transform duration-snap ease-out motion-reduce:transition-none', open && 'rotate-180')} aria-hidden />
-              </button>
-            ) : (
-              <span className="truncate">{basisLine(t, grounding, asOfDay)}</span>
-            )}
-          </span>
+          {(problem || grounding) && (
+            <span className="text-meta text-muted-foreground flex min-w-0 items-center" data-testid="run-ledger-basis">
+              {problem ? (
+                <span data-testid="run-ledger-problem">{t(problem.copyKey)}</span>
+              ) : grounding && grounding.documents.length + hidden > 0 ? (
+                <button
+                  type="button"
+                  className="hover:text-foreground relative z-10 inline-flex min-w-0 items-center gap-1 text-left"
+                  aria-expanded={open}
+                  aria-label={t('runs.filesLabel', { when })}
+                  onClick={() => setOpen((value) => !value)}
+                  data-testid="run-ledger-files-toggle"
+                >
+                  <span className="truncate" title={pinned ? t('runs.pinnedTitle', { date: asOfDay }) : undefined}>
+                    {basisLine(t, grounding, asOfDay)}
+                  </span>
+                  <ChevronDown className={cn('size-3.5 shrink-0 transition-transform duration-snap ease-out motion-reduce:transition-none', open && 'rotate-180')} aria-hidden />
+                </button>
+              ) : (
+                grounding && <span className="truncate">{basisLine(t, grounding, asOfDay)}</span>
+              )}
+            </span>
+          )}
         </span>
         {canRepeat && (
           <Button
@@ -358,8 +360,7 @@ function RunRow({
 
 type T = Translator
 
-function basisLine(t: T, grounding: GroundingSnapshotView | null, asOfDay: string): string {
-  if (!grounding) return t('runs.noBasis')
+function basisLine(t: T, grounding: GroundingSnapshotView, asOfDay: string): string {
   const count = grounding.documents.length + (grounding.hiddenDocuments ?? 0)
   const files = count > 0
     ? t('runs.basisLine', { count, date: asOfDay })
