@@ -88,7 +88,7 @@ tasks:
     dir: '{{.FILE_SERVICE}}'
     cmds:
       - >-
-        "{{.ROOT_DIR}}/scripts/side-by-side.sh"
+        "{{.ROOT_DIR}}/ci/side_by_side.sh"
         "cargo test --locked --workspace --lib --bins -- --show-output --skip against_stores"
         "cargo test --locked --workspace
         --test change_marks --test cut_version --test 'passage*'
@@ -180,7 +180,7 @@ tasks:
       FILES_FLOW_S3_ENDPOINT: '{{.FILES_FLOW_S3_ENDPOINT | default "http://127.0.0.1:27833"}}'
     cmds:
       - >-
-        "{{.ROOT_DIR}}/scripts/side-by-side.sh"
+        "{{.ROOT_DIR}}/ci/side_by_side.sh"
         "FILES_INDEX_QDRANT_URL=http://127.0.0.1:27334 cargo test --locked --workspace --test flow {{.CLI_ARGS}}"
         "FILES_INDEX_QDRANT_URL=http://127.0.0.1:27344 cargo test --locked --workspace --test flow_delivery {{.CLI_ARGS}}"
         "FILES_INDEX_QDRANT_URL=http://127.0.0.1:27354 cargo test --locked --workspace --lib against_stores {{.CLI_ARGS}}"

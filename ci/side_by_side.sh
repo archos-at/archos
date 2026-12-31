@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# side-by-side.sh LINE...: runs each line of shell at once, shows what each printed in the order given and fails if one of them did.
+# side_by_side.sh LINE...: runs each line of shell at once, shows what each printed in the order given and fails if one of them did.
 set -euo pipefail
 set -m
 

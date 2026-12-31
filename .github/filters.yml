@@ -424,7 +424,7 @@ files:
   - '.github/actions/setup-task/**'
   - '.github/actions/setup-rust/**'
   - 'ci/beside.sh'
-  - 'scripts/side-by-side.sh'
+  - 'ci/side_by_side.sh'
   - 'scripts/qdrant-test-server.sh'
   - 'scripts/local-stack/files-test-stores.sh'
   - 'scripts/local-stack/processes.sh'
