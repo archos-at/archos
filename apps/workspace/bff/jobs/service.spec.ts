@@ -109,6 +109,7 @@ vi.mock('@/lib/tasks/repository', () => ({
   insertRun: vi.fn(),
   findRunByBackendJobId: vi.fn(),
   ranWhenDelegated: vi.fn(),
+  hasRunInProgress: vi.fn(async () => false),
 }))
 
 vi.mock('@/lib/tasks/basis-access', () => ({
@@ -160,6 +161,7 @@ import {
   updateJob,
 } from './service'
 import { AGENT_RUN_INPUT_MAX_CHARS } from './types'
+import { RUN_REFUSED_BECAUSE } from '@/lib/tasks/run-refusals'
 import { getBudgetStatus } from '@/lib/budgets/service'
 import { buildRequestContextWireHeaders } from '@/lib/request-context'
 
@@ -909,6 +911,21 @@ describe('fireScheduledJob', () => {
     expect(result).toEqual({ fired: false, reason: 'project-deleted' })
     expect(submitJob).not.toHaveBeenCalled()
     expect(vi.mocked(repository.insertRun).mock.calls[0][0]).toMatchObject({ status: 'skipped', error: 'Project is deleted' })
+  })
+
+  it('leaves a turn out, visibly, while the run before it is still in progress', async () => {
+    vi.mocked(repository.hasRunInProgress).mockResolvedValueOnce(true)
+
+    expect(await fireScheduledJob(definitionRow({ trigger: 'schedule', scheduleCron: '0 6 * * *' }))).toEqual({ fired: false, reason: 'previous-running' })
+    expect(submitJob).not.toHaveBeenCalled()
+    expect(repository.insertRun).toHaveBeenCalledWith(expect.objectContaining({ status: 'skipped', error: RUN_REFUSED_BECAUSE.previousRunning }))
+  })
+
+  it('starts a one-off even then: it has no next turn to wait for', async () => {
+    vi.mocked(repository.hasRunInProgress).mockResolvedValue(true)
+
+    expect(await fireScheduledJob(definitionRow({ trigger: 'once' }))).toMatchObject({ fired: true })
+    vi.mocked(repository.hasRunInProgress).mockResolvedValue(false)
   })
 
   it('fires and reports the backend id', async () => {

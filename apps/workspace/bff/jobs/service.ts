@@ -520,7 +520,7 @@ export async function fireScheduledJob(
 ): Promise<{
   fired: boolean
   jobId?: string
-  reason?: 'disabled' | 'feature-disabled' | 'project-closed' | 'project-paused' | 'project-deleted' | 'skipped' | 'error'
+  reason?: 'disabled' | 'feature-disabled' | 'project-closed' | 'project-paused' | 'project-deleted' | 'previous-running' | 'skipped' | 'error'
 }> {
   if (!definition.enabled) {
     return { fired: false, reason: 'disabled' }
@@ -548,6 +548,15 @@ export async function fireScheduledJob(
       conversationId: null,
     })
     return { fired: false, reason: 'feature-disabled' }
+  }
+  if (definition.trigger === 'schedule' && (await repository.hasRunInProgress(definition.id, definition.organizationId))) {
+    await recordRun(definition, 'schedule', 'scheduler', randomUUID(), {
+      status: 'skipped',
+      backendJobId: null,
+      error: RUN_REFUSED_BECAUSE.previousRunning,
+      conversationId: null,
+    })
+    return { fired: false, reason: 'previous-running' }
   }
   const run = await fireJob(definition, 'schedule', 'scheduler')
   if (isActiveTaskRunStatus(run.status)) {

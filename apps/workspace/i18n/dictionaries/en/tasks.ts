@@ -285,6 +285,7 @@ export const tasks = {
       projectClosed: 'The project was closed, so the automation did not run.',
       automationOff: 'Automation was switched off for your office, so the automation did not run.',
       requesterLeft: 'The person who created this automation no longer belongs to the office. Create the automation again so that it runs.',
+      previousRunning: 'The run before it was still in progress, so this one was left out.',
     },
   },
   detail: {

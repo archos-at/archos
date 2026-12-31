@@ -287,6 +287,7 @@ export const tasks: typeof en.tasks = {
       projectClosed: 'Das Projekt war abgeschlossen, deshalb lief die Automatisierung nicht.',
       automationOff: 'Die Automatisierung war für Ihr Büro ausgeschaltet, deshalb lief die Automatisierung nicht.',
       requesterLeft: 'Die Person, die diese Automatisierung angelegt hat, gehört nicht mehr zum Büro. Legen Sie die Automatisierung neu an, damit sie wieder läuft.',
+      previousRunning: 'Der Lauf davor war noch nicht fertig, deshalb ist dieser ausgefallen.',
     },
   },
   detail: {
