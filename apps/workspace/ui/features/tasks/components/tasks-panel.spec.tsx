@@ -314,6 +314,22 @@ describe('the views', () => {
     expect(screen.getByTestId('task-board-toggle')).toHaveAttribute('aria-checked', 'false')
   })
 
+  test('a list asked for before a switch was pressed does not switch it back', async () => {
+    vi.spyOn(await import('@/adapters/api/jobs-client'), 'updateJob').mockImplementation(async () => jobFixture({ enabled: false }))
+    renderPanel()
+    await settle()
+    let answer = (_jobs: Job[]) => {}
+    vi.mocked((await import('@/adapters/api/jobs-client')).listJobs).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    fireEvent(window, new Event('focus'))
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('task-board-toggle'))
+    })
+    jobs = [jobFixture({ enabled: false })]
+    await act(async () => answer([jobFixture({ enabled: true })]))
+    await settle()
+    expect(screen.getByTestId('task-board-toggle')).toHaveAttribute('aria-checked', 'false')
+  })
+
   test('someone who edits but may not schedule starts what is on demand and leaves schedules alone', async () => {
     jobs = [jobFixture({ id: 'job-1' }), jobFixture({ id: 'job-2', scheduleCron: null })]
     renderPanel({ canManageJobs: false, canEdit: true })
