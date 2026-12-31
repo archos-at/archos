@@ -205,7 +205,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                       : undefined
 
                     const settled =
-                      controller.revealingId === message.id ? undefined : settledAnswer(message, controller.activeProjectId)
+                      controller.revealingId === message.id ? undefined : settledAnswer(message, controller.activeProjectId, { inRun: controller.currentConversation?.startedByAgent })
 
                     const isAnchorTarget = message.id === controller.anchorId
 

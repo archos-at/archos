@@ -1,0 +1,17 @@
+---
+# area: tasks
+# date: 2026-12-31
+improvements:
+  - >
+    An automation's page shows within seconds that a run has started and when it is done.
+  - >
+    On the phone, the menu of a run's chat leads to all runs of its automation.
+fixes:
+  - >
+    The chat of a stopped run shows how long the run took. The time no longer keeps counting.
+  - >
+    A stopped run is called "Stopped" on the automation's page and in its chat.
+  - >
+    Right after an automation is set up in a chat, ARCHOS no longer offers to set one up.
+  - >
+    While the chat of a run is open, the sidebar no longer marks "New chat" as the open page.

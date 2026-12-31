@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import { SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
@@ -321,6 +321,27 @@ describe('a run the schedule recorded without reading anything', () => {
     fireEvent.click(toggles[19])
     expect(screen.getByTestId('run-ledger-change')).not.toHaveTextContent('first run')
   })
+})
+
+test('a run that just started shows its next state within seconds, an old one is asked for less often', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    const stateAfter = async (ageMs: number, waitMs: number) => {
+      const started = run({ status: 'queued', createdAt: new Date(Date.now() - ageMs).toISOString() })
+      await renderPage([started])
+      listJobRuns.mockResolvedValue(runPage([{ ...started, status: 'running' }]))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(waitMs)
+      })
+      const state = screen.getByTestId('run-ledger-row').getAttribute('data-status')
+      cleanup()
+      return state
+    }
+    expect(await stateAfter(1_000, 3_000)).toBe('running')
+    expect(await stateAfter(300_000, 3_000)).toBe('queued')
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 test('one failed poll does not end the polling of an active run', async () => {

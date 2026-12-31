@@ -12,7 +12,7 @@ export const runs = {
     waiting: 'Waiting for you',
     done: 'Done',
     failed: 'Failed',
-    cancelled: 'Cancelled',
+    cancelled: 'Stopped',
     interrupted: 'Interrupted',
   },
   line: {
@@ -20,7 +20,7 @@ export const runs = {
     doneFiled: 'report filed in Project › Reports',
     doneInline: 'the report is here in the thread',
     failed: 'Failed: {reason}',
-    cancelled: 'stopped at your request',
+    cancelled: 'ended on request',
     interrupted: 'report written from what was there',
   },
   completedBefore: 'Done so far: {phases}',
