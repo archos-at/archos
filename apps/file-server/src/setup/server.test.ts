@@ -516,6 +516,18 @@ describe('how it is doing, on the page of a connected server', () => {
     expect(page).toContain('kann „Archiv“ nicht öffnen')
   })
 
+  test('a running program that is shut out of a network folder is given another account', async () => {
+    const { dataFolder } = await connectedBefore({ folders: [{ name: 'Projekte', saves: false, problem: 'unreachable' }] })
+    const folders = [{ name: 'Projekte', path: '\\\\NAS\\Projekte\\', saves: false }]
+    expect((await (await opened({ platform: 'win32', dataFolder })).get('doing')).page).not.toContain('href="/account"')
+    writeConfig(dataFolder, { ...readConfig(dataFolder), folders })
+    const { keeper, get, post } = await opened({ platform: 'win32', dataFolder })
+    expect((await get('doing')).page).toContain('href="/account"')
+    expect((await get('account')).page).toContain('href="/"')
+    expect(await post('account', { do: 'next', name: 'BUERO\\dateien', password: 'x' })).toMatchObject({ status: 303, location: '/' })
+    expect(keeper.install).toHaveBeenCalledExactlyOnceWith({ name: 'BUERO\\dateien', password: 'x' })
+  })
+
   test('what left the server stands apart from what was only looked up, newest first, and a name cannot pose as a line', async () => {
     const { dataFolder, get } = await connectedBefore({})
     expect((await get('looked')).page).toContain('Noch keine Datei und kein Text.')

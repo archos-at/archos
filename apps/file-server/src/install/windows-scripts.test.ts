@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
+import { DRIVES_SCRIPT } from '../config/mapped-drives.ts'
 import { powershellCall } from '../config/windows-system.ts'
 import { PERSONAL_PROXY } from '../link/system-proxy.ts'
 import { SHARES_SCRIPT } from '../setup/disks.ts'
@@ -38,6 +39,15 @@ function Get-Item([string] $LiteralPath) {
 }
 `
 
+const DRIVES = String.raw`
+function Test-Path([string] $LiteralPath) { [bool] $env:FS_SOME }
+function Get-ChildItem([string] $LiteralPath) {
+  foreach ($one in @('z', '\\NAS\Büro Pläne'), @('Y', '')) {
+    [pscustomobject] @{ PSChildName = $one[0]; Address = $one[1] } | Add-Member ScriptMethod GetValue { param($name) $this.Address } -PassThru
+  }
+}
+`
+
 const TASKS = String.raw`
 function Note([string] $what) { Add-Content -LiteralPath $env:FS_NOTED $what }
 function Get-ScheduledTask { [pscustomobject] @{ Principal = [pscustomobject] @{ LogonType = 'ServiceAccount'; UserId = 'S-1-5-18' } } }
@@ -49,7 +59,7 @@ function Get-CimInstance { }
 `
 
 describe.runIf(hasPowershell)('the scripts for Windows', () => {
-  test.each(Object.entries({ ...WINDOWS_SCRIPTS, shares: SHARES_SCRIPT, proxy: PERSONAL_PROXY }))('PowerShell understands %s', (_, script) => {
+  test.each(Object.entries({ ...WINDOWS_SCRIPTS, shares: SHARES_SCRIPT, drives: DRIVES_SCRIPT, proxy: PERSONAL_PROXY }))('PowerShell understands %s', (_, script) => {
     expect(ran(PARSE, { FS_SCRIPT: script })).toBe('')
   })
 
@@ -59,6 +69,11 @@ describe.runIf(hasPowershell)('the scripts for Windows', () => {
       { name: 'Büro Pläne', path: 'E:\\Größen 1:50' },
     ])
     expect(JSON.parse(ran(REGISTRY + SHARES_SCRIPT, { FS_SHARES: 'x' }))).toEqual([])
+  })
+
+  test('the network drives of a person come with their addresses, and none are an empty list', () => {
+    expect(JSON.parse(ran(DRIVES + DRIVES_SCRIPT, { FS_DRIVES: 'x', FS_SOME: 'yes' }))).toEqual([{ letter: 'Z:', address: '\\\\NAS\\Büro Pläne' }])
+    expect(JSON.parse(ran(DRIVES + DRIVES_SCRIPT, { FS_DRIVES: 'x' }))).toEqual([])
   })
 
   test('a program that was running runs on when its new account is refused', () => {

@@ -469,8 +469,13 @@ function create({ scope, written, from }: { scope: Scope; written: string; from:
   }
 }
 
+export interface State {
+  unreachable: boolean
+  emptyAt: string | null
+}
+
 /** Whether each shared folder can be read now, and where an empty one really lies: the texts read there before tell an empty folder from a missing disk. */
-function state({ shared }: { shared: Scope['shared'] }): { unreachable: boolean; emptyAt: string | null } {
+function state({ shared }: { shared: Scope['shared'] }): State {
   try {
     const root = rootOf(shared)
     return { unreachable: false, emptyAt: inDirectory(root, readDirectoryInPlace).length === 0 ? root : null }

@@ -1,8 +1,10 @@
 import { availableParallelism } from 'node:os'
+import { dirname } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { deviceOf } from '../folders/device.ts'
 import type { SharedFolder } from '../server.ts'
 import { HelperDied, HelperPool, HelperSilent } from '../helpers/pool.ts'
-import { type Located, type Scanned, unpackDates, unpackLocated } from '../tools/look.ts'
+import { type Located, type Scanned, type State, unpackDates, unpackLocated } from '../tools/look.ts'
 import { type Extraction, PATIENCE_MS } from './extract.ts'
 import type { ReadText, StoredText, Texts } from './store.ts'
 
@@ -12,6 +14,8 @@ const AT_ONCE = Math.max(1, Math.min(4, availableParallelism() - 1))
 const REST_MS = 10 * 60_000
 const REST_PER_SCAN = 40
 const STEP_ASIDE_MS = 500
+const AWAY_REST_MS = 60_000
+const ANSWERS_MS = 5_000
 const TRY_SILENT_AGAIN_MS = 24 * 60 * 60_000
 const unreadable = (againAt: number | null): ReadText => ({ state: 'unreadable', pages: 0, gaps: [], againAt, original: null, key: null })
 
@@ -23,6 +27,7 @@ export interface Counts {
 }
 
 interface Waiting {
+  path: string
   packed: readonly Uint8Array[]
   counts: Counts
 }
@@ -120,14 +125,15 @@ export class TextReader {
     let begun = false
     const task: Extraction = { real, identity, kind }
     const done = pool
-      .run<ReadText>('extract', task, { silentMs: EXTRACTION_MS, signal: unwanted.signal, group: String(identity.dev), onBegin: () => (begun = true) })
+      .run<ReadText | null>('extract', task, { silentMs: EXTRACTION_MS, signal: unwanted.signal, group: String(identity.dev), onBegin: () => (begun = true) })
       .catch((error: unknown) => {
         // Its reader died of it: it would again. One that never came to an end may have waited for a disk.
         if (error instanceof HelperDied) return unreadable(null)
-        if (error instanceof HelperSilent) return unreadable(Date.now() + TRY_SILENT_AGAIN_MS)
+        if (error instanceof HelperSilent) return this.#answers(dirname(real)).then((answers) => (answers ? unreadable(Date.now() + TRY_SILENT_AGAIN_MS) : null))
         throw error
       })
       .then((text) => {
+        if (!text) return null
         this.#texts.put(file, text)
         return this.#texts.find(file)
       })
@@ -151,6 +157,16 @@ export class TextReader {
     return reading
   }
 
+  /** Whether the disk or the share a folder lies on answers now. */
+  async #answers(path: string): Promise<boolean> {
+    try {
+      const { unreachable } = await this.#look.run<State>('state', { shared: { name: path, path } }, { silentMs: ANSWERS_MS, group: deviceOf({ name: path, path }) })
+      return !unreachable
+    } catch {
+      return false
+    }
+  }
+
   async #readAhead(): Promise<void> {
     const { signal } = this.#stop
     while (!signal.aborted) {
@@ -158,39 +174,46 @@ export class TextReader {
       const found: Waiting[] = []
       for (const folder of this.#folders) found.push(await this.#lookThrough(folder, signal))
       const lookAgainAt = Date.now() + Math.max(REST_MS, (Date.now() - began) * REST_PER_SCAN)
-      for (const waiting of found) await this.#readWaiting(waiting, lookAgainAt, signal)
-      await sleep(Math.max(0, lookAgainAt - Date.now()), undefined, { signal, ref: false })
+      let away = false
+      for (const waiting of found) away = !(await this.#readWaiting(waiting, lookAgainAt, signal)) || away
+      const restsUntil = away ? Math.min(lookAgainAt, Date.now() + AWAY_REST_MS) : lookAgainAt
+      await sleep(Math.max(0, restsUntil - Date.now()), undefined, { signal, ref: false })
     }
   }
 
   async #lookThrough({ name, path }: SharedFolder, signal: AbortSignal): Promise<Waiting> {
     try {
-      const { missing, gone, dates, root, ...counts } = await this.#look.run<Scanned>('scan', { shared: { name, path, hidden: this.#hidden }, texts: this.#texts.file }, { silentMs: WALK_SILENT_MS, signal, group: name })
+      const { missing, gone, dates, root, ...counts } = await this.#look.run<Scanned>('scan', { shared: { name, path, hidden: this.#hidden }, texts: this.#texts.file }, { silentMs: WALK_SILENT_MS, signal, group: deviceOf({ name, path }) })
       this.#texts.forget(gone)
       this.#texts.date(root, unpackDates(dates))
       this.#counts.set(name, counts)
-      return { packed: missing, counts }
+      return { path, packed: missing, counts }
     } catch (error) {
       if (!signal.aborted) this.#log(`“${name}” could not be looked through: ${(error as Error).message}`)
       const counts = this.#counts.get(name) ?? { files: 0, read: 0, withoutText: 0, waiting: 0 }
       this.#counts.set(name, counts)
-      return { packed: [], counts }
+      return { path, packed: [], counts }
     }
   }
 
-  async #readWaiting({ packed, counts }: Waiting, until: number, signal: AbortSignal): Promise<void> {
+  /** False when the folder went away before all of it was read. */
+  async #readWaiting({ path, packed, counts }: Waiting, until: number, signal: AbortSignal): Promise<boolean> {
     for (const files of packed) {
       for (const file of unpackLocated(files)) {
-        if (Date.now() >= until) return
+        if (Date.now() >= until) return true
         while (this.#asked.busy > 0) await sleep(STEP_ASIDE_MS, undefined, { signal })
         signal.throwIfAborted()
         const text = this.#texts.find(file)
         const read = text && text.againAt === null ? text : await this.#ask(file, this.#ahead, signal)
-        if (!read) continue
+        if (!read) {
+          if (await this.#answers(path)) continue
+          return false
+        }
         counts.waiting -= 1
         if (read.state === 'text' || read.state === 'empty') counts.read += 1
         else counts.withoutText += 1
       }
     }
+    return true
   }
 }

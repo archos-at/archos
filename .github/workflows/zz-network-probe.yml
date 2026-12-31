@@ -4,7 +4,7 @@ on:
     branches: [claude/project-thread-tol2n1]
     paths: [.github/workflows/zz-network-probe.yml, apps/file-server/tests/probe/nas.ts, apps/file-server/tests/probe/probe.ts, 'apps/file-server/src/**']
 permissions: { contents: read }
-concurrency: { group: zz-nas, cancel-in-progress: true }
+concurrency: { group: zz-nas-${{ github.sha }}, cancel-in-progress: true }
 env: { NODE_VERSION: "24.24.0" }
 jobs:
   build:

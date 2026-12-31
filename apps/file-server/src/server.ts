@@ -1,12 +1,13 @@
 import { z } from 'zod'
 import { isHelper } from './helpers/role.ts'
+import { deviceOf } from './folders/device.ts'
 import { HelperDied, HelperPool, HelperSilent } from './helpers/pool.ts'
 import { segmentsOf } from './folders/names.ts'
 import type { Scope } from './folders/resolve.ts'
 import { TextReader } from './text/reader.ts'
 import { Texts } from './text/store.ts'
 import { ToolError } from './tools/errors.ts'
-import type { LocatedOrNot, Searched } from './tools/look.ts'
+import type { LocatedOrNot, Searched, State } from './tools/look.ts'
 import { readFiles } from './tools/read.ts'
 import { clearDrafts, emptyIncoming, saveFile } from './tools/save.ts'
 import { type Input, inputSchemas, type Output, type ToolName } from './tools/schemas.ts'
@@ -55,6 +56,8 @@ export interface FileServer {
   callTool(name: ToolName | (string & {}), args: unknown, options?: CallOptions): Promise<Record<string, unknown>>
   /** As they were found last. Asking has them looked at again, and never waits for a disk. */
   folders(): Promise<FolderState[]>
+  /** The same without having them looked at again. */
+  foldersAsFound(): FolderState[]
   reading(): ReadingState | null
   serveStdio(): Promise<void>
   stop(): Promise<void>
@@ -108,7 +111,7 @@ class Running implements FileServer {
       switch (name) {
         case 'list':
         case 'glob':
-          return await this.#look.run<Record<string, unknown>>(name, { scope, input: parsed.data, texts: this.#texts.file }, { signal, silentMs: name === 'glob' ? MATCHING_SILENT_MS : WALK_SILENT_MS, group: scope.shared.name })
+          return await this.#look.run<Record<string, unknown>>(name, { scope, input: parsed.data, texts: this.#texts.file }, { signal, silentMs: name === 'glob' ? MATCHING_SILENT_MS : WALK_SILENT_MS, group: deviceOf(scope.shared) })
         case 'grep':
           return await this.#grep(scope, parsed.data as Input<'grep'>, ends, signal)
         case 'read':
@@ -126,10 +129,13 @@ class Running implements FileServer {
   }
 
   async folders(): Promise<FolderState[]> {
-    return this.#options.folders.map((shared) => {
-      if (!this.#asking.has(shared.name)) void this.#askState(shared)
-      return { name: shared.name, saves: shared.saves, problem: this.#unreachable.has(shared.name) ? 'unreachable' : null }
-    })
+    const found = this.foldersAsFound()
+    for (const shared of this.#options.folders) if (!this.#asking.has(shared.name)) void this.#askState(shared)
+    return found
+  }
+
+  foldersAsFound(): FolderState[] {
+    return this.#options.folders.map(({ name, saves }) => ({ name, saves, problem: this.#unreachable.has(name) ? 'unreachable' : null }))
   }
 
   reading(): ReadingState | null {
@@ -162,7 +168,7 @@ class Running implements FileServer {
     let slowest = 0
     const search = async (): Promise<Searched> => {
       const began = Date.now()
-      const searched = await this.#look.run<Searched>('grep', { scope, input, texts: this.#texts.file }, { signal, silentMs, group: scope.shared.name })
+      const searched = await this.#look.run<Searched>('grep', { scope, input, texts: this.#texts.file }, { signal, silentMs, group: deviceOf(scope.shared) })
       slowest = Math.max(slowest, Date.now() - began)
       return searched
     }
@@ -189,7 +195,7 @@ class Running implements FileServer {
   }
 
   async #read(scope: Scope, input: Input<'read'>, ends: number, signal: AbortSignal): Promise<Output<'read'>> {
-    const places = await this.#look.run<LocatedOrNot[]>('locate', { scope, paths: input.paths, anyKind: false }, { signal, silentMs: WALK_SILENT_MS, group: scope.shared.name })
+    const places = await this.#look.run<LocatedOrNot[]>('locate', { scope, paths: input.paths, anyKind: false }, { signal, silentMs: WALK_SILENT_MS, group: deviceOf(scope.shared) })
     const reading = until(ends - 1000, signal)
     try {
       return await readFiles(places, input, this.#texts, this.#reader, reading.signal)
@@ -200,7 +206,7 @@ class Running implements FileServer {
 
   async #send(scope: Scope, input: Input<'send'>, transfer: Transfer | undefined, signal: AbortSignal): Promise<Output<'send'>> {
     if (!transfer) throw new ToolError('invalid', 'Files are only sent over the link to the workspace.')
-    const [place] = await this.#look.run<[LocatedOrNot]>('locate', { scope, paths: [input.path], anyKind: true }, { signal, silentMs: WALK_SILENT_MS, group: scope.shared.name })
+    const [place] = await this.#look.run<[LocatedOrNot]>('locate', { scope, paths: [input.path], anyKind: true }, { signal, silentMs: WALK_SILENT_MS, group: deviceOf(scope.shared) })
     return sendFile(place, input, transfer, signal)
   }
 
@@ -222,7 +228,7 @@ class Running implements FileServer {
   async #askState({ name, path }: SharedFolder): Promise<void> {
     this.#asking.add(name)
     try {
-      const { unreachable, emptyAt } = await this.#look.run<{ unreachable: boolean; emptyAt: string | null }>('state', { shared: { name, path } }, { silentMs: STATE_SILENT_MS, first: true, group: name })
+      const { unreachable, emptyAt } = await this.#look.run<State>('state', { shared: { name, path } }, { silentMs: STATE_SILENT_MS, first: true, group: deviceOf({ name, path }) })
       if (unreachable || (emptyAt !== null && this.#texts.knows(emptyAt))) this.#unreachable.add(name)
       else this.#unreachable.delete(name)
     } catch (error) {

@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomBytes } from 'node:crypto'
@@ -36,11 +36,18 @@ console.log(`made ${FILES + 20000} files in ${(Date.now() - began) / 1000} s; de
 const places = PLACES('machine')
 const programIn = (folder: string): string => { const at = path.resolve(folder); const p = path.join(at, fs.readdirSync(at).find((name) => name.startsWith(`file-server-${onWindows ? 'windows' : 'macos'}-${process.arch}`))!); fs.chmodSync(p, 0o755); return p }
 const old = programIn('dist/old'), now = programIn('dist/new')
-const run = (program: string, args: string[], quietly = false) => {
+const outputOf = (program: string, args: string[], env = {}): Promise<{ status: number | null; said: string }> => new Promise((done) => {
+  const child = spawn(program, args, { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+  const patience = setTimeout(() => child.kill(), 180_000)
+  let said = ''
+  for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', (part: string) => (said += part))
+  child.once('exit', (status) => { clearTimeout(patience); setTimeout(() => done({ status, said }), 200) })
+})
+const run = async (program: string, args: string[], env = {}): Promise<void> => {
   const from = Date.now()
-  const { status, stdout, stderr } = spawnSync(program, args, { encoding: 'utf8', timeout: 180_000 })
-  if (!quietly) console.log(`> ${args.join(' ')}\n[${status}] ${stdout}${stderr} (${Date.now() - from} ms)`)
-  return stdout
+  const { status, said } = await outputOf(program, args, env)
+  console.log(`> ${args.join(' ')}
+[${status}] ${said} (${Date.now() - from} ms)`)
 }
 const workspace = await new FakeWorkspace().start()
 const ask = async (name: string, args: Record<string, unknown>): Promise<void> => {
@@ -60,15 +67,15 @@ const questions = async (): Promise<void> => {
   await ask('grep', { folder: 'Projekte/2099_999 Chaos & Söhne', pattern: 'Tiefenwort' })
 }
 console.log('===== the old program')
-run(old, ['connect', '--code', GOOD_CODE, '--folder', `Projekte=${root}`, '--hide', '99_Intern', '--workspace', workspace.url])
-run(old, ['install'])
+await run(old, ['connect', '--code', GOOD_CODE, '--folder', `Projekte=${root}`, '--hide', '99_Intern', '--workspace', workspace.url])
+await run(old, ['install'])
 await sleep(25_000)
-console.log('version', workspace.syncs.at(-1)?.version, workspace.token.slice(0, 4)); run(places.program, ['status'])
+console.log('version', workspace.syncs.at(-1)?.version, workspace.token.slice(0, 4)); await run(places.program, ['status'])
 await questions()
 console.log('===== the new one over it, as the installer does it')
 const token = workspace.token
-run(now, ['status', '--json'])
-run(now, ['install'])
+await run(now, ['status', '--json'])
+await run(now, ['install'])
 began = Date.now()
 await sleep(15_000)
 console.log('version', workspace.syncs.at(-1)?.version, 'connects', workspace.connects.length, 'token kept', token === workspace.token)
@@ -84,8 +91,8 @@ for (let i = 0; i < 90; i += 1) {
 await questions()
 await ask('grep', { folder: 'Projekte', pattern: 'T04' })
 await ask('grep', { folder: 'Projekte', pattern: '0000123\\d', mode: 'regex' })
-run(places.program, ['status'])
+await run(places.program, ['status'])
 for (const file of ['service.log', 'file-server.log']) try { console.log(fs.readFileSync(path.join(places.dataFolder, 'log', file), 'utf8').slice(-2500)) } catch {}
-run(places.program, ['uninstall', '--yes']); await sleep(8000)
+await run(places.program, ['uninstall', '--yes']); await sleep(8000)
 console.log('left', traces(places, 'machine'), 'files still there', fs.readdirSync(root).length)
 process.exit(0)

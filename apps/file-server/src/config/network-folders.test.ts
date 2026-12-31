@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { asWindows } from '../../tests/windows.ts'
 import { isShare, withFolder, withUnopenedShare } from './config.ts'
+import { withoutUnseenLetter } from './mapped-drives.ts'
 import { wordsFor } from './problem-words.ts'
 import { Problem } from './problem.ts'
 
@@ -39,5 +40,13 @@ describe('a folder that lies in the network', () => {
     expect(problem).toMatchObject({ kind: 'drive_missing', details: { drive: 'Z:' } })
     expect(wordsFor(problem, 'de').hint).toContain(' \\\\Server\\Freigabe.')
     expect(wordsFor(problem, 'en').hint).toContain(' \\\\Server\\Share.')
+  })
+
+  test('is found by the letter of the person who set the program up', () => {
+    asWindows()
+    const drives = () => [{ letter: 'Z:', address: '\\\\NAS\\Büro Pläne' }]
+    expect(withoutUnseenLetter('z:\\2024', drives)).toBe('\\\\NAS\\Büro Pläne\\2024')
+    expect(withoutUnseenLetter('Z:', drives)).toMatch(/^\\\\NAS\\Büro Pläne\\?$/)
+    for (const other of ['Y:\\2024', '\\\\NAS\\Projekte', 'Zeichnungen']) expect(withoutUnseenLetter(other, drives)).toBe(other)
   })
 })

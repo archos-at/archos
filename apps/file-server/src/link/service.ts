@@ -96,15 +96,14 @@ async function oneLink(options: ServiceOptions, config: Config, { log, signal, r
   const record = openLines(recordPath(dataFolder))
   const server = options.startServer({ folders: config.folders, hidden: config.hidden, dataFolder, log: (line) => log('server', { line: withoutNames(line) }) })
   try {
-    let folders = await server.folders()
-    show(() => ({ folders, reading: server.reading(), update: options.updateNews?.() }))
+    show(() => ({ folders: server.foldersAsFound(), reading: server.reading(), update: options.updateNews?.() }))
     log('link.started', { host: new URL(origin).host, folders: config.folders.length })
     await keepLinked({
       workspace: new Workspace(network, origin, token),
       server: {
         callTool: server.callTool.bind(server),
         reading: server.reading.bind(server),
-        folders: async () => (folders = await server.folders()),
+        folders: server.folders.bind(server),
       },
       version: PROGRAM_VERSION,
       update: () => updateWithoutPaths(options.updateNews?.()),
@@ -129,11 +128,12 @@ function reporter(dataFolder: string, live: () => Live, signal: AbortSignal): (t
   let told: Told | null = null
   let since = new Date().toISOString()
   let lastContactAt = readStatus(dataFolder)?.lastContactAt ?? null
-  let shown = { at: 0, waiting: undefined as number | undefined }
+  let shown = { at: 0, found: '' }
+  const found = ({ folders, reading }: Live) => JSON.stringify([reading?.waiting, folders.map(({ problem }) => problem)])
   const write = () => {
     if (!told) return
     const { folders, reading, update } = live()
-    shown = { at: Date.now(), waiting: reading?.waiting }
+    shown = { at: Date.now(), found: found({ folders, reading }) }
     const status: Status = { ...told, since, at: new Date().toISOString(), pid: process.pid, version: PROGRAM_VERSION, lastContactAt, folders, reading, update }
     try {
       writeStatus(dataFolder, status)
@@ -142,7 +142,7 @@ function reporter(dataFolder: string, live: () => Live, signal: AbortSignal): (t
     }
   }
   const timer = setInterval(() => {
-    if (Date.now() - shown.at >= SIGN_OF_LIFE_MS || live().reading?.waiting !== shown.waiting) write()
+    if (Date.now() - shown.at >= SIGN_OF_LIFE_MS || found(live()) !== shown.found) write()
   }, PROGRESS_MS)
   signal.addEventListener('abort', () => clearInterval(timer), { once: true })
   return (next) => {

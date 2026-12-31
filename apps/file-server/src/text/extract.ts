@@ -1,3 +1,4 @@
+import { stat } from 'node:fs/promises'
 import { type Identity, openProven } from '../folders/anchored.ts'
 import { decodeText, Locked, type Pages, type Source, sourceOf, Unreadable, whole } from './binary.ts'
 import { CompoundFile, isCompoundFile } from './compound-file.ts'
@@ -93,7 +94,10 @@ export interface Extraction {
   kind: ExtractorName
 }
 
-export async function extract({ real, identity, kind }: Extraction): Promise<ReadText> {
+const isThere = (real: string): Promise<boolean> => stat(real).then(() => true, () => false)
+
+/** Null when the file cannot even be seen any more: its disk or its share is away, which says nothing about the file. */
+export async function extract({ real, identity, kind }: Extraction): Promise<ReadText | null> {
   const until = Date.now() + PATIENCE_MS
   let characters = 0
   const enough = (text: string): boolean => {
@@ -112,6 +116,7 @@ export async function extract({ real, identity, kind }: Extraction): Promise<Rea
     }
   } catch (error) {
     if (error instanceof Locked) return without('locked')
+    if (!(await isThere(real))) return null
     const { code } = error as NodeJS.ErrnoException
     if (code === 'ECHANGED') return without('unreadable', 0, Date.now() + CHANGED_MS)
     return without('unreadable', 0, code !== undefined && PASSING.has(code) ? Date.now() + TRY_AGAIN_MS : null)
