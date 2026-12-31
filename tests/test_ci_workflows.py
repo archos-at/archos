@@ -894,8 +894,19 @@ def test_the_pr_workflow_starts_on_pull_request_with_no_third_party_action():
             assert step.get("uses", "actions/").startswith("actions/"), step["uses"]
 
 
+def pr_text_check(name: str) -> str:
+    return next(step["run"] for step in load("pr.yml")["jobs"]["text"]["steps"] if step["name"] == name)
+
+
+def test_one_failed_text_check_hides_no_other_and_labels_fail_nothing():
+    first, *others = load("pr.yml")["jobs"]["text"]["steps"]
+    assert "if" not in first
+    assert {step["if"] for step in others} == {"${{ !cancelled() }}"}
+    assert [step["name"] for step in others if step.get("continue-on-error")] == ["Labels by path"]
+
+
 def test_the_pr_title_must_be_a_conventional_commit():
-    code = load("pr.yml")["jobs"]["title"]["steps"][0]["run"]
+    code = pr_text_check("Title is a Conventional Commit")
 
     def verdict(title: str) -> bool:
         import os
@@ -914,7 +925,7 @@ def test_the_pr_title_must_be_a_conventional_commit():
 
 
 def test_no_pull_request_can_skip_ci_on_its_merge_commit():
-    code = load("pr.yml")["jobs"]["skip-markers"]["steps"][0]["run"]
+    code = pr_text_check("Title and body carry no skip marker")
 
     def verdict(title: str, body: str) -> bool:
         import os
@@ -1008,12 +1019,12 @@ def test_both_frontend_builds_start_from_turbopack_cache_and_only_a_push_writes_
 
 
 def test_the_local_stack_job_opens_the_pages_with_both_sets_of_flags_on_the_real_file_service():
+    assert [half["flags"] for half in JOBS["chat-path"]["strategy"]["matrix"]["include"]] == ["usual", "all"]
     assert JOBS["chat-path"]["env"]["LOCAL_STACK_FILES"] == "real"
-    assert "task local:check" in [step.get("run") for step in JOBS["chat-path"]["steps"]]
+    assert "task local:check -- ${{ matrix.flags }}" in [step.get("run") for step in JOBS["chat-path"]["steps"]]
 
 
-def test_the_app_is_built_once_and_a_cancelled_run_does_not_wait_for_that_build():
-    assert "strategy" not in JOBS["chat-path"]
+def test_a_cancelled_local_stack_job_does_not_wait_for_the_build_it_started():
     stop = next(step for step in JOBS["chat-path"]["steps"] if step.get("run") == "task local:down")
     assert stop["if"] == "${{ !cancelled() }}"
 

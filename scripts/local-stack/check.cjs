@@ -21,7 +21,6 @@ const QUIET_MS = 400
 const SETTLE_MS = 10_000
 const STEP_MS = 30_000
 const READ_MS = 60_000
-const SESSION_MS = 5 * 60_000
 const BROKEN_PAGE = /^\[(route|global) error\]/
 const FIXED_ANSWER = 'The local stand-in model answers'
 const PHRASE = 'Stiegenhauswand REI 90'
@@ -132,12 +131,12 @@ async function settled(page) {
   }
 }
 
-async function openInItsOwnTab(context, route, flags) {
+async function openInItsOwnTab(context, route) {
   const page = await context.newPage()
   let broken = false
   const report = (problem) => {
     broken = true
-    problems.push(`${route} with ${flags} flags: ${problem}`)
+    problems.push(`${route}: ${problem}`)
   }
   watch(page, report)
   try {
@@ -156,15 +155,15 @@ async function openInItsOwnTab(context, route, flags) {
   }
 }
 
-async function walk(context, projectId, flags) {
+async function walk(context, projectId, everyPageExists = false) {
   const waiting = pagesThatNeedOnlyAProject(projectId)
   const seen = { open: [], 'not found': [], broken: [] }
   await Promise.all(
     Array.from({ length: TABS }, async () => {
-      for (let route = waiting.shift(); route; route = waiting.shift()) seen[await openInItsOwnTab(context, route, flags)].push(route.replace(projectId, '[id]'))
+      for (let route = waiting.shift(); route; route = waiting.shift()) seen[await openInItsOwnTab(context, route)].push(route.replace(projectId, '[id]'))
     })
   )
-  if (flags === 'all') problems.push(...seen['not found'].map((route) => `${route}: not found with every flag on`))
+  if (everyPageExists) problems.push(...seen['not found'].map((route) => `${route}: not found with every flag on`))
   return Object.entries(seen).map(([state, routes]) => `${routes.length} ${state}${state !== 'open' && routes.length > 0 ? ` (${routes.sort().join(', ')})` : ''}`).join(', ')
 }
 
@@ -191,7 +190,8 @@ async function captureWhatIsOnTheScreen(browser) {
   }
 }
 
-async function theUsualOfficeWorks(browser, usual) {
+async function theUsualOfficeWorks(browser) {
+  const usual = await signIn(browser)
   step('a person signs in by picking a name')
   const name = `Check ${new Date().toISOString()}`
   const { id } = await call(usual, 'POST', '/api/projects', { data: { name, setup: 'self' } })
@@ -199,31 +199,18 @@ async function theUsualOfficeWorks(browser, usual) {
   await call(usual, 'DELETE', `/api/projects/${id}`, { data: { confirmName: name } })
   if (standInModel) await chatIsAnswered(usual)
   else step('not checked: the text of an answer, since a real model writes it')
-}
-
-async function pagesOfTheUsualOffice(browser) {
-  const usual = await signIn(browser)
-  const renewed = Date.now() + SESSION_MS
-  await theUsualOfficeWorks(browser, usual)
-  return async () => {
-    step(`pages with the flags every office has: ${await walk(usual, sampleProject, 'the usual')}`)
-    if (Date.now() > renewed) problems.push(`the walk with the usual flags outlasted its session of ${SESSION_MS / 1000} s, and a renewed one has the flags of the other walk`)
-  }
-}
-
-async function pagesWithEveryFlag(browser) {
-  const everything = await signIn(browser, 'all')
-  return async () => step(`pages with every flag on: ${await walk(everything, sampleProject, 'all')}`)
+  step(`pages with the flags every office has: ${await walk(usual, sampleProject)}`)
 }
 
 async function main() {
   const { chromium } = require('./playwright.cjs')
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {})
   try {
-    const walks = []
-    if (onlyFlags !== 'all') walks.push(await pagesOfTheUsualOffice(browser))
-    if (onlyFlags !== 'usual') walks.push(await pagesWithEveryFlag(browser))
-    await Promise.all(walks.map((walkThem) => walkThem()))
+    if (onlyFlags !== 'all') await theUsualOfficeWorks(browser)
+    if (onlyFlags !== 'usual') {
+      const everything = await signIn(browser, 'all')
+      step(`pages with every flag on: ${await walk(everything, sampleProject, true)}`)
+    }
   } catch (error) {
     await captureWhatIsOnTheScreen(browser)
     throw error
