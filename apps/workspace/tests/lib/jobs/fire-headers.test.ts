@@ -30,7 +30,7 @@ import fixture from '../../fixtures/job_fire_headers.json'
 import { submitJob, type JobSubmitPayload } from '@/lib/jobs/backend-client'
 import { submitBackgroundRun, type BackgroundRunSubmission } from '@/lib/jobs/background-run'
 import type { RunContext } from '@/lib/jobs/run-context'
-import { submitAgentRun } from '@/lib/jobs/service'
+import { submitAgentRun } from '@/lib/jobs/submit-agent-run'
 import {
   buildRequestContextWireHeaders,
   type RequestContextInput,

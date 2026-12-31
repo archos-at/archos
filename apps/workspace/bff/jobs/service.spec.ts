@@ -160,9 +160,9 @@ import {
   fireScheduledJob,
   listJobs,
   runJobNow,
-  submitAgentRun,
   updateJob,
 } from './service'
+import { submitAgentRun } from './submit-agent-run'
 import { AGENT_RUN_INPUT_MAX_CHARS } from './types'
 import { RUN_REFUSED_BECAUSE } from '@/lib/tasks/run-refusals'
 import { getBudgetStatus } from '@/lib/budgets/service'

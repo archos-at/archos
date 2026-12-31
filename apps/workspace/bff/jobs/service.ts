@@ -15,21 +15,16 @@ import { currentBasis, pinnedBasis, runTitle, type PinnedBasis } from './run-bas
 import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { parkedBecause, SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
-import type { PlanDocuments } from '@/lib/runs/plan-documents'
 import { RUN_REFUSED_BECAUSE } from '@/lib/tasks/run-refusals'
 import { isOrgFeatureEnabled, isOrgFeatureEnabledStrict } from '@/lib/workos/feature-flags'
-import { submitBackgroundRun } from './background-run'
-import { resolveRunContext } from './run-context'
-import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import { lookupSubjectMembership } from '@/lib/authz/project-membership'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import type { JobOutput } from '@/lib/db/schema/jobs'
 import type { StartingRun, TaskDefinition, TaskRun, TaskRunTrigger } from '@/lib/db/schema/task-model'
 import { resolveSkillSnapshot } from '@/lib/skills/service'
 import { snapshotOf, type SkillSnapshot } from '@/lib/skills/types'
 import { canonicalSkillName } from '@/lib/skills/legacy-names'
 import { newSchedule, patchedSchedule } from './task-schedule'
-import { JobSubmitError, JobSubmitSkippedError, type JobPriority } from './backend-client'
+import { JobSubmitError, JobSubmitSkippedError } from './backend-client'
 import * as repository from '@/lib/tasks/repository'
 import { dropScheduledRun, syncScheduledRun } from '@/lib/scheduling/scheduled-runs'
 import { requireMaySeeSubject, withoutUnreadableSubjects } from '@/lib/tasks/subject-access'
@@ -43,7 +38,7 @@ import { saveTaskAsTemplate } from '@/lib/task-templates/service'
 import { discardRunChat, openRunChat } from '@/lib/tasks/run-chat'
 import { runChatId } from '@/lib/tasks/task-thread'
 import { isActiveTaskRunStatus, submittedRunStatus } from '@/lib/tasks/task-vocabulary'
-import { createRunMessage } from '@/lib/runs/service'
+import { mintRunMessage, submitAgentRun } from './submit-agent-run'
 import {
   AGENT_RUN_INPUT_MAX_CHARS,
   emptySkillSnapshot,
@@ -321,82 +316,6 @@ export function buildFirePrompt({ prompt, skillName }: FirePromptInput): string 
   return `/${skillName} ${text}`
 }
 
-export interface AgentRunSpec {
-  organizationId: string
-  projectId: string
-  userId: string
-  ownerEmail: string | null
-  title: string | null
-  prompt: string
-  skillSnapshot: SkillSnapshot | null
-  output: JobOutput
-  dataSources: string[] | null
-  runId: string
-  conversationId: string | null
-  documents?: PlanDocuments | null
-  priority?: JobPriority
-  /** Names the job after its run: the agent host takes a name once, so the same run sent again starts nothing. */
-  onlyOnce?: boolean
-}
-
-export interface SubmittedAgentRun {
-  backendJobId: string
-  conversationId: string | null
-  runMessageId: string | null
-  queued: boolean
-}
-
-export async function submitAgentRun(spec: AgentRunSpec): Promise<SubmittedAgentRun> {
-  if (spec.prompt.length > AGENT_RUN_INPUT_MAX_CHARS) {
-    throw new JobSubmitError(
-      `The run's prompt is ${spec.prompt.length} characters; a run accepts at most ${AGENT_RUN_INPUT_MAX_CHARS}`,
-      422,
-    )
-  }
-  const { organizationId, projectId, userId } = spec
-  const subject = { organizationId, projectId, userId }
-  const conversationId = spec.conversationId
-  const session = await resolvePinnedRequesterSessionStrict({ userId, email: spec.ownerEmail, organizationId })
-  if (!session) throw new JobSubmitSkippedError(RUN_REFUSED_BECAUSE.requesterLeft, null)
-  const context = await resolveRunContext(subject, spec.prompt, { kind: 'run', session, conversationId })
-
-  const { jobId, queued } = await submitBackgroundRun({
-    ...(spec.onlyOnce ? { jobId: spec.runId } : {}),
-    subject,
-    ownerEmail: spec.ownerEmail,
-    prompt: spec.prompt,
-    skills: spec.skillSnapshot ? [spec.skillSnapshot.name] : [],
-    output: spec.output,
-    conversationId,
-    runId: spec.runId,
-    documents: spec.documents,
-    dataSources: withAlwaysOnSources(spec.dataSources ?? null),
-    priority: spec.priority ?? 'interactive',
-    context,
-  }).catch((error: unknown) => {
-    if (spec.onlyOnce && error instanceof JobSubmitError && error.status === 409) return { jobId: spec.runId, queued: false }
-    throw error
-  })
-  const runMessageId = conversationId
-    ? await mintRunMessage(conversationId, spec.runId, spec.title)
-    : null
-  return { backendJobId: jobId, conversationId, runMessageId, queued }
-}
-
-async function mintRunMessage(
-  conversationId: string,
-  runId: string,
-  title: string | null,
-): Promise<string | null> {
-  try {
-    const message = await createRunMessage(conversationId, runId, { title })
-    return message.id
-  } catch (err) {
-    console.warn('[runs] could not create the run message for run', runId, err)
-    return null
-  }
-}
-
 const PROMPT_SEPARATOR = '\n\n'
 
 /** Null once waiting longer would run into the next turn, or was tried often enough. */
@@ -570,7 +489,6 @@ async function recordRun(
   })
 }
 
-/** Records a start the agent host took and whose worker ended before it could. */
 export async function recordStartedRun(definition: TaskDefinition, { runId, sent }: StartingRun): Promise<TaskRun> {
   const title = runTitle(definition.title, sent?.basis ?? null)
   const conversationId = runChatId(runId)
