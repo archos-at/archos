@@ -16,6 +16,7 @@ import { folders } from './folders.ts'
 import { log } from './log.ts'
 import { mcp } from './mcp.ts'
 import { doubleClicked, setup } from './setup.ts'
+import { sayShutOut } from './shut-out.ts'
 import { asked, canAsk, type Command, complain, EXIT, explain, flag, options, say, text, untilStopped, usage, words } from './shell.ts'
 import { status } from './status.ts'
 
@@ -66,6 +67,7 @@ const install: Command = async (args) => {
   if (name && !password) throw usage(words.missing('FILE_SERVER_PASSWORD'))
   await installService({ account: name ? { name, password } : undefined })
   say(words.installed)
+  await sayShutOut()
   return EXIT.fine
 }
 

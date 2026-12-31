@@ -508,12 +508,27 @@ describe('how it is doing, on the page of a connected server', () => {
     expect((await get('doing')).page).toContain('Die Einstellungen des Programms sind nicht lesbar.')
   })
 
-  test('it shows how far the reading is, that there is nothing to do, and which folder it cannot open', async () => {
-    const { get } = await connectedBefore({ folders: [{ name: 'Archiv', saves: false, problem: 'unreachable' }], reading: { files: 100, read: 40, withoutText: 0, waiting: 60 } })
-    const { page } = await get('doing')
-    expect(page).toContain('40 von 100 Dateien gelesen')
-    expect(page).toContain('Hier ist nichts zu tun.')
-    expect(page).toContain('kann „Archiv“ nicht öffnen')
+  test('it shows how far the reading is, and either that there is nothing to do or which folder it cannot open', async () => {
+    const reading = { files: 100, read: 40, withoutText: 0, waiting: 60 }
+    const shown = async (problem: 'unreachable' | null): Promise<string> => (await (await connectedBefore({ folders: [{ name: 'Archiv', saves: false, problem }], reading })).get('doing')).page
+    const [open, closed] = [await shown(null), await shown('unreachable')]
+    for (const page of [open, closed]) expect(page).toContain('40 von 100 Dateien gelesen')
+    expect(open).toContain('Hier ist nichts zu tun.')
+    expect(open).not.toContain('nicht öffnen')
+    expect(closed).toContain('kann „Archiv“ nicht öffnen')
+    expect(closed).not.toContain('nichts zu tun')
+  })
+
+  test('a running program that is shut out of a network folder is given another account', async () => {
+    const { dataFolder } = await connectedBefore({ folders: [{ name: 'Projekte', saves: false, problem: 'unreachable' }] })
+    const folders = [{ name: 'Projekte', path: '\\\\NAS\\Projekte\\', saves: false }]
+    expect((await (await opened({ platform: 'win32', dataFolder })).get('doing')).page).not.toContain('href="/account"')
+    writeConfig(dataFolder, { ...readConfig(dataFolder), folders })
+    const { keeper, get, post } = await opened({ platform: 'win32', dataFolder })
+    expect((await get('doing')).page).toContain('href="/account"')
+    expect((await get('account')).page).toContain('href="/"')
+    expect(await post('account', { do: 'next', name: 'BUERO\\dateien', password: 'x' })).toMatchObject({ status: 303, location: '/' })
+    expect(keeper.install).toHaveBeenCalledExactlyOnceWith({ name: 'BUERO\\dateien', password: 'x' })
   })
 
   test('what left the server stands apart from what was only looked up, newest first, and a name cannot pose as a line', async () => {

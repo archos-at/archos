@@ -9,6 +9,7 @@ import { olderVersion } from '../setup/older-version.ts'
 import { openSetup } from '../setup/server.ts'
 import { canShowPage, openAddress, openWindow } from '../setup/window.ts'
 import { connect, isYes } from './connect.ts'
+import { sayShutOut } from './shut-out.ts'
 import { asked, canAsk, type Command, complain, EXIT, explain, flag, options, say, text, untilStopped, words } from './shell.ts'
 import { status } from './status.ts'
 
@@ -79,6 +80,7 @@ async function inConsole(given: string[]): Promise<number> {
   }
   await installService()
   say(words.installed)
+  await sayShutOut()
   return EXIT.fine
 }
 

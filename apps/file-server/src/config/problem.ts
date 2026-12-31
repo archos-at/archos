@@ -36,6 +36,7 @@ export type ProblemKind =
   | 'no_service_manager'
   | 'service_refused'
   | 'service_account'
+  | 'service_shut_out'
   | 'not_started'
   | 'not_installable'
   | 'another_service'

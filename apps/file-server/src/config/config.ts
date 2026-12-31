@@ -2,6 +2,7 @@ import { basename, join, resolve, sep, win32 } from 'node:path'
 import { existsSync, realpathSync, statSync } from 'node:fs'
 import { z } from 'zod'
 import { CONFIG_FILE } from './data-folder.ts'
+import { withoutUnseenLetter } from './mapped-drives.ts'
 import { hider, segmentsOf, spellingKey } from '../folders/names.ts'
 import { Problem, type ProblemKind } from './problem.ts'
 import { readIfThere, writePrivateFile } from './private-file.ts'
@@ -83,7 +84,8 @@ export interface WantedFolder {
 
 /** Checks a folder on this disk and adds it. Two shared folders never overlap, so a file has one address. */
 export function withFolder(folders: readonly SharedFolder[], wanted: WantedFolder, hidden: readonly string[] = []): SharedFolder[] {
-  const path = resolve(wanted.path)
+  const written = withoutUnseenLetter(wanted.path)
+  const path = resolve(written)
   let real: string
   let stored = path
   try {
@@ -92,7 +94,7 @@ export function withFolder(folders: readonly SharedFolder[], wanted: WantedFolde
     stored = networkAddress(path)
   } catch (error) {
     if (error instanceof Problem) throw error
-    throw new Problem(whyNotOpen(wanted.path, (error as NodeJS.ErrnoException).code), { path: isShare(wanted.path) ? wanted.path : path, drive: wanted.path.slice(0, 2) })
+    throw new Problem(whyNotOpen(written, (error as NodeJS.ErrnoException).code), { path: isShare(written) ? written : path, drive: written.slice(0, 2) })
   }
   return joined(folders, { ...wanted, path, real, stored }, hidden)
 }
@@ -127,7 +129,7 @@ function joined(folders: readonly SharedFolder[], { path, real, stored, ...wante
   const name = wanted.name?.trim()
   if (name !== undefined && (name === '' || name.length > 200 || /[\\/]/.test(name))) throw new Problem('folder_name', { name })
   if (name !== undefined && freeName(name, taken) !== name) throw new Problem('name_taken', { name })
-  const folder = { name: name ?? freeName(nameOf(path), taken), path: stored, saves: wanted.saves ?? false }
+  const folder = { name: name ?? freeName(nameOf(stored), taken), path: stored, saves: wanted.saves ?? false }
   refuseSharedAndHidden([folder], hidden)
   return [...folders, folder]
 }

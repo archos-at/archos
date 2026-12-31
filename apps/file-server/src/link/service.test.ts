@@ -32,6 +32,7 @@ let waiting = 2
 const answering = ({ folders }: ServerOptions): FileServer => ({
   callTool: async (name, args) => ({ name, args, sees: folders.map(({ name }) => name) }),
   folders: async () => folders.map(({ name, saves }) => ({ name, saves, problem: null })),
+  foldersAsFound: () => folders.map(({ name, saves }) => ({ name, saves, problem: null })),
   reading: () => ({ files: 3, read: 3 - waiting, withoutText: 0, waiting }),
   serveStdio: async () => {},
   stop: async () => void (stopped += 1),

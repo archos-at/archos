@@ -156,6 +156,16 @@ jobs:
           $env:FILE_SERVER_TEST_PASSWORD = $password
           node tests/e2e/installed.ts --releases dist/test-releases --account file-server-test
           exit $LASTEXITCODE
+      - name: Folders on a share only that account may open
+        if: ${{ !cancelled() }}
+        run: |
+          $password = 'Aa1!' + [guid]::NewGuid().ToString('N')
+          # nosemgrep: yaml.github-actions.security.audit.unsafe-add-mask-workflow-command.unsafe-add-mask-workflow-command
+          Write-Host "::add-mask::$password"
+          New-LocalUser -Name file-server-share -Password (ConvertTo-SecureString $password -AsPlainText -Force) -PasswordNeverExpires | Out-Null
+          $env:FILE_SERVER_TEST_PASSWORD = $password
+          node tests/e2e/share.ts --releases dist/test-releases --account file-server-share
+          exit $LASTEXITCODE
 
   installed-macos:
     name: Installed on ${{ matrix.runner }}
