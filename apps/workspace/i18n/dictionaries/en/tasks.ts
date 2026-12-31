@@ -230,6 +230,7 @@ export const tasks = {
     failed: 'The automation could not be started. Please try again.',
   },
   runs: {
+    older: 'Show older runs',
     first: 'first run',
     same: 'same basis',
     changed: 'other basis',

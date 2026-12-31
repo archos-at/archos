@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@/test-utils'
+import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import { SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
@@ -89,8 +89,10 @@ const task: TaskView = {
   updatedAt: '2026-11-20T09:00:00.000Z',
 }
 
-async function renderPage(runs: TaskRunView[], shown: TaskView = task) {
-  listJobRuns.mockResolvedValue(runs)
+const runPage = (runs: TaskRunView[], nextCursor: string | null = null) => ({ runs, nextCursor })
+
+async function renderPage(runs: TaskRunView[], shown: TaskView = task, nextCursor: string | null = null) {
+  listJobRuns.mockResolvedValue(runPage(runs, nextCursor))
   render(
     <TaskPage
       projectId="p1"
@@ -187,6 +189,34 @@ describe('a click on a run', () => {
   })
 })
 
+describe('a history longer than one page', () => {
+  const many = Array.from({ length: 30 }, (_, index) => run({ id: `r${index}`, createdAt: new Date(Date.UTC(2026, 10, 30 - index)).toISOString() }))
+
+  test('the run beyond the page is shown when asked for, without reading again', async () => {
+    await renderPage(many.slice(0, 21))
+    expect(screen.getAllByTestId('run-ledger-row')).toHaveLength(20)
+    fireEvent.click(screen.getByTestId('run-ledger-older'))
+    await act(async () => undefined)
+    expect(screen.getAllByTestId('run-ledger-row')).toHaveLength(21)
+    expect(listJobRuns).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('run-ledger-older')).toBeNull()
+  })
+
+  test('a page that cannot be read leaves the ones shown and can be asked for again', async () => {
+    listJobRuns.mockImplementation(async (_project: string, _task: string, { cursor }: { cursor?: string }) => {
+      if (!cursor) return runPage(many.slice(0, 21), 'next')
+      if (listJobRuns.mock.calls.length === 2) throw new Error('offline')
+      return runPage(many.slice(21))
+    })
+    render(<TaskPage projectId="p1" task={task} lastRun={many[0]} lastGroundedRun={null} canManage canPin onChanged={() => {}} onDelete={() => {}} onChangeInChat={() => {}} onEdit={() => {}} onRan={() => {}} onBack={back} />)
+    fireEvent.click(await screen.findByTestId('run-ledger-older'))
+    await act(async () => undefined)
+    expect(screen.getAllByTestId('run-ledger-row')).toHaveLength(20)
+    fireEvent.click(screen.getByTestId('run-ledger-older'))
+    await waitFor(() => expect(screen.getAllByTestId('run-ledger-row')).toHaveLength(30))
+  })
+})
+
 test('a paused automation can still be run by hand', async () => {
   await renderPage([], { ...task, scheduleCron: '0 8 * * 2', enabled: false })
   expect(screen.getByTestId('task-page-run')).toBeEnabled()
@@ -230,7 +260,7 @@ describe('a run the schedule recorded without reading anything', () => {
     const many = Array.from({ length: 21 }, (_, index) =>
       run({ id: `m${index}`, grounding: index === 20 ? null : read() }),
     )
-    await renderPage(many)
+    await renderPage(many, task, 'next')
     const toggles = screen.getAllByTestId('run-ledger-files-toggle')
     expect(toggles).toHaveLength(20)
     fireEvent.click(toggles[19])
@@ -243,7 +273,7 @@ test('one failed poll does not end the polling of an active run', async () => {
   try {
     await renderPage([run({ status: 'running' })])
     listJobRuns.mockRejectedValueOnce(new Error('offline'))
-    listJobRuns.mockResolvedValue([run()])
+    listJobRuns.mockResolvedValue(runPage([run()]))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10_100)
     })
@@ -257,7 +287,7 @@ test('one failed poll does not end the polling of an active run', async () => {
 })
 
 test('a run started elsewhere reaches the open page', async () => {
-  listJobRuns.mockResolvedValue([run()])
+  listJobRuns.mockResolvedValue(runPage([run()]))
   const page = (lastRun: TaskRunView) => (
     <TaskPage
       projectId="p1"
@@ -279,7 +309,7 @@ test('a run started elsewhere reaches the open page', async () => {
     await Promise.resolve()
   })
   const next = run({ id: 'r9', createdAt: '2026-12-09T09:00:00.000Z' })
-  listJobRuns.mockResolvedValue([next, run()])
+  listJobRuns.mockResolvedValue(runPage([next, run()]))
   view.rerender(page(next))
   await act(async () => {
     await Promise.resolve()

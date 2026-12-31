@@ -4,6 +4,7 @@ import type { JSX, Ref } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ChevronDown, ChevronRight, RotateCcw } from 'lucide-react'
+import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { LoadError } from '@/components/ui/load-error'
@@ -44,6 +45,11 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
   const [runs, setRuns] = useState<TaskRunView[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [missedPolls, setMissedPolls] = useState(0)
+  const [shown, setShown] = useState(RUN_LIMIT)
+  const [older, setOlder] = useState<{ cursor: string | null; loading: boolean }>({ cursor: null, loading: false })
+
+  const runsRef = useRef(runs)
+  runsRef.current = runs
 
   const load = useCallback(
     (quiet: boolean) => {
@@ -52,7 +58,10 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
         setFailed(false)
       }
       listJobRuns(projectId, taskId, { limit: RUN_LIMIT + 1 })
-        .then((rows) => {
+        .then((page) => {
+          const known = quiet ? runsRef.current : null
+          if (!known) setOlder({ cursor: page.nextCursor, loading: false })
+          const rows = withNewer(known ?? [], page.runs)
           setRuns(rows)
           onLoaded?.(rows)
         })
@@ -64,9 +73,23 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
     [projectId, taskId, onLoaded],
   )
 
-  const runsRef = useRef(runs)
-  runsRef.current = runs
   useEffect(() => load(runsRef.current !== null), [load, refreshToken])
+
+  const showOlder = async () => {
+    if (older.cursor) {
+      setOlder({ ...older, loading: true })
+      try {
+        const page = await listJobRuns(projectId, taskId, { limit: RUN_LIMIT, cursor: older.cursor })
+        setRuns((known) => withNewer(page.runs, known ?? []))
+        setOlder({ cursor: page.nextCursor, loading: false })
+      } catch {
+        setOlder({ ...older, loading: false })
+        toast.error(t('runs.loadError'))
+        return
+      }
+    }
+    setShown((count) => count + RUN_LIMIT)
+  }
 
   const frameRef = useRef<HTMLDivElement>(null)
   const stateKey = failed ? 'failed' : runs === null ? 'loading' : runs.length === 0 ? 'empty' : 'ready'
@@ -107,26 +130,37 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
   return (
     <div ref={frameRef}>
       <ul className="@container/runs bg-sheet overflow-hidden rounded-lg shadow-sm" data-testid="run-ledger">
-        {runs.slice(0, RUN_LIMIT).map((run, index) => (
+        {runs.slice(0, shown).map((run, index) => (
           <RunRow
             key={run.id}
             projectId={projectId}
             run={run}
-            change={changeSince(runs, index)}
+            change={changeSince(runs, index, older.cursor !== null)}
             newer={newerSinceRun(current, run.grounding ?? null)}
             canRepeat={canRepeat && run.grounding != null && !isActiveTaskRunStatus(run.status)}
             onRepeat={onRepeat}
           />
         ))}
       </ul>
+      {(runs.length > shown || older.cursor !== null) && (
+        <Button type="button" size="sm" variant="secondary" className="mt-3" loading={older.loading} onClick={() => void showOlder()} data-testid="run-ledger-older">
+          {t('runs.older')}
+        </Button>
+      )}
     </div>
   )
 }
 
+/** Both newest first; a run in both is taken from the newer answer. */
+function withNewer(known: readonly TaskRunView[], newer: readonly TaskRunView[]): TaskRunView[] {
+  const ids = new Set(newer.map((run) => run.id))
+  return [...newer, ...known.filter((run) => !ids.has(run.id))].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
 /** Null when the run to compare with lies further back than the rows that were loaded. */
-function changeSince(runs: readonly TaskRunView[], index: number): GroundingChange | null {
+function changeSince(runs: readonly TaskRunView[], index: number, olderExist: boolean): GroundingChange | null {
   const before = latestGrounded(runs.slice(index + 1))?.grounding ?? null
-  if (!before && runs.length > RUN_LIMIT) return null
+  if (!before && olderExist) return null
   return groundingChange(before, runs[index].grounding ?? null)
 }
 

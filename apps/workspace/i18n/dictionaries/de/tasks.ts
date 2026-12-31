@@ -232,6 +232,7 @@ export const tasks: typeof en.tasks = {
     failed: 'Die Automatisierung konnte nicht gestartet werden. Bitte versuchen Sie es erneut.',
   },
   runs: {
+    older: 'Ältere Läufe zeigen',
     first: 'erster Lauf',
     same: 'gleiche Grundlage',
     changed: 'andere Grundlage',
