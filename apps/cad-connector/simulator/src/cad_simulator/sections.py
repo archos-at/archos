@@ -228,10 +228,7 @@ FLOOR_JOINT_MARKER = (-0.28, 2.2, 1.22, 3.6)
 
 
 def draw_floor_joint(archicad: Archicad, number: str = "D-07", name: str = "Deckenanschluss") -> tuple[str, dict]:
-    """
-    18 cm of facade insulation in the model, 20 in the detail cut out of its section. As in Archicad a section counts
-    from the origin of the model, wherever its line starts, and a detail from the middle of its marker, heights kept.
-    """
+    """18 cm of facade insulation in the model, 20 in the detail cut out of its section."""
     composite = {"compositeId": {"guid": attribute_guid("Composite", 1)}, "structureType": "Composite"}
     outer = [one for one in archicad.elements.values() if one.kind == "Wall" and one.element_id in ("W-21", "W-41")]
     for one in outer:
