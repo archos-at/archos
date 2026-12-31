@@ -651,8 +651,10 @@ def test_the_test_groups_that_run_side_by_side_share_no_vector_store():
 
 
 def test_every_test_file_of_the_file_service_is_one_a_task_runs():
-    tasks = (ROOT / "taskfiles" / "files.yml").read_text(encoding="utf-8")
-    named = [name.strip("'") for name in re.findall(r"--test ('[^']+'|[\w*]+)", tasks)]
+    tasks = yaml.safe_load((ROOT / "taskfiles" / "files.yml").read_text(encoding="utf-8"))["tasks"]
+    commands = [command for task in tasks.values() for command in task.get("cmds", []) if isinstance(command, str)]
+    running = "\n".join(command for command in commands if "--no-run" not in command)
+    named = [name.strip("'") for name in re.findall(r"--test ('[^']+'|[\w*]+)", running)]
     found = {
         path.parent.name if path.name == "main.rs" else path.stem
         for pattern in ("*/tests/*.rs", "*/tests/*/main.rs")
