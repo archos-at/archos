@@ -277,22 +277,20 @@ function OpenFolder({ projectId, steps, link, keeping }: OpenFolderProps): JSX.E
                 <X aria-hidden />
               </Button>
               <div className="min-w-0 flex-1">
-                <p role="status" className="text-sm font-medium whitespace-nowrap tabular-nums">
-                  {t('place.selected', { count: selected.size })}
-                </p>
-                {inAll !== null ? (
+                <div className="flex flex-wrap items-baseline gap-x-3">
+                  <p role="status" className="text-sm font-medium whitespace-nowrap tabular-nums">
+                    {t('place.selected', { count: selected.size })}
+                  </p>
+                  {inAll !== null && (
                   <Button type="button" variant="inline" className="touch-target text-meta" loading={fetching} onClick={() => void selectRest()} data-attr="server-select-rest" data-testid="server-select-rest">
                     {t('place.selectAllOf', { formatted: count(inAll) })}
                   </Button>
-                ) : (
-                  <GoesInto projectId={projectId} paths={chosen.map((entry) => entry.path)} />
-                )}
+                  )}
+                </div>
+                {!(phone && inAll !== null) && <GoesInto projectId={projectId} paths={chosen.map((entry) => entry.path)} disabled={keeping.running.size > 0} onChoose={() => keeping.chooseFor(chosen)} />}
               </div>
-              <Button type="button" variant="ghost" size="sm" className="max-md:hidden" disabled={keeping.running.size > 0} onClick={() => keeping.chooseFor(chosen)} data-attr="server-selection-choose" data-testid="server-selection-choose">
-                {t('place.otherFolder')}
-              </Button>
               <BusyButton type="button" size="sm" icon={<FolderInput aria-hidden />} busy={keeping.running.size > 0} busyLabel={t('place.keeping')} onClick={() => void keepSelected()} data-attr="server-selection-keep" data-testid="server-selection-keep">
-                {t('place.keep')}
+                {t(phone ? 'place.heavy.confirm' : 'place.keep')}
               </BusyButton>
             </div>
           </div>
