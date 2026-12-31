@@ -2,6 +2,7 @@ from collections.abc import Sequence
 
 from cad_connector.archicad_port import WrongMoment
 from cad_connector.asked_elements import as_elements
+from cad_connector.element_classifications import read_classifications
 from cad_connector.element_pieces import office_properties, piece_of
 from cad_connector.element_reads import with_values
 from cad_connector.instances import Instance
@@ -29,10 +30,16 @@ async def read_pieces(instance: Instance, rows: Sequence[ElementRow]) -> list[di
     for name, read in READS_OF_NEWER_VERSIONS.items():
         facts[name] = await _facts_if_known(instance, read, guids)
     facts["details"] = await _facts(instance, DETAILS, guids, fields=["details"])
+    classified = await read_classifications(instance, guids)
     openings = [one.guid for one in rows if one.type == OPENING]
     cut = dict(zip(openings, await _facts_if_known(instance, OPENING_DETAILS, openings), strict=True))
     return [
-        piece_of(row, {name: found[at] for name, found in facts.items()} | {"opening": cut.get(row.guid, {})}, office)
+        piece_of(
+            row,
+            {name: found[at] for name, found in facts.items()} | {"opening": cut.get(row.guid, {})},
+            office,
+            None if classified is None else classified[at],
+        )
         for at, row in enumerate(valued)
     ]
 

@@ -11,3 +11,7 @@ upgrade:
   - >
     ARCHOS can save the Archicad project after a change, once you agree on the
     card. It saves the project where it is, never under another name.
+  - >
+    The copy of your Archicad model in the project now carries the
+    classifications of each element. After the update, every element is sent
+    once more.

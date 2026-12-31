@@ -37,6 +37,8 @@ def test_a_linked_model_reaches_its_project_by_itself_and_then_only_what_changed
         for key, value in one.items()
         if key != "enumerated"
     } == {"set": "Brandschutz", "name": "Feuerwiderstand", "valueType": "IfcLabel", "value": "REI 60"}
+    door_class = {"system": "Kostengruppen", "edition": "2018", "code": "344", "name": "Innentüren"}
+    assert (elements[FIRST_DOOR]["classifications"], slab["classifications"]) == ([door_class], [])
     settled = office.workspace.wait_for(lambda request: request.instances[0].state_hash is not None)
     pieces = len(office.workspace.pieces)
 

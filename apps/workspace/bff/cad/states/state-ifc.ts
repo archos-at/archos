@@ -1,4 +1,5 @@
 import { getAttributeNamesForSchema, getAttributeTypeForSchema, isInstantiable } from '@ifc-lite/parser'
+import { NOT_CARRIED } from '@/lib/bim/not-carried'
 import { UNITS_PER_METRE, type CadPiece, type CadStateFrame } from './piece'
 import { namedQuantities } from './quantity-names'
 import { StepWriter, enumeration, ifcIdFor, ifcIdOfGuid, list, real, text } from './step-writer'
@@ -12,6 +13,7 @@ const OWN_PLACE = new Set(['GlobalId', 'OwnerHistory', 'ObjectPlacement', 'Repre
 const COLOURLESS = { name: '', color: [0.8, 0.8, 0.8] as const, transparency: 0 }
 const TRUE_FALSE: Readonly<Record<string, string>> = { true: '.T.', false: '.F.' }
 
+type Classification = NonNullable<CadPiece['classifications']>[number]
 type Storey = CadStateFrame['storeys'][number]
 
 class ModelFile {
@@ -21,6 +23,8 @@ class ModelFile {
   private readonly products = new Map<string, string>()
   private readonly sets = new Map<string, { definition: string; members: string[] }>()
   private readonly materials = new Map<string, { names: readonly string[]; members: string[] }>()
+
+  private readonly classified = new Map<string, { place: Classification; members: string[] }>()
 
   constructor(
     private readonly key: string,
@@ -60,6 +64,7 @@ class ModelFile {
     }
     for (const piece of hosted) this.cutInto(piece, place)
     this.relateShared()
+    this.classify()
   }
 
   private north(): string {
@@ -181,10 +186,25 @@ class ModelFile {
       const values = quantities.map((one) => step.once(one.measure, text(one.name), NONE, NONE, real(one.value), NONE))
       this.share(`${piece.guid}/${set}`, id, () => step.add('IfcElementQuantity', text(ifcIdFor(`${this.key}/${piece.guid}/${set}`)), NONE, text(set), NONE, NONE, list(values)))
     }
+    for (const place of piece.classifications ?? []) {
+      const key = JSON.stringify([place.system, place.edition, place.code, place.name])
+      const alike = this.classified.get(key) ?? { place, members: [] }
+      alike.members.push(id)
+      this.classified.set(key, alike)
+    }
     if (piece.materials.length > 0 && ifcClass !== 'IfcSpace' && ifcClass !== 'IfcOpeningElement') {
       const alike = this.materials.get(piece.materials.join('\n')) ?? { names: piece.materials, members: [] }
       alike.members.push(id)
       this.materials.set(piece.materials.join('\n'), alike)
+    }
+  }
+
+  private classify(): void {
+    const { step } = this
+    for (const [key, { place, members }] of this.classified) {
+      const system = step.once('IfcClassification', NONE, place.edition ? text(place.edition) : NONE, NONE, text(place.system), NONE, NONE, NONE)
+      const item = step.once('IfcClassificationReference', NONE, text(place.code), place.name ? text(place.name) : NONE, system, NONE, NONE)
+      step.add('IfcRelAssociatesClassification', text(ifcIdFor(`${this.key}/classified/${key}`)), NONE, NONE, NONE, list(members), item)
     }
   }
 
@@ -247,6 +267,9 @@ export function stateIfc(
 ): Uint8Array {
   const model = new ModelFile(state.key, state.frame)
   const hidden = new Set(state.frame.hidden)
-  model.write([...state.pieces].filter(({ guid, host }) => !hidden.has(guid) && !(host && hidden.has(host))))
-  return model.step.file({ ...file, at: state.at })
+  const pieces = [...state.pieces].filter(({ guid, host }) => !hidden.has(guid) && !(host && hidden.has(host)))
+  model.write(pieces)
+  const allClassified = pieces.every(({ classifications }) => classifications !== undefined)
+  const notCarried = NOT_CARRIED.filter((one) => one !== 'classifications' || !allClassified)
+  return model.step.file({ ...file, at: state.at, notCarried })
 }
