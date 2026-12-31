@@ -2856,6 +2856,10 @@
     "de": "Ein Vorschlag, über den im Projekt niemand entscheiden darf, wird nicht mehr als gesendet angezeigt: ARCHOS weist darauf hin und nennt, wer darüber entscheiden dürfte; das Angebot bleibt bestehen."
   },
   {
+    "en": "A switch in the list of automations no longer jumps back for a moment after you press it.",
+    "de": "Ein Schalter in der Liste der Automationen springt nach dem Drücken nicht mehr kurz zurück."
+  },
+  {
     "en": "A switched-off skill can no longer be pinned to a task and no longer hides the built-in skill of the same name. The person who created a chat or a file can no longer be given a lesser role that would have changed nothing.",
     "de": "Ein deaktivierter Skill kann nicht mehr an eine Aufgabe angepinnt werden und blendet den integrierten Skill mit demselben Namen nicht mehr aus. Der Person, die einen Chat oder eine Datei erstellt hat, kann keine niedrigere Rolle mehr zugewiesen werden, die nichts geändert hätte."
   },
@@ -6284,6 +6288,10 @@
     "de": "Wenn jemand die Verbindung direkt am Server trennt, wird das auf der Seite angezeigt. Dort können Sie die Verbindung wiederherstellen, und jeder Ordner behält sein Projekt."
   },
   {
+    "en": "If the assistant cannot be reached for a few minutes, a scheduled automation waits and starts by itself. You get a notice only if it still could not start after about a quarter of an hour.",
+    "de": "Wenn der Assistent einige Minuten lang nicht erreichbar ist, wartet eine geplante Automatisierung und startet automatisch. Sie erhalten nur dann eine Benachrichtigung, wenn sie auch nach etwa einer Viertelstunde nicht starten konnte."
+  },
+  {
     "en": "If the confirmations of a model check cannot be loaded, the panel says so and lets you try again. Until now confirmed requirements looked as if nobody had confirmed them.",
     "de": "Wenn sich die Bestätigungen einer Modellprüfung nicht laden lassen, weist das Panel darauf hin und lässt Sie es erneut versuchen. Bisher wirkten bestätigte Anforderungen, als hätte sie niemand bestätigt."
   },
@@ -7032,6 +7040,10 @@
     "de": "Wenn Sie einen Chat verlassen, wird er nicht mehr gelöscht, wenn inzwischen jemand oder eines Ihrer anderen Geräte darin geschrieben hat."
   },
   {
+    "en": "Leaving the form of an automation asks first when you have typed something.",
+    "de": "Wenn Sie etwas eingegeben haben, werden Sie beim Verlassen des Automatisierungsformulars zuerst gefragt."
+  },
+  {
     "en": "Leaving the name field of a chat without a change keeps the name the chat was given in the meantime. Until now the old name came back.",
     "de": "Wenn Sie das Namensfeld eines Chats unverändert verlassen, bleibt der inzwischen vergebene Chatname erhalten. Bisher wurde der alte Name wiederhergestellt."
   },
@@ -7674,6 +7686,10 @@
   {
     "en": "On a phone, the top bar now shows the name of the page with its project below it. The way back and a page's own menu stand in the same bar, so your documents and settings start higher on the screen.",
     "de": "Auf dem Smartphone zeigt die obere Leiste jetzt den Seitennamen und darunter das Projekt. Zurück-Navigation und Seitenmenü befinden sich in derselben Leiste, sodass Ihre Dokumente und Einstellungen weiter oben am Bildschirm beginnen."
+  },
+  {
+    "en": "On a phone, the way back from an automation's form no longer covers the tabs beside it.",
+    "de": "Auf dem Smartphone verdeckt die Zurück-Navigation aus dem Formular einer Automation nicht mehr die danebenliegenden Tabs."
   },
   {
     "en": "On a phone, the „Chats“ list in the chat now starts with „Letzte Chats“, the last five chats of the side you are on, as the sidebar shows them on a computer.",
@@ -8806,6 +8822,10 @@
   {
     "en": "Rows, buttons and menu entries now darken by the same single step when you point at them, everywhere in the app. The entry under the pointer no longer looks like the one that is open, and the three-dot button of a file shows when you point at it.",
     "de": "Zeilen, Schaltflächen und Menüeinträge werden jetzt überall in der App beim Darüberfahren um genau eine Stufe dunkler. Der Eintrag unter dem Mauszeiger sieht nicht mehr wie der geöffnete Eintrag aus, und die Drei-Punkte-Schaltfläche einer Datei wird beim Darüberfahren angezeigt."
+  },
+  {
+    "en": "Saving an automation no longer undoes what a colleague changed in it while you had it open.",
+    "de": "Wenn Sie eine Automatisierung speichern, werden Änderungen, die ein Kollege währenddessen daran vorgenommen hat, nicht mehr rückgängig gemacht."
   },
   {
     "en": "Saving organization settings, standing instructions or the price list now shows Saved on the button itself rather than in a separate message, and a usage or storage panel that fails to load offers a retry in place.",
@@ -10670,6 +10690,10 @@
   {
     "en": "The list of applicable law in a project's setup names every law by its title or designation, never by an internal code, and no longer repeats a name like \"Verordnung (EU) Nr. 305/2011\" twice. Long names wrap instead of running out of the card.",
     "de": "Die Liste der anwendbaren Rechtsvorschriften in den Projekteinstellungen nennt jede Rechtsvorschrift mit ihrem Titel oder ihrer Bezeichnung, nie mit einem internen Code, und führt Namen wie „Verordnung (EU) Nr. 305/2011“ nicht mehr doppelt an. Lange Namen werden umgebrochen, statt über den Kartenrand hinauszulaufen."
+  },
+  {
+    "en": "The list of automations shows how the last run went for every automation, also for those that run once a month.",
+    "de": "Die Liste der Automatisierungen zeigt, wie der letzte Lauf bei jeder Automatisierung verlaufen ist – auch bei solchen, die nur einmal im Monat ausgeführt werden."
   },
   {
     "en": "The list of changes no longer names the drawings of a change list as pages whose colours were not read.",
@@ -13224,6 +13248,10 @@
     "de": "Wenn Sie eine Notiz auf einem Plan über das Menü bearbeiten, können Sie sofort tippen."
   },
   {
+    "en": "When you edit an automation, you can open any step at once and save from wherever you are.",
+    "de": "Wenn Sie eine Automatisierung bearbeiten, können Sie jeden Schritt direkt öffnen und von überall aus speichern."
+  },
+  {
     "en": "When you end a decision and then record what holds now, the ended one names the new one, so nobody records it a second time.",
     "de": "Wenn Sie eine Entscheidung beenden und anschließend festhalten, was nun gilt, verweist die beendete Entscheidung auf die neue, damit niemand diese ein zweites Mal erfassen muss."
   },
@@ -14026,6 +14054,10 @@
   {
     "en": "You can start a paused automation by hand, and it stays paused afterwards.",
     "de": "Sie können eine pausierte Automatisierung manuell starten; sie bleibt danach pausiert."
+  },
+  {
+    "en": "You can stop a running or waiting automation from its list of runs.",
+    "de": "Sie können eine laufende oder wartende Automatisierung in der Liste ihrer Ausführungen stoppen."
   },
   {
     "en": "You can take an Anmerkung yourself with „Mir zuweisen“ in its „Zuständig“ list, clear its date with the × on the date, and fix the wording of an Anmerkung you wrote with „Bearbeiten“ in its menu. Whoever it mentions stays mentioned, and only people you add are told.",
