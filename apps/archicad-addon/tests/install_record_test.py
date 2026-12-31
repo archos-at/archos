@@ -34,6 +34,19 @@ def windows_outcomes() -> set[str]:
     return {snake(one.strip()) for one in members.group(1).split(",") if one.strip()} - not_recorded()
 
 
+def windows_exit_codes() -> dict[str, int]:
+    text = (WINDOWS / "Outcome.cs").read_text(encoding="utf-8")
+    later = re.search(r"const int TryLater = (\d+);", text)
+    switch = re.search(r"int ExitCode\(\)(.*?)default: return (\d+);", text, re.DOTALL)
+    members = re.search(r"enum Outcome\s*\{([^}]*)\}", text)
+    assert later and switch and members, "Outcome.cs turns each outcome into an exit code"
+    codes = {snake(one.strip()): int(switch.group(2)) for one in members.group(1).split(",") if one.strip()}
+    for cases, code in re.findall(r"((?:case Outcome\.\w+:\s*)+)return (\w+);", switch.group(1)):
+        for one in re.findall(r"Outcome\.(\w+)", cases):
+            codes[snake(one)] = int(later.group(1) if code == "TryLater" else code)
+    return codes
+
+
 def shell_function(name: str) -> str:
     text = (MACOS / "install_record.sh").read_text(encoding="utf-8")
     found = re.search(rf"^{name}\(\) \{{\n(.*?)^\}}", text, re.MULTILINE | re.DOTALL)
@@ -85,6 +98,12 @@ def main() -> None:
         windows | macos == outcomes,
         f"every outcome in the contract is recorded somewhere: {outcomes - windows - macos}",
     )
+
+    check(windows_exit_codes() == CONTRACT["windowsExitCodes"], "the Windows installer ends with the contract's codes")
+
+    log = CONTRACT["windowsLog"].removeprefix("%TEMP%\\")
+    log_source = (WINDOWS / "Log.cs").read_text(encoding="utf-8")
+    check(f'"{log}"' in log_source and "Path.GetTempPath()" in log_source, "and logs where the contract says")
 
     fields, reported = list(CONTRACT["fields"]), list(CONTRACT["report"]["fields"])
     windows_record = (WINDOWS / "InstallRecord.cs").read_text(encoding="utf-8")

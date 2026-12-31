@@ -1,3 +1,4 @@
+import { openBeside } from '@/components/shell/inside-program'
 import { PERSONAL_SHELF_PATH } from '@/components/shell/rail-mode'
 import type { DocumentScope } from '../components/document-actions/document-scope'
 
@@ -41,7 +42,7 @@ export function explorerLink(pageHref: string, { folderId, documentId }: Explore
 }
 
 export function openExplorerTab(place: ExplorerPlace): void {
-  window.open(explorerLink(window.location.href, place), '_blank', 'noopener')
+  openBeside(explorerLink(window.location.href, place))
 }
 
 export function copyExplorerLink(place: ExplorerPlace): Promise<void> {

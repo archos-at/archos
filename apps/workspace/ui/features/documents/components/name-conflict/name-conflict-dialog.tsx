@@ -63,7 +63,7 @@ function OneCopy({ row, open, onAnswer }: { row: ConflictRow; open: boolean; onA
       >
         <DialogHeader>
           <DialogTitle className="pr-8 leading-snug text-balance [overflow-wrap:anywhere]">{row.samePlan ? t('nameConflicts.oneCopy.similarTitle') : t('nameConflicts.oneCopy.title', { name: there })}</DialogTitle>
-          <DialogDescription className="[overflow-wrap:anywhere]">{row.samePlan ? t('nameConflicts.oneCopy.similarDescription', { name: there }) : t('nameConflicts.oneCopy.description', { name: row.keepBothAs })}</DialogDescription>
+          <DialogDescription className="[overflow-wrap:anywhere]">{row.samePlan ? t('nameConflicts.oneCopy.similarDescription', { file: row.path.slice(row.path.lastIndexOf('/') + 1), name: there }) : t('nameConflicts.oneCopy.description', { name: row.keepBothAs })}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           {choicesOf(row).includes('replace') && (

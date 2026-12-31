@@ -75,7 +75,7 @@ describe('the project’s own files next to the office’s server', () => {
     await filesNextTo([linkedFolder()])
     expect(await screen.findByTestId('older-copies')).toHaveTextContent('S-101_D.pdf, the next index of S-101_C.pdf')
     await userEvent.click(screen.getByTestId('older-copies-open'))
-    expect(await screen.findByTestId('older-copies-dialog')).toHaveTextContent('S-101_C.pdf gets its changed state, then becomes S-101_D.pdf')
+    expect(await screen.findByTestId('older-copies-dialog')).toHaveTextContent('S-101_C.pdf is updated, then becomes S-101_D.pdf')
     await userEvent.click(screen.getByTestId('older-copies-update'))
     await waitFor(() => expect(screen.queryByTestId('older-copies')).toBeNull())
     expect(api.fileIntoProject.mock.calls).toEqual([

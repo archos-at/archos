@@ -2,10 +2,13 @@ import type { BimSubjectReadings } from './reading-types'
 import type { BimHeader } from './types'
 
 /** What a file written from the open model does not say, so that a missing value is not taken for an answer. */
-export const NOT_CARRIED = ['openingSizes', 'grossQuantities', 'libraryPartParameters', 'classifications', 'georeference', 'doorSwing'] as const
+const NEVER_CARRIED = ['openingSizes', 'grossQuantities', 'libraryPartParameters', 'classifications', 'georeference', 'doorSwing'] as const
+export const NOT_CARRIED = [...NEVER_CARRIED, 'hiddenLayers'] as const
 export type NotCarried = (typeof NOT_CARRIED)[number]
 
 const MARK = /^Option \[NotCarried: ([A-Za-z, ]*)\]$/
+
+export const notCarriedFrom = (frame: { hidden: readonly string[] }): readonly NotCarried[] => (frame.hidden.length > 0 ? NOT_CARRIED : NEVER_CARRIED)
 
 export const notCarriedOption = (left: readonly NotCarried[]): string => `Option [NotCarried: ${left.join(', ')}]`
 
@@ -21,6 +24,7 @@ const NAMES: Readonly<Record<NotCarried, readonly string[]>> = {
   classifications: [],
   georeference: [],
   doorSwing: ['OperationType'],
+  hiddenLayers: [],
 }
 
 /** Whether a value under this name is missing because the file does not carry it, not because nobody entered it. */
@@ -46,6 +50,7 @@ const SAID_IN: Readonly<Record<NotCarried, string>> = {
   classifications: 'Klassifikationen',
   georeference: 'Georeferenz',
   doorSwing: 'Aufschlagrichtung von Türen',
+  hiddenLayers: 'Elemente auf ausgeblendeten Ebenen',
 }
 
 export const notCarriedCaveat = (left: readonly NotCarried[]): string | null =>

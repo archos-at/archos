@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
+import tarfile
+from collections.abc import Iterator
 from pathlib import Path
 
 import yaml
@@ -119,8 +123,84 @@ def test_a_change_to_what_the_runner_image_bakes_rebuilds_it():
     workflow = yaml.safe_load(read(".github/workflows/ci-runner-image.yml"))
     paths = set(workflow[True]["push"]["paths"])
 
-    missed = {path for path in let_in if path not in paths and not path.startswith("deploy/ci-runner/")}
+    # Not .github: see the head of Dockerfile.dockerignore.
+    missed = {path for path in let_in - paths if not path.startswith(("deploy/ci-runner/", ".github/"))}
     assert not missed, "add these to the push paths of .github/workflows/ci-runner-image.yml"
+
+
+ARCHIVES_SCRIPT = ROOT / "deploy/ci-runner/action-archives.sh"
+
+
+def uses_values(node: object) -> Iterator[str]:
+    if isinstance(node, dict):
+        for key, value in node.items():
+            yield from [value] if key == "uses" and isinstance(value, str) else uses_values(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from uses_values(value)
+
+
+def test_the_runner_image_collects_every_action_ci_uses():
+    folders = re.findall(r"^COPY (\.github/\S+) /", read(DOCKERFILE), flags=re.MULTILINE)
+    listed = subprocess.run(
+        ["bash", ARCHIVES_SCRIPT, "pins", *folders], cwd=ROOT, check=True, capture_output=True, text=True
+    ).stdout.splitlines()
+    files = [path for path in (ROOT / ".github").rglob("*") if path.suffix in {".yml", ".yaml"}]
+    used = {value for path in files for value in uses_values(yaml.safe_load(path.read_text(encoding="utf-8")))}
+    assert any(value.startswith("actions/checkout@") for value in used)
+
+    missed = set()
+    for value in used:
+        if value.startswith(("./.github/", "docker://")):
+            continue
+        pinned = re.fullmatch(r"([^/@]+/[^/@]+)(?:/[^@]+)?@([0-9a-f]{40})", value)
+        if not pinned or f"{pinned[1]} {pinned[2]}" not in listed:
+            missed.add(value)
+
+    assert not missed, (
+        f"write each as `uses: owner/repo@<full commit id>` on a line of its own, in {' or '.join(folders)}: "
+        "deploy/ci-runner/action-archives.sh collects nothing else, and the runners would download it on every job"
+    )
+
+
+def test_an_action_archive_is_laid_out_where_the_runner_looks(tmp_path: Path):
+    def git(*args: str) -> str:
+        identity = ["-c", "user.name=ci", "-c", "user.email=ci@example.com"]
+        return subprocess.run(
+            ["git", "-C", tmp_path / "owner/name", *identity, *args], check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    (tmp_path / "owner/name").mkdir(parents=True)
+    git("init", "-q")
+    (tmp_path / "owner/name/action.yml").write_text("name: pinned\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-qm", "pinned")
+    pinned = git("rev-parse", "HEAD")
+    (tmp_path / "owner/name/action.yml").write_text("name: moved on\n", encoding="utf-8")
+    git("commit", "-qam", "moved on")
+    (tmp_path / "pins").write_text(f"owner/name {pinned}\n", encoding="utf-8")
+    # GitHub's feed, spelling the owner as the pin does not: the runner looks up GitHub's spelling.
+    feed = tmp_path / "bin/curl"
+    feed.parent.mkdir()
+    feed.write_text(f"#!/bin/sh\necho '<id>tag:github.com,2008:/Owner/name/commits/{pinned}</id>'\n", encoding="utf-8")
+    feed.chmod(0o755)
+    from_disk = {
+        "PATH": f"{feed.parent}{os.pathsep}{os.environ['PATH']}",
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": f"url.{tmp_path.as_uri()}/.insteadOf",
+        "GIT_CONFIG_VALUE_0": "https://github.com/",
+    }
+
+    subprocess.run(
+        ["bash", ARCHIVES_SCRIPT, "fetch", tmp_path / "pins", tmp_path / "out"],
+        env=os.environ | from_disk,
+        check=True,
+    )
+
+    with tarfile.open(tmp_path / f"out/Owner_name/{pinned}.tar.gz") as archive:
+        assert {member.name.split("/")[0] for member in archive} == {f"name-{pinned}"}
+        content = archive.extractfile(f"name-{pinned}/action.yml")
+        assert content is not None and content.read() == b"name: pinned\n"
 
 
 def test_no_pull_request_writes_what_the_runner_image_is_built_from():
@@ -158,7 +238,7 @@ def test_the_file_service_index_is_tested_against_productions_vector_store_and_c
     qdrant = one(r'"qdrantImage"\) \?\? "qdrant/qdrant:v([0-9.]+)"', "deploy/pulumi/src/config/qdrant.ts")
     dragonfly = one(r'^const DRAGONFLY_IMAGE = "(\S+)";$', "deploy/pulumi/src/data/dragonfly.ts")
 
-    assert one(r"^    image: qdrant/qdrant:v([0-9.]+)$", stores) == qdrant
+    assert one(r"^  image: qdrant/qdrant:v([0-9.]+)$", stores) == qdrant
     assert one(r"^    image: (\S+dragonfly\S+)$", stores) == dragonfly
 
 

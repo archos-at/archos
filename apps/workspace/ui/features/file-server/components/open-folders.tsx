@@ -67,7 +67,7 @@ export function OpenFolders({ folders, sharedFolders, query, choices, projects, 
     <div className="flex flex-col gap-8">
       {suggested.length > 0 && <Section title={t('matching.suggestedTitle')}>{rows(suggested.slice(0, shown))}</Section>}
       {others.length > 0 && (
-        <Section title={t(offered ? 'matching.latelyTitle' : 'matching.othersTitle')}>{rows(offered ? lately : rest.slice(0, left))}</Section>
+        <Section title={t(offered ? 'matching.latelyTitle' : 'matching.othersTitle')} alone={!offered && suggested.length === 0}>{rows(offered ? lately : rest.slice(0, left))}</Section>
       )}
       {offered && rest.length > 0 && (
         <Section title={t('matching.olderTitle')}>{rows(rest.slice(0, left))}</Section>
@@ -84,12 +84,14 @@ export function OpenFolders({ folders, sharedFolders, query, choices, projects, 
 
 interface SectionProps {
   title: string
+  /** The only group of the list, which the tab above it already names. */
+  alone?: boolean
   children: ReactNode
 }
 
-const Section = ({ title, children }: SectionProps): JSX.Element => (
+const Section = ({ title, alone = false, children }: SectionProps): JSX.Element => (
   <section aria-label={title} className="flex flex-col gap-2">
-    <h3 className="text-sm font-medium">{title}</h3>
+    {!alone && <h3 className="text-sm font-medium">{title}</h3>}
     {children}
   </section>
 )

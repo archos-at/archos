@@ -1,21 +1,32 @@
 name: files-test-stores
 
+# The test groups that run side by side each delete and remake the collections, so each gets a vector store of its own.
+x-vector-store: &vector-store
+  image: qdrant/qdrant:v1.19.2
+  environment:
+    QDRANT__TELEMETRY_DISABLED: "true"
+    QDRANT__LOG_LEVEL: WARN
+  tmpfs:
+    - /qdrant/storage
+  healthcheck:
+    test: ["CMD", "bash", "-c", 'exec 3<>/dev/tcp/localhost/6333; printf "GET /readyz HTTP/1.0\r\n\r\n" >&3; read -r s <&3; [[ "$$s" == *200* ]]']
+    interval: 2s
+    timeout: 5s
+    retries: 30
+
 services:
   vector-store:
-    image: qdrant/qdrant:v1.19.2
-    environment:
-      QDRANT__TELEMETRY_DISABLED: "true"
-      QDRANT__LOG_LEVEL: WARN
-    tmpfs:
-      - /qdrant/storage
-    ports:
-      - "127.0.0.1:27333:6333"
-      - "127.0.0.1:27334:6334"
-    healthcheck:
-      test: ["CMD", "bash", "-c", 'exec 3<>/dev/tcp/localhost/6333; printf "GET /readyz HTTP/1.0\r\n\r\n" >&3; read -r s <&3; [[ "$$s" == *200* ]]']
-      interval: 2s
-      timeout: 5s
-      retries: 30
+    <<: *vector-store
+    ports: ["127.0.0.1:27333:6333", "127.0.0.1:27334:6334"]
+  vector-store-delivery:
+    <<: *vector-store
+    ports: ["127.0.0.1:27343:6333", "127.0.0.1:27344:6334"]
+  vector-store-index:
+    <<: *vector-store
+    ports: ["127.0.0.1:27353:6333", "127.0.0.1:27354:6334"]
+  vector-store-contract:
+    <<: *vector-store
+    ports: ["127.0.0.1:27363:6333", "127.0.0.1:27364:6334"]
 
   cache:
     image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.1.0
@@ -31,6 +42,7 @@ services:
       retries: 30
   database:
     image: postgres:17-alpine
+    command: ["postgres", "-c", "max_connections=300"]
     environment:
       POSTGRES_USER: files
       POSTGRES_PASSWORD: files_test

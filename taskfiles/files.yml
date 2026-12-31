@@ -83,7 +83,20 @@ tasks:
       - cargo test --locked --workspace --test resident_jemalloc --test resident_mimalloc -- --show-output
 
   files:test:code:
-    desc: 'apps/files: files:test without the measurements of files:test:memory'
+    desc: 'apps/files: files:test without the measurements of files:test:memory, the unit tests beside the other test targets'
+    deps: [files:toolchain]
+    dir: '{{.FILE_SERVICE}}'
+    cmds:
+      - >-
+        "{{.ROOT_DIR}}/ci/side_by_side.sh"
+        "cargo test --locked --workspace --lib --bins -- --show-output --skip against_stores"
+        "cargo test --locked --workspace
+        --test change_marks --test cut_version --test 'passage*'
+        --test limits --test peaks --test pictures --test words
+        -- --show-output --skip against_stores"
+
+  files:test:build:
+    desc: 'apps/files: compile what files:test:code, files:test:index and files:test:contract run'
     deps: [files:toolchain]
     dir: '{{.FILE_SERVICE}}'
     cmds:
@@ -91,7 +104,7 @@ tasks:
         cargo test --locked --workspace --lib --bins
         --test change_marks --test cut_version --test 'passage*'
         --test limits --test peaks --test pictures --test words
-        -- --show-output --skip against_stores
+        --test 'flow*' --no-run
 
   files:contract:
     desc: 'apps/files: rewrite what the routes and their types are written into (apps/files/openapi.json, the fixture both sides read), then the clients generated from it'
@@ -158,24 +171,26 @@ tasks:
       - scripts/local-stack/files-test-stores.sh down
 
   files:test:index:
-    desc: 'apps/files: the search index, and a file''s whole life through the running service, against real stores (NEEDS task files:stores:up)'
+    desc: 'apps/files: the search index, and a file''s whole life through the running service, against real stores, each group on a vector store of its own, side by side (NEEDS task files:stores:up)'
     deps: [files:toolchain]
     dir: '{{.FILE_SERVICE}}'
     env:
-      FILES_INDEX_QDRANT_URL: '{{.FILES_INDEX_QDRANT_URL | default "http://127.0.0.1:27334"}}'
       FILES_INDEX_REDIS_URL: '{{.FILES_INDEX_REDIS_URL | default "redis://127.0.0.1:27379"}}'
       FILES_FLOW_DATABASE_URL: '{{.FILES_FLOW_DATABASE_URL | default "postgres://files:files_test@127.0.0.1:27432/files"}}'
       FILES_FLOW_S3_ENDPOINT: '{{.FILES_FLOW_S3_ENDPOINT | default "http://127.0.0.1:27833"}}'
     cmds:
-      - cargo test --locked --workspace --test 'flow*' {{.CLI_ARGS}}
-      - cargo test --locked --workspace --lib against_stores {{.CLI_ARGS}}
+      - >-
+        "{{.ROOT_DIR}}/ci/side_by_side.sh"
+        "FILES_INDEX_QDRANT_URL=http://127.0.0.1:27334 cargo test --locked --workspace --test flow {{.CLI_ARGS}}"
+        "FILES_INDEX_QDRANT_URL=http://127.0.0.1:27344 cargo test --locked --workspace --test flow_delivery {{.CLI_ARGS}}"
+        "FILES_INDEX_QDRANT_URL=http://127.0.0.1:27354 cargo test --locked --workspace --lib against_stores {{.CLI_ARGS}}"
 
   files:test:contract:
     desc: 'apps/files: Schemathesis property-tests every operation of apps/files/openapi.json against the running binary on the test stores and fails on any answer the contract does not allow, a 5xx included (NEEDS task files:stores:up, uv)'
     deps: [files:toolchain]
     dir: '{{.FILE_SERVICE}}'
     env:
-      FILES_INDEX_QDRANT_URL: '{{.FILES_INDEX_QDRANT_URL | default "http://127.0.0.1:27334"}}'
+      FILES_INDEX_QDRANT_URL: '{{.FILES_INDEX_QDRANT_URL | default "http://127.0.0.1:27364"}}'
       FILES_INDEX_REDIS_URL: '{{.FILES_INDEX_REDIS_URL | default "redis://127.0.0.1:27379"}}'
       FILES_FLOW_DATABASE_URL: '{{.FILES_FLOW_DATABASE_URL | default "postgres://files:files_test@127.0.0.1:27432/files"}}'
       FILES_FLOW_S3_ENDPOINT: '{{.FILES_FLOW_S3_ENDPOINT | default "http://127.0.0.1:27833"}}'

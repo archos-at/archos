@@ -131,6 +131,7 @@ export const linkedFolder = (more: Partial<LinkedFolder> = {}): LinkedFolder => 
   serverName: 'SRV-BUERO',
   connected: true,
   awaySince: null,
+  signedOff: false,
   problem: null,
   saves: true,
   linkedAt: ago(40),

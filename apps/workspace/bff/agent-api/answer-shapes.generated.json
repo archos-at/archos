@@ -10741,7 +10741,7 @@
     "LinkedFolder = {",
     "  awaySince: string | null; connected: boolean; folder: string; linkedAt: string; name: string; path: string;",
     "  problem: \"missing\" | \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string;",
-    "  serverName: string;",
+    "  serverName: string; signedOff: boolean;",
     "}"
   ],
   "server-folder-request": [
@@ -10752,7 +10752,7 @@
     "LinkedFolder = {",
     "  awaySince: string | null; connected: boolean; folder: string; linkedAt: string; name: string; path: string;",
     "  problem: \"missing\" | \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string;",
-    "  serverName: string;",
+    "  serverName: string; signedOff: boolean;",
     "}"
   ],
   "server-folders-get": [
@@ -10760,7 +10760,7 @@
     "LinkedFolder = {",
     "  awaySince: string | null; connected: boolean; folder: string; linkedAt: string; name: string; path: string;",
     "  problem: \"missing\" | \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string;",
-    "  serverName: string;",
+    "  serverName: string; signedOff: boolean;",
     "}"
   ],
   "session-document-delete": [
