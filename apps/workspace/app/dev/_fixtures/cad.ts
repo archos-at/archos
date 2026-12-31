@@ -89,6 +89,13 @@ export const REACHING_STEPS: ChangeOnCard['unrehearsed'] = [
     reason: 'Archicad cannot rehearse this command.',
     touches: [{ does: 'publishes', what: 'Einreichung → \\\\buero-server\\ausgang\\Lindengasse 12\\Einreichung' }],
   },
+  {
+    step: 3,
+    command: 'ifc_ifc_file_operation',
+    note: 'Die Statik bekommt den neuen Stand als IFC.',
+    reason: 'Archicad cannot rehearse this command.',
+    touches: [{ does: 'replaces', what: '\\\\buero-server\\austausch\\Statik\\Lindengasse 12.ifc' }],
+  },
 ]
 export const UNREHEARSED_ROWS: CadChangeRow[] = [
   ...[1, 2, 3, 4].map((index) =>

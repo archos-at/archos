@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, posix, win32 } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { system32 } from '../config/windows-system.ts'
 
 type Environment = Record<string, string | undefined>
@@ -57,17 +58,42 @@ export interface SetupWindow {
   close(): Promise<void>
 }
 
+const browserLeadsGroup = process.platform !== 'win32'
+const KILLED_AFTER_MS = 10_000
+
+function signalGroup(group: number, signal: NodeJS.Signals | 0): boolean {
+  try {
+    process.kill(-group, signal)
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function untilGroupEnded(group: number): Promise<void> {
+  for (let waited = 0; signalGroup(group, 0); waited += 50) {
+    if (waited === KILLED_AFTER_MS) signalGroup(group, 'SIGKILL')
+    await sleep(50)
+  }
+}
+
+interface Shown {
+  profile: string
+  group?: number
+}
+
 /** A browser that ends before it asked for the page is broken or badly installed; the next one is tried. */
 export function openWindow(address: string, { entered, browsers = windowBrowsers() }: { entered: () => boolean; browsers?: string[] }): SetupWindow {
-  const profiles: string[] = []
+  const shown: Shown[] = []
   let closing = false
   let kill = (): void => {}
   let ended = Promise.resolve()
   const show = (browser: string): Promise<void> => {
     const profile = mkdtempSync(join(tmpdir(), 'file-server-window-'))
-    profiles.push(profile)
-    const showing = spawn(browser, windowArguments(address, profile), { stdio: 'ignore' })
-    kill = () => void showing.kill()
+    const showing = spawn(browser, windowArguments(address, profile), { stdio: 'ignore', detached: browserLeadsGroup })
+    const group = browserLeadsGroup ? showing.pid : undefined
+    shown.push({ profile, group })
+    kill = () => void (group ? signalGroup(group, 'SIGTERM') : showing.kill())
     ended = new Promise((resolve) => showing.once('error', () => resolve()).once('exit', () => resolve()))
     return ended
   }
@@ -85,7 +111,13 @@ export function openWindow(address: string, { entered, browsers = windowBrowsers
       closing = true
       kill()
       await ended
-      for (const profile of profiles) rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+      for (const { profile, group } of shown) {
+        if (group) {
+          signalGroup(group, 'SIGTERM')
+          await untilGroupEnded(group)
+        }
+        rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+      }
     },
   }
 }

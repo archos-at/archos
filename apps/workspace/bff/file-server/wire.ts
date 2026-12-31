@@ -70,7 +70,7 @@ export const syncRequestSchema = z.object({
   workingOn: z.array(z.guid()).max(FILE_SERVER_LIMITS.callsAtOnce * 4).default([]),
   folders: sharedFolders,
   reading: readingProgressSchema.nullable().default(null),
-  update: reportedUpdateSchema.nullable().default(null),
+  update: reportedUpdateSchema.nullable().optional(),
 })
 export type SyncRequest = z.infer<typeof syncRequestSchema>
 
@@ -155,6 +155,7 @@ export const toolResultSchemas = {
     ...rows,
     searched: count.optional(),
     without_text: someFiles.optional(),
+    partly_read: someFiles.optional(),
     not_read_yet: someFiles.optional(),
   }),
   read: z.looseObject({
@@ -261,6 +262,7 @@ export interface LinkedFolder {
   serverName: string
   connected: boolean
   awaySince: string | null
+  signedOff: boolean
   problem: FolderProblem | null
   saves: boolean
   linkedAt: string

@@ -55,7 +55,7 @@ describe('the project’s own files next to the office’s server', () => {
     api.askNewerOnServer.mockResolvedValueOnce({ documents: [one('d1', 'EG.pdf', 'EG.pdf'), one('d2', 'OG.pdf', 'OG.pdf'), one('d3', 'S-101_D.pdf', 'S-101_E.pdf', true)] })
     api.fileIntoProject.mockImplementation((_project: string, { paths }: { paths: string[] }) => Promise.resolve({ files: paths.map((path) => ({ path, name: path, status: 'new_version', documentId: 'd' })) }))
     await filesNextTo([linkedFolder()])
-    expect(await screen.findByTestId('older-copies')).toHaveTextContent('newer states of 3 copies')
+    expect(await screen.findByTestId('older-copies')).toHaveTextContent('3 copies are newer on the office server.')
     await userEvent.click(screen.getByTestId('older-copies-open'))
     const dialog = await screen.findByTestId('older-copies-dialog')
     expect(dialog).toHaveTextContent('S-101_D.pdf becomes S-101_E.pdf')
@@ -75,7 +75,7 @@ describe('the project’s own files next to the office’s server', () => {
     await filesNextTo([linkedFolder()])
     expect(await screen.findByTestId('older-copies')).toHaveTextContent('S-101_D.pdf, the next index of S-101_C.pdf')
     await userEvent.click(screen.getByTestId('older-copies-open'))
-    expect(await screen.findByTestId('older-copies-dialog')).toHaveTextContent('S-101_C.pdf gets its changed state, then becomes S-101_D.pdf')
+    expect(await screen.findByTestId('older-copies-dialog')).toHaveTextContent('S-101_C.pdf is updated, then becomes S-101_D.pdf')
     await userEvent.click(screen.getByTestId('older-copies-update'))
     await waitFor(() => expect(screen.queryByTestId('older-copies')).toBeNull())
     expect(api.fileIntoProject.mock.calls).toEqual([

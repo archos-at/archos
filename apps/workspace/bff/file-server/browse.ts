@@ -47,12 +47,13 @@ const rowsOnMount = <One extends { path: string }>(mounted: Mounted, rows: reado
 const someOnMount = (mounted: Mounted, some: { count: number; paths: string[] } | undefined) => some && { ...some, paths: onMount(mounted, some.paths) }
 
 function writtenOnMount(mounted: Mounted, how: Searching, result: ToolResult<Searching>): Row {
-  const { unopened, without_text, not_read_yet, entries, files, id: _, ...rest } = result as Partial<ToolResult<'list'>> & Partial<ToolResult<'grep'>>
+  const { unopened, without_text, partly_read, not_read_yet, entries, files, id: _, ...rest } = result as Partial<ToolResult<'list'>> & Partial<ToolResult<'grep'>>
   return {
     ...(how === 'list' ? { entries: rowsOnMount(mounted, (entries ?? []).map(({ id: _id, ...entry }) => entry)) } : { files: rowsOnMount(mounted, files ?? []) }),
     ...rest,
     ...(unopened ? { unopened: onMount(mounted, unopened) } : {}),
     ...(without_text ? { without_text: someOnMount(mounted, without_text) } : {}),
+    ...(partly_read ? { partly_read: someOnMount(mounted, partly_read) } : {}),
     ...(not_read_yet ? { not_read_yet: someOnMount(mounted, not_read_yet) } : {}),
   }
 }

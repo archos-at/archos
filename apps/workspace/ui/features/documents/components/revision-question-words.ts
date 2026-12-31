@@ -36,6 +36,8 @@ export function useQuestionWords(): (question: RevisionQuestionView, place?: Que
         const others = sheets.length - 1
         return others > 0 ? t('link.questionSet', { name: older.filename, count: others }) : t('link.question', { name: older.filename })
       }
+      const onlyFileNames = !first.number && !first.title && !first.newest.index
+      if (series.length === 1 && onlyFileNames) return t('link.question', { name: older.filename })
       const own = place?.index && first.newest.id !== documentId ? t('chip.index', { index: place.index }) : null
       if (series.length === 1 && own) return t('link.seriesHere', { count: first.count, sheet: sheetOf(first), own, newest: newestOf(first) })
       if (series.length === 1) return t('link.series', { count: first.count, sheet: sheetOf(first), newest: newestOf(first) })
