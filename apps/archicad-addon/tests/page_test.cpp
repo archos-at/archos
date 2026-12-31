@@ -78,11 +78,42 @@ void triesAgainWhatWasAsked ()
     CHECK_EQUAL (page.addressToReopen (), Start);
 }
 
+void noticesAnErrorPageInPlaceOfTheWorkspace ()
+{
+    PageWatch page (Origin);
+    page.opening (Start);
+    CHECK (!page.unserved ());
+    page.addressChanged (Origin + "/projects/1");
+    CHECK (!page.finishedWithoutPage ());
+    CHECK (page.unserved ());
+    CHECK (!page.unserved ());
+    CHECK (page.needsReload ());
+    CHECK_EQUAL (page.addressToReopen (), Origin + "/projects/1");
+    page.opening (Start);
+    page.addressChanged (Origin + "/api/auth/callback?code=used");
+    CHECK (page.unserved ());
+    CHECK_EQUAL (page.addressToReopen (), Start);
+}
+
+void knowsWhenThePageIsNoneOfTheWorkspace ()
+{
+    PageWatch page (Origin);
+    page.opening (Start);
+    CHECK (!page.isElsewhere ());
+    page.addressChanged (Origin + "/app/cad");
+    CHECK (!page.isElsewhere ());
+    page.addressChanged ("https://login.example.org/authorize");
+    CHECK (page.isElsewhere ());
+    page.addressChanged (Origin + "/api/documents/1/file");
+    CHECK (page.isElsewhere ());
+}
+
 void theOwnMessagePageComesBackByItself ()
 {
     const std::string page = unreachablePage (textsIn (Language::German), Theme::Light, Language::German, Origin, Start + "&task=lists");
     CHECK (page.find ("href=\"" + Start + "&amp;task=lists\"") != std::string::npos);
     CHECK (page.find (Origin + PicturePlace) != std::string::npos);
+    CHECK (page.find ("setTimeout(function(){if(!leaving)location.replace(again.href);},60000)") != std::string::npos);
     CHECK (page.find ("{") == page.find ("{color-scheme"));
 }
 
@@ -145,6 +176,8 @@ int main ()
     keepsAnOpenPageWhenAFrameFails ();
     retriesFromTheMessagePage ();
     triesAgainWhatWasAsked ();
+    noticesAnErrorPageInPlaceOfTheWorkspace ();
+    knowsWhenThePageIsNoneOfTheWorkspace ();
     theOwnMessagePageComesBackByItself ();
     reopensAPageThatDiedWhereItWas ();
     opensTheStartWhenAPageDiesTwice ();

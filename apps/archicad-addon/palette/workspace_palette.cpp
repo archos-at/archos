@@ -241,6 +241,8 @@ void WorkspacePalette::watchBrowser ()
             });
         } else if (page.finishedWithoutPage ()) {
             showUnreachable ();
+        } else if (context.installation.hasAddress ()) {
+            browser.ExecuteJS (uniText (lifeQuestion (context.installation.origin)));
         }
     };
 #if defined (ServerMainVers_2900)
@@ -281,6 +283,13 @@ void WorkspacePalette::giveBridgeToPage ()
     host->AddItem (new JS::Function ("alive", [this] (GS::Ref<JS::Base>) {
         page.answered ();
         return answer (true);
+    }));
+    host->AddItem (new JS::Function ("unserved", [this] (GS::Ref<JS::Base>) {
+        const bool isNews = stage == Stage::ShowingWorkspace && page.unserved ();
+        if (isNews) {
+            showUnreachable ();
+        }
+        return answer (isNews);
     }));
     browser.RegisterAsynchJSObject (host);
 }
@@ -342,7 +351,7 @@ void WorkspacePalette::askPage ()
         reopenPage ();
         return;
     }
-    browser.ExecuteJS (uniText (lifeQuestion ()));
+    browser.ExecuteJS (uniText (lifeQuestion (context.installation.origin)));
 }
 
 void WorkspacePalette::goTo (WorkspacePlace place)
@@ -355,7 +364,12 @@ void WorkspacePalette::goTo (WorkspacePlace place)
 
 void WorkspacePalette::reloadPage ()
 {
-    if (stage == Stage::ShowingWorkspace && context.installation.hasAddress ()) {
+    if (stage != Stage::ShowingWorkspace || !context.installation.hasAddress ()) {
+        return;
+    }
+    if (page.isElsewhere ()) {
+        openAddress (page.addressAsked ());
+    } else {
         browser.Reload ();
     }
 }

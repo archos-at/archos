@@ -14,3 +14,9 @@ fixes:
   - >
     In the ARCHOS window inside Archicad, "Sign in" beside "You are signed out" signs you in right there, and links
     that open a second page of ARCHOS now open it in your browser.
+  - >
+    When the server behind ARCHOS answers with an error page, the ARCHOS window inside Archicad no longer stays on it:
+    it says that ARCHOS cannot be reached and goes on by itself. "Reload chat" now also leads back from a page that does
+    not belong to ARCHOS.
+  - >
+    Downloading a document in the ARCHOS window inside Archicad no longer needs a second window.

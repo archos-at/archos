@@ -16,5 +16,7 @@ bool browserAddress (const std::string& origin, const std::string& asked, std::s
 /* A web address a system browser may be handed: nothing in it can end a command line. */
 bool webPageAddress (const std::string& asked, std::string& address);
 bool isUnderOrigin (const std::string& origin, const std::string& address);
+/* A page of the workspace itself: no sign-in elsewhere, and no bare answer of one of its doors. */
+bool isWorkspacePage (const std::string& origin, const std::string& address);
 
 }

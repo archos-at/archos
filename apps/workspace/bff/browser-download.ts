@@ -1,10 +1,11 @@
+/** The CAD program has no second tab for a file from another origin: there it is saved from the page itself. */
 export function startBrowserDownload(url: string, filename?: string): void {
   if (typeof document === 'undefined' || url === '') return
   const anchor = document.createElement('a')
   anchor.href = url
   if (filename) anchor.download = filename
   anchor.rel = 'noopener'
-  anchor.target = '_blank'
+  if (!('CadHost' in window)) anchor.target = '_blank'
   anchor.referrerPolicy = 'no-referrer'
   document.body.appendChild(anchor)
   anchor.click()

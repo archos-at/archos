@@ -53,7 +53,7 @@ bool PageWatch::failedForGood (const std::string& address, bool aborted)
     if (isPage) {
         state = State::Failed;
         sawFailure = false;
-        if (address == current && isUnderOrigin (origin, address)) {
+        if (address == current && isWorkspacePage (origin, address)) {
             asked = address;
         }
     }
@@ -71,6 +71,24 @@ bool PageWatch::finishedWithoutPage ()
         sawFailure = false;
     }
     return nothingArrived;
+}
+
+bool PageWatch::unserved ()
+{
+    if (state == State::Opening || state == State::Failed) {
+        return false;
+    }
+    state = State::Failed;
+    sawFailure = false;
+    if (isWorkspacePage (origin, current)) {
+        asked = current;
+    }
+    return true;
+}
+
+bool PageWatch::isElsewhere () const
+{
+    return !current.empty () && !isWorkspacePage (origin, current);
 }
 
 bool PageWatch::needsReload () const
@@ -105,7 +123,7 @@ std::string PageWatch::addressToReopen ()
     }
     const bool diedHereBefore = current == revived;
     revived = current;
-    return diedHereBefore || !isUnderOrigin (origin, current) ? std::string () : current;
+    return diedHereBefore || !isWorkspacePage (origin, current) ? std::string () : current;
 }
 
 }

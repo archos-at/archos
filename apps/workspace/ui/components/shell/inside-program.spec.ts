@@ -1,6 +1,6 @@
 import { act, renderHook } from '@/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useInsideProgram, useNewTabsInTheBrowser } from './inside-program'
+import { openBeside, useInsideProgram, useNewTabsInTheBrowser } from './inside-program'
 
 describe('useInsideProgram', () => {
   afterEach(() => {
@@ -15,6 +15,22 @@ describe('useInsideProgram', () => {
     vi.stubGlobal('CadHost', {})
     act(() => vi.advanceTimersByTime(1_000))
     expect(result.current).toBe(true)
+  })
+})
+
+describe('openBeside', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('opens a tab, or the person\'s browser inside the program', () => {
+    const open = vi.fn()
+    const openInBrowser = vi.fn(() => Promise.resolve(true))
+    vi.stubGlobal('open', open)
+    openBeside('/app/projects/p1/files?doc=d1')
+    expect(open).toHaveBeenCalledExactlyOnceWith('/app/projects/p1/files?doc=d1', '_blank', 'noopener')
+    vi.stubGlobal('CadHost', { openInBrowser })
+    openBeside(`${window.location.origin}/app/projects/p1/files?doc=d1#x`)
+    expect(openInBrowser).toHaveBeenCalledExactlyOnceWith('/app/projects/p1/files?doc=d1#x')
+    expect(open).toHaveBeenCalledTimes(1)
   })
 })
 

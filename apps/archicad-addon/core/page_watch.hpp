@@ -12,7 +12,10 @@ public:
     void addressChanged (const std::string& address);
     bool failedForGood (const std::string& address, bool aborted);
     bool finishedWithoutPage ();
+    /* A proxy's error page arrives like any other page: only the page itself can tell. */
+    bool unserved ();
     bool needsReload () const;
+    bool isElsewhere () const;
     const std::string& addressAsked () const;
 
     void answered ();

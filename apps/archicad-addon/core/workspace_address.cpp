@@ -206,4 +206,9 @@ bool isUnderOrigin (const std::string& origin, const std::string& address)
         (address.size () == origin.size () || std::string ("/?#").find (address[origin.size ()]) != std::string::npos);
 }
 
+bool isWorkspacePage (const std::string& origin, const std::string& address)
+{
+    return isUnderOrigin (origin, address) && !startsWith (address, origin + "/api/");
+}
+
 }

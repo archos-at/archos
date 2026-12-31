@@ -58,7 +58,8 @@ std::string messageBody (const std::string& title, const std::string& text)
     return "<h1>" + escaped (title) + "</h1><p>" + escaped (text) + "</p>";
 }
 
-/* A picture arrives only from a workspace that serves again; an address would also answer through a proxy's error page. */
+/* A picture arrives only from a workspace that serves again; an address would also answer through a proxy's error page.
+   The browser may refuse this page a picture from an office's own network, but never the way there: hence once a minute. */
 std::string comesBackByItself (const std::string& origin)
 {
     return
@@ -72,6 +73,7 @@ std::string comesBackByItself (const std::string& origin)
         "picture.src='" + origin + PicturePlace + "?at='+Date.now();};"
         "again.addEventListener('click',function(){leaving=true;});"
         "setInterval(look,5000);"
+        "setTimeout(function(){if(!leaving)location.replace(again.href);},60000);"
         "addEventListener('online',look);"
         "})();";
 }
@@ -114,9 +116,18 @@ std::string bluetoothRefusal ()
         "})();";
 }
 
-std::string lifeQuestion ()
+/* An older browser does not know the status it got; there, a page of the workspace without a single script is none. */
+std::string lifeQuestion (const std::string& origin)
 {
-    return "if(window.CadHost&&CadHost.alive)CadHost.alive();";
+    return
+        "(function(){"
+        "if(!window.CadHost)return;"
+        "var status=(performance.getEntriesByType('navigation')[0]||{}).responseStatus;"
+        "var unserved=status?status>=502:"
+        "location.origin==='" + origin + "'&&document.contentType==='text/html'&&document.readyState==='complete'&&!document.scripts.length;"
+        "if(unserved&&CadHost.unserved)CadHost.unserved();"
+        "else if(CadHost.alive)CadHost.alive();"
+        "})();";
 }
 
 }
