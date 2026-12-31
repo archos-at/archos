@@ -236,6 +236,10 @@
     "de": "Wenn Sie als Viewer den Chat eines Projekts öffnen, sehen Sie jetzt, dass das Eingabefeld mit Begründung gesperrt ist, statt eine Frage einzugeben, die beim Senden fehlschlägt. Die Mitgliederliste zeigt die Rolle, die jede Person tatsächlich hat, statt engere Rollen auf „Viewer“ abzurunden."
   },
   {
+    "en": "A Wi-Fi sign-in page or a company proxy that answers in place of the workspace no longer signs Archicad out or asks you to install a new version. The connection comes back by itself.",
+    "de": "Eine WLAN-Anmeldeseite oder ein Unternehmensproxy, der statt des Workspace antwortet, meldet Sie nicht mehr von Archicad ab und fordert Sie nicht mehr auf, eine neue Version zu installieren. Die Verbindung wird automatisch wiederhergestellt."
+  },
+  {
     "en": "A Word report ARCHOS writes now opens with its key figures set large on a light band and its one decision or finding marked in the accent colour, as its decks and PDFs do. An Excel sheet opens with a title and its key figures, which are formulas over the table, so they stay right when you change a value; a zero shows as a dash.",
     "de": "Ein von ARCHOS erstellter Word-Bericht beginnt nun mit groß dargestellten Kennzahlen auf einem hellen Balken; eine Entscheidung oder Erkenntnis ist wie bei Präsentationen und PDFs in der Akzentfarbe hervorgehoben. Eine Excel-Tabelle beginnt mit einem Titel und Kennzahlen, die als Formeln auf der Tabelle basieren und bei Wertänderungen korrekt bleiben; eine Null wird als Strich angezeigt."
   },
@@ -3460,6 +3464,10 @@
     "de": "Eine Anmerkung, die genau beim Wechsel zu einem anderen Dokument gespeichert wird, bleibt im ursprünglichen Dokument, statt im nächsten Dokument ausgewählt zu werden."
   },
   {
+    "en": "An Archicad update on a Mac that breaks off keeps the version you had working and is tried again. Removing it now also ends your sign-in there and deletes what the connection program had stored for you.",
+    "de": "Ein abgebrochenes Archicad-Update auf dem Mac lässt die bisher funktionierende Version bestehen und wird erneut gestartet. Wenn Sie es jetzt entfernen, werden Sie dort ebenfalls abgemeldet und die vom Verbindungsprogramm für Sie gespeicherten Daten werden gelöscht."
+  },
+  {
     "en": "An IFC file now behaves the same everywhere: a click opens a preview with the building in it, and a button below leads into the model area.",
     "de": "Eine IFC-Datei verhält sich jetzt überall gleich: Ein Klick öffnet die Vorschau mit dem Gebäude, und eine Schaltfläche darunter führt in den Modellbereich."
   },
@@ -4302,6 +4310,10 @@
   {
     "en": "Approving and publishing are two steps, so a version approved on Tuesday can be published on Friday. Only one version is published at a time.",
     "de": "Freigeben und Veröffentlichen sind zwei Schritte, sodass eine am Dienstag freigegebene Fassung am Freitag veröffentlicht werden kann. Zu jedem Zeitpunkt ist nur eine Fassung veröffentlicht."
+  },
+  {
+    "en": "Archicad can now also be connected by people whose profile has no name yet.",
+    "de": "Auch Personen mit einem Profil ohne Namen können Archicad jetzt verbinden."
   },
   {
     "en": "Archivieren is now called Stilllegen, since filing into the Archiv is what makes a document part of the office's knowledge. Stilllegen asks first and says what it does: the file leaves the list, Piloti stops citing it, nothing is deleted.",
@@ -12822,6 +12834,10 @@
   {
     "en": "When colleagues have added documents since you last wrote in a project, or open points are waiting for you, its empty chat offers a short button for each. With nothing new, it stays empty.",
     "de": "Wenn Kolleginnen und Kollegen seit Ihrem letzten Beitrag in einem Projekt Dokumente hinzugefügt haben oder offene Punkte auf Sie warten, zeigt der leere Chat jeweils eine kompakte Schaltfläche. Gibt es nichts Neues, bleibt er leer."
+  },
+  {
+    "en": "When connecting Archicad does not work, the window now says why and offers a way on, instead of going back to the same button without a word. A failed or declined attempt no longer drops the connection you already had.",
+    "de": "Wenn die Verbindung zu Archicad nicht funktioniert, zeigt das Fenster jetzt den Grund an und bietet eine Möglichkeit, fortzufahren, statt kommentarlos zum selben Button zurückzukehren. Ein fehlgeschlagener oder abgelehnter Versuch trennt Ihre bestehende Verbindung nicht mehr."
   },
   {
     "en": "When copying is switched off for a model from Archicad, its file, the 3D viewer and the start of the project chat now call its version the last one, and say since when copying is off and who switched it off.",
