@@ -678,6 +678,21 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(await namesAndIds()).toEqual(before)
     })
 
+    it('becomes the ended server of its name when its program was removed and set up again, with every linked folder', async () => {
+      const { program, serverId } = await linked()
+      expect((await program.leave()).status).toBe(204)
+      const reinstalled = new FakeProgram(send)
+      reinstalled.write(SECTION.replace('/server/2024_017 Lindengasse', LINDENGASSE), 'Schnitt A-A, Index D')
+      await reinstalled.connect((await connection.createConnectCode(ADMIN)).code)
+      reinstalled.start()
+      programs.push(reinstalled)
+      expect((await connection.listFileServers(ADMIN)).servers).toMatchObject([{ id: serverId, name: 'SRV-BUERO', connected: true, links: [{ folder: LINDENGASSE }] }])
+      const relearned = () => execute<{ known: boolean }>(sql`SELECT folder_id IS NOT NULL AS known FROM file_server_links WHERE organization_id = ${ORG}`)
+      expect(await relearned()).toEqual([{ known: false }])
+      await service.browseServer(ANNA, projectId, { how: 'list', path: '/server/2024_017 Lindengasse' })
+      expect(await relearned()).toEqual([{ known: true }])
+    })
+
     it('stops at the codes of one address, not at those of everybody', async () => {
       limits.on = true
       const connecting = (address: string, code: string) =>
@@ -890,6 +905,7 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
         files: [{ path: '/server/2024_017 Lindengasse/Protokoll 14.pdf', pages: [1] }],
         searched: 3,
         without_text: { count: 1, paths: ['/server/2024_017 Lindengasse/Scan 1972.pdf'] },
+        partly_read: { count: 1, paths: ['/server/2024_017 Lindengasse/Plansatz.pdf'] },
       })
       expect(await service.browseServer(ANNA, projectId, { how: 'read', paths: [SECTION, '/server/2024_017 Lindengasse/weg.pdf', '/server/anderswo/x.pdf'] })).toMatchObject({
         files: [{ path: SECTION, text: [{ page: 1, text: 'Schnitt A-A, Index D' }] }, { problem: 'not_found' }, { path: '/server/anderswo/x.pdf', problem: 'not_found' }],
@@ -1134,6 +1150,13 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
         const copied = await keep(ANNA, ...all)
         expect(copied.map(({ status }) => status)).toEqual(all.map(() => 'kept'))
         expect((await keep(ANNA, ...all)).map(({ status, documentId }) => ({ status, documentId }))).toEqual(copied.map(({ documentId }) => ({ status: 'already_there', documentId })))
+      })
+
+      it('is followed right after somebody asked for a file that is not in it', async () => {
+        const { program } = await linked()
+        expect(await reasonOf(service.browseServer(ANNA, projectId, { how: 'list', path: '/server/2024_017 Lindengasse/Gibt es nicht' }))).toBe('not_found')
+        program.rename(LINDENGASSE, RENAMED)
+        expect(await namesIn('/server/2024_017 Lindengasse')).toContain('/server/2024_017 Lindengasse/Pläne')
       })
 
       it('is not taken for another one: a new folder of a similar name is offered to nobody', async () => {

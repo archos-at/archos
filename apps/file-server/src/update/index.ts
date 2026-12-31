@@ -73,7 +73,9 @@ export async function updateIfOffered(update: unknown, surroundings: UpdateSurro
     notBefore = Date.now() + Math.min(LONGEST_WAIT_MS, FIRST_WAIT_MS * 2 ** tries)
     tries = Math.min(tries + 1, 20)
     const { kind, details } = asProblem(error)
-    tell('stuck', { kind, details })
+    const knowsNoKey = error instanceof Untrusted && error.message === 'key'
+    if (knowsNoKey) tell('by_hand')
+    else tell('stuck', { kind, details })
     log('update.refused', { version: offer.version, problem: kind, ...details })
     return 'refused'
   } finally {
