@@ -1,5 +1,5 @@
 import { getAttributeNamesForSchema, getAttributeTypeForSchema, isInstantiable } from '@ifc-lite/parser'
-import { NOT_CARRIED } from '@/lib/bim/not-carried'
+import { notCarriedFrom } from '@/lib/bim/not-carried'
 import { UNITS_PER_METRE, type CadPiece, type CadStateFrame } from './piece'
 import { namedQuantities } from './quantity-names'
 import { StepWriter, enumeration, ifcIdFor, ifcIdOfGuid, list, real, text } from './step-writer'
@@ -270,6 +270,6 @@ export function stateIfc(
   const pieces = [...state.pieces].filter(({ guid, host }) => !hidden.has(guid) && !(host && hidden.has(host)))
   model.write(pieces)
   const allClassified = pieces.every(({ classifications }) => classifications !== undefined)
-  const notCarried = NOT_CARRIED.filter((one) => one !== 'classifications' || !allClassified)
+  const notCarried = notCarriedFrom(state.frame).filter((one) => one !== 'classifications' || !allClassified)
   return model.step.file({ ...file, at: state.at, notCarried })
 }

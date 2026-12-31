@@ -105,3 +105,11 @@ def test_no_name_or_value_of_the_model_is_logged(office):
         time.sleep(0.2)
     log = office.connector.log()
     assert not any(word in log for word in ("Lindengasse", "Schlafzimmer", "REI 60", FIRST_DOOR))
+
+
+def test_an_element_on_a_hidden_layer_is_sent_and_named_as_hidden(office):
+    office.archicad.person_hides(FIRST_DOOR)
+    office.workspace.share()
+    state = office.workspace.wait_for_state()
+    assert FIRST_DOOR in state["elements"]
+    assert state["frame"]["hidden"] == [FIRST_DOOR]

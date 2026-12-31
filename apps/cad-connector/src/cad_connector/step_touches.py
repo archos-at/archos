@@ -16,6 +16,7 @@ PICTURES = ("bmp", "gif", "jpeg", "jpg", "png", "tif", "tiff")
 ENDINGS = (*PICTURES, "bcf", "bcfzip", "gsm", "ifc", "ifcxml", "ifczip", "mod", "prefs", "prf")
 OPENS_A_FILE = re.compile(r"\bOPEN(?:\s|\\|![^\n]*\n)*\(|\bINITADDONSCOPE\b", re.IGNORECASE)
 NAMES_A_FILE_IN_XML = re.compile(r"<!\s*(?:DOCTYPE|ENTITY)", re.IGNORECASE)
+OVERWRITE = "overwrite"
 HOTLINK_NODE = "hotlinkNodeId"
 SAVES_IFC, TRANSLATOR = "IFCFileOperation", "translatorName"
 PROJECTS_OWN_LIBRARY = re.compile(r".*[\\/]Emb_\d+[\\/]content[\\/]")
@@ -27,7 +28,7 @@ SETS, HOTLINKS, PART_DETAILS = (
 
 
 async def settled(instance: Instance, command: Command, params: dict) -> dict:
-    """The params with what is always sent along, such as that a file which is there is never written over."""
+    """The params with what is always sent along, such as that a file which is there stays unless they say otherwise."""
     if _merges(params):
         return params
     left_open = {name: value for name, value in command.presets.items() if params.get(name) is None}
@@ -46,10 +47,14 @@ async def touches_of(instance: Instance, command: Command, params: dict, said: s
         raise CallFailed("invalid", f"{said}: write the XML without DOCTYPE and ENTITY, which can name a file unseen.")
     if command.touches and "LibraryPart" in command.title:
         _refuse_hidden_files(params, said)
+    if not isinstance(params.get(OVERWRITE, False), bool | None):
+        raise CallFailed(
+            "invalid", f"{said}: {OVERWRITE} must be written out as true or false, because the card says it."
+        )
     found = []
     for place, reach in command.touches.items():
         *_, name = path = place.split(".")
-        does: Reach = "reads" if _merges(params) else reach
+        does = _reach(params, reach)
         given = list(_values(params, path))
         if name == HOTLINK_NODE:
             found += [Touched(does=does, what=one) for one in await _hotlink_sources(instance, given, said)]
@@ -61,6 +66,12 @@ async def touches_of(instance: Instance, command: Command, params: dict, said: s
     if len(found) > NAMED_AT_MOST:
         raise CallFailed("invalid", f"{said}: it names {len(found)} files, more than {NAMED_AT_MOST}. Split it.")
     return tuple(found)
+
+
+def _reach(params: Mapping[str, Any], usually: Reach) -> Reach:
+    if _merges(params):
+        return "reads"
+    return "replaces" if usually == "writes" and params.get(OVERWRITE) else usually
 
 
 def _refuse_hidden_files(params: Mapping[str, Any], said: str) -> None:
@@ -99,11 +110,15 @@ def _problem(does: Reach, name: str, value: Any) -> str | None:
     parts = SEPARATOR.split(value)
     if any(part and not part.strip(". ") for part in parts):
         return "must name its folder outright, without . or .."
-    if does in ("reads", "writes") and not FROM_DRIVE_OR_SERVER.fullmatch(value):
+    if does in ("reads", "writes", "replaces") and not FROM_DRIVE_OR_SERVER.fullmatch(value):
         return "must be a whole path, from the drive or the server on"
     if does in ("stores", "removes") and OUTSIDE_THE_PROJECT.match(value):
         return "must be a place in the project, not a path of the computer"
-    if does == "writes" and not name.endswith("Folder") and parts[-1].rpartition(".")[2].lower() not in ENDINGS:
+    if (
+        does in ("writes", "replaces")
+        and not name.endswith("Folder")
+        and parts[-1].rpartition(".")[2].lower() not in ENDINGS
+    ):
         return f"must end like a file Archicad writes: {', '.join(ENDINGS)}"
     return None
 

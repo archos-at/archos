@@ -47,6 +47,7 @@ class Command:
     stand_in: str | None = None
     withheld: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
     needs: Mapping[str, Sequence[str]] = field(default_factory=dict)
+    described: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
     presets: Mapping[str, Any] = field(default_factory=dict)
     touches: Mapping[str, Reach] = field(default_factory=dict)
 

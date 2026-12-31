@@ -100,8 +100,10 @@ Nothing that writes the model, a file, the undo history, the person's view or
 Teamwork may be `read`, and nothing that takes a path or a script: a read runs
 without the person. A `change` that reaches a file, a library, a publisher set or
 stored data names that parameter in `touches`, so that the card shows it whatever
-the agent says of it. `presets` are always sent, such as that a file is never
-written over, and a field or a choice in `withheld` is never taken. Where Tapir
+the agent says of it. `presets` are always sent, such as that a file which
+is there stays, unless the step names the preset itself; the card then says that the file is
+replaced. A field or a choice in `withheld` is never taken, and `described` replaces what the
+server says of a field. Where Tapir
 lacks a read in an older Archicad, `stand_in` names the command the connector
 answers it with there (`ANSWERED_HERE` in `command_reads.py`); called by itself,
 the stand-in keeps its own access.

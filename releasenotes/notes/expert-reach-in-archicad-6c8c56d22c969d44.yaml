@@ -15,3 +15,7 @@ improvements:
     The copy of your Archicad model in the project now carries the
     classifications of each element. After the update, every element is sent
     once more.
+  - >
+    An export from Archicad can now replace a file you already have, such as
+    the IFC file a consultant always gets under the same name. The card names
+    the file first, because the old one cannot be brought back.

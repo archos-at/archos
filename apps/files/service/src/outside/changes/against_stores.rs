@@ -232,7 +232,7 @@ async fn flow_tell_a_batch_refused_whole_is_told_one_by_one_and_only_the_poison_
 
     world.until("the poison was refused on its own", async || Ok(world.refusals(Listener::WebApp, poison).await? >= 1)).await?;
     world.until("every other document was heard", async || Ok(others.iter().chain([&after]).all(|other| !world.web_app.heard(*other).is_empty()))).await?;
+    world.until("the agent host took what the web app choked on", async || Ok(!world.agent_host.heard(poison).is_empty())).await?;
     assert!(world.web_app.heard(poison).is_empty());
-    assert!(!world.agent_host.heard(poison).is_empty(), "the agent host took what the web app choked on");
     Ok(())
 }

@@ -8,7 +8,7 @@ vi.mock('@/adapters/api/file-server-client', () => api)
 import { ApiRequestError } from '@/adapters/api/api-error'
 import { OPERATOR } from '@/lib/brand'
 import { LINK_USED } from '@/lib/file-server/wire'
-import { formatAbsoluteTime } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { INVITATION } from '../fixtures'
 import { ConnectByLink } from './connect-by-link'
 
@@ -17,6 +17,11 @@ const CODE = '7K3QD-M9XTB-4RWHZ-P2VCE'
 function open(fragment: string, downloadFailed = false): void {
   window.history.replaceState(null, '', `/connect-server${fragment}`)
   render(<ConnectByLink downloadFailed={downloadFailed} />)
+}
+
+async function openFacts(): Promise<HTMLElement> {
+  await userEvent.click(await screen.findByTestId('connect-by-link-facts-open'))
+  return screen.findByTestId('connect-by-link-facts')
 }
 
 beforeEach(() => {
@@ -46,7 +51,7 @@ describe('the page of a link to connect the office’s server', () => {
     const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 31_000)
     fireEvent.focus(window)
     expect(await screen.findByTestId('connect-by-link-done')).toHaveTextContent('There is nothing left to do here')
-    expect(screen.queryByTestId('connect-by-link-facts')).toBeNull()
+    expect(screen.queryByTestId('connect-by-link-facts-open')).toBeNull()
     now.mockRestore()
   })
 
@@ -72,7 +77,7 @@ describe('the page of a link to connect the office’s server', () => {
 
   it('answers for the system that is chosen', async () => {
     open(`#code=${CODE}`)
-    const facts = await screen.findByTestId('connect-by-link-facts')
+    const facts = await openFacts()
     expect(within(facts).getByText(/LocalSystem/)).toBeVisible()
     await userEvent.click(screen.getByTestId('file-server-kind-linux'))
     expect(within(facts).getByText('/var/lib/file-server')).toBeVisible()
@@ -93,7 +98,7 @@ describe('the page of a link to connect the office’s server', () => {
     expect(refused).toHaveTextContent(next)
     expect(refused).toHaveTextContent('ask the office for a new link')
     expect(api.readInvitation).toHaveBeenCalledTimes(asked)
-    expect(screen.queryByTestId('connect-by-link-facts')).toBeNull()
+    expect(screen.queryByTestId('connect-by-link-facts-open')).toBeNull()
     expect(screen.queryByTestId('connect-by-link-invited-by')).toBeNull()
   })
 
@@ -122,25 +127,25 @@ describe('the page of a link to connect the office’s server', () => {
   it('says for each system what to do there, and never speaks of a download where there is none', async () => {
     open(`#code=${CODE}`)
     const lead = await screen.findByTestId('connect-by-link-lead')
-    expect(lead).toHaveTextContent('Download the program there.')
+    expect(lead).toHaveTextContent('Download the program on the server that holds the plans.')
     await userEvent.click(screen.getByTestId('file-server-kind-linux'))
-    expect(lead).toHaveTextContent('One command in the terminal of the server')
+    expect(lead).toHaveTextContent('Enter this command on the server that holds the plans.')
     expect(lead).not.toHaveTextContent(/download/i)
     await userEvent.click(screen.getByTestId('file-server-kind-nas'))
     expect(lead).toHaveTextContent('Open this page where you manage the NAS.')
     expect(lead).not.toHaveTextContent(/asks you|download/i)
   })
 
-  it('says until when the link is good and what uses it up', async () => {
+  it('says until when the link is good', async () => {
     open(`#code=${CODE}`)
     expect(await screen.findByTestId('connect-by-link-valid')).toHaveTextContent(
-      `Valid until ${formatAbsoluteTime(INVITATION.expiresAt, 'en')}. Looking and downloading do not use up the link, only connecting does.`
+      `The link works until ${formatDate(INVITATION.expiresAt, 'en')}.`
     )
   })
 
   it('answers what a careful administrator asks before running it', async () => {
     open(`#code=${CODE}`)
-    const facts = within(await screen.findByTestId('connect-by-link-facts'))
+    const facts = within(await openFacts())
     expect(facts.getByText(/^Windows Server 2016 or later/)).toBeVisible()
     expect(facts.getByText(/downloads\.example\.com/)).toBeVisible()
     expect(facts.getByText(/file-server\.exe" log$/)).toBeVisible()
@@ -155,7 +160,7 @@ describe('the page of a link to connect the office’s server', () => {
 
   it('has a Windows command that ends where the account for fewer rights goes', async () => {
     open(`#code=${CODE}`)
-    expect(within(await screen.findByTestId('connect-by-link-facts')).getByText(/put “-Account OFFICE\\name” before the last bracket/)).toBeVisible()
+    expect(within(await openFacts()).getByText(/put “-Account OFFICE\\name” before the last bracket/)).toBeVisible()
     expect(screen.queryByText(/-Code 7K3QD/)).toBeNull()
     await userEvent.click(screen.getByTestId('file-server-by-line'))
     const command = screen.getByText(/-Code 7K3QD-M9XTB-4RWHZ-P2VCE/)

@@ -52,6 +52,15 @@ def withholding(schema: dict, fields: Mapping[str, Mapping[str, str]]) -> dict:
     return schema | {"$defs": kinds} if fields else schema
 
 
+def describing(schema: dict, fields: Mapping[str, Mapping[str, str]]) -> dict:
+    kinds = dict(schema.get("$defs", {}))
+    for kind, said in fields.items():
+        there = kinds[kind]["properties"]
+        told = {name: there[name] | {"description": text} for name, text in said.items()}
+        kinds[kind] = kinds[kind] | {"properties": there | told}
+    return schema | {"$defs": kinds} if fields else schema
+
+
 def params_problem(schema: Mapping, params: dict) -> str | None:
     """The first way in which a step's params do not fit the whole schema of its command."""
     wanted = schema.get("properties", {}).get("params")

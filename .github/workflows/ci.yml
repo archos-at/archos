@@ -130,6 +130,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           TESTED: ${{ steps.owed.outputs.tested }}
           BASE: ${{ github.event.pull_request.base.sha || steps.green.outputs.sha }}
+          CI_RUNNER: ${{ vars.CI_RUNNER }}
         run: python3 ci/pr_selection.py "$BASE"
 
       - name: Image pins this change adds
@@ -260,7 +261,7 @@ jobs:
           ci/fetch_merge_base.sh "$BASE_SHA" "$HEAD_SHA"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          enable-cache: true
+          enable-cache: ${{ !vars.CI_RUNNER }}
       - uses: ./.github/actions/setup-task
       - name: Agent-skill lockfile (apm)
         if: needs.changes.outputs.skills == 'true'
@@ -533,8 +534,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
-        with:
-          save-cache: "true"
       - run: task workspace:cards:check
       - run: task files:clients:check
       - run: task --output=group workspace:checks -- --format=github
@@ -615,7 +614,7 @@ jobs:
     name: Local stack, ${{ matrix.flags }} flags (${{ matrix.checks }})
     needs: changes
     if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.workspace == 'true' || needs.changes.outputs.files == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 35
     permissions:
       contents: read
@@ -640,18 +639,34 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Fetch Redis and Turbopack's cache beside the next steps
+      - name: Fetch Redis beside the next steps
+        if: ${{ !vars.CI_RUNNER }}
+        run: bash ci/beside.sh start redis bash -c 'command -v redis-server || { sudo apt-get update -qq && sudo apt-get install -y -qq redis-server; }'
+      - name: Fetch Turbopack's cache beside the next steps
+        if: ${{ !vars.CI_RUNNER }}
         env:
           GHCR_TOKEN: ${{ github.token }}
-        run: |
-          bash ci/beside.sh start redis bash -c 'command -v redis-server || { sudo apt-get update -qq && sudo apt-get install -y -qq redis-server; }'
-          bash ci/beside.sh start turbopack-cache bash ci/pull_turbopack_cache.sh
+        run: bash ci/beside.sh start turbopack-cache bash ci/pull_turbopack_cache.sh
+      - name: The day Turbopack's cache is kept under
+        if: ${{ vars.CI_RUNNER }}
+        id: day
+        run: echo "today=$(date -u +%F)" >>"$GITHUB_OUTPUT"
+      - name: Restore what Turbopack compiled on our runners
+        if: ${{ vars.CI_RUNNER }}
+        id: turbopack
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/workspace/.next/cache
+          key: local-stack-turbopack-${{ runner.os }}-${{ hashFiles('apps/workspace/bun.lock', 'apps/workspace/next.config.ts') }}-${{ steps.day.outputs.today }}
+          restore-keys: |
+            local-stack-turbopack-${{ runner.os }}-${{ hashFiles('apps/workspace/bun.lock', 'apps/workspace/next.config.ts') }}-
+            local-stack-turbopack-${{ runner.os }}-
       - name: Restore the file service built from this code
         id: file-service
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/local-stack-files
-          key: local-stack-files-${{ runner.os }}-${{ hashFiles('apps/files/**') }}
+          key: local-stack-files-${{ runner.os }}-${{ vars.CI_RUNNER && 'cluster-' || '' }}${{ hashFiles('apps/files/**', '!apps/files/**/tests/**') }}
       - uses: ./.github/actions/setup-rust
         if: steps.file-service.outputs.cache-hit != 'true'
         with:
@@ -665,21 +680,32 @@ jobs:
         if: steps.file-service.outputs.cache-hit != 'true'
         run: bash ci/beside.sh wait file-service
       - name: Keep the file service for the next run
-        if: matrix.flags == 'usual' && github.event_name == 'push' && steps.file-service.outputs.cache-hit != 'true'
+        if: matrix.flags == 'usual' && (github.event_name == 'push' || vars.CI_RUNNER) && steps.file-service.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/local-stack-files
           key: ${{ steps.file-service.outputs.cache-primary-key }}
       - name: Redis, which stands in for Dragonfly, is installed
+        if: ${{ !vars.CI_RUNNER }}
         run: bash ci/beside.sh wait redis
       - name: Turbopack's cache is there; without it the build starts cold
+        if: ${{ !vars.CI_RUNNER }}
         continue-on-error: true
         run: bash ci/beside.sh wait turbopack-cache
       - name: The whole stack, the backend verifying tokens and request contexts as staging does
         run: task local:up
       - name: Open every page; the usual flags also read a file and chat, all flags also ask from another agent
         run: task local:check -- ${{ matrix.flags }}
+      - name: Keep what Turbopack compiled
+        if: >-
+          vars.CI_RUNNER && matrix.flags == 'usual' && steps.turbopack.outputs.cache-hit != 'true'
+          && (github.event_name != 'pull_request' || !steps.turbopack.outputs.cache-matched-key)
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/workspace/.next/cache
+          key: ${{ steps.turbopack.outputs.cache-primary-key }}
       - name: The stack's logs
         if: failure()
         run: for log in "$LOCAL_STACK_DIR"/logs/*.log; do echo "::group::$log"; tail -n 150 "$log"; echo "::endgroup::"; done
@@ -746,6 +772,11 @@ jobs:
           OTELCOL_VERSION: "0.166.0"
           OTELCOL_SHA256: "928cb39c115d428c53211818b7e33cd8b26810b8896dc74e0bd13b8d1457c391"
         run: |
+          installed="$(command -v otelcol-contrib || true)"
+          if [ -n "$installed" ] && "$installed" --version | grep -qF "$OTELCOL_VERSION"; then
+            echo "OTELCOL_BIN=$installed" >> "$GITHUB_ENV"
+            exit 0
+          fi
           curl -sSfL -o "$RUNNER_TEMP/otelcol.tar.gz" \
             "https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v${OTELCOL_VERSION}/otelcol-contrib_${OTELCOL_VERSION}_linux_amd64.tar.gz"
           echo "${OTELCOL_SHA256}  $RUNNER_TEMP/otelcol.tar.gz" | sha256sum -c -
@@ -813,7 +844,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          enable-cache: true
+          enable-cache: ${{ !vars.CI_RUNNER }}
           cache-dependency-glob: packages/ifc-spatial-py/uv.lock
       - uses: ./.github/actions/setup-task
       - name: Install the package's own toolchain
@@ -832,7 +863,12 @@ jobs:
       matrix:
         include:
           - packages: browser-renderer
+          - packages: code-runner skills
+            shard: skills
+          - packages: code-runner looks
+            shard: looks
           - packages: code-runner, document-design
+            shard: rest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -848,10 +884,10 @@ jobs:
         if: matrix.packages == 'browser-renderer'
         run: task browser:test
       - name: code-runner (workerd isolate suite)
-        if: matrix.packages != 'browser-renderer'
-        run: task runner:test
+        if: matrix.shard
+        run: task runner:test SHARD=${{ matrix.shard }}
       - name: document-design (the compiler against the runner's libraries and Typst)
-        if: matrix.packages != 'browser-renderer'
+        if: matrix.shard == 'rest'
         run: task pkg:test:document-design
 
   files-lint:
@@ -880,6 +916,7 @@ jobs:
           CARGO_DENY_VERSION: "0.22.1"
           CARGO_DENY_SHA256: "13f7e825e9cb811c2f8de63f29b0f45851dfb53004029f0f2501af524728364d"
         run: |
+          if [ "$(cargo-deny --version 2>/dev/null)" = "cargo-deny $CARGO_DENY_VERSION" ]; then exit 0; fi
           curl -sSfL --retry 3 -o "$RUNNER_TEMP/cargo-deny.tar.gz" \
             "https://github.com/EmbarkStudios/cargo-deny/releases/download/${CARGO_DENY_VERSION}/cargo-deny-${CARGO_DENY_VERSION}-x86_64-unknown-linux-musl.tar.gz"
           echo "${CARGO_DENY_SHA256}  $RUNNER_TEMP/cargo-deny.tar.gz" | sha256sum -c -
@@ -908,7 +945,7 @@ jobs:
     name: Files (tests, index and contract on real stores)
     needs: changes
     if: needs.changes.outputs.files == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
     permissions:
       contents: read
@@ -917,6 +954,7 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
       CARGO_TERM_COLOR: always
+      FILES_TEST_STORES: ${{ vars.CI_RUNNER && 'binaries' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -925,10 +963,30 @@ jobs:
         id: rust
         with:
           kept: tests
-      - name: Start the vector store and the cache beside the next step
+      - name: Start the vector stores and the cache beside the next step
+        if: ${{ !vars.CI_RUNNER }}
         run: bash ci/beside.sh start stores task files:stores:up
+      - name: Start the test stores from their binaries beside the next step
+        if: ${{ vars.CI_RUNNER }}
+        run: bash ci/beside.sh start stores task files:stores:up:binaries
+      - name: Compile every test
+        run: task files:test:build
+      - name: The stores are up
+        run: bash ci/beside.sh wait stores
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Start the tests that need no store and the contract run beside the next step
+        id: beside
+        run: |
+          bash ci/beside.sh start code task files:test:code
+          bash ci/beside.sh start contract task files:test:contract
+      - name: The search index against the real stores
+        run: task files:test:index
       - name: Tests that need no store
-        run: task files:test:code
+        if: ${{ !cancelled() && steps.beside.outcome == 'success' }}
+        run: bash ci/beside.sh wait code
+      - name: The service's behaviour against its contract (Schemathesis on the real stores)
+        if: ${{ !cancelled() && steps.beside.outcome == 'success' }}
+        run: bash ci/beside.sh wait contract
       - name: Keep the contract and fixture the service writes, when the committed ones differ
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -937,13 +995,6 @@ jobs:
           path: apps/files/target/contract/
           if-no-files-found: ignore
           retention-days: 7
-      - name: The vector store and the cache are up
-        run: bash ci/beside.sh wait stores
-      - name: The search index against the real stores
-        run: task files:test:index
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - name: The service's behaviour against its contract (Schemathesis on the real stores)
-        run: task files:test:contract
       - name: Leave our own crates out of what is kept, for every run compiles them anew
         if: steps.rust.outputs.save == 'true'
         run: task files:clean:own
@@ -1019,7 +1070,7 @@ jobs:
           python-version: "3.14"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          enable-cache: true
+          enable-cache: ${{ !vars.CI_RUNNER }}
           cache-suffix: agent-engine
       - name: Install the root environment and the engine
         run: |

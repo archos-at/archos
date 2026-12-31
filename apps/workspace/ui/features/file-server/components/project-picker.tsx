@@ -15,11 +15,13 @@ import { isExisting, projectFrom, type ExistingProject, type ProjectChoice } fro
 export interface ProjectPickerProps {
   folder: FolderToLink
   chosen: ProjectChoice | null
+  /** Asked about on the button itself, while nothing is chosen. */
+  possible: ExistingProject | null
   projects: readonly ExistingProject[]
   onChoose: (project: ProjectChoice | null) => void
 }
 
-export function ProjectPicker({ folder, chosen, projects, onChoose }: ProjectPickerProps): JSX.Element {
+export function ProjectPicker({ folder, chosen, possible, projects, onChoose }: ProjectPickerProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const [open, setOpen] = useState(false)
   const list = useId()
@@ -39,10 +41,8 @@ export function ProjectPicker({ folder, chosen, projects, onChoose }: ProjectPic
           data-attr="file-server-project-choose"
           data-testid="file-server-project-choose"
         >
-          <span className="text-muted-foreground flex w-3.5 shrink-0 justify-center" aria-hidden>
-            {chosen && (isExisting(chosen) ? <ArrowRight className="size-3.5!" /> : <Plus className="size-3.5!" />)}
-          </span>
-          <span className="min-w-0 truncate">{chosen ? (isExisting(chosen) ? chosen.name : t('matching.newProjectShort')) : t('matching.choose')}</span>
+          {chosen && (isExisting(chosen) ? <ArrowRight className="text-muted-foreground size-3.5!" aria-hidden /> : <Plus className="text-muted-foreground size-3.5!" aria-hidden />)}
+          <span className="min-w-0 truncate">{chosen ? (isExisting(chosen) ? chosen.name : t('matching.newProjectShort')) : possible ? t('matching.possible', { project: possible.name }) : t('matching.choose')}</span>
           <ChevronsUpDown className="text-muted-foreground size-3.5!" aria-hidden />
         </Button>
       </PopoverTrigger>
@@ -61,7 +61,7 @@ export function ProjectPicker({ folder, chosen, projects, onChoose }: ProjectPic
   )
 }
 
-function ProjectList({ folder, chosen, projects, onChoose }: ProjectPickerProps): JSX.Element {
+function ProjectList({ folder, chosen, projects, onChoose }: Omit<ProjectPickerProps, 'possible'>): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const [query, setQuery] = useState('')
   const { likely, others } = useMemo(() => {

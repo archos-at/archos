@@ -331,7 +331,7 @@ export const CAD_TAKE_BACK = ['whole', 'partly', 'not'] as const
 export type CadTakeBack = (typeof CAD_TAKE_BACK)[number]
 const wayBack = { takeBack: z.enum(CAD_TAKE_BACK).default('not'), stays: z.array(z.string().max(1000)).max(1000).default([]) }
 
-export const CAD_REACHES = ['reads', 'writes', 'stores', 'removes', 'unloads', 'changes', 'publishes'] as const
+export const CAD_REACHES = ['reads', 'writes', 'replaces', 'stores', 'removes', 'unloads', 'changes', 'publishes'] as const
 const cadTouchedSchema = z.object({ does: z.enum(CAD_REACHES), what: z.string().max(4000) })
 export type CadTouched = z.infer<typeof cadTouchedSchema>
 

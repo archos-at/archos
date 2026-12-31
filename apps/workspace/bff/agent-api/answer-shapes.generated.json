@@ -1282,7 +1282,7 @@
   ],
   "cad-change-apply#Touche": [
     "Touche = {",
-    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"replaces\" | \"stores\" | (2 more values); what: string;",
     "}"
   ],
   "cad-change-apply#UpdatedZone": [
@@ -1398,7 +1398,7 @@
   ],
   "cad-change-preview#Touche": [
     "Touche = {",
-    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"replaces\" | \"stores\" | (2 more values); what: string;",
     "}"
   ],
   "cad-change-preview#UpdatedZone": [
@@ -1514,7 +1514,7 @@
   ],
   "cad-change-revert#Touche": [
     "Touche = {",
-    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"replaces\" | \"stores\" | (2 more values); what: string;",
     "}"
   ],
   "cad-change-revert#UpdatedZone": [
@@ -1630,7 +1630,7 @@
   ],
   "cad-change-withdraw#Touche": [
     "Touche = {",
-    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"replaces\" | \"stores\" | (2 more values); what: string;",
     "}"
   ],
   "cad-change-withdraw#UpdatedZone": [
@@ -1793,7 +1793,7 @@
   ],
   "cad-link#Touche": [
     "Touche = {",
-    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"replaces\" | \"stores\" | (2 more values); what: string;",
     "}"
   ],
   "cad-link#UpdatedZone": [
@@ -2000,7 +2000,7 @@
   ],
   "cad-read#Touche": [
     "Touche = {",
-    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"replaces\" | \"stores\" | (2 more values); what: string;",
     "}"
   ],
   "cad-read#Unrehearsed": [
@@ -2150,7 +2150,7 @@
   ],
   "cad-unlink#Touche": [
     "Touche = {",
-    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"replaces\" | \"stores\" | (2 more values); what: string;",
     "}"
   ],
   "cad-unlink#UpdatedZone": [
@@ -10741,7 +10741,7 @@
     "LinkedFolder = {",
     "  awaySince: string | null; connected: boolean; folder: string; linkedAt: string; name: string; path: string;",
     "  problem: \"missing\" | \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string;",
-    "  serverName: string;",
+    "  serverName: string; signedOff: boolean;",
     "}"
   ],
   "server-folder-request": [
@@ -10752,7 +10752,7 @@
     "LinkedFolder = {",
     "  awaySince: string | null; connected: boolean; folder: string; linkedAt: string; name: string; path: string;",
     "  problem: \"missing\" | \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string;",
-    "  serverName: string;",
+    "  serverName: string; signedOff: boolean;",
     "}"
   ],
   "server-folders-get": [
@@ -10760,7 +10760,7 @@
     "LinkedFolder = {",
     "  awaySince: string | null; connected: boolean; folder: string; linkedAt: string; name: string; path: string;",
     "  problem: \"missing\" | \"not_shared\" | \"unreachable\" | null; saves: boolean; serverId: string;",
-    "  serverName: string;",
+    "  serverName: string; signedOff: boolean;",
     "}"
   ],
   "session-document-delete": [

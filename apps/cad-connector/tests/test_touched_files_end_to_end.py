@@ -90,7 +90,7 @@ def test_a_place_that_moved_after_the_preview_is_shown_again_first(open_office):
 
 
 @pytest.mark.parametrize("command", [IFC, RENDER])
-def test_a_file_that_is_there_is_never_written_over(open_office, tmp_path, command):
+def test_a_file_that_is_there_is_replaced_only_where_the_card_said_so(open_office, tmp_path, command):
     there = tmp_path / ("Bestand.ifc" if command == IFC else "Bestand.png")
     there.write_text("the only copy")
     params = {"method": "save", "ifcFilePath": str(there)} if command == IFC else {"imageFilePath": str(there)}
@@ -98,7 +98,25 @@ def test_a_file_that_is_there_is_never_written_over(open_office, tmp_path, comma
     basis = open_office.workspace.result("rehearse", wanted)["basis"]
     assert "already exists" in open_office.workspace.error("apply", {**wanted, "basis": basis})["message"]
     assert there.read_text() == "the only copy"
-    assert "never written over" in refused(open_office, step(command, {**params, "overwrite": True}))
+    replacing = change(steps=(step(command, {**params, "overwrite": True}),))
+    assert open_office.workspace.error("apply", {**replacing, "basis": basis})["code"] == "drift"
+    assert there.read_text() == "the only copy"
+    found = open_office.workspace.result("rehearse", replacing)
+    assert (touched(found), found["takeBack"]) == ([("replaces", str(there))], "not")
+    open_office.workspace.result("apply", {**replacing, "basis": found["basis"]})
+    assert there.read_bytes() != b"the only copy"
+
+
+def test_whether_a_file_is_replaced_is_written_out(open_office):
+    linking = step(LINK, {"hotlinkNodes": [{"sourceLocation": STAIR_CORE_FILE}]})
+    known_later = {"resultOf": {"commandIndex": 0, "path": "hotlinkNodes[0].existing"}}
+    unseen = {"method": "save", "ifcFilePath": "C:\\Statik\\Kern.ifc", "overwrite": known_later}
+    assert "overwrite must be written out" in refused(open_office, linking, step(IFC, unseen))
+
+
+def test_the_agent_reads_that_a_file_stays_unless_it_says_otherwise(open_office):
+    schema = open_office.workspace.result("command", {"name": RENDER})["schema"]
+    assert "false by default" in schema["properties"]["overwrite"]["description"]
 
 
 @pytest.mark.parametrize(

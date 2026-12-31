@@ -27,6 +27,23 @@
     "failed": "anything else; the installer's log says what",
     "cancelled": "the person stopped it"
   },
+  "windowsLog": "%TEMP%\\workspace-panel-setup.log",
+  "windowsExitCodes": {
+    "done": 0,
+    "up_to_date": 0,
+    "archicad_open": 1618,
+    "already_running": 1618,
+    "no_archicad": 7,
+    "bad_address": 7,
+    "nothing_to_update": 7,
+    "no_rights": 5,
+    "file_locked": 6,
+    "disk_full": 9,
+    "unsuitable_tapir": 20,
+    "damaged": 4,
+    "failed": 4,
+    "cancelled": 4
+  },
   "example": {
     "schema": 1,
     "version": "0.1.0.148",

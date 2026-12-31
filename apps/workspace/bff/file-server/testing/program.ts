@@ -200,7 +200,7 @@ export class FakeProgram {
       const holds = all.filter(({ path }) => this.textOf(below(String(asked.folder), path)).includes(String(asked.pattern)))
       const linesOf = (path: string) => (asked.output_mode === 'content' ? { lines: [{ page: 1, text: this.textOf(below(String(asked.folder), path)) }] } : {})
       const { shown, ...page } = this.page(holds.map((file) => ({ ...file, count: 1, pages: [1], ...linesOf(file.path) })), asked)
-      return { files: shown, ...page, searched: all.length, without_text: { count: 1, paths: ['Scan 1972.pdf'] }, not_read_yet: { count: 0, paths: [] } }
+      return { files: shown, ...page, searched: all.length, without_text: { count: 1, paths: ['Scan 1972.pdf'] }, partly_read: { count: 1, paths: ['Plansatz.pdf'] }, not_read_yet: { count: 0, paths: [] } }
     },
     read: (asked) => this.inside(String(asked.folder), undefined) && ({
       files: (asked.paths as string[]).map((path) => {

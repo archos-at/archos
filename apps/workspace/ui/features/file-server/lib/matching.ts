@@ -1,5 +1,5 @@
 import { matchesEveryWord } from '@/shared/utils/every-word'
-import type { FileServerView, FolderToLink, LikelyProject } from '@/lib/file-server/wire'
+import type { FileServerView, FolderToLink } from '@/lib/file-server/wire'
 
 export interface ProjectChoice {
   id: string | null
@@ -27,8 +27,6 @@ export function possibleProject(folder: FolderToLink): ExistingProject | null {
   const [first] = [...folder.likely].sort((a, b) => b.score - a.score)
   return first && first.score >= WORTH_NAMING && !suggestedProject(folder) ? { id: first.projectId, name: first.projectName } : null
 }
-
-export const reasonFor = ({ likely }: FolderToLink, projectId: string | null): LikelyProject['because'] | null => likely.find((one) => one.projectId === projectId)?.because ?? null
 
 export const onlySorts = ({ holds }: FolderToLink): boolean => holds !== null
 

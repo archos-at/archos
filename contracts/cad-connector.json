@@ -644,6 +644,7 @@
       "reaches": {
         "reads": "a file or a folder, by its whole path",
         "writes": "a new file, never over one that is there",
+        "replaces": "a file by its whole path, over the one that may be there",
         "stores": "a name or a place in the project",
         "removes": "a name or a place in the project",
         "unloads": "a library, from the list of loaded ones",

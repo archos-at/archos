@@ -8,7 +8,12 @@ schemathesis="schemathesis==4.34.2"
 run="contract_$(date +%s)_$$"
 bucket="${run//_/-}"
 server="${FILES_FLOW_DATABASE_URL%/*}"
-stores=(docker compose -f test-stores.yaml)
+# The database commands run inside the compose stores, or here against the stores of scripts/local-stack/files-test-stores.sh.
+if [ "${FILES_TEST_STORES:-}" = binaries ]; then
+  database() { "$@" --maintenance-db="$server/postgres"; }
+else
+  database() { docker compose -f test-stores.yaml exec -T database "$1" -U files "${@:2}"; }
+fi
 nowhere=http://127.0.0.1:9
 read -r caller_key token < <(uv run --no-project --quiet --with "pyjwt[crypto]==2.10.1" --with "cryptography==44.0.0" python - <<'SIGN'
 import base64, time, jwt
@@ -23,7 +28,7 @@ SIGN
 
 # The binary the flow tests start, so nothing is compiled anew after them.
 cargo test --locked --workspace --test 'flow*' --no-run
-"${stores[@]}" exec -T database createdb -U files "$run"
+database createdb "$run"
 curl -fsS -o /dev/null -X PUT "$FILES_FLOW_S3_ENDPOINT/$bucket"
 port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
 log="target/$run.log"
@@ -40,7 +45,7 @@ service=$!
 forget() {
   kill "$service" 2>/dev/null || true
   wait "$service" 2>/dev/null || true
-  "${stores[@]}" exec -T database dropdb -U files --if-exists --force "$run" || true
+  database dropdb --if-exists --force "$run" || true
   python3 - "$FILES_FLOW_S3_ENDPOINT" "$bucket" <<'EMPTY'
 import html, re, sys, urllib.parse, urllib.request
 endpoint, run = sys.argv[1:]

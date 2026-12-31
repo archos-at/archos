@@ -104,6 +104,7 @@ config:
   grid-oib:ciRunnersMaxRunners: "48"
   grid-oib:ciRunnersMinRunners: "6"
   grid-oib:ciRunnersNodeGroup: ci-runners
+  grid-oib:ciRunnersRequestsCpu: "8"
   grid-oib:ciRunnersRequestsMemory: 8Gi
   grid-oib:ciRunnersScratchOnNodeDisk: "true"
   grid-oib:officeModelKeysFor: all
