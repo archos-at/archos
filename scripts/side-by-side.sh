@@ -5,12 +5,8 @@ set -m
 
 dir="$(mktemp -d)"
 pids=()
-stop() {
-  local pid
-  for pid in "${pids[@]}"; do kill -- "-$pid" 2>/dev/null || true; done
-}
 trap 'rm -rf "$dir"' EXIT
-trap 'stop; exit 130' INT TERM
+trap 'kill -- "${pids[@]/#/-}" 2>/dev/null; exit 130' INT TERM
 
 for line in "$@"; do
   bash -c "$line" >"$dir/${#pids[@]}.log" 2>&1 </dev/null &
