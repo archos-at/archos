@@ -58,7 +58,7 @@ class Following:
     project_key: str
     outbox: Outbox = field(default_factory=Outbox)
     framed: int | None = None
-    look_again_unprompted_at: float = 0.0
+    look_again_unprompted_at: float | None = None
     at_once: dict[str, int] = field(default_factory=dict)
     next_at: float | None = None
     failures: int = 0
@@ -135,7 +135,11 @@ class ModelSharing:
             copy.list_all(await elements_of(instance, (*BUILT, *FURNISHED)))
         elif copy.to_read:
             await self._read_slice(one)
-        elif one.framed != copy.version or time.monotonic() >= one.look_again_unprompted_at:
+        elif (
+            one.framed != copy.version
+            or one.look_again_unprompted_at is None
+            or time.monotonic() >= one.look_again_unprompted_at
+        ):
             await self._read_frame(one)
         else:
             copy.note_saved(await asyncio.to_thread(_saved_at, instance.project.location))
