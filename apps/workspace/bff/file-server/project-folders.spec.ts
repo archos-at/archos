@@ -15,6 +15,10 @@ describe('a folder that holds many projects', () => {
     ['_Alt', ['2019-01 Altprojekt', '2019-02 Altprojekt', '2019-13 Altprojekt']],
     ['01_Projekte', ['Dachausbau Huber', 'Zubau Steiner']],
     ['Laufende Projekte', ['Dachausbau Huber', 'Zubau Steiner']],
+    ['Projekte 2020-2024', ['Dachausbau Huber', 'Zubau Steiner']],
+    ['2020-2024 Projekte', ['Dachausbau Huber', 'Zubau Steiner']],
+    ['NAS 1000', ['2018_003 Aspern', '2019_004 Haslau']],
+    ['2010-2015', ['1104_Zubau Volksschule', '1207_Umbau Gasthof']],
     ['Büro', ['Projekte', 'Vorlagen', 'Buchhaltung']],
     ['Bauten', ['Lindengasse', 'Zubau Meidling', 'Vorlagen', 'Diverses']],
   ])('is “%s” with %j', (name, inside) => expect(sorts(name, inside)).toBe(true))
@@ -27,6 +31,7 @@ describe('a folder that holds many projects', () => {
     ['Haus Kogler', ['2024-03-12 Besprechung', '2024-04-02 Besprechung', '240507 Fotos', '2024-06']],
     ['Besprechungen', ['2024-03 Besprechung', '2024-04 Besprechung', '2024-06 Besprechung']],
     ['Wohnhaus Lindengasse', ['Lindengasse Pläne', 'Lindengasse Statik']],
+    ['06_Planversand', ['01_2026-02-05_Hochleiten', '02_2026-03-19_Hochleiten', '03_2026-04-24_Hochleiten']],
     ['Vorlagen', ['Briefe', 'Pläne', '2018_003 Aspern']],
     ['Buchhaltung', ['Rechnungen', 'Löhne']],
   ])('is not “%s” with %j', (name, inside) => expect(sorts(name, inside)).toBe(false))

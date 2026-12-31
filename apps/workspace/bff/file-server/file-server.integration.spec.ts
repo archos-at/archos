@@ -752,6 +752,8 @@ describe.skipIf(!url)('an office’s file server, against Postgres', () => {
       expect(await service.linkedFolders(ADMIN, projectId)).toEqual([])
 
       expect(await connection.linkFolder(ADMIN, projectId, { serverId, folder: 'Büro/Projekte/2024-07 Lindengasse 12' })).toHaveLength(1)
+      for (const year of ['2024', '2025']) program.write(`Büro/Projekte/2024-07 Lindengasse 12/10_Korrespondenz/${year}/a.eml`, 'x')
+      expect(await connection.linkFolder(ADMIN, projectId, { serverId, folder: 'Büro/Projekte/2024-07 Lindengasse 12/10_Korrespondenz' }), 'years inside one project').toHaveLength(2)
       expect((await connection.linkFolders(ADMIN, serverId, [{ projectId, folder: 'Büro/Vorlagen' }], REQUEST())).failed).toEqual([])
       expect((await connection.linkFolders(ADMIN, serverId, [{ projectId, folder: 'Büro/Projekte', confirmed: true }], REQUEST())).linked).toEqual([{ projectId, folder: 'Büro/Projekte' }])
     })
