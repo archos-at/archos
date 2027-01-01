@@ -130,8 +130,8 @@ renderer: they test that container's hardening.
 A hand deploy of `develop` with no `imageTag` takes the commit's own images or nothing. Older
 images under the current program need `-f imageTag=sha-<40-hex>`.
 
-The staging deploy refuses a plan that replaces or deletes data, public or private. If that is
-meant:
+The staging and production deploys refuse a plan that replaces or deletes data, public or private
+(production: [rollback.md](rollback.md)). If that is meant on staging:
 
 ```bash
 gh workflow run deploy.yml --ref develop -f target=staging -f allowStateLoss=true

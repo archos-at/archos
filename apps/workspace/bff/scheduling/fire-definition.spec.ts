@@ -9,6 +9,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TaskDefinition } from '@/lib/db/schema/task-model'
 import { RunPostponedError } from '@/lib/jobs/scheduled-start'
+import { takes } from '@/test-utils/scheduled-firing'
 
 
 const findDefinitionsToRepair = vi.fn<(grace: number, limit: number) => Promise<TaskDefinition[]>>()
@@ -21,8 +22,7 @@ vi.mock('./repository', () => ({
 }))
 const syncScheduledRun = vi.fn(async (_definition: TaskDefinition, _now: Date, _waiting?: unknown) => undefined)
 vi.mock('./scheduled-runs', () => ({ syncScheduledRun: (...sync: Parameters<typeof syncScheduledRun>) => syncScheduledRun(...sync), finishStartSoon: vi.fn() }))
-const requireFireableNow = vi.fn(async () => undefined)
-vi.mock('@/lib/jobs/service', () => ({ fireScheduledJob: vi.fn(async () => ({ fired: true })), requireFireableNow: () => requireFireableNow(), recordStartedRun: vi.fn() }))
+vi.mock('@/lib/jobs/service', async () => (await import('@/test-utils/scheduled-firing')).firingJobsService())
 vi.mock('@/lib/jobs/backend-client', () => ({ fetchBackendJobOutcome: vi.fn(), JobSubmitUnansweredError: class extends Error {} }))
 const tenants: string[] = []
 vi.mock('@/lib/db/tenant-context', () => ({
@@ -32,9 +32,6 @@ vi.mock('@/lib/db/tenant-context', () => ({
   },
 }))
 vi.mock('./log', () => ({ report: vi.fn() }))
-
-type Advance = typeof import('./repository').advanceDueDefinition
-const takes = (row: TaskDefinition): Advance => async (_id, _organizationId, _dueAt, _advance, starting) => ({ definition: { ...row, startingRun: starting(row) }, fire: true })
 
 const definition = (id: string, organizationId: string) => ({ id, organizationId, enabled: true, nextRunAt: new Date(), scheduledRunId: null }) as unknown as TaskDefinition
 
@@ -75,7 +72,8 @@ describe('a task that comes due while WorkOS does not answer', () => {
   it('keeps its due time, so the repair sweep fires it later', async () => {
     const { fireTaskDefinition } = await import('./fire-definition')
     const { advanceDueDefinition } = await import('./repository')
-    requireFireableNow.mockRejectedValueOnce(new Error('WorkOS unavailable'))
+    const { requireFireableNow } = await import('@/lib/jobs/service')
+    vi.mocked(requireFireableNow).mockRejectedValueOnce(new Error('WorkOS unavailable'))
 
     await expect(
       fireTaskDefinition({ definition_id: 'd-1', organization_id: 'org-a', due_at: '2026-11-03T08:00:00Z' }),

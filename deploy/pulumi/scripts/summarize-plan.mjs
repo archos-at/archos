@@ -54,7 +54,7 @@ export function summarize(plan) {
 }
 
 export function markdown({ byKind, losesState }) {
-  const lines = ["### Pulumi preview against staging", ""];
+  const lines = ["### Pulumi preview", ""];
   lines.push(`| create | update | replace | delete |`, `|---|---|---|---|`);
   lines.push(`| ${CHANGES.map((kind) => byKind[kind].length).join(" | ")} |`, "");
   for (const kind of CHANGES) {

@@ -952,6 +952,51 @@ def test_a_prod_rollback_is_a_dispatch_tag_checked_before_it_reaches_a_command_l
     assert 'pulumi config set imageTag "$ROLLBACK_TAG"' in steps[plan]["run"]
 
 
+def _prod_plan_step(tmp_path: Path, op: str, allow: str) -> int:
+    steps = DEPLOY["jobs"]["deploy-prod"]["steps"]
+    step = steps[_step_index(steps, "Validate plan (CRD schemas + policy pack)")]
+    scripts = WORKFLOWS.parents[1] / "deploy/pulumi/scripts"
+    (tmp_path / "scripts").mkdir()
+    summarize = (scripts / "summarize-plan.mjs").read_text(encoding="utf-8")
+    (tmp_path / "scripts/summarize-plan.mjs").write_text(summarize, encoding="utf-8")
+    (tmp_path / "scripts/validate-crs.mjs").write_text("", encoding="utf-8")
+    urn = "urn:pulumi:prod::grid-oib::kubernetes:core/v1:PersistentVolumeClaim::data"
+    (tmp_path / "plan.json").write_text(json.dumps({"steps": [{"op": op, "urn": urn}]}), encoding="utf-8")
+    pulumi = tmp_path / ".pulumi/bin/pulumi"
+    pulumi.parent.mkdir(parents=True)
+    pulumi.write_text('#!/bin/sh\n[ "$1" != preview ] || cat plan.json\n', encoding="utf-8")
+    pulumi.chmod(0o755)
+    env = os.environ | {"HOME": str(tmp_path), "ROLLBACK_TAG": "", "ALLOW_STATE_LOSS": allow}
+    env |= {"GITHUB_STEP_SUMMARY": str(tmp_path / "summary.md")}
+    return subprocess.run(["bash", "-e", "-c", step["run"]], cwd=tmp_path, env=env, check=False).returncode
+
+
+@pytest.mark.parametrize(
+    ("op", "allow", "refused"),
+    [("delete", "", True), ("replace", "", True), ("update", "", False), ("delete", "1", False)],
+)
+def test_the_production_deploy_refuses_to_lose_data_before_it_applies(tmp_path, op, allow, refused):
+    assert (_prod_plan_step(tmp_path, op, allow) != 0) is refused
+
+
+@pytest.mark.parametrize(
+    ("inputs", "allowed"),
+    [
+        ({"allowStateLoss": True, "target": "prod"}, "1"),
+        ({"allowStateLoss": True, "target": "both"}, ""),
+        ({"allowStateLoss": False, "target": "prod"}, ""),
+        ({}, ""),
+    ],
+    ids=["a hand run for production", "a hand run for both stacks", "not asked", "a push to prod"],
+)
+def test_production_loses_data_only_when_a_person_names_production_and_says_so(inputs, allowed):
+    steps = DEPLOY["jobs"]["deploy-prod"]["steps"]
+    planned = steps[_step_index(steps, "Validate plan (CRD schemas + policy pack)")]
+
+    assert evaluate(planned["env"]["ALLOW_STATE_LOSS"], inputs=inputs) == allowed
+    assert DEPLOY["on"]["workflow_dispatch"]["inputs"]["allowStateLoss"]["default"] is False
+
+
 def test_a_pull_request_must_not_take_away_what_a_rollback_reads():
     step = next(s for s in JOBS["release-notes"]["steps"] if "migration_contract.py" in s.get("run", ""))
 
