@@ -107,6 +107,15 @@ def test_the_setup_actions_ask_for_the_uv_the_runner_image_carries():
         assert asked == runner_arg("UV_VERSION"), f"{action} would download uv on every job"
 
 
+def test_the_dependency_scan_is_one_version_on_either_runner():
+    workflow = ".github/workflows/security.yml"
+    action = one(r"osv-scanner-action/osv-scanner-action@[a-f0-9]{40} # v([0-9.]+)$", workflow)
+
+    assert one(r'^\s+OSV_SCANNER_VERSION: "([0-9.]+)"$', workflow) == action, (
+        "move OSV_SCANNER_VERSION and OSV_SCANNER_SHA256 with the action, for runners with no container runtime"
+    )
+
+
 def test_the_runner_image_carries_the_object_store_the_local_stack_runs():
     stores = "scripts/local-stack/stores.sh"
 
@@ -120,7 +129,9 @@ def test_the_test_stores_started_from_binaries_are_the_ones_the_compose_file_nam
     script = "scripts/local-stack/files-test-stores.sh"
     stores = "apps/files/test-stores.yaml"
 
-    assert one(r'^DRAGONFLY_VERSION="([0-9.]+)"$', script) == one(r"dragonfly:v([0-9.]+)$", stores)
+    assert one(r'^DRAGONFLY_VERSION="([0-9.]+)"$', "scripts/local-stack/stores.sh") == one(
+        r"dragonfly:v([0-9.]+)$", stores
+    )
     assert one(r'^SEAWEED_VERSION="([0-9.]+)"$', "scripts/local-stack/stores.sh") == one(
         r"seaweedfs:([0-9.]+)$", stores
     )

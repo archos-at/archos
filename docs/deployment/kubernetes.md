@@ -124,6 +124,9 @@ Its minutes are paid for, so what a public one does for every pull request happe
 - **The staging preview**: label the pull request `infra:preview` and push, or run
   `gh workflow run ci.yml --ref <branch>`.
 
+The browser renderer's container suites still run there whenever a pull request changes the
+renderer: they test that container's hardening.
+
 A hand deploy of `develop` with no `imageTag` takes the commit's own images or nothing. Older
 images under the current program need `-f imageTag=sha-<40-hex>`.
 

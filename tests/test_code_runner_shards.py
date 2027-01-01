@@ -55,4 +55,5 @@ def test_the_workflow_runs_the_task_once_per_shard():
 
     assert len(SHARDS) == len(JOB["strategy"]["matrix"]["include"])
     assert (run.get("if"), run["run"]) == (None, "task runner:test SHARD=${{ matrix.shard }}")
-    assert design["if"] == renderer["if"] == "matrix.shard == 'rest'"
+    assert design["if"] == "matrix.shard == 'rest'"
+    assert renderer["if"] == "runner.environment == 'github-hosted' && matrix.shard == 'rest'"
