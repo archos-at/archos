@@ -259,7 +259,7 @@ def report(name: str, passed: bool, code: int, markers: set, log: str) -> bool:
 
 def main() -> int:
     server = ThreadingHTTPServer(("127.0.0.1", 0), StandIn)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}"
     with tempfile.TemporaryDirectory() as temporary:
         root = working_copy(Path(sys.argv[1]), Path(temporary) / "runner")
