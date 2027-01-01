@@ -13,5 +13,4 @@ export const PINNED_DECISION =
 
 export const PINNED_DECISION_FILL = 'border-border/60 bg-muted/40 border-t px-[16px] py-2 sm:px-[20px]'
 
-/** Two buttons in one row however narrow the card: the words of the first wrap before the second falls below it. */
 export const PINNED_DECISION_ROW = 'flex items-center gap-2 max-sm:gap-1'

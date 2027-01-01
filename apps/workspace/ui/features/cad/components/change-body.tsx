@@ -96,7 +96,6 @@ export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyPr
   )
 }
 
-/** What a person reads before any button: what changes, and what speaks against it. */
 export function ChangeLead({ change, selection }: Pick<ChangeBodyProps, 'change' | 'selection'>): JSX.Element {
   return (
     <ChangeFrame change={change}>
@@ -105,7 +104,6 @@ export function ChangeLead({ change, selection }: Pick<ChangeBodyProps, 'change'
   )
 }
 
-/** The drawing of a proposed change; null when there is none. */
 export function ChangeDrawing({ change, selection }: Pick<ChangeBodyProps, 'change' | 'selection'>): JSX.Element | null {
   const told = useMemo(() => toldBy(change), [change])
   if (!isDrawn(change)) return null
@@ -168,7 +166,6 @@ function Drawing({ change, selection }: Pick<ChangeBodyProps, 'change' | 'select
   )
 }
 
-/** A settled card says what it was about, without the number once the person left some out. */
 function WhatItWas({ change }: Pick<ChangeBodyProps, 'change'>): JSX.Element {
   const { title, changes, leftOutByPerson } = change
   const said = leftOutByPerson.length > 0 ? withoutCount(title, elementsIn(changes) + leftOutByPerson.length) : title

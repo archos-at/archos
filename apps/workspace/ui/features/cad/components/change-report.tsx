@@ -119,7 +119,6 @@ interface Before {
   selection?: ChangeSelection
 }
 
-/** What the change writes and what goes along with it. */
 export function WhatItWrites({ change, rows }: Before): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()

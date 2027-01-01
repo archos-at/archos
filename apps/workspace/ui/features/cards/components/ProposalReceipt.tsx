@@ -38,7 +38,6 @@ export interface ProposalReceiptProps<K extends ProposedChangeKind> {
   eyebrow?: ReactNode
   leadingIcon?: ReactNode
   title?: string
-  /** What stands above the pinned decision for good, so that nobody is asked before they could read it. */
   lead?: ReactNode
   open: ReactNode
   headline: (proposal: ProposalOfKind<K>) => string
