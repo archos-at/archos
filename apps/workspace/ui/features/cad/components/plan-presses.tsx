@@ -1,4 +1,5 @@
 import { memo, useMemo, useRef, useState, type JSX, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
+import { cn } from '@/lib/utils'
 import { sameElement } from '../lib/plan-labels'
 import { aroundTheStory, boxOf, distanceTo, pathOf, type PlanShape, type Point } from '../lib/plan-shapes'
 
@@ -15,6 +16,21 @@ export interface Tick {
   at: Point
   known: boolean
   room: boolean
+}
+
+const TICK_RADIUS = 6.5
+const APART = TICK_RADIUS * 2 + 3
+
+/** Ticks that would lie on one another: the earlier one stays, and what was not confirmed always does. */
+export function crowdedOut(ticks: readonly Tick[]): ReadonlySet<Tick> {
+  const shown = ticks.filter(({ known }) => !known)
+  const crowded = new Set<Tick>()
+  for (const tick of ticks.filter(({ known }) => known)) {
+    const isFree = shown.every(({ at: [x, y] }) => Math.hypot(x - tick.at[0], y - tick.at[1]) >= APART)
+    if (isFree) shown.push(tick)
+    else crowded.add(tick)
+  }
+  return crowded
 }
 
 export const ticksOf = (
@@ -35,17 +51,20 @@ export const ticksOf = (
   })
 
 export function Ticks({ ticks }: { ticks: readonly Tick[] }): JSX.Element {
+  const crowded = crowdedOut(ticks)
   return (
     <>
-      {ticks.map(({ guid, at: [x, y], known }) => (
+      {ticks.map((tick) => {
+        const { guid, at: [x, y], known } = tick
+        return (
         <g
           key={guid}
           transform={`translate(${x} ${y})`}
-          className={known ? 'text-success' : 'text-warning'}
+          className={cn('duration-quick transition-opacity ease-out motion-reduce:transition-none', known ? 'text-success' : 'text-warning', crowded.has(tick) && 'opacity-0')}
           data-testid={known ? 'cad-plan-tick' : 'cad-plan-unconfirmed'}
         >
           <circle
-            r="6.5"
+            r={TICK_RADIUS}
             className={known ? 'stroke-background' : 'fill-background'}
             fill={known ? 'currentColor' : undefined}
             stroke={known ? undefined : 'currentColor'}
@@ -62,7 +81,8 @@ export function Ticks({ ticks }: { ticks: readonly Tick[] }): JSX.Element {
             />
           )}
         </g>
-      ))}
+        )
+      })}
     </>
   )
 }

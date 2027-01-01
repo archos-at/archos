@@ -11,6 +11,11 @@ export const DECISION_BUTTON = 'max-sm:grow max-sm:pointer-coarse:h-11 max-sm:po
 export const PINNED_DECISION =
   'sticky bottom-[calc(var(--composer-h,11rem)+3rem)] max-sm:bottom-[calc(var(--composer-h,11rem)+0.75rem)] short:static z-[1] -mx-[16px] bg-card sm:-mx-[20px]'
 
+export const PINNED_DECISION_GROUND =
+  'pointer-events-none absolute inset-x-0 -top-4 -bottom-16 -z-10 bg-card [mask-image:linear-gradient(transparent,#000_1rem)] max-sm:-bottom-6 short:hidden'
+
+export const PINNED_DECISION_GROUND_TINT = 'bg-muted/40 size-full max-sm:in-data-answer-body:hidden'
+
 export const PINNED_DECISION_FILL = 'border-border/60 bg-muted/40 border-t px-[16px] py-2 sm:px-[20px]'
 
 export const PINNED_DECISION_ROW = 'flex items-center gap-2 max-sm:gap-1'

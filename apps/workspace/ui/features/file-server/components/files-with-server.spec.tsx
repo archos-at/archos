@@ -3,14 +3,15 @@ import { http, HttpResponse } from 'msw'
 import { existing, findFileButton, inProjectFrame, resetPreviewStore } from '@/features/documents/components/project-file-workspace.fixtures'
 import { server } from '@/mocks/server'
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor, within } from '@/test-utils'
+import { act, render, screen, waitFor, within } from '@/test-utils'
 import type { LinkedFolder } from '@/lib/file-server/wire'
 import { linkedFolder } from '../fixtures'
 import { FilesWithServer } from './files-with-server'
 
 const api = vi.hoisted(() => ({ listLinkedFolders: vi.fn(), askNewerOnServer: vi.fn(), fileIntoProject: vi.fn(), listKeepRuns: vi.fn(async () => ({ runs: [] })) }))
 vi.mock('@/adapters/api/file-server-client', () => api)
-vi.mock('../hooks/use-office-events', () => ({ useOfficeEvents: vi.fn() }))
+const office = vi.hoisted(() => ({ changed: (): unknown => undefined }))
+vi.mock('../hooks/use-office-events', () => ({ useOfficeEvents: (changed: () => unknown) => void (office.changed = changed) }))
 vi.mock('@/shared/context', () => ({
   useAppConfig: () => ({ authRequired: true, fileUpload: { acceptedTypes: '.pdf', acceptedMimeTypes: ['application/pdf'], maxFileSize: 1024, maxTotalSize: 1024, maxFileCount: 10 } }),
 }))
@@ -82,6 +83,22 @@ describe('the project’s own files next to the office’s server', () => {
       ['proj-1', { paths: [`${at}/S-101_C.pdf`] }],
       ['proj-1', { paths: [`${at}/S-101_D.pdf`], documentId: 'd3' }],
     ])
+  })
+
+  it('keep saying what is newer while the server is asked again, and while it is away', async () => {
+    const newer = (documentId: string, name: string) => ({ documentId, name, path: `/server/L/${name}`, modified: '2026-12-21T08:00:00.000Z', isNextIndex: false })
+    api.askNewerOnServer.mockResolvedValueOnce({ documents: [newer(existing.id, 'EG.pdf'), newer('d2', 'OG.pdf')] }).mockReturnValue(new Promise(() => undefined))
+    api.fileIntoProject.mockReset().mockResolvedValue({ files: [{ path: '/server/L/OG.pdf', name: 'OG.pdf', status: 'new_version', documentId: 'd2' }] })
+    await filesNextTo([linkedFolder()])
+    await userEvent.click(await screen.findByTestId('older-copies-open'))
+    await userEvent.click(within(await screen.findByTestId('older-copies-dialog')).getAllByTestId('older-copy')[0])
+    await userEvent.click(screen.getByTestId('older-copies-update'))
+    await waitFor(() => expect(screen.getByTestId('older-copies')).toHaveTextContent('EG.pdf'))
+    expect(screen.getByTestId('newer-on-server')).toBeVisible()
+    api.listLinkedFolders.mockResolvedValue({ folders: [linkedFolder({ connected: false })] })
+    act(() => void office.changed())
+    await waitFor(() => expect(screen.queryByTestId('older-copies')).toBeNull())
+    expect(screen.getByTestId('newer-on-server')).toBeVisible()
   })
 
   it('offer no update to who may not copy', async () => {

@@ -503,6 +503,7 @@ export function TasksPanel({
                 canManage={mayManage(shownTask)}
                 canPin={canManageJobs}
                 onChanged={handleJobChanged}
+                onToggle={(job, enabled) => void toggleSchedule(job, enabled)}
                 onDelete={remove}
                 onChangeInChat={(job) => askInChat(t('start.change', { name: job.name }))}
                 onEdit={openEdit}

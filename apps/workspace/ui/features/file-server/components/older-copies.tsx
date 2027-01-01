@@ -20,10 +20,11 @@ import { updateCopies } from '../lib/update-copies'
 export interface OlderCopiesProps {
   projectId: string
   newer: readonly NewerOnServer[]
+  onUpdated: (documentIds: ReadonlySet<string>) => void
 }
 
 /** One line for all copies the server has moved on from, and one press to bring them up to date. */
-export function OlderCopies({ projectId, newer }: OlderCopiesProps): JSX.Element {
+export function OlderCopies({ projectId, newer, onUpdated }: OlderCopiesProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const [open, setOpen] = useState<readonly NewerOnServer[] | null>(null)
   return (
@@ -39,7 +40,7 @@ export function OlderCopies({ projectId, newer }: OlderCopiesProps): JSX.Element
           </SuggestionActions>
         </SuggestionPanelLine>
       </SuggestionPanel>
-      <WhileOpen value={open}>{(listed, shown) => <UpdateDialog projectId={projectId} newer={listed} open={shown} onClose={() => setOpen(null)} />}</WhileOpen>
+      <WhileOpen value={open}>{(listed, shown) => <UpdateDialog projectId={projectId} newer={listed} onUpdated={onUpdated} open={shown} onClose={() => setOpen(null)} />}</WhileOpen>
     </>
   )
 }
@@ -49,7 +50,7 @@ interface UpdateDialogProps extends OlderCopiesProps {
   onClose: () => void
 }
 
-function UpdateDialog({ projectId, newer, open, onClose }: UpdateDialogProps): JSX.Element {
+function UpdateDialog({ projectId, newer, onUpdated, open, onClose }: UpdateDialogProps): JSX.Element {
   const t = useTranslations(fileServerCopy)
   const { locale } = useLocale()
   const [left, setLeft] = useState<ReadonlySet<string>>(() => new Set())
@@ -64,6 +65,8 @@ function UpdateDialog({ projectId, newer, open, onClose }: UpdateDialogProps): J
     setBusy(true)
     const { updated, failed } = await updateCopies(projectId, chosen)
     if (updated > 0) {
+      const missed = new Set(failed.map(({ path }) => path))
+      onUpdated(new Set(chosen.filter(({ path, changed }) => !missed.has(path) && !(changed && missed.has(changed))).map(({ documentId }) => documentId)))
       toast.success(t('outdated.done', { count: updated }))
       notifyDocumentsChanged()
     }

@@ -30,6 +30,9 @@ export interface ComposerPrefill {
   mentions?: DraftMention[]
   subject?: ComposerSubject
   replace?: boolean
+  /** Came back by itself: it takes its place in this chat's message box and leaves the focus where it is, unless `byPress`. */
+  returnedTo?: string
+  byPress?: true
   /** Submitted by the composer itself, under its own rules; a text it may not send stays in it. */
   send?: boolean
   /** It speaks of files that arrive with it, so it is not sent once one of them failed. */

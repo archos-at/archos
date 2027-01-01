@@ -30,19 +30,23 @@ export function StoryPicture({
   belongsTo,
   action,
   drawing,
+  onlyInSpace = false,
+  seenFrom,
   ...picture
 }: StoryPlanProps & {
   belongsTo: string
   drawing?: RefObject<HTMLDivElement | null>
+  onlyInSpace?: boolean
+  seenFrom?: Plan
   /** Beside the switch. A view in space takes a large model long, so it is only named once the person chose it. */
   action?: (view: StoryView) => ReactNode
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { plan } = picture
-  const [view, setView] = useState<StoryView>(() => chosenViews.get(belongsTo) ?? firstView(plan, picture.words))
+  const [view, setView] = useState<StoryView>(() => onlyInSpace ? 'space' : chosenViews.get(belongsTo) ?? firstView(plan, picture.words))
   const rises = hasHeights(plan)
   const risen = useGlide(view === 'space' ? 1 : 0)
-  const yaw = useGlide(useMemo(() => (rises ? bestYaw(plan, stageOf(plan)) : 0), [plan, rises]))
+  const yaw = useGlide(useMemo(() => (rises ? bestYaw(seenFrom ?? plan, stageOf(seenFrom ?? plan)) : 0), [plan, rises, seenFrom]))
   if (!rises)
     return (
       <div className="flex min-w-0 flex-col gap-1.5" data-testid="cad-story-picture" {...MODEL_CONTENT}>
@@ -63,7 +67,7 @@ export function StoryPicture({
       </div>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-2">
       <div className="min-w-0">{action?.(chosenViews.get(belongsTo) ?? 'plan')}</div>
-      <ToggleGroup
+      {!onlyInSpace && <ToggleGroup
         type="single"
         segmented
         className="flex-wrap"
@@ -76,13 +80,13 @@ export function StoryPicture({
           risen.to(next === 'space' ? 1 : 0)
         }}
       >
-        <ToggleGroupItem value="plan" size="sm" className="px-[10px] text-xs" data-attr="cad-view-plan">
+        <ToggleGroupItem value="plan" size="sm" className="px-[10px] text-xs max-sm:px-[7px]" data-attr="cad-view-plan">
           {t('plan.flat')}
         </ToggleGroupItem>
-        <ToggleGroupItem value="space" size="sm" className="px-[10px] text-xs" data-attr="cad-view-space">
+        <ToggleGroupItem value="space" size="sm" className="px-[10px] text-xs max-sm:px-[7px]" data-attr="cad-view-space">
           {t('plan.space')}
         </ToggleGroupItem>
-      </ToggleGroup>
+      </ToggleGroup>}
       </div>
     </div>
   )

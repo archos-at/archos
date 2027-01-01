@@ -115,7 +115,7 @@ const ToggleGroupItem = React.forwardRef<
           size: context.size ?? size,
         }),
         context.segmented &&
-          'relative isolate hover:bg-transparent data-[state=off]:hover:bg-hover data-[state=on]:bg-transparent data-[state=on]:shadow-none focus-visible:ring-inset focus-visible:ring-offset-0',
+          'relative isolate data-[state=off]:z-[1] hover:bg-transparent data-[state=off]:hover:bg-hover data-[state=on]:bg-transparent data-[state=on]:shadow-none focus-visible:ring-inset focus-visible:ring-offset-0',
         'shrink-0',
         className
       )}

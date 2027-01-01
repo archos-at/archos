@@ -1,6 +1,6 @@
 'use client'
 
-import { useLayoutEffect, useRef, type JSX } from 'react'
+import type { JSX } from 'react'
 import { ImageOff, TriangleAlert } from 'lucide-react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useLocale, useTranslations } from '@/i18n'
@@ -9,35 +9,48 @@ import { formatCount } from '@/lib/format'
 import { useElementWords } from '../hooks/use-element-words'
 import type { ChangedStory } from '../lib/changed-stories'
 
+const ALL = 'all'
+const TAB = 'max-w-full min-w-0 shrink-0 gap-1.5 px-[10px] text-xs whitespace-nowrap'
+
 /** One tab for each story a change reaches, with how many elements change there. */
 export function StoryTabs({
   stories,
+  all,
   shown,
   onShow,
 }: {
   stories: readonly ChangedStory[]
-  shown: number
-  onShow: (story: number) => void
+  /** Whether one picture can show them together, named null. */
+  all: boolean
+  shown: number | null
+  onShow: (story: number | null) => void
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
   const words = useElementWords()
-  const row = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const on = row.current?.querySelector<HTMLElement>('[data-state="on"]')
-    if (row.current && on) row.current.scrollLeft = on.offsetLeft - (row.current.clientWidth - on.offsetWidth) / 2
-  }, [shown])
+  const together = stories.reduce((sum, { elements }) => sum + elements, 0)
   return (
     <ToggleGroup
-      ref={row}
       type="single"
       segmented
-      className="relative"
+      className="relative flex-wrap overflow-visible"
       aria-label={t('plan.stories')}
-      value={String(shown)}
-      onValueChange={(next: string) => next && onShow(Number(next))}
+      value={shown === null ? ALL : String(shown)}
+      onValueChange={(next: string) => next && onShow(next === ALL ? null : Number(next))}
       data-testid="cad-story-tabs"
     >
+      {all && (
+        <ToggleGroupItem
+          value={ALL}
+          size="sm"
+          className={TAB}
+          aria-label={[t('plan.allStories'), words.count(null, together)].join(', ')}
+          data-attr="cad-change-all-stories"
+        >
+          {t('plan.all')}
+          <span className="text-muted-foreground tabular-nums">{formatCount(together, locale)}</span>
+        </ToggleGroupItem>
+      )}
       {stories.map((one) => {
         const name = words.story(one)
         const count = words.count(null, one.elements)
@@ -46,12 +59,11 @@ export function StoryTabs({
             key={one.story}
             value={String(one.story)}
             size="sm"
-            onFocus={({ currentTarget }) => currentTarget.matches(':focus-visible') && currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })}
-            className="shrink-0 gap-1.5 px-[10px] text-xs whitespace-nowrap"
+            className={TAB}
             aria-label={[name, count, !one.plan && t('plan.noPicture'), one.needsALook && t('plan.needsALook')].filter(Boolean).join(', ')}
             data-attr="cad-change-story"
           >
-            {name}
+            <span className="min-w-0 truncate">{name}</span>
             <span className="text-muted-foreground tabular-nums">{formatCount(one.elements, locale)}</span>
             {!one.plan && <ImageOff className="text-muted-foreground size-3.5" aria-hidden />}
             {one.needsALook && <TriangleAlert className="text-warning size-3.5" aria-hidden />}

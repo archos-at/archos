@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useUnsavedEditGuard } from '@/components/ui/unsaved-edit-confirm'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { cn } from '@/lib/utils'
 import type { StoredElement } from '@/lib/plan-drawings/wire'
 import { PlanDrawingCanvas } from '@/shared/components/PlanDrawing/plan-drawing'
 import { ownOn, type PlanDrawings } from './use-plan-drawings'
@@ -46,12 +47,20 @@ export function DrawingStage({ page, drawings, well }: { page: number; drawings:
       role="group"
       aria-label={t('preview.drawings.drawOn', { page })}
       data-testid="plan-drawing-stage"
-      className="absolute inset-0 z-20"
+      className="group/drawing absolute inset-0 z-20 has-[.excalidraw--mobile]:flex has-[.excalidraw--mobile]:flex-col"
       onKeyDown={(event) => event.stopPropagation()}
     >
-      <PlanDrawingCanvas drawings={mine} page={sheet} scroller={scroller} readOnly={isSaving} onReady={onReady} onDirtyChange={setDirty} />
-      <div className="bg-popover rounded-surface absolute bottom-16 left-1/2 z-10 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-2 px-3 py-2 shadow-md">
-        <span className="mr-2 text-xs" aria-live="polite">
+      <div className="h-full min-h-0 group-has-[.excalidraw--mobile]/drawing:flex-1">
+        <PlanDrawingCanvas drawings={mine} page={sheet} scroller={scroller} readOnly={isSaving} onReady={onReady} onDirtyChange={setDirty} />
+      </div>
+      <div
+        data-testid="plan-drawing-bar"
+        className={cn(
+          'bg-popover rounded-surface absolute bottom-16 left-1/2 z-10 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-2 px-3 py-2 shadow-md',
+          'group-has-[.excalidraw--mobile]/drawing:static group-has-[.excalidraw--mobile]/drawing:mx-3.5 group-has-[.excalidraw--mobile]/drawing:mb-[max(0.75rem,env(safe-area-inset-bottom))] group-has-[.excalidraw--mobile]/drawing:max-w-none group-has-[.excalidraw--mobile]/drawing:translate-x-0'
+        )}
+      >
+        <span className="mr-2 text-xs group-has-[.excalidraw--mobile]/drawing:mr-auto" aria-live="polite">
           {state === 'failed' ? (
             <span className="text-destructive">{t('preview.drawings.failed')}</span>
           ) : (

@@ -32,6 +32,7 @@ import { useThreadScrollState, useThreadFollow } from '../../hooks/use-thread-sc
 import { useAnsweredQuestion } from '../../hooks/use-answered-question'
 import { useThreadAnchor } from '../../hooks/use-thread-anchor'
 import { useHandback } from '../../hooks/use-handback'
+import { useAnswerJustDone } from '../../hooks/use-answer-just-done'
 import { useTurnStatus } from '../../hooks/use-turn-status'
 import { useMessageAuthorship } from '../../hooks/use-message-authorship'
 import { useConnectionNote } from '../../hooks/use-connection-note'
@@ -141,6 +142,8 @@ export function useChatAreaController({
     retryAtRef,
     deepLinkedConversationRef,
     showScrollButton,
+    decisionAtFoot,
+    questionBelow,
   } = scroll
   const instantExitIdsRef = useRef(new Set<string>())
   const prefersReducedMotion = useReducedMotion()
@@ -313,6 +316,11 @@ export function useChatAreaController({
     t,
   })
 
+  const askedLater = (questionId: string, text: string): boolean => {
+    const at = displayableMessages.findIndex(({ id }) => id === questionId)
+    return displayableMessages.slice(at + 1).some((message) => message.messageType === 'user' && message.content.includes(text))
+  }
+
   const stepsPhaseRef = useRef(false)
   stepsPhaseRef.current = turnLive && !answerHasBegun
   const turnLiveRef = useRef(turnLive)
@@ -330,6 +338,8 @@ export function useChatAreaController({
   useEffect(() => {
     if (!turnLive) settleAnchorSpacer()
   }, [turnLive, settleAnchorSpacer])
+  const answerJustDone = useAnswerJustDone(turnLive, turnNote.text !== '', currentConversation?.id)
+  const scrollButtonNote = questionBelow ? 'nextQuestion' : answerJustDone ? 'answerDone' : null
   const answerId = useAnsweredQuestion(scroll, {
     conversationId: currentConversation?.id,
     messages: displayableMessages,
@@ -417,7 +427,10 @@ export function useChatAreaController({
     turnInFlightLabel,
     scrollContainerRef,
     contentRef,
+    askedLater,
+    scrollButtonNote,
     showScrollButton,
+    decisionAtFoot,
     anchorSpacerRef,
     prefersReducedMotion,
     rowEnter,

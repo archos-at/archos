@@ -23,6 +23,10 @@ export type TurnOutcome = Extract<WireEvent, { type: 'RUN_FINISHED' }>['outcome'
 export interface SteerView {
   text: string
   round?: number
+  /** The running turn will not read it any more: it is asked as the next question. */
+  later?: true
+  /** Its writer wants it back: it is theirs again once the server says that the turn did not read it. */
+  withdrawing?: true
 }
 
 export interface TurnView {
@@ -388,12 +392,16 @@ const applyCustom = (view: TurnView, event: Extract<WireEvent, { type: 'CUSTOM' 
       return { ...view, stages: { ...view.stages, [event.value.stage]: event.value } }
     case 'rejected':
       return view
-    case 'steer_received':
-      return foldSteer(view, event.value.steer_id, { text: event.value.text }, event.ts)
+    case 'steer_received': {
+      const { steer_id: steerId, text } = event.value
+      return foldSteer(view, steerId, { text, ...some('withdrawing', view.steers?.[steerId]?.withdrawing) }, event.ts)
+    }
     case 'steer_applied': {
       const known = view.steers?.[event.value.steer_id]
       return foldSteer(view, event.value.steer_id, { text: known?.text ?? '', round: event.value.round }, event.ts)
     }
+    case 'steer_withdrawn':
+      return withoutSteer(view, event.value.steer_id)
     case 'viewer_action': {
       const known = view.viewerActions ?? []
       if (known.some((call) => call.tool_call_id === event.value.tool_call_id)) return view
@@ -427,6 +435,31 @@ const foldSteer = (view: TurnView, steerId: string, steer: SteerView, ts: number
     stepOrder: previous ? view.stepOrder : [...view.stepOrder, id],
   }
 }
+
+const withoutSteer = (view: TurnView, steerId: string): TurnView => {
+  const id = steerStepId(steerId)
+  const { [steerId]: _steer, ...steers } = view.steers ?? {}
+  const { [id]: _step, ...steps } = view.steps
+  return { ...view, steers, steps, stepOrder: view.stepOrder.filter((other) => other !== id) }
+}
+
+/** A note on its way: it stands in the view before the server has said that it arrived. */
+export const withSentSteer = (view: TurnView, steerId: string, text: string): TurnView =>
+  view.steers?.[steerId] ? view : { ...view, steers: { ...view.steers, [steerId]: { text } } }
+
+export const withSteerForLater = (view: TurnView, steerId: string): TurnView => {
+  const steer = view.steers?.[steerId]
+  return !steer || steer.round !== undefined ? view : { ...view, steers: { ...view.steers, [steerId]: { ...steer, later: true } } }
+}
+
+export const withSteerWithdrawing = (view: TurnView, steerId: string): TurnView => {
+  const steer = view.steers?.[steerId]
+  return !steer || steer.round !== undefined || steer.withdrawing
+    ? view
+    : { ...view, steers: { ...view.steers, [steerId]: { ...steer, withdrawing: true } } }
+}
+
+export const isSteerReceived = (view: TurnView, steerId: string): boolean => view.steps[steerStepId(steerId)] !== undefined
 
 export const isSteerRead = (view: TurnView, steerId: string): boolean => view.steers?.[steerId]?.round !== undefined
 

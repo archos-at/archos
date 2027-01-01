@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2027-01-01
+improvements:
+  - >
+    When the office server drops out for a moment, the plan you are reading stays open and the folder stays where it was, greyed out until the server answers again.
+  - >
+    The marks for newer files on the office server no longer vanish and return each time something changes, and notices about them open without a jump.

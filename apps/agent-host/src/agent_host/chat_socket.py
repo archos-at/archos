@@ -33,6 +33,7 @@ from agent.common.wire_v2 import RunStartedBody
 from agent.common.wire_v2 import Steer
 from agent.common.wire_v2 import TextAnswer
 from agent.common.wire_v2 import UserMessage
+from agent.common.wire_v2 import WithdrawSteer
 from agent.common.wire_v2 import stamp
 from agent.common.wire_v2 import to_frame
 from agent.conversation_context import ContextOnlyMessage
@@ -57,6 +58,7 @@ from agent_host.chat_wire import TurnWire
 from agent_host.chat_wire import _now_ms
 from agent_host.conversation_bus import CANCEL
 from agent_host.conversation_bus import STEER
+from agent_host.conversation_bus import WITHDRAW_STEER
 from agent_host.conversation_bus import BusUnavailable
 from agent_host.conversation_bus import is_multi_replica_bus
 from agent_host.internal_api import ChatScreening
@@ -75,7 +77,7 @@ logger = logging.getLogger(__name__)
 BUSY_REFUSAL = "The conversation is running another turn; ask again once it has finished."
 
 
-def _relayable(message: CancelTurn | Steer) -> dict[str, Any]:
+def _relayable(message: CancelTurn | Steer | WithdrawSteer) -> dict[str, Any]:
     return message.model_dump(mode="json", exclude={"shown"} if isinstance(message, CancelTurn) else None)
 
 
@@ -91,7 +93,8 @@ def reply_turn(message: InteractionResponse) -> tuple[UserMessage, Reply]:
 
 def _client_type(raw: object) -> str | None:
     kind = raw.get("type") if isinstance(raw, dict) else None
-    return kind if kind in {"user_message", "interaction_response", "cancel_turn", "attach", "steer"} else None
+    known = {"user_message", "interaction_response", "cancel_turn", "attach", "steer", "withdraw_steer"}
+    return kind if kind in known else None
 
 
 class ChatSocket:
@@ -166,6 +169,7 @@ class ChatSocket:
             CancelTurn: self.on_cancel,
             Attach: self.on_attach,
             Steer: self.on_steer,
+            WithdrawSteer: self.on_withdraw_steer,
         }
         await handlers[type(message)](message)
 
@@ -315,6 +319,17 @@ class ChatSocket:
             return
         self.registry.set_socket(message.conversation_id, self.socket, self.subject)
 
+    async def on_withdraw_steer(self, message: WithdrawSteer) -> None:
+        turn = self.registry.running(message.conversation_id, message.turn_id)
+        if turn is None:
+            await self._to_owner(WITHDRAW_STEER, message)
+            return
+        refusal = await turn.withdraw_steer(message, subject=self.subject, internal=self.internal)
+        if refusal is not None:
+            await self._reject(message.model_dump(), "withdraw_steer", refusal)
+            return
+        self.registry.set_socket(message.conversation_id, self.socket, self.subject)
+
     async def on_attach(self, message: Attach) -> None:
         known = await self.registry.attach(
             message.conversation_id, self.socket, self.subject, message.turn_id, message.after_seq
@@ -322,7 +337,7 @@ class ChatSocket:
         if not known:
             await self._reject(message.model_dump(), "attach", "turn_not_found")
 
-    async def _to_owner(self, input_type: str, message: CancelTurn | Steer) -> None:
+    async def _to_owner(self, input_type: str, message: CancelTurn | Steer | WithdrawSteer) -> None:
         of = message.type
         if not is_multi_replica_bus():
             await self._reject(message.model_dump(), of, "turn_not_found")

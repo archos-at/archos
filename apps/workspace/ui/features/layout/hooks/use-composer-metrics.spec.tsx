@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import { fireEvent, render } from '@testing-library/react'
+import { act, fireEvent, render } from '@testing-library/react'
 import { describe, test, expect, beforeEach, afterEach } from 'vitest'
 import { restGeometry, useComposerMetrics, type ComposerMetrics } from './use-composer-metrics'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
@@ -38,6 +38,7 @@ const restoreLayout = (): void => {
 }
 
 let renders = 0
+let travels: Array<{ path: string[]; travel: Animation }> = []
 
 interface HarnessProps {
   isThreadEmpty: boolean
@@ -78,11 +79,18 @@ describe('useComposerMetrics', () => {
   beforeEach(() => {
     restoreObservers = installLayoutObservers()
     stubLayout()
+    travels = []
+    Element.prototype.animate = ((frames: Keyframe[]) => {
+      const travel = { cancel: () => {}, playState: 'running' } as unknown as Animation
+      travels.push({ path: frames.map(({ transform }) => String(transform)), travel })
+      return travel
+    }) as unknown as typeof Element.prototype.animate
   })
 
   afterEach(() => {
     restoreLayout()
     restoreObservers()
+    delete (Element.prototype as Partial<Element>).animate
   })
 
   test('stands an empty chat on the floor while the keyboard is up, the greeting just above it', () => {
@@ -108,6 +116,11 @@ describe('useComposerMetrics', () => {
     fireEvent.keyDown(window, { key: 'Enter' })
     rerender(<Harness isThreadEmpty={false} />)
     expect(latest.travelling).toBe(true)
+    expect(travels.map(({ path }) => path)).toEqual([[`translateY(-${EXPECTED_LIFT}px)`, 'translateY(0px)']])
+
+    act(() => travels[0]?.travel.onfinish?.({} as AnimationPlaybackEvent))
+    expect(latest.travelling).toBe(false)
+    expect(travels).toHaveLength(1)
   })
 
   test('places at once when the thread fills or empties before the reader acted, as on a project switch', () => {

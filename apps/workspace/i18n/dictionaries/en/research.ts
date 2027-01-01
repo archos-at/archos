@@ -8,6 +8,8 @@ export const research = {
     ariaMessages: 'Chat messages',
     loading: 'Loading conversation',
     scrollToLatest: 'Scroll to latest',
+    answerDone: 'Answer ready',
+    nextQuestion: 'Next question',
     connection: {
       lost: 'Connection lost · {productName} carries on as soon as it is back',
       restored: 'Reconnected',
@@ -142,7 +144,7 @@ export const research = {
     typeAheadHint: 'You can send once the answer is finished.',
     steer: 'Add something …',
     steerHint: 'Enter adds to the running answer; {productName} reads it before its next step.',
-    steerSent: 'Note sent',
+    steerSend: 'Add to the answer',
     messageNotSent: 'Message not sent',
     messageNotSentDesc: 'Something went wrong sending your message. Please try again.',
     unsupportedFileType: 'Unsupported file type',

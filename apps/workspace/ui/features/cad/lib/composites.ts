@@ -1,5 +1,5 @@
 import type { CadChangeRow } from '@/lib/cad/wire'
-import { valueSteps } from './change-table'
+import { valueSteps, writtenFields, writtenRows } from './change-table'
 
 export interface Layer {
   name: string
@@ -53,6 +53,11 @@ export function layerChange(
     before: before && onItsLine(before, from?.section?.before),
     after: onItsLine(after, (from ?? changed[0])?.section?.after),
   }
+}
+
+export function isToldByCuts(rows: readonly CadChangeRow[], { before, after }: LayerChange, toldApart: ReadonlySet<string | null>): boolean {
+  const written = writtenRows(rows)
+  return before !== null && writtenFields(rows).length === 1 && written.every((row) => row.after === after.name && (row.before === before.name || toldApart.has(row.guid)))
 }
 
 export interface LayerDifference {

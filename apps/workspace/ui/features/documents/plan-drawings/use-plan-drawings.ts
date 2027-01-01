@@ -55,6 +55,9 @@ export function usePlanDrawings(documentId: string, { enabled, room }: { enabled
   useEffect(() => {
     setOlderRead(new Map())
     setPage(null)
+  }, [enabled, reload])
+
+  useEffect(() => {
     if (!enabled) return
     const quietly = () => void reload().catch(() => undefined)
     quietly()

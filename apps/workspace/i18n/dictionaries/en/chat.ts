@@ -2,6 +2,16 @@ export const chat = {
   actions: {
     dismiss: 'Dismiss',
   },
+  notes: {
+    waiting: 'Notes to the running answer',
+    beforeNextStep: 'Will be read before the next step',
+    nextQuestion: 'Comes next, as its own question',
+    unsent: 'Goes out once you are connected again',
+    read: 'Added while the answer was running',
+    unread: 'Not read any more',
+    take: 'Put in the message box',
+    withdraw: 'Back to the message box: {text}',
+  },
   effortDial: {
     title: 'Effort',
     trigger: 'Effort: {level}',

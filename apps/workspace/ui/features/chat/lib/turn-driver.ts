@@ -3,7 +3,8 @@ import { createTurnSocket, type OpenTurn } from '@/adapters/api/turn-socket'
 import { browserPageLifecycle, isActive, sleptThrough } from '@/adapters/api/page-lifecycle'
 import type { ClientMessage, ShownAnswer, WireEvent } from '@/adapters/api/wire-v2'
 import { invalidateHealthCache } from '@/shared/hooks/use-backend-health'
-import { isSteerRead, type TurnView } from '@/lib/turns/turn-fold'
+import { isSteerRead, isSteerReceived, type TurnView } from '@/lib/turns/turn-fold'
+import { joinTexts } from '../join-texts'
 import { watchRestoring } from '../connection-restoring'
 import { useChatStore } from '../store'
 import { focusRegionOf, type CanvasFocusRegion } from './canvas-bridge'
@@ -20,6 +21,8 @@ const MAX_CONSECUTIVE_AUTH_EXPIRED = 3
 
 const MAX_WAITING = 8
 
+const MAX_STEER_CHARS_ON_WIRE = 2_000
+
 export const ACK_TIMEOUT_MS = 15_000
 
 const ACK_MISSES_BEFORE_GIVING_UP = 2
@@ -31,11 +34,20 @@ export type UserMessage = Extract<ClientMessage, { message_id: string }>
 
 export type ConnectionFailure = 'network' | 'other' | 'unwatched'
 
+export interface NoteOffers {
+  steer: boolean
+  withdraw: boolean
+}
+
+export const NO_NOTE_OFFERS: NoteOffers = { steer: false, withdraw: false }
+
 export interface DriverHooks {
   refreshAuth: () => Promise<void>
-  onConnected: (connected: boolean, steerOffered: boolean) => void
+  onConnected: (connected: boolean, offers: NoteOffers) => void
   onGaveUp: () => Promise<ConnectionFailure>
   onOffline: () => void
+  /** Notes the turn answered without reading: together they are the next question. */
+  onUnreadNotes: (text: string) => void
 }
 
 export interface TurnDriver {
@@ -49,6 +61,7 @@ export interface TurnDriver {
   deliver: (message: ClientMessage) => void
   cancel: (turnId: string, shown?: ShownAnswer) => void
   steer: (turnId: string, text: string, options?: SteerOptions) => boolean
+  withdrawSteer: (turnId: string, steerId: string) => void
 }
 
 export interface SteerOptions {
@@ -58,7 +71,7 @@ export interface SteerOptions {
 
 interface SentSteer {
   turnId: string
-  text: string
+  message: Extract<ClientMessage, { steer_id: string; text: string }>
   onLeftover?: (text: string) => void
 }
 
@@ -81,6 +94,9 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
   let authExpired = 0
   let socketOpen = false
   const steers = new Map<string, SentSteer>()
+  const withdrawals = new Map<string, { turnId: string; text: string }>()
+  let offers = NO_NOTE_OFFERS
+  let stopWatchingNotes: (() => void) | null = null
   const asked = new Set<string>()
   const replies = new Map<string, string>()
 
@@ -156,7 +172,8 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
     onSilent: silent,
     onStatus: watchRestoring(conversationId, (status) => {
       socketOpen = status === 'open'
-      hooks.onConnected(socketOpen, socketOpen && socket.accepts('steer'))
+      if (socketOpen) offers = { steer: socket.accepts('steer'), withdraw: socket.accepts('withdraw_steer') }
+      hooks.onConnected(socketOpen, offers)
       if (status === 'open') opened()
       else if (status === 'offline') hooks.onOffline()
       else if (status === 'failed' || status === 'incompatible' || status === 'outdated') gaveUp(status)
@@ -175,6 +192,23 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
     store().dismissConnectionErrors(conversationId)
     for (const message of unacknowledged.values()) socket.send(message)
     for (const message of waiting.splice(0)) deliver(message)
+    for (const [steerId, { turnId }] of withdrawals) sendWithdrawal(turnId, steerId)
+    for (const [steerId, note] of steers) {
+      if (withdrawals.has(steerId)) continue
+      const view = store().turns[note.turnId]
+      if (view && !isSteerReceived(view, steerId) && !view.steers?.[steerId]?.later) socket.send(note.message)
+    }
+  }
+
+  const sendWithdrawal = (turnId: string, steerId: string): void => {
+    socket.send({ type: 'withdraw_steer', conversation_id: conversationId, turn_id: turnId, steer_id: steerId })
+  }
+
+  const withdrawn = (steerId: string): void => {
+    const text = withdrawals.get(steerId)?.text
+    steers.delete(steerId)
+    withdrawals.delete(steerId)
+    if (text !== undefined) store().returnToComposer(conversationId, text, { byPress: true })
   }
 
   const runningTurns = (): TurnView[] =>
@@ -196,14 +230,37 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
     })
   }
 
-  const settleSteers = (view: TurnView): void => {
-    for (const [steerId, note] of [...steers]) {
-      if (note.turnId !== view.turnId) continue
+  const settleNotes = (turnId: string, view: TurnView | undefined): void => {
+    const unread: string[] = []
+    const wantedBack: string[] = []
+    const answered = view?.phase === 'finished' && view.outcome !== 'cancelled' && view.outcome !== 'awaiting_input'
+    for (const [steerId, { turnId: written, message, onLeftover }] of [...steers]) {
+      if (written !== turnId) continue
       steers.delete(steerId)
-      if (isSteerRead(view, steerId) || view.outcome === 'cancelled') continue
-      const leftover = note.onLeftover
-      if (leftover) setTimeout(() => leftover(note.text), 0)
+      const wanted = withdrawals.delete(steerId)
+      if (view && isSteerRead(view, steerId)) continue
+      if (wanted) wantedBack.push(message.text)
+      else if (!onLeftover) unread.push(message.text)
+      else if (answered) setTimeout(() => onLeftover(message.text), 0)
     }
+    if (wantedBack.length > 0) setTimeout(() => store().returnToComposer(conversationId, joinTexts(...wantedBack)), 0)
+    if (unread.length === 0) return
+    const text = joinTexts(...unread)
+    setTimeout(() => (answered ? hooks.onUnreadNotes(text) : store().returnToComposer(conversationId, text)), 0)
+  }
+
+  /** However a turn ends (answered, stopped, failed, lost), its notes are settled here and nowhere else. */
+  const watchNotes = (): void => {
+    stopWatchingNotes ??= useChatStore.subscribe((state, previous) => {
+      if (state.turns === previous.turns) return
+      for (const turnId of new Set([...steers.values()].map((note) => note.turnId))) {
+        const view = state.turns[turnId]
+        if (view?.phase !== 'running') settleNotes(turnId, view ?? previous.turns[turnId])
+      }
+      if (steers.size > 0) return
+      stopWatchingNotes?.()
+      stopWatchingNotes = null
+    })
   }
 
   const react = (previous: TurnView | undefined, view: TurnView | undefined): void => {
@@ -219,7 +276,6 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
         dropViewerActions(view.messageId)
       }
     }
-    if (view.phase !== 'running' && previous?.phase === 'running') settleSteers(view)
     if (view.gap && gapsAttached.get(view.turnId) !== view.lastSeq) {
       gapsAttached.set(view.turnId, view.lastSeq)
       socket.send({ type: 'attach', conversation_id: conversationId, turn_id: view.turnId, after_seq: view.lastSeq })
@@ -264,8 +320,11 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
     const replyId = value.of === 'interaction_response' ? replies.get(rejectedId) : undefined
     const turnId = replyId ?? rejectedId
     const view = store().turns[turnId]
+    if (value.of === 'withdraw_steer' && value.code !== 'auth_expired') return
     if (value.of === 'steer' && value.code !== 'auth_expired') {
-      if (view && view.phase !== 'running') settleSteers(view)
+      for (const [steerId, note] of steers) {
+        if (note.turnId === turnId && view && !isSteerReceived(view, steerId)) store().deferSteer(turnId, steerId)
+      }
       return
     }
     switch (value.code) {
@@ -318,6 +377,7 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
     buffer.push(event)
     if (event.type !== 'TEXT_MESSAGE_CONTENT') flush()
     else flushTimer ??= setTimeout(flush, DELTA_FLUSH_MS)
+    if (event.type === 'CUSTOM' && event.name === 'steer_withdrawn') withdrawn(event.value.steer_id)
   }
 
   return {
@@ -327,6 +387,8 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
     close: () => {
       flush()
       for (const turnId of [...unacknowledged.keys()]) forget(turnId)
+      stopWatchingNotes?.()
+      stopWatchingNotes = null
       socket.close()
     },
     busy: () =>
@@ -349,9 +411,9 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
       deliver({ type: 'cancel_turn', conversation_id: conversationId, turn_id: turnId, ...(shown && { shown }) })
     },
     steer: (turnId, text, options) => {
-      if (!socket.accepts('steer')) return false
+      if (!offers.steer) return false
       const steerId = uuidv4()
-      const message: ClientMessage = {
+      const message: SentSteer['message'] = {
         type: 'steer',
         conversation_id: conversationId,
         turn_id: turnId,
@@ -359,10 +421,19 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
         text,
         ...(options?.focusRegion ? { focus_region: focusRegionOf(options.focusRegion) } : {}),
       }
-      steers.set(steerId, { turnId, text, onLeftover: options?.onLeftover })
-      sent.set(keyOf(message), message)
-      socket.send(message)
+      steers.set(steerId, { turnId, message, onLeftover: options?.onLeftover })
+      watchNotes()
+      store().noteSteerSent(turnId, steerId, text)
+      if (text.length <= MAX_STEER_CHARS_ON_WIRE) socket.send(message)
+      else store().deferSteer(turnId, steerId)
       return true
+    },
+    withdrawSteer: (turnId, steerId) => {
+      const note = store().turns[turnId]?.steers?.[steerId]
+      if (!offers.withdraw || !note || note.round !== undefined || withdrawals.has(steerId)) return
+      withdrawals.set(steerId, { turnId, text: steers.get(steerId)?.message.text ?? note.text })
+      store().noteSteerWithdrawing(turnId, steerId)
+      sendWithdrawal(turnId, steerId)
     },
   }
 }

@@ -18,11 +18,11 @@ import { changedStories } from '../lib/changed-stories'
 import { layerChange } from '../lib/composites'
 import { takenOf, valueNowOf } from '../lib/deviations'
 import { sameElement, wordsAtElements } from '../lib/plan-labels'
-import { onlyWhereItStays, WIDTH, type PlanShape, type StoryPlan as Plan } from '../lib/plan-shapes'
+import { onlyWhereItStays, type PlanShape, type StoryPlan as Plan } from '../lib/plan-shapes'
 import type { PlanTone } from '../lib/plan-tones'
-import { roomOf } from '../lib/space'
+import { allStoriesOf, roomOf } from '../lib/space'
 import type { PlanElement } from './plan-presses'
-import { StoryPicture, type StoryView } from './story-picture'
+import { firstView, StoryPicture, type StoryView } from './story-picture'
 import { StoryTabs } from './story-tabs'
 import { WallLayers } from './wall-layers'
 
@@ -134,17 +134,29 @@ function ChangePlan({
   const stories = changedStories(change, selection?.kept, { elements: toLookAt(), stories: new Set(unexpected.map(({ story }) => story)) }).filter(
     (one) => one.plan !== null || one.elements > 0
   )
-  const [chosen, setChosen] = useState<{ story: number; settled: boolean } | null>(null)
+  const [chosen, setChosen] = useState<{ story: number | null; settled: boolean } | null>(null)
   const chosenStory = stories.find(({ story }) => story === chosen?.story)
   const problemStory = settled ? stories.find(({ needsALook, plan }) => needsALook && plan) : undefined
-  const shownStory = chosen?.settled === settled ? (chosenStory ?? problemStory) : (problemStory ?? chosenStory)
-  const notDrawn = shownStory?.plan === null ? shownStory : null
-  const plan = shownStory?.plan ?? busiest
-  const room = useMemo(
-    () => Math.max(...[busiest, ...(change.picture?.furtherPlans ?? [])].filter(({ shapes }) => shapes.length > 0).map(roomOf)),
-    [busiest, change.picture]
+  const together = useMemo(
+    () =>
+      allStoriesOf(
+        [busiest, ...(change.picture?.furtherPlans ?? [])],
+        ({ role, guid }) => role !== 'context' || (guid !== null && unannounced.has(sameElement(guid)))
+      ),
+    [busiest, change.picture, unannounced]
   )
-  const turn = useStoryTurn(notDrawn ? notDrawn.story : plan.story)
+  const isToldTogether = useMemo(() => together !== null && firstView(together, atElements) === 'space', [atElements, together])
+  const wantsAll = chosen ? chosen.story === null : isToldTogether
+  const showsAll = together !== null && stories.length > 1 && wantsAll && (chosen?.settled === settled || !problemStory)
+  const shownStory = showsAll ? undefined : chosen?.settled === settled ? (chosenStory ?? problemStory) : (problemStory ?? chosenStory)
+  const undrawn = showsAll && status !== 'previewed' ? stories.filter((one) => one.plan === null) : []
+  const notDrawn = shownStory?.plan === null ? shownStory : null
+  const plan = showsAll ? together : (shownStory?.plan ?? busiest)
+  const room = useMemo(
+    () => Math.max(...[busiest, ...(change.picture?.furtherPlans ?? []), ...(together ? [together] : [])].filter(({ shapes }) => shapes.length > 0).map(roomOf)),
+    [busiest, change.picture, together]
+  )
+  const turn = useStoryTurn(notDrawn ? notDrawn.story : plan.story, !notDrawn)
   const toneOf = (shape: PlanShape): PlanTone | null => {
     if (shape.guid && unannounced.has(sameElement(shape.guid))) return 'conflict'
     if (shape.role === 'context') return null
@@ -199,6 +211,7 @@ function ChangePlan({
         return withWhich(t(`plan.unlikeBy.${told.by}`, { count }), told.which)
     }
   }, [change, locale, t, unlike, words])
+  const notDrawnNames = notDrawn && namesOn(askedRows(selection?.kept ?? changes), notDrawn.story, (count) => t('plan.moreNamed', { count }))
   const element = resting ? elements?.get(sameElement(resting)) : undefined
   const rest = (guid: string | null): void => {
     if (guid === resting) return
@@ -208,9 +221,10 @@ function ChangePlan({
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      {stories.length > 1 && plan.story !== null && (
+      {stories.length > 1 && (showsAll || plan.story !== null) && (
         <StoryTabs
           stories={stories}
+          all={together !== null}
           shown={notDrawn?.story ?? plan.story}
           onShow={(story) => {
             rest(null)
@@ -221,10 +235,9 @@ function ChangePlan({
       <div ref={turn.frame} className="min-w-0">
       {notDrawn ? (
         <>
-        <div ref={turn.drawing} className="mx-auto flex w-full max-w-[26rem] items-center" style={{ aspectRatio: `${WIDTH} / ${room}` }} data-testid="cad-story-not-drawn">
-          <p className="text-muted-foreground text-center text-sm text-balance">
-            {t('plan.notDrawn', { story: words.story(notDrawn), count: notDrawn.elements })}
-          </p>
+        <div ref={turn.drawing} className="flex flex-col gap-1 py-1 text-sm" data-testid="cad-story-not-drawn">
+          <p>{t('plan.notDrawn', { story: words.story(notDrawn), count: notDrawn.elements })}</p>
+          {notDrawnNames && <p className="text-muted-foreground [overflow-wrap:anywhere]">{notDrawnNames}</p>}
         </div>
         <div className="mt-1.5 min-w-0">{action?.('plan')}</div>
         </>
@@ -232,14 +245,16 @@ function ChangePlan({
       <StoryPicture
         key={plan.story}
         belongsTo={id}
+        onlyInSpace={showsAll}
+        seenFrom={busiest}
         drawing={turn.drawing}
         room={room}
         action={action}
         plan={drawn}
-        label={words.plan(plan)}
+        label={showsAll ? t('plan.allStories') : words.plan(plan)}
         toneOf={toneOf}
         words={revertedBy || status === 'refused' ? undefined : atElements}
-        confirmed={confirmed}
+        confirmed={showsAll ? undefined : confirmed}
         pointed={pointed}
         elements={elements}
         onToggle={(guid) =>
@@ -250,12 +265,17 @@ function ChangePlan({
         }
         onRest={rest}
       >
+        {undrawn.map((one) => (
+          <span key={one.story} className="w-full text-center text-balance">
+            {t('plan.missesHere', { story: words.story(one), count: one.elements })}
+          </span>
+        ))}
         {status === 'previewed' && selection && (
-          <>
-          {element ? (
-            <span className="text-foreground min-w-0 [overflow-wrap:anywhere]">{element.name}</span>
-          ) : (
-            <>
+          <div className="grid min-h-[1lh] w-full" data-testid="cad-plan-legend">
+            {element && (
+              <span className="text-foreground col-start-1 row-start-1 min-w-0 self-start text-center [overflow-wrap:anywhere]">{element.name}</span>
+            )}
+            <div className={cn('col-start-1 row-start-1 flex min-w-0 flex-wrap items-center justify-center gap-x-[16px]', element && 'invisible')}>
               {MARKS.filter(({ mark }) => marks.has(mark)).map(({ mark, ink, says }) => (
                 <Key key={mark} className={ink}>
                   {t(mark === 'added' && onlyNotesAreNew(changes) ? 'plan.annotated' : says)}
@@ -288,9 +308,8 @@ function ChangePlan({
                   <TakeAllIn selection={selection}>{t('plan.takeIn')}</TakeAllIn>
                 </span>
               )}
-            </>
-          )}
-          </>
+            </div>
+          </div>
         )}
       </StoryPicture>
       )}
@@ -321,6 +340,14 @@ function Key({ className, children }: { className: string; children: string }): 
       {children}
     </span>
   )
+}
+
+const NAMED_AT_MOST = 6
+
+function namesOn(rows: readonly CadChangeRow[], story: number, more: (count: number) => string): string {
+  const names = [...new Set(rows.flatMap((row) => (row.story === story && row.elementId ? [row.elementId] : [])))]
+  const left = names.length - NAMED_AT_MOST
+  return [names.slice(0, left === 1 ? names.length : NAMED_AT_MOST).join(', '), left > 1 && more(left)].filter(Boolean).join(' ')
 }
 
 function tickable(

@@ -348,6 +348,10 @@
     "de": "Eine von ARCHOS vorgeschlagene Änderung wird jetzt bereits in dem Moment angezeigt, in dem sie eingereicht wird, während die Antwort noch geschrieben wird; anschließend beendet ARCHOS seine Antwort in einem Satz, statt dieselbe Änderung erneut vorzubereiten."
   },
   {
+    "en": "A change card for steps Archicad cannot show beforehand, such as issuing plans, now tells each step together with the files it reaches. Its button says \"Run\" or \"Publish\", and the steps stay readable once they are done.",
+    "de": "Eine Änderungskarte für Schritte, die Archicad nicht vorab anzeigen kann, etwa das Ausgeben von Plänen, zeigt jetzt jeden Schritt samt betroffener Dateien an. Die Schaltfläche heißt „Ausführen“ oder „Veröffentlichen“, und abgeschlossene Schritte bleiben lesbar."
+  },
+  {
     "en": "A change card no longer shows a success tick when one of its steps failed in Archicad, and it warns when a door would open onto the same room on both sides after the change.",
     "de": "Eine Änderungskarte zeigt kein Erfolgshäkchen mehr, wenn einer ihrer Schritte in Archicad fehlgeschlagen ist, und warnt, wenn sich eine Tür nach der Änderung auf beiden Seiten in denselben Raum öffnen würde."
   },
@@ -966,6 +970,10 @@
   {
     "en": "A drawing opened beside a chat on a tablet leaves the chat room to read, instead of squeezing it into a narrow strip.",
     "de": "Wird auf einem Tablet eine Zeichnung neben einem Chat geöffnet, bleibt dem Chat zum Lesen ausreichend Platz, statt auf einen schmalen Streifen zusammengeschoben zu werden."
+  },
+  {
+    "en": "A drawing you have not finished stays open when the connection drops and comes back. Before, drawing could end and the strokes were lost.",
+    "de": "Eine noch nicht fertiggestellte Zeichnung bleibt geöffnet, wenn die Verbindung abbricht und wiederhergestellt wird. Bisher wurde die Zeichnung dabei beendet und die Striche gingen verloren."
   },
   {
     "en": "A dropped connection is now a quiet line above the input field instead of a card in the conversation, and the Herleitung says Fehlgeschlagen, Gestoppt or Auftrag angelegt instead of a green Fertig when the answer did not simply finish.",
@@ -1652,6 +1660,10 @@
     "de": "Eine Nachricht im Chat zeigt jetzt die angehängten Dateien an. Ein Klick auf eine Datei öffnet sie neben dem Chat."
   },
   {
+    "en": "A message sent during an answer no longer disappears when you stop the answer or the connection drops.",
+    "de": "Eine während einer Antwort gesendete Nachricht verschwindet nicht mehr, wenn Sie die Antwort stoppen oder die Verbindung abbricht."
+  },
+  {
     "en": "A message started from a suggestion in a chat without a project no longer fails because it named a colleague; it goes to ARCHOS as written.",
     "de": "Eine Nachricht, die Sie über einen Vorschlag in einem Chat ohne Projekt starten, schlägt nicht mehr fehl, wenn sie einen Kollegen erwähnt, sondern wird unverändert an ARCHOS gesendet."
   },
@@ -1798,6 +1810,10 @@
   {
     "en": "A new revision now also tells everyone working on the open annotations it leaves behind, and says how many are left to check.",
     "de": "Eine neue Revision informiert jetzt auch alle, die an den offenen Anmerkungen arbeiten, die sie hinterlässt, und zeigt an, wie viele noch zu prüfen sind."
+  },
+  {
+    "en": "A new run of an automation slides into the list, a stopped run changes where it stands, and a deleted automation that is brought back glides into its place.",
+    "de": "Ein neuer Lauf einer Automation gleitet in die Liste, ein gestoppter Lauf wechselt seine Position, und eine wiederhergestellte Automation gleitet an ihren Platz."
   },
   {
     "en": "A newer edition of a standard is added beside the earlier one, and answers use the edition that applied when the project was filed. Running projects keep their edition, by the same rule as the standards the platform holds.",
@@ -4792,6 +4808,10 @@
     "de": "Aus einer Tabellenkalkulation kopierte Zellen werden als Text in eine Nachricht oder einen Kommentar eingefügt. Bisher wurde stattdessen ein Bild davon angehängt, und der Text fehlte."
   },
   {
+    "en": "Changed your mind about something you added while ARCHOS is still answering? Press the pencil beside it: as long as ARCHOS has not read it, it goes back into your message box, where you can change or delete it.",
+    "de": "Sie haben es sich anders überlegt, während ARCHOS noch antwortet? Klicken Sie auf den Stift daneben: Solange ARCHOS es noch nicht gelesen hat, wird es in Ihr Nachrichtenfeld zurückverschoben, wo Sie es ändern oder löschen können."
+  },
+  {
     "en": "Changes Piloti proposes are filed again in every chat, and a proposed action now shows every value it would set in full and names the project or document it changes, so you never apply text you were not shown.",
     "de": "Von Piloti vorgeschlagene Änderungen werden in jedem Chat erneut erfasst. Eine vorgeschlagene Aktion zeigt jetzt alle Werte, die sie festlegen würde, vollständig an und nennt das Projekt oder Dokument, das sie ändert – so wenden Sie nie Text an, der Ihnen nicht angezeigt wurde."
   },
@@ -6960,6 +6980,14 @@
     "de": "In der Karte Rechtsgrundlage steht eine lange Fundstelle jetzt in der Zeile neben der Richtlinie statt in der schmalen Randspalte, wo sie auf sieben Zeilen umbrach."
   },
   {
+    "en": "In the Windows installer for ARCHOS in Archicad, the button itself now fills as the installation moves on.",
+    "de": "Im Windows-Installer für ARCHOS in Archicad füllt sich der Button jetzt mit fortschreitender Installation."
+  },
+  {
+    "en": "In the Windows installer for ARCHOS in Archicad, the heading no longer runs into the ARCHOS name when several versions of Archicad are found.",
+    "de": "Im Windows-Installer für ARCHOS in Archicad überlappt die Überschrift nicht mehr den ARCHOS-Namen, wenn mehrere Archicad-Versionen gefunden werden."
+  },
+  {
     "en": "In the app installed on an iPhone, the chat no longer drifts down after you tap into the input: the top row stays in view and the input stands right above the keyboard.",
     "de": "In der auf einem iPhone installierten App rutscht der Chat nicht mehr nach unten, wenn Sie das Eingabefeld antippen: Die oberste Zeile bleibt sichtbar und das Eingabefeld befindet sich direkt über der Tastatur."
   },
@@ -6978,6 +7006,10 @@
   {
     "en": "In the chat, the \"thinking\" dots, the note that a colleague's question is being answered and the notice about an interrupted answer now fade in and out instead of appearing and vanishing at once. In \"Letzte Chats\", a chat's working or answered mark changes over smoothly.",
     "de": "Im Chat blenden die Denk-Punkte, der Hinweis, dass die Frage eines Kollegen beantwortet wird, und die Meldung über eine unterbrochene Antwort nun ein und aus, statt abrupt zu erscheinen und zu verschwinden. In „Letzte Chats“ wechselt die Kennzeichnung eines Chats als in Bearbeitung oder beantwortet nun fließend."
+  },
+  {
+    "en": "In the dark look, walls that stand out from the rest of a change no longer look like holes in the picture.",
+    "de": "Im Dark Look wirken Wände, die sich vom Rest einer Änderung abheben, nicht mehr wie Löcher im Bild."
   },
   {
     "en": "In the derivation, a source card read across many pages no longer lists every page one by one. It names the pages as ranges, shows the first three, and counts the rest, so the card stays readable.",
@@ -7956,6 +7988,10 @@
     "de": "Im Skills-Tab lässt sich ein Skill ausschalten. Ausgeschaltet verschwindet er aus dem „/“-Menü und aus der Auswahl, die Piloti für eine Antwort treffen kann."
   },
   {
+    "en": "On the card of an Archicad change, the buttons no longer cut through text, storey tabs are shown in full, and a storey without a drawing names its elements instead of leaving an empty area.",
+    "de": "Auf der Karte einer Archicad-Änderung überdecken die Buttons den Text nicht mehr, Geschoss-Tabs werden vollständig angezeigt und bei einem Geschoss ohne Zeichnung werden die Elemente aufgelistet, statt eine leere Fläche anzuzeigen."
+  },
+  {
     "en": "On the last day a version of a law or regulation is in force, answers now use that version instead of leaving the law out or saying no version was found.",
     "de": "Am letzten Tag, an dem eine Fassung eines Gesetzes oder einer Verordnung gilt, verwenden Antworten nun diese Fassung, statt die Rechtsvorschrift wegzulassen oder anzugeben, dass keine Fassung gefunden wurde."
   },
@@ -8168,6 +8204,10 @@
     "de": "Kann die Vorschau einer geöffneten Datei nicht geladen werden, wird dies jetzt angezeigt und Sie können es erneut versuchen, statt das Bild der zuvor geöffneten Datei zu sehen."
   },
   {
+    "en": "Opening a long chat no longer makes the message box stop halfway on its way down.",
+    "de": "Beim Öffnen eines langen Chats bleibt das Nachrichtenfeld nicht mehr auf halbem Weg nach unten hängen."
+  },
+  {
     "en": "Opening a menu or panel with a click no longer pops up the hint of its first help icon, as the Aufwand dial and the project choice in the chat input did. Hints now appear on hover, and when you reach them with the Tab key.",
     "de": "Wenn Sie ein Menü oder Panel per Klick öffnen, erscheint der Hinweis des ersten Hilfe-Icons nicht mehr automatisch, wie zuvor beim Aufwand-Drehregler und bei der Projektauswahl in der Chat-Eingabe. Hinweise erscheinen jetzt beim Hover und wenn Sie sie mit der Tab-Taste erreichen."
   },
@@ -8278,6 +8318,10 @@
   {
     "en": "Paste a screenshot or copied files into the open folder with Ctrl+V.",
     "de": "Fügen Sie einen Screenshot oder kopierte Dateien mit Strg+V in den geöffneten Ordner ein."
+  },
+  {
+    "en": "Pausing or resuming an automation on a phone no longer makes the buttons below it jump.",
+    "de": "Die Schaltflächen darunter springen nicht mehr, wenn Sie eine Automation auf dem Smartphone pausieren oder fortsetzen."
   },
   {
     "en": "Pausing, closing and reopening are offered from the project's overview menu and from the notice at the top of a paused or closed project, and the project switcher no longer lists every closed project of the office.",
@@ -9884,6 +9928,10 @@
     "de": "Die Inbox, das Archiv und der Chat-Verlauf öffnen sich jetzt als Panels, die Sie zum Schließen nach unten ziehen: am Griff oben, auf dem Telefon oder mit der Maus. Das Schließen läuft sanft ab, statt abrupt zu verschwinden."
   },
   {
+    "en": "The Mac installer for ARCHOS in Archicad now says before it starts what it adds and how to remove it, and ends with the three steps to your first sign-in.",
+    "de": "Der Mac-Installer für ARCHOS in Archicad informiert Sie jetzt vor dem Start darüber, was hinzugefügt wird und wie Sie es entfernen können, und schließt mit den drei Schritten für Ihren ersten Login ab."
+  },
+  {
     "en": "The Massenermittlung of an IFC model can now be downloaded as a CSV that opens straight in Excel, like the Raumbuch.",
     "de": "Die Massenermittlung eines IFC-Modells kann jetzt wie das Raumbuch als CSV-Datei heruntergeladen werden, die sich direkt in Excel öffnen lässt."
   },
@@ -9986,6 +10034,18 @@
   {
     "en": "The U-value and sound insulation checks no longer treat a wall or slab without a readable IsExternal value as internal. The Prüfbuch now shows it as not decidable, and Was dem Modell fehlt lists the missing value.",
     "de": "Die Prüfung von U-Wert und Schalldämmung behandelt eine Wand oder Decke ohne auswertbaren IsExternal-Wert nicht mehr als innenliegend. Im Prüfbuch erscheint sie jetzt als nicht entscheidbar, und „Was dem Modell fehlt“ nennt den fehlenden Wert."
+  },
+  {
+    "en": "The Windows installer for ARCHOS in Archicad has a new picture: a house in the evening, in which one light after another goes on as the installation moves on. Behind every window somebody is at home, such as a family at dinner.",
+    "de": "Der Windows-Installer für ARCHOS in Archicad hat ein neues Bild: ein Haus am Abend, in dem während der Installation ein Licht nach dem anderen angeht. Hinter jedem Fenster ist jemand zu Hause, zum Beispiel eine Familie beim Abendessen."
+  },
+  {
+    "en": "The Windows installer for ARCHOS in Archicad no longer shows a running bar while it waits for you: it says what it is waiting for, such as your \"Yes\" to Windows or Archicad being closed.",
+    "de": "Der Windows-Installer für ARCHOS in Archicad zeigt während des Wartens keinen Fortschrittsbalken mehr an, sondern gibt an, worauf er wartet – etwa auf Ihre Bestätigung mit „Ja“ in Windows oder darauf, dass Archicad geschlossen wird."
+  },
+  {
+    "en": "The Windows installer for ARCHOS in Archicad now opens with one short text and one button. What it adds, how updates arrive and how to remove it stand under \"Details\".",
+    "de": "Der Windows-Installer für ARCHOS in Archicad öffnet sich jetzt mit einem kurzen Text und einer Schaltfläche. Was er hinzufügt, wie Updates bereitgestellt werden und wie Sie ihn entfernen, steht unter „Details“."
   },
   {
     "en": "The Word, Excel, PowerPoint and PDF files ARCHOS makes for you are now set in one consistent look: the same typeface in every format, embedded in a Word file so it reads the same on any computer, with the conclusion first and one accent on the finding. Before handing a file over, ARCHOS looks at its first page once and fixes what it sees.",
@@ -10278,6 +10338,10 @@
   {
     "en": "The card of a note that was written again later says „Revised since“ and no longer shows or files the newer text under the old title. On the card of a file that can no longer be opened, the picture is no longer a button.",
     "de": "Die Karte einer später erneut verfassten Notiz zeigt „Überarbeitet seit“ und zeigt oder speichert den neueren Text nicht mehr unter dem alten Titel. Bei der Karte einer Datei, die sich nicht mehr öffnen lässt, ist das Bild kein Button mehr."
+  },
+  {
+    "en": "The card of an Archicad change now names the old and the new build-up right at the drawn wall sections. A line that only repeated them is gone.",
+    "de": "Die Karte einer Archicad-Änderung nennt jetzt den alten und neuen Wandaufbau direkt bei den gezeichneten Wandschnitten. Eine Zeile, die diese Angaben nur wiederholt hat, entfällt."
   },
   {
     "en": "The cards in an answer's reasoning view (the question, each step, the sources it rests on) now show their outline all the way round instead of only at the corners.",
@@ -11006,6 +11070,10 @@
   {
     "en": "The live length follows the pointer from the first click; the pointer stays a guide, never a corner.",
     "de": "Die Live-Länge folgt ab dem ersten Klick dem Mauszeiger; dieser dient nur als Orientierung und wird nie zum Eckpunkt."
+  },
+  {
+    "en": "The marks for newer files on the office server no longer vanish and return each time something changes, and notices about them open without a jump.",
+    "de": "Die Markierungen neuerer Dateien auf dem Büroserver verschwinden bei Änderungen nicht mehr kurzzeitig und erscheinen erneut, und Hinweise dazu öffnen sich ohne Sprung."
   },
   {
     "en": "The marks of a new Fassung no longer cover each other or a pin. Changes too close to label apart share one „△“ whose list opens the change you press, and on a touch screen a tap opens the change it lands on.",
@@ -12400,6 +12468,10 @@
     "de": "Elemente, die Sie zu einer Liste hinzufügen oder daraus entfernen, gleiten jetzt fließend hinein bzw. hinaus – ebenso Fehlermeldungen unter einem Feld. Fenster schließen sich so, wie sie sich geöffnet haben. Noch ladende Inhalte, auch Bilder, werden eingeblendet, sobald sie verfügbar sind."
   },
   {
+    "en": "What you add while ARCHOS is still answering now stays in view: above the message box until it is read, then under your question. If it comes too late it is asked as your next question, and if you stop the answer it returns to the message box.",
+    "de": "Was Sie hinzufügen, während ARCHOS noch antwortet, bleibt jetzt sichtbar: über dem Nachrichtenfeld, bis es gelesen wurde, danach unter Ihrer Frage. Kommt es zu spät, wird es als Ihre nächste Frage gestellt. Brechen Sie die Antwort ab, kommt es zurück ins Nachrichtenfeld."
+  },
+  {
     "en": "What you decide in the project setup now stays. Until now a building class you had dismissed was suggested again, a contradiction stayed after its figures were corrected, and in older projects a site risk or a text you had taken out came back.",
     "de": "Was Sie jetzt beim Projektsetup festlegen, bleibt bestehen. Bislang schlägt das System eine von Ihnen verworfene Gebäudeklasse erneut vor, ein Widerspruch bleibt trotz korrigierter Zahlen bestehen, und in älteren Projekten kehren ein Standortrisiko oder ein von Ihnen entfernter Text zurück."
   },
@@ -12462,6 +12534,10 @@
   {
     "en": "When ARCHOS reads back a long result or an earlier part of the conversation, or hands a question to deep research, the Herleitung names that step instead of calling it a document read.",
     "de": "Wenn ARCHOS ein längeres Ergebnis oder einen früheren Gesprächsabschnitt erneut aufruft oder eine Frage an Deep Research weiterleitet, benennt die Herleitung diesen Schritt, statt ihn als Dokumentenlektüre zu bezeichnen."
+  },
+  {
+    "en": "When ARCHOS reads something you added to a running answer, you see it move from the message box to its place under your question.",
+    "de": "Wenn ARCHOS etwas liest, das Sie zu einer laufenden Antwort hinzugefügt haben, sehen Sie, wie es aus dem Nachrichtenfeld an seinen Platz unter Ihrer Frage wandert."
   },
   {
     "en": "When ARCHOS recalls an earlier model change, it now says how many elements that change wrote, when, and whether it was taken back since, so it is not mistaken for the change at hand. It also calls the end of a highlight by the words on its button.",
@@ -12870,6 +12946,10 @@
   {
     "en": "When an AI client you connected, such as Claude or Cursor, searches your documents, it gets the six best passages in full and the others as citations, and asks for more passages only when it needs them.",
     "de": "Wenn ein von Ihnen angebundener KI-Client wie Claude oder Cursor Ihre Dokumente durchsucht, erhält er die sechs besten Passagen vollständig und die übrigen als Quellenangaben und fordert nur bei Bedarf weitere Passagen an."
+  },
+  {
+    "en": "When an Archicad change reaches several stories, its card can now show all of them in one picture of the building. Each story still has its own tab.",
+    "de": "Wenn eine Archicad-Änderung mehrere Geschosse betrifft, kann die zugehörige Karte jetzt alle Geschosse in einem Bild des Gebäudes anzeigen. Jedes Geschoss hat weiterhin einen eigenen Tab."
   },
   {
     "en": "When an Outlook import cannot start, the message now says so and asks you to choose the archive again. Where an archive cannot be imported, the message names it as an Outlook archive.",
@@ -13284,6 +13364,10 @@
     "de": "Wenn der Name einer hochgeladenen Datei mit der Nummer eines anderen Projekts beginnt, in dem Sie sie ablegen können, weist das Upload-Panel darauf hin. Mit einem Klick verschieben Sie die Datei dorthin und können dies rückgängig machen."
   },
   {
+    "en": "When the office server drops out for a moment, the plan you are reading stays open and the folder stays where it was, greyed out until the server answers again.",
+    "de": "Wenn der Büroserver kurz ausfällt, bleibt der Plan, den Sie gerade ansehen, geöffnet und der Ordner an derselben Stelle – ausgegraut, bis der Server wieder antwortet."
+  },
+  {
     "en": "When the office server has the next revision of a copied plan, one press on the files page brings it into the project. If the project already has a folder with the same number as the one on the server, ARCHOS asks once which folder to use.",
     "de": "Sobald auf dem Büroserver die nächste Revision eines kopierten Plans verfügbar ist, übernehmen Sie sie mit einem Klick auf der Dateiseite ins Projekt. Gibt es im Projekt bereits einen Ordner mit derselben Nummer wie auf dem Server, fragt ARCHOS einmalig, welchen Ordner Sie verwenden möchten."
   },
@@ -13566,6 +13650,10 @@
   {
     "en": "When you draw a box and ask Piloti about it, Piloti answers about that box again, and an @Piloti question in an Anmerkung is answered in its thread. Everyone sees in the thread when Piloti is working on it, also after reloading, and the thread says why when Piloti could not answer.",
     "de": "Wenn Sie ein Rechteck zeichnen und Piloti dazu befragen, antwortet Piloti wieder zu diesem Rechteck. Eine Frage mit @Piloti in einer Anmerkung wird im zugehörigen Thread beantwortet. Alle sehen im Thread, wenn Piloti daran arbeitet – auch nach dem Neuladen. Kann Piloti nicht antworten, steht im Thread, warum."
+  },
+  {
+    "en": "When you draw on a plan on a phone, the bars at the foot no longer cover each other: undo and redo stand above Cancel and Done. Two fingers zoom the plan while you draw.",
+    "de": "Wenn Sie auf einem Plan am Smartphone zeichnen, überlappen sich die Leisten am unteren Rand nicht mehr: Rückgängig und Wiederholen stehen über Abbrechen und Fertig. Mit zwei Fingern zoomen Sie den Plan beim Zeichnen."
   },
   {
     "en": "When you drop more than 200 plans at once, every one of them is offered the drawing it replaces. Until now the rest were filed as new documents, without a word.",
@@ -14028,6 +14116,10 @@
     "de": "Während ARCHOS eine Aufgabe bearbeitet, wird der Lauf als laufend angezeigt. Bisher sah es so aus, als hätte ARCHOS noch nicht begonnen, bis die Antwort vorlag."
   },
   {
+    "en": "While ARCHOS works on an answer, the line above it stays calm: only the words for the current step change, everything else keeps its place.",
+    "de": "Während ARCHOS an einer Antwort arbeitet, bleibt die Zeile darüber ruhig: Nur die Wörter für den aktuellen Schritt ändern sich, alles andere bleibt an seinem Platz."
+  },
+  {
     "en": "While ARCHOS works on an answer, the line under your question now says what it is looking for, holds each step long enough to read and slides smoothly to the next one. The clock appears only if an answer takes longer than 15 seconds.",
     "de": "Während ARCHOS an einer Antwort arbeitet, zeigt die Zeile unter Ihrer Frage jetzt an, wonach gesucht wird, hält jeden Schritt lange genug zum Lesen und wechselt fließend zum nächsten. Die Uhr wird nur angezeigt, wenn eine Antwort länger als 15 Sekunden dauert."
   },
@@ -14146,6 +14238,10 @@
   {
     "en": "While you write down a decision, ARCHOS suggests the folder it belongs in and shows an earlier one that can no longer hold beside it, even if the two share no word. You choose what becomes of the earlier one, and a decision you mark as internal before you write it is left out.",
     "de": "Während Sie eine Entscheidung festhalten, schlägt ARCHOS den passenden Ordner vor und zeigt eine frühere Entscheidung an, die sich damit nicht mehr vereinbaren lässt – auch wenn beide kein Wort gemeinsam haben. Sie entscheiden, was mit der früheren geschieht. Eine Entscheidung, die Sie vor dem Festhalten als intern kennzeichnen, wird nicht berücksichtigt."
+  },
+  {
+    "en": "While you write, Send now stands beside Stop, so you can add to a running answer on the phone too. When an answer is finished further down than you are reading, the arrow above the message box says so.",
+    "de": "Während Sie schreiben, steht Senden jetzt neben Stoppen, sodass Sie auch am Smartphone eine laufende Antwort ergänzen können. Wenn eine Antwort weiter unten fertig ist, als Sie gerade lesen, zeigt der Pfeil über dem Nachrichtenfeld das an."
   },
   {
     "en": "Whoever commissioned a report can now release it. Piloti files a report under the name of the person who asked for it, and that person was treated as its author and so could not release it.",

@@ -6,6 +6,7 @@ import { I18nProvider } from '@/i18n'
 import type { ChangeOnCard } from '../lib/change-decision'
 import { ChangePicture } from './change-picture'
 import { NotPictured } from './not-pictured'
+import { WhatItWrites } from './change-report'
 import { useChangeSelection, useTakenOutStore } from '../hooks/use-change-selection'
 
 function Picture({ change }: { change: ChangeOnCard }) {
@@ -45,15 +46,15 @@ describe('the turn to another story', () => {
     })
     show(drawn(STORIES_SCENE, 'previewed', { id }))
     const atFirst = [...from]
-    fireEvent.click(tabs()[2])
-    fireEvent.click(tabs()[0])
+    fireEvent.click(tabs()[3])
+    fireEvent.click(tabs()[1])
     return { atFirst, from }
   }
 
-  it('brings a higher story from above and a lower one from below, and the first one without a turn', () => {
+  it('brings a higher story from above and a lower one from below, and the first one out of the whole without a turn', () => {
     const { atFirst, from } = turns('turns')
     expect(atFirst).toEqual([])
-    expect(from).toEqual(['0 -14px', '0 14px'])
+    expect(from).toEqual(['0 0px', '0 14px'])
   })
 
   it('stands still for a person who wants no motion', () => {
@@ -63,16 +64,17 @@ describe('the turn to another story', () => {
 })
 
 describe('a change over several stories', () => {
-  it('has one tab for each story it reaches, from the lowest up, drawn or not, and opens the one with the most changes', () => {
+  it('opens with all stories together, and has one tab for each it reaches, from the lowest up, drawn or not', () => {
     show(drawn(STORIES_SCENE, 'previewed', { id: 'tabs' }))
-    expect(said()).toEqual(['1. OG, 10 Elemente', '2. OG, 15 Elemente, etwas fällt auf', '3. OG, 8 Elemente', 'Dachgeschoss, 5 Elemente, nicht gezeichnet'])
-    expect(shownTab()).toBe('2. OG15')
+    expect(said()).toEqual(['Alle Geschosse, 38 Elemente', '1. OG, 10 Elemente', '2. OG, 15 Elemente, etwas fällt auf', '3. OG, 8 Elemente', 'Dachgeschoss, 5 Elemente, nicht gezeichnet'])
+    expect(shownTab()).toBe('Alle38')
+    expect(screen.getByTestId('cad-story-space').getAttribute('aria-label')).toBe('Alle Geschosse')
   })
 
   it('draws the story the person presses', () => {
     show(drawn(STORIES_SCENE, 'previewed', { id: 'press' }))
     expect(screen.queryByLabelText('Grundriss 3. OG')).toBeNull()
-    fireEvent.click(tabs()[2])
+    fireEvent.click(tabs()[3])
     expect(shownTab()).toBe('3. OG8')
     expect(screen.getAllByLabelText('Grundriss 3. OG').length).toBeGreaterThan(0)
   })
@@ -80,9 +82,9 @@ describe('a change over several stories', () => {
   it('names every story that changes and is not in the picture, with how many elements', () => {
     show(drawn(STORIES_SCENE, 'previewed', { id: 'named' }))
     expect(notDrawn()).toBeNull()
-    fireEvent.click(tabs()[3])
-    expect(notDrawn()).toBe('Dachgeschoss: 5 Elemente ändern sich. Dieses Geschoss ist hier nicht gezeichnet.')
-    fireEvent.click(tabs()[0])
+    fireEvent.click(tabs()[4])
+    expect(notDrawn()).toBe('Dachgeschoss: 5 Elemente ändern sich. Dieses Geschoss ist hier nicht gezeichnet.AW-01, AW-02, AW-03, AW-04, AW-05')
+    fireEvent.click(tabs()[1])
     expect(notDrawn()).toBeNull()
   })
 
@@ -99,6 +101,15 @@ describe('a change over several stories', () => {
     expect(screen.queryByTestId('cad-not-pictured')).toBeNull()
   })
 
+  it('keeps what the colours mean in its place while an element is named, so nothing below it moves', () => {
+    show(drawn(WALL_SCENE, 'previewed', { id: 'legend' }))
+    const legend = within(screen.getAllByTestId('cad-plan-legend')[0])
+    expect(legend.getByText(/unterscheiden sich/)).toBeVisible()
+    fireEvent.focus(screen.getByRole('checkbox', { name: /^AW-01\b/ }))
+    expect(legend.getByText(/^AW-01/)).toBeTruthy()
+    expect(legend.getByText(/unterscheiden sich/).closest('.invisible')).toBeTruthy()
+  })
+
   it('offers the way to the CAD program on a story without a picture too', () => {
     const change = drawn(STORIES_SCENE, 'previewed', { id: 'way' })
     render(
@@ -106,7 +117,7 @@ describe('a change over several stories', () => {
         <ChangePicture change={change} action={() => <button type="button">In Archicad zeigen</button>} />
       </I18nProvider>
     )
-    fireEvent.click(tabs()[3])
+    fireEvent.click(tabs()[4])
     expect(notDrawn()).not.toBeNull()
     expect(screen.getByText('In Archicad zeigen')).toBeTruthy()
   })
@@ -118,8 +129,8 @@ describe('a change over several stories', () => {
 
   it('counts what stays in the change, and speaks of no story the person left out whole', () => {
     show(drawn(STORIES_SCENE, 'previewed', { id: 'without' }), [...on(4), ...on(1).slice(0, 3)].map(({ guid }) => guid))
-    expect(said()).toHaveLength(3)
-    expect(said()[0]).toBe('1. OG, 7 Elemente')
+    expect(said()).toHaveLength(4)
+    expect(said()[1]).toBe('1. OG, 7 Elemente')
   })
 
   it('opens the story where something was not confirmed once it is applied', () => {
@@ -127,7 +138,7 @@ describe('a change over several stories', () => {
     const change = drawn(STORIES_SCENE, 'applied', { id: 'missed' })
     show({ ...change, outcome: { ...change.outcome, notConfirmed: [{ ...missed, found: missed.before }] } as ChangeOnCard['outcome'] })
     expect(shownTab()).toBe('3. OG8')
-    expect(said()[2]).toContain('etwas fällt auf')
+    expect(said()[3]).toContain('etwas fällt auf')
   })
 
   it.each([
@@ -136,7 +147,7 @@ describe('a change over several stories', () => {
   ])('%s', (_, missing, opened) => {
     const id = `settles-${missing}`
     const { rerender } = show(drawn(STORIES_SCENE, 'applying', { id }))
-    fireEvent.click(tabs()[0])
+    fireEvent.click(tabs()[1])
     const [missed] = on(3)
     const applied = drawn(STORIES_SCENE, 'applied', { id })
     const notConfirmed = missing ? [{ ...missed, found: missed.before }] : []
@@ -146,13 +157,13 @@ describe('a change over several stories', () => {
       </I18nProvider>
     )
     expect(shownTab()).toBe(opened)
-    fireEvent.click(tabs()[1])
+    fireEvent.click(tabs()[2])
     expect(shownTab()).toBe('2. OG15')
   })
 
   it('gives the picture the same room on every story', () => {
     show(drawn(STORIES_SCENE, 'previewed', { id: 'room' }))
-    const rooms = [0, 1, 2].map((at) => {
+    const rooms = [0, 1, 2, 3].map((at) => {
       fireEvent.click(tabs()[at])
       const picture = screen.queryByTestId('cad-story-plan') ?? screen.getByTestId('cad-story-space')
       return picture.getAttribute('viewBox')?.split(' ')[3]
@@ -160,9 +171,54 @@ describe('a change over several stories', () => {
     expect(new Set(rooms).size).toBe(1)
   })
 
+  it('draws in one picture what changes on every drawn story, and says which one is missing once it is done', () => {
+    const { unmount } = show(drawn(STORIES_SCENE, 'previewed', { id: 'together' }))
+    const solid = () => new Set([...screen.getByTestId('cad-story-space').querySelectorAll('[data-tone][data-guid]')].map((one) => one.getAttribute('data-guid')))
+    expect(solid().size).toBe(33)
+    unmount()
+    show(drawn(STORIES_SCENE, 'applied', { id: 'together-done' }))
+    expect(solid().size).toBe(33)
+    expect(screen.getByText('Dachgeschoss ist hier nicht gezeichnet: 5 Elemente')).toBeTruthy()
+  })
+
+  it('opens on the busiest story where values are to be read, and still offers all of them', () => {
+    const numbered = { ...STORIES_SCENE, changes: STORIES_SCENE.changes.map((row) => ({ ...row, field: 'General_ElementID', before: row.elementId, after: `N-${row.elementId}-${row.story}` })) }
+    show(drawn(numbered, 'previewed', { id: 'read' }))
+    expect(shownTab()).toBe('2. OG15')
+    expect(tabs()[0].textContent).toBe('Alle38')
+  })
+
   it('says nothing of stories where there is only one', () => {
     show(drawn(WALL_SCENE, 'previewed', { id: 'one' }))
     expect(screen.queryByTestId('cad-story-tabs')).toBeNull()
     expect(notDrawn()).toBeNull()
+  })
+})
+
+describe('the build-up a change gives', () => {
+  const words = (change: ChangeOnCard, rows = change.changes) => {
+    const { unmount } = render(
+      <I18nProvider initialLocale="de">
+        <WhatItWrites change={change} rows={rows} />
+      </I18nProvider>
+    )
+    const said = screen.queryByTestId('cad-written-fields')?.textContent ?? null
+    unmount()
+    return said
+  }
+
+  it('is named at the two cuts, old and new', () => {
+    show(drawn(STORIES_SCENE, 'previewed', { id: 'cuts' }))
+    expect(screen.getByText('Bisher AW 25 HLZ + 18 WDVS')).toBeTruthy()
+    expect(screen.getByText('Neu AW 38 HLZ + 14 WDVS')).toBeTruthy()
+  })
+
+  it('gets no line of its own where the cuts and the picture say it all, and gets one where they do not', () => {
+    const change = drawn(STORIES_SCENE, 'previewed', { id: 'line' })
+    expect(words(change)).toBeNull()
+    expect(words(change, change.changes.slice(1))).toContain('Aufbau')
+    expect(words({ ...change, picture: { ...STORIES_SCENE.picture, unlike: [] } as ChangeOnCard['picture'] })).toContain('Stahlbeton')
+    const [first, ...rest] = change.changes
+    expect(words({ ...change, changes: [first, { ...first, field: 'General_ElementID', before: 'A', after: 'B' }, ...rest] })).toContain('Aufbau')
   })
 })

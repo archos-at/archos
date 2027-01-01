@@ -24,6 +24,7 @@ FRAME = "frame"  # owner -> relays: a stamped chat wire v2 event (payload = the 
 CANCEL = "cancel"  # relay -> owner: a cancel_turn, with who sent it
 SUPERSEDE = "supersede"  # any replica -> owner: a newer question started, so stop the stale turn
 STEER = "steer"  # relay -> owner: a steering note for the running turn, masked, with who sent it
+WITHDRAW_STEER = "withdraw_steer"  # relay -> owner: a note to take back, with who sent it
 
 _EVENTS = "conv:{id}:events"  # owner publishes, relays and spectators subscribe
 _INPUT = "conv:{id}:input"  # relays publish, owner subscribes

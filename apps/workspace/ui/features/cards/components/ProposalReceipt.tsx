@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 import type { ProposedChangeKind, ProposedChangeStatus } from '@/lib/proposals/types'
 import type { ApplyDecision } from '../hooks/proposal-transport'
 import type { ProposalOfKind, ServerProposal } from '../hooks/use-server-proposal'
-import { DECISION_BUTTON, DECISION_ROW, PINNED_DECISION, PINNED_DECISION_FILL, PINNED_DECISION_ROW } from './card-chrome'
+import { DECISION_BUTTON, DECISION_ROW, PINNED_DECISION, PINNED_DECISION_FILL, PINNED_DECISION_GROUND, PINNED_DECISION_GROUND_TINT, PINNED_DECISION_ROW } from './card-chrome'
 import { ProposalShell } from './ProposalShell'
 import { StackedLabel } from '@/components/ui/stacked-label'
 
@@ -66,6 +66,9 @@ export interface ProposalReceiptProps<K extends ProposedChangeKind> {
 const Pinned = ({ when, children }: { when: boolean; children: ReactNode }): ReactNode =>
   when ? (
     <div className={PINNED_DECISION} data-pinned="">
+      <div className={PINNED_DECISION_GROUND} aria-hidden>
+        <div className={PINNED_DECISION_GROUND_TINT} />
+      </div>
       <div className={PINNED_DECISION_FILL}>{children}</div>
     </div>
   ) : (
@@ -296,7 +299,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
           {footnote}
         </p>
       )}
-      {after}
+      {pinnedDecision && after ? <div className="relative z-[2]">{after}</div> : after}
     </ProposalShell>
   )
 }

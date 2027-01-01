@@ -66,14 +66,14 @@ describe('where a step stands', () => {
   test('the running line shows it from the start, before the name is known', () => {
     const { container } = render(<ChatThinking steps={[step('a', used(DRIVE, undefined, { status: 'running' }))]} isThinking />)
     expect(header().getByText('Uses a connector …')).toBeInTheDocument()
-    expect(pictures(container.querySelector('[data-derivation-label]')!)).toEqual([pathOf(DRIVE)])
+    expect(pictures(container.querySelector('[data-derivation-activity]')!)).toEqual([pathOf(DRIVE)])
   })
 
   test('the running line of another step has none', () => {
     const { container } = render(
       <ChatThinking steps={[step('a', used(DRIVE, 'Google Drive')), step('b', { verb: 'workspace', status: 'running', target: 'project-list' })]} isThinking />
     )
-    expect(tile(container.querySelector('[data-derivation-label]')!)).toBeNull()
+    expect(tile(container.querySelector('[data-derivation-activity]')!)).toBeNull()
   })
 
   test('a call that waits for a yes is told once, by the line that asks for it', () => {

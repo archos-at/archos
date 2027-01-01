@@ -4,6 +4,16 @@ export const chat: typeof en.chat = {
   actions: {
     dismiss: 'Schließen',
   },
+  notes: {
+    waiting: 'Ergänzungen zur laufenden Antwort',
+    beforeNextStep: 'Wird vor dem nächsten Schritt gelesen',
+    nextQuestion: 'Kommt als nächste Frage dran',
+    unsent: 'Geht raus, sobald die Verbindung steht',
+    read: 'Während der Antwort ergänzt',
+    unread: 'Nicht mehr gelesen',
+    take: 'Ins Eingabefeld',
+    withdraw: 'Zurück ins Eingabefeld: {text}',
+  },
   effortDial: {
     title: 'Aufwand',
     trigger: 'Aufwand: {level}',

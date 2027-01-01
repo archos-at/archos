@@ -358,7 +358,10 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
         }
         coveredFootPx={wide ? 0 : coveredFoot}
         sheetIsAboutFocus={!cardSheet}
-        className={cn('evidence-plan size-full', stepsThroughChanges && '[&_[data-controls-dock]]:invisible')}
+        className={cn(
+          'evidence-plan size-full has-[.excalidraw--mobile]:[&_[data-controls-dock]]:invisible',
+          stepsThroughChanges && '[&_[data-controls-dock]]:invisible'
+        )}
       />
       {interactive && <PlanCardSheet {...marks} />}
       {interactive && !wide && <PlanRoomSheet rooms={rooms} checkScale={checkScale} />}

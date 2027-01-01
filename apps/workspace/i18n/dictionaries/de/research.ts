@@ -10,6 +10,8 @@ export const research: typeof en.research = {
     ariaMessages: 'Chat-Nachrichten',
     loading: 'Chat wird geladen',
     scrollToLatest: 'Zum neuesten Beitrag springen',
+    answerDone: 'Antwort fertig',
+    nextQuestion: 'Nächste Frage',
     connection: {
       lost: 'Verbindung unterbrochen · {productName} macht weiter, sobald sie wieder steht',
       restored: 'Wieder verbunden',
@@ -144,7 +146,7 @@ export const research: typeof en.research = {
     typeAheadHint: 'Senden ist möglich, sobald die Antwort fertig ist.',
     steer: 'Noch etwas ergänzen …',
     steerHint: 'Enter ergänzt die laufende Antwort; {productName} liest es vor dem nächsten Schritt.',
-    steerSent: 'Ergänzung gesendet',
+    steerSend: 'Ergänzen',
     messageNotSent: 'Nachricht nicht gesendet',
     messageNotSentDesc:
       'Beim Senden Ihrer Nachricht ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.',

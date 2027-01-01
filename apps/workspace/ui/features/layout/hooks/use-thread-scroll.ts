@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { GlideHandle } from '../lib/glide-scroll'
+import { glideScrollTo, type GlideHandle } from '../lib/glide-scroll'
 import { rememberThreadPosition, type ThreadPosition } from '../lib/thread-positions'
 import {
   GESTURE_SETTLE_MS,
   READER_SCROLL_MS,
   UNSEEN_SLACK_PX,
   coveredAtFoot,
+  holdsDecisionAtFoot,
   layoutTop,
   visibleBottom,
 } from '../components/chat-area/chat-area-helpers'
@@ -13,6 +14,7 @@ import { TOOLBAR_CLEAR_VAR } from '../lib/toolbar-clearance'
 
 const OPENS_IN_VIEW = '[data-opens-in-view]'
 const LANDS_WHOLE = 'whole'
+const QUESTION_SEEN_PX = 24
 
 export function useThreadScrollState() {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
@@ -28,6 +30,9 @@ export function useThreadScrollState() {
   const glideRef = useRef<GlideHandle | null>(null)
   const retryAtRef = useRef(-Infinity)
   const [showScrollButton, setShowScrollButton] = useState(false)
+  const [decisionAtFoot, setDecisionAtFoot] = useState(false)
+  const [questionBelow, setQuestionBelow] = useState<string | null>(null)
+  const questionBelowRef = useRef<string | null>(null)
   const anchorSpacerRef = useRef<HTMLDivElement>(null)
   const anchoredRef = useRef(false)
   const anchorSettledRef = useRef(false)
@@ -49,6 +54,11 @@ export function useThreadScrollState() {
     retryAtRef,
     showScrollButton,
     setShowScrollButton,
+    decisionAtFoot,
+    setDecisionAtFoot,
+    questionBelow,
+    setQuestionBelow,
+    questionBelowRef,
     anchorSpacerRef,
     anchoredRef,
     anchorSettledRef,
@@ -98,6 +108,9 @@ export function useThreadFollow(
     shownConversationIdRef,
     positionRafRef,
     setShowScrollButton,
+    setDecisionAtFoot,
+    setQuestionBelow,
+    questionBelowRef,
   } = scroll
 
   const unseenBelow = useCallback((): number => {
@@ -119,8 +132,17 @@ export function useThreadFollow(
   )
 
   const updateScrollButton = useCallback(() => {
-    const show = !stepsPhaseRef.current && !followRef.current && unseenBelow() > UNSEEN_SLACK_PX
+    const waiting = questionBelowRef.current
+    const container = scrollContainerRef.current
+    const row = waiting && document.getElementById(`message-${waiting}`)
+    if (waiting && container && (!row || layoutTop(row) - visibleBottom(container) < -QUESTION_SEEN_PX)) {
+      questionBelowRef.current = null
+      setQuestionBelow(null)
+    }
+    const asksToBeSeen = questionBelowRef.current !== null || !stepsPhaseRef.current
+    const show = asksToBeSeen && !followRef.current && unseenBelow() > UNSEEN_SLACK_PX
     setShowScrollButton((prev) => (prev === show ? prev : show))
+    setDecisionAtFoot(container !== null && holdsDecisionAtFoot(container))
   }, [unseenBelow])
 
   const keepOpenedInView = useCallback(() => {
@@ -308,6 +330,18 @@ export function useThreadFollow(
 
   const handleScrollToLatest = useCallback(() => {
     glideRef.current?.stop()
+    const container = scrollContainerRef.current
+    const waiting = questionBelowRef.current
+    const row = waiting ? document.getElementById(`message-${waiting}`) : null
+    if (container && row) {
+      questionBelowRef.current = null
+      setQuestionBelow(null)
+      setShowScrollButton(false)
+      const margin = Number.parseFloat(getComputedStyle(row).scrollMarginTop) || 0
+      const top = container.scrollTop + layoutTop(row) - container.getBoundingClientRect().top - margin
+      glideRef.current = glideScrollTo(container, top, { reducedMotion: reducedMotionRef.current })
+      return
+    }
     followRef.current = true
     jumpedRef.current = true
     pressedAtRestRef.current = false

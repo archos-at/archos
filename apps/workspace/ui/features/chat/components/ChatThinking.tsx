@@ -10,7 +10,7 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { Collapsible, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { motion, AnimatePresence, motionInstant, motionQuick, motionQuickExit } from '@/components/motion'
+import { motion, AnimatePresence, motionInstant, motionQuick, motionQuickExit, motionSnapExit } from '@/components/motion'
 import { HeightArrival } from '@/components/motion/height-arrival'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useMediaQuery } from '@/hooks/use-media-query'
@@ -29,6 +29,7 @@ import type { RetrievalLedger } from '@/lib/conversations/message-retrieval-ledg
 import { deriveTraceLanes } from '../lib/trace-lanes'
 import { buildCitationModel } from '../lib/citations'
 import { liveLine, runningConnectorCall } from '../lib/turn-events'
+import { isSteerStep } from '../lib/steer-notes'
 import { deriveExecutedSteps } from '../lib/executed-steps'
 import { fileWork } from '../lib/file-work'
 import { useConnectionRestoring } from '../connection-restoring'
@@ -99,6 +100,7 @@ const PHASE_NOTE_MIN_GAP_MS = 3000
 const ACTIVITY_MIN_HOLD_MS = 1200
 const CLOCK_FROM_SECONDS = 15
 const NARROW_PANEL_PX = 480
+const NEXT_PHRASE_WAITS_SECONDS = 0.06
 
 interface Activity {
   text: string
@@ -192,7 +194,8 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   const overview = useMemo(() => derivationOverview(steps, sourceCards), [steps, sourceCards])
   const citedCount = overview.cited
 
-  const liveActivity = liveLine(steps, t, userQuestion || null)
+  const workSteps = useMemo(() => steps.filter((step) => !isSteerStep(step)), [steps])
+  const liveActivity = liveLine(workSteps, t, userQuestion || null)
   const restoring = useConnectionRestoring(useChatStore((s) => s.currentConversation?.id)) && isThinking
   const activity = useThrottled(
     {
@@ -284,13 +287,8 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     done: t('thinking.done'),
   }
   const shimmer = status === 'live' && !answering
-  const label = shimmer ? activity.text : summaryLabel
-  const countParts = shimmer ? null : splitCount(summaryLabel)
-  const labelKey = shimmer
-    ? `live:${activityKey(activity)}`
-    : countParts
-      ? `summary:${countParts.before}#${countParts.after}`
-      : `summary:${label}`
+  const countParts = splitCount(summaryLabel)
+  const labelKey = countParts ? `${countParts.before}#${countParts.after}` : summaryLabel
   const pill = headerWarning(status, worst, { ...overview, files: filesFailed }, besideModelChange)
   const warning = pill && wordedWarning(t, pill)
   const phaseWord = statusLabel[status]
@@ -310,6 +308,12 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     initial: { opacity: 0 },
     animate: { opacity: 1, transition: enter },
     exit: { opacity: 0, transition: leave },
+  }
+  const arrivesAfterStep = sawLive && 'animate-in fade-in-0 duration-quick motion-reduce:animate-none'
+  const phraseSwap = {
+    ...swap,
+    animate: { opacity: 1, transition: reducedMotion ? enter : { ...enter, delay: NEXT_PHRASE_WAITS_SECONDS } },
+    exit: { opacity: 0, transition: reducedMotion ? motionInstant : motionSnapExit },
   }
   const roll: RollMotion = {
     initial: { opacity: 0, y: ROLL_OFFSET },
@@ -393,36 +397,24 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
               <span
                 className={cn(
                   'relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-clip @max-xs:max-w-[calc(100%-1.625rem)]',
-                  warning && '@max-sm:hidden'
+                  warning && '@max-sm:hidden',
+                  shimmer ? 'hidden' : arrivesAfterStep
                 )}
               >
                 <AnimatePresence mode="popLayout" initial={false}>
                   <motion.span
                     key={labelKey}
                     data-derivation-label
-                    className={cn(
-                      'block truncate text-sm font-medium @max-xs:text-[13px]/5',
-                      shimmer
-                        ? undefined
-                        : 'text-muted-foreground group-hover:text-foreground group-data-[state=open]:text-foreground transition-colors duration-quick ease-out motion-reduce:transition-none'
-                    )}
+                    className="block truncate text-sm font-medium text-muted-foreground group-hover:text-foreground group-data-[state=open]:text-foreground transition-colors duration-quick ease-out @max-xs:text-[13px]/5 motion-reduce:transition-none"
                     {...swap}
                   >
-                    {/* The one ambient loop before the answer: the shimmer, on an
-                        inner element that moves by transform only, since the
-                        roll owns this span's opacity. */}
-                    {shimmer ? (
-                      <span className={cn('flex min-w-0 items-center gap-1.5', activity.connectorCall && 'pl-0.5')}>
-                        {activity.connectorCall && <StepIcon action={activity.connectorCall} className="size-4" />}
-                        <ShimmerText className="block min-w-0">{label}</ShimmerText>
-                      </span>
-                    ) : countParts ? (
+                    {countParts ? (
                       <>
                         {countParts.before}
                         <RollingCount value={countParts.count} after={countParts.after} roll={roll} />
                       </>
                     ) : (
-                      label
+                      summaryLabel
                     )}
                   </motion.span>
                 </AnimatePresence>
@@ -448,23 +440,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
               )}
             </span>
 
-            {/* No box: a part that comes, goes or rolls stands left of the ones that stay. */}
             <span className="contents" aria-hidden="true">
-              {/* Shown by the panel's width (a container query), not the viewport's. */}
-              <span className="relative hidden shrink-0 overflow-clip empty:hidden @md:block">
-                <AnimatePresence mode="popLayout" initial={false}>
-                  {shimmer && (
-                    <motion.span
-                      key={`summary:${summaryLabel}`}
-                      data-derivation-summary
-                      className="block text-xs whitespace-nowrap text-muted-foreground"
-                      {...swap}
-                    >
-                      {summaryLabel}
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </span>
               <span className="relative shrink-0 overflow-y-clip empty:hidden">
                 <AnimatePresence mode="popLayout" initial={false}>
                   {endingWord && (
@@ -474,12 +450,32 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                   )}
                 </AnimatePresence>
               </span>
-              <ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-quick ease-out -rotate-90 group-data-[state=open]:rotate-0 motion-reduce:transition-none" />
+              <ChevronDown
+                className={cn(
+                  'size-3.5 shrink-0 text-muted-foreground transition-transform duration-quick ease-out -rotate-90 group-data-[state=open]:rotate-0 motion-reduce:transition-none',
+                  shimmer ? 'order-1' : arrivesAfterStep
+                )}
+              />
+              <span className={cn('relative min-w-0 overflow-clip', shimmer ? 'flex-1' : 'w-0')}>
+                <AnimatePresence mode="popLayout" initial={false}>
+                  {shimmer && (
+                    <motion.span
+                      key={activityKey(activity)}
+                      data-derivation-activity
+                      className="flex min-w-0 items-center gap-1.5 text-sm font-medium @max-xs:text-[13px]/5"
+                      {...phraseSwap}
+                    >
+                      {activity.connectorCall && <StepIcon action={activity.connectorCall} className="size-4" />}
+                      <ShimmerText className="block min-w-0">{activity.text}</ShimmerText>
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </span>
               {(isThinking || isWaiting || (finishedIn && showElapsed)) && (
                 <span
                   data-derivation-elapsed
                   className={cn(
-                    'w-[4ch] shrink-0 text-left text-xs font-medium tabular-nums text-muted-foreground',
+                    'order-1 w-[4ch] shrink-0 text-left text-xs font-medium tabular-nums text-muted-foreground',
                     finishedIn && 'hidden @sm:block'
                   )}
                 >

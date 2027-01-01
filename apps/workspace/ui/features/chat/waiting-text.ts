@@ -1,5 +1,8 @@
 import { create } from 'zustand'
+import { joinTexts } from './join-texts'
 import { useChatStore } from './store'
+
+export { joinTexts }
 
 const CHAT_PAGE = /^\/app\/(personal|projects\/[^/]+)\/chat\/?$/
 
@@ -32,10 +35,6 @@ const waitingField = (): HTMLTextAreaElement | null =>
 
 const sameChat = (a: ChatOnItsWay, b: ChatOnItsWay): boolean =>
   a.pathname === b.pathname && a.session === b.session && a.startsNew === b.startsNew
-
-export function joinTexts(...texts: string[]): string {
-  return texts.filter((text) => text.trim().length > 0).join('\n\n')
-}
 
 function emptyField(): string {
   const field = waitingField()

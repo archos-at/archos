@@ -14,6 +14,7 @@ import {
   motionQuick,
   motionQuickExit,
 } from '@/components/motion'
+import { PresentChips } from '@/components/motion/presence-list'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -128,6 +129,7 @@ export function RunBlock({
   const stop: ReactNode =
     onCancel && live ? (
       <Button
+        key="stop"
         size="sm"
         variant="ghost"
         className="text-muted-foreground h-7 px-2 text-xs"
@@ -191,9 +193,9 @@ export function RunBlock({
                 <span className="sr-only">{t('block.toggle')}</span>
               </button>
             </CollapsibleTrigger>
-            <span className="ml-auto flex shrink-0 items-center gap-1">
+            <span className="ml-auto flex min-h-7 shrink-0 items-center gap-1">
               <RunElapsed ledger={ledger} live={live} />
-              {stop}
+              <PresentChips>{stop}</PresentChips>
               {fileHref && (
                 <Button size="sm" variant="ghost" className="arrives h-7 gap-1.5 px-2 text-xs" asChild>
                   <Link href={fileHref} data-testid="run-file-link">

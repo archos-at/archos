@@ -1,5 +1,6 @@
 import type { DraftMention } from '@/lib/mentions/mention-text'
 import type { ComposerExcerpt, ComposerPrefill, ComposerSubject } from '../types'
+import { joinTexts } from '../join-texts'
 import type { MessagesGet, MessagesSet, MessagesSlice } from './messages-slice-types'
 
 export const createComposerActions = (
@@ -19,6 +20,7 @@ export const createComposerActions = (
   | 'setComposerDraft'
   | 'getComposerDraft'
   | 'setComposerMentions'
+  | 'returnToComposer'
   | 'clearComposerDraft'
 > => {
   return {
@@ -97,6 +99,15 @@ export const createComposerActions = (
       if (mentions.length === 0 && current === undefined) return
       const composerMentions = mentions.length > 0 ? { ...others, [conversationId]: mentions } : others
       set({ composerMentions }, false, 'setComposerMentions')
+    },
+
+    returnToComposer: (conversationId, text, asked) => {
+      const { getComposerDraft, setComposerDraft, composerMentions, currentConversation } = get()
+      const both = joinTexts(text, getComposerDraft(conversationId))
+      setComposerDraft(conversationId, both)
+      if (currentConversation?.id !== conversationId) return
+      const prefill = { text: both, mentions: composerMentions[conversationId], replace: true, returnedTo: conversationId, ...asked }
+      set({ composerPrefill: prefill }, false, 'returnToComposer')
     },
 
     clearComposerDraft: (conversationId: string) => {

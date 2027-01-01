@@ -69,6 +69,8 @@ the old one stands until the new one is there, then both move the way the switch
 one frame, and nothing it takes away leaves in one: a message comes and goes in an `Arrival`, a row or a chip in
 `PresentRows` or `PresentChips`, a window in `WhileOpen`.
 Rows that change places stand in `MovingRows`; a table that is sorted anew names its `order` on `TableBody`.
+Words that change by themselves change in place and push nothing. The one thing that crosses
+the page is what a person wrote and finds again elsewhere (`useFlightFrom`).
 
 A spring is earned only when its path says what its end does not: it continues a gesture of the last 400 ms, it shows
 where something came from, or it snaps back because the move failed. At most 1–2 pixels of visible overshoot; no

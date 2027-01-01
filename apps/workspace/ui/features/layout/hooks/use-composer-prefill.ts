@@ -29,7 +29,10 @@ export function useComposerPrefill({
   const setComposerDraft = useChatStore((state) => state.setComposerDraft)
 
   useEffect(() => {
-    if (composerPrefill === null || composerPrefill.send || disabled) return
+    if (composerPrefill === null || composerPrefill.send) return
+    const { returnedTo } = composerPrefill
+    if (returnedTo !== undefined && returnedTo !== currentSessionId) return void consumeComposerPrefill()
+    if (disabled) return
     const existingDraft = currentSessionId ? getComposerDraft(currentSessionId) : ''
     const composerHasText = message.trim().length > 0 || existingDraft.trim().length > 0
     if (composerHasText && !composerPrefill.replace) {
@@ -53,6 +56,7 @@ export function useComposerPrefill({
     if (prefill.mentions && prefill.mentions.length > 0) setMentions(prefill.mentions)
     else if (prefill.replace) setMentions([])
     if (currentSessionId) setComposerDraft(currentSessionId, prefill.text)
+    if (returnedTo !== undefined && !prefill.byPress) return
     requestAnimationFrame(() => {
       const el = textareaRef.current
       if (!el) return
