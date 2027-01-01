@@ -86,9 +86,7 @@ def run_step(name: str, condition: str, script: str) -> dict:
     }
 
 
-def job_message(server: str, markers: Path, github: dict, extra: dict) -> dict:
-    context = {"repository": REPOSITORY, "sha": SHA, "server_url": "https://github.com", **github}
-    context.setdefault("workflow_ref", f"{REPOSITORY}/.github/workflows/deploy.yml@{context['ref']}")
+def probe_steps(markers: Path, always_env: dict | None = None) -> list:
     action = {
         "type": "action",
         "id": str(uuid.uuid4()),
@@ -97,6 +95,15 @@ def job_message(server: str, markers: Path, github: dict, extra: dict) -> dict:
         "condition": "success()",
         "reference": {"type": "repository", "repositoryType": "GitHub", "name": ACTION, "ref": "v1"},
     }
+    always = run_step("always", "always()", f"touch {markers}/always")
+    if always_env:
+        always["environment"] = mapping(always_env)
+    return [action, always, run_step("normal", "success()", f"touch {markers}/normal")]
+
+
+def job_message(server: str, markers: Path, github: dict, extra: dict) -> dict:
+    context = {"repository": REPOSITORY, "sha": SHA, "server_url": "https://github.com", **github}
+    context.setdefault("workflow_ref", f"{REPOSITORY}/.github/workflows/deploy.yml@{context['ref']}")
     endpoint = {
         "name": "SystemVssConnection",
         "url": f"{server}/",
@@ -114,11 +121,7 @@ def job_message(server: str, markers: Path, github: dict, extra: dict) -> dict:
         "resources": {"endpoints": [endpoint]},
         "variables": {"system.github.launch_endpoint": {"value": server}},
         "contextData": {"github": {"t": 2, "d": [{"k": k, "v": v} for k, v in context.items()]}},
-        "steps": [
-            action,
-            run_step("always", "always()", f"touch {markers}/always"),
-            run_step("normal", "success()", f"touch {markers}/normal"),
-        ],
+        "steps": probe_steps(markers),
         **extra,
     }
 
@@ -203,6 +206,14 @@ def bash_env(markers: Path) -> dict:
     return {"environmentVariables": [mapping({"BASH_ENV": str(planted)})]}
 
 
+def short_name_again(markers: Path) -> dict:
+    return {"steps": probe_steps(markers, {"GITHUB_WORKFLOW": "short"})}
+
+
+# Linux refuses to start a process with an environment variable over 128 KiB, so neither the hook nor a step starts.
+LONG_NAME = {**PULL_REQUEST, "workflow": "w" * 132_000}
+
+
 def scenarios(naive: Path):
     feature = {"ref": "refs/heads/x", "event_name": "workflow_dispatch"}
     yield (
@@ -230,6 +241,7 @@ def scenarios(naive: Path):
     yield "cancelling while the hook runs runs nothing", GUARD, PULL_REQUEST, {}, CANCEL, KILLED, set()
     yield "a runner shutdown while the hook runs runs nothing", GUARD, PULL_REQUEST, {}, SHUTDOWN, KILLED, set()
     yield "a job with the debugger on fails before any step", GUARD, TRUSTED, DEBUGGED, None, FAILED, set()
+    yield "a 132,000 character workflow name runs nothing", GUARD, LONG_NAME, short_name_again, None, FAILED, set()
 
 
 def working_copy(source: Path, target: Path) -> Path:
@@ -271,6 +283,8 @@ def main() -> int:
             passed = (code, markers) == (expected, ran)
             if extra is DEBUGGED:
                 passed = passed and "Could not load file or assembly 'Microsoft.DevTunnels.Connections" in log
+            if github is LONG_NAME:
+                passed = passed and "Argument list too long" in log
             results.append(report(name, passed, code, markers, log))
     print(f"{sum(results)} of {len(results)} passed; PROVEN_ON says {PROVEN_ON}")
     return 0 if all(results) else 1

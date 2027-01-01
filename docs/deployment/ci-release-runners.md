@@ -48,8 +48,7 @@ What the guard does not hold:
 - What a trusted run downloads, a dependency or an action, runs as trusted.
 
 The GitHub App keys are read by the ARC controller and listeners, which run on the app nodes (`nodeGroupApp`), not
-beside a job. Release runners pull their image from `ghcr.io` itself, not through the mirror on the pull request
-nodes, and start without the checkout seed that the image's own hook would copy.
+beside a job.
 
 Code that breaks out of a runner's container can read what later jobs on that machine hold. BuildKit runs there
 with seccomp and AppArmor off, which rootless BuildKit needs on these nodes, so its namespace is `privileged`.
@@ -195,13 +194,18 @@ fetch() { in_runner "curl -sk -o /dev/null -w '%{http_code}' --max-time 5 $1"; }
 | public internet | `fetch https://api.github.com` | `200` |
 | the edge | `fetch https://dev.archos.tech/` | a status code |
 | builder | `in_runner '</dev/tcp/buildkitd.ci-buildkit.svc.cluster.local/1234 && echo open'` | `open` |
-| cluster API | `fetch https://kubernetes.default.svc` | exit 28 |
+| cluster API, from inside | `fetch https://kubernetes.default.svc` | exit 28 |
+| cluster API, as a deploy reaches it | `fetch <the dev kubeconfig's server>/version`, then the production kubeconfig's | a status code, both |
 | pull request cache | `fetch http://actions-cache.ci-cache.svc.cluster.local:3000` | exit 28 |
 | image mirror | `fetch http://<a ci-runners node IP>:30500/v2/`, then with the runner's own node IP | exit 28, both |
 | cloud metadata | `fetch http://169.254.169.254` | exit 28 |
 | no way in | `in_runner 'timeout 60 python3 -m http.server 8000'` in one shell; in another `kubectl -n default run probe --rm -i --restart=Never --image=alpine:3.24 -- wget -T5 -qO- <runner pod IP>:8000` | `download timed out` |
 | builder, strangers | `kubectl -n default run probe --rm -i --restart=Never --image=alpine:3.24 -- nc -zv -w5 buildkitd.ci-buildkit.svc.cluster.local 1234` | timed out |
 | builder, pull request jobs | `kubectl -n arc-runners exec <a runner pod> -c runner -- timeout 5 bash -c '</dev/tcp/buildkitd.ci-buildkit.svc.cluster.local/1234'` | exit 124 |
+
+Cilium counts the cluster's own nodes and API endpoints as
+cluster traffic, which the policy's public range does not allow. Dev's server address was neither on
+1 January 2027.
 
 **Builder and a build**, from the laptop with `buildctl`. A port-forward passes the network policy, so this tests
 mTLS and the build itself.
@@ -324,6 +328,5 @@ pulumi stack tag set deployed-commit "$(git rev-parse HEAD)"
 git restore Pulumi.dev.yaml
 ```
 
-The deploy workflow also names the PostHog release and runs the checks after `pulumi up`; see
-`.github/workflows/deploy.yml`. Run `./scripts/inbound-mail-after-deploy.sh subaddress` and then `gates` if the
-change touches project mail.
+The deploy workflow also names the PostHog release and checks the deploy (`.github/workflows/deploy.yml`). Run
+`./scripts/inbound-mail-after-deploy.sh subaddress` and then `gates` if the change touches project mail.
