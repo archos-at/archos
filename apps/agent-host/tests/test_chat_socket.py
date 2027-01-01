@@ -268,6 +268,21 @@ async def harness():
         await h.close()
 
 
+def _relay_lags_behind_the_model(h: Harness, gate: Gate) -> None:
+    publish = h.registry.publish
+
+    async def lagging(conversation_id: str, frame: dict) -> bool:
+        if frame["type"] == "TEXT_MESSAGE_START":
+            await until(lambda: gate.calls >= 2)  # the model has written on; its text still waits in the queue
+        return await publish(conversation_id, frame)
+
+    h.registry.publish = lagging
+
+
+def _text_reached_the_reader(sock: FakeSocket, turn_id: str = "t1") -> bool:
+    return "TEXT_MESSAGE_CONTENT" in _types(sock.events(turn_id))
+
+
 def _last(sock: FakeSocket, turn_id: str = "t1") -> str | None:
     events = sock.events(turn_id)
     return events[-1]["type"] if events else None
@@ -662,10 +677,11 @@ async def test_the_heartbeat_is_stamped_on_the_turn_and_stops_at_the_terminal(ha
 async def test_the_asker_s_stop_cancels_the_run_and_keeps_what_was_read(harness, persisted):
     gate = Gate()
     h = harness(gate.turn)
+    _relay_lags_behind_the_model(h, gate)
     sock = h.connect()
 
     sock.client(type="user_message", message_id="t1", text="?")
-    await until(lambda: gate.calls and "TEXT_MESSAGE_CONTENT" in _types(sock.events()))
+    await until(lambda: _text_reached_the_reader(sock))
     sock.client(type="cancel_turn", turn_id="t1")
     await until(lambda: persisted)
     calls_at_stop = gate.calls
@@ -678,6 +694,24 @@ async def test_the_asker_s_stop_cancels_the_run_and_keeps_what_was_read(harness,
     assert terminal["result"]["text"] == "Nach § 87"  # the pending [2] has no source
     assert persisted[0]["metadata"] == {"stopped": True, "trace_id": uuid.UUID(answer_message_id(CONV, "t1")).hex}
     assert persisted[0]["text"] == "Nach § 87"
+
+
+async def test_a_stop_before_any_text_reaches_the_reader_keeps_no_row(harness, persisted):
+    gate = Gate()
+    h = harness(gate.turn)
+    _relay_lags_behind_the_model(h, gate)
+    sock = h.connect()
+
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: gate.calls)  # the model has written, the reader has seen none of it
+    sock.client(type="cancel_turn", turn_id="t1")
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+    await _settle_background()
+
+    assert not _text_reached_the_reader(sock)
+    terminal = sock.events()[-1]
+    assert (terminal["outcome"], terminal["result"]["text"]) == ("cancelled", "")
+    assert persisted == []  # what nobody read is not kept
 
 
 class Reading:
@@ -3441,9 +3475,11 @@ async def test_a_turn_that_fails_before_it_streams_sends_answer_finished_error_o
 
 async def test_a_stopped_turn_sends_answer_finished_aborted_once(harness, persisted, product_events):
     gate = Gate()
-    sock = harness(gate.turn).connect()
+    h = harness(gate.turn)
+    _relay_lags_behind_the_model(h, gate)
+    sock = h.connect()
     sock.client(type="user_message", message_id="t1", text="?")
-    await until(lambda: "TEXT_MESSAGE_CONTENT" in _types(sock.events()))
+    await until(lambda: _text_reached_the_reader(sock))
     sock.client(type="cancel_turn", turn_id="t1")
     await until(lambda: persisted)
     sock.client(type="cancel_turn", turn_id="t1")  # a second Stop finds no turn and sends nothing
