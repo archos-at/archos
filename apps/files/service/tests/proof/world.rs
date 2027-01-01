@@ -686,19 +686,20 @@ impl World {
     }
 }
 
-async fn docker(action: &str, container: &str) -> Proof {
-    let container = setting(container)?;
-    let done = Command::new("docker").args([action, &container]).output().await?;
-    assert!(done.status.success(), "docker {action} {container}: {}", String::from_utf8_lossy(&done.stderr));
+async fn control(action: &str, store: &str) -> Proof {
+    let control = setting("FILES_PROOF_STORE_CONTROL")?;
+    let store = setting(store)?;
+    let done = Command::new(&control).args([action, &store]).output().await?;
+    assert!(done.status.success(), "{control} {action} {store}: {}", String::from_utf8_lossy(&done.stderr));
     Ok(())
 }
 
 pub(crate) async fn storage(action: &str) -> Proof {
-    docker(action, "FILES_PROOF_S3_CONTAINER").await
+    control(action, "FILES_PROOF_S3_STORE").await
 }
 
 pub(crate) async fn index(action: &str) -> Proof {
-    docker(action, "FILES_PROOF_QDRANT_CONTAINER").await
+    control(action, "FILES_PROOF_QDRANT_STORE").await
 }
 
 pub(crate) fn searchable(file: Uuid, scope: &str, name: &str) -> Value {

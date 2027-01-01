@@ -5,6 +5,12 @@ name: Hatchet engine
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Where this run's jobs run; `as-configured` follows the CI_RUNNER variable
+        type: choice
+        options: [as-configured, ubuntu-latest, dev-cluster]
+        default: as-configured
 
 permissions:
   contents: read
@@ -16,7 +22,7 @@ concurrency:
 jobs:
   hatchet:
     name: Hatchet engine tests (${{ matrix.suites }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner != 'as-configured' && inputs.runner || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -30,6 +36,8 @@ jobs:
       - uses: ./.github/actions/setup-workspace
       - name: Start a Hatchet engine (hatchet-lite)
         id: engine
+        env:
+          NO_DOCKER: ${{ runner.environment == 'self-hosted' }}
         run: bash ci/hatchet_engine.sh start
       - name: Folder card tasks on the engine (Python)
         if: ${{ !cancelled() && steps.engine.outcome == 'success' && contains(matrix.suites, 'folder-cards') }}
@@ -59,4 +67,6 @@ jobs:
         run: bash ci/hatchet_engine.sh require-ran "$RUNNER_TEMP"/hatchet-*.xml
       - name: Engine logs
         if: failure()
+        env:
+          NO_DOCKER: ${{ runner.environment == 'self-hosted' }}
         run: bash ci/hatchet_engine.sh logs

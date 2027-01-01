@@ -44,6 +44,8 @@ Change a count there together with the console.
   `nodeGroupData` and `nodeGroupBatch` first, or its pods move onto the runners' nodes.
   A runner requests 8Gi and may use 16Gi, so 15 fit on a 125 GiB node: a job's
   memory peaked at 3.5 GiB in the median and 8.8 GiB at most (2026-12-31).
+- **A machine of its own for the jobs that hold secrets** (dev) is the group `ci-release`:
+  [ci-release-runners.md](ci-release-runners.md).
 
 ### Which runners CI uses
 
@@ -62,7 +64,8 @@ While the cluster is down nothing merges, because jobs wait for a runner that ne
 first. Unset the variable, cancel the waiting runs (`gh run cancel <id> --force` if `CI OK` stays
 queued), then **Re-run all jobs** or push. Not **Re-run failed jobs**: it keeps what `Plan` decided.
 Deploys, image builds and the runner image's own build never leave GitHub, so the cluster can be
-repaired from there.
+repaired from there. So do the browser renderer's container suites, which test that container's
+hardening and run only when the renderer changes.
 
 ### The CI runners' cache
 

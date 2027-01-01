@@ -3,7 +3,7 @@ import * as pulumi from "@pulumi/pulumi";
 import { DeployConfig } from '../config'
 import { assertPgConnectionBudget } from '../config/pg-connection-budget'
 import { commonLabels } from "../platform/namespaces";
-import { installPdb, onNodeGroup, spreadAcrossNodes } from "../platform/scheduling";
+import { installPdb, offReleaseMachine, onNodeGroup, spreadAcrossNodes } from "../platform/scheduling";
 import { hardenedJobSecurityContext } from "../platform/security";
 import { scrapeAnnotations } from "../platform/scrape";
 import { cnpgClusterSpec, installBackupSecret, installCnpgScheduledBackup, installBasicAuthSecret } from "./cnpg";
@@ -91,7 +91,11 @@ export function installPostgres(
       timeout: HELM_RELEASE_TIMEOUT_SECONDS,
       namespace: opNs.metadata.name,
       repositoryOpts: { repo: "https://cloudnative-pg.github.io/charts" },
-      values: { resources: scaledCpuRequest(PLATFORM_RESOURCES.cnpgOperator), config: { data: CNPG_OPERATOR_CONFIG } },
+      values: {
+        resources: scaledCpuRequest(PLATFORM_RESOURCES.cnpgOperator),
+        config: { data: CNPG_OPERATOR_CONFIG },
+        ...offReleaseMachine(cfg),
+      },
     },
     { provider, dependsOn: opNs },
   );

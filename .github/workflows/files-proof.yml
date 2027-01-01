@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: "0 2 * * *"
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Where this run's jobs run; `as-configured` follows the CI_RUNNER variable
+        type: choice
+        options: [as-configured, ubuntu-latest, dev-cluster]
+        default: as-configured
 
 permissions:
   contents: read
@@ -15,7 +21,7 @@ concurrency:
 jobs:
   proof:
     name: File service failure proof (nightly)
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner != 'as-configured' && inputs.runner || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 90
     env:
       CARGO_INCREMENTAL: "0"
@@ -31,6 +37,8 @@ jobs:
         with:
           kept: tests
       - name: The failure proof against its own stores, on the corpus it makes
+        env:
+          NO_DOCKER: ${{ runner.environment == 'self-hosted' }}
         run: task files:test:proof
       - name: Keep what the proof wrote
         if: always()

@@ -45,7 +45,13 @@ tasks:
     desc: 'apps/browser-renderer: build the image the tests run, as browser-renderer:test'
     dir: apps/browser-renderer
     cmds:
-      - docker build -q -t {{.BROWSER_RENDERER_IMAGE | default "browser-renderer:test"}} .
+      - '[ "${NO_DOCKER:-}" = true ] || docker build -q -t {{.BROWSER_RENDERER_IMAGE | default "browser-renderer:test"}} .'
+
+  browser:test:guard:
+    desc: 'apps/browser-renderer: the allowlist suite, which needs no container'
+    dir: apps/browser-renderer
+    cmds:
+      - node --test test/guard.test.mjs
 
   browser:test:
     desc: 'apps/browser-renderer: build the image, then the allowlist and the hardened container suites (needs Docker)'
