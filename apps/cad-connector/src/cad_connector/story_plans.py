@@ -68,8 +68,6 @@ class Drawn(NamedTuple):
 
 
 class DrawnStories(NamedTuple):
-    """The story with the most changes, and every other one the change reaches: without shapes where it is not drawn."""
-
     plan: dict
     further: list[dict]
     details: Mapping[str, dict]

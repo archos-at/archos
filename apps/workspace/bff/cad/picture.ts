@@ -89,7 +89,6 @@ const furtherPlansSchema = z
 
 export interface CadPicture {
   plan: CadPlan | null
-  /** Every other storey the change reaches, without shapes where it could not be drawn. */
   furtherPlans?: CadPlan[]
   /** The wall, slab and roof builds the rows name, by that name. */
   composites: Record<string, CadComposite>
