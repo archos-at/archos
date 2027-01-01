@@ -193,11 +193,13 @@ export const cad: typeof en.cad = {
     verified: '{verified} von {total} Werten nachgemessen.',
     unverified:
       '{count, plural, one {# Wert ließ sich nicht bestätigen. Sehen Sie ihn in Archicad an.} other {# Werte ließen sich nicht bestätigen. Sehen Sie sie in Archicad an.}}',
-    notDone: 'Nicht ausgeführt: {what}',
     notDoneCount:
       '{count, plural, one {# Teil der Änderung wurde nicht ausgeführt.} other {# Teile der Änderung wurden nicht ausgeführt.}}',
     details: 'Details',
     donePartly: 'Nur teilweise übernommen',
+    donePart: '{elements} übernommen',
+    shouldRead: '{which}: {field} sollte {after} sein',
+    andUnannounced: '{planned}, {count, plural, one {# Element} other {# Elemente}} unangekündigt geändert',
     done: 'Fertig, {elements}',
     doneAll: 'Fertig',
     undo: 'Rückgängig in Archicad mit {keys}',
@@ -234,7 +236,15 @@ export const cad: typeof en.cad = {
     withdrawn: 'Zurückgezogen. Das Modell bleibt, wie es ist.',
     superseded: 'Ein neuerer Vorschlag hat diesen ersetzt.',
     ownChanged: 'Archicad hat dabei an denselben Elementen angepasst: {fields}',
-    alsoChanged: 'Nicht angekündigt, aber auch geändert: {elements}',
+    notDoneHead: 'Nicht ausgeführt:',
+    readsHead: 'In Archicad steht etwas anderes:',
+    reads: '{which}, {field}: {found} statt {after}',
+    notConfirmedHead: 'Bitte in Archicad ansehen:',
+    unannounced: {
+      head: 'Unangekündigt geändert:',
+      create: '{which} angelegt',
+      delete: '{which} gelöscht',
+    },
     followed:
       '{count, plural, one {{elements} ist mitgegangen} other {{elements} sind mitgegangen}}',
     followedDepth:
@@ -278,8 +288,9 @@ export const cad: typeof en.cad = {
     view: 'Ansicht',
     stories: 'Geschoss',
     needsALook: 'etwas fällt auf',
-    onlyDrawn: 'Das Bild zeigt nur {drawn}.',
-    notDrawn: 'Auch betroffen, aber nicht im Bild: {others}.',
+    notPictured: '{count} davon ohne Bild: {stories}',
+    notDrawn: '{count, plural, one {{story}: # Element ändert sich. Dieses Geschoss ist hier nicht gezeichnet.} other {{story}: # Elemente ändern sich. Dieses Geschoss ist hier nicht gezeichnet.}}',
+    noPicture: 'nicht gezeichnet',
     flat: 'Grundriss',
     space: '3D',
     turn: 'Ansicht drehen',

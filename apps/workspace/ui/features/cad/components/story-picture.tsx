@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, type JSX, type ReactNode } from 'react'
+import { useMemo, useState, type JSX, type ReactNode, type RefObject } from 'react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslations } from '@/i18n'
 import { MODEL_CONTENT } from '@/lib/analytics/posthog-config'
@@ -29,9 +29,11 @@ const chosenViews = new Map<string, StoryView>()
 export function StoryPicture({
   belongsTo,
   action,
+  drawing,
   ...picture
 }: StoryPlanProps & {
   belongsTo: string
+  drawing?: RefObject<HTMLDivElement | null>
   /** Beside the switch. A view in space takes a large model long, so it is only named once the person chose it. */
   action?: (view: StoryView) => ReactNode
 }): JSX.Element {
@@ -44,14 +46,23 @@ export function StoryPicture({
   if (!rises)
     return (
       <div className="flex min-w-0 flex-col gap-1.5" data-testid="cad-story-picture" {...MODEL_CONTENT}>
+        <div ref={drawing} className="min-w-0">
+          <StoryPlan {...picture} />
+        </div>
         {action?.('plan')}
-        <StoryPlan {...picture} />
       </div>
     )
   return (
     <div className="flex min-w-0 flex-col gap-1.5" data-testid="cad-story-picture" {...MODEL_CONTENT}>
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-      <div className="min-w-0 grow basis-40">{action?.(chosenViews.get(belongsTo) ?? 'plan')}</div>
+      <div ref={drawing} className="min-w-0">
+        {view === 'plan' && risen.value === 0 ? (
+          <StoryPlan {...picture} />
+        ) : (
+          <StorySpace {...picture} yaw={yaw} risen={risen.value} />
+        )}
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-2">
+      <div className="min-w-0">{action?.(chosenViews.get(belongsTo) ?? 'plan')}</div>
       <ToggleGroup
         type="single"
         segmented
@@ -73,11 +84,6 @@ export function StoryPicture({
         </ToggleGroupItem>
       </ToggleGroup>
       </div>
-      {view === 'plan' && risen.value === 0 ? (
-        <StoryPlan {...picture} />
-      ) : (
-        <StorySpace {...picture} yaw={yaw} risen={risen.value} />
-      )}
     </div>
   )
 }

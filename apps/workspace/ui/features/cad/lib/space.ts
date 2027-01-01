@@ -1,4 +1,4 @@
-import { boxOf, type Frame, type PlanShape, type Point, type StoryPlan } from './plan-shapes'
+import { boxOf, frameOf, type Frame, type PlanShape, type Point, type StoryPlan } from './plan-shapes'
 
 export type Spot = readonly [x: number, y: number, z: number]
 
@@ -353,4 +353,11 @@ export function bestYaw({ shapes }: StoryPlan, { centre }: Stage): number {
   }
   const views = [0, 1, -1, 2].map((turn) => nearestTurn(square - CORNER_ON + turn * QUARTER))
   return views.reduce((best, yaw) => (seen(yaw) > seen(best) * CLEARLY_MORE ? yaw : best))
+}
+
+export function roomOf(plan: StoryPlan): number {
+  const flat = frameOf(plan.shapes)?.height ?? 0
+  if (!hasHeights(plan)) return flat
+  const stage = stageOf(plan)
+  return Math.max(flat, cameraAt(stage, bestYaw(plan, stage)).height)
 }
