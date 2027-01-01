@@ -968,6 +968,10 @@
     "de": "Wird auf einem Tablet eine Zeichnung neben einem Chat geöffnet, bleibt dem Chat zum Lesen ausreichend Platz, statt auf einen schmalen Streifen zusammengeschoben zu werden."
   },
   {
+    "en": "A drawing you have not finished stays open when the connection drops and comes back. Before, drawing could end and the strokes were lost.",
+    "de": "Eine noch nicht fertiggestellte Zeichnung bleibt geöffnet, wenn die Verbindung abbricht und wiederhergestellt wird. Bisher wurde die Zeichnung dabei beendet und die Striche gingen verloren."
+  },
+  {
     "en": "A dropped connection is now a quiet line above the input field instead of a card in the conversation, and the Herleitung says Fehlgeschlagen, Gestoppt or Auftrag angelegt instead of a green Fertig when the answer did not simply finish.",
     "de": "Eine unterbrochene Verbindung wird jetzt als unaufdringliche Zeile über dem Eingabefeld statt als Karte im Gespräch angezeigt. Bei der Herleitung steht „Fehlgeschlagen“, „Gestoppt“ oder „Auftrag angelegt“ statt eines grünen „Fertig“, wenn die Antwort nicht einfach abgeschlossen wurde."
   },
@@ -13590,6 +13594,10 @@
   {
     "en": "When you draw a box and ask Piloti about it, Piloti answers about that box again, and an @Piloti question in an Anmerkung is answered in its thread. Everyone sees in the thread when Piloti is working on it, also after reloading, and the thread says why when Piloti could not answer.",
     "de": "Wenn Sie ein Rechteck zeichnen und Piloti dazu befragen, antwortet Piloti wieder zu diesem Rechteck. Eine Frage mit @Piloti in einer Anmerkung wird im zugehörigen Thread beantwortet. Alle sehen im Thread, wenn Piloti daran arbeitet – auch nach dem Neuladen. Kann Piloti nicht antworten, steht im Thread, warum."
+  },
+  {
+    "en": "When you draw on a plan on a phone, the bars at the foot no longer cover each other: undo and redo stand above Cancel and Done. Two fingers zoom the plan while you draw.",
+    "de": "Wenn Sie auf einem Plan am Smartphone zeichnen, überlappen sich die Leisten am unteren Rand nicht mehr: Rückgängig und Wiederholen stehen über Abbrechen und Fertig. Mit zwei Fingern zoomen Sie den Plan beim Zeichnen."
   },
   {
     "en": "When you drop more than 200 plans at once, every one of them is offered the drawing it replaces. Until now the rest were filed as new documents, without a word.",
