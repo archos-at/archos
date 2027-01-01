@@ -15,7 +15,7 @@ So each runner refuses for itself. Before a job's first step it runs
 on only when all of these hold; anything else, or anything missing, ends the job with none of its code run:
 
 - the repository is `archos-at/archos`;
-- the ref is `develop`, `prod` or `release/*`, and so is the ref of the workflow file;
+- the ref is `develop` or `prod`, and so is the ref of the workflow file;
 - the event is `push`, `schedule`, `workflow_run` or `workflow_dispatch`.
 
 Why a workflow cannot get past it, in the runner's own source (2.339.1):
@@ -37,10 +37,14 @@ worker binary. A new runner version fails `tests/test_ci_toolchain_pins.py` unti
 
 What the guard does not hold:
 
-- **Whoever may push a `release/*` branch makes a trusted run** of any workflow they like. Protect `release/*` and
-  `develop` with rulesets that require a reviewed pull request; without them the guard only stops mistakes.
-- `workflow_run` runs with the default branch as its ref even when a pull request's run started it. The workflow's
-  own `if` has to require `github.event.workflow_run.event == 'push'`.
+- **Whoever may push `develop` or `prod` makes a trusted run** of any workflow they like. Both need a ruleset that
+  requires a pull request before the pool goes on. Requiring the check `CI OK` is not enough: a commit that edits
+  `ci.yml` earns it. `release/*` is not trusted, since anyone can push such a branch.
+- `workflow_run` runs with the default branch as its ref even when a pull request's run started it, a fork's
+  included. The workflow has to check the run that started it: its `branches:` filter or
+  `github.event.workflow_run.head_branch`, and in the job's `if` both
+  `github.event.workflow_run.event == 'push'` and
+  `github.event.workflow_run.head_repository.full_name == github.repository`.
 - What a trusted run downloads, a dependency or an action, runs as trusted.
 
 The GitHub App keys are read by the ARC controller and listeners, which run on the app nodes (`nodeGroupApp`), not
@@ -55,8 +59,11 @@ with seccomp and AppArmor off, which rootless BuildKit needs on these nodes, so 
 1. The repository is private. A runner group that refuses public repositories gives a public one no runner. The
    package `ghcr.io/archos-at/ci-runner` is public and its image holds a git copy of `develop`, the checkout seed:
    build it without the seed and delete the old versions, or the source stays public.
+   `develop` requires a pull request: the ruleset `protect-develop` does, with one approving review and a merge
+   queue, and is disabled on 1 January 2027. Without an approving review an author merges their own change.
 2. In the IPAX console, order the node group `ci-release`: one machine, minimum and maximum 1, at least
-   16 vCPU and 64 GB. The builder requests 16 GB and each of the three runners 6 GB.
+   16 vCPU and 64 GB. [What fits on it](#what-fits-on-the-machine) is checked against
+   `ciReleaseRunnersNodeMemoryGi` (60).
 3. On GitHub, in the organization's Actions settings, create the runner group `release`: repository access
    `archos` only, public repositories not allowed.
 4. Create a GitHub App for this pool alone, with the organization permission **Self-hosted runners: read and
@@ -75,7 +82,7 @@ with seccomp and AppArmor off, which rootless BuildKit needs on these nodes, so 
 
 6. Commit `Pulumi.dev.yaml` and deploy from a laptop: this deploy creates the pool it would run on. The package
    `ci-buildkit` has to be public, as `ci-runner` is: the cluster pulls without credentials.
-7. Create the GitHub environment `image-release`, limit its deployment branches to `develop` and `release/*`, and
+7. Create the GitHub environment `image-release`, limit its deployment branches to `develop`, and
    copy the builder's client certificate into it:
 
    ```bash
@@ -110,6 +117,20 @@ Update such a branch from `develop`.
    the `dev-cluster` pool goes off too, unprotect `arc-controller` and `arc-systems-ns` first.
 4. Remove the node group in the IPAX console.
 
+## What fits on the machine
+
+| Memory | Limit |
+| --- | --- |
+| three runners, request equal to limit | 18 Gi |
+| BuildKit, request 4 Gi | 32 Gi |
+| kubelet and DaemonSets | 8 Gi |
+
+The sum is 58 Gi, and the config refuses more runners, or larger ones, than the machine holds. While the system stays
+within its 8 Gi, no pod that keeps to its limit can run the machine out of memory. Should it run out all the same, the kubelet evicts the
+builder first, the one pod using more than it requested, and the kernel scores it above a runner
+([`oom_score_adj`](https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/#node-out-of-memory-behavior)
+is about 940 against 900). The kernel also counts how much each process holds, so that order is not a guarantee.
+
 ## What stops a running job
 
 A deploy job runs on this pool and deploys the cluster that holds it.
@@ -122,7 +143,7 @@ This is read from the source, not tried on a cluster.
 
 These do stop it, so make them from a laptop while no job runs:
 
-- the machine rebooting, drained, upgraded or removed, and the pod running out of memory;
+- the machine rebooting, drained, upgraded or removed, and the job outgrowing its own 6 Gi;
 - deleting the namespace `arc-release`;
 - a change to its network policy that takes away something the job is using, which applies at once;
 - a change to the builder, which restarts it under the builds it is running.
@@ -254,7 +275,7 @@ Its image is upstream's rootless BuildKit compiled by
 because upstream's own does not pass the vulnerability scan. No schedule rescans the deployed digest: dispatch the
 workflow monthly, which also takes in Alpine's fixes, and move `ciReleaseRunnersBuildkitImage` to what it reports.
 
-Only pushes to `develop` and `release/**` may use it: whoever shares a daemon shares its layer cache and cache
+Only pushes to `develop` may use it: whoever shares a daemon shares its layer cache and cache
 mounts, so one build of unreviewed code could choose what a release is made of. A caller needs the client
 certificate. A build step can reach the public internet and the daemon's own port, and can signal the daemon's
 processes; it cannot read the daemon's files or keys, or reach the cluster's API or private addresses.

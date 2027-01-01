@@ -37,7 +37,6 @@ describe("the release runners' job guard", () => {
   it.each([
     ["a push to develop", push],
     ["a push to prod", { ...push, ...ref("refs/heads/prod") }],
-    ["a push to a release branch", { ...push, ...ref("refs/heads/release/2027.1") }],
     ["a schedule", { ...push, GITHUB_EVENT_NAME: "schedule" }],
     ["a deploy after CI", { ...push, GITHUB_EVENT_NAME: "workflow_run" }],
     ["a dispatch", { ...push, GITHUB_EVENT_NAME: "workflow_dispatch" }],
@@ -55,7 +54,11 @@ describe("the release runners' job guard", () => {
     ["a feature branch", { ...push, ...ref("refs/heads/feat/x") }],
     ["a branch that starts like develop", { ...push, ...ref("refs/heads/developer") }],
     ["a branch that ends like develop", { ...push, ...ref("refs/heads/x@refs/heads/develop") }],
-    ["a branch named release", { ...push, ...ref("refs/heads/release/") }],
+    ["a release branch, which anyone can push", { ...push, ...ref("refs/heads/release/2027.1") }],
+    [
+      "a release branch's workflow",
+      { ...push, GITHUB_WORKFLOW_REF: ref("refs/heads/release/2027.1").GITHUB_WORKFLOW_REF },
+    ],
     ["a tag", { ...push, ...ref("refs/tags/v1") }],
     ["a workflow of a feature branch", { ...push, GITHUB_WORKFLOW_REF: ref("refs/heads/feat/x").GITHUB_WORKFLOW_REF }],
     ["another repository's workflow", { ...push, GITHUB_WORKFLOW_REF: "a/b/.github/workflows/x.yml@refs/heads/develop" }],

@@ -52,6 +52,23 @@ describe("CI builder config", () => {
     );
   });
 
+  it.each([
+    [{ "grid-oib:ciReleaseRunnersMaxRunners": "4" }, /overcommitted: 4 runners \(24 Gi\).*need 64 Gi/],
+    [{ "grid-oib:ciReleaseRunnersNodeMemoryGi": "57" }, /overcommitted.*need 58 Gi/],
+    [
+      { "grid-oib:ciReleaseRunnersRequestsMemory": "4Gi", "grid-oib:ciReleaseRunnersLimitsMemory": "4Gi" },
+      /ciReleaseRunnersRequestsMemory must exceed the builder's 4Gi/,
+    ],
+  ])("refuses a release machine a build could take a deploy down on: %j", async (config, message) => {
+    expect(await refusal({ ...BUILDKIT_ON, ...config })).toMatch(message);
+  });
+
+  it("holds the runners alone to the machine too", async () => {
+    const config = { ...RELEASE_RUNNERS, "grid-oib:ciReleaseRunnersMaxRunners": "9" };
+    expect(await refusal(config)).toMatch(/overcommitted: 9 runners \(54 Gi\), the builder \(0 Gi\)/);
+    expect(await refusal({ ...config, "grid-oib:ciReleaseRunnersNodeMemoryGi": "124" })).toBe("");
+  });
+
   it.each(["", "ghcr.io/archos-at/ci-buildkit:latest", `localhost:30500/moby/buildkit@sha256:${"b".repeat(64)}`])(
     "takes no builder image but one pinned by digest from ghcr.io: %j",
     async (image) => {
@@ -73,6 +90,12 @@ describe("CI builder install", () => {
     services = installCiBuildkit(cfg.ciBuildkit, cfg.ciReleaseRunners, new k8s.Provider("test", {}), "ci-release");
     await new Promise((resolve) => setTimeout(resolve, 200));
     daemon = only("kubernetes:apps/v1:StatefulSet").spec.template.spec;
+  });
+
+  it("asks for less memory than a runner, and stops well short of the machine", () => {
+    const [{ resources }] = daemon.containers as Inputs[];
+    expect(resources.requests.memory).toBe("4Gi");
+    expect(resources.limits.memory).toBe("32Gi");
   });
 
   it("runs the image the stack pins", () => {

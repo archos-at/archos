@@ -1,6 +1,6 @@
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
-import type { CiBuildkitConfig } from "../config/ci-buildkit";
+import { BUILDKIT_MEMORY, type CiBuildkitConfig } from "../config/ci-buildkit";
 import type { RunnerSetConfig } from "../config/ci-runners";
 import { scaledCpuRequest } from "../config/cpu-requests";
 import { NODE_GROUP_LABEL } from "../constants";
@@ -17,7 +17,10 @@ const CERTIFICATE_UNCHANGED_SINCE_START = `[ ! /certs/tls.crt -nt ${SOCKET} ]`;
 const SERVER_TLS_SECRET = "buildkitd-tls";
 const CLIENT_TLS_SECRET = "buildkit-client-tls";
 const LABELS = { "app.kubernetes.io/name": BUILDKITD };
-const RESOURCES = { requests: { cpu: "4", memory: "16Gi" }, limits: { cpu: "30", memory: "96Gi" } };
+const RESOURCES = {
+  requests: { cpu: "4", memory: BUILDKIT_MEMORY.request },
+  limits: { cpu: "30", memory: BUILDKIT_MEMORY.limit },
+};
 
 export function installCiBuildkit(
   buildkit: CiBuildkitConfig,

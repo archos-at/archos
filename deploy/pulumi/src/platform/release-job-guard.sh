@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ACTIONS_RUNNER_HOOK_JOB_STARTED of the release runners: ends any job that is not a trusted run before its first step.
 trusted_repository=archos-at/archos
-trusted_ref='^refs/heads/(develop|prod|release/.+)$'
+trusted_ref='^refs/heads/(develop|prod)$'
 
 # Exiting non-zero is not enough: `if: always()` and `pre:` steps run after a failed hook. The worker runs every step.
 refuse() {
