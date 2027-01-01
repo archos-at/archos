@@ -1,10 +1,13 @@
+import os
 import time
 
 import pytest
 
 from cad_connector.wire import TAKES_CLASSIFICATIONS
-from cad_simulator.archicad import Project
+from cad_simulator.archicad import Archicad, Project
 from cad_simulator.building import FIRST_DOOR
+from cad_simulator.server import start_server
+from change_requests import change, rehearsed, setting
 
 pytestmark = pytest.mark.e2e
 
@@ -72,6 +75,18 @@ def test_the_copy_carries_classifications_only_once_the_workspace_takes_them(off
     assert {one["guid"] for one in classified} == first.keys()
 
 
+def test_a_change_taken_back_reaches_the_project_under_its_own_name(office):
+    office.workspace.share()
+    first = office.workspace.wait_for_state()
+    trail = office.workspace.result("apply", rehearsed(office, change(setting())))["trail"]
+    changed = office.workspace.wait_for_state(2)
+    assert (changed["occasion"], changed["message"]) == ("change", "Türen EG")
+    assert office.workspace.result("undo", {"trail": trail})["takenBack"] is True
+    back = office.workspace.wait_for_state(3)
+    assert (back["occasion"], back["message"]) == ("change", "↩ Türen EG")
+    assert differing(first, back) == set()
+
+
 def test_nothing_is_read_or_sent_for_a_model_nobody_linked_or_somebody_paused(office):
     office.workspace.share(on=False)
     office.workspace.wait_for(lambda request: request.instances[0].model_revision is not None)
@@ -124,3 +139,37 @@ def test_an_element_on_a_hidden_layer_is_sent_and_named_as_hidden(office):
     state = office.workspace.wait_for_state()
     assert FIRST_DOOR in state["elements"]
     assert state["frame"]["hidden"] == [FIRST_DOOR]
+
+
+def test_a_second_window_says_how_old_the_file_is_that_it_opened(office, tmp_path):
+    file = tmp_path / "Haus.pln"
+    file.write_text("saved")
+    an_hour_ago = time.time() - 3600
+    os.utime(file, (an_hour_ago, an_hour_ago))
+    office.archicad.person_opens(Project("Haus", str(file)))
+    office.archicad.person_edits(FIRST_DOOR, width=1.1)
+    office.workspace.wait_for(lambda request: [one.project_name for one in request.instances] == ["Haus"])
+    office.workspace.share()
+    first = office.workspace.wait_for_state()
+    second_window = Archicad(project=Project("Haus", str(file)))
+    server = start_server(second_window)
+    try:
+        second = office.workspace.wait_for_state(2)
+    finally:
+        server.stop()
+    assert (second["projectKey"], second["occasion"], differing(first, second)) == (
+        first["projectKey"],
+        "opened",
+        {FIRST_DOOR, office.archicad.elements[FIRST_DOOR].details["ownerElementId"]["guid"]},
+    )
+    assert 3600 <= second["fileAgeSeconds"] < 3700
+
+
+def test_the_age_of_the_file_goes_only_to_a_workspace_that_takes_it(office, tmp_path):
+    file = tmp_path / "Haus.pln"
+    file.write_text("saved")
+    office.archicad.person_opens(Project("Haus", str(file)))
+    office.workspace.wait_for(lambda request: [one.project_name for one in request.instances] == ["Haus"])
+    office.workspace.takes = [TAKES_CLASSIFICATIONS]
+    office.workspace.share()
+    assert "fileAgeSeconds" not in office.workspace.wait_for_state()

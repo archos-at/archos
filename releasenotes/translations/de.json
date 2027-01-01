@@ -356,6 +356,10 @@
     "de": "Das Änderungslabel verschiebt sich beim Öffnen einer Änderung nicht mehr um ein Pixel und reagiert bei Mausbedienung nur noch auf Klicks direkt darauf. Das rote Label einer Brandschutz-Änderung und die Zahl auf einem „△“-Symbol sind im Dunkelmodus jetzt genauso gut lesbar wie im Hellmodus."
   },
   {
+    "en": "A change that gives a wall the width of a window is refused in the preview. Before, the card promised it and Archicad refused it afterwards.",
+    "de": "Eine Änderung, bei der eine Wand auf die Breite eines Fensters gesetzt wird, wird bereits in der Vorschau abgelehnt. Bisher verspricht die Karte die Änderung, Archicad lehnt sie aber erst danach ab."
+  },
+  {
     "en": "A change the agent proposed for a folder of your own shelf (move, copy or delete) is now carried out when you accept it, instead of failing with \"not found\".",
     "de": "Eine vom Agenten vorgeschlagene Änderung an einem Ordner in Ihrer eigenen Ablage (Verschieben, Kopieren oder Löschen) wird jetzt ausgeführt, wenn Sie sie akzeptieren, statt mit „not found“ fehlzuschlagen."
   },
@@ -3044,6 +3048,10 @@
     "de": "Ein Nutzungslimit bleibt bestehen, wenn Ihr Büro die Einheit ändert, in der die Nutzung erfasst wird. Es pausiert, solange in der anderen Einheit gezählt wird, und wird wieder aktiv, sobald Sie zurückwechseln."
   },
   {
+    "en": "A value Archicad refuses now stops the change in its preview, also when the change ends with saving. Nothing is saved after a refused value.",
+    "de": "Ein von Archicad abgelehnter Wert stoppt die Änderung jetzt bereits in der Vorschau, auch wenn sie anschließend gespeichert wird. Nach einem abgelehnten Wert wird nichts gespeichert."
+  },
+  {
     "en": "A variant beside a detail is drawn in Archicad 30, and notes take the scale of the open window.",
     "de": "Eine Variante neben einem Detail wird in Archicad 30 gezeichnet, und Notizen übernehmen den Maßstab des geöffneten Fensters."
   },
@@ -3054,6 +3062,10 @@
   {
     "en": "A version can be submitted for approval: the reviewer gets an inbox entry and can approve, ask for changes or reject, the latter two with a reason. Whoever submitted a version cannot approve it.",
     "de": "Eine Fassung lässt sich zur Freigabe einreichen: Die prüfende Person bekommt einen Eintrag im Posteingang und kann freigeben, Änderungen anfordern oder ablehnen, die beiden Letzteren mit Begründung. Wer eingereicht hat, kann nicht selbst freigeben."
+  },
+  {
+    "en": "A very large change with long texts is no longer reported as failed after Archicad carried it out, and it can still be taken back.",
+    "de": "Eine sehr umfangreiche Änderung mit langen Texten wird nach der Ausführung durch Archicad nicht mehr als fehlgeschlagen gemeldet und kann weiterhin rückgängig gemacht werden."
   },
   {
     "en": "A video on the website can be paused with the keyboard.",
@@ -5194,6 +5206,10 @@
   {
     "en": "Corners across the app are slightly tighter, and menus, tabs and switches round their inner corners to match the corners around them.",
     "de": "Die Ecken in der gesamten App sind etwas enger gerundet; Menüs, Tabs und Schalter stimmen ihre inneren Rundungen auf die umgebenden Ecken ab."
+  },
+  {
+    "en": "Correcting a build-up for many walls puts up to 2,000 elements on one card instead of 500.",
+    "de": "Bei der Korrektur eines Aufbaus für viele Wände werden bis zu 2.000 statt 500 Elemente auf einer Karte angezeigt."
   },
   {
     "en": "Count in the file preview now opens the same count on the sheet, so there is one way to count.",
@@ -11880,6 +11896,10 @@
     "de": "Die Version jedes Computers wird mit der Datei für die IT abgeglichen, und Schritt 5 erklärt sowohl die Inbox-Nachricht zu einer älteren Version als auch die Update-Nachrichten von Tapir und Graphisoft."
   },
   {
+    "en": "The versions of your model in the project now show when a change was taken back, and no longer give your own later edit the name of that change.",
+    "de": "Die Versionen Ihres Modells im Projekt zeigen jetzt an, wann eine Änderung zurückgenommen wurde, und übernehmen den Namen dieser Änderung nicht mehr für Ihre eigene spätere Bearbeitung."
+  },
+  {
     "en": "The view cube in 3D labels its faces in the app's own lettering and darkens under the pointer the way every other button does.",
     "de": "Der Ansichtswürfel in 3D beschriftet seine Seiten in der app-eigenen Schrift und wird unter dem Mauszeiger dunkler, wie jeder andere Button."
   },
@@ -12972,6 +12992,10 @@
     "de": "Wenn nichts gefunden wird oder die Suche fehlschlägt, weist die Palette jetzt darauf hin und bietet an, es erneut zu versuchen oder in der vollständigen Suche fortzufahren."
   },
   {
+    "en": "When one change in Archicad sets values and then saves, exports or publishes, the file now contains those values and the rooms beside a moved wall. Before, it could hold the model as it was before the change.",
+    "de": "Wenn eine Änderung in Archicad Werte festlegt und anschließend gespeichert, exportiert oder veröffentlicht wird, enthält die Datei jetzt diese Werte und die Räume neben einer verschobenen Wand. Zuvor konnte sie noch das Modell im Zustand vor der Änderung enthalten."
+  },
+  {
     "en": "When only some files of a filing suggestion could be moved, you are told how many moved and which ones did not. Until now it said that all of them had moved.",
     "de": "Wenn nur einige Dateien eines Ablagevorschlags verschoben werden können, erfahren Sie jetzt, wie viele verschoben wurden und welche nicht. Bisher wurde angezeigt, dass alle verschoben wurden."
   },
@@ -13588,6 +13612,10 @@
     "de": "Wenn Sie ein Gesetz aus einer Antwort öffnen, zeigt der Reader jetzt denselben Text an, den die Antwort zitiert. Bisher konnte er noch einen bis zu einer Woche älteren Text anzeigen."
   },
   {
+    "en": "When you open a project a second time as it was last saved, the newer state from your first Archicad window stays in the project. Before, the older file replaced it until you changed something in the first window.",
+    "de": "Wenn Sie ein Projekt ein zweites Mal mit dem zuletzt gespeicherten Stand öffnen, bleibt der neuere Stand aus Ihrem ersten Archicad-Fenster im Projekt erhalten. Bisher wurde dieser durch die ältere Datei ersetzt, bis Sie im ersten Fenster etwas geändert haben."
+  },
+  {
     "en": "When you open an earlier conversation, only its last answer opens the file it found. An older answer no longer does so, and no longer makes its file the subject of your next question.",
     "de": "Wenn Sie eine frühere Unterhaltung öffnen, öffnet nur noch deren letzte Antwort die gefundene Datei. Eine ältere Antwort öffnet die Datei nicht mehr und bezieht Ihre nächste Frage auch nicht mehr darauf."
   },
@@ -13670,6 +13698,10 @@
   {
     "en": "When you start a chat on a computer, it joins „Recent chats“ by fading in at the top, and the other chats slide down instead of jumping.",
     "de": "Wenn Sie am Computer einen Chat starten, wird er oben in „Letzte Chats“ sanft eingeblendet, während die anderen Chats nach unten gleiten, statt zu springen."
+  },
+  {
+    "en": "When you start to draw in Archicad and the time for a change runs out, the card now says which parts were not carried out, and what was done can be taken back.",
+    "de": "Wenn Sie in Archicad mit dem Zeichnen beginnen und die Zeit für eine Änderung abläuft, zeigt die Karte jetzt an, welche Teile nicht ausgeführt wurden. Ausgeführte Änderungen können Sie rückgängig machen."
   },
   {
     "en": "When you stop a document that is being read, it now stays stopped: it no longer briefly shows as being read again, and starting it again right away begins a fresh read.",
@@ -14122,6 +14154,10 @@
   {
     "en": "With the keyboard, Tab leaves a folder after two presses, whatever its length. It used to stop at the menu of every single file.",
     "de": "Mit der Tab-Taste verlassen Sie einen Ordner nach zweimaligem Drücken, unabhängig von der Anzahl der Dateien. Bisher hielt sie bei jedem einzelnen Dateimenü an."
+  },
+  {
+    "en": "With the same project open in two Archicad windows, or on two computers, ARCHOS works in the one you used last and takes a change back where it was made. Before, it could say a change was taken back while it still stood in the other window.",
+    "de": "Wenn dasselbe Projekt in zwei Archicad-Fenstern oder auf zwei Computern geöffnet ist, arbeitet ARCHOS im zuletzt verwendeten Fenster und macht eine Änderung dort rückgängig, wo sie vorgenommen wurde. Zuvor konnte ARCHOS melden, dass eine Änderung rückgängig gemacht wurde, obwohl sie im anderen Fenster noch vorhanden war."
   },
   {
     "en": "Without a connection, a jump to the project settings, a chat or the open points keeps the page you have open instead of an empty placeholder.",

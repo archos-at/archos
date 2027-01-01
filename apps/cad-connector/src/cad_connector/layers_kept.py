@@ -22,6 +22,15 @@ class KeptLayers:
 
     switched: bool = False
     left: list[ChangeRow] = field(default_factory=list)
+    before: Layers | None = None
+
+    async def put_back(self, instance: Instance) -> None:
+        if self.before is None:
+            return
+        try:
+            await _put_back(instance, self.before, self)
+        except (CallFailed, NoAnswer) as error:
+            log.warning("The layers could not be put back: %s", type(error).__name__)
 
 
 @asynccontextmanager
@@ -31,14 +40,11 @@ async def layers_kept(instance: Instance, steps: Sequence[PlannedStep]) -> Async
     if all(one.rehearsed for one in steps) or any(one.command.startswith(OF_ATTRIBUTES) for one in steps):
         yield kept
         return
-    before = await _read(instance)
+    kept.before = await _read(instance)
     try:
         yield kept
     finally:
-        try:
-            await _put_back(instance, before, kept)
-        except (CallFailed, NoAnswer) as error:
-            log.warning("The layers could not be put back: %s", type(error).__name__)
+        await kept.put_back(instance)
 
 
 async def _read(instance: Instance) -> Layers:

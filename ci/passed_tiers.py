@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
@@ -14,6 +15,7 @@ from collections.abc import Callable
 from collections.abc import Iterable
 from pathlib import Path
 
+import ci_depth
 from github_api import Get
 from github_api import github_get
 
@@ -27,6 +29,7 @@ STEP_FLAGS_AND_DIFF_SCANS = ("migrations", "skills", "sast")
 PARTLY_RUN_BY_A_PULL_REQUEST = ("backend", "workspace")
 LONGEST_CHAIN = 15
 RUNS_PER_BRANCH = 8
+CHECK_DEFINITIONS = (".github", "ci")
 
 
 def parse_filters(text: str) -> dict[str, list[str]]:
@@ -60,6 +63,9 @@ def tier_jobs(workflow: str, tiers: Iterable[str]) -> dict[str, dict[str, str]]:
     jobs = {name: text for name, text in jobs_of(workflow).items() if name not in ("changes", "ci-ok")}
     reads = {name: set(re.findall(r"needs\.changes\.outputs\.(\w+)", text)) for name, text in jobs.items()}
     also = {"workspace": "rls"}
+    for name, (starts_it, _) in ci_depth.LEFT_TO_PROMOTION.items():
+        if name in reads:
+            reads[name] |= set(starts_it)
     return {tier: {n: jobs[n] for n, read in reads.items() if read & {tier, also.get(tier)}} for tier in tiers}
 
 
@@ -69,13 +75,17 @@ def tier_key(tier: str, files: dict[str, str], patterns: list[str], jobs: dict[s
     return hashlib.sha256(json.dumps(content).encode()).hexdigest()[:KEY_LENGTH]
 
 
-def passed_before(get: Get, *, repo: str, branches: list[tuple[str, str]]) -> tuple[set[str], str]:
+def passed_before(
+    get: Get, *, repo: str, branches: list[tuple[str, str]], trusted: Callable[[str], bool]
+) -> tuple[set[str], str]:
     keys: set[str] = set()
     tested = ""
     for branch, event in branches:
         query = urllib.parse.urlencode({"branch": branch, "event": event, "per_page": RUNS_PER_BRANCH})
         for run in get(f"/repos/{repo}/actions/workflows/ci.yml/runs?{query}").get("workflow_runs", []):
             if run.get("status") != "completed" or (run.get("head_repository") or {}).get("full_name") != repo:
+                continue
+            if not trusted(run.get("head_sha", "")):
                 continue
             artifacts = get(f"/repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100").get("artifacts", [])
             for artifact in artifacts:
@@ -88,9 +98,9 @@ def passed_before(get: Get, *, repo: str, branches: list[tuple[str, str]]) -> tu
     return keys, tested
 
 
-def merged_branches(get: Get, *, repo: str, sha: str) -> list[str]:
+def merged_heads(get: Get, *, repo: str, sha: str) -> list[tuple[str, str]]:
     return [
-        pull["head"]["ref"]
+        (pull["head"]["ref"], pull["head"]["sha"])
         for pull in get(f"/repos/{repo}/commits/{sha}/pulls")
         if pull.get("merge_commit_sha") == sha and ((pull.get("head") or {}).get("repo") or {}).get("full_name") == repo
     ]
@@ -150,6 +160,19 @@ def available(commit: str) -> bool:
     return subprocess.run(fetch, cwd=ROOT, check=False).returncode == 0
 
 
+def same_checks(ran: str, head: str) -> bool:
+    if not (available(ran) and available(head)):
+        return False
+    return _git("ls-tree", ran, "--", *CHECK_DEFINITIONS) == _git("ls-tree", head, "--", *CHECK_DEFINITIONS)
+
+
+def changes_checks(merge: str, head: str) -> bool:
+    if not available(head):
+        return True
+    changed = _git("diff", "--name-only", "--no-renames", f"{merge}^1...{head}", "--", *CHECK_DEFINITIONS)
+    return bool(changed)
+
+
 def _tested_commit(event: str, sha: str, head: str) -> str | None:
     if event != "pull_request":
         return sha
@@ -177,16 +200,26 @@ def _merges_since(get: Get, *, repo: str, green: str, sha: str) -> list[Merge]:
         raise ValueError(f"{len(commits)} commits since the last green run")
     merges = []
     for commit in commits:
-        branches = [(branch, "pull_request") for branch in merged_branches(get, repo=repo, sha=commit)]
-        merges.append((commit, _keys(commit), passed_before(get, repo=repo, branches=branches)[0]))
+        merges.append((commit, _keys(commit), passed_by_the_merged_head(get, repo=repo, merge=commit)))
     return merges
+
+
+def passed_by_the_merged_head(get: Get, *, repo: str, merge: str) -> set[str]:
+    keys: set[str] = set()
+    for branch, head in merged_heads(get, repo=repo, sha=merge):
+        if not changes_checks(merge, head):
+            merged = [(branch, "pull_request")]
+            keys |= passed_before(get, repo=repo, branches=merged, trusted=head.__eq__)[0]
+    return keys
 
 
 def _history(event: str, repo: str, sha: str, green: str) -> tuple[set[str], set[str], str]:
     try:
         get = github_get(os.environ.get("GITHUB_API_URL", "https://api.github.com"), os.environ["GITHUB_TOKEN"])
         if event == "pull_request":
-            passed, tested = passed_before(get, repo=repo, branches=[(os.environ["GITHUB_HEAD_REF"], event)])
+            branch, head = os.environ["GITHUB_HEAD_REF"], os.environ["HEAD_SHA"]
+            reviewed = functools.partial(same_checks, head=head)
+            passed, tested = passed_before(get, repo=repo, branches=[(branch, event)], trusted=reviewed)
             return passed, set(), tested
         merges = _merges_since(get, repo=repo, green=green, sha=sha)
         proven, reference = proven_since(green, _keys(green), merges)
@@ -225,7 +258,11 @@ def main() -> int:
     outputs |= {
         "reused": "false" if owed[TREE] else "true",
         "rls": outputs["workspace"] if event == "pull_request" else str(whole or "workspace" in touched).lower(),
-        "engine": str(whole or bool(touched & {"backend", "packages"})).lower(),
+        "slow": json.dumps(
+            ci_depth.owed_slow(
+                whole=whole, depth=env.get("DEPTH", ""), touched=touched, keep=json.loads(env.get("KEEP") or "[]")
+            )
+        ),
         "tested": reference,
         "record": json.dumps({key: gates[tier] for tier, key in record.items()}),
     }

@@ -41,9 +41,9 @@ jobs:
     outputs:
       runner: ${{ inputs.runner != 'as-configured' && inputs.runner || vars.CI_RUNNER || 'ubuntu-latest' }}
       depth: ${{ steps.depth.outputs.depth || 'full' }}
+      slow: ${{ steps.owed.outputs.slow }}
       reused: ${{ steps.owed.outputs.reused }}
       rls: ${{ steps.owed.outputs.rls }}
-      engine: ${{ steps.owed.outputs.engine }}
       record: ${{ steps.owed.outputs.record }}
       backend: ${{ steps.owed.outputs.backend }}
       workspace: ${{ steps.owed.outputs.workspace }}
@@ -86,6 +86,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 ci/ci_depth.py
       - name: Last commit CI passed on this branch
@@ -110,10 +111,14 @@ jobs:
           GITHUB_HEAD_REF: ${{ github.head_ref }}
           EVENT: ${{ github.event_name }}
           DEPTH: ${{ steps.depth.outputs.depth || 'full' }}
+          KEEP: ${{ steps.depth.outputs.keep || '[]' }}
           BASE: ${{ github.event.pull_request.base.sha || steps.green.outputs.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           TIERS: ${{ toJSON(steps.filter.outputs) }}
-        run: python3 ci/passed_tiers.py
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          . ci/git_auth.sh
+          python3 ci/passed_tiers.py
 
       - name: Images this run must build
         id: images
@@ -158,6 +163,8 @@ jobs:
           EVENT: ${{ github.event_name }}
           DEPTH: ${{ steps.depth.outputs.depth }}
           DEPTH_REASON: ${{ steps.depth.outputs.reason }}
+          KEEP: ${{ steps.depth.outputs.keep }}
+          PY_MODE: ${{ steps.pysel.outputs.py_mode }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || steps.green.outputs.sha }}
           BASE_REASON: ${{ steps.green.outputs.reason }}
           REUSED: ${{ steps.owed.outputs.reused }}
@@ -350,7 +357,9 @@ jobs:
   backend:
     name: Backend core (shard ${{ matrix.shard }}/4)
     needs: changes
-    if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'full'
+    if: >-
+      needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'full'
+      && (needs.changes.outputs.depth != 'light' || needs.changes.outputs.py_matrix == '[]')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     strategy:
@@ -391,7 +400,9 @@ jobs:
   backend-coverage:
     name: Backend coverage gate
     needs: [changes, backend]
-    if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'full'
+    if: >-
+      needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'full'
+      && (needs.changes.outputs.depth != 'light' || needs.changes.outputs.py_matrix == '[]')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 10
     permissions:
@@ -417,7 +428,9 @@ jobs:
   backend-suites:
     name: Backend suites (${{ matrix.suite }})
     needs: changes
-    if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'full'
+    if: >-
+      needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'full'
+      && (needs.changes.outputs.depth != 'light' || needs.changes.outputs.py_matrix == '[]')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     strategy:
@@ -458,7 +471,9 @@ jobs:
   backend-affected:
     name: Backend affected tests (${{ matrix.suite }}${{ matrix.shard && format(' {0}/4', matrix.shard) || '' }})
     needs: changes
-    if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'select'
+    if: >-
+      needs.changes.outputs.backend == 'true' && needs.changes.outputs.py_matrix != '[]'
+      && (needs.changes.outputs.backend_mode == 'select' || needs.changes.outputs.depth == 'light')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     strategy:
@@ -517,6 +532,8 @@ jobs:
           if [ -z "$SHARD" ] || [ "${SHARD%%/*}" = 1 ]; then
             extra="$(jq -r --arg root "$root" '[.[] | select(test($root))] | join(" ")' <<<"$EXTRA_JSON")"
           fi
+          # The agent host's suite runs whole: it starts the app, so no backend change goes untested.
+          if [ "$SUITE" = api ]; then extra="apps/agent-host/tests/"; fi
           task be:test:affected SUITE="$SUITE" SHARD="$SHARD" EXTRA="$extra"
       - name: Keep this pull request's database for its next push
         if: always() && github.event_name == 'pull_request' && steps.affected.outcome != 'skipped' && !matrix.shard
@@ -608,7 +625,7 @@ jobs:
   workspace-e2e:
     name: Workspace browser tests (Playwright, Chromium)
     needs: changes
-    if: needs.changes.outputs.workspace == 'true'
+    if: contains(fromJSON(needs.changes.outputs.slow), 'workspace-e2e')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     steps:
@@ -621,7 +638,7 @@ jobs:
   chat-path:
     name: Local stack, ${{ matrix.flags }} flags (${{ matrix.checks }})
     needs: changes
-    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.workspace == 'true' || needs.changes.outputs.files == 'true'
+    if: contains(fromJSON(needs.changes.outputs.slow), 'chat-path')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 35
     permissions:
@@ -810,7 +827,7 @@ jobs:
       && (github.event_name == 'pull_request'
       && github.event.pull_request.head.repo.full_name == github.repository
       && (github.event.repository.private && contains(github.event.pull_request.labels.*.name, 'infra:preview')
-      || !github.event.repository.private && needs.changes.outputs.infra == 'true')
+      || !github.event.repository.private && contains(fromJSON(needs.changes.outputs.slow), 'infra-preview'))
       || github.event_name == 'workflow_dispatch' && github.event.repository.private
       && needs.changes.outputs.infra == 'true')
     runs-on: ubuntu-latest
@@ -854,7 +871,7 @@ jobs:
   packages:
     name: Building-model package (ifc-spatial-py)
     needs: changes
-    if: needs.changes.outputs.packages == 'true'
+    if: contains(fromJSON(needs.changes.outputs.slow), 'packages')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 20
     steps:
@@ -874,7 +891,7 @@ jobs:
   runners:
     name: Runner packages (${{ matrix.packages }})
     needs: changes
-    if: needs.changes.outputs.packages == 'true'
+    if: contains(fromJSON(needs.changes.outputs.slow), 'runners')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 20
     strategy:
@@ -919,7 +936,7 @@ jobs:
     name: Browser renderer image (hardened container suites)
     needs: changes
     if: >-
-      needs.changes.outputs.browser_renderer == 'true' && needs.changes.outputs.runner != 'ubuntu-latest'
+      contains(fromJSON(needs.changes.outputs.slow), 'browser-renderer') && needs.changes.outputs.runner != 'ubuntu-latest'
       && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -1059,7 +1076,7 @@ jobs:
   files-memory:
     name: Files (a bulk read's memory and time)
     needs: changes
-    if: needs.changes.outputs.files_memory == 'true'
+    if: contains(fromJSON(needs.changes.outputs.slow), 'files-memory')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 40
     permissions:
@@ -1083,7 +1100,7 @@ jobs:
   runner-e2e:
     name: Code runner end to end (execute tool)
     needs: changes
-    if: needs.changes.outputs.runner_e2e == 'true'
+    if: contains(fromJSON(needs.changes.outputs.slow), 'runner-e2e')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     steps:
@@ -1104,7 +1121,7 @@ jobs:
   agent-engine:
     name: Agent to engine tests
     needs: changes
-    if: needs.changes.outputs.depth != 'light' && needs.changes.outputs.engine == 'true'
+    if: contains(fromJSON(needs.changes.outputs.slow), 'agent-engine')
     runs-on: ${{ needs.changes.outputs.runner }}
     timeout-minutes: 15
     steps:
@@ -1368,10 +1385,45 @@ jobs:
             gh issue create --title "$TITLE" --body "$said"
           fi
 
+  report-nightly:
+    name: Keep one issue open while the nightly run is red
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, infra-preview, packages, runners, browser-renderer, files-lint, files, files-memory, agent-engine, runner-e2e, trivy, image, image-push, publish, report-unpublished]
+    if: ${{ !cancelled() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: The nightly CI run on develop is red
+      NEEDS: ${{ toJSON(needs) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open, update or close the issue
+        run: |
+          set -euo pipefail
+          python3 ci/nightly_report.py > "$RUNNER_TEMP/said.md"
+          open="$(gh issue list --state open --limit 200 --json number,title | jq -r --arg title "$TITLE" 'map(select(.title == $title)) | first | .number // empty')"
+          if [ -s "$RUNNER_TEMP/said.md" ]; then
+            if [ -n "$open" ]; then
+              gh issue comment "$open" --body-file "$RUNNER_TEMP/said.md"
+            else
+              gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/said.md"
+            fi
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --comment "Green again at ${GITHUB_SHA}: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          fi
+
   ci-ok:
     name: ${{ github.event_name == 'workflow_dispatch' && 'CI OK (by hand)' || 'CI OK' }}
     if: always()
-    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, infra-preview, packages, runners, browser-renderer, files-lint, files, files-memory, agent-engine, runner-e2e, trivy, image, image-push, publish, report-unpublished]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, infra-preview, packages, runners, browser-renderer, files-lint, files, files-memory, agent-engine, runner-e2e, trivy, image, image-push, publish, report-unpublished, report-nightly]
     runs-on: ${{ needs.changes.outputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:

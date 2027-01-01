@@ -421,6 +421,10 @@ jobs:
     concurrency:
       group: deploy-prod
       cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+      actions: read
     env:
       ROLLBACK_TAG: ${{ inputs.imageTag }}
     steps:
@@ -429,6 +433,16 @@ jobs:
           ref: ${{ github.event_name == 'push' && github.sha || 'prod' }}
           fetch-depth: 0
           filter: blob:none
+
+      - name: Require the slow jobs to have passed on what is deployed
+        if: ${{ env.ROLLBACK_TAG == '' }}
+        continue-on-error: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          LEVEL: ${{ github.event_name == 'workflow_dispatch' && 'warning' || 'error' }}
+        run: |
+          [ -f ci/promotion_proof.py ] || { echo "::$LEVEL::this commit cannot prove itself"; [ "$LEVEL" = warning ]; exit; }
+          python3 ci/promotion_proof.py
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -456,6 +470,15 @@ jobs:
           [ -n "$tag" ] || { echo "::error::Pulumi.prod.yaml pins no grid-oib:imageTag"; exit 1; }
           if [ -n "$ROLLBACK_TAG" ]; then
             [[ "$ROLLBACK_TAG" =~ ^sha-[0-9a-f]{40}$ ]] || { echo "::error::a prod rollback takes sha-<40-hex>, not '$ROLLBACK_TAG'"; exit 1; }
+            sha="${ROLLBACK_TAG#sha-}"
+            reached=""
+            for branch in develop prod; do
+              tip="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch" --jq .object.sha)"
+              # Past page 1 a compare carries no diff, which for an old commit is too large to answer.
+              status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$tip?per_page=1&page=2" --jq .status)"
+              case "$status" in ahead | identical) reached=1 ;; esac
+            done
+            [ -n "$reached" ] || { echo "::error::$sha is in neither develop's nor prod's history"; exit 1; }
             echo "::notice::rolling production back to $ROLLBACK_TAG (Pulumi.prod.yaml pins $pinned)"
           fi
           # The CMS pulls the same tag when the stack runs it.

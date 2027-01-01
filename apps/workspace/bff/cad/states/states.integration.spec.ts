@@ -83,13 +83,13 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
   }
 
   /** Sends as the connector does: asks what is missing, sends only that, then the list. */
-  async function send(session: AuthorizedSession, projectKey: string, pieces: CadPiece[], occasion: CadStateOccasion = 'calm', message: string | null = null) {
+  async function send(session: AuthorizedSession, projectKey: string, pieces: CadPiece[], occasion: CadStateOccasion = 'calm', message: string | null = null, fileAgeSeconds: number | null = null) {
     const machine = await machineOf(session)
     const texts = new Map(pieces.map((one) => [hashOf(JSON.stringify(one)), JSON.stringify(one)]))
     const { missing } = await states.piecesWanted(machine, projectKey, [...texts.keys()])
     if (missing.length > 0) await states.acceptPieces(machine, projectKey, missing.map((hash) => texts.get(hash) as string))
     const elements = Object.fromEntries(pieces.map((one) => [one.guid, hashOf(JSON.stringify(one))]))
-    const answer = await states.acceptState(machine, { projectKey, frame: STANDS_ON, elements, occasion, message }, new Request('https://office.test'))
+    const answer = await states.acceptState(machine, { projectKey, frame: STANDS_ON, elements, occasion, message, fileAgeSeconds }, new Request('https://office.test'))
     return { answer, sent: missing.length }
   }
 
@@ -161,11 +161,55 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     expect(await count('document_versions')).toBe(3)
   })
 
+  describe('a second window that opens the project as its file was saved', () => {
+    const MINUTE = 60
+    const nowInTheFirst = [wall, room, window]
+    const inTheFile = [wall]
+
+    const openWith = async (session: AuthorizedSession, projectKey: string, pieces: CadPiece[], usedAgoSeconds = 0): Promise<void> => {
+      const { id } = await machineOf(session)
+      const held = stateHash(STANDS_ON, Object.fromEntries(pieces.map((one) => [one.guid, hashOf(JSON.stringify(one))])))
+      await withTenant({ organizationId: session.organizationId, userId: session.userId }, () =>
+        db.execute(sql`INSERT INTO cad_instances (id, device_id, organization_id, user_id, project_key, project_name, project_kind, cad_version, state_hash, used_at)
+          VALUES (${randomUUID()}, ${id}, ${session.organizationId}, ${session.userId}, ${projectKey}, 'Haus.pln', 'solo', '30', ${held}, now() - make_interval(secs => ${usedAgoSeconds}))`)
+      )
+    }
+
+    it('leaves the newer state of the first window in the project', async () => {
+      await send(ANNA, key, nowInTheFirst)
+      await openWith(ANNA, key, nowInTheFirst)
+      expect((await send(ANNA, key, inTheFile, 'opened', null, 10 * MINUTE)).answer.status).toBe('older')
+      expect(await count('document_versions')).toBe(1)
+      expect((await send(ANNA, key, [wall, room], 'calm')).answer.status).toBe('kept')
+    })
+
+    it('calls the copy current by the window used last', async () => {
+      await send(ANNA, key, nowInTheFirst)
+      const current = async () => (await views.listSharedModels(ANNA, projectId)).map((model) => model.current)
+      for (const usedAgo of [50, 40]) await openWith(ANNA, key, inTheFile, usedAgo)
+      await openWith(ANNA, key, nowInTheFirst, 30)
+      for (const usedAgo of [45, 35]) await openWith(ANNA, key, inTheFile, usedAgo)
+      expect(await current()).toEqual([true])
+      await openWith(ANNA, key, inTheFile)
+      expect(await current()).toEqual([false])
+    })
+
+    it.each([
+      ['was saved after the newest state', nowInTheFirst, -MINUTE],
+      ['comes from a connector that does not say when it was saved', nowInTheFirst, null],
+      ['stands alone, because the newest state is open nowhere any more', [room], 10 * MINUTE],
+    ])('takes the opened file when it %s', async (_why, openInTheFirst, fileAgeSeconds) => {
+      await send(ANNA, key, nowInTheFirst)
+      await openWith(ANNA, key, openInTheFirst)
+      expect((await send(ANNA, key, inTheFile, 'opened', null, fileAgeSeconds)).answer.status).toBe('kept')
+    })
+  })
+
   it('names what is missing after a connection broke in the middle, and files nothing until it is there', async () => {
     const machine = await machineOf(ANNA)
     const elements = { [WALL]: hashOf(JSON.stringify(wall)), [ROOM]: hashOf(JSON.stringify(room)) }
     await states.acceptPieces(machine, key, [JSON.stringify(wall)])
-    const early: CadStateAnswer = await states.acceptState(machine, { projectKey: key, frame: STANDS_ON, elements, occasion: 'calm', message: null }, new Request('https://office.test'))
+    const early: CadStateAnswer = await states.acceptState(machine, { projectKey: key, frame: STANDS_ON, elements, occasion: 'calm', message: null, fileAgeSeconds: null }, new Request('https://office.test'))
     expect(early).toEqual({ status: 'missing', missing: [elements[ROOM]] })
     expect(uploadDocument).not.toHaveBeenCalled()
     expect((await send(ANNA, key, [wall, room])).sent).toBe(1)
@@ -240,7 +284,7 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     await states.acceptPieces(machine, key, [JSON.stringify(room)])
     await execute(sql`DELETE FROM cad_devices WHERE id = ${machine.id}`)
     const elements = { [ROOM]: hashOf(JSON.stringify(room)) }
-    await expect(states.acceptState(machine, { projectKey: key, frame: STANDS_ON, elements, occasion: 'calm', message: null }, new Request('https://office.test'))).rejects.toMatchObject({ status: 401 })
+    await expect(states.acceptState(machine, { projectKey: key, frame: STANDS_ON, elements, occasion: 'calm', message: null, fileAgeSeconds: null }, new Request('https://office.test'))).rejects.toMatchObject({ status: 401 })
     expect(uploadDocument).toHaveBeenCalledTimes(1)
     expect(await count('cad_states')).toBe(1)
   })

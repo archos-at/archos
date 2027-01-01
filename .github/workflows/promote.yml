@@ -183,6 +183,6 @@ jobs:
               echo "git fetch origin $BRANCH && git switch $BRANCH && git commit --allow-empty -m 'ci: run CI on the promotion' && git push"
               echo '```'
             else
-              echo "CI runs on the branch's push (ci.yml, \`release/**\`); merge once \`CI OK\` is green."
+              echo "CI runs everything on the branch's push (ci.yml, \`release/**\`); merge once \`CI OK\` is green. \`deploy-prod\` refuses to deploy otherwise."
             fi
           } >> "$GITHUB_STEP_SUMMARY"

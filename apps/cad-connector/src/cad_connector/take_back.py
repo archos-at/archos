@@ -59,12 +59,17 @@ async def take_back(instance: Instance, trail: Trail, before_writing: BeforeWrit
         instance.changed()
         now = await _looks_now(instance, trail.before)
         is_whole = len(undone) == len(trail.steps) and await menu_text(instance) == trail.below
-        if not is_whole or (does_something and not _other(trail.after, now)):
+        nothing_moved = does_something and bool(trail.after) and not _other(trail.after, now)
+        if not is_whole or nothing_moved:
             await redo_steps(instance, undone, next_redo)
             instance.changed()
             return not_last
     left = _other(trail.before, now)
     return TakenBack(taken_back=not left, why="differs" if left else None, elements=left)
+
+
+def elements_of(trail: Trail) -> list[str]:
+    return list(dict.fromkeys(one.partition(" ")[0] for one in trail.before))
 
 
 async def _looks_now(instance: Instance, known: Iterable[str]) -> Looks:
