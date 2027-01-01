@@ -52,9 +52,11 @@ export function readingDocuments(view: IntakeView): ReadingDocuments {
   return { read: documentsRead, total: null, unread: unreadDocuments }
 }
 
-function asking(count: number, reading: boolean): MilestoneState {
+/** A reading that broke off has not looked everywhere, so finding nothing settles nothing. */
+function asking(count: number, phase: ReadingPhase): MilestoneState {
   if (count > 0) return 'attention'
-  return reading ? 'active' : 'done'
+  if (phase === 'reading') return 'active'
+  return phase === 'failed' ? 'pending' : 'done'
 }
 
 export function readingMilestones(view: IntakeView): ReadingMilestone[] {
@@ -70,7 +72,9 @@ export function readingMilestones(view: IntakeView): ReadingMilestone[] {
   return [
     siteMilestone,
     { id: 'values', state: values > 0 ? 'done' : reading ? 'active' : 'pending', count: values },
-    { id: 'contradictions', state: before ? 'pending' : asking(contradictions, reading), count: contradictions },
-    { id: 'gaps', state: before || reading ? 'pending' : asking(decisiveOpen, false), count: decisiveOpen },
+    { id: 'contradictions', state: before ? 'pending' : asking(contradictions, phase), count: contradictions },
+    ...(view.setupPublished === false
+      ? []
+      : [{ id: 'gaps' as const, state: before || reading ? ('pending' as const) : asking(decisiveOpen, phase), count: decisiveOpen }]),
   ]
 }

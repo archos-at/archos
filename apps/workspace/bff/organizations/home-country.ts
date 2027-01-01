@@ -18,3 +18,7 @@ export const HOME_COUNTRY_LOCALES: Readonly<Record<HomeCountry, string>> = {
   CH: 'de-CH',
   LI: 'de-LI',
 }
+
+/** The country to suggest to somebody whose device is set to this time zone; null when it names none. */
+export const homeCountryInTimeZone = (timeZone: string): HomeCountry | null =>
+  HOME_COUNTRIES.find((country) => HOME_COUNTRY_TIME_ZONES[country] === timeZone) ?? null

@@ -1,0 +1,8 @@
+---
+# area: projects
+# date: 2027-01-01
+fixes:
+  - >
+    Setting up a new organization suggests the country your device is set to, so the name is all you type. A missing entry is named when you press the button, and a lost connection or an expired sign-in says so and keeps what you entered.
+  - >
+    The project setup no longer says that your documents state everything, or ticks off contradictions, when the reading broke off or the country data is missing.
