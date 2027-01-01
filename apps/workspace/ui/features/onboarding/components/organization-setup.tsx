@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { useStore } from '@tanstack/react-form'
 import { Compass, Lock, LogOut, UserPlus, type LucideIcon } from 'lucide-react'
 
-import { HouseDrawing, type HouseStage } from '@/components/brand/house-drawing'
+import { FloorPlan } from '@/components/brand/floor-plan'
 import { Arrival } from '@/components/motion/height-arrival'
 import { useAppForm } from '@/components/form'
 import { FadeIn } from '@/components/motion'
@@ -39,16 +39,6 @@ interface SetupDraft {
 }
 
 const EMPTY_DRAFT: SetupDraft = { name: '', homeCountry: '' }
-
-/** From here a name is more than its first letters, so the two floors follow each other where the country already stands. */
-const NAMED_LENGTH = 4
-
-function stageOf({ name, homeCountry }: SetupDraft, created: boolean): HouseStage {
-  if (created) return 'finished'
-  const typed = name.trim().length
-  if (typed === 0) return 'plot'
-  return homeCountry && typed >= NAMED_LENGTH ? 'upperFloor' : 'groundFloor'
-}
 
 export function OrganizationSetup({
   email,
@@ -87,7 +77,7 @@ export function OrganizationSetup({
           {createdName ? (
             <FadeIn className="w-full max-w-md" key="done">
               <SetupDone name={createdName} />
-              <DrawingSheet draft={drawn} email={email} stage="finished" className="mt-10 lg:hidden" />
+              <DrawingSheet draft={drawn} email={email} className="mt-10 lg:hidden" />
             </FadeIn>
           ) : (
             <FadeIn className="w-full max-w-md" key={selfServeDisabled ? 'invite-only' : 'form'}>
@@ -103,30 +93,28 @@ export function OrganizationSetup({
 
       {(createdName || !selfServeDisabled) && (
         <aside className="bg-desk hidden min-w-0 flex-[1.15] items-center justify-center p-10 lg:flex xl:p-16">
-          <DrawingSheet draft={drawn} email={email} stage={stageOf(draft, createdName !== null)} className="max-w-3xl" />
+          <DrawingSheet draft={drawn} email={email} className="max-w-3xl" />
         </aside>
       )}
     </main>
   )
 }
 
-/** The office's first drawing: what the form is told stands in its title block, and the house goes up with it. */
+/** The office's first sheet: what the form is told stands in its title block. */
 function DrawingSheet({
   draft: { name, homeCountry },
   email,
-  stage,
   className,
 }: {
   draft: SetupDraft
   email?: string | null
-  stage: HouseStage
   className?: string
 }): JSX.Element {
   const t = useTranslations(onboardingCopy)
   return (
     <div aria-hidden className={cn('bg-sheet w-full rounded-control p-3 shadow-sm', className)} data-testid="setup-drawing">
       <div className="border-foreground/60 border">
-        <HouseDrawing stage={stage} className="px-4 pb-2 pt-6" />
+        <FloorPlan className="w-full px-[14%] py-[9%]" />
         <div className="border-foreground/60 grid grid-cols-2 border-t">
           <TitleCell label={t('sheet.office')} className="col-span-2 border-b" valueClassName="text-xl">
             {name.trim()}

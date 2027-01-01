@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, type JSX, type ReactNode } from 'react'
+import { useId, type JSX } from 'react'
 import Link from 'next/link'
 import { Plus, UserPlus } from 'lucide-react'
 import { NEW_PROJECT_PATH } from '@/components/shell/landing'
@@ -11,12 +11,7 @@ import type { FirstSteps as FirstStepsView } from '@/lib/onboarding/first-steps'
 
 const STEPS = ['project', 'documents', 'question'] as const
 
-export interface FirstStepsProps extends FirstStepsView {
-  /** What each step is about, drawn: handed in by the page, so only a person who sees them loads the lines. */
-  drawings?: Record<(typeof STEPS)[number], ReactNode>
-}
-
-export function FirstSteps({ canCreate, canInvite, addedBy, drawings }: FirstStepsProps): JSX.Element {
+export function FirstSteps({ canCreate, canInvite, addedBy }: FirstStepsView): JSX.Element {
   const t = useTranslations(onboardingCopy, 'firstSteps')
   const { locale } = useLocale()
   const titleId = useId()
@@ -65,14 +60,11 @@ export function FirstSteps({ canCreate, canInvite, addedBy, drawings }: FirstSte
       </div>
       <ol className="grid w-full grid-cols-1 gap-4 md:grid-cols-3 md:gap-6">
         {STEPS.map((step, index) => (
-          <li key={step} className="flex items-center gap-4 text-[13px] md:items-start">
-            {drawings && <div className="w-24 shrink-0">{drawings[step]}</div>}
-            <p className="min-w-0 text-pretty">
-              <span className="text-foreground block font-medium">
-                <span className="text-muted-foreground tabular-nums">{index + 1}</span> {t(`steps.${step}.title`)}
-              </span>
-              <span className="text-muted-foreground mt-0.5 block">{t(`steps.${step}.body`)}</span>
-            </p>
+          <li key={step} className="border-border border-t pt-3 text-pretty text-[13px]">
+            <span className="text-foreground block font-medium">
+              <span className="text-muted-foreground mr-1.5 tabular-nums">{index + 1}</span> {t(`steps.${step}.title`)}
+            </span>
+            <span className="text-muted-foreground mt-0.5 block">{t(`steps.${step}.body`)}</span>
           </li>
         ))}
       </ol>

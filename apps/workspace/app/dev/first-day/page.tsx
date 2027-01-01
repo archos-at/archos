@@ -1,4 +1,3 @@
-import { SheetDrawing } from '@/components/brand/sheet-drawing'
 import { FirstSteps } from '@/features/onboarding/components/first-steps'
 import { NewcomerStart } from '@/features/onboarding/components/newcomer-start'
 import type { JSX } from 'react'
@@ -8,16 +7,10 @@ const PROJECTS = [
   { id: 'lacknergasse', name: 'Aufstockung Lacknergasse' },
 ]
 
-const drawings = {
-  project: <SheetDrawing kind="project" />,
-  documents: <SheetDrawing kind="documents" />,
-  question: <SheetDrawing kind="question" />,
-}
-
 export default function FirstDayPreview(): JSX.Element {
   return (
     <main className="grid min-h-dvh content-center gap-16 px-4 py-10">
-      <FirstSteps canCreate canInvite addedBy={null} drawings={drawings} />
+      <FirstSteps canCreate canInvite addedBy={null} />
       <FirstSteps canCreate={false} canInvite={false} addedBy={['Anna Erste']} />
       <NewcomerStart projects={PROJECTS} />
     </main>

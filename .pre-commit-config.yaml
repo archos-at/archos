@@ -47,13 +47,13 @@ repos:
         pass_filenames: false
         files: ^(ci/country_tokens\.json|apps/workspace/scripts/generate-country-tokens\.mjs|apps/workspace/bff/skills/country-tokens\.generated\.ts)$
 
-      - id: onboarding-drawings
+      - id: floor-plan
         priority: 10
-        name: the onboarding's drawings are generated from the website's house and sheets
-        entry: node apps/workspace/scripts/generate-onboarding-drawings.mjs
+        name: the product's floor plan is generated from the website's
+        entry: node apps/workspace/scripts/generate-floor-plan.mjs
         language: system
         pass_filenames: false
-        files: ^(apps/website/src/lib/knowledge-story/(house|sheets|space|stroke)\.ts|apps/workspace/scripts/generate-onboarding-drawings\.mjs|apps/workspace/ui/components/brand/(house-drawing|sheet-drawings)\.generated\.json)$
+        files: ^(apps/website/src/lib/knowledge-story/(house|sheets|space|stroke)\.ts|apps/workspace/scripts/generate-floor-plan\.mjs|apps/workspace/ui/components/brand/floor-plan\.generated\.json)$
 
       - id: card-schemas
         priority: 10

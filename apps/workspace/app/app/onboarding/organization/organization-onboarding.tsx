@@ -9,7 +9,7 @@ import { useTranslations } from '@/i18n'
 import { onboardingCopy } from '@/i18n/namespaces/onboarding'
 import type { HomeCountry } from '@/lib/organizations/home-country'
 
-const HANDOFF_DELAY_MS = 1600
+const HANDOFF_DELAY_MS = 1200
 
 export function OrganizationOnboarding({ selfServeDisabled }: { selfServeDisabled: boolean }): JSX.Element {
   const t = useTranslations(onboardingCopy)
