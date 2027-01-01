@@ -34,7 +34,7 @@ def _skill(seq: int, phase: str, title: str | None = None) -> dict[str, Any]:
 def test_keeps_every_step_and_steering_frame_of_a_recorded_turn_and_nothing_else():
     kept = {
         frame["type"] if frame["type"] != "CUSTOM" else f"CUSTOM:{frame['name']}"
-        for name in ("turn-steered.jsonl", "turn-answered.jsonl")
+        for name in ("turn-steered.jsonl", "turn-note-withdrawn.jsonl", "turn-answered.jsonl")
         for frame in _frames(name)
         if touches_steps(frame)
     }
@@ -44,6 +44,7 @@ def test_keeps_every_step_and_steering_frame_of_a_recorded_turn_and_nothing_else
         "STEP_FINISHED",
         "CUSTOM:steer_received",
         "CUSTOM:steer_applied",
+        "CUSTOM:steer_withdrawn",
     }
 
 

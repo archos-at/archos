@@ -37,7 +37,8 @@ def write_tool_basenames() -> frozenset[str]:
 
 HELD_FOR_STEER = (
     "Not executed: The person has added something since you chose this call. "
-    "Read the addition and decide again; make the call again only if it still fits afterwards."
+    "Read the addition and decide again; make the call again only if it still fits afterwards. "
+    "If no addition follows, the person took it back: make the call again."
 )
 
 
@@ -75,6 +76,7 @@ class SteerNote:
 
 
 Offered = Literal["received", "duplicate", "limit"]
+Withdrawn = Literal["withdrawn", "duplicate", "read"]
 
 
 class SteerInbox:
@@ -82,16 +84,27 @@ class SteerInbox:
         self.limit = limit
         self._pending: list[SteerNote] = []
         self._seen: set[str] = set()
+        self._withdrawn: set[str] = set()
         self.applied: list[SteerNote] = []
 
     def offer(self, note: SteerNote) -> Offered:
         if note.steer_id in self._seen:
             return "duplicate"
-        if len(self._seen) >= self.limit:
+        if self.received >= self.limit:
             return "limit"
         self._seen.add(note.steer_id)
         self._pending.append(note)
         return "received"
+
+    def withdraw(self, steer_id: str) -> Withdrawn:
+        if steer_id in self._withdrawn:
+            return "duplicate"
+        if any(note.steer_id == steer_id for note in self.applied):
+            return "read"
+        self._pending = [note for note in self._pending if note.steer_id != steer_id]
+        self._seen.add(steer_id)
+        self._withdrawn.add(steer_id)
+        return "withdrawn"
 
     def has_pending(self) -> bool:
         return bool(self._pending)
@@ -103,7 +116,7 @@ class SteerInbox:
 
     @property
     def received(self) -> int:
-        return len(self._seen)
+        return len(self._seen - self._withdrawn)
 
 
 _INBOX: contextvars.ContextVar[SteerInbox | None] = contextvars.ContextVar("steer_inbox", default=None)

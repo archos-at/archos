@@ -10,6 +10,7 @@ export const chat = {
     read: 'Added while the answer was running',
     unread: 'Not read any more',
     take: 'Put in the message box',
+    withdraw: 'Back to the message box: {text}',
   },
   effortDial: {
     title: 'Effort',

@@ -26,7 +26,10 @@ from agent.common.wire_v2 import ShownAnswer
 from agent.common.wire_v2 import Steer
 from agent.common.wire_v2 import SteerReceivedBody
 from agent.common.wire_v2 import SteerReceivedValue
+from agent.common.wire_v2 import SteerWithdrawnBody
+from agent.common.wire_v2 import SteerWithdrawnValue
 from agent.common.wire_v2 import TurnResult
+from agent.common.wire_v2 import WithdrawSteer
 from agent.common.write_fence import TurnFenced
 from agent.common.write_fence import WriteFence
 from agent.common.write_fence import check_write
@@ -264,6 +267,18 @@ class RunningTurn:
             return "steer_limit"
         if offered == "received":
             await self.wire.send(SteerReceivedBody(value=SteerReceivedValue(steer_id=note.steer_id, text=note.text)))
+        return None
+
+    async def withdraw_steer(self, message: WithdrawSteer, *, subject: str | None, internal: bool) -> str | None:
+        if not may_act_for(self.asker_subject, subject, internal=internal):
+            return "not_asker"
+        if self.wire.finished:
+            return "turn_not_found"
+        outcome = self.inbox.withdraw(message.steer_id)
+        if outcome == "read":
+            return "steer_read"
+        if outcome == "withdrawn":
+            await self.wire.send(SteerWithdrawnBody(value=SteerWithdrawnValue(steer_id=message.steer_id)))
         return None
 
     def cancel(self, *, subject: str | None, internal: bool, shown: ShownAnswer | None = None) -> str | None:

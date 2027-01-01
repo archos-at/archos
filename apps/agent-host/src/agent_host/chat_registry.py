@@ -17,6 +17,7 @@ from agent.common.wire_v2 import ShownAnswer
 from agent.common.wire_v2 import StageBody
 from agent.common.wire_v2 import StageValue
 from agent.common.wire_v2 import Steer
+from agent.common.wire_v2 import WithdrawSteer
 from agent_host.after_terminal_writes import DRAIN_AFTER_TERMINAL_SECONDS
 from agent_host.after_terminal_writes import drain_after_terminal
 from agent_host.after_terminal_writes import drain_cancel_grace
@@ -30,6 +31,7 @@ from agent_host.chat_wire import TurnWire
 from agent_host.conversation_bus import CANCEL
 from agent_host.conversation_bus import FRAME
 from agent_host.conversation_bus import STEER
+from agent_host.conversation_bus import WITHDRAW_STEER
 from agent_host.conversation_bus import SUPERSEDE
 from agent_host.conversation_bus import BusUnavailable
 from agent_host.conversation_bus import ConversationBus
@@ -262,7 +264,7 @@ class ChatRegistry(ConversationFencing):
 
     async def _owner_input(self, conversation_id: str) -> None:
         async for envelope in self.bus().subscribe_input(conversation_id):
-            if envelope.type in (STEER, CANCEL):
+            if envelope.type in (STEER, WITHDRAW_STEER, CANCEL):
                 await self._take_relayed(envelope.payload)
             elif envelope.type == SUPERSEDE and envelope.origin != self.bus().replica_id:
                 self._supersede_local(conversation_id, str((envelope.payload or {}).get("turn_id")))
@@ -273,7 +275,7 @@ class ChatRegistry(ConversationFencing):
         except ValidationError, KeyError:
             logger.warning("Dropping a malformed relayed message", exc_info=True)
             return
-        if not isinstance(message, Steer | CancelTurn):
+        if not isinstance(message, Steer | WithdrawSteer | CancelTurn):
             return
         turn = self.running(message.conversation_id, message.turn_id)
         if turn is None:
@@ -281,6 +283,8 @@ class ChatRegistry(ConversationFencing):
         subject, internal = payload.get("subject"), bool(payload.get("internal"))
         if isinstance(message, CancelTurn):
             refusal = turn.cancel(subject=subject, internal=internal, shown=_relayed_shown(payload))
+        elif isinstance(message, WithdrawSteer):
+            refusal = await turn.withdraw_steer(message, subject=subject, internal=internal)
         else:
             author = payload.get("author") if isinstance(payload.get("author"), str) else None
             refusal = await turn.steer(message, subject=subject, internal=internal, author=author)

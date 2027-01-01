@@ -197,7 +197,7 @@ class StageValue(_Model):
 
 
 class RejectedValue(_Model):
-    of: Literal["user_message", "interaction_response", "cancel_turn", "attach", "steer", "unknown"]
+    of: Literal["user_message", "interaction_response", "cancel_turn", "attach", "steer", "withdraw_steer", "unknown"]
     code: Literal[
         "auth_expired",
         "conversation_mismatch",
@@ -208,6 +208,7 @@ class RejectedValue(_Model):
         "invalid_message",
         "busy",
         "steer_limit",
+        "steer_read",
     ]
     message: str | None = None
 
@@ -220,6 +221,10 @@ class SteerReceivedValue(_Model):
 class SteerAppliedValue(_Model):
     steer_id: str = Field(min_length=1, max_length=128)
     round: int = Field(ge=1)
+
+
+class SteerWithdrawnValue(_Model):
+    steer_id: str = Field(min_length=1, max_length=128)
 
 
 ViewerActionName = Literal[
@@ -333,6 +338,11 @@ class SteerAppliedBody(_CustomBody):
     value: SteerAppliedValue
 
 
+class SteerWithdrawnBody(_CustomBody):
+    name: Literal["steer_withdrawn"] = "steer_withdrawn"
+    value: SteerWithdrawnValue
+
+
 class ViewerActionBody(_CustomBody):
     name: Literal["viewer_action"] = "viewer_action"
     value: ViewerActionValue
@@ -355,6 +365,7 @@ ACCEPTED_CLIENT_FIELDS: tuple[str, ...] = (
     ANSWER_READ_IN_FIELD,
     ASKED_ON_COMPUTER_FIELD,
     "steer",
+    "withdraw_steer",
 )
 
 
@@ -449,6 +460,10 @@ class SteerApplied(Envelope, SteerAppliedBody):
     pass
 
 
+class SteerWithdrawn(Envelope, SteerWithdrawnBody):
+    pass
+
+
 class ViewerAction(Envelope, ViewerActionBody):
     pass
 
@@ -463,6 +478,7 @@ CustomEvent = Annotated[
     | Rejected
     | SteerReceived
     | SteerApplied
+    | SteerWithdrawn
     | ViewerAction,
     Field(discriminator="name"),
 ]
@@ -500,6 +516,7 @@ EventBody = (
     | RejectedBody
     | SteerReceivedBody
     | SteerAppliedBody
+    | SteerWithdrawnBody
     | ViewerActionBody
 )
 
@@ -522,6 +539,7 @@ _EVENT_OF_BODY: dict[type[BaseModel], type[Envelope]] = {
     RejectedBody: Rejected,
     SteerReceivedBody: SteerReceived,
     SteerAppliedBody: SteerApplied,
+    SteerWithdrawnBody: SteerWithdrawn,
     ViewerActionBody: ViewerAction,
 }
 
@@ -690,6 +708,16 @@ class Steer(_ClientBase):
     )
 
 
+class WithdrawSteer(_ClientBase):
+    type: Literal["withdraw_steer"] = "withdraw_steer"
+    turn_id: str = Field(min_length=1)
+    steer_id: str = Field(
+        min_length=1,
+        max_length=128,
+        description="The note to take back. One that has not arrived yet is refused when it does.",
+    )
+
+
 class Attach(_ClientBase):
     type: Literal["attach"] = "attach"
     turn_id: str = Field(min_length=1)
@@ -697,7 +725,7 @@ class Attach(_ClientBase):
 
 
 ClientMessage = Annotated[
-    UserMessage | InteractionResponse | CancelTurn | Attach | Steer,
+    UserMessage | InteractionResponse | CancelTurn | Attach | Steer | WithdrawSteer,
     Field(discriminator="type"),
 ]
 

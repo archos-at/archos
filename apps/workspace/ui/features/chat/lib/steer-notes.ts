@@ -9,6 +9,7 @@ export interface WaitingNote {
   id: string
   text: string
   state: WaitingNoteState
+  withdrawing?: true
 }
 
 /** The notes of a running turn it has not read yet, in the order they were written, each with what becomes of it. */
@@ -16,10 +17,11 @@ export const waitingNotesOf = (
   { steers, stepOrder }: Partial<Pick<TurnView, 'steers' | 'stepOrder'>>,
   { answering, offline }: { answering: boolean; offline: boolean }
 ): WaitingNote[] =>
-  Object.entries(steers ?? {}).flatMap(([id, { text, round, later }]): WaitingNote[] => {
+  Object.entries(steers ?? {}).flatMap(([id, { text, round, later, withdrawing }]): WaitingNote[] => {
     if (round !== undefined) return []
-    if (later || answering) return [{ id, text, state: 'next-question' }]
-    return [{ id, text, state: offline && !stepOrder?.includes(steerStepId(id)) ? 'unsent' : 'before-next-step' }]
+    const note = { id, text, ...(withdrawing && { withdrawing }) }
+    if (later || answering) return [{ ...note, state: 'next-question' }]
+    return [{ ...note, state: offline && !stepOrder?.includes(steerStepId(id)) ? 'unsent' : 'before-next-step' }]
   })
 
 export interface SteerNote {

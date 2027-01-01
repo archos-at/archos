@@ -41,6 +41,34 @@ class TestTheInbox:
         assert inbox.received == MAX_STEERS_PER_TURN
 
 
+class TestTakingANoteBack:
+    def test_an_unread_note_is_gone_and_frees_its_place_under_the_cap(self):
+        inbox = SteerInbox(limit=1)
+        inbox.offer(_note("a"))
+
+        assert inbox.withdraw("a") == "withdrawn"
+        assert not inbox.has_pending()
+        assert inbox.take() == []
+        assert inbox.received == 0
+        assert inbox.offer(_note("b")) == "received"
+
+    def test_a_note_that_was_read_stays_read(self):
+        inbox = SteerInbox()
+        inbox.offer(_note("a"))
+        inbox.take()
+
+        assert inbox.withdraw("a") == "read"
+        assert [note.steer_id for note in inbox.applied] == ["a"]
+
+    def test_a_note_taken_back_before_it_arrived_is_not_taken_when_it_does(self):
+        inbox = SteerInbox()
+
+        assert inbox.withdraw("a") == "withdrawn"
+        assert inbox.offer(_note("a")) == "duplicate"
+        assert not inbox.has_pending()
+        assert inbox.withdraw("a") == "duplicate"
+
+
 class TestWhatTheModelReads:
     def test_writes_are_told_apart_from_reads_by_basename(self):
         assert is_write_call({"name": "presence"})

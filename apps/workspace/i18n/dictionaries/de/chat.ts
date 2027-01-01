@@ -12,6 +12,7 @@ export const chat: typeof en.chat = {
     read: 'Während der Antwort ergänzt',
     unread: 'Nicht mehr gelesen',
     take: 'Ins Eingabefeld',
+    withdraw: 'Zurück ins Eingabefeld: {text}',
   },
   effortDial: {
     title: 'Aufwand',

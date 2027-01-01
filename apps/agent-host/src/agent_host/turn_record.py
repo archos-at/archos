@@ -13,7 +13,7 @@ from agent.observability.turn_trace import trace_id_hex
 _NOT_METADATA = {"message_id", "text", "cards"}
 
 STEP_FRAME_TYPES = frozenset({"STEP_STARTED", "STEP_FINISHED"})
-STEP_CUSTOM_NAMES = frozenset({"steer_received", "steer_applied"})
+STEP_CUSTOM_NAMES = frozenset({"steer_received", "steer_applied", "steer_withdrawn"})
 
 MAX_STEP_ROWS = 2400
 MAX_STEP_FRAMES = 7200
