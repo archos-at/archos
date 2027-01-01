@@ -78,7 +78,7 @@ It makes the key, hands it to GitHub, switches publishing on and pins the public
 | variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | the Entra application that may sign: role Artifact Signing Certificate Profile Signer, federated credential for this repository and the environment `file-server-release`. There is no password to keep | as above |
 | secrets `MACOS_SIGNING_P12_BASE64`, `MACOS_SIGNING_P12_PASSWORD` | the Developer ID Application certificate with its key | a Mac opens the app only after it is allowed in the system settings |
 | secrets `MACOS_NOTARY_KEY_BASE64`, `MACOS_NOTARY_KEY_ID`, `MACOS_NOTARY_ISSUER_ID` | the App Store Connect key that has the programs notarized | nothing is signed for the Mac |
-| variable `FILE_SERVER_RELEASE_PUBLISH` = `true` (of the repository) | publishes to GitHub releases, newest as `file-server-develop` | kept as a build artifact |
+| variable `FILE_SERVER_RELEASE_PUBLISH` = `true` (of the repository) | publishes to the releases of `archos-at/downloads` with the secret `DOWNLOADS_TOKEN` of the environment `file-server-release`, newest as `file-server-develop` | kept as a build artifact |
 
 GitHub keeps the first container image private: make the package public once, or the publishing job stops before it releases a program.
 
