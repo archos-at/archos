@@ -95,6 +95,29 @@ redis_up() {
     --dir "$LOCAL_STACK_DIR/redis" --save "" --appendonly no
 }
 
+DRAGONFLY_VERSION="2.1.0"
+DRAGONFLY_RELEASE="v2.1"
+DRAGONFLY_SHA256="99c4abdfb0f08de9b228e6bea943ba549e7432ac58386279d6ae08b845f31ae5" # pragma: allowlist secret
+
+dragonfly_binary() {
+  local installed dir="${XDG_CACHE_HOME:-$HOME/.cache}/dragonfly/$DRAGONFLY_VERSION"
+  if installed="$(command -v dragonfly)" && grep -qE "v${DRAGONFLY_VERSION%.0}(\.0)?-" <<<"$("$installed" --version)"; then
+    echo "$installed"
+    return
+  fi
+  if [ -x "$dir/dragonfly" ]; then echo "$dir/dragonfly"; return; fi
+  [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ] || die "no Dragonfly build for $(uname -s)-$(uname -m). Fix: run it with Docker (task files:stores:up)"
+  mkdir -p "$dir"
+  curl -fsSL --retry 3 -o "$dir/dragonfly.tar.gz" \
+    "https://github.com/dragonflydb/dragonfly/releases/download/$DRAGONFLY_RELEASE/dragonfly-x86_64.tar.gz" ||
+    die "Dragonfly $DRAGONFLY_VERSION could not be downloaded"
+  [ "$(hash_of <"$dir/dragonfly.tar.gz")" = "$DRAGONFLY_SHA256" ] || die "the Dragonfly download does not match its pinned sha256"
+  tar -xzf "$dir/dragonfly.tar.gz" -C "$dir" dragonfly-x86_64
+  mv "$dir/dragonfly-x86_64" "$dir/dragonfly"
+  rm "$dir/dragonfly.tar.gz"
+  echo "$dir/dragonfly"
+}
+
 SEAWEED_VERSION="4.54"
 seaweed_asset() {
   case "$(uname -s)-$(uname -m)" in

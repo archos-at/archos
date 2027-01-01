@@ -64,7 +64,8 @@ While the cluster is down nothing merges, because jobs wait for a runner that ne
 first. Unset the variable, cancel the waiting runs (`gh run cancel <id> --force` if `CI OK` stays
 queued), then **Re-run all jobs** or push. Not **Re-run failed jobs**: it keeps what `Plan` decided.
 Deploys, image builds and the runner image's own build never leave GitHub, so the cluster can be
-repaired from there.
+repaired from there. So do the browser renderer's container suites, which test that container's
+hardening and run only when the renderer changes.
 
 ### The CI runners' cache
 

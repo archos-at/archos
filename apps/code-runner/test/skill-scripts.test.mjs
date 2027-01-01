@@ -80,6 +80,7 @@ let noBrowser = null;
 before(async () => {
   if (folders.size === 0) return;
   renderer = await startBrowserRenderer({ sessions: 2 }).catch((error) => {
+    if (process.env.BROWSER_RENDERER_CHROME) throw error;
     noBrowser = error.message.split("\n")[0];
     return null;
   });
