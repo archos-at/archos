@@ -1,5 +1,5 @@
 const de = {
-  title: 'KI-Agent und Company Brain für Architekturbüros',
+  title: 'KI für Architekturbüros: Agent und Company Brain',
   description:
     '{name} ist Company Brain und KI-Agent für Architekturbüros. Es arbeitet mit Ihren Projekten, Plänen, Modellen und Entscheidungen, dort, wo Sie gerade sind.',
   hero: {
@@ -92,7 +92,7 @@ const de = {
 };
 
 const en: typeof de = {
-  title: 'AI agent and company brain for architecture firms',
+  title: 'AI for architecture firms: agent and company brain',
   description:
     '{name} is the company brain and AI agent for architecture firms. It works with your projects, plans, models and decisions, wherever you are working.',
   hero: {
