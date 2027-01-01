@@ -209,7 +209,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   return (
     <header ref={headerRef} data-title-bar="" className={cn(THREAD_GUTTER, 'group/title-bar bg-background absolute inset-x-0 top-0 z-20 min-h-12 pb-2 short:pb-0 pt-[max(0.5rem,var(--chat-inset-top,env(safe-area-inset-top)))] max-md:px-13 max-md:landscape:flex max-md:landscape:items-start max-md:landscape:gap-2')}>
       <ChatConnectionLine className={cn(THREAD_COLUMN_INNER, 'max-md:landscape:mx-0 max-md:landscape:w-auto max-md:landscape:shrink-0 short:min-w-0 short:shrink short:self-center short:has-[[data-slot=connection-band]:not([data-presence=connected])]:grow')} />
-      <div className={cn(THREAD_COLUMN_INNER, 'flex items-start justify-between gap-3 max-sm:items-stretch sm:items-center max-md:landscape:mx-0 max-md:landscape:min-w-0 max-md:landscape:flex-1', WHILE_DISCONNECTED_IN_SHORT.bar)}>
+      <div className={cn(THREAD_COLUMN_INNER, 'flex items-start justify-between gap-3 max-sm:items-stretch sm:items-center max-md:landscape:mx-0 max-md:landscape:min-w-0 max-md:landscape:flex-1', !isEditingTitle && WHILE_DISCONNECTED_IN_SHORT.bar)}>
       {!isChatStarted && <PhonePlaceOfShell className="mt-0.5 self-center md:hidden" />}
       <div
         className={cn(
@@ -228,7 +228,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
               data-slot="chat-header-thread-row"
             >
               <nav
-                className={cn('flex min-h-9 min-w-0 flex-1 flex-col justify-center pl-1 pr-1.5 text-sm max-md:pl-0 pointer-coarse:min-h-11 sm:flex-initial sm:flex-row sm:items-center sm:justify-start sm:gap-1.5', WHILE_DISCONNECTED_IN_SHORT.title)}
+                className={cn('flex min-h-9 min-w-0 flex-1 flex-col justify-center pl-1 pr-1.5 text-sm max-md:pl-0 pointer-coarse:min-h-11 sm:flex-initial sm:flex-row sm:items-center sm:justify-start sm:gap-1.5', !isEditingTitle && WHILE_DISCONNECTED_IN_SHORT.title)}
                 aria-label={tChat('breadcrumb.ariaLabel')}
                 data-slot="chat-title-slot"
               >

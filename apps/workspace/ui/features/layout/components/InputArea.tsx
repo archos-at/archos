@@ -51,7 +51,7 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
       className={cn(
         THREAD_COLUMN,
         THREAD_GUTTER,
-        'flex flex-col pt-3 pb-[max(0.75rem,var(--shell-inset-bottom,env(safe-area-inset-bottom)))] sm:pt-4 sm:pb-4 short:pt-2 short:pb-2',
+        'flex flex-col pt-3 pb-[max(0.75rem,var(--shell-inset-bottom,env(safe-area-inset-bottom)))] sm:pt-4 sm:pb-4 short:pt-2 short:pb-[max(0.5rem,var(--shell-inset-bottom,env(safe-area-inset-bottom)))]',
         'data-arriving:**:transition-none'
       )}
     >

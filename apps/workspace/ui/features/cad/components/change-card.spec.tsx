@@ -14,6 +14,7 @@ import type { ChangeOnCard } from '../lib/change-decision'
 import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
 import { withUnitsBeside } from '../lib/values'
 import { ChangeBody, ChangeDetails } from './change-body'
+import { hasPicture } from './change-picture'
 
 const client = (over: Partial<CadClient> = {}): CadClient => ({
   ...HTTP_CAD_CLIENT,
@@ -109,6 +110,18 @@ describe('the card of a change', () => {
     const before = elementsIn(applied.changes) + 1
     draw(<ChangeBody change={{ ...applied, title: `${before} Außenwände bekommen AW 38`, leftOutByPerson: ['x'] }} />)
     expect(screen.getByText('Außenwände bekommen AW 38')).toBeTruthy()
+  })
+
+  it('has a drawing without a plan as soon as the elements still ticked all become one and the same', () => {
+    const walls = drawn(WALL_SCENE, 'previewed', { id: 'two-targets' })
+    const composites = walls.picture?.composites ?? {}
+    const known = Object.keys(composites)
+    const target = walls.changes.find(({ after }) => known.includes(String(after)))
+    const other = known.find((name) => name !== target?.after)
+    if (!target || !other || !walls.picture) throw new Error('the scene needs two composites')
+    const both = { ...walls, picture: { ...walls.picture, plan: null }, changes: [target, { ...target, guid: 'other', after: other }] }
+    expect(hasPicture(both)).toBe(false)
+    expect(hasPicture(both, [target])).toBe(true)
   })
 
   it('offers no second way back while one is running', async () => {

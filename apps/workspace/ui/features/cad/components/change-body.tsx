@@ -106,7 +106,7 @@ export function ChangeLead({ change, selection }: Pick<ChangeBodyProps, 'change'
 
 export function ChangeDrawing({ change, selection }: Pick<ChangeBodyProps, 'change' | 'selection'>): JSX.Element | null {
   const told = useMemo(() => toldBy(change), [change])
-  if (!isDrawn(change)) return null
+  if (!isDrawn(change, selection)) return null
   return (
     <ToldFieldsProvider value={told}>
       <div className="flex min-w-0 flex-col gap-3" {...MODEL_CONTENT}>
@@ -140,7 +140,7 @@ function Lead({ change, selection }: Pick<ChangeBodyProps, 'change' | 'selection
       {changes.length === 0 && <p className="text-sm">{t('change.none')}</p>}
       {status === 'previewed' && (
         <div className="flex flex-col gap-1.5 empty:hidden">
-          {!isDrawn(change) && <WhatItWrites change={change} rows={rows} />}
+          {!isDrawn(change, selection) && <WhatItWrites change={change} rows={rows} />}
           <WhatToWeigh change={change} rows={rows} selection={selection} />
         </div>
       )}
@@ -149,7 +149,7 @@ function Lead({ change, selection }: Pick<ChangeBodyProps, 'change' | 'selection
 }
 
 function Drawing({ change, selection }: Pick<ChangeBodyProps, 'change' | 'selection'>): JSX.Element | null {
-  if (!isDrawn(change)) return null
+  if (!isDrawn(change, selection)) return null
   return (
     <>
       <ChangePicture
@@ -182,7 +182,7 @@ function WaitingForPerson({ change }: Pick<ChangeBodyProps, 'change'>): JSX.Elem
   )
 }
 
-const isDrawn = (change: ChangeOnCard): boolean => isPictured(change) && hasPicture(change)
+const isDrawn = (change: ChangeOnCard, selection?: ChangeSelection): boolean => isPictured(change) && hasPicture(change, selection?.kept)
 
 const isPictured = (change: ChangeOnCard): boolean =>
   change.status === 'refused' ? decisionOf(change).conflicts.length > 0 : change.status !== 'unknown'

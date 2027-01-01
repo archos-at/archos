@@ -37,9 +37,9 @@ function changeOf(guid: string | null, row: CadChangeRow | undefined): Change {
   return guid === null ? 'added' : 'changes'
 }
 
-export const hasPicture = (change: ChangeOnCard): boolean => {
+export const hasPicture = (change: ChangeOnCard, rows: readonly CadChangeRow[] = change.changes): boolean => {
   const { plan, composites } = decisionOf(change)
-  return plan !== null || layerChange(change.changes, composites) !== null
+  return plan !== null || layerChange(rows, composites) !== null
 }
 
 /** The change as a drawing: the story with its elements to press, and a wall's layers before and after. */
