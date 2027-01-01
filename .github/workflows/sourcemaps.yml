@@ -21,8 +21,12 @@ jobs:
       (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')
       && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'merge_group')
       && github.event.workflow_run.head_repository.full_name == github.repository
-    runs-on: ubuntu-latest
+    # The run's package.json names the CLI this installs and runs, and a merge queue's is not merged yet.
+    runs-on: ${{ github.event.workflow_run.event == 'push' && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
+    environment:
+      name: posthog-upload
+      deployment: false
     steps:
       - name: Did the run export source maps
         id: maps

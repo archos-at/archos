@@ -21,6 +21,13 @@ on:
           pin its Pulumi.prod.yaml holds (docs/deployment/rollback.md).
         required: false
         type: string
+      runner:
+        description: >-
+          Where this run deploys from; `ubuntu-latest` overrules DEPLOY_RUNNER and
+          RELEASE_RUNNER while the cluster is down (docs/deployment/kubernetes.md)
+        type: choice
+        options: [as-configured, ubuntu-latest]
+        default: as-configured
       target:
         description: 'Which stacks to deploy'
         type: choice
@@ -81,7 +88,9 @@ jobs:
         && github.event.workflow_run.event == 'push'
         && github.event.workflow_run.head_repository.full_name == github.repository)
       || (github.event_name == 'workflow_dispatch' && (inputs.target == 'staging' || inputs.target == 'both'))
-    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
+    runs-on: >-
+      ${{ inputs.runner != 'as-configured' && inputs.runner || vars.DEPLOY_RUNNER
+      || github.ref == 'refs/heads/develop' && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
     environment:
       name: staging
@@ -364,7 +373,9 @@ jobs:
   deploy-prod:
     name: Pulumi up (prod)
     if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.target == 'prod' || inputs.target == 'both')) }}
-    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
+    runs-on: >-
+      ${{ inputs.runner != 'as-configured' && inputs.runner || vars.DEPLOY_RUNNER
+      || (github.event_name == 'push' || github.ref == 'refs/heads/develop') && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
     environment:
       name: production

@@ -24,8 +24,11 @@ concurrency:
 jobs:
   promote:
     name: Open the promotion pull request
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.ref == 'refs/heads/develop' && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
+    environment:
+      name: release-bot
+      deployment: false
     steps:
       - name: Guard dispatch to develop
         if: ${{ github.ref != 'refs/heads/develop' }}

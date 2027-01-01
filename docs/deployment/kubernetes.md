@@ -61,8 +61,50 @@ and `testmon.yml` that way with `--ref develop`.
 While the cluster is down nothing merges, because jobs wait for a runner that never comes, `Plan`
 first. Unset the variable, cancel the waiting runs (`gh run cancel <id> --force` if `CI OK` stays
 queued), then **Re-run all jobs** or push. Not **Re-run failed jobs**: it keeps what `Plan` decided.
-Deploys, image builds and the runner image's own build never leave GitHub, so the cluster can be
-repaired from there.
+
+### The release runners
+
+Jobs that hold a secret or write go to a second pool on a machine that never runs a pull request's
+code: the repository variable `RELEASE_RUNNER` (`dev-release`). Unset, they run on GitHub's. Only a
+run of what a protected branch holds goes there: a push to `develop`, `release/*` or `prod`, the
+schedule, the run that follows such a push, a hand run of `develop`. `tests/test_ci_workflows.py`
+holds every job to it and names the ones that stay on GitHub, with the reason.
+
+The image builds and the runner image also need `IMAGE_BUILDER` (`tcp://<host>:<port>`, a BuildKit
+in the cluster), since these runners have no Docker daemon. Without it they build on GitHub. A pull
+request's image builds stay on GitHub either way.
+
+**This does not stop somebody with write access**: a workflow on their own branch can name
+`dev-release`. What a branch cannot reach is an environment limited to other branches, so the
+secrets belong in these. Limit each to the branches named; a secret still on the repository is
+read as before.
+
+| Environment | Deployment branches | Secrets |
+|---|---|---|
+| `image-release` | `develop`, `release/*` | `IMAGE_BUILDER_CA`, `IMAGE_BUILDER_CERT`, `IMAGE_BUILDER_KEY` |
+| `release-translate` | `develop`, `release/*` | `OPENROUTER_API_KEY` |
+| `release-bot` | `develop` | `RELEASE_PAT` |
+| `posthog-upload` | `develop` | `POSTHOG_CLI_API_KEY` |
+| `claude` | `develop` | `CLAUDE_CODE_OAUTH_TOKEN` |
+| `staging` | `develop` | `PULUMI_ACCESS_TOKEN`, `INBOUND_MAIL_TEST_ADDRESS`, `POSTHOG_CLI_API_KEY`, `WORKOS_API_KEY_STAGING` |
+| `production` | `develop`, `prod` | `PULUMI_ACCESS_TOKEN`, `INBOUND_MAIL_TEST_ADDRESS`, `POSTHOG_CLI_API_KEY` |
+
+The preview of a pull request reads its Pulumi token from the repository. Set
+`PULUMI_PREVIEW_TOKEN` there before removing the repository's `PULUMI_ACCESS_TOKEN`.
+`DEPENDABOT_MERGE_TOKEN` stays a Dependabot secret.
+
+On the Team plan a private repository keeps environment secrets and branch limits, not required
+reviewers: `production` then deploys without an approval.
+
+While the cluster is down, deploys and the runner image are sent to GitHub, which builds and
+deploys only while the plan's minutes last:
+
+```bash
+gh workflow run deploy.yml --ref develop -f target=staging -f runner=ubuntu-latest
+gh workflow run ci-runner-image.yml --ref develop -f runner=ubuntu-latest
+```
+
+For the automatic runs, unset `RELEASE_RUNNER` (deploys alone: `DEPLOY_RUNNER=ubuntu-latest`).
 
 ### The CI runners' cache
 
@@ -73,7 +115,7 @@ GitHub (2026-12-31). Artifacts pass through it to GitHub.
 
 - It reads the branch from the token GitHub signs for each job and keeps GitHub's
   scoping: a branch or pull request writes its own entries only, and may read
-  develop's. Images are built on GitHub's runners, which use GitHub's cache.
+  develop's. The release runners' jobs restore no cache a pull request's pool can write.
 - Its entries do not show in GitHub's cache API.
 - A runner asks for the server once, as it starts, and uses GitHub's cache if
   there is no answer. A server that stops later fails the `upload-artifact` steps

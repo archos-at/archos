@@ -24,6 +24,12 @@ on:
   schedule:
     - cron: "23 3 * * 1"
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Where the push builds; `ubuntu-latest` repairs the cluster's runners while they are down
+        type: choice
+        options: [as-configured, ubuntu-latest]
+        default: as-configured
 
 permissions:
   contents: read
@@ -61,8 +67,13 @@ jobs:
   push:
     name: Build and push the CI runner image
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop'
-    runs-on: ubuntu-latest
+    runs-on: >-
+      ${{ inputs.runner != 'ubuntu-latest' && github.ref == 'refs/heads/develop'
+      && vars.IMAGE_BUILDER != '' && vars.RELEASE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 45
+    environment:
+      name: image-release
+      deployment: false
     permissions:
       contents: read
       packages: write
@@ -76,6 +87,14 @@ jobs:
           git -C "$RUNNER_TEMP/seed" fetch -q --no-tags --depth=1 "file://$GITHUB_WORKSPACE" HEAD
           git -C "$RUNNER_TEMP/seed" update-ref --no-deref HEAD FETCH_HEAD
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        env:
+          BUILDER_NODE_0_AUTH_TLS_CACERT: ${{ runner.environment == 'self-hosted' && secrets.IMAGE_BUILDER_CA || '' }}
+          BUILDER_NODE_0_AUTH_TLS_CERT: ${{ runner.environment == 'self-hosted' && secrets.IMAGE_BUILDER_CERT || '' }}
+          BUILDER_NODE_0_AUTH_TLS_KEY: ${{ runner.environment == 'self-hosted' && secrets.IMAGE_BUILDER_KEY || '' }}
+        with:
+          driver: ${{ runner.environment == 'self-hosted' && 'remote' || 'docker-container' }}
+          endpoint: ${{ runner.environment == 'self-hosted' && vars.IMAGE_BUILDER || '' }}
+          cache-binary: ${{ runner.environment == 'github-hosted' }}
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
