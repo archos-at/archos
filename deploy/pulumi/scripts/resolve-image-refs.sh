@@ -15,6 +15,8 @@
 #   EXPLICIT_TAG             the operator's rollback tag; empty otherwise
 #   RESOLVE_DEPTH            first-parent commits to search (default 200)
 #   FIND_PUBLISHED_TAG       registry lookup; default find-published-tag.sh here
+# With ../cosign.pub, every ref needs PIN_DIGESTS=1 and develop's signature for
+# its digest and commit (image-signature.sh); anything else is refused.
 # Needs `git` with history back to the deployed commit (checkout
 # `fetch-depth: 0`), `pulumi` with the stack selected, and `jq`.
 #
@@ -55,6 +57,24 @@ rollback=""
 [ -z "$RUN_ID" ] && [ -n "$EXPLICIT_TAG" ] && rollback=1
 
 log() { printf '%s\n' "$*" >&2; }
+
+signing=""
+[ ! -f "$here/../cosign.pub" ] || signing=1
+if [ -n "$signing" ] && [ -z "${PIN_DIGESTS:-}" ]; then
+  log "::error::a tag can move after it is verified: with cosign.pub, set PIN_DIGESTS=1."
+  exit 1
+fi
+
+# Fail unless develop signed this digest for this commit.
+require_signature() {
+  local service="$1" ref="$2" commit="$3"
+  [ -n "$signing" ] || return 0
+  if [ -n "$commit" ] && "$here/image-signature.sh" verify "$ref" "$service" "commit:${commit}" >&2; then
+    return 0
+  fi
+  log "::error::${service}: ${ref} carries no develop signature for commit ${commit:-<unknown>}; not deployed (docs/deployment/image-signing.md)."
+  return 1
+}
 
 # The registry repository of a service. The CMS's image is named for its job
 # alone (`cms`, ci/image_inputs.py); the older three keep their prefixed names.
@@ -220,12 +240,19 @@ pin_digest() {
   commit="$(commit_of "$new")"
   if [ -z "$commit" ]; then
     [ "$new" != "$deployed" ] || commit="$(deployed_commit "$service" "$deployed")"
+    # Only what the stack already runs may be named other than by sha- tag.
+    if [ -n "$signing" ] && [ "$new" != "$deployed" ]; then
+      log "::error::${service}: '${new}' is not a sha-<40 hex> tag, so no signature covers it."
+      return 1
+    fi
+    require_signature "$service" "$new" "$commit" || return 1
     printf '%s %s' "$new" "$commit"
     return 0
   fi
   found="$(WITH_DIGEST=1 REPOSITORY="$(repository_of "$service")" "$find_published_tag" "$owner" "$service" "sha-${commit}")" || rc=$?
   [ "$rc" -eq 0 ] || { log "::error::${service}: could not read the digest of ${new}."; return 1; }
   pinned="${new%:*}@${found#* }"
+  require_signature "$service" "$pinned" "$commit" || return 1
   if [ "$pinned" = "$deployed" ]; then
     local kept
     kept="$(deployed_commit "$service" "$deployed")"

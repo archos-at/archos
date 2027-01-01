@@ -52,6 +52,7 @@ beforeAll(() => {
     [
       '[ "$1 $2 $3" = "stack output --json" ] || exit 64',
       '[ -z "${STUB_PULUMI_FAILS:-}" ] || exit 1',
+      '[ -z "${STUB_OUTPUTS:-}" ] || { printf "%s" "$STUB_OUTPUTS"; exit 0; }',
       'if [ -n "${STUB_DEPLOYED:-}" ]; then printf \'{"deployedImages":%s}\' "$STUB_DEPLOYED"; else printf \'{}\'; fi',
     ].join("\n"),
   );
@@ -111,6 +112,18 @@ describe("prod-downgrade-guard.sh", () => {
     const out = guard(C.november, { STUB_DEPLOYED: runs(GONE), STUB_GH_DATE: "" });
     expect(out.status).toBe(1);
     expect(out.stderr).toContain("could not be read");
+  });
+
+  it.each(["deployedTag", "deployedCommits"])("still refuses a downgrade when prod runs digests, reading %s", (from) => {
+    const services = ["backend", "frontend", "web"];
+    const images = Object.fromEntries(services.map((s) => [s, `ghcr.io/archos-at/${s}@sha256:${"a".repeat(64)}`]));
+    const commits = Object.fromEntries(services.map((s) => [s, C.october]));
+    const named = from === "deployedTag" ? { deployedTag: tag(C.october) } : { deployedCommits: commits };
+    const env = { STUB_OUTPUTS: JSON.stringify({ deployedImages: images, ...named }) };
+    expect(guard(C.november, env).status).toBe(0);
+    const back = guard(C.september, env);
+    expect(back.status).toBe(1);
+    expect(back.stderr).toContain("refusing to downgrade prod");
   });
 
   it("fails closed when the stack's outputs cannot be read", () => {

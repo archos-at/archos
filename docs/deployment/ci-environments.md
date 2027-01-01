@@ -5,7 +5,7 @@ repository is read as before, and by a workflow on any branch.
 
 | Environment | Deployment branches | Secrets |
 |---|---|---|
-| `image-release` | `develop` | `IMAGE_BUILDER_CA`, `IMAGE_BUILDER_CERT`, `IMAGE_BUILDER_KEY` |
+| `image-release` | `develop` | `IMAGE_BUILDER_CA`, `IMAGE_BUILDER_CERT`, `IMAGE_BUILDER_KEY`, `COSIGN_PRIVATE_KEY`, `COSIGN_PASSWORD` |
 | `release-translate` | `develop` | `OPENROUTER_API_KEY` |
 | `release-bot` | `develop` | `RELEASE_PAT` |
 | `posthog-upload` | `develop` | `POSTHOG_CLI_API_KEY` |
@@ -33,6 +33,9 @@ done
 ```
 
 ## Move the secrets
+
+The image signing key is new, not moved: [Image signatures](image-signing.md#turn-it-on) creates it and sets
+`image-release:COSIGN_PRIVATE_KEY` and `image-release:COSIGN_PASSWORD`.
 
 The builder's client certificate, once [the builder runs](ci-release-runners.md#switch-it-on):
 

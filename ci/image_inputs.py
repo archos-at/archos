@@ -18,6 +18,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FIND_PUBLISHED_TAG = ROOT / "deploy" / "pulumi" / "scripts" / "find-published-tag.sh"
+IMAGE_SIGNATURE = ROOT / "deploy" / "pulumi" / "scripts" / "image-signature.sh"
+PUBLIC_KEY = ROOT / "deploy" / "pulumi" / "cosign.pub"
 
 SCHEME = "1"
 
@@ -224,17 +226,30 @@ def plan_push(published: Published, *, week: str) -> tuple[list[dict], list[dict
     return [entry for entry in images if published(entry["name"], f"inputs-{entry['hash']}") is not True], images
 
 
+def _signed(ref: str, name: str, tag: str) -> bool:
+    claim = f"inputs:{tag.removeprefix('inputs-')}"
+    result = subprocess.run(["bash", str(IMAGE_SIGNATURE), "verify", ref, name, claim], check=False)
+    return result.returncode == 0
+
+
 def registry_lookup(owner: str) -> Published:
 
     repositories = {image.name: image.repository for image in IMAGES}
+    signing = PUBLIC_KEY.is_file()
 
     def published(name: str, tag: str) -> bool | None:
         env = {**os.environ, "REPOSITORY": repositories[name]}
+        if signing:
+            env["WITH_DIGEST"] = "1"
         result = subprocess.run(
             ["bash", str(FIND_PUBLISHED_TAG), owner, name, tag], capture_output=True, text=True, check=False, env=env
         )
         sys.stderr.write(result.stderr)
-        return {0: True, 1: False}.get(result.returncode)
+        found = {0: True, 1: False}.get(result.returncode)
+        if not (found and signing):
+            return found
+        ref = f"ghcr.io/{owner.lower()}/{repositories[name]}@{result.stdout.split()[-1]}"
+        return _signed(ref, name, tag)
 
     return published
 

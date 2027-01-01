@@ -73,11 +73,16 @@ if ! outputs_json="$(pulumi stack output --json)"; then
   exit 1
 fi
 deployed_json="$(jq -c '.deployedImages // {}' <<<"$outputs_json")"
+# A digest names no commit: then it is the tag that deploy pinned, or the commit the image was built at.
+pinned_then="$(commit_of "$(jq -r '.deployedTag // empty' <<<"$outputs_json")")"
 
 failed=0
 for service in backend frontend web; do
   deployed="$(jq -r --arg s "$service" '.[$s] // empty' <<<"$deployed_json")"
   old="$(commit_of "$deployed")"
+  if [[ "$deployed" == *@sha256:* ]]; then
+    old="${pinned_then:-$(jq -r --arg s "$service" '.deployedCommits[$s] // empty' <<<"$outputs_json")}"
+  fi
   if [ -z "$old" ]; then
     log "::warning::${service}: prod runs '${deployed:-nothing recorded}', not a sha-<40 hex> tag; cannot check the pin is not a downgrade."
     continue

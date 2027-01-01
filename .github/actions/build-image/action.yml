@@ -58,6 +58,13 @@ inputs:
       a push only: a pull request must never reach that builder.
     required: false
     default: ""
+  isolated:
+    description: >-
+      "true" for an image that will be signed: the build reads no layer cache
+      and no Turbopack cache from the registry, which any branch with
+      `packages: write` can write.
+    required: false
+    default: "false"
   builder-ca:
     description: The builder's CA certificate (PEM)
     required: false
@@ -80,6 +87,11 @@ inputs:
       seconds instead of two minutes.
     required: false
     default: "false"
+
+outputs:
+  digest:
+    description: The digest the push wrote
+    value: ${{ steps.push.outputs.digest }}
 
 runs:
   using: composite
@@ -134,12 +146,21 @@ runs:
       env:
         CACHE_REF: ${{ inputs.registry }}/${{ inputs.repository }}:next-cache
         BUILDER: ${{ inputs.builder }}
+        ISOLATED: ${{ inputs.isolated }}
       run: |
+        empty() {
+          mkdir -p "$RUNNER_TEMP/next-cache-empty"
+          echo "context=next-cache-seed=$RUNNER_TEMP/next-cache-empty" >> "$GITHUB_OUTPUT"
+        }
         # The builder's own disk keeps Turbopack's cache: nothing to fetch or to keep.
         if [ -n "$BUILDER" ]; then
           echo "fresh=true" >> "$GITHUB_OUTPUT"
         elif digest=$(docker buildx imagetools inspect "$CACHE_REF" --format '{{json .Manifest}}' | jq -er .digest); then
-          echo "context=next-cache-seed=docker-image://${CACHE_REF%:next-cache}@$digest" >> "$GITHUB_OUTPUT"
+          if [ "$ISOLATED" = true ]; then
+            empty
+          else
+            echo "context=next-cache-seed=docker-image://${CACHE_REF%:next-cache}@$digest" >> "$GITHUB_OUTPUT"
+          fi
           created=$(docker buildx imagetools inspect "${CACHE_REF%:next-cache}@$digest" --format '{{json .Image}}' | jq -r '.created // empty') || created=""
           if [ -n "$created" ] && [ $(( $(date +%s) - $(date -d "$created" +%s) )) -lt 21600 ]; then
             echo "::notice::Turbopack's cache is from $created: kept as it is"
@@ -147,8 +168,7 @@ runs:
           fi
         else
           echo "::notice::No Turbopack cache at $CACHE_REF yet: this next build starts cold"
-          mkdir -p "$RUNNER_TEMP/next-cache-empty"
-          echo "context=next-cache-seed=$RUNNER_TEMP/next-cache-empty" >> "$GITHUB_OUTPUT"
+          empty
         fi
 
     - name: Build for the scan
@@ -164,7 +184,7 @@ runs:
         labels: ${{ steps.meta.outputs.labels }}
         build-args: ${{ steps.args.outputs.list }}
         build-contexts: ${{ steps.seed.outputs.context }}
-        cache-from: ${{ inputs.builder == '' && format('type=registry,ref={0}/{1}:buildcache', inputs.registry, inputs.repository) || '' }}
+        cache-from: ${{ inputs.builder == '' && inputs.isolated != 'true' && format('type=registry,ref={0}/{1}:buildcache', inputs.registry, inputs.repository) || '' }}
 
     - name: Vulnerabilities in the built image (trivy)
       if: inputs.scan == 'true'
@@ -177,6 +197,7 @@ runs:
         bash ci/trivy_scan.sh --archive scanned-image.tar
 
     - name: Build${{ inputs.push == 'true' && ' and push' || '' }}
+      id: push
       uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
       with:
         context: ${{ inputs.context }}
@@ -187,7 +208,7 @@ runs:
         labels: ${{ steps.meta.outputs.labels }}
         build-args: ${{ steps.args.outputs.list }}
         build-contexts: ${{ steps.seed.outputs.context }}
-        cache-from: ${{ inputs.builder == '' && format('type=registry,ref={0}/{1}:buildcache', inputs.registry, inputs.repository) || '' }}
+        cache-from: ${{ inputs.builder == '' && inputs.isolated != 'true' && format('type=registry,ref={0}/{1}:buildcache', inputs.registry, inputs.repository) || '' }}
         cache-to: ${{ inputs.builder == '' && inputs.push == 'true' && format('type=registry,ref={0}/{1}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', inputs.registry, inputs.repository) || '' }}
 
     - name: Export the source maps
@@ -200,7 +221,7 @@ runs:
         build-args: ${{ steps.args.outputs.list }}
         build-contexts: ${{ steps.seed.outputs.context }}
         outputs: type=local,dest=${{ runner.temp }}/sourcemaps
-        cache-from: ${{ inputs.builder == '' && format('type=registry,ref={0}/{1}:buildcache', inputs.registry, inputs.repository) || '' }}
+        cache-from: ${{ inputs.builder == '' && inputs.isolated != 'true' && format('type=registry,ref={0}/{1}:buildcache', inputs.registry, inputs.repository) || '' }}
 
     - name: Keep the source maps for upload
       if: inputs.export-sourcemaps == 'true'

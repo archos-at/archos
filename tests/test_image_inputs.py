@@ -385,3 +385,40 @@ def test_a_push_builds_what_the_registry_does_not_have(mod, repo, answers, expec
         (name, f"inputs-{hashes[name]}")
         for name in ("backend", "frontend", "web", "cms", "code-runner", "browser-renderer", "files", "gotenberg")
     ]
+
+
+def lookup(mod, tmp_path, monkeypatch, *, key: bool, verifies: bool = True, found: int = 0):
+    calls = tmp_path / "calls"
+    find = tmp_path / "find.sh"
+    find.write_text(f'echo "$3${{WITH_DIGEST:+ sha256:d1}}"\nexit {found}\n')
+    signature = tmp_path / "signature.sh"
+    signature.write_text(f'echo "$*" >> {calls}\nexit {0 if verifies else 1}\n')
+    public_key = tmp_path / "cosign.pub"
+    if key:
+        public_key.write_text("key")
+    monkeypatch.setattr(mod, "FIND_PUBLISHED_TAG", find)
+    monkeypatch.setattr(mod, "IMAGE_SIGNATURE", signature)
+    monkeypatch.setattr(mod, "PUBLIC_KEY", public_key)
+    answer = mod.registry_lookup("Acme")("backend", "inputs-abc")
+    return answer, calls.read_text().splitlines() if calls.exists() else []
+
+
+def test_without_a_public_key_a_published_tag_is_enough(mod, tmp_path, monkeypatch):
+    assert lookup(mod, tmp_path, monkeypatch, key=False) == (True, [])
+
+
+def test_with_a_public_key_an_image_counts_only_by_its_build_signature(mod, tmp_path, monkeypatch):
+    answer, calls = lookup(mod, tmp_path, monkeypatch, key=True)
+
+    assert answer is True
+    assert len(calls) == 1 and calls[0].startswith("verify ghcr.io/acme/")
+    assert calls[0].endswith("@sha256:d1 backend inputs:abc")
+
+
+def test_a_planted_inputs_tag_is_built_again(mod, tmp_path, monkeypatch):
+    assert lookup(mod, tmp_path, monkeypatch, key=True, verifies=False)[0] is False
+
+
+@pytest.mark.parametrize(("found", "answer"), [(1, False), (2, None)])
+def test_nothing_is_verified_that_the_registry_did_not_name(mod, tmp_path, monkeypatch, found, answer):
+    assert lookup(mod, tmp_path, monkeypatch, key=True, found=found) == (answer, [])

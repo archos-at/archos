@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 
 const SCRIPTS = __dirname;
 const ROOT = mkdtempSync(join(tmpdir(), "resolve-image-refs-"));
@@ -100,7 +100,7 @@ afterAll(() => {
 type Run = { status: number | null; stdout: string; stderr: string };
 
 function run(script: string, env: Record<string, string>, args: string[] = []): Run {
-  const result = spawnSync("bash", [join(SCRIPTS, script), ...args], {
+  const result = spawnSync("bash", [isAbsolute(script) ? script : join(SCRIPTS, script), ...args], {
     cwd: REPO,
     encoding: "utf8",
     env: {
@@ -511,5 +511,71 @@ describe("verify-image-tag.sh", () => {
     const out = run("verify-image-tag.sh", { STUB_CURL_CODES: withoutConverter }, ["archos-at", "sha-a"]);
     expect(out.status).toBe(1);
     expect(out.stdout).toContain("not published for gotenberg");
+  });
+});
+
+// A copy of the resolver with a public key beside it, and a signature check that refuses what STUB_UNSIGNED names.
+describe("resolve-image-refs.sh with a public key", () => {
+  const SIGNED = join(ROOT, "signed");
+
+  beforeAll(() => {
+    mkdirSync(join(SIGNED, "scripts"), { recursive: true });
+    copyFileSync(join(SCRIPTS, "resolve-image-refs.sh"), join(SIGNED, "scripts", "resolve-image-refs.sh"));
+    writeFileSync(join(SIGNED, "cosign.pub"), "key\n");
+    const signature = join(SIGNED, "scripts", "image-signature.sh");
+    writeFileSync(
+      signature,
+      '#!/usr/bin/env bash\necho "signature $*"\n[ -z "${STUB_UNSIGNED:-}" ] || [[ "$*" != *$STUB_UNSIGNED* ]]\n',
+    );
+    chmodSync(signature, 0o755);
+  });
+
+  const signed = (env: Record<string, string>) =>
+    run(join(SIGNED, "scripts", "resolve-image-refs.sh"), { DEPLOY_SHA: C.c5, RUN_ID: "1", PIN_DIGESTS: "1", ...env });
+  const calls = (out: Run) =>
+    out.stderr.split("\n").filter((line) => line.startsWith("signature ")).map((line) => line.slice("signature ".length));
+
+  it("verifies every image's digest for the commit it deploys", () => {
+    const out = signed({ STUB_PUBLISHED: publishedAt("c5") });
+    expect(out.status, out.stderr).toBe(0);
+    expect(calls(out)).toHaveLength(8);
+    for (const call of calls(out)) expect(call).toMatch(new RegExp(`^verify \\S+@sha256:[0-9a-f]{64} \\S+ commit:${C.c5}$`));
+    expect(calls(out).map((call) => call.split(" ")[1])).toEqual(
+      Object.entries(pinned(out)).filter(([key]) => key.endsWith("_REF")).map(([, value]) => value),
+    );
+  });
+
+  it("refuses the deploy when one image carries no signature", () => {
+    const out = signed({ STUB_PUBLISHED: publishedAt("c5"), STUB_UNSIGNED: "code-runner" });
+    expect(out.status).toBe(1);
+    expect(out.stdout).toBe("");
+    expect(out.stderr).toContain("carries no develop signature");
+  });
+
+  it("refuses a tag that is not a commit's, which no signature covers", () => {
+    const out = signed({ RUN_ID: "", EXPLICIT_TAG: "latest", STUB_PUBLISHED: "cms latest\ncode-runner latest\nbrowser-renderer latest" });
+    expect(out.status).toBe(1);
+    expect(out.stdout).toBe("");
+    expect(out.stderr).toContain("not a sha-<40 hex> tag");
+  });
+
+  it("refuses to keep a running image nothing signed", () => {
+    const kept = `ghcr.io/archos-at/cms@sha256:${"e".repeat(64)}`;
+    const env = {
+      RUN_ID: "",
+      EXPLICIT_TAG: `sha-${C.c3}`,
+      STUB_PUBLISHED: publishedAt("c3").split("\n").filter((line) => !line.startsWith("cms ")).join("\n"),
+      STUB_OUTPUTS: JSON.stringify({ deployedImages: { cms: kept }, deployedCommits: { cms: C.c2 } }),
+    };
+    const out = signed(env);
+    expect(out.status, out.stderr).toBe(0);
+    expect(calls(out)).toContain(`verify ${kept} cms commit:${C.c2}`);
+    expect(signed({ ...env, STUB_UNSIGNED: "cms" }).status).toBe(1);
+  });
+
+  it("refuses to run without pinning digests, since a tag can move after it is verified", () => {
+    const out = signed({ PIN_DIGESTS: "", STUB_PUBLISHED: publishedAt("c5") });
+    expect(out.status).toBe(1);
+    expect(out.stderr).toContain("set PIN_DIGESTS=1");
   });
 });

@@ -475,6 +475,37 @@ jobs:
           curl -fsSL https://get.pulumi.com -o "$RUNNER_TEMP/install-pulumi.sh"
           sh "$RUNNER_TEMP/install-pulumi.sh" --version "$version"
 
+      - name: Require the signatures and pin the digests
+        working-directory: deploy/pulumi
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.pulumi/bin:$PATH"
+          # The key and the scripts of this workflow's own commit: a rollback by hand runs develop's over
+          # prod's program, which may not carry them yet.
+          trusted="$RUNNER_TEMP/trusted"
+          mkdir -p "$trusted"
+          git -C "$GITHUB_WORKSPACE" archive "$GITHUB_SHA" deploy/pulumi | tar -x -C "$trusted"
+          [ -f "$trusted/deploy/pulumi/cosign.pub" ] || exit 0
+          [[ "$PROD_IMAGE_TAG" =~ ^sha-([0-9a-f]{40})$ ]] || {
+            echo "::error::production takes a sha-<40-hex> tag, not '$PROD_IMAGE_TAG'"; exit 1; }
+          commit="${BASH_REMATCH[1]}"
+          git merge-base --is-ancestor "$commit" refs/remotes/origin/develop \
+            || git merge-base --is-ancestor "$commit" refs/remotes/origin/prod || {
+            echo "::error::$commit is in neither develop's nor prod's history"; exit 1; }
+          pulumi stack select matthiasbigl/grid-oib/prod
+          for key in backendImage frontendImage webImage cmsImage codeRunnerImage browserRendererImage filesImage gotenbergImage; do
+            if pulumi config get "$key" >/dev/null 2>&1; then
+              echo "::error::Pulumi.prod.yaml sets $key; a signed deploy takes every image from imageTag. Remove it."
+              exit 1
+            fi
+          done
+          refs="$(DEPLOY_SHA="$commit" EXPLICIT_TAG="$PROD_IMAGE_TAG" RUN_ID="" PIN_DIGESTS=1 \
+            "$trusted/deploy/pulumi/scripts/resolve-image-refs.sh")"
+          printf '%s\n' "$refs" >> "$GITHUB_ENV"
+        env:
+          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+
       - name: Validate plan (CRD schemas + policy pack)
         working-directory: deploy/pulumi
         run: |
@@ -490,6 +521,15 @@ jobs:
               fi
             done
             pulumi config set imageTag "$ROLLBACK_TAG"
+          fi
+          # Set when the images are signed: each by the digest that was verified.
+          if [ -n "${IMAGE_COMMITS:-}" ]; then
+            for pair in backendImage:BACKEND frontendImage:FRONTEND webImage:WEB cmsImage:CMS codeRunnerImage:CODE_RUNNER \
+              browserRendererImage:BROWSER_RENDERER filesImage:FILES gotenbergImage:GOTENBERG; do
+              ref="${pair#*:}_IMAGE_REF"
+              [ -z "${!ref}" ] || pulumi config set "${pair%:*}" "${!ref}"
+            done
+            pulumi config set imageCommits "$IMAGE_COMMITS"
           fi
           pulumi preview --policy-pack ./policy --json > .plan.json || bash -ec "$EXPLAIN_FAILED_PREVIEW"
           node scripts/validate-crs.mjs .plan.json

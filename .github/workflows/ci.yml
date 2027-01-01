@@ -1263,6 +1263,7 @@ jobs:
         with:
           name: release-notes
       - uses: ./.github/actions/build-image
+        id: build
         with:
           name: ${{ matrix.name }}
           context: ${{ matrix.context }}
@@ -1272,6 +1273,7 @@ jobs:
           hash: ${{ matrix.hash }}
           registry: ${{ env.REGISTRY }}
           push: "true"
+          isolated: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && hashFiles('deploy/pulumi/cosign.pub') != '' }}
           export-sourcemaps: ${{ matrix.name == 'frontend' }}
           next-cache: ${{ matrix.name == 'frontend' }}
           scan: ${{ matrix.name == 'files' }}
@@ -1279,6 +1281,20 @@ jobs:
           builder-ca: ${{ runner.environment == 'self-hosted' && secrets.IMAGE_BUILDER_CA || '' }}
           builder-cert: ${{ runner.environment == 'self-hosted' && secrets.IMAGE_BUILDER_CERT || '' }}
           builder-key: ${{ runner.environment == 'self-hosted' && secrets.IMAGE_BUILDER_KEY || '' }}
+      - name: Sign what was pushed
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && hashFiles('deploy/pulumi/cosign.pub') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+          IMAGE_NAME: ${{ matrix.name }}
+          IMAGE_REPOSITORY: ${{ matrix.repository }}
+          INPUTS: ${{ matrix.hash }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          ref="$REGISTRY/$IMAGE_REPOSITORY@$DIGEST"
+          deploy/pulumi/scripts/image-signature.sh sign "$ref" "$IMAGE_NAME" "inputs:$INPUTS"
+          deploy/pulumi/scripts/image-signature.sh verify "$ref" "$IMAGE_NAME" "inputs:$INPUTS"
 
   publish:
     name: Tag images for this commit
@@ -1292,10 +1308,17 @@ jobs:
     concurrency:
       group: publish-${{ github.sha }}
       cancel-in-progress: false
+    environment:
+      name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' && 'image-release' || 'no-secrets' }}
+      deployment: false
     permissions:
       contents: read
       packages: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: deploy/pulumi
       - name: Set up Docker Buildx
         if: runner.environment == 'github-hosted'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -1311,11 +1334,22 @@ jobs:
         env:
           IMAGES: ${{ needs.changes.outputs.images }}
           LATEST: ${{ github.ref == 'refs/heads/develop' }}
+          GH_TOKEN: ${{ github.token }}
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
         run: |
           python3 - <<'PY'
           import json, os, subprocess, sys
           from concurrent.futures import ThreadPoolExecutor
           registry, sha = os.environ["REGISTRY"], os.environ["GITHUB_SHA"]
+          signing = os.path.isfile("deploy/pulumi/cosign.pub")
+          if signing and os.environ["LATEST"] != "true":
+              print("::notice::only develop signs images, so none is tagged here: production runs what develop built")
+              sys.exit(0)
+          def signature(*args):
+              return subprocess.run(["bash", "deploy/pulumi/scripts/image-signature.sh", *args]).returncode == 0
+          if signing and not signature("install"):
+              sys.exit("::error::cosign could not be installed")
           def digest(ref):
               out = subprocess.run(["docker", "buildx", "imagetools", "inspect", ref, "--format", "{{json .Manifest.Digest}}"],
                                    capture_output=True, text=True)
@@ -1328,6 +1362,15 @@ jobs:
               repo = f"{registry}/{image['repository']}"
               source = digest(f"{repo}:inputs-{image['hash']}") or sys.exit(f"::error::{repo}:inputs-{image['hash']} is not in the registry")
               tagged = digest(f"{repo}:sha-{sha}")
+              if signing:
+                  name = image["name"]
+                  if not signature("verify", f"{repo}@{source}", name, f"inputs:{image['hash']}"):
+                      sys.exit(f"::error::{repo}@{source} (inputs-{image['hash']}) carries no develop build signature")
+                  if tagged and tagged != source and not signature("verify", f"{repo}@{tagged}", name, f"commit:{sha}"):
+                      print(f"::warning::{repo}:sha-{sha} names {tagged}, never signed for this commit: moving it")
+                      tagged = None
+                  if tagged in (None, source) and not signature("sign", f"{repo}@{source}", name, f"commit:{sha}"):
+                      sys.exit(f"::error::{repo}@{source} could not be signed for {sha}")
               tags = [] if tagged else ["-t", f"{repo}:sha-{sha}"]
               if tagged and tagged != source:
                   print(f"::warning::{repo}:sha-{sha} already names {tagged}; a sha- tag never moves: prod pins it, and it must name the bytes this commit first published")

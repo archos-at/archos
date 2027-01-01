@@ -934,7 +934,8 @@ def test_production_always_deploys_the_prod_branchs_program():
     ref = checkout["with"]["ref"]
     assert evaluate(ref, github={"event_name": "push", "sha": "abc"}) == "abc"
     assert evaluate(ref, github={"event_name": "workflow_dispatch", "sha": "abc"}) == "prod"
-    assert "GITHUB_SHA" not in json.dumps(job["steps"])
+    naming = [step["name"] for step in job["steps"] if "GITHUB_SHA" in json.dumps(step)]
+    assert naming == ["Require the signatures and pin the digests"]
 
 
 def test_a_prod_rollback_is_a_dispatch_tag_checked_before_it_reaches_a_command_line():
@@ -1592,6 +1593,214 @@ def test_only_the_job_that_waits_for_every_build_writes_a_commits_tag():
 
     assert writes == ["publish"]
     assert "type=raw,value=sha-" not in action and ":sha-$" not in action
+
+
+ANY_DIGEST = "sha256:" + "d" * 64
+
+
+def _publish(tmp_path: Path, *, key: bool, develop: bool = True, refused: tuple = (), tagged: str = "") -> tuple:
+    step = next(s for s in JOBS["publish"]["steps"] if s.get("name", "").startswith("Tag sha-"))
+    sha, source = "c" * 40, "sha256:" + "a" * 64
+    docker = f"""case "$*" in
+  *create*) echo "$*" >> "$CALLS" ;;
+  *:inputs-*) echo '"{source}"' ;;
+  *) [ -n '{tagged}' ] && echo '"{tagged}"' || {{ echo 'not found' >&2; exit 1; }} ;;
+esac"""
+    signature = 'echo "signature $*" >> "$CALLS"\nfor no in $REFUSED; do case "$*" in $no) exit 1 ;; esac; done'
+    _stubs(tmp_path, {"bin/docker": docker, "deploy/pulumi/scripts/image-signature.sh": signature})
+    if key:
+        (tmp_path / "deploy/pulumi/cosign.pub").write_text("key", encoding="utf-8")
+    image = {"name": "backend", "repository": "app-backend", "hash": "b" * 40}
+    env = os.environ | {"PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "CALLS": str(tmp_path / "calls")}
+    env |= {"REGISTRY": "ghcr.io/acme", "GITHUB_SHA": sha, "LATEST": "true" if develop else "false"}
+    env |= {"IMAGES": json.dumps([image]), "REFUSED": " ".join(refused)}
+    code = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=tmp_path, env=env, check=False).returncode
+    calls = tmp_path / "calls"
+    return code, calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
+
+
+def _created(calls: list[str]) -> list[str]:
+    return [line for line in calls if "create" in line]
+
+
+def test_without_a_public_key_publish_tags_as_before(tmp_path):
+    code, calls = _publish(tmp_path, key=False)
+
+    assert code == 0 and len(calls) == 1 and f"sha-{'c' * 40}" in calls[0]
+
+
+def test_publish_verifies_the_build_and_signs_the_commit_before_it_tags(tmp_path):
+    code, calls = _publish(tmp_path, key=True)
+
+    assert code == 0
+    assert [call.split()[1] for call in calls[:-1]] == ["install", "verify", "sign"]
+    assert calls[1].endswith(f"backend inputs:{'b' * 40}") and calls[2].endswith(f"backend commit:{'c' * 40}")
+    assert f"sha-{'c' * 40}" in calls[-1]
+
+
+@pytest.mark.parametrize("refused", ["verify*inputs:*", "sign*", "install*"])
+def test_publish_tags_nothing_it_cannot_verify_and_sign(tmp_path, refused):
+    code, calls = _publish(tmp_path, key=True, refused=(refused,))
+
+    assert code != 0 and _created(calls) == []
+
+
+def test_a_planted_sha_tag_is_moved_to_the_verified_image(tmp_path):
+    code, calls = _publish(tmp_path, key=True, tagged=ANY_DIGEST, refused=("verify*commit:*",))
+
+    assert code == 0 and f"sha-{'c' * 40}" in _created(calls)[0]
+
+
+def test_a_sha_tag_develop_signed_for_the_commit_stays(tmp_path):
+    code, calls = _publish(tmp_path, key=True, tagged=ANY_DIGEST)
+
+    assert code == 0 and not [line for line in calls if line.startswith("signature sign")]
+    assert f"sha-{'c' * 40}" not in "".join(_created(calls))
+
+
+def test_a_release_branch_tags_nothing_once_images_are_signed(tmp_path):
+    code, calls = _publish(tmp_path, key=True, develop=False)
+
+    assert code == 0 and calls == []
+
+
+@pytest.mark.parametrize(
+    ("event", "ref", "signs"),
+    [
+        ("push", "refs/heads/develop", True),
+        ("push", "refs/heads/release/x", False),
+        ("merge_group", "refs/heads/gh-readonly-queue/develop/pr-1", False),
+    ],
+)
+def test_only_a_push_to_develop_signs_and_reads_no_registry_cache(event, ref, signs):
+    steps = JOBS["image-push"]["steps"]
+    build = next(s for s in steps if s.get("uses") == "./.github/actions/build-image")
+    sign = next(s for s in steps if s.get("name") == "Sign what was pushed")
+    github = {"event_name": event, "ref": ref}
+
+    for present, hashed in ((True, "abc"), (False, "")):
+        context = {"github": github, "hashFiles": lambda *_, hashed=hashed: hashed}
+        assert bool(evaluate(sign["if"], **context)) is (signs and present)
+        assert bool(resolve(build["with"]["isolated"], **context)) is (signs and present)
+    assert steps.index(sign) == steps.index(build) + 1
+
+
+def test_an_isolated_build_takes_nothing_from_the_registry():
+    read = [step["with"]["cache-from"] for step in BUILD_IMAGE["runs"]["steps"] if "cache-from" in step.get("with", {})]
+    functions = {"format": lambda template, *parts: template.format(*parts)}
+
+    assert len(read) == 3
+    for value in read:
+        assert resolve(value, inputs={"builder": "", "isolated": "true"}, **functions) in ("", False)
+        assert resolve(value, inputs={"builder": "", "isolated": "false"}, **functions)
+
+
+@pytest.mark.parametrize("isolated", ["true", "false"])
+def test_an_isolated_build_starts_turbopack_from_nothing(tmp_path, isolated):
+    seed = next(s for s in BUILD_IMAGE["runs"]["steps"] if s.get("id") == "seed")
+    docker = (
+        """case "$*" in *Image*) echo '{"created":"2000-01-01T00:00:00Z"}' ;; *) echo '{"digest":"sha256:1"}' ;; esac"""
+    )
+    _stubs(tmp_path, {"bin/docker": docker})
+    env = os.environ | {"PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "RUNNER_TEMP": str(tmp_path)}
+    env |= {"CACHE_REF": "ghcr.io/acme/f:next-cache", "BUILDER": "", "ISOLATED": isolated}
+    env["GITHUB_OUTPUT"] = str(tmp_path / "out")
+
+    subprocess.run(["bash", "-e", "-c", seed["run"]], cwd=tmp_path, env=env, check=True)
+
+    assert ("docker-image://" in (tmp_path / "out").read_text(encoding="utf-8")) is (isolated == "false")
+
+
+def _prod_signatures(tmp_path: Path, *, key: bool, tag: str = "", stray: bool = False, pins: str = "") -> tuple:
+    step = next(s for s in DEPLOY["jobs"]["deploy-prod"]["steps"] if s.get("name", "").startswith("Require the sig"))
+    repo = tmp_path / "repo"
+    resolver = 'echo "BACKEND_IMAGE_REF=$DEPLOY_SHA $EXPLICIT_TAG $PIN_DIGESTS"'
+    files = {"deploy/pulumi/scripts/resolve-image-refs.sh": resolver}
+    if key:
+        files["deploy/pulumi/cosign.pub"] = "key"
+    _stubs(repo, files)
+    commit = _history(repo, "feat: a change")[0]
+    env = os.environ | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t"}
+    env |= {"GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=repo, env=env, check=True, capture_output=True, text=True).stdout
+
+    git("add", "-A")
+    git("commit", "-q", "--allow-empty", "-m", "the program")
+    head = git("rev-parse", "HEAD").strip()
+    git("update-ref", "refs/remotes/origin/develop", head)
+    git("checkout", "-q", "--orphan", "elsewhere")
+    git("commit", "-q", "--allow-empty", "-m", "on no branch of ours")
+    unknown = git("rev-parse", "HEAD").strip()
+    git("checkout", "-q", "develop")
+    pulumi = f'case "$*" in "config get {pins}") exit 0 ;; "config get"*) exit 1 ;; *) exit 0 ;; esac'
+    _stubs(tmp_path, {".pulumi/bin/pulumi": pulumi})
+    env |= {"HOME": str(tmp_path), "RUNNER_TEMP": str(tmp_path / "runner"), "GITHUB_WORKSPACE": str(repo)}
+    env |= {"GITHUB_SHA": head, "GITHUB_ENV": str(tmp_path / "env")}
+    env["PROD_IMAGE_TAG"] = tag or f"sha-{unknown if stray else commit}"
+    code = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=repo / "deploy/pulumi", env=env, check=False)
+    handed = tmp_path / "env"
+    return code.returncode, handed.read_text(encoding="utf-8") if handed.exists() else "", commit
+
+
+def test_production_asks_for_no_signature_without_a_public_key(tmp_path):
+    code, handed, _ = _prod_signatures(tmp_path, key=False, tag="latest")
+
+    assert code == 0 and handed == ""
+
+
+def test_production_resolves_a_develop_commit_to_verified_digests(tmp_path):
+    code, handed, commit = _prod_signatures(tmp_path, key=True)
+
+    assert code == 0 and handed == f"BACKEND_IMAGE_REF={commit} sha-{commit} 1\n"
+
+
+@pytest.mark.parametrize(
+    "bad", [{"tag": "latest"}, {"tag": "v1"}, {"stray": True}, {"pins": "backendImage"}, {"pins": "gotenbergImage"}]
+)
+def test_production_refuses_what_no_signature_can_cover(tmp_path, bad):
+    code, handed, _ = _prod_signatures(tmp_path, key=True, **bad)
+
+    assert code != 0 and handed == ""
+
+
+def test_production_pins_the_verified_digests_before_it_plans():
+    steps = DEPLOY["jobs"]["deploy-prod"]["steps"]
+    verify = _step_index(steps, "Require the signatures and pin the digests")
+    plan = next(i for i, s in enumerate(steps) if s.get("name", "").startswith("Validate plan"))
+
+    assert verify < plan < _step_index(steps, "Pulumi up")
+    assert "if" not in steps[verify] and "continue-on-error" not in steps[verify]
+    run = steps[plan]["run"]
+    assert run.index('pulumi config set "${pair%:*}"') < run.index("pulumi preview")
+
+
+@pytest.mark.parametrize(
+    ("args", "said"),
+    [
+        (["verify", "ghcr.io/a/b:latest", "backend", "commit:" + "a" * 40], "names no digest"),
+        (["verify", "ghcr.io/a/b@sha256:" + "a" * 64, "backend", "commit:abc"], "not a claim"),
+        (["delete", "ghcr.io/a/b@sha256:" + "a" * 64, "backend", "commit:" + "a" * 40], "not install, sign"),
+        (["verify", "ghcr.io/a/b@sha256:" + "a" * 64, "backend", "commit:" + "a" * 40], "no public key"),
+        (["install"], "pinned checksum"),
+    ],
+)
+def test_the_signature_script_refuses_what_it_cannot_check(tmp_path, args, said):
+    real = ROOT / "deploy/pulumi/scripts/image-signature.sh"
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / real.name).write_text(real.read_text(encoding="utf-8"), encoding="utf-8")
+    _stubs(tmp_path, {"cosign-v2.6.6/cosign": "exit 0"})
+
+    ran = subprocess.run(
+        ["bash", str(tmp_path / "scripts" / real.name), *args],
+        env=os.environ | {"RUNNER_TEMP": str(tmp_path)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert ran.returncode != 0 and said in ran.stderr
 
 
 def _plan_step(tmp_path: Path, plan_json: dict, allow: str) -> int:
@@ -2312,6 +2521,7 @@ def test_a_privileged_job_runs_on_the_release_runners_or_says_why_not(workflow, 
 ENVIRONMENTS = {
     ("ci.yml", "release-notes-publish"): "release-translate",
     ("ci.yml", "image-push"): "image-release",
+    ("ci.yml", "publish"): "image-release",
     ("ci-runner-image.yml", "push"): "image-release",
     ("sourcemaps.yml", "upload"): "posthog-upload",
     ("release-note-translations.yml", "keep"): "release-bot",

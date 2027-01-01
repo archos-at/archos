@@ -48,6 +48,9 @@ on `prod` is the safe way out. Only if losing the data is meant:
 gh workflow run deploy.yml --ref develop -f target=prod -f allowStateLoss=true
 ```
 
+Once images are [signed](image-signing.md#what-is-then-refused), a tag published before the signing key
+was committed is refused.
+
 ## After a production rollback
 
 A production rollback holds until the next push to `prod`, which applies the tag
