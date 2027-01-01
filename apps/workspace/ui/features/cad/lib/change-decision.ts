@@ -82,7 +82,6 @@ export function reachedBy({ unrehearsed }: Pick<ChangeOnCard, 'unrehearsed'>): M
   return found
 }
 
-/** What pressing the button does where no element changes: steps that run, or only plans that are published. */
 export function onlyRuns({ changes, unrehearsed }: Pick<ChangeOnCard, 'changes' | 'unrehearsed'>): 'steps' | 'publish' | null {
   if (unrehearsed.length === 0 || changes.some(({ guid, type }) => guid !== null || type !== null)) return null
   const touches = unrehearsed.map((step) => step.touches ?? [])

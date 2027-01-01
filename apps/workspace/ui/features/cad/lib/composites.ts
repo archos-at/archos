@@ -55,7 +55,6 @@ export function layerChange(
   }
 }
 
-/** Whether the two cuts leave nothing for a line of words: one field, and every other build-up told beside the picture. */
 export function isToldByCuts(rows: readonly CadChangeRow[], { before }: LayerChange, toldApart: ReadonlySet<string | null>): boolean {
   const written = writtenRows(rows)
   return before !== null && writtenFields(rows).length === 1 && written.every((row) => row.before === before.name || toldApart.has(row.guid))
