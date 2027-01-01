@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { joinCorners, type PlanShape, type Point } from './plan-shapes'
-import { allStoriesOf, blockOf, blocksOf, cameraAt, project, stageOf } from './space'
+import { allStoriesOf, blockOf, blocksOf, type Camera, cameraAt, hiddenOnes, project, stageOf } from './space'
 
 const box = (left: number, bottom: number, right: number, top: number): Point[] => [
   [left, bottom],
@@ -43,6 +43,15 @@ describe('a story in space', () => {
     const reach = (other: PlanShape) => Math.max(...joinCorners([front, other])[0].points.map(([x]) => x))
     expect(reach(side)).toBeCloseTo(10.4)
     expect(reach({ ...side, base: 3 })).toBe(10)
+  })
+
+  it('finds the pale wall that most of a painted one covers', () => {
+    const block = (y: number) => ({ footprint: box(0, y, 10, y + 0.4), base: 0, top: 3 })
+    const camera: Camera = { yaw: 0, pitch: 0.3, scale: 1, centre: [5, 0.5, 0], middle: [0, 0] }
+    const [near, far] = [block(0), block(1)]
+    const covered = hiddenOnes([{ block: far, pale: true }, { block: near, pale: false }], camera)
+    expect(covered.map((one) => one.block)).toEqual([far])
+    expect(hiddenOnes([{ block: far, pale: false }, { block: near, pale: true }], camera)).toEqual([])
   })
 
   it('keeps the whole story and the storeys below on the page, however it is turned', () => {

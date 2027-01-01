@@ -258,7 +258,6 @@ export function outlineIn(shape: PlanShape, camera: Camera): readonly Point[] {
 
 const SAMPLES: readonly (readonly [number, number])[] = [[0.5, 0.5], [0.25, 0.3], [0.75, 0.3], [0.25, 0.7], [0.75, 0.7]]
 
-/** Of the pale ones, those of which most lies behind what is painted after them. */
 export function hiddenOnes<Item extends { block: Block; pale: boolean }>(painted: readonly Item[], camera: Camera): Item[] {
   const at = project(camera)
   const hulls = painted.map(({ block: { footprint, base, top } }) => hullOf(footprint.flatMap(([x, y]) => [at([x, y, base]), at([x, y, top])])))
