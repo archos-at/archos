@@ -1,4 +1,4 @@
-import { boxOf, frameOf, type Frame, type PlanShape, type Point, type StoryPlan } from './plan-shapes'
+import { boxOf, distanceTo, frameOf, type Frame, type PlanShape, type Point, type StoryPlan } from './plan-shapes'
 
 export type Spot = readonly [x: number, y: number, z: number]
 
@@ -152,6 +152,7 @@ export function blocksOf(shape: PlanShape, openings: readonly PlanShape[]): Bloc
   const whole = blockOf(shape)
   const quads = shape.type === 'Wall' && shape.closed ? quadsOf(shape.points) : null
   if (!quads) return [whole]
+  const beside = openings.filter(({ base = 0, height = 0 }) => base < whole.top && base + height > whole.base)
   return quads.flatMap((quad) => {
     const [a, b, c, d] = quad
     const blocks: Block[] = []
@@ -161,7 +162,7 @@ export function blocksOf(shape: PlanShape, openings: readonly PlanShape[]): Bloc
       blocks.push({ footprint: anticlockwise(footprint), base, top })
     }
     let reached = 0
-    for (const { from, to, base, top } of gapsIn(quad, openings)) {
+    for (const { from, to, base, top } of gapsIn(quad, beside)) {
       if (to <= reached) continue
       const left = Math.max(from, reached)
       add(reached, left, whole.base, whole.top)
@@ -255,6 +256,22 @@ export function outlineIn(shape: PlanShape, camera: Camera): readonly Point[] {
   return hullOf(footprint.flatMap(([x, y]) => [at([x, y, base]), at([x, y, top])]))
 }
 
+const SAMPLES: readonly (readonly [number, number])[] = [[0.5, 0.5], [0.25, 0.3], [0.75, 0.3], [0.25, 0.7], [0.75, 0.7]]
+
+export function hiddenOnes<Item extends { block: Block; pale: boolean }>(painted: readonly Item[], camera: Camera): Item[] {
+  const at = project(camera)
+  const hulls = painted.map(({ block: { footprint, base, top } }) => hullOf(footprint.flatMap(([x, y]) => [at([x, y, base]), at([x, y, top])])))
+  return painted.filter(({ block, pale }, index) => {
+    if (!pale) return false
+    const face = facesOf(block, camera).filter(({ towards }) => towards).reduce((widest, one) => (Math.abs(areaOf(one.points)) > Math.abs(areaOf(widest.points)) ? one : widest))
+    const [a, b, c, d] = face.points
+    if (!d) return false
+    const spots = SAMPLES.map(([along, up]) => between(between(a, b, along), between(d, c, along), up))
+    const over = hulls.slice(index + 1).filter((_, later) => !painted[index + 1 + later].pale)
+    return spots.filter((spot) => over.some((hull) => distanceTo(hull, spot) === 0)).length > SAMPLES.length / 2
+  })
+}
+
 function hullOf(points: readonly Point[]): Point[] {
   const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1])
   const half = (ordered: readonly Point[]): Point[] => {
@@ -283,6 +300,7 @@ export function stageOf({ shapes, below = [], height = 3 }: StoryPlan): Stage {
   const { left, right, bottom, top } = boxOf(own)
   const corners = [
     ...own.flatMap(([x, y]): Spot[] => [[x, y, 0], [x, y, height]]),
+    ...told.flatMap(({ points, base = 0 }) => (base < 0 ? points.map(([x, y]): Spot => [x, y, base]) : [])),
     ...below.flatMap(({ base, outlines }) => outlines.flat().map(([x, y]): Spot => [x, y, base])),
   ]
   return { corners, centre: [(left + right) / 2, (bottom + top) / 2, 0] }
@@ -353,6 +371,25 @@ export function bestYaw({ shapes }: StoryPlan, { centre }: Stage): number {
   }
   const views = [0, 1, -1, 2].map((turn) => nearestTurn(square - CORNER_ON + turn * QUARTER))
   return views.reduce((best, yaw) => (seen(yaw) > seen(best) * CLEARLY_MORE ? yaw : best))
+}
+
+const MOST_IN_ONE_PICTURE = 800
+
+export function allStoriesOf(plans: readonly StoryPlan[], isTold: (shape: PlanShape) => boolean): StoryPlan | null {
+  const placed = plans
+    .flatMap((plan) => (plan.elevation !== undefined && plan.shapes.length > 0 ? [{ ...plan, elevation: plan.elevation }] : []))
+    .sort((a, b) => a.elevation - b.elevation)
+  const highest = placed.at(-1)
+  if (!highest || placed.length < 2) return null
+  const shapes = placed.flatMap(({ elevation, shapes: here }) => {
+    const openings = here.some((shape) => isTold(shape) && shape.type === 'Wall')
+    return here
+      .filter((shape) => isTold(shape) || (openings && isOpening(shape) && isUpright(shape)))
+      .map((shape) => ({ ...shape, base: (shape.base ?? 0) + elevation - highest.elevation }))
+  })
+  const told = shapes.filter(isTold)
+  if (!told.some(isUpright) || told.length > MOST_IN_ONE_PICTURE) return null
+  return { ...highest, story: null, storyName: null, shapes }
 }
 
 export function roomOf(plan: StoryPlan): number {

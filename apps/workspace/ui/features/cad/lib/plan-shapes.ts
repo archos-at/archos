@@ -25,6 +25,7 @@ export interface StoryPlan {
   story: number | null
   storyName: string | null
   shapes: readonly PlanShape[]
+  elevation?: number
   height?: number
   below?: readonly StoryBelow[]
 }
@@ -160,6 +161,11 @@ function endsOf(points: readonly Point[]): readonly [End, End] | null {
 const MEETS_WITHIN = 0.6
 const PARALLEL = 0.7
 
+const standsBeside = (a: PlanShape, b: PlanShape): boolean => {
+  const [footA, footB] = [a.base ?? 0, b.base ?? 0]
+  return footA < footB + (b.height ?? Infinity) && footB < footA + (a.height ?? Infinity)
+}
+
 /** Walls that meet at a corner run to each other's far side, so the corner is filled as in a drawing. */
 export function joinCorners(shapes: readonly PlanShape[]): PlanShape[] {
   const walls = shapes.flatMap((shape) => {
@@ -174,7 +180,7 @@ export function joinCorners(shapes: readonly PlanShape[]): PlanShape[] {
     for (const end of own) {
       let reach = 0
       for (const other of walls) {
-        if (other.shape === shape) continue
+        if (other.shape === shape || !standsBeside(shape, other.shape)) continue
         const meets = other.ends.some(
           (far) =>
             Math.abs(dot(far.out, end.out)) < PARALLEL &&

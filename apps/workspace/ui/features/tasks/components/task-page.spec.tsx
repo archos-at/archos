@@ -15,6 +15,7 @@ vi.mock('@/adapters/api/jobs-client', async (importOriginal) => ({
 }))
 
 const { TaskPage } = await import('./task-page')
+const { RunDot } = await import('./run-state')
 
 const back = vi.fn()
 
@@ -104,6 +105,7 @@ async function renderPage(runs: TaskRunView[], shown: TaskView = task, nextCurso
       canManage
       canPin
       onChanged={() => {}}
+      onToggle={() => {}}
       onDelete={() => {}}
       onChangeInChat={() => {}}
       onEdit={() => {}}
@@ -125,6 +127,22 @@ beforeEach(() => {
 
 describe('stopping a run', () => {
   const stop = () => screen.queryByTestId('run-ledger-stop')
+
+  test('repeating a run is offered only once its stop has left', async () => {
+    await renderPage([run({ status: 'running', finishedAt: null })])
+    listJobRuns.mockResolvedValue(runPage([run({ status: 'interrupted' })]))
+    await act(async () => fireEvent.click(stop()!))
+    await waitFor(() => expect(stop()).not.toBeInTheDocument())
+    expect(await screen.findByTestId('run-ledger-repeat')).toBeVisible()
+    expect(screen.getByTestId('run-ledger-verdict')).not.toHaveClass('@max-md/runs:sr-only')
+  })
+
+  test('the dot of a run that ended is an element of its own, so it can fade in', () => {
+    const { container, rerender } = render(<RunDot run={run({ status: 'running' })} />)
+    const working = container.firstElementChild
+    rerender(<RunDot run={run()} />)
+    expect(screen.getByTestId('run-dot')).not.toBe(working)
+  })
 
   test('is offered while it runs, and asks once however often it is pressed', async () => {
     await renderPage([run({ status: 'running' }), run({ id: 'r0' })])
@@ -225,7 +243,7 @@ describe('a history longer than one page', () => {
       return runPage(runs().slice(from, to), to < runs().length ? String(to) : null)
     })
   const show = () =>
-    render(<TaskPage projectId="p1" task={task} lastRun={null} lastGroundedRun={null} canManage canPin onChanged={() => {}} onDelete={() => {}} onChangeInChat={() => {}} onEdit={() => {}} onRan={() => {}} onBack={back} />)
+    render(<TaskPage projectId="p1" task={task} lastRun={null} lastGroundedRun={null} canManage canPin onChanged={() => {}} onToggle={() => {}} onDelete={() => {}} onChangeInChat={() => {}} onEdit={() => {}} onRan={() => {}} onBack={back} />)
 
   test('older runs come when asked for, until none are left', async () => {
     server(() => many)
@@ -373,6 +391,7 @@ test('a run started elsewhere reaches the open page', async () => {
       canManage
       canPin
       onChanged={() => {}}
+      onToggle={() => {}}
       onDelete={() => {}}
       onChangeInChat={() => {}}
       onEdit={() => {}}
@@ -404,6 +423,7 @@ describe('the run list holds its place', () => {
         canManage
         canPin
         onChanged={() => {}}
+      onToggle={() => {}}
         onDelete={() => {}}
         onChangeInChat={() => {}}
         onEdit={() => {}}

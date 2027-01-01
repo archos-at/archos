@@ -4,6 +4,8 @@ import type { JSX, Ref } from 'react'
 import { useRef } from 'react'
 import Link from 'next/link'
 import { MessageSquare } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
+import { PresentRows } from '@/components/motion/presence-list'
 import { Button } from '@/components/ui/button'
 import { LoadError } from '@/components/ui/load-error'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -20,7 +22,7 @@ import { hadItsTurn } from '../lib/one-off'
 import { orderTasks } from '../lib/task-order'
 import { taskThreadHref } from '../lib/task-view'
 import { RunState } from './run-state'
-import { useWhenLine } from './use-when-line'
+import { WhenLine } from './when-line'
 
 interface TaskBoardProps {
   projectId: string
@@ -68,7 +70,6 @@ export function TaskBoard({
   const t = useTranslations(tasksCopy)
   const { pinned, rest } = orderTasks(tasks)
   const ordered = [...pinned, ...rest]
-  const listRef = useRef<HTMLUListElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const stateKey = loading ? 'loading' : failed ? 'failed' : tasks.length === 0 ? 'empty' : 'board'
   useSwapFade(frameRef, stateKey)
@@ -88,7 +89,8 @@ export function TaskBoard({
             <p className="text-muted-foreground max-w-prose text-sm">{t('board.emptyHint')}</p>
           </div>
         ) : (
-          <ul ref={listRef} className={cn('@container/board', SHEET)} data-testid="task-board-all">
+          <ul className={cn('@container/board', SHEET)} data-testid="task-board-all">
+            <PresentRows>
             {ordered.map((task) => (
               <TaskBoardRow
                 key={task.id}
@@ -103,6 +105,7 @@ export function TaskBoard({
                 onToggle={onToggle}
               />
             ))}
+            </PresentRows>
           </ul>
         )}
       </nav>
@@ -126,7 +129,7 @@ function LastRun({ projectId, run }: { projectId: string; run: TaskRunView }): J
       {href && <MessageSquare className="text-muted-foreground size-4 shrink-0" aria-hidden />}
     </>
   )
-  const box = 'arrives bg-desk flex min-h-12 w-full items-center gap-3 rounded-control px-3 py-1.5'
+  const box = 'bg-desk flex min-h-12 w-full items-center gap-3 rounded-control px-3 py-1.5'
   return href ? (
     <Link
       href={href}
@@ -168,7 +171,6 @@ function TaskBoardRow({
 }): JSX.Element {
   const t = useTranslations(tasksCopy)
   const newer = newerSinceRun(task.grounding, groundedRun?.grounding ?? null).length
-  const when = useWhenLine(task, lastRun)
   const scheduled = (task.scheduleCron !== null || task.dueAt !== null) && !hadItsTurn(task, lastRun)
 
   return (
@@ -188,12 +190,10 @@ function TaskBoardRow({
             </span>
           )}
         </span>
-        <span className="text-meta text-muted-foreground" data-testid="task-board-when">
-          {when}
-        </span>
+        <WhenLine task={task} lastRun={lastRun} className="text-meta text-muted-foreground" testId="task-board-when" />
       </button>
       <div className="relative z-10 col-span-2 row-start-2 min-w-0 empty:hidden @min-[42rem]/board:col-span-1 @min-[42rem]/board:row-start-auto @min-[42rem]/board:empty:block">
-        {lastRun && <LastRun projectId={projectId} run={lastRun} />}
+        <Arrival>{lastRun && <LastRun projectId={projectId} run={lastRun} />}</Arrival>
       </div>
       <div className="relative z-10 col-start-2 row-start-1 flex justify-end @min-[42rem]/board:col-start-3">
         {!manage ? null : scheduled || !task.enabled ? (
