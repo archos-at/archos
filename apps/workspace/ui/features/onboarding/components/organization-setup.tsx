@@ -1,9 +1,9 @@
 'use client'
 
 import * as React from 'react'
-import { useEffect } from 'react'
+import Image from 'next/image'
 import { z } from 'zod'
-import { Check, Compass, Lock, LogOut, UserPlus, type LucideIcon } from 'lucide-react'
+import { Compass, Lock, LogOut, UserPlus, type LucideIcon } from 'lucide-react'
 
 import { Arrival } from '@/components/motion/height-arrival'
 import { useAppForm } from '@/components/form'
@@ -12,7 +12,6 @@ import { Logo } from '@/components/brand/logo'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { EmptyStateDisc } from '@/components/ui/empty-state'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
@@ -30,6 +29,8 @@ export interface OrganizationSetupProps {
   error: string | null
   onCreate: (input: { name: string; homeCountry: HomeCountry }) => Promise<void>
   onSignOut: () => void
+  /** Stands in for the form, such as an invitation that waits for the person. */
+  children?: React.ReactNode
 }
 
 export function OrganizationSetup({
@@ -39,50 +40,65 @@ export function OrganizationSetup({
   error,
   onCreate,
   onSignOut,
+  children,
 }: OrganizationSetupProps): JSX.Element {
   const t = useTranslations(onboardingCopy)
   const tc = useTranslations(commonCopy)
 
   return (
-    <main id="main-content" className="bg-background flex min-h-dvh flex-col">
-      {/* `min-h-14`, not `h-14`: the top inset (59px under the Dynamic Island) is
-          padding, and a fixed 56px border box has no room left for the logo
-          once it is paid, so the row sat on the island instead of below it. The
-          side insets are for a phone on its side. */}
-      <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] md:px-6">
-        <Logo size="small" />
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="text-muted-foreground hidden min-w-0 truncate text-xs sm:block">
-            {email ? t('account.signedInAs', { email }) : t('account.signedIn')}
-          </span>
-          <Button type="button" variant="ghost" size="sm" onClick={onSignOut}>
-            <LogOut className="size-3.5" aria-hidden />
-            {tc('actions.signOut')}
-          </Button>
-        </div>
-      </header>
+    <main id="main-content" className="bg-background flex min-h-dvh">
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* `min-h-14`, not `h-14`: the top inset (59px under the Dynamic Island) is
+            padding, and a fixed 56px border box has no room left for the logo
+            once it is paid, so the row sat on the island instead of below it. The
+            side insets are for a phone on its side. */}
+        <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] md:px-6">
+          <Logo size="small" />
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="text-muted-foreground hidden min-w-0 truncate text-xs sm:block">
+              {email ? t('account.signedInAs', { email }) : t('account.signedIn')}
+            </span>
+            <Button type="button" variant="ghost" size="sm" onClick={onSignOut}>
+              <LogOut className="size-3.5" aria-hidden />
+              {tc('actions.signOut')}
+            </Button>
+          </div>
+        </header>
 
-      <div className="flex flex-1 justify-center px-4 pb-[max(4rem,env(safe-area-inset-bottom))] pt-[min(14svh,8rem)]">
-        <FadeIn className="w-full max-w-sm" key={createdName ? 'done' : 'form'}>
+        <div className="flex flex-1 justify-center px-4 pb-[max(4rem,env(safe-area-inset-bottom))] pt-[min(9svh,6rem)]">
           {createdName ? (
-            <SetupDone name={createdName} />
-          ) : selfServeDisabled ? (
-            <InviteOnly onSignOut={onSignOut} />
+            <FadeIn className="w-full max-w-md" key="done">
+              <SetupDone name={createdName} />
+            </FadeIn>
           ) : (
-            <SetupForm error={error} onCreate={onCreate} />
+            <FadeIn className="w-full max-w-md" key={children ? 'instead' : selfServeDisabled ? 'invite-only' : 'form'}>
+              {children ? (
+                children
+              ) : selfServeDisabled ? (
+                <InviteOnly onSignOut={onSignOut} />
+              ) : (
+                <SetupForm error={error} onCreate={onCreate} />
+              )}
+            </FadeIn>
           )}
-        </FadeIn>
+        </div>
       </div>
+
+      <aside className="bg-desk sticky top-0 hidden h-dvh min-w-0 flex-[1.15] lg:block">
+        <Image src="/evening-house.webp" alt="" fill priority sizes="54vw" className="object-cover" />
+      </aside>
     </main>
   )
 }
 
-function SetupHeading({ eyebrow, title, children }: { eyebrow: string; title: string; children: React.ReactNode }): JSX.Element {
+const SETUP_TITLE_CLASS = 'mt-3 text-balance text-[28px] font-medium leading-[1.2] md:text-[32px] [overflow-wrap:anywhere]'
+
+export function SetupHeading({ eyebrow, title, children }: { eyebrow: string; title: string; children: React.ReactNode }): JSX.Element {
   return (
     <div>
       <SectionLabel as="p">{eyebrow}</SectionLabel>
-      <h1 className="mt-2 text-xl font-medium">{title}</h1>
-      <p className="text-muted-foreground mt-1.5 text-sm leading-relaxed">{children}</p>
+      <h1 className={SETUP_TITLE_CLASS}>{title}</h1>
+      <p className="text-muted-foreground mt-3 text-pretty text-sm leading-relaxed">{children}</p>
     </div>
   )
 }
@@ -109,7 +125,7 @@ function SetupForm({
       await onCreate({ name: value.name.trim(), homeCountry: value.homeCountry })
     },
   })
-  useEffect(() => {
+  React.useEffect(() => {
     const suggested = homeCountryInTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone)
     if (suggested && !form.getFieldValue('homeCountry')) form.setFieldValue('homeCountry', suggested, { dontUpdateMeta: true })
   }, [form])
@@ -216,11 +232,9 @@ function SetupDone({ name }: { name: string }): JSX.Element {
   const t = useTranslations(onboardingCopy)
   return (
     <div role="status" aria-live="polite">
-      <EmptyStateDisc icon={Check} />
-      <h1 className="mt-5 text-xl font-medium">{t('success.title')}</h1>
-      <p className="text-muted-foreground mt-1.5 text-sm leading-relaxed">
-        {t('success.description', { name })}
-      </p>
+      <SectionLabel as="p">{t('success.title')}</SectionLabel>
+      <h1 className={SETUP_TITLE_CLASS}>{name}</h1>
+      <p className="text-muted-foreground mt-3 text-sm leading-relaxed">{t('success.description')}</p>
       <p className="text-muted-foreground mt-6 flex items-center gap-2 text-sm">
         <Spinner size="sm" />
         {t('success.redirecting')}

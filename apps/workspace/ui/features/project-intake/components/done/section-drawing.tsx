@@ -44,8 +44,8 @@ export function SectionDrawing({
       )}
       {escapeLevel && storeys > 1 && (
         <g>
-          <line x1={RIGHT} x2="236" y1={topFloor} y2={topFloor} className="stroke-warning" strokeWidth="1.5" />
-          <path d={`M224 ${topFloor - 7}h10l-5 7z`} className="fill-warning" />
+          <line x1={RIGHT} x2="236" y1={topFloor} y2={topFloor} className="text-warning" stroke="currentColor" strokeWidth="1.5" />
+          <path d={`M224 ${topFloor - 7}h10l-5 7z`} className="text-warning" fill="currentColor" />
           <text x="241" y={topFloor - 2} fontSize="12" fontWeight="600" fill="currentColor">
             {escapeLevel}
           </text>
