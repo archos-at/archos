@@ -3025,6 +3025,13 @@
       "when": 1798729200000,
       "tag": "0431_archicad_scripts_leave_nothing_out",
       "breakpoints": true
+    },
+    {
+      "idx": 432,
+      "version": "7",
+      "when": 1798786800000,
+      "tag": "0432_knowledge_handed_over_approvals",
+      "breakpoints": true
     }
   ]
 }

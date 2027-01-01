@@ -1489,7 +1489,7 @@ def test_the_plan_and_the_gate_go_where_the_run_goes_and_a_lost_plan_still_turns
 
 
 def test_what_repairs_the_cluster_never_runs_on_it():
-    for workflow in ("deploy.yml", "ci-runner-image.yml"):
+    for workflow in ("deploy.yml", "ci-runner-image.yml", "ci-buildkit-image.yml"):
         for name, job in load(workflow)["jobs"].items():
             assert "CI_RUNNER" not in json.dumps(job), (
                 f"{workflow} {name}: unset CI_RUNNER must not be needed to repair"

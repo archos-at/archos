@@ -19,6 +19,7 @@ export const platform = {
     disabledBody: 'Countries, their records and the review queue are shown to members of the platform organization who may read platform knowledge.',
     approval: {
       single: 'Approved without a second review',
+      agent: 'Approved by an agent, without a person reading it first',
     },
     secondReview: {
       due: 'Second review due',
@@ -1017,14 +1018,20 @@ export const platform = {
         },
         knowledge_publish: {
           title: 'Publish approved base knowledge',
-          hint: 'Only change requests a person approved, first to preview, then to all offices.',
+          hint: 'Only approved change requests, first to preview, then to all offices.',
           confirm:
-            'Your agent can then publish approved change requests to all offices without {productName} asking you first. Its own app may still ask. Approving stays with you. You can take this back at any time.',
+            'Your agent can then publish approved change requests to all offices without {productName} asking you first. Its own app may still ask. You can take this back at any time.',
+        },
+        knowledge_approve: {
+          title: 'Check sources and approve country law',
+          hint: 'Only what the platform finds again on the official page and a second model reads without a doubt. Everything else stays open and waits for you.',
+          confirm:
+            'Your agent can then approve legal content without {productName} asking you first. The platform checks that the quote stands word for word on the official page, and a second model reads whether the entry follows from it. If it has a doubt, you decide. No person reads it any more, and the second model can be wrong too. If publishing is handed over too, it reaches all offices without you. Every entry shows that an agent approved it and what it was compared with.',
         },
       },
       always: {
         title: 'What {productName} always asks you',
-        approve: 'Checking sources and approving base knowledge: a person must have seen what counts as law.',
+        approve: 'Second reviews, rejections and new sources in base knowledge, and approvals as counsel or privacy reviewer',
         undo: 'Deleting, rolling back and anything that cannot be undone',
         reach: 'Prices, skills, source keys and which office gets which country',
         handover: 'These handovers themselves: they change only here, never through an agent.',

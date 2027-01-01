@@ -20,7 +20,9 @@ _URL_NAME = re.compile(r"^(url|uri|href)$|_(url|ref|uri|href)$")
 
 _REGISTRAR = re.compile(r"^(add|register)_\w*routes$")
 
-NOT_REQUESTED: dict[str, str] = {}
+NOT_REQUESTED: dict[str, str] = {
+    "Passage.url": "names the page for the second reader; its text is in the request itself (ADR-0239)",
+}
 
 GATED_BY_SOURCE: dict[str, str] = {
     "CaptureRequest.url": "a public source's page, fetched only through public_sources source_transport (ADR-0170)",

@@ -44,6 +44,8 @@ Change a count there together with the console.
   `nodeGroupData` and `nodeGroupBatch` first, or its pods move onto the runners' nodes.
   A runner requests 8Gi and may use 16Gi, so 15 fit on a 125 GiB node: a job's
   memory peaked at 3.5 GiB in the median and 8.8 GiB at most (2026-12-31).
+- **A machine of its own for the jobs that hold secrets** (dev) is the group `ci-release`:
+  [ci-release-runners.md](ci-release-runners.md).
 
 ### Which runners CI uses
 

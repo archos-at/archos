@@ -5,11 +5,12 @@ import { ApiError, ConflictError, NotFoundError, UnprocessableError } from '@/li
 import type { UserSession } from '@/lib/auth/types'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { sqlTextArray } from '@/lib/db/sql-list'
-import { knowledgeRecords, type KnowledgeProvenance } from '@/lib/db/schema/knowledge-records'
+import type { Tx } from '../store/repository'
+import { type AgentApproved, knowledgeRecords, type KnowledgeProvenance } from '@/lib/db/schema/knowledge-records'
 import { type CarriedFrom, knowledgeCitationCaptures } from '@/lib/db/schema/knowledge-platform'
 import { citedCaptureIds, insertCapture, sha256Of } from './captures'
 import { recordIdOf, referencesOf } from './records'
-import { MAX_BUNDLE_RECORDS, RELEASE_BUNDLE_FORMAT, type ReleaseBundle, releaseBundleSchema, type ReleaseImportBody, type ReleaseImportResult } from './release-wire'
+import { AGENT_APPROVED_BUNDLE_FORMAT, MAX_BUNDLE_RECORDS, RELEASE_BUNDLE_FORMAT, type ReleaseBundle, releaseBundleSchema, type ReleaseImportBody, type ReleaseImportResult } from './release-wire'
 import { runKit } from './onboarding'
 import { requirePlatform } from './service-gate'
 import { canonicalJson, insertChangeRequestIn, insertProposedRecords, lockChangeRequest, platformTransaction } from './store'
@@ -52,8 +53,8 @@ export async function exportCountryRelease(session: UserSession | null, countryI
 
 export async function readCountryRelease(countryId: string): Promise<ReleaseBundle> {
   return platformTransaction(async (tx) => {
-    const heads = await tx.execute<{ id: string; provenance: KnowledgeProvenance; corpus_file: string | null; sha256: string | null; disputed: boolean }>(sql`
-      SELECT r.id, v.provenance, m.corpus_file, m.sha256, c.second_review IS NOT DISTINCT FROM 'disputed' AS disputed
+    const heads = await tx.execute<{ id: string; revision_id: string; provenance: KnowledgeProvenance; corpus_file: string | null; sha256: string | null; disputed: boolean }>(sql`
+      SELECT r.id, v.revision_id, v.provenance, m.corpus_file, m.sha256, c.second_review IS NOT DISTINCT FROM 'disputed' AS disputed
       FROM knowledge_records r
       JOIN knowledge_revisions v ON v.revision_id = r.head_revision_id
       LEFT JOIN knowledge_change_requests c ON c.id = v.change_request_id
@@ -85,9 +86,10 @@ export async function readCountryRelease(countryId: string): Promise<ReleaseBund
       tx.execute<{ seq: string | null }>(sql`
         SELECT max(seq)::text AS seq FROM knowledge_release_moves WHERE channel = 'stable' AND record_id = ANY(${sqlTextArray(ids)})`),
     ])
+    const agentApproved = await agentApprovedOf(tx, heads.map((head) => head.revision_id))
     const files = new Map(heads.map((head) => [head.id, head]))
     return {
-      format: RELEASE_BUNDLE_FORMAT,
+      format: agentApproved.length > 0 ? AGENT_APPROVED_BUNDLE_FORMAT : RELEASE_BUNDLE_FORMAT,
       countryId,
       releaseSeq: Number(newest?.seq ?? 0),
       records,
@@ -108,8 +110,29 @@ export async function readCountryRelease(countryId: string): Promise<ReleaseBund
         const text = head.provenance.text
         return [{ manifestationKey: record.key, fileName: head.corpus_file, sha256: head.sha256, url: text?.url ?? null, sourceId: text?.sourceId ?? null }]
       }),
+      ...(agentApproved.length > 0 ? { agentApproved } : {}),
       requires: outside.map((recordId) => ({ recordId, countryId: requires.find((row) => row.recordId === recordId)?.countryId ?? null })),
     }
+  })
+}
+
+/** The released records an agent approved: on this deployment, or on the one a carry brought them from. */
+async function agentApprovedOf(tx: Tx, revisionIds: readonly string[]): Promise<NonNullable<ReleaseBundle['agentApproved']>> {
+  const rows = await tx.execute<{ id: string; carried: AgentApproved | null; compared: AgentApproved['comparedWith'] | null; read_by: AgentApproved['readBy'] }>(sql`
+    SELECT v.record_id AS id, CASE WHEN c.carried_from IS NOT NULL THEN v.provenance #> '{imported,agentApproved}' END AS carried,
+      CASE WHEN EXISTS (SELECT 1 FROM knowledge_approvals a WHERE a.change_request_id = c.id AND a.decision_source = 'handed_over') THEN (
+        SELECT coalesce(jsonb_agg(jsonb_build_object('sourceId', k.source_id, 'url', k.url, 'sha256', k.sha256,
+          'comparedAt', to_char(k.compared_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY k.created_at, k.id), '[]'::jsonb)
+        FROM knowledge_source_comparisons k WHERE k.revision_id = v.revision_id) END AS compared,
+      (SELECT jsonb_build_object('model', d.model, 'readAt', to_char(d.read_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+        FROM knowledge_source_readings d WHERE d.revision_id = v.revision_id AND d.verdict = 'follows'
+        ORDER BY d.read_at DESC LIMIT 1) AS read_by
+    FROM knowledge_revisions v
+    JOIN knowledge_change_requests c ON c.id = v.change_request_id
+    WHERE v.revision_id::text = ANY(${sqlTextArray([...revisionIds])}) ORDER BY v.record_id`)
+  return rows.flatMap((row) => {
+    const approved = row.compared ? { comparedWith: row.compared, readBy: row.read_by } : row.carried
+    return approved ? [{ recordId: row.id, ...approved }] : []
   })
 }
 
@@ -203,7 +226,8 @@ export async function importReleaseAs(
       throw new UnprocessableError(`The release fails ${problems.length} check(s) here; nothing was written.`, { problems: problems.slice(0, 50) })
     }
     const pins = new Map(bundle.texts.map((text) => [`manifestation:${text.manifestationKey}`, text.sha256]))
-    await insertProposedRecords(tx, request, records, { createdBy: person.userId, proposedBy, pins, imported: { bundle: digest } })
+    const agentApproved = new Map((bundle.agentApproved ?? []).map((row) => [row.recordId, { comparedWith: row.comparedWith, readBy: row.readBy }]))
+    await insertProposedRecords(tx, request, records, { createdBy: person.userId, proposedBy, pins, imported: { bundle: digest }, agentApproved })
     return { changeRequestId: requestId, status: 'created', requestStatus: 'draft', ...counts }
   })
 }

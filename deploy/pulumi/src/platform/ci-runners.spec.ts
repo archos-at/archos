@@ -96,9 +96,10 @@ describe("CI runners, rendered", () => {
   beforeAll(async () => {
     pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...ENABLED, ...OWN_GROUP });
     const { loadConfig } = await import("../config");
-    const { installCiRunners } = await import("./ci-runners");
+    const { installArcController, installRunnerSet, PULL_REQUEST_SET } = await import("./ci-runners");
     const k8s = await import("@pulumi/kubernetes");
-    installCiRunners(loadConfig().ciRunners, new k8s.Provider("test", {}));
+    const provider = new k8s.Provider("test", {});
+    installRunnerSet(PULL_REQUEST_SET, loadConfig().ciRunners, provider, installArcController(provider, false));
     await new Promise((resolve) => setTimeout(resolve, 50));
   });
 
@@ -215,7 +216,7 @@ describe("CI runners, rendered", () => {
   it("opens one port to each in-cluster service a runner is given, and prepares the runner for it", async () => {
     pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...ENABLED, "grid-oib:ciCacheImageMirror": "true" });
     const { loadConfig } = await import("../config");
-    const { installCiRunners, scaleSetValues } = await import("./ci-runners");
+    const { installArcController, installRunnerSet, scaleSetValues, PULL_REQUEST_SET } = await import("./ci-runners");
     const k8s = await import("@pulumi/kubernetes");
     const services = [
       { resources: [], target: { namespace: "one", podLabels: { app: "a" }, port: 3000 }, beforeRun: "export A=1" },
@@ -227,7 +228,8 @@ describe("CI runners, rendered", () => {
     expect(runner.image).toBe(IMAGE.replace("ghcr.io/", "localhost:30500/"));
 
     RESOURCES.length = 0;
-    installCiRunners(loadConfig().ciRunners, new k8s.Provider("test-services", {}), services);
+    const provider = new k8s.Provider("test-services", {});
+    installRunnerSet(PULL_REQUEST_SET, loadConfig().ciRunners, provider, installArcController(provider, false), services);
     await new Promise((resolve) => setTimeout(resolve, 50));
     const { egress } = byName("kubernetes:networking.k8s.io/v1:NetworkPolicy", "arc-runners-isolation").spec as any;
     expect(egress.slice(2)).toEqual([
