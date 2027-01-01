@@ -11288,6 +11288,10 @@
     "de": "Die Berechtigungsübersicht im Tab Zugriff führt keine Berechtigungen für Skill-Zeitpläne mehr auf, die keine Rolle jemals haben konnte. Wer einen Zeitplan ausführen und ändern darf, wird wie bisher durch das Projekt festgelegt."
   },
   {
+    "en": "The picture on the card of an Archicad change now stands right under the title and keeps its size from one story to the next. Stories that change but are not drawn have a tab of their own, which says so.",
+    "de": "Das Bild auf der Karte einer Archicad-Änderung befindet sich jetzt direkt unter dem Titel und behält von einem Geschoss zum nächsten seine Größe bei. Geänderte, aber nicht gezeichnete Geschosse haben einen eigenen Tab, der darauf hinweist."
+  },
+  {
     "en": "The plan preview is in your language, and after a click the card states your decision in words rather than as a technical keyword.",
     "de": "Die Planvorschau spricht Ihre Sprache, und nach einem Klick nennt die Karte Ihre Entscheidung in Worten statt als technisches Schlüsselwort."
   },
