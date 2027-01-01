@@ -184,11 +184,13 @@ export const cad = {
     verified: '{verified} of {total} values measured again.',
     unverified:
       '{count, plural, one {# value could not be confirmed. Look at it in Archicad.} other {# values could not be confirmed. Look at them in Archicad.}}',
-    notDone: 'Not carried out: {what}',
     notDoneCount:
       '{count, plural, one {# part of the change was not carried out.} other {# parts of the change were not carried out.}}',
     details: 'Details',
     donePartly: 'Only partly applied',
+    donePart: '{elements} applied',
+    shouldRead: '{which}: {field} should be {after}',
+    andUnannounced: '{planned}, {count, plural, one {# element} other {# elements}} changed unannounced',
     done: 'Done, {elements}',
     doneAll: 'Done',
     undo: 'Undo in Archicad with {keys}',
@@ -222,7 +224,15 @@ export const cad = {
     withdrawn: 'Withdrawn. The model stays as it is.',
     superseded: 'A newer proposal has replaced this one.',
     ownChanged: 'Archicad also adjusted on the same elements: {fields}',
-    alsoChanged: 'Not announced, but also changed: {elements}',
+    notDoneHead: 'Not carried out:',
+    readsHead: 'Archicad shows something else:',
+    reads: '{which}, {field}: {found} instead of {after}',
+    notConfirmedHead: 'Please look at in Archicad:',
+    unannounced: {
+      head: 'Changed unannounced:',
+      create: '{which} created',
+      delete: '{which} deleted',
+    },
     followed:
       '{count, plural, one {{elements} moved along} other {{elements} moved along}}',
     followedDepth:
@@ -265,8 +275,9 @@ export const cad = {
     view: 'View',
     stories: 'Story',
     needsALook: 'something stands out',
-    onlyDrawn: 'The picture shows only {drawn}.',
-    notDrawn: 'Also affected, but not in the picture: {others}.',
+    notPictured: '{count} of them not drawn: {stories}',
+    notDrawn: '{count, plural, one {{story}: # element changes. This story is not drawn here.} other {{story}: # elements change. This story is not drawn here.}}',
+    noPicture: 'not drawn',
     flat: 'Plan',
     space: '3D',
     turn: 'Turn view',

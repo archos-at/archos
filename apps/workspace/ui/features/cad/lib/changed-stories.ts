@@ -19,7 +19,7 @@ export interface ChangedStory {
 export function changedStories(
   { changes, picture }: Pick<ChangeOnCard, 'changes' | 'picture'>,
   kept: readonly CadChangeRow[] = changes,
-  toLookAt: ReadonlySet<string> = new Set()
+  toLookAt: { elements: ReadonlySet<string>; stories?: ReadonlySet<number | null> } = { elements: new Set() }
 ): ChangedStory[] {
   const plans = new Map([picture?.plan, ...(picture?.furtherPlans ?? [])].flatMap((plan) => (plan && plan.story !== null ? [[plan.story, plan] as const] : [])))
   const reached = new Set([...plans.keys(), ...askedRows(changes).flatMap(({ story }) => story ?? [])])
@@ -33,7 +33,7 @@ export function changedStories(
         story,
         storyName: plan?.storyName ?? null,
         elements: elementsIn(here),
-        needsALook: here.some(({ guid }) => guid !== null && toLookAt.has(sameElement(guid))),
+        needsALook: Boolean(toLookAt.stories?.has(story)) || here.some(({ guid }) => guid !== null && toLookAt.elements.has(sameElement(guid))),
         plan: plan?.shapes.length ? plan : null,
       }
     })

@@ -10544,6 +10544,10 @@
     "de": "Die Zeichnung einer langen Treppe beschriftet alle Steigungen, nicht nur 30. Der Lageplan zeigt keinen Nordpfeil mehr, weil die Ausrichtung nicht bekannt ist."
   },
   {
+    "en": "The drawing on a finished card no longer shows elements in green whose new value Archicad did not confirm.",
+    "de": "Die Zeichnung auf einer abgeschlossenen Karte zeigt Elemente, deren neuen Wert Archicad nicht bestätigt hat, nicht mehr grün an."
+  },
+  {
     "en": "The effort slider no longer moves its row of dots along with the handle. The dots stay in place, and the handle uncovers them as you move it.",
     "de": "Der Aufwandsregler verschiebt seine Punktreihe nicht mehr mit dem Griff. Die Punkte bleiben an ihrem Platz, und der Griff gibt sie beim Verschieben nach und nach frei."
   },
@@ -11282,6 +11286,10 @@
   {
     "en": "The permission reference on the Access tab no longer lists skill-schedule permissions that no role could ever hold. Who may run and change a schedule is decided by the project, as it always was.",
     "de": "Die Berechtigungsübersicht im Tab Zugriff führt keine Berechtigungen für Skill-Zeitpläne mehr auf, die keine Rolle jemals haben konnte. Wer einen Zeitplan ausführen und ändern darf, wird wie bisher durch das Projekt festgelegt."
+  },
+  {
+    "en": "The picture on the card of an Archicad change now stands right under the title and keeps its size from one story to the next. Stories that change but are not drawn have a tab of their own, which says so.",
+    "de": "Das Bild auf der Karte einer Archicad-Änderung befindet sich jetzt direkt unter dem Titel und behält von einem Geschoss zum nächsten seine Größe bei. Geänderte, aber nicht gezeichnete Geschosse haben einen eigenen Tab, der darauf hinweist."
   },
   {
     "en": "The plan preview is in your language, and after a click the card states your decision in words rather than as a technical keyword.",
@@ -12588,6 +12596,10 @@
     "de": "Wenn eine Änderung auch eine Story betrifft, die das Bild auf der Karte nicht zeigt, nennt die Karte nun diese Story und die Anzahl der Elemente, die sich dort ändern."
   },
   {
+    "en": "When a change in Archicad did not go as agreed, its card now says so first: what else changed without being announced, what was not carried out, and which elements show another value. Elements that changed unannounced are marked in the plan.",
+    "de": "Wenn eine Änderung in Archicad nicht wie vereinbart verläuft, zeigt die zugehörige Karte jetzt zuerst, was sonst noch unangekündigt geändert wurde, was nicht umgesetzt wurde und welche Elemente einen anderen Wert aufweisen. Unangekündigt geänderte Elemente sind im Plan markiert."
+  },
+  {
     "en": "When a change never reached the model, its card now offers to work it out anew.",
     "de": "Wenn eine Änderung nie ins Modell übernommen wurde, können Sie sie jetzt über die Karte neu ausarbeiten."
   },
@@ -13486,6 +13498,10 @@
   {
     "en": "When you assign folders of your office server to projects, only a folder with the project's own number or exact name is chosen for you, with the reason beside it; a folder that is merely similar is asked about, never ticked.",
     "de": "Wenn Sie Ordner Ihres Büroservers Projekten zuweisen, wird nur ein Ordner mit der Projektnummer oder dem exakten Projektnamen vorausgewählt und der Grund daneben angezeigt; bei einem lediglich ähnlichen Ordner werden Sie gefragt, er wird nie angehakt."
+  },
+  {
+    "en": "When you choose another story on the card of a change, its picture comes in from above or below, as the story lies in the building, and the card glides to its new height after you approve. With reduced motion switched on, nothing moves.",
+    "de": "Wenn Sie auf der Karte einer Änderung ein anderes Geschoß auswählen, erscheint dessen Bild von oben oder unten, je nachdem, wo sich das Geschoß im Gebäude befindet, und die Karte gleitet nach Ihrer Bestätigung auf ihre neue Höhe. Bei aktivierter Option „Bewegung reduzieren“ bewegt sich nichts."
   },
   {
     "en": "When you choose how often an automation runs, the chosen rhythm and weekday now stand out clearly, in the light and in the dark look.",

@@ -8,7 +8,7 @@ import { cadCopy } from '@/i18n/namespaces/cad'
 import { cn } from '@/lib/utils'
 import { useRenderedWidth } from '../hooks/use-rendered-width'
 import { anchorsOf, LINE, placeLabels, sameElement } from '../lib/plan-labels'
-import { frameOf, joinCorners, pathOf, WIDTH, type Frame, type PlanShape, type StoryPlan as Plan } from '../lib/plan-shapes'
+import { frameOf, joinCorners, pathOf, viewBoxIn, WIDTH, type Frame, type PlanShape, type StoryPlan as Plan } from '../lib/plan-shapes'
 import { FADE, INK, isHollow, type PlanTone } from '../lib/plan-tones'
 import { Pointed, Presses, Ticks, ticksOf, type PlanElement } from './plan-presses'
 
@@ -27,6 +27,7 @@ export interface StoryPlanProps {
   elements?: ReadonlyMap<string, PlanElement>
   onToggle?: (guid: string) => void
   onRest?: (guid: string | null) => void
+  room?: number
   /** One line under the plan. */
   children?: ReactNode
 }
@@ -48,6 +49,7 @@ export function StoryPlan({
   elements,
   onToggle,
   onRest,
+  room = 0,
   children,
 }: StoryPlanProps): JSX.Element | null {
   const t = useTranslations(cadCopy)
@@ -81,7 +83,7 @@ export function StoryPlan({
         className={cn(closer && 'max-h-[19rem] overflow-auto overscroll-contain')}
       >
         <svg
-          viewBox={`0 0 ${frame.width} ${frame.height.toFixed(0)}`}
+          viewBox={viewBoxIn(closer ? 0 : room, frame.width, frame.height)}
           className="block h-auto"
           style={{ width: closer ? `${CLOSER * 100}%` : '100%' }}
           role="group"
