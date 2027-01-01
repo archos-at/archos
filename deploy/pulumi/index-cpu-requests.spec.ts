@@ -14,7 +14,7 @@ import {
   resourceBlocks,
   stackConfig,
 } from "./src/test-support/render-stack";
-import { ciRunnersStackConfig } from "./src/test-support/stack-config";
+import { ciReleaseRunnersStackConfig, ciRunnersStackConfig } from "./src/test-support/stack-config";
 
 const RESOURCES = captureResources();
 
@@ -39,6 +39,9 @@ const EVERYTHING_ON = {
   "grid-oib:seaweedfsBackupAccessKey": "backup",
   "grid-oib:seaweedfsBackupSecretKey": "backup-secret", // pragma: allowlist secret
   ...ciRunnersStackConfig(),
+  "grid-oib:ciRunnersNodeGroup": "ci-runners",
+  ...ciReleaseRunnersStackConfig(),
+  "grid-oib:ciReleaseRunnersBuildkitEnabled": "true",
   "grid-oib:ciCacheEnabled": "true",
   "grid-oib:ciCacheImageMirror": "true",
 };

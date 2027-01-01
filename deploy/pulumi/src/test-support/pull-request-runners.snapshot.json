@@ -1,0 +1,853 @@
+[
+  {
+    "type": "kubernetes:apps/v1:Deployment",
+    "name": "actions-cache",
+    "inputs": {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "actions-cache",
+        "namespace": "ci-cache"
+      },
+      "spec": {
+        "minReadySeconds": 5,
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app.kubernetes.io/name": "actions-cache"
+          }
+        },
+        "strategy": {
+          "type": "Recreate"
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app.kubernetes.io/name": "actions-cache"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "containers": [
+              {
+                "env": [
+                  {
+                    "name": "API_BASE_URL",
+                    "value": "http://actions-cache.ci-cache.svc.cluster.local:3000"
+                  },
+                  {
+                    "name": "STORAGE_FILESYSTEM_PATH",
+                    "value": "/data/cache"
+                  },
+                  {
+                    "name": "DB_SQLITE_PATH",
+                    "value": "/data/sqlite.db"
+                  },
+                  {
+                    "name": "CACHE_CLEANUP_OLDER_THAN_DAYS",
+                    "value": "7"
+                  }
+                ],
+                "image": "ghcr.io/falcondev-oss/github-actions-cache-server:10.1.0@sha256:253dcbca38217f6948d1ec2493e8ad8a1744255a7770e54fc896a2aeb3bf4077",
+                "name": "actions-cache",
+                "ports": [
+                  {
+                    "containerPort": 3000,
+                    "name": "http"
+                  }
+                ],
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/health",
+                    "port": "http"
+                  },
+                  "periodSeconds": 5
+                },
+                "resources": {
+                  "limits": {
+                    "cpu": "4",
+                    "memory": "2Gi"
+                  },
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "256Mi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  },
+                  "readOnlyRootFilesystem": true
+                },
+                "volumeMounts": [
+                  {
+                    "mountPath": "/data",
+                    "name": "data"
+                  }
+                ]
+              }
+            ],
+            "enableServiceLinks": false,
+            "nodeSelector": {
+              "k8s.at/node-group": "ci"
+            },
+            "securityContext": {
+              "fsGroup": 65532,
+              "runAsGroup": 65532,
+              "runAsNonRoot": true,
+              "runAsUser": 65532,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "terminationGracePeriodSeconds": 30,
+            "volumes": [
+              {
+                "name": "data",
+                "persistentVolumeClaim": {
+                  "claimName": "actions-cache-data"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "kubernetes:apps/v1:Deployment",
+    "name": "runner-image-mirror",
+    "inputs": {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "runner-image-mirror",
+        "namespace": "ci-cache"
+      },
+      "spec": {
+        "minReadySeconds": 5,
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app.kubernetes.io/name": "runner-image-mirror"
+          }
+        },
+        "strategy": {
+          "type": "Recreate"
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app.kubernetes.io/name": "runner-image-mirror"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "containers": [
+              {
+                "env": [
+                  {
+                    "name": "REGISTRY_PROXY_REMOTEURL",
+                    "value": "https://ghcr.io"
+                  },
+                  {
+                    "name": "REGISTRY_PROXY_TTL",
+                    "value": "720h"
+                  },
+                  {
+                    "name": "REGISTRY_LOG_LEVEL",
+                    "value": "warn"
+                  },
+                  {
+                    "name": "REGISTRY_LOG_ACCESSLOG_DISABLED",
+                    "value": "true"
+                  },
+                  {
+                    "name": "OTEL_TRACES_EXPORTER",
+                    "value": "none"
+                  }
+                ],
+                "image": "docker.io/library/registry:3.1.5@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586",
+                "name": "runner-image-mirror",
+                "ports": [
+                  {
+                    "containerPort": 5000,
+                    "name": "http"
+                  }
+                ],
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/v2/",
+                    "port": "http"
+                  },
+                  "periodSeconds": 5
+                },
+                "resources": {
+                  "limits": {
+                    "cpu": "4",
+                    "memory": "2Gi"
+                  },
+                  "requests": {
+                    "cpu": "50m",
+                    "memory": "128Mi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  },
+                  "readOnlyRootFilesystem": true
+                },
+                "volumeMounts": [
+                  {
+                    "mountPath": "/var/lib/registry",
+                    "name": "data"
+                  }
+                ]
+              }
+            ],
+            "enableServiceLinks": false,
+            "nodeSelector": {
+              "k8s.at/node-group": "ci"
+            },
+            "securityContext": {
+              "fsGroup": 65532,
+              "runAsGroup": 65532,
+              "runAsNonRoot": true,
+              "runAsUser": 65532,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "terminationGracePeriodSeconds": 30,
+            "volumes": [
+              {
+                "name": "data",
+                "persistentVolumeClaim": {
+                  "claimName": "runner-image-mirror-data"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "kubernetes:core/v1:Namespace",
+    "name": "arc-runners-ns",
+    "inputs": {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/part-of": "ci-runners",
+          "pod-security.kubernetes.io/enforce": "baseline"
+        },
+        "name": "arc-runners"
+      }
+    }
+  },
+  {
+    "type": "kubernetes:core/v1:Namespace",
+    "name": "arc-systems-ns",
+    "inputs": {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/part-of": "ci-runners",
+          "pod-security.kubernetes.io/enforce": "baseline"
+        },
+        "name": "arc-systems"
+      }
+    }
+  },
+  {
+    "type": "kubernetes:core/v1:Namespace",
+    "name": "ci-cache-ns",
+    "inputs": {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/part-of": "ci-runners",
+          "pod-security.kubernetes.io/enforce": "restricted"
+        },
+        "name": "ci-cache"
+      }
+    }
+  },
+  {
+    "type": "kubernetes:core/v1:PersistentVolumeClaim",
+    "name": "actions-cache-data",
+    "inputs": {
+      "apiVersion": "v1",
+      "kind": "PersistentVolumeClaim",
+      "metadata": {
+        "name": "actions-cache-data",
+        "namespace": "ci-cache"
+      },
+      "spec": {
+        "accessModes": [
+          "ReadWriteOnce"
+        ],
+        "resources": {
+          "requests": {
+            "storage": "50Gi"
+          }
+        },
+        "storageClassName": "premium"
+      }
+    }
+  },
+  {
+    "type": "kubernetes:core/v1:PersistentVolumeClaim",
+    "name": "runner-image-mirror-data",
+    "inputs": {
+      "apiVersion": "v1",
+      "kind": "PersistentVolumeClaim",
+      "metadata": {
+        "name": "runner-image-mirror-data",
+        "namespace": "ci-cache"
+      },
+      "spec": {
+        "accessModes": [
+          "ReadWriteOnce"
+        ],
+        "resources": {
+          "requests": {
+            "storage": "30Gi"
+          }
+        },
+        "storageClassName": "premium"
+      }
+    }
+  },
+  {
+    "type": "kubernetes:core/v1:Secret",
+    "name": "arc-github-app",
+    "inputs": {
+      "apiVersion": "v1",
+      "kind": "Secret",
+      "metadata": {
+        "name": "arc-github-app",
+        "namespace": "arc-runners"
+      },
+      "stringData": {
+        "4dabf18193072939515e22adb298388d": "1b47061264138c4ac30d75fd1eb44270",
+        "value": {
+          "github_app_id": "123",
+          "github_app_installation_id": "456",
+          "github_app_private_key": "not-a-key"
+        }
+      }
+    }
+  },
+  {
+    "type": "kubernetes:core/v1:Service",
+    "name": "actions-cache",
+    "inputs": {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "actions-cache",
+        "namespace": "ci-cache"
+      },
+      "spec": {
+        "ports": [
+          {
+            "port": 3000,
+            "targetPort": "http"
+          }
+        ],
+        "selector": {
+          "app.kubernetes.io/name": "actions-cache"
+        }
+      }
+    }
+  },
+  {
+    "type": "kubernetes:core/v1:Service",
+    "name": "runner-image-mirror",
+    "inputs": {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "runner-image-mirror",
+        "namespace": "ci-cache"
+      },
+      "spec": {
+        "ports": [
+          {
+            "nodePort": 30500,
+            "port": 5000,
+            "targetPort": "http"
+          }
+        ],
+        "selector": {
+          "app.kubernetes.io/name": "runner-image-mirror"
+        },
+        "type": "NodePort"
+      }
+    }
+  },
+  {
+    "type": "kubernetes:helm.sh/v3:Release",
+    "name": "arc-controller",
+    "inputs": {
+      "chart": "oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set-controller",
+      "compat": "true",
+      "name": "arc",
+      "namespace": "arc-systems",
+      "timeout": 900,
+      "values": {
+        "flags": {
+          "ephemeralRunnerMaxConcurrentReconciles": 16,
+          "k8sClientRateLimiterBurst": 100,
+          "k8sClientRateLimiterQPS": 50
+        },
+        "nodeSelector": {
+          "k8s.at/node-group": "staging"
+        },
+        "resources": {
+          "limits": {
+            "cpu": "2",
+            "memory": "512Mi"
+          },
+          "requests": {
+            "cpu": "50m",
+            "memory": "128Mi"
+          }
+        }
+      },
+      "version": "0.15.0"
+    }
+  },
+  {
+    "type": "kubernetes:helm.sh/v3:Release",
+    "name": "arc-scale-set",
+    "inputs": {
+      "chart": "oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set",
+      "compat": "true",
+      "name": "dev-cluster",
+      "namespace": "arc-runners",
+      "timeout": 900,
+      "values": {
+        "controllerServiceAccount": {
+          "name": "arc-gha-rs-controller",
+          "namespace": "arc-systems"
+        },
+        "githubConfigSecret": "arc-github-app",
+        "githubConfigUrl": "https://github.com/archos-at/archos",
+        "listenerTemplate": {
+          "spec": {
+            "containers": [
+              {
+                "name": "listener"
+              }
+            ],
+            "nodeSelector": {
+              "k8s.at/node-group": "staging",
+              "kubernetes.io/os": "linux"
+            },
+            "terminationGracePeriodSeconds": 60
+          }
+        },
+        "maxRunners": 3,
+        "minRunners": 0,
+        "runnerScaleSetName": "dev-cluster",
+        "template": {
+          "spec": {
+            "affinity": {
+              "podAffinity": {
+                "preferredDuringSchedulingIgnoredDuringExecution": [
+                  {
+                    "podAffinityTerm": {
+                      "labelSelector": {
+                        "matchLabels": {
+                          "actions.github.com/scale-set-name": "dev-cluster"
+                        }
+                      },
+                      "topologyKey": "kubernetes.io/hostname"
+                    },
+                    "weight": 100
+                  }
+                ]
+              }
+            },
+            "automountServiceAccountToken": false,
+            "containers": [
+              {
+                "command": [
+                  "bash",
+                  "-ceu",
+                  "if curl -fsS -o /dev/null --max-time 3 --retry 3 --retry-connrefused --retry-delay 1 http://actions-cache.ci-cache.svc.cluster.local:3000/health && python3 -I - /home/runner/bin/Runner.Worker.dll <<'PATCH'\nimport os, shutil, sys\n\npath = sys.argv[1]\nname = \"ACTIONS_RESULTS_URL\".encode(\"utf-16-le\")\nbody = open(path, \"rb\").read()\nif body.count(name) != 1:\n    sys.exit(f\"ci-cache: expected {path} to set ACTIONS_RESULTS_URL once, found {body.count(name)}\")\npatched = path + \".patched\"\nwith open(patched, \"wb\") as out:\n    out.write(body.replace(name, \"ACTIONS_RESULTS_ORL\".encode(\"utf-16-le\")))\nshutil.copymode(path, patched)\nos.replace(patched, path)\nPATCH\nthen\nexport ACTIONS_RESULTS_URL=http://actions-cache.ci-cache.svc.cluster.local:3000/\nelse\necho \"ci-cache: not using http://actions-cache.ci-cache.svc.cluster.local:3000, so this job uses GitHub's cache\" >&2\nfi\nexec eatmydata /home/runner/run.sh"
+                ],
+                "env": [
+                  {
+                    "name": "PYTEST_XDIST_AUTO_NUM_WORKERS",
+                    "value": "3"
+                  },
+                  {
+                    "name": "RLS_CHECK_WORKERS",
+                    "value": "3"
+                  },
+                  {
+                    "name": "HOSTNAME",
+                    "value": "0.0.0.0"
+                  }
+                ],
+                "image": "localhost:30500/archos-at/ci-runner@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "name": "runner",
+                "resources": {
+                  "limits": {
+                    "cpu": "3",
+                    "memory": "7Gi"
+                  },
+                  "requests": {
+                    "cpu": "250m",
+                    "memory": "4Gi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "volumeMounts": [
+                  {
+                    "mountPath": "/dev/shm",
+                    "name": "shm"
+                  },
+                  {
+                    "mountPath": "/home/runner/_work",
+                    "name": "scratch",
+                    "subPath": "work"
+                  },
+                  {
+                    "mountPath": "/home/runner/.cache",
+                    "name": "scratch",
+                    "subPath": "cache"
+                  },
+                  {
+                    "mountPath": "/home/runner/.npm",
+                    "name": "scratch",
+                    "subPath": "npm"
+                  },
+                  {
+                    "mountPath": "/tmp",
+                    "name": "scratch",
+                    "subPath": "tmp"
+                  }
+                ]
+              }
+            ],
+            "nodeSelector": {
+              "k8s.at/node-group": "ci"
+            },
+            "priorityClassName": "ci-runner",
+            "securityContext": {
+              "fsGroup": 1001,
+              "runAsGroup": 1001,
+              "runAsNonRoot": true,
+              "runAsUser": 1001,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "volumes": [
+              {
+                "emptyDir": {
+                  "medium": "Memory",
+                  "sizeLimit": "1Gi"
+                },
+                "name": "shm"
+              },
+              {
+                "ephemeral": {
+                  "volumeClaimTemplate": {
+                    "spec": {
+                      "accessModes": [
+                        "ReadWriteOnce"
+                      ],
+                      "resources": {
+                        "requests": {
+                          "storage": "15Gi"
+                        }
+                      },
+                      "storageClassName": "premium"
+                    }
+                  }
+                },
+                "name": "scratch"
+              }
+            ]
+          }
+        }
+      },
+      "version": "0.15.0"
+    }
+  },
+  {
+    "type": "kubernetes:networking.k8s.io/v1:NetworkPolicy",
+    "name": "actions-cache-isolation",
+    "inputs": {
+      "apiVersion": "networking.k8s.io/v1",
+      "kind": "NetworkPolicy",
+      "metadata": {
+        "name": "actions-cache-isolation",
+        "namespace": "ci-cache"
+      },
+      "spec": {
+        "egress": [
+          {
+            "ports": [
+              {
+                "port": 53,
+                "protocol": "UDP"
+              },
+              {
+                "port": 53,
+                "protocol": "TCP"
+              }
+            ],
+            "to": [
+              {
+                "namespaceSelector": {
+                  "matchLabels": {
+                    "kubernetes.io/metadata.name": "kube-system"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "ports": [
+              {
+                "port": 443,
+                "protocol": "TCP"
+              }
+            ],
+            "to": [
+              {
+                "ipBlock": {
+                  "cidr": "0.0.0.0/0",
+                  "except": [
+                    "10.0.0.0/8",
+                    "172.16.0.0/12",
+                    "192.168.0.0/16",
+                    "100.64.0.0/10",
+                    "169.254.0.0/16",
+                    "127.0.0.0/8"
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "ingress": [
+          {
+            "from": [
+              {
+                "namespaceSelector": {
+                  "matchLabels": {
+                    "kubernetes.io/metadata.name": "arc-runners"
+                  }
+                }
+              }
+            ],
+            "ports": [
+              {
+                "port": 3000,
+                "protocol": "TCP"
+              }
+            ]
+          }
+        ],
+        "podSelector": {
+          "matchLabels": {
+            "app.kubernetes.io/name": "actions-cache"
+          }
+        },
+        "policyTypes": [
+          "Ingress",
+          "Egress"
+        ]
+      }
+    }
+  },
+  {
+    "type": "kubernetes:networking.k8s.io/v1:NetworkPolicy",
+    "name": "arc-runners-isolation",
+    "inputs": {
+      "apiVersion": "networking.k8s.io/v1",
+      "kind": "NetworkPolicy",
+      "metadata": {
+        "name": "runner-isolation",
+        "namespace": "arc-runners"
+      },
+      "spec": {
+        "egress": [
+          {
+            "ports": [
+              {
+                "port": 53,
+                "protocol": "UDP"
+              },
+              {
+                "port": 53,
+                "protocol": "TCP"
+              }
+            ],
+            "to": [
+              {
+                "namespaceSelector": {
+                  "matchLabels": {
+                    "kubernetes.io/metadata.name": "kube-system"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "to": [
+              {
+                "ipBlock": {
+                  "cidr": "0.0.0.0/0",
+                  "except": [
+                    "10.0.0.0/8",
+                    "172.16.0.0/12",
+                    "192.168.0.0/16",
+                    "100.64.0.0/10",
+                    "169.254.0.0/16",
+                    "127.0.0.0/8"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "ports": [
+              {
+                "port": 3000,
+                "protocol": "TCP"
+              }
+            ],
+            "to": [
+              {
+                "namespaceSelector": {
+                  "matchLabels": {
+                    "kubernetes.io/metadata.name": "ci-cache"
+                  }
+                },
+                "podSelector": {
+                  "matchLabels": {
+                    "app.kubernetes.io/name": "actions-cache"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "ingress": [],
+        "podSelector": {},
+        "policyTypes": [
+          "Ingress",
+          "Egress"
+        ]
+      }
+    }
+  },
+  {
+    "type": "kubernetes:networking.k8s.io/v1:NetworkPolicy",
+    "name": "runner-image-mirror-isolation",
+    "inputs": {
+      "apiVersion": "networking.k8s.io/v1",
+      "kind": "NetworkPolicy",
+      "metadata": {
+        "name": "runner-image-mirror-isolation",
+        "namespace": "ci-cache"
+      },
+      "spec": {
+        "egress": [
+          {
+            "ports": [
+              {
+                "port": 53,
+                "protocol": "UDP"
+              },
+              {
+                "port": 53,
+                "protocol": "TCP"
+              }
+            ],
+            "to": [
+              {
+                "namespaceSelector": {
+                  "matchLabels": {
+                    "kubernetes.io/metadata.name": "kube-system"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "ports": [
+              {
+                "port": 443,
+                "protocol": "TCP"
+              }
+            ],
+            "to": [
+              {
+                "ipBlock": {
+                  "cidr": "0.0.0.0/0",
+                  "except": [
+                    "10.0.0.0/8",
+                    "172.16.0.0/12",
+                    "192.168.0.0/16",
+                    "100.64.0.0/10",
+                    "169.254.0.0/16",
+                    "127.0.0.0/8"
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "podSelector": {
+          "matchLabels": {
+            "app.kubernetes.io/name": "runner-image-mirror"
+          }
+        },
+        "policyTypes": [
+          "Egress"
+        ]
+      }
+    }
+  },
+  {
+    "type": "kubernetes:scheduling.k8s.io/v1:PriorityClass",
+    "name": "ci-runner",
+    "inputs": {
+      "apiVersion": "scheduling.k8s.io/v1",
+      "globalDefault": false,
+      "kind": "PriorityClass",
+      "metadata": {
+        "name": "ci-runner"
+      },
+      "preemptionPolicy": "Never",
+      "value": -100
+    }
+  }
+]

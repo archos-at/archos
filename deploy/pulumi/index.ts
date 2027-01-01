@@ -44,7 +44,8 @@ import { installHatchetNetworkPolicies } from "./src/platform/hatchet-network-po
 import { installRabbitmq, installRabbitmqOperator } from "./src/platform/rabbitmq";
 import { installKeda } from "./src/platform/keda";
 import { installCiCache } from "./src/platform/ci-cache";
-import { installCiRunners } from "./src/platform/ci-runners";
+import { installArcController, installRunnerSet, PULL_REQUEST_SET } from "./src/platform/ci-runners";
+import { installCiReleaseRunners } from "./src/platform/ci-release-runners";
 import { installHttpRoutes } from "./src/app/httproutes";
 import { installOtelCollector } from "./src/platform/otel-collector";
 import { installOtelAgent } from "./src/platform/otel-agent";
@@ -76,8 +77,14 @@ const certManager = installCertManager(cfg, provider, namespace, [gatewayControl
 if (cfg.ingress.installMetricsServer) {
   installMetricsServer(provider);
 }
-if (cfg.ciRunners.enabled) {
-  installCiRunners(cfg.ciRunners, provider, installCiCache(cfg.ciRunners, provider));
+if (cfg.ciRunners.enabled || cfg.ciReleaseRunners.enabled) {
+  const arc = installArcController(provider, cfg.ciReleaseRunners.enabled, cfg.nodeGroups.app);
+  if (cfg.ciRunners.enabled) {
+    installRunnerSet(PULL_REQUEST_SET, cfg.ciRunners, provider, arc, installCiCache(cfg.ciRunners, provider));
+  }
+  if (cfg.ciReleaseRunners.enabled) {
+    installCiReleaseRunners(cfg.ciReleaseRunners, cfg.ciBuildkit, provider, arc, [certManager.release]);
+  }
 }
 
 const extraBuckets = [
@@ -125,7 +132,7 @@ const dragonfly = installDragonfly(cfg, provider, namespace);
 
 const backgroundWorkNs = installHatchetNamespace(provider);
 const backgroundWorkPg = installBackgroundWorkPostgres(cfg, provider, [backgroundWorkNs, postgres.cluster]);
-const rabbitmqOperator = installRabbitmqOperator(provider, [certManager.release]);
+const rabbitmqOperator = installRabbitmqOperator(cfg, provider, [certManager.release]);
 const rabbitmq = installRabbitmq(cfg, provider, [backgroundWorkNs, rabbitmqOperator]);
 const hatchet = installHatchet(cfg, provider, namespace, backgroundWorkPg.ownerDsn, [
   backgroundWorkNs,
@@ -245,7 +252,7 @@ const web = installWeb(cfg, provider, namespace, wiring.imagePullSecrets, [
   ...(webMailSecret ? [webMailSecret] : []),
 ]);
 
-const keda = cfg.keda.install ? installKeda(provider) : undefined;
+const keda = cfg.keda.install ? installKeda(cfg, provider) : undefined;
 
 if (filesBulkPool(cfg.files)) {
   installFilesBulkPool(wiring, cfg, secrets, files, keda ? [keda] : []);

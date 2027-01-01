@@ -47,6 +47,14 @@ def test_the_runner_image_carries_the_binary_the_script_would_download():
     assert runner_arg("QDRANT_SHA256") == linux
 
 
+def test_the_release_runners_job_guard_was_proven_on_the_runner_the_image_carries():
+    proof = "deploy/pulumi/scripts/prove_release_job_guard.py"
+    carried = one(r"^FROM ghcr\.io/actions/actions-runner:([0-9.]+)@", DOCKERFILE)
+    proven = one(r'^PROVEN_ON = "([0-9.]+)"$', proof)
+
+    assert carried == proven, f"run {proof} on the new runner, then move PROVEN_ON"
+
+
 def test_the_runner_image_runs_productions_postgres_major():
     production = one(r'imageName: "ghcr\.io/cloudnative-pg/postgresql:(\d+)"', "deploy/pulumi/src/data/cnpg.ts")
 
@@ -55,7 +63,8 @@ def test_the_runner_image_runs_productions_postgres_major():
 
 def test_the_runner_image_scanners_are_the_versions_ci_runs():
     trivy = one(r'^\s+TRIVY_VERSION: "([0-9.]+)"$', ".github/workflows/ci.yml")
-    scanning = read(".github/workflows/ci.yml") + read(".github/workflows/security.yml")
+    workflows = ("ci.yml", "security.yml", "ci-buildkit-image.yml")
+    scanning = "".join(read(f".github/workflows/{name}") for name in workflows)
     gitleaks = set(re.findall(r"zricethezav/gitleaks:v([0-9.]+)", scanning))
     semgrep = set(re.findall(r"semgrep/semgrep:([0-9.]+)", scanning))
     assert set(re.findall(r'TRIVY_VERSION: "([0-9.]+)"', scanning)) == {trivy}

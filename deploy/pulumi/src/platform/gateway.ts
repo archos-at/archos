@@ -13,6 +13,7 @@ import { logicalName, objectName } from "../names";
 import { formerDomainListener, httpsListener, formerDomainRedirects, formerMcpGatewayHost } from "../app/former-domain";
 import { CMS } from "../config/cms";
 import { scaledCpuRequest } from "../config/cpu-requests";
+import { offReleaseMachine } from "./scheduling";
 
 export const GATEWAY_NAME = objectName("gateway");
 export const GATEWAY_CLASS = objectName("gatewayClass");
@@ -85,6 +86,7 @@ export function installGatewayController(
         )
       : undefined;
 
+  const placement = offReleaseMachine(cfg);
   return new k8s.helm.v3.Release(
     "envoy-gateway",
     {
@@ -92,9 +94,10 @@ export function installGatewayController(
       version: ENVOY_GATEWAY_CHART_VERSION,
       timeout: HELM_RELEASE_TIMEOUT_SECONDS,
       namespace: ns.metadata.name,
-      values: cfg.rateLimit.enabled
-        ? { config: { envoyGateway: rateLimitConfig(cfg, redisAuthSecret !== undefined) } }
-        : {},
+      values: {
+        ...(cfg.rateLimit.enabled && { config: { envoyGateway: rateLimitConfig(cfg, redisAuthSecret !== undefined) } }),
+        ...(placement && { deployment: { pod: placement }, certgen: { job: placement } }),
+      },
     },
     { provider, dependsOn: [ns, ...(redisAuthSecret ? [redisAuthSecret] : [])] },
   );
