@@ -125,7 +125,8 @@ async function agentApprovedOf(tx: Tx, revisionIds: readonly string[]): Promise<
           'comparedAt', to_char(k.compared_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY k.created_at, k.id), '[]'::jsonb)
         FROM knowledge_source_comparisons k WHERE k.revision_id = v.revision_id) END AS compared,
       (SELECT jsonb_build_object('model', d.model, 'readAt', to_char(d.read_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
-        FROM knowledge_source_readings d WHERE d.revision_id = v.revision_id) AS read_by
+        FROM knowledge_source_readings d WHERE d.revision_id = v.revision_id AND d.verdict = 'follows'
+        ORDER BY d.read_at DESC LIMIT 1) AS read_by
     FROM knowledge_revisions v
     JOIN knowledge_change_requests c ON c.id = v.change_request_id
     WHERE v.revision_id::text = ANY(${sqlTextArray([...revisionIds])}) ORDER BY v.record_id`)

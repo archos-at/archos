@@ -36,7 +36,7 @@ import { sqlTextArray } from '@/lib/db/sql-list'
 import { appendRevision, BODY_TABLES, type Tx } from '../store/repository'
 import { captureViews } from './captures'
 import { comparisonsOf } from './comparison-store'
-import { readingsOf } from './reading-store'
+import { doubtsIn, readingsOf } from './reading-store'
 import { attachedTexts } from './text-store'
 import { bodyOf, claimsOf, proposalKey, recordIdOf } from './records'
 import { singleOperator } from './single-operator'
@@ -367,13 +367,13 @@ export async function reviewedRevisions(tx: Tx, requestId: string): Promise<Revi
 function agentApprovals(
   approvals: readonly (typeof knowledgeApprovals.$inferSelect)[],
   compared: ReadonlyMap<string, ComparedSource[]>,
-  readings: ReadonlyMap<string, { model: string; readAt: Date }>,
+  readings: Awaited<ReturnType<typeof readingsOf>>,
   carried: readonly RequestRevision[],
 ): (revisionId: string) => AgentApprovalView | null {
   const handedOver = approvals.find((approval) => approval.decisionSource === 'handed_over')
   return (revisionId) => {
     if (handedOver) {
-      const reading = readings.get(revisionId)
+      const reading = readings.get(revisionId)?.find((one) => one.verdict === 'follows')
       return { approvedFor: handedOver.approver, comparedWith: compared.get(revisionId) ?? [], readBy: reading ? { model: reading.model, readAt: reading.readAt.toISOString() } : null }
     }
     const there = carried.find((revision) => revision.revisionId === revisionId)?.provenance.imported?.agentApproved
@@ -408,7 +408,7 @@ export async function readChangeRequest(id: string): Promise<ChangeRequestView |
       ...summaryOf(request),
       submittedAt: request.submittedAt?.toISOString() ?? null,
       publishedAt: request.publishedAt?.toISOString() ?? null,
-      revisions: revisions.map((revision) => ({ ...revision, agentApproval: agentApproval(revision.revisionId), readerDoubts: readings.get(revision.revisionId)?.doubts ?? [] })),
+      revisions: revisions.map((revision) => ({ ...revision, agentApproval: agentApproval(revision.revisionId), readerDoubts: doubtsIn(readings.get(revision.revisionId)) })),
       texts,
       captures,
       sourcesUnchecked: unchecked[0]?.unchecked === true,

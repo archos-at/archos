@@ -7,8 +7,8 @@
 --   bytes of its text at an official address. One row per revision and capture; `capture_id` NULL is the
 --   record's own text. Append-only.
 -- - `knowledge_source_readings`: a second reader, a model that sees the entry and its source text and nothing
---   of who wrote it, found that every claim follows, or doubted. One per revision and append-only, so a
---   doubt stays until a person decides.
+--   of who wrote it, found that every claim follows, or doubted. Append-only, and one doubt outweighs every
+--   other reading of its revision, so it stays until a person decides.
 -- - A comparison counts while its source stands: built in (`source_revision_id` NULL), or released by a
 --   request whose second review is neither due nor disputed, and not rolled back. A withdrawn source takes
 --   its comparisons back, and with them the source checks that rest on them.
@@ -72,7 +72,7 @@ CREATE TRIGGER knowledge_source_comparisons_in_request BEFORE INSERT ON "knowled
 SELECT secure_table('knowledge_source_comparisons', 'false');
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "knowledge_source_readings" (
-  "revision_id" uuid PRIMARY KEY NOT NULL REFERENCES "knowledge_revisions" ("revision_id"),
+  "revision_id" uuid NOT NULL REFERENCES "knowledge_revisions" ("revision_id"),
   "change_request_id" uuid NOT NULL REFERENCES "knowledge_change_requests" ("id"),
   "content_sha256" text NOT NULL,
   "verdict" text NOT NULL,
@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS "knowledge_source_readings" (
   "trace_id" text,
   "created_by" text NOT NULL,
   "read_at" timestamp with time zone DEFAULT now() NOT NULL,
+  PRIMARY KEY ("revision_id", "content_sha256", "verdict"),
   CONSTRAINT knowledge_source_readings_sha256_hex CHECK ("content_sha256" ~ '^[0-9a-f]{64}$'),
   CONSTRAINT knowledge_source_readings_verdict_known CHECK (
     ("verdict" = 'follows' AND "doubts" = '[]'::jsonb) OR ("verdict" = 'doubt' AND jsonb_array_length("doubts") > 0))
@@ -121,6 +122,8 @@ CREATE OR REPLACE FUNCTION knowledge_records_not_read(request uuid) RETURNS bool
     ) p
     WHERE NOT EXISTS (
       SELECT 1 FROM knowledge_source_readings r WHERE r.revision_id = p.revision_id AND r.verdict = 'follows')
+      OR EXISTS (
+        SELECT 1 FROM knowledge_source_readings r WHERE r.revision_id = p.revision_id AND r.verdict = 'doubt')
   )
 $$;
 --> statement-breakpoint

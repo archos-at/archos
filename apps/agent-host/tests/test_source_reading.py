@@ -73,6 +73,12 @@ def test_an_entry_the_source_carries_leaves_no_doubt():
             "contradicted",
             "It is a scan.",
         ),
+        (
+            {"claims": {"validTo": {"verdict": "contradicted", "reason": "No end is given."}}},
+            "entry",
+            "contradicted",
+            "validTo: No end is given.",
+        ),
         ({"quote_carries": False}, "entry", "quote_too_little", ""),
         ({"left_out": ["Punkt 2.2 ist ausgenommen."]}, "entry", "left_out", "Punkt 2.2 ist ausgenommen."),
     ],

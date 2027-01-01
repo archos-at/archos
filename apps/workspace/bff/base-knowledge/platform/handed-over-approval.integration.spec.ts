@@ -72,6 +72,8 @@ describe.skipIf(!url)('approving country law on a handed-over confirmation (ADR-
   let service: typeof import('./service')
   let store: typeof import('./store')
   let comparison: typeof import('./source-comparison')
+  let readings: typeof import('./reading-store')
+  let secondRead: typeof import('./second-read')
   let captures: typeof import('./captures')
   let wire: typeof import('./wire')
   let transfer: typeof import('./release-transfer')
@@ -160,6 +162,8 @@ describe.skipIf(!url)('approving country law on a handed-over confirmation (ADR-
     service = await import('./service')
     store = await import('./store')
     comparison = await import('./source-comparison')
+    readings = await import('./reading-store')
+    secondRead = await import('./second-read')
     captures = await import('./captures')
     wire = await import('./wire')
     transfer = await import('./release-transfer')
@@ -226,6 +230,35 @@ describe.skipIf(!url)('approving country law on a handed-over confirmation (ADR-
     reader.answer = null
     await expect(handedOver(() => approve(second.id))).rejects.toMatchObject({ code: 'READER_IN_DOUBT' })
     expect(reader.asked).toHaveLength(1)
+  })
+
+  const readingOf = async (id: string, verdict: 'follows' | 'doubt', contentSha256: string) => {
+    const [revision] = await store.platformTransaction((tx) => store.requestRevisions(tx, id))
+    const reading = { revisionId: revision!.revisionId, contentSha256, verdict, doubts: verdict === 'doubt' ? (DOUBT.doubts as never) : [], model: 'vendor/reader', traceId: null }
+    await store.platformTransaction((tx) => readings.insertReadings(tx, id, owner.userId, [reading]))
+  }
+
+  it('reads an entry again when what it names has changed since, and does not approve on the old reading', async () => {
+    const { id } = await submitted('stale', { basis: 'fetched' })
+    await plainAgent(() => review(id, false))
+    await store.platformTransaction((tx) => comparison.requireAllCompared(tx, id, owner.userId))
+    await readingOf(id, 'follows', SHA)
+    await expect(store.platformTransaction((tx) => secondRead.requireAllRead(tx, id))).rejects.toMatchObject({ code: 'READING_GOES_ON' })
+    await expect(handedOver(() => approve(id))).resolves.toMatchObject({ status: 'approved' })
+    expect(reader.asked).toHaveLength(1)
+    expect(await rows('knowledge_source_readings', id)).toHaveLength(2)
+  })
+
+  it('keeps a doubt that arrives after another reading of the same entry found none', async () => {
+    const { id } = await submitted('overlap', { basis: 'fetched' })
+    await plainAgent(() => review(id, false))
+    await readingOf(id, 'follows', SHA)
+    await readingOf(id, 'doubt', SHA)
+    await expect(handedOver(() => approve(id))).rejects.toMatchObject({ code: 'READER_IN_DOUBT' })
+    await expect(
+      store.platformTransaction((tx) => store.insertApproval(tx, { changeRequestId: id, approver: owner.userId, role: 'domain_expert', decisionSource: 'handed_over', overrideReason: REASON })),
+    ).rejects.toSatisfy(causeOf(/without a doubt/))
+    expect(reader.asked).toHaveLength(0)
   })
 
   it('approves nothing while the reader does not answer, and stores nothing of it', async () => {

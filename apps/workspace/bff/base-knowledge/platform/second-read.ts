@@ -9,7 +9,7 @@ import type { Tx } from '../store/repository'
 import { comparedPassagesOf } from './comparison-store'
 import { type ReaderInput, readerInput } from './reader-input'
 import { stringsIn } from './record-names'
-import { doubtsAboutTheSame, insertReadings, type Reading, readingsOf } from './reading-store'
+import { doubtsAboutTheSame, doubtsIn, insertReadings, type Reading, readingsOf } from './reading-store'
 import { requireAllCompared } from './source-comparison'
 import { bodiesNamed, findChangeRequest, platformTransaction, reviewedRevisions } from './store'
 
@@ -56,16 +56,27 @@ function refuseDoubted(doubted: readonly Doubted[]): never {
 async function unreadOf(tx: Tx, requestId: string): Promise<{ unread: Unread[]; doubted: Doubted[] }> {
   const [revisions, passages, readings] = await Promise.all([reviewedRevisions(tx, requestId), comparedPassagesOf(tx, requestId), readingsOf(tx, requestId)])
   const doubted = revisions.flatMap(({ revisionId, recordId }) => {
-    const reading = readings.get(revisionId)
-    return reading?.verdict === 'doubt' ? [{ recordId, doubts: reading.doubts }] : []
+    const doubts = doubtsIn(readings.get(revisionId))
+    return doubts.length > 0 ? [{ recordId, doubts }] : []
   })
-  const open = revisions.filter((revision) => !readings.has(revision.revisionId))
-  const bodies = await bodiesNamed(tx, requestId, open.flatMap((revision) => stringsIn(revision.claims.map((claim) => claim.value))))
-  const unread = open.map((revision) => {
+  const bodies = await bodiesNamed(tx, requestId, revisions.flatMap((revision) => stringsIn(revision.claims.map((claim) => claim.value))))
+  const entries = revisions.map((revision): Unread => {
     const input = readerInput(revision, passages.get(revision.revisionId) ?? [], bodies)
     return { revisionId: revision.revisionId, recordId: revision.recordId, input, contentSha256: createHash('sha256').update(JSON.stringify(input)).digest('hex') }
   })
+  const unread = entries.filter((entry) => !readings.get(entry.revisionId)?.some((reading) => reading.contentSha256 === entry.contentSha256))
   return { unread, doubted }
+}
+
+/** In the approving transaction: each entry was read as it stands now, with the names its ids have now, and nobody doubted it meanwhile. */
+export async function requireAllRead(tx: Tx, requestId: string): Promise<void> {
+  const { unread, doubted } = await unreadOf(tx, requestId)
+  if (doubted.length > 0) refuseDoubted(doubted)
+  if (unread.length > 0) {
+    throw new ApiError(409, 'READING_GOES_ON', `${unread.length} record(s) changed in what they name since the second reader read them. Nothing is approved yet.`, {
+      hint: 'Send the same approval again, with a fresh idempotencyKey: they are read anew.',
+    })
+  }
 }
 
 async function read(organizationId: string, requestId: string, entry: Unread): Promise<Reading | { recordId: string; failure: string }> {

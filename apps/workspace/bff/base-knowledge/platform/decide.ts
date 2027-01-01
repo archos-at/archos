@@ -14,6 +14,7 @@ import { PersonDecisionRequiredError } from '@/lib/agent-api/person-decision'
 import type { Tx } from '../store/repository'
 import { retractPreview } from './release'
 import { singleOperator } from './single-operator'
+import { requireAllRead } from './second-read'
 import { requireAllCompared } from './source-comparison'
 import {
   awaitedApprovalRoles,
@@ -94,7 +95,10 @@ async function approveSubmitted(tx: Tx, request: ChangeRequestRow, input: Input,
   const waivesUnreviewed = Boolean(input.override) && authored && !singleOperator()
   const open = notAccepted(revisions, (decision) => (waivesUnreviewed ? decision !== null && decision !== 'accepted' : decision !== 'accepted'))
   if (open.length > 0) throw new ConflictError(`${open.length} claim(s) are not accepted (${open.slice(0, 5).join(', ')}); review them first.`)
-  if (handedOver) await requireAllCompared(tx, request.id, actor.by)
+  if (handedOver) {
+    await requireAllCompared(tx, request.id, actor.by)
+    await requireAllRead(tx, request.id)
+  }
   await insertApproval(tx, {
     changeRequestId: request.id,
     approver: actor.by,

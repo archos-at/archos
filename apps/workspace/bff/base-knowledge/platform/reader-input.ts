@@ -21,6 +21,13 @@ export interface ProposedEntry {
 const says = (value: unknown): boolean =>
   value !== null && value !== undefined && value !== '' && !(typeof value === 'object' && Object.keys(value).length === 0)
 
+/** By content, so the same entry over the same pages reads the same in any request. */
+const inReadingOrder = (passages: readonly PagePassage[]): PagePassage[] =>
+  passages
+    .map(({ url, quote, around }) => ({ passage: { url, quote, around }, place: JSON.stringify([url, quote, around]) }))
+    .sort((one, next) => (one.place < next.place ? -1 : one.place > next.place ? 1 : 0))
+    .map(({ passage }) => passage)
+
 /** All the second reader sees: the entry, what its ids stand for, and the text of its sources. Nothing of who wrote it. */
 export function readerInput(entry: ProposedEntry, passages: readonly PagePassage[], bodies: ReadonlyMap<string, RecordBody>) {
   const claims = Object.fromEntries(entry.claims.filter((claim) => says(claim.value)).map((claim) => [claim.path, claim.value]))
@@ -33,7 +40,7 @@ export function readerInput(entry: ProposedEntry, passages: readonly PagePassage
       names: Object.fromEntries(ids.flatMap((id) => (nameOf(id, bodies) ? [[id, nameOf(id, bodies)!]] : []))),
       set_by_the_office: (SET_BY_THE_OFFICE[entry.type] ?? []).filter((path) => path in claims),
     },
-    sources: passages.map(({ url, quote, around }) => ({ url, quote, around })),
+    sources: inReadingOrder(passages),
   }
 }
 

@@ -17,6 +17,11 @@ describe('passageAround', () => {
     expect(passage!.length).toBeLessThan(6_600)
   })
 
+  it('tries the longest passage too, for a quote the page spreads over more than half of it', () => {
+    const passage = passageAround('the building regulation applies', `the building${' '.repeat(40_000)}regulation applies`)
+    expect(quoteFound('the building regulation applies', passage!)).toBe(true)
+  })
+
   it('answers nothing for a quote the page does not hold', () => {
     expect(passageAround('the building regulation applies', filler)).toBeNull()
   })

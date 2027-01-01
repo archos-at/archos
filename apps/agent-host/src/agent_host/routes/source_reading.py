@@ -153,6 +153,11 @@ def doubts_of(data: dict[str, Any], request: SourceReadingRequest) -> list[Doubt
     doubts = [
         doubt for name in request.entry.claims if (doubt := _doubt_about(name, readings.get(name), request)) is not None
     ]
+    doubts += [
+        Doubt(claim=WHOLE_ENTRY, kind=reading.verdict, detail=_line(f"{reading.claim}: {reading.reason}"))
+        for name, reading in readings.items()
+        if name not in request.entry.claims and reading.verdict != "follows"
+    ]
     if not answer.quote_carries:
         doubts.append(Doubt(claim=WHOLE_ENTRY, kind="quote_too_little"))
     doubts += [Doubt(claim=WHOLE_ENTRY, kind="left_out", detail=_line(line)) for line in answer.left_out]

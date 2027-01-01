@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 import { knowledgeSourceReadings } from '@/lib/db/schema/knowledge-platform'
 import type { ReaderDoubt } from '@/lib/db/schema/knowledge-records'
 import type { Tx } from '../store/repository'
@@ -14,10 +14,17 @@ export async function insertReadings(tx: Tx, requestId: string, by: string, read
     .onConflictDoNothing()
 }
 
-export async function readingsOf(tx: Tx, requestId: string): Promise<Map<string, Reading & { readAt: Date }>> {
-  const rows = await tx.select().from(knowledgeSourceReadings).where(eq(knowledgeSourceReadings.changeRequestId, requestId))
-  return new Map(rows.map((row) => [row.revisionId, row]))
+export async function readingsOf(tx: Tx, requestId: string): Promise<Map<string, (Reading & { readAt: Date })[]>> {
+  const rows = await tx
+    .select()
+    .from(knowledgeSourceReadings)
+    .where(eq(knowledgeSourceReadings.changeRequestId, requestId))
+    .orderBy(desc(knowledgeSourceReadings.readAt), knowledgeSourceReadings.contentSha256)
+  return Map.groupBy(rows, (row) => row.revisionId)
 }
+
+/** One doubt outweighs every other reading of a revision. */
+export const doubtsIn = (readings: readonly Reading[] | undefined): ReaderDoubt[] => (readings ?? []).flatMap((reading) => reading.doubts)
 
 /** Doubts about the very same entry and passages in any request: proposing it again asks for no second opinion. */
 export async function doubtsAboutTheSame(tx: Tx, contents: readonly string[]): Promise<Map<string, { doubts: ReaderDoubt[]; model: string; traceId: string | null }>> {

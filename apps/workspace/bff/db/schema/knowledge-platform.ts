@@ -176,7 +176,7 @@ export const knowledgeSourceComparisons = pgTable('knowledge_source_comparisons'
 })
 
 export const knowledgeSourceReadings = pgTable('knowledge_source_readings', {
-  revisionId: uuid('revision_id').primaryKey(),
+  revisionId: uuid('revision_id').notNull(),
   changeRequestId: uuid('change_request_id').notNull(),
   contentSha256: text('content_sha256').notNull(),
   verdict: text('verdict').$type<'follows' | 'doubt'>().notNull(),
@@ -185,7 +185,7 @@ export const knowledgeSourceReadings = pgTable('knowledge_source_readings', {
   traceId: text('trace_id'),
   createdBy: text('created_by').notNull(),
   readAt: timestamp('read_at', { withTimezone: true }).notNull().defaultNow(),
-})
+}, (table) => [primaryKey({ columns: [table.revisionId, table.contentSha256, table.verdict] })])
 
 export const knowledgeReleaseMoves = pgTable('knowledge_release_moves', {
   seq: bigint('seq', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
